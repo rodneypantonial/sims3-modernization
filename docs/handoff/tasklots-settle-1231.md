@@ -135,3 +135,16 @@ Open: all code, test, mutant, both compiles, suites, repro, queue, test-audit.
   `return left && !travel;`. `DesimSave.cs` / `UnloadDesimCore.cs` unchanged since c7de1e4844, so it predates this lane [inferred
   from that; base not rerun]. Left open.
 - Left: fix or retire those two mutants, rerun unloaddesim and recloud, then gate. Not ready to merge.
+
+## Ninth pass 2026-12-31: the two lost unloaddesim mutants repointed (context cap)
+- Cause: 3fad433ebb removed `UnloadDesimCore.SaveRefuses` (dead: only tests read it) and its asserts in `UnloadDesimTest.cs`,
+  but not the two mutants in `run.ts`. Replaced on purpose, not lost by accident.
+- Protection now: `CloudedSaveBarrier.cs` `SbRun*`, from `bool ignored =` to the end of `if (noSim != null)` (about :730-738).
+  `run.ts` `barrier()` runs that real block on stubs (6 cases); the old save kept on disk under a new name is `SepSaveTest.cs`.
+  "written with one Sim-less" and "travel refused" both killed; `run.ts` rc 0.
+- Seen, not changed: a trip with only NPCs without a body is logged, not shown to the player (`DsRefuse` notices: list fault,
+  household, gone town), and no copy is made for it.
+- `unloaddesim --mutate` (150 mutants, about 30 s each on the loaded PC, about 75 min): NOT completed; 33 killed, 0 survived
+  before it was stopped. Needs slices under 30 min each.
+- Not run: full recloud suite, both compiles (no `mods/` change since the eighth pass, where both compiled).
+- Left: the rest of the mutants, recloud suite, both compiles, then merge. Not ready to merge.

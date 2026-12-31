@@ -20,6 +20,44 @@ function run(core: string, cloud: string, tag: string): boolean {
   return testPasses(exe, tag, 60000);   // a compile error, start failure, crash or hang throws: never a kill
 }
 
+// SbRun's answer to a Sim left without a body (3fad433ebb: SaveRefuses gone), the real block run on stubs: a game save keeps the old
+// save and takes a new name, told; a trip, move or hold goes on; no new name left: written, with a warning
+function barrier(sbar: string, tag: string): boolean {
+  const cut = (re: RegExp) => { const m = re.exec(sbar); if (!m) throw new Error(`barrier test: ${re.source} not found`); return m[0]; };
+  const block = cut(/^ *bool ignored = [^]*?(?=^ *int copied = -1;)/m);
+  const names = [/^ *static bool SbNameFree\([^\n]*$/m, /^ *static bool SbNewName\([^]*?^ {8}\}$/m, /^ *static string SbWho\([^\n]*$/m].map(cut).join('\n');
+  const c = join(out, `unloaddesim-barrier${tag}.cs`), exe = join(out, `unloaddesim-barrier${tag}.exe`);
+  writeFileSync(c, `using System;
+static class CloudedSaveGuardCore { public const string kHold = "hold", kMove = "move"; }
+class SaveRun { public static SaveRun Cur; public static int Saves; public bool sSgKept, sSgNewName, sSgKeepOld; public string sSgSimOut; }
+static class SaveGate { public static bool Shared() { return false; } }
+static class P {
+  static bool sSgMove; static string refused, warned; static int told;
+  static void DsRefuse(string n) { refused = n; } static void DsTold() { told++; } static void DvClear() { } static void SaveThaw() { }
+  static void ShortcutLog(string l) { } static void DiagLine(string l) { } static bool SgNewNameFollows(string k) { return true; }
+${names}
+  static uint Run(bool travel, string kind, string noSim) {
+    bool copy = false, go = false; int saves = SaveRun.Saves;
+${block}
+    warned = warn; return 0; }
+  static int bad;
+  static void Case(string what, bool travel, bool move, string kind, bool second, string noSim, string want) {
+    SaveRun.Cur = new SaveRun(); SaveRun.Cur.sSgNewName = second; sSgMove = move; refused = warned = null; told = 0;
+    uint r = Run(travel, kind, noSim);
+    string got = r + " keep=" + SaveRun.Cur.sSgKeepOld + " sim=" + SaveRun.Cur.sSgSimOut + " told=" + told + " trip=" + refused + " warn=" + warned;
+    if (got != want) { Console.WriteLine("FAIL barrier " + what + ": " + got); bad++; } }
+  static int Main() {
+    Case("game save: old save kept, new name, told", false, false, "save", false, "Ann", "11 keep=True sim=Ann told=1 trip= warn=");
+    Case("trip goes through, told", true, false, "save", false, "Ann", "0 keep=False sim= told=0 trip=Ann warn=");
+    Case("town move goes through", false, true, "save", false, "Ann", "0 keep=False sim= told=0 trip=Ann warn=");
+    Case("hold writes nothing, no notice", false, false, "hold", false, "Ann", "0 keep=False sim= told=0 trip= warn=");
+    Case("no new name left: written with a warning", false, false, "save", true, "Ann", "0 keep=False sim= told=0 trip= warn=Ann");
+    Case("every Sim there", false, false, "save", false, null, "0 keep=False sim= told=0 trip= warn=");
+    return bad == 0 ? 0 : 1; } }`);
+  execFileSync(CSC, ['/nologo', '/nowarn:0649', '/platform:x86', '/langversion:5', `/out:${exe}`, c], { stdio: tag ? 'ignore' : 'inherit' });
+  return testPasses(exe, tag, 60000);
+}
+
 const rdn = (p: string, enc: BufferEncoding) => readFileSync(p, enc).replace(/\r\n/g, '\n');   // pins are written LF; the tree is CRLF on Windows
 const core = rdn(join(SRC, 'UnloadDesimCore.cs'), 'utf8');
 const cloud = rdn(join(SRC, 'CloudedCore.cs'), 'latin1');
@@ -294,7 +332,7 @@ let bad = 0;
 for (const [n, ok] of shape) if (!ok) { console.log(`FAIL source shape: ${n}`); bad++; }
 
 if (process.argv.includes('--mutate')) {
-  const muts: [string, string, string, 'core' | 'cloud'][] = [
+  const muts: [string, string, string, 'core' | 'cloud' | 'barrier'][] = [
     ['beds: written into a home that is out', ': lotOut ? kBedWait : kBedGive; }', ': kBedGive; }', 'core'],
     ['beds: given after a move', ': moved ? kBedDrop : lotOut', ': lotOut', 'core'],
     ['beds: judged with no body', '!simHere ? kBedWait : moved', 'moved', 'core'],
@@ -330,8 +368,8 @@ if (process.argv.includes('--mutate')) {
     ['save: unreadable skipped', 'r == kRsYes || r == kRsUnsure', 'r == kRsYes', 'core'],
     ['household save: not asked again after the make', 'make(id); a = claim(id);', 'make(id); a = kHhNone;', 'core'],
     ['household save: a doomed or fading member written', 'ok = a == kHhNone;', 'ok = true;', 'core'],
-    ['save: written with one Sim-less', 'return left && !travel;', 'return false;', 'core'],
-    ['save: travel refused', 'return left && !travel;', 'return left;', 'core'],
+    ['save: written with one Sim-less', 'else if (!copy && !go) { SbNewName', 'else if (false) { SbNewName', 'barrier'],
+    ['save: travel refused', 'bool ignored = travel || sSgMove', 'bool ignored = sSgMove', 'barrier'],
     ['save: resume household', 'return ours && !player && !seen', 'return ours && !seen', 'core'],
     ['save: resume seen', 'return ours && !player && !seen', 'return ours && !player', 'core'],
     ['save: resume home in', '(wasFar || homeOut)', 'true', 'core'],
@@ -448,11 +486,12 @@ if (process.argv.includes('--mutate')) {
   ];
   let survived = 0;
   muts.forEach(([n, a, b, where], i) => {
-    const ok = isKilled(n, () => run(where === 'core' ? once(core, a, b) : core, where === 'cloud' ? once(cloud, a, b) : cloud, `-m${i}`));
+    const ok = isKilled(n, () => where === 'barrier' ? barrier(once(sbar, a, b), `-m${i}`)
+      : run(where === 'core' ? once(core, a, b) : core, where === 'cloud' ? once(cloud, a, b) : cloud, `-m${i}`));
     if (ok) console.log(`killed mutation: ${n}`); else survived++;
   });
   process.exit(survived ? 1 : 0);
 }
 
-if (!run(core, cloud, '') || bad) process.exit(1);
+if (!run(core, cloud, '') || !barrier(sbar, '') || bad) process.exit(1);
 console.log(`unloaddesim source shape ok (${shape.length} checks)`);
