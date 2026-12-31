@@ -30,6 +30,7 @@ namespace Ts3Fixes
         string RecOpen(ulong lot, RwsHasher hash);  // the hasher is called in the slice that wrote the records
         bool RecStep(out string refused);           // true: no record left
         string RecSeal(ulong lot); int RecCount(); void RecClose();
+        string RecStale(ulong lot);                 // after RecSeal: the named statics against those of the seed; only "same" lets the page be used
         void FreeBuffers();
         bool PackPost(int take, ulong lot, byte[] doors); int PackPoll(int take, out int bytes); void PackCancel(int take);
         string Gates(ulong lot);                    // the re-cloud's own gates before anything is released
@@ -54,7 +55,7 @@ namespace Ts3Fixes
         byte[] mDoors;
         ulong mLot;
         int mSealed = -1;           // record count of the writer at its seal
-        bool mStarted, mDetached, mChanged;
+        bool mStarted, mDetached, mChanged, mNamed;   // mNamed: the statics of the sealed records answered "same"
         ulong[] mIds;
         public string Reason;       // first thing that went wrong in this take
         public long Bytes;
@@ -97,7 +98,7 @@ namespace Ts3Fixes
 
         void Clear(ulong lot)
         {
-            mSnap = null; mIndex = null; mWorld = null; mDoors = null; mLot = lot; mIds = null; mSealed = -1; mStarted = mDetached = mChanged = false; Reason = null; Bytes = 0;
+            mSnap = null; mIndex = null; mWorld = null; mDoors = null; mLot = lot; mIds = null; mSealed = -1; mStarted = mDetached = mChanged = mNamed = false; Reason = null; Bytes = 0;
         }
 
         // Seal of the check takes one stand-in record. Hashed records replace it; a writer that took more since its seal does not count the same.
@@ -117,6 +118,8 @@ namespace Ts3Fixes
             if (s == null) return No(v.Answer == PwResult.TaskHit ? PwEvent.TaskCtx : PwEvent.Refused, "baseline " + v.Reason);
             s.Records = new object[0]; s.Fmts = new byte[0]; s.Was = new ulong[0]; s.Loc = new ulong[0];
             mSnap = s;
+            // whole, not in slices: Open starts anew on each call
+            if (!PwCheckCore.Hold(mWorld, mSnap, 0, ids.Length)) return No(PwEvent.Refused, "hold");
             mIndex = new Dictionary<object, int>(new ByRef());
             byte[] doors = new byte[24];
             int d = P.Doors(lot, doors);
@@ -188,6 +191,16 @@ namespace Ts3Fixes
                     {
                         if ((no = P.RecSeal(lot)) != null) return No(no == "changed" ? PwEvent.Differs : no == "task-body" ? PwEvent.TaskCtx : PwEvent.Refused, no);
                         mSealed = P.RecCount();
+                        return PwEvent.More;
+                    }
+                    if (!mNamed)
+                    {
+                        long t = P.NowUs();
+                        no = P.RecStale(lot);
+                        mSnap.UsNamed = P.NowUs() - t;   // the first check repeats this compare: its budget must know the cost
+                        if (no != "same") return No(PwEvent.Refused, "statics");
+                        mNamed = true;
+                        return PwEvent.More;
                     }
                     rc = P.EaQueued();      // queued outside our calls: the page would lack it
                     if (rc != 0) return No(PwEvent.Refused, rc < 0 ? "ea-writer-unknown" : "ea-writer-used");
@@ -212,6 +225,7 @@ namespace Ts3Fixes
         PwEvent Final(ulong lot, bool again)
         {
             if (lot != mLot || mSnap == null || mSealed < 0) return No(PwEvent.Differs, "check no-snapshot");
+            if (!mNamed) return No(PwEvent.Differs, "check statics-not-compared");
             PwVerdict v = again ? PwCheckCore.Again(mWorld, mSnap) : PwCheckCore.Check(mWorld, mSnap, 8);
             P.Log("clouded: pw-check lot=0x" + lot.ToString("X") + " " + v);
             return v.Answer == PwResult.Same ? PwEvent.Done : No(v.Answer == PwResult.TaskHit ? PwEvent.TaskCtx : PwEvent.Differs, "check " + v.Reason);

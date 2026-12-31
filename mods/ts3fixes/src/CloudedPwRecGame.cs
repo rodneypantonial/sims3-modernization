@@ -93,9 +93,6 @@ namespace Ts3Fixes
                 return k.Kind + "|" + k.Type + "|" + k.Field + "|" + k.Key;
             }
 
-            // unknown counts as yes
-            public bool Stale() { return NamedStatics() != 1; }
-
             public int[] PreSave(object[] ours)
             {
                 return records.PreSaveRecords(delegate(Type t) { return t == typeof(ScriptCore.VisualEffect) || t == typeof(Sims3.Gameplay.Core.PersistableStopWatch); });   // exact: a mod type may carry the same name

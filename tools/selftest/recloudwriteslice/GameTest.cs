@@ -69,7 +69,7 @@ static partial class SliceTest
         foreach (int v in new int[] { 1280, 1397375567, 0, 0, 0, 0, 0 }) want.Write(v);
         Check("game: seed, header into the writer's stream", w.mWriter == Sims3.SimIFace.FastStreamWriter.Made && w.mWriter.Bytes() == want.Bytes());
         Check("game: seed, lot, tokens, task states last", string.Join(",", Calls.ToArray()) == "tkp 7,seed" && late == 1 && w.mObjectsInOrder[late].mObjectToSerialize == o[2]);
-        Check("game: unknown staleness", g.Stale());
+        Check("game: unknown staleness", g.NamedStatics() == 0);
         Check("game: bytes are the stream's", BitConverter.ToString(g.Bytes(o)) == want.Bytes());
 
         w.AddObject(new ScriptCore.VisualEffect()); w.AddObject(new Sims3.Gameplay.Core.PersistableStopWatch());
@@ -151,7 +151,7 @@ static partial class SliceTest
         string shared = Fixes.Shared();
         if (after != null) after();
         int first = Fixes.Named(g), again = Fixes.Named(g);     // twice: a build must not become the baseline
-        Check("named: " + what, first == want && again == want && g.Stale() == (want != 1));
+        Check("named: " + what, first == want && again == want);
         Check("named: shared map, counter and timers put back, " + what, Fixes.Shared() == shared);
         g.Free(o);
         Check("named: no baseline after free, " + what, Fixes.Named(g) == 0);
@@ -193,9 +193,9 @@ static partial class SliceTest
         int steps = 0;
         while (!p.RecStep(out no) && no == null && steps++ < 100) { }
         Check("port: stepped", no == null);
-        Check("port: seal refuses, staleness unknown", p.RecSeal(9) == "changed");
+        Check("port: sealed, statics unknown", p.RecSeal(9) == null && p.RecStale(9) == "unknown");
         p.RecClose();
-        Check("port: closed", p.RecCount() == -1 && ScriptCore.LoadSaveManager.Destroyed.Count == 1 && ran == 1);
+        Check("port: closed", p.RecSeal(9) == "records-closed" && p.RecCount() == -1 && ScriptCore.LoadSaveManager.Destroyed.Count == 1 && ran == 1);
         no = p.RecOpen(9, FakeHash);
         PwNat.OnSlice = () => { throw new InvalidOperationException("slice"); };
         Check("port: a thrown native step ends it", no == null && p.NatSlice() == -100 && ScriptCore.LoadSaveManager.Now() == "ea0 ea1 ea2");
@@ -283,7 +283,7 @@ namespace Ts3Fixes
         public static int Seal() { return 0; }
         public static void Abort() { }
     }
-    public interface IPortSlice { int NatSlice(); string RecOpen(ulong lot, RwsHasher hash); bool RecStep(out string refused); string RecSeal(ulong lot); int RecCount(); void RecClose(); }
+    public interface IPortSlice { int NatSlice(); string RecOpen(ulong lot, RwsHasher hash); bool RecStep(out string refused); string RecSeal(ulong lot); string RecStale(ulong lot); int RecCount(); void RecClose(); }
     public static partial class Fixes
     {
         public static List<string> Calls = new List<string>();

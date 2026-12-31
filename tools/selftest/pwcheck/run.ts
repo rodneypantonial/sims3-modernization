@@ -128,7 +128,7 @@ const cmuts: [string, string, string][] = [
   ['byte[] length ignored', 'if (x.Length != y.Length) return false;', 'if (x.Length > y.Length) return false;'],
   ['type ignored', 'if (b.GetType() != t) return false;', ''],
   ['unlisted type is same', 'if (!t.IsValueType || t.IsPrimitive) return false;', 'if (!t.IsValueType || t.IsPrimitive) return true;'],
-  ['enum changed', 'if (t.IsEnum) return a.Equals(b);', 'if (t.IsEnum) return true;'],
+  ['enum changed', 'if (!t.IsValueType || t.IsPrimitive) return false;', 'if (t.IsEnum) return true; if (!t.IsValueType || t.IsPrimitive) return false;'],
   ['struct fields not compared', '|| !SameValue(x, f.GetValue(b))', ''],
   ['array in a struct passes', 'x is Array || ', ''],
   ['private struct fields skipped', ' | BindingFlags.NonPublic', ' | BindingFlags.Static'],
@@ -163,8 +163,8 @@ const cmuts: [string, string, string][] = [
   ['made and gone not logged', '" made-gone=" + MadeGone', '" made-gone=" + 0'],
   ['create ring head not checked', 'if (creates < s.CreateRead || ', 'if ('],
   ['destroy ring head not checked', 'destroys < s.DestroyRead || destroys < s.DestroyAt', 'destroys < -9'],
-  ['creates during the hash', 'if (w.CreateHead() != creates || ', 'if ('],
-  ['destroys during the hash', ' || w.DestroyHead() != destroys)', ')'],
+  ['creates during the hash', 'if (w.CreateHead() != creates || w.DestroyHead() != destroys) return Say(v, PwResult.Changed, "ring-moved");   //', 'if (w.DestroyHead() != destroys) return Say(v, PwResult.Changed, "ring-moved");   //'],
+  ['destroys during the hash', ' || w.DestroyHead() != destroys) return Say(v, PwResult.Changed, "ring-moved");   //', ') return Say(v, PwResult.Changed, "ring-moved");   //'],
   ['lot object missing from the page', 'if (!s.Known.ContainsKey(id)) {', 'if (id == 1) {'],
   ['unknown lot list at seal', 'if (s.LotIds == null) { v.Reason = "lot-ids"; return null; }', ';'],
   ['a lost ring is forgotten', 'if (s.Lost != null) return Say(v, s.LostAs, s.Lost);', ''],
@@ -186,7 +186,7 @@ const cmuts: [string, string, string][] = [
   ['hash no answer is changed', 'if (rc < 0 || info[0] < 0) return', 'if (rc < -9) return'],
   ['threads not capped', 'threads > 8 ? 8 : threads', 'threads'],
   ['half stamped checked', 'if (s.Bad || s.Stamped != s.Records.Length)', 'if (s.Bad)'],
-  ['failed stamp forgotten', 's.Stamped += n; return true; }\n            }\n            catch (Exception) { }\n            s.Bad = true;', 's.Stamped += n; return true; }\n            }\n            catch (Exception) { }'],
+  ['failed stamp forgotten', 's.UsStamp += w.NowUs() - t; return true; }\n            }\n            catch (Exception) { }\n            s.Bad = true;', 's.UsStamp += w.NowUs() - t; return true; }\n            }\n            catch (Exception) { }'],
   ['failed stamp counted', 'w.Stamp(s.Records, s.Fmts, s.Was, s.Loc, from, n) == 0', 'w.Stamp(s.Records, s.Fmts, s.Was, s.Loc, from, n) >= 0'],
   ['stamp gap taken', 'from == s.Stamped && ', ''],
   ['old ts3native used', 'w.IcVersion() >= kIcVersion', 'w.IcVersion() >= 0'],
@@ -195,7 +195,7 @@ const cmuts: [string, string, string][] = [
   ['any magic', 'w.PwCap() == kPwCap', 'w.PwCap() != 0'],
   ['records not copied', 's.Records = (object[])records.Clone();', 's.Records = records;'],
   ['null record sealed', '|| Array.IndexOf(records, null) >= 0', ''],
-  ['a throw is same', 'return Say(v, PwResult.Unknown, "threw "', 'return Say(v, PwResult.Same, "threw "'],
+  ['a throw is same', 'info[4]);\n            }\n            catch (Exception x) { return Say(v, PwResult.Unknown, "threw "', 'info[4]);\n            }\n            catch (Exception x) { return Say(v, PwResult.Same, "threw "'],
 ];
 // the game glue is compiled by no test here, so its side-effect rule is read from the source: the check must not write ts3fixes state
 const glue = readFileSync(join(ROOT, 'mods/ts3fixes/src/CloudedPwCheck.cs'), 'utf8');

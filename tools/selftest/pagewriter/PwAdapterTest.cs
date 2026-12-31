@@ -49,15 +49,15 @@ sealed class Port : IPwPort, IPwWorld
     public void Log(string s) { Lines.Add(s); }
     // the world of the final check
     public ulong[] LastWas = new ulong[0];   // no check yet: a named check fails, not a null reference
-    public int IcVersion() { return 23; } public string ExecuteType(ulong id) { return "None"; } public int TaskContexts(ulong[] ids) { return Ctx; }
+    public int IcVersion() { return PwCheckCore.kIcVersion; } public int PwCap() { return PwCheckCore.kPwCap; } public string ExecuteType(ulong id) { return "None"; } public int TaskContexts(ulong[] ids) { return Ctx; }
     public int RecordCount() { return mCount(); } public long SimStamp() { C("base"); return Sim; } public long RecloudGen() { return 7; }
-    public IntPtr[] Statics(out IntPtr[] s) { s = new IntPtr[] { (IntPtr)1 }; return new IntPtr[] { (IntPtr)2 }; } public object[] TaskStates() { return new object[0]; }
+    public int NamedStatics() { return 1; } public string Names = "same"; public long NameMs = 1; public string RecStale(ulong l) { C("recstale"); Ms += NameMs; return Names; } public object[] TaskStates() { return new object[0]; }
     public int Stamp(object[] r, byte[] f, ulong[] was, ulong[] loc, int from, int n) { C("stamp"); for (int i = from; i < from + n; i++) was[i] = HashOf; return StampRc; }
-    public int StaticsDiffer(IntPtr[] a, IntPtr[] b) { return 0; }
-    public int Hash(object[] r, byte[] f, ulong[] was, ulong[] loc, int t, int[] info) { C("hash"); LastWas = was; return 0; }
+    public int Hash(object[] r, byte[] f, ulong[] was, ulong[] loc, int t, int[] info) { C("hash"); LastWas = was; info[0] = 0; return 0; }
     public ulong LotId() { return 1; } public ulong[] LotIds() { C("lotids"); return Page; } public int ArmCreates() { return 1; }
     public int CreateHead() { return Creates; } public int DestroyHead() { return 0; } public ulong CreatedId(int s) { return 0; } public ulong DestroyedId(int s) { return 0; }
     public ulong Holder(ulong i) { return 0; } public ulong LotOf(ulong i) { return 0; }
+    public ulong[] Kids = new ulong[0]; public ulong[] Children(ulong i) { C("children"); return Kids; } public object LotObject() { return this; }
 }
 
 static class T
@@ -91,6 +91,26 @@ static class T
         Ok(p.Calls.IndexOf("recopen") < p.Calls.IndexOf("natstart") && p.Calls.IndexOf("natstart") < p.Calls.IndexOf("natslice"), "started after the seed");
         Ok(p.Calls.FindAll(delegate(string s) { return s == "natslice"; }).Count == 2 && p.Calls.FindAll(delegate(string s) { return s == "natstart"; }).Count == 1, "1 is more, 0 is done, one start");
         Ok(p.Calls.FindAll(delegate(string s) { return s == "detach"; }).Count == 1, "one detach");
+
+        int held = p.Calls.IndexOf("children"), named = p.Calls.IndexOf("recstale");
+        Ok(held >= 0 && held < p.Calls.IndexOf("natopen"), "children held before the native open");
+        Ok(Count(p, "recstale") == 1 && named > p.Calls.IndexOf("recseal") && named < p.Calls.IndexOf("natseal"), "names compared once, between the two seals");
+        Ok(p.Calls.FindIndex(p.Calls.IndexOf("recseal"), delegate(string s) { return s == "step"; }) < named && p.Calls.FindIndex(named, delegate(string s) { return s == "step"; }) < p.Calls.IndexOf("natseal"), "the compare has a step of its own");
+        foreach (ulong[] kids in new ulong[][] { null, new ulong[] { 12 } })
+        {
+            p = new Port(); p.Kids = kids; Stays(p, "hold", "hold " + (kids == null ? "unknown" : "outside the page")); Ok(!p.Calls.Contains("natopen"), "hold refuses before the writer");
+        }
+        foreach (string names in new string[] { "changed", "unknown", null })
+        {
+            p = new Port(); p.Names = names; Stays(p, "statics", "names " + names); Ok(!p.Calls.Contains("natseal") && p.Calls.Contains("natclose"), "no native seal, closed");
+        }
+        p = new Port(); p.NameMs = 201; Stays(p, "check over-budget", "the compare counts in the first check");
+        p = new Port(); PwAdapter c = new PwAdapter(p); c.Slice(PwPhase.Open, 1); c.Slice(PwPhase.Seed, 1); while (c.Slice(PwPhase.Managed, 1) == PwEvent.More) { }
+        Ok(c.Slice(PwPhase.Seal, 1) == PwEvent.More && !p.Calls.Contains("recstale") && c.Check(1) == PwEvent.Differs && c.Reason == "check statics-not-compared", "no check without the compare: " + c.Reason);
+        c.Slice(PwPhase.Open, 1); Ok(c.Slice(PwPhase.Seed, 1) == PwEvent.Done, "opened again"); while (c.Slice(PwPhase.Managed, 1) == PwEvent.More) { }
+        c.Slice(PwPhase.Seal, 1); c.Slice(PwPhase.Seal, 1); Ok(c.Check(1) == PwEvent.Done, "compared: " + c.Reason);
+        c.Slice(PwPhase.Open, 1); c.Slice(PwPhase.Seed, 1); while (c.Slice(PwPhase.Managed, 1) == PwEvent.More) { }
+        c.Slice(PwPhase.Seal, 1); Ok(c.Check(1) == PwEvent.Differs, "the next take compares again");
 
         p = new Port(); p.DoorsRc = 0; Run(p); Ok(p.Packed == null, "no doors, no resource");
         p = new Port(); p.DoorsRc = -1; Stays(p, "doors-unknown", "doors"); Ok(!p.Calls.Contains("natopen"), "doors refuse before the writer");

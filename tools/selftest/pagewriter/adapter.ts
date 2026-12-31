@@ -29,6 +29,9 @@ const wires: [string, boolean][] = [
   ['page-in closes the take', /static void RcBeforePageIn\(ulong id\)\n\s*\{(?:(?!\n        \})[^])*?\bPwPageIn\(\);/.test(R) && /static void PwPageIn\(\)[^\n]*sPwPlay\.PageIn\(\)/.test(P)],
   ['records closed with the world', /void WorldGone\(\) \{[^\n]*mRec\.Close\(\)/.test(P)],
   ['native calls trapped', ['Open(lot)', 'Start(ids)', 'Seal()'].every(c => P.includes(`Rec().Trapped(delegate { return PwNat.${c}; },`))],
+  ['names compared with the seed', P.includes('w.Named = mRecGame.NamedStatics;') && P.includes('return mRec.Stale();')],
+  ['named baseline ends with the world', /void WorldGone\(\) \{[^\n]*mWorld\.Named = null;/.test(P)],
+  ['half wired refuses', /if \(kStates == null\) return "task-states-missing";\n\s*return L\.Slice == null \? "no-drop-record" : null;/.test(P) && P.includes('w.States = kStates;')],
   ['refused slice names the step', P.includes('}) ? rc : -100;')],
   ['no fallback to EA', /while \(PwStep\(\)\) yield return true;[^]{0,500}?yield break;\n/.test(R)],
 ];
@@ -70,6 +73,14 @@ if (process.argv.includes('--mutate') && !bad) {
     ['more read as done', 'return rc == 0 ? PwEvent.Done : rc == 1 ? PwEvent.More : No(PwEvent.Fail, "native-slice', 'return rc >= 0 ? PwEvent.Done : No(PwEvent.Fail, "native-slice'],
     ['start not checked', 'if (rc != 0) return No(PwEvent.Fail, "native-start', 'if (rc > 0) return No(PwEvent.Fail, "native-start'],
     ['bytes lost', 'Bytes = bytes;', ''],
+    ['hold not called', 'if (!PwCheckCore.Hold(mWorld, mSnap, 0, ids.Length))', 'if (false)'],
+    ['hold answer ignored', 'if (!PwCheckCore.Hold(mWorld, mSnap, 0, ids.Length))', 'if (!PwCheckCore.Hold(mWorld, mSnap, 0, ids.Length) && false)'],
+    ['compare skipped', 'if (!mNamed)\n', 'if (!mNamed && (mNamed = true) && false)\n'],
+    ['check without the compare', 'if (!mNamed) return No(PwEvent.Differs, "check statics-not-compared");', ''],
+    ['compare kept for the next take', 'mChanged = mNamed = false;', 'mChanged = false;'],
+    ['unknown names pass', 'if (no != "same")', 'if (no == "changed")'],
+    ['changed names pass', 'if (no != "same")', 'if (no == "unknown" || no == null)'],
+    ['compare time not in the first check', 'mSnap.UsNamed = P.NowUs() - t;', ''],
     ['longest step lost', 'if (now - t > mLongest) mLongest = now - t;', ''],
   ];
   let killed = 0;

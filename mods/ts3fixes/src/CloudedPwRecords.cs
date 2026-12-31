@@ -94,7 +94,7 @@ namespace Ts3Fixes
     {
         object[] Make(RwsHasher hash, out IRwsRecords records);    // private writer, stream, native writer, task states
         int Seed(object[] ours);        // header and RcSeed; returns the task states' record number
-        bool Stale();                   // unknown = true
+        int NamedStatics();             // now against the seed: 1 same, -1 changed, else unknown
         int[] PreSave(object[] ours);   // null: a PersistPreSave type that is not allowed
         int[] TaskCodes(object[] ours); // null: not known
         byte[] Bytes(object[] ours);
@@ -114,7 +114,8 @@ namespace Ts3Fixes
         object[] ours;
         IRwsRecords records;
         PwRecordWrite write;
-        public byte[] Page;             // the script resource after a good Seal
+        byte[] bytes;                   // of a good Seal, not yet compared
+        public byte[] Page;             // the script resource after a good Seal and a Stale that said "same"
 
         public PwRec(IPwRecGame g, RwsGet staticGet, RwsSet staticSet, RwsClock us) { game = g; get = staticGet; set = staticSet; clock = us; }
 
@@ -182,11 +183,22 @@ namespace Ts3Fixes
             {
                 int[] pre = game.PreSave(ours);
                 if (pre == null) return "presave-type";
-                if (!write.Seal(game.Stale, pre, game.TaskCodes(ours))) return write.Refused ?? "records-closed";
-                Page = game.Bytes(ours);
-                return Page == null ? "records-bytes" : null;
+                if (!write.Seal(delegate { return false; }, pre, game.TaskCodes(ours))) return write.Refused ?? "records-closed";
+                bytes = game.Bytes(ours);     // the statics are compared in Stale, a step of its own
+                return bytes == null ? "records-bytes" : null;
             }
             catch (Exception x) { return "records-seal " + x.GetType().Name + " " + x.Message; }
+        }
+
+        // "same", "changed" or "unknown"; only "same" gives the page out
+        public string Stale()
+        {
+            if (bytes == null) return "unknown";
+            int n;
+            try { n = game.NamedStatics(); }
+            catch (Exception) { n = 0; }
+            if (n == 1) Page = bytes;
+            return n == 1 ? "same" : n == -1 ? "changed" : "unknown";
         }
 
         public void Close()
@@ -194,7 +206,7 @@ namespace Ts3Fixes
             if (ours == null) return;
             if (write != null) write.Abort(1);   // ends an open write; theirs are already in the statics
             object[] o = ours;
-            ours = null; records = null; write = null;
+            ours = null; records = null; write = null; bytes = null;
             game.Free(o);
         }
 

@@ -30,10 +30,10 @@ static partial class SliceTest
 
     sealed class RecGame : IPwRecGame
     {
-        public Fake F = new Fake(); public IRwsRecords Real; public Func<int> OnSeed; public Func<int[]> Pick; public int Freed; public bool Old, NoType, NoBytes, Throws;
+        public Fake F = new Fake(); public IRwsRecords Real; public Func<int> OnSeed; public Func<int[]> Pick; public int Freed; public int Names = 1; public bool NoType, NoBytes, Throws;
         public object[] Make(RwsHasher h, out IRwsRecords r) { F.Objs[7] = 1; r = Real ?? F; return new object[] { 10, 11, 12 }; }
         public int Seed(object[] o) { if (Throws) throw new InvalidOperationException("seed"); return OnSeed == null ? 10 : OnSeed(); }
-        public bool Stale() { return Old; }
+        public int NamedStatics() { if (Names == 9) throw new InvalidOperationException("names"); return Names; }
         public int[] PreSave(object[] o) { return Pick != null ? Pick() : NoType ? null : new int[0]; }
         public int[] TaskCodes(object[] o) { return new int[] { -1 }; }
         public byte[] Bytes(object[] o) { return NoBytes ? null : new byte[] { 1 }; }
@@ -56,7 +56,7 @@ static partial class SliceTest
         bool mine = false;
         Check("rec: run has ours", p.Run(() => mine = statics[1].Equals(11)) && mine && Theirs());
         while (!p.Step(30, out no)) Check("rec: between steps", no == null && Theirs());
-        Check("rec: sealed with a page", p.Seal() == null && p.Page != null && Theirs() && p.Count == g.F.Count);
+        Check("rec: sealed with a page", p.Stale() == "unknown" && p.Seal() == null && p.Page == null && p.Stale() == "same" && p.Page != null && Theirs() && p.Count == g.F.Count);
         p.Close(); p.Close();
         Check("rec: freed once", g.Freed == 1 && p.Count == -1);
         g = new RecGame(); g.Throws = true; p = Rec(g);
@@ -64,13 +64,21 @@ static partial class SliceTest
         g.Throws = false; g.F = new Fake();
         Check("rec: opens after a failure", p.Open(null) == null);
         Check("rec: failed run", !p.Run(() => { throw new InvalidOperationException("native"); }) && Theirs() && p.Seal() != null);
-        foreach (string want in new string[] { "presave-type", "changed", "records-bytes" })
+        foreach (string want in new string[] { "presave-type", "records-bytes" })
         {
-            g = new RecGame(); g.NoType = want == "presave-type"; g.Old = want == "changed"; g.NoBytes = want == "records-bytes"; p = Rec(g);
+            g = new RecGame(); g.NoType = want == "presave-type"; g.NoBytes = want == "records-bytes"; p = Rec(g);
             p.Open(null);
             while (!p.Step(1000, out no) && no == null) { }
             string got = p.Seal(); p.Close();
-            Check("rec: " + want, got == want && p.Page == null && Theirs() && g.Freed == 1);
+            Check("rec: " + want, got == want && p.Stale() == "unknown" && p.Page == null && Theirs() && g.Freed == 1);
+        }
+        foreach (int names in new int[] { -1, 0, 9 })
+        {
+            g = new RecGame(); g.Names = names; p = Rec(g); p.Open(null);
+            while (!p.Step(1000, out no) && no == null) { }
+            Check("rec: statics " + names, p.Seal() == null && p.Stale() == (names == -1 ? "changed" : "unknown") && p.Page == null && Theirs());
+            g.Names = 1; p.Close();
+            Check("rec: no compare after the close " + names, p.Stale() == "unknown" && p.Page == null);
         }
     }
 
@@ -121,7 +129,7 @@ static partial class SliceTest
             p.Step(1, out no); p.Step(1, out no);       // entries 0 and 1 are written and hashed
             if (remove) w.mObjectsInOrder[1] = new Writer.ObjectEntry { mReference = -1 };
             for (int n = 0; no == null && !p.Step(1, out no) && n < 100; n++) { }
-            if (no == null) no = p.Seal();
+            if (no == null && (no = p.Seal()) == null && p.Stale() != "same") no = "stale";
         }
         bool back = Theirs();           // before Close: every way out of a call leaves theirs
         p.Close(); found = got;
