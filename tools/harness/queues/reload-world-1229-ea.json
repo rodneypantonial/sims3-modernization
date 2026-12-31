@@ -14,24 +14,6 @@
     "clouded: saveload source open France_0x0859db3c.nhd (read, no world up): the page-in source of this load's deferred lots"
    ]
   },
-  "\"world_file\":\"[^\"]*France": {
-   "match": [
-    "{\"world_file\":\"France.world\",\"away\":false}"
-   ],
-   "noMatch": [
-    "{\"world_file\":\"Bridgeport.world\",\"away\":false}"
-   ]
-  },
-  "^(?=.*\"world_file\":\"[^\"]*Bridgeport)(?=.*\"away\":false)": {
-   "match": [
-    "{\"away\":false,\"world_file\":\"Bridgeport.world\"}",
-    "{\"world_file\":\"Bridgeport.world\",\"away\":false}"
-   ],
-   "noMatch": [
-    "{\"world_file\":\"China.world\",\"away\":false}",
-    "{\"world_file\":\"Bridgeport.world\",\"away\":true}"
-   ]
-  },
   "^compaction: verdict COMPACT ": {
    "match": [
     "compaction: verdict COMPACT after save #1"

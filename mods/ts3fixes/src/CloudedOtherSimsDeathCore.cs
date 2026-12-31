@@ -88,3 +88,8 @@ namespace Ts3Fixes
 // mutant: ["leftover too early","return !i.Exempt && i.Ended && i.PassesSinceAct >= 2 && !i.Reaping && !inSlot;","return !i.Exempt && i.Ended && !i.Reaping && !inSlot;"]
 // mutant: ["leftover under the reaper","return !i.Exempt && i.Ended && i.PassesSinceAct >= 2 && !i.Reaping && !inSlot;","return !i.Exempt && i.Ended && i.PassesSinceAct >= 2 && !inSlot;"]
 // mutant: ["leftover in a slot","return !i.Exempt && i.Ended && i.PassesSinceAct >= 2 && !i.Reaping && !inSlot;","return !i.Exempt && i.Ended && i.PassesSinceAct >= 2 && !i.Reaping;"]
+// mutant: ["exempt Sim acted on","if (i.Exempt) return Do(kNone, \"household\");",""]
+// mutant: ["ended twice","if (i.Ended) return Do(kHold, \"already dead\");",""]
+// mutant: ["acts again while ending","if (i.PassesSinceAct > 0) return Do(kHold, \"ending\");",""]
+// mutant: ["pet without reaper ends","if (!ea && i.Pet) return Do(kHold, \"pet without reaper\");",""]
+// mutant: ["lot offered while dying","return dying > 0 || anyReaping || graveFading;","return anyReaping || graveFading;"]

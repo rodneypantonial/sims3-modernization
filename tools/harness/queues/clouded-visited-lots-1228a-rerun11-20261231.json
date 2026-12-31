@@ -104,14 +104,6 @@
     "ts3fixes: visitorclear watch: start sim=Mortimer Goth id=123 marked=False"
    ]
   },
-  "^visitorclear oldwindow: set$": {
-   "match": [
-    "visitorclear oldwindow: set"
-   ],
-   "noMatch": [
-    "visitorclear oldwindow: none"
-   ]
-  },
   "^ts3fixes: clouded-desim: recover-allowed-return sim=[^=]+ by=NRaasOverwatch has-sim=1 n=": {
    "match": [
     "ts3fixes: clouded-desim: recover-allowed-return sim=Gunther Goth by=NRaasOverwatch has-sim=1 n=1"
