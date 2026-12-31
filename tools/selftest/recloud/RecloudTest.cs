@@ -268,6 +268,34 @@ static class RecloudTest
         Chk(RecloudCore.Missing(RecloudCore.PageLines(k, x.Nodes(), one), RecloudCore.PageLines(k, x.Nodes(), new Dictionary<ulong, uint>())).Count == 1, "a slot change is a difference");
     }
 
+    static RecloudCore.TripRec Trip(ulong dest) { return new RecloudCore.TripRec { Dest = dest, Lot = 1, At = 0 }; }
+    // TripStep(rec, gone, player, cancelling, busy, lotOut, attempt, now)
+    static int Tr(RecloudCore.TripRec r, bool lotOut, long now) { return RecloudCore.TripStep(r, false, false, false, false, lotOut, false, now); }
+    static void TripResume()
+    {
+        long up = RecloudCore.kTrGiveUpUs, end = RecloudCore.kCancelKeptUs;
+        RecloudCore.TripRec r = Trip(2);
+        Chk(Tr(r, false, 1) == RecloudCore.kTrWait && Tr(r, true, 2) == RecloudCore.kTrResume, "tied resume: after the lot is out");
+        Chk(Tr(r, true, 3) == RecloudCore.kTrDone, "tied resume: only once");
+        r = Trip(2);
+        Chk(Tr(r, false, up - 1) == RecloudCore.kTrWait && Tr(r, false, up) == RecloudCore.kTrResume, "tied resume: the lot never goes out");
+        Chk(RecloudCore.TripStep(Trip(2), false, false, false, false, false, true, up) == RecloudCore.kTrWait, "tied resume: waits while a job runs");
+        r = Trip(1);
+        Chk(Tr(r, true, 1) == RecloudCore.kTrWait && Tr(r, true, up) == RecloudCore.kTrWait, "tied resume: not to the lot while it is out");
+        Chk(Tr(r, false, up + 1) == RecloudCore.kTrResume, "tied resume: when the destination comes back in");
+        r = Trip(1);
+        Chk(Tr(r, false, up) == RecloudCore.kTrWait && Tr(r, false, end) == RecloudCore.kTrExpired, "tied resume: a destination that never goes out waits for expiry");
+        r = Trip(1); Tr(r, true, 1);
+        Chk(Tr(r, true, end) == RecloudCore.kTrExpired, "tied resume: expired");
+        Chk(RecloudCore.TripStep(Trip(2), true, false, false, false, false, false, 1) == RecloudCore.kTrGone, "tied resume: Sim gone");
+        Chk(RecloudCore.TripStep(Trip(2), false, true, false, false, false, false, 1) == RecloudCore.kTrPlayer, "tied resume: Sim became household");
+        Chk(RecloudCore.TripStep(Trip(2), false, false, false, true, true, false, 1) == RecloudCore.kTrBusy, "tied resume: Sim busy");
+        Chk(RecloudCore.TripStep(Trip(2), false, false, true, false, true, false, 1) == RecloudCore.kTrWait, "tied resume: the cancel is not done yet");
+        Chk(!RecloudCore.TripOtherWork(true, false, false), "tied resume: an autonomous action is not other work");
+        Chk(RecloudCore.TripOtherWork(false, false, false) && RecloudCore.TripOtherWork(true, true, false) && RecloudCore.TripOtherWork(true, false, true), "tied resume: a pushed, a higher or a visit action is other work");
+        Chk(RecloudCore.TripUnheld(5, 10, 100) == 5 + 90 && RecloudCore.TripUnheld(50, 10, 100) == 100, "tied resume: held time is not counted");
+    }
+
     static int Main()
     {
         // ---- recloud-age harness op (spawngate-repro-sv-1207: catch-up dt 1.0h, no spawner alarm due) ----
@@ -936,6 +964,7 @@ static class RecloudTest
         }
         Chk(RecloudCore.NpcTieHolds(true, true, false, false, false, false) && RecloudCore.NpcTieHolds(false, true, false, false, false, false), "npc cancel: visiting holds with the tied switch on and off");
         Chk(!RecloudCore.NpcTieHolds(false, false, false, false, false, false), "npc cancel: no tie holds nothing");
+        TripResume();
         Chk(RecloudCore.NpcCancelBlock(true, true, true, true, true, true, true) == "household or unknown scope", "npc cancel: household is named first");
         foreach (string t in new[] { "Die", "DeathReaction", "KillSim", "GrimReaper", "ReapSoul", "GiveBirth", "GoIntoLabor", "FeedBaby", "Marry", "WeddingToast", "ProposeSim",
             "Funeral", "MournAtStone", "PartyToast", "ArrestSim", "PutOutFire", "ExtinguishSim", "Burglarize", "RepairSink", "RepoObject", "DeliverPizza", "CleanCounter", "WorkInRabbitHole", "JobTask", "PerformSong" })

@@ -41,14 +41,17 @@ namespace Ts3Fixes
                 {
                     InteractionInstance i = s.InteractionQueue.GetCurrentInteraction();
                     if (i != null) act = i.GetType().Name;
+                    TrCapture(s, sRtNc[s].Errand, lot.LotId);
                     s.InteractionQueue.CancelAllInteractions();
                     ok = true;
                 }
+                catch (Sims3.SimIFace.ResetException) { throw; }
                 catch (Exception) { }
                 e.N++; e.At = t0;   // a failed cancel counts too: it is tried again at a later scan, not for ever
                 DiagLine("recloud route-cancel-npc" + who + " interaction=" + act + " try=" + e.N + " cancel=" + (ok ? "ea" : "failed") + " ms=" + (CbNowUs() - t0) / 1000.0);
                 return true;
             }
+            catch (Sims3.SimIFace.ResetException) { throw; }
             catch (Exception) { return false; }   // unreadable: counts as household
         }
     }

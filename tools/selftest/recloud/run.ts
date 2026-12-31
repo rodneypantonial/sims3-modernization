@@ -69,6 +69,16 @@ for (const [name, re] of [
 
 // one mutation per rule: [name, exact text in RecloudCore.cs, replacement]
 const MUTATIONS: [string, string, string][] = [
+  ['tied resume: the lot that never goes out loses the trip', '!(r.WasOut || r.Dest != r.Lot && !attempt && age >= kTrGiveUpUs)', '!r.WasOut'],
+  ['tied resume: a visit to the re-clouded lot goes at 60 s', 'r.Dest != r.Lot && !attempt', '!attempt'],
+  ['tied resume: a household Sim is pushed', 'else if (player) a = kTrPlayer;', ''],
+  ['tied resume: pushed while the cancel is queued', 'else if (cancelling || ', 'else if ('],
+  ['tied resume: an autonomous action is other work', 'return !autonomous || aboveAutonomous || visit;', 'return true;'],
+  ['tied resume: a queued visit is not other work', 'aboveAutonomous || visit;', 'aboveAutonomous;'],
+  ['tied resume: a higher priority is not other work', '!autonomous || aboveAutonomous ||', '!autonomous ||'],
+  ['tied resume: the clocks run while held', 'return UnheldT0(at, Math.Max(at, heldSinceUs), nowUs);', 'return at;'],
+  ['tied resume: pushed to the lot while it is out', 'lotOut && r.Dest == r.Lot || ', ''],
+  ['tied resume: resumed again', 'if (r.Done) return kTrDone;', ''],
   ['ids-diff: a lost object passes', '(lost + added == 0 ? "PASS"', '(added == 0 ? "PASS"'],
   ['ids-diff: a new object passes', '(lost + added == 0 ? "PASS"', '(lost == 0 ? "PASS"'],
   ['ids-diff: loose objects are judged', 'if (l) loose++; else lost++;', 'lost++;'],
@@ -515,6 +525,13 @@ console.log(`recloud wiring: ${WIRING.length} call sites ok, ${WIRING.length} mu
   const W2: [string, string, string, string][] = [
     ['tied cancel: the switch off keeps the ties', 'RecloudCore.cs', 'visiting || !free && (', 'visiting || false && ('],
     ['tied cancel: the switch on frees the ties', 'RecloudCore.cs', 'visiting || !free && (', 'visiting || ('],
+    ['tied resume: captured before the trigger cancel', 'CloudedRecloudNpcCancel.cs', 'TrCapture(c.S, c.Errand, lot);\n                    try { c.S.InteractionQueue.CancelAllInteractions(); }', ''],
+    ['tied resume: captured before the route cancel', 'CloudedRecloudRouteCancel.cs', 'TrCapture(s, sRtNc[s].Errand, lot.LotId);\n                    s.InteractionQueue.CancelAllInteractions();', ''],
+    ['tied resume: stepped', 'CloudedBorn.cs', 'TrStep();   // cloudedrecloudtiedcancel', ''],
+    ['tied resume: pushed as a resume', 'CloudedRecloudNpcCancel.cs', 'FsvPush(s, dest, true, out no)', 'FsvPush(s, dest, false, out no)'],
+    ['tied resume: household guard wired', 'CloudedRecloudNpcCancel.cs', 'TripStep(t, gone, !gone && IsPlayerSim(s), cancelling, other != null,', ''],
+    ['tied resume: other work wired', 'CloudedRecloudNpcCancel.cs', 'TripOtherWork(i.Autonomous, i.GetPriority().Level > InteractionPriorityLevel.Autonomous, i is VisitLot || i is VisitCommunityLot)', ''],
+    ['tied resume: held time wired', 'CloudedRecloudNpcCancel.cs', 't.At = RecloudCore.TripUnheld(t.At, sTrHeld, now);', ''],
     ['route cancel: off by switch', 'CloudedRecloudRouteCancel.cs', 'if (!ShortcutOn("cloudedrecloudroutecancel")) return false;', ''],
     ['route cancel: household, selected and unknown refused', 'CloudedRecloudRouteCancel.cs', 'if (UdPlayer(s) || s.SimDescription == null ||', 'if ('],
     ['route cancel: NPC guards (on screen, unknown scope) refuse', 'CloudedRecloudRouteCancel.cs', 'if (RtNcAsk(s, "route", lot.LotId) == null) return false;', ''],
