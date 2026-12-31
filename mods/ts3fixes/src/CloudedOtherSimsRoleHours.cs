@@ -1,6 +1,6 @@
 // Clouded lots, package RH: role Sims in role hours, tourist, bartender. EA ends the role, the body fades, the role stays; EA's own
 // StartRole makes the body again. Handoff: docs/handoff/clouded-held-rh-1228.md. EA line numbers: 1.69 Sims3GameplaySystems.il.
-// EndRole can sleep (RoleSpecialMerchant, outfit switch), so it never runs under a frame of ours: EA's OneShotFunction calls it.
+// EndRole can sleep (RoleSpecialMerchant, outfit switch), so it never runs under a frame of ours: EA's OneShotFunctionTask calls it.
 using System;
 using System.Collections.Generic;
 using System.Reflection;
@@ -120,7 +120,7 @@ namespace Ts3Fixes
             sOsRhEnding[r] = s;
             if (OsPostOn(r.RoleGivingObject, lot)) sOsRhOwnPost[r] = true; else sOsRhOwnPost.Remove(r);
             MethodInfo end = typeof(Role).GetMethod("EndRole", BindingFlags.Instance | BindingFlags.NonPublic, null, Type.EmptyTypes, null);
-            Simulator.AddObject(new OneShotFunction((Function)Fixes.Bind(typeof(Function), r, BodyOn(r.GetType(), end))));   // EA types only: a save that catches it names nothing of ours
+            Simulator.AddObject(new Sims3.Gameplay.OneShotFunctionTask((Function)Fixes.Bind(typeof(Function), r, BodyOn(r.GetType(), end))));   // a Task, never saved (docs/1043 G5); OneShotFunction would be
             return true;
         }
 
