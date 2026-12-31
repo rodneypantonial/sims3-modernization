@@ -118,7 +118,11 @@ const cmuts: [string, string, string][] = [
   ['byte[] by length only', 'if (x[i] != y[i]) return false;', ';'],
   ['byte[] length ignored', 'if (x.Length != y.Length) return false;', 'if (x.Length > y.Length) return false;'],
   ['type ignored', 'if (b.GetType() != t) return false;', ''],
-  ['unlisted type is same', 'return a.Equals(b);\n            return false;', 'return a.Equals(b);\n            return true;'],
+  ['unlisted type is same', 'if (!t.IsValueType || t.IsPrimitive) return false;', 'if (!t.IsValueType || t.IsPrimitive) return true;'],
+  ['enum changed', 'if (t.IsEnum) return a.Equals(b);', ''],
+  ['struct fields not compared', '|| !SameValue(x, f.GetValue(b))', ''],
+  ['array in a struct passes', 'x is Array || ', ''],
+  ['private struct fields skipped', ' | BindingFlags.NonPublic', ' | BindingFlags.Static'],
   ...['int', 'uint', 'long', 'ulong', 'short', 'ushort', 'byte', 'sbyte', 'char', 'bool', 'string', 'IntPtr'].map((k): [string, string, string] => [k + ' not listed', `typeof(${k})`, 'typeof(PwVerdict)']),
   ['lot list length not compared', 'if (now.Length != s.LotIds.Length) return', 'if (now.Length > s.LotIds.Length) return'],
   ['lot list ids not compared', 'if (now[i] != s.LotIds[i]) return', 'if (now[i] == 0) return'],
@@ -148,12 +152,18 @@ const cmuts: [string, string, string][] = [
   ['a destroy before the seal counts', 'if (q >= s.DestroyAt) {', 'if (q >= 0) {'],
   ['made and gone not counted', 'v.MadeGone++;', ''],
   ['made and gone not logged', '" made-gone=" + MadeGone', '" made-gone=" + 0'],
-  ['create ring head not checked', 'if (creates < s.CreateFrom || ', 'if ('],
-  ['destroy ring head not checked', 'creates < s.CreateFrom || destroys < s.DestroyAt', 'creates < s.CreateFrom'],
+  ['create ring head not checked', 'if (creates < s.CreateRead || ', 'if ('],
+  ['destroy ring head not checked', 'destroys < s.DestroyRead || destroys < s.DestroyAt', 'destroys < -9'],
   ['creates during the hash', 'if (w.CreateHead() != creates || ', 'if ('],
   ['destroys during the hash', ' || w.DestroyHead() != destroys)', ')'],
   ['lot object missing from the page', 'if (!s.Known.ContainsKey(id)) {', 'if (id == 1) {'],
   ['unknown lot list at seal', 'if (s.LotIds == null) { v.Reason = "lot-ids"; return null; }', ';'],
+  ['a lost ring is forgotten', 'if (s.Lost != null) return Say(v, s.LostAs, s.Lost);', ''],
+  ['a failed read is not kept', 's.Lost = reason; ', ''],
+  ['slices do not read the rings', 'try { int c, d; return s.Lost == null && Read(w, s, v, out c, out d); }', 'try { return s.Lost == null; }'],
+  ['destroy cursor not advanced', 's.DestroyRead = destroys;', ''],
+  ['create cursor not advanced', 's.CreateRead = creates;', ''],
+  ['check counts gone once', 'new Dictionary<ulong, int>(s.Gone)', 's.Gone'],
   ['no lot id', 's.Lot == 0 || ', ''],
   ['no lot object at seal', ' || s.World == null', ''],
   ['another lot checked', 'if (w.LotId() != s.Lot) return', 'if (w.LotId() == 1) return'],
@@ -172,7 +182,9 @@ const cmuts: [string, string, string][] = [
   ['failed stamp counted', 'w.Stamp(s.Records, s.Fmts, s.Was, s.Loc, from, n) == 0', 'w.Stamp(s.Records, s.Fmts, s.Was, s.Loc, from, n) >= 0'],
   ['stamp gap taken', 'from == s.Stamped && ', ''],
   ['old ts3native used', 'w.IcVersion() >= kIcVersion', 'w.IcVersion() >= 0'],
-  ['version 22 is enough', 'kIcVersion = 23', 'kIcVersion = 22'],
+  ['ic version 6 is enough', 'kIcVersion = 7', 'kIcVersion = 6'],
+  ['magic not asked', ' && w.PwCap() == kPwCap', ''],
+  ['any magic', 'w.PwCap() == kPwCap', 'w.PwCap() != 0'],
   ['records not copied', 's.Records = (object[])records.Clone();', 's.Records = records;'],
   ['null record sealed', '|| Array.IndexOf(records, null) >= 0', ''],
   ['a throw is same', 'return Say(v, PwResult.Unknown, "threw "', 'return Say(v, PwResult.Same, "threw "'],
@@ -181,6 +193,9 @@ const cmuts: [string, string, string][] = [
 const glue = readFileSync(join(ROOT, 'mods/ts3fixes/src/CloudedPwCheck.cs'), 'utf8');
 if (!/RecloudGen\(\) \{ return RcGenQuiet\(Lot\); \}/.test(glue)) { bad++; console.log('FAIL: the check reads the recloud stamp with its writing form'); }
 const rc = readFileSync(join(ROOT, 'mods/ts3fixes/src/CloudedRecloud.cs'), 'utf8');
+const inl = (f: string) => readFileSync(join(NAT, f), 'utf8');
+if (!/if \(op == 4\) return ClPwCap\(\);\s+if \(!g_clDrOn\)/.test(inl('clouded-destroyrec.inl')) || !/int ClPwCap\(\) \{ return 0x50574331; \}/.test(inl(CHECK))
+  || !/PwCap\(\) \{ return CloudedIc\.DestroyRec\(4, 0\); \}/.test(glue)) { bad++; console.log('FAIL: the check magic is not wired through'); }
 if (!/if \(!note\) return h;\s+if \(sRcGenParts/.test(rc) || !/finally \{ sWsRawEnd = end; sPfFar = far; \}/.test(rc)) { bad++; console.log('FAIL: RcGenQuiet writes ts3fixes state'); }
 if (process.argv.includes('--mutate')) {
   let killed = 0;

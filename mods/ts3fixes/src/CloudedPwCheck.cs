@@ -34,6 +34,7 @@ namespace Ts3Fixes
             public PwTaskStates States;
 
             public int IcVersion() { return CloudedIc.Version(); }
+            public int PwCap() { return CloudedIc.DestroyRec(4, 0); }
             public long NowUs() { return CbNowUs(); }
             public string ExecuteType(ulong id) { return RcObj(id).GetScriptExecuteType().ToString(); }
             public int TaskContexts(ulong[] ids) { return Contexts == null ? -1 : Contexts(ids); }

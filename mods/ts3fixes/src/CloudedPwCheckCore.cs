@@ -2,6 +2,7 @@
 // Any doubt, missing data or unknown answers TaskHit, Changed or Unknown, never Same. Sim thread only.
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 
 namespace Ts3Fixes
 {
@@ -11,6 +12,7 @@ namespace Ts3Fixes
     public interface IPwWorld
     {
         int IcVersion();
+        int PwCap();                            // CloudedIc.DestroyRec(4, 0); only asked when IcVersion() >= kIcVersion
         long NowUs();
         string ExecuteType(ulong id);           // ScriptExecuteType by name; throws when the object cannot be read
         int TaskContexts(ulong[] ids);          // native script task contexts held for these ids; < 0 = unknown
@@ -47,6 +49,10 @@ namespace Ts3Fixes
         public ulong[] LotIds; public Dictionary<ulong, bool> Known;   // Known: PageIds as a set
         public ulong[][] Kids; public int Held, KidTotal;   // Kids: sorted children of PageIds[i], filled by Hold
         public int CreateFrom, DestroyFrom, DestroyAt;   // DestroyAt: the destroy ring's head at Seal, DestroyFrom: kPending before it
+        public int CreateRead, DestroyRead;   // the rings are read up to here (Drain)
+        public List<ulong> Made = new List<ulong>();   // creates since Seal, judged at Check
+        public Dictionary<ulong, int> Gone = new Dictionary<ulong, int>();   // destroys since Seal: an older one is not of an object made since
+        public string Lost; public PwResult LostAs;   // set once by Drain: every later Check answers this
     }
 
     public sealed class PwVerdict
@@ -64,12 +70,13 @@ namespace Ts3Fixes
 
     public static class PwCheckCore
     {
-        public const int kIcVersion = 23;   // clouded.cpp CL_IC_VERSION with the PwCheckNative icalls; a missing one jumps to address 0
+        public const int kIcVersion = 7;         // clouded.cpp CL_IC_VERSION with the DestroyRec icall; a missing one jumps to address 0
+        public const int kPwCap = 0x50574331;    // ClPwCap (clouded-pw-check.inl): the PwCheckNative icalls are in this build
         public const int kPending = 256;    // a destroy is written at the request, the object dies at a later ScriptTick (as RecloudCore.RingStart)
         const int kHolders = 8;
         public const int kKids = 4096, kKidsAll = 65536;   // children of one object, of the whole page; more refuses
 
-        public static bool Usable(IPwWorld w) { try { return w != null && w.IcVersion() >= kIcVersion; } catch (Exception) { return false; } }
+        public static bool Usable(IPwWorld w) { try { return w != null && w.IcVersion() >= kIcVersion && w.PwCap() == kPwCap; } catch (Exception) { return false; } }
 
         // The writer keeps the snapshot until Check has run. null: not usable, or why (a task hit means EA writes this lot).
         public static PwSnapshot Seal(IPwWorld w, object[] records, byte[] fmts, ulong[] pageIds, PwVerdict v)
@@ -99,6 +106,7 @@ namespace Ts3Fixes
                 s.CreateFrom = w.CreateHead(); s.DestroyAt = w.DestroyHead();   // before the lot list: nothing falls between the two
                 if (s.CreateFrom < 0 || s.DestroyAt < 0) { v.Reason = "ring-head"; return null; }
                 s.DestroyFrom = Math.Max(0, s.DestroyAt - kPending);
+                s.CreateRead = s.CreateFrom; s.DestroyRead = s.DestroyFrom;
                 s.Known = new Dictionary<ulong, bool>();
                 foreach (ulong id in s.PageIds) s.Known[id] = true;
                 s.Kids = new ulong[s.PageIds.Length][];
@@ -114,10 +122,46 @@ namespace Ts3Fixes
             catch (Exception x) { v.Answer = PwResult.Unknown; v.Reason = "threw " + x.GetType().Name; return null; }
         }
 
+        // Reads what the rings gained. The writer calls it (or Stamp or Hold, which do) in every slice: the rings hold 4096 records
+        // and only an overflow between two reads is lost, which answers Unknown. false: Check can no longer answer Same.
+        public static bool Drain(IPwWorld w, PwSnapshot s)
+        {
+            if (s == null || !Usable(w)) return false;
+            PwVerdict v = new PwVerdict();
+            try { int c, d; return s.Lost == null && Read(w, s, v, out c, out d); }
+            catch (Exception x) { s.Lost = "threw " + x.GetType().Name; s.LostAs = PwResult.Unknown; return false; }
+        }
+
+        static bool Read(IPwWorld w, PwSnapshot s, PwVerdict v, out int creates, out int destroys)
+        {
+            creates = w.CreateHead(); destroys = w.DestroyHead();
+            if (creates < s.CreateRead || destroys < s.DestroyRead || destroys < s.DestroyAt) return Lose(s, v, PwResult.Unknown, "ring-head");
+            for (int q = s.DestroyRead; q < destroys; q++)
+            {
+                ulong id = w.DestroyedId(q);
+                if (id == 0) return Lose(s, v, PwResult.Unknown, "destroy-ring");
+                if (s.Known.ContainsKey(id)) return Lose(s, v, PwResult.Changed, "destroyed id=" + id.ToString("X"));   // also when the id lives again
+                int n;
+                if (q >= s.DestroyAt) { s.Gone.TryGetValue(id, out n); s.Gone[id] = n + 1; }
+            }
+            s.DestroyRead = destroys;
+            for (int q = s.CreateRead; q < creates; q++)
+            {
+                ulong id = w.CreatedId(q);
+                if (id == 0) return Lose(s, v, PwResult.Unknown, "create-ring");
+                if (s.Known.ContainsKey(id)) return Lose(s, v, PwResult.Changed, "id-reused id=" + id.ToString("X"));
+                s.Made.Add(id);
+            }
+            s.CreateRead = creates;
+            return true;
+        }
+
+        static bool Lose(PwSnapshot s, PwVerdict v, PwResult a, string reason) { s.Lost = reason; s.LostAs = a; return No(v, a, reason); }
+
         // the hash of the records [from, from + n), in order, in the slices that wrote them
         public static bool Stamp(IPwWorld w, PwSnapshot s, int from, int n)
         {
-            if (s == null || !Usable(w)) return false;
+            if (!Drain(w, s)) return false;
             try
             {
                 if (!s.Bad && from == s.Stamped && n > 0 && n <= s.Records.Length - from && w.Stamp(s.Records, s.Fmts, s.Was, s.Loc, from, n) == 0)
@@ -132,7 +176,7 @@ namespace Ts3Fixes
         // slot or inventory fires no ring record and leaves the lot's list as it was.
         public static bool Hold(IPwWorld w, PwSnapshot s, int from, int n)
         {
-            if (s == null || !Usable(w)) return false;
+            if (!Drain(w, s)) return false;
             try
             {
                 if (!s.Bad && from == s.Held && n > 0 && n <= s.PageIds.Length - from)
@@ -175,6 +219,7 @@ namespace Ts3Fixes
                 bool gate = Gate(w, s.PageIds, v);   // first: a task changes the objects the other compares read
                 v.UsGate = Us(w, ref t);
                 if (!gate) return v;
+                if (s.Lost != null) return Say(v, s.LostAs, s.Lost);
                 if (s.Bad || s.Stamped != s.Records.Length) return Say(v, PwResult.Unknown, "not-stamped");
                 if (s.Held != s.PageIds.Length) return Say(v, PwResult.Unknown, "not-held");
 
@@ -225,28 +270,17 @@ namespace Ts3Fixes
         // a take must not outlive its world, the rings cannot tell.
         static bool Objects(IPwWorld w, PwSnapshot s, PwVerdict v, out int creates, out int destroys)
         {
-            creates = w.CreateHead(); destroys = w.DestroyHead(); v.MadeGone = 0;
-            if (creates < s.CreateFrom || destroys < s.DestroyAt) return No(v, PwResult.Unknown, "ring-head");
+            v.MadeGone = 0; creates = destroys = 0;
             ulong[] now = w.LotIds();
             if (now == null) return No(v, PwResult.Unknown, "lot-ids");
             if (now.Length != s.LotIds.Length) return No(v, PwResult.Changed, "lot-ids");
             for (int i = 0; i < now.Length; i++)
                 if (now[i] != s.LotIds[i]) return No(v, PwResult.Changed, "lot-ids");
 
-            Dictionary<ulong, int> gone = new Dictionary<ulong, int>();   // destroys since Seal: an older one is not of an object made since
-            for (int q = s.DestroyFrom; q < destroys; q++)
+            if (!Read(w, s, v, out creates, out destroys)) return false;
+            Dictionary<ulong, int> gone = new Dictionary<ulong, int>(s.Gone);   // a copy: a second Check counts again
+            foreach (ulong id in s.Made)
             {
-                ulong id = w.DestroyedId(q);
-                if (id == 0) return No(v, PwResult.Unknown, "destroy-ring");
-                if (s.Known.ContainsKey(id)) return No(v, PwResult.Changed, "destroyed id=" + id.ToString("X"));   // also when the id lives again
-                int n;
-                if (q >= s.DestroyAt) { gone.TryGetValue(id, out n); gone[id] = n + 1; }
-            }
-            for (int q = s.CreateFrom; q < creates; q++)
-            {
-                ulong id = w.CreatedId(q);
-                if (id == 0) return No(v, PwResult.Unknown, "create-ring");
-                if (s.Known.ContainsKey(id)) return No(v, PwResult.Changed, "id-reused id=" + id.ToString("X"));
                 ulong at = id, up;
                 int steps = 0;
                 while ((up = w.Holder(at)) != 0)
@@ -315,7 +349,15 @@ namespace Ts3Fixes
             if (t == typeof(int) || t == typeof(uint) || t == typeof(long) || t == typeof(ulong) || t == typeof(short) || t == typeof(ushort)
                 || t == typeof(byte) || t == typeof(sbyte) || t == typeof(char) || t == typeof(bool) || t == typeof(string) || t == typeof(IntPtr))
                 return a.Equals(b);
-            return false;
+            if (t.IsEnum) return a.Equals(b);
+            if (!t.IsValueType || t.IsPrimitive) return false;
+            // a struct (ObjectGuid): field by field under these rules. An array in it is shared with the snapshot, so it cannot show a change
+            foreach (FieldInfo f in t.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
+            {
+                object x = f.GetValue(a);
+                if (x is Array || !SameValue(x, f.GetValue(b))) return false;
+            }
+            return true;
         }
 
         static PwVerdict Say(PwVerdict v, PwResult a, string reason) { v.Answer = a; v.Reason = reason; return v; }

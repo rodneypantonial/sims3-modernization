@@ -6,6 +6,10 @@ static const int kPwFieldArray = -2, kPwFieldUnknown = -1;  // else: byte offset
 struct ClPwLast { int why, status, field; unsigned first, changed; };
 static ClPwLast g_clPwLast;
 
+// "PWC1". CL_IC_VERSION is shared with other work, so it cannot show that the PwCheckNative rows are in this build, and a
+// missing icall jumps to address 0. Raise the digit when one of their signatures or meanings changes.
+static int ClPwCap() { return 0x50574331; }
+
 // Two sums over the object's own words: they find a single changed word again without a copy of the object.
 static ClRwhU64 ClPwLocate(const u8* obj, unsigned size) {
     unsigned sum = 0, weighted = 0;
