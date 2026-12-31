@@ -45,6 +45,11 @@ static class TriggerTest
         Eq(390f, RecloudTriggerCore.DistM(390f, C, cam70), "camera default used");
         foreach (float bad in new float[] { N, P, float.NegativeInfinity, 0f, -5f }) Eq(370f, RecloudTriggerCore.DistM(bad, D, ring), "invalid " + bad + ": default");
         Eq(330f, RecloudTriggerCore.DistM(200f, D, ring), "household under the bound: 330");
+        Eq(1, RecloudTriggerCore.RingHold(300f, 999f, 999f, F, 250f), "game op: anchor in the page-in ring");
+        Eq(1, RecloudTriggerCore.RingHold(349.9f - 20f, 999f, 999f, F, 250f), "game op: anchor inside the gap");
+        Eq(0, RecloudTriggerCore.RingHold(330f, 350f, 350f, F, 250f), "game op: just outside");
+        Eq(2, RecloudTriggerCore.RingHold(999f, 349f, 999f, F, 250f), "game op: camera target in the ring");
+        Eq(2, RecloudTriggerCore.RingHold(999f, 999f, 470f, F, 456.5f), "game op: eye inside the Lot LOD ring");
         Eq(330f, RecloudTriggerCore.DistM(1f, D, ring), "household far under the bound: 330");
         Eq(331f, RecloudTriggerCore.DistM(331f, D, ring), "household just over the bound: kept");
         Eq(350f, RecloudTriggerCore.DistM(200f, C, cam70), "camera under the bound: 350");

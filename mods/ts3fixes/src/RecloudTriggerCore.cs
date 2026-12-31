@@ -51,6 +51,13 @@ namespace Ts3Fixes
         public static float RingM(float farM) { return PreloadCore.InM(farM, false); }
         public static float CamRingM(float farM, float camNearM) { return Math.Max(PreloadCore.InM(farM, true), camNearM); }
 
+        // an op the game starts (no setting of its own): 1 an anchor, 2 the camera is inside a page-in ring + the gap, 0 neither
+        public static int RingHold(float dAnchor, float dCam, float dEye, float farM, float camNearM)
+        {
+            float outM = RingM(farM) + kRingGapM, camM = CamRingM(farM, camNearM) + kRingGapM;
+            return dAnchor < outM ? 1 : Far(dAnchor, dCam, dEye, outM, camM) ? 0 : 2;
+        }
+
         // dAnchor: nearest household-scope anchor, dCam / dEye: camera target / eye, all to the lot rectangle; outM / camM from DistM
         public static bool Far(float dAnchor, float dCam, float dEye, float outM, float camM)
         {
@@ -278,6 +285,8 @@ namespace Ts3Fixes
         public static bool TightEarly(bool tight, bool force, double idleS) { return tight && !force && idleS < kIdleS; }
     }
 }
+// mutant: ["game op ring gap","float outM = RingM(farM) + kRingGapM","float outM = 250f"]
+// mutant: ["game op camera","Far(dAnchor, dCam, dEye, outM, camM) ? 0 : 2","0"]
 // mutant: ["gate saving","&& !saving ","&& true "]
 // mutant: ["gate unknown scope","&& hhKnown ","&& true "]
 // mutant: ["far anchor dropped","dAnchor >= outM && ",""]

@@ -1821,6 +1821,7 @@ namespace Ts3Fixes
                 if (rkKept != null) rf.StoneLot = CloudedCore.RecloudStoneFact(rf.StoneLot, RkStonesKept(lot, rkKept), rkKinds);   // docs/370 §215.3: only a keep op that keeps the live stone
                 if (sRcUnitHb != 0 && id == sRcUnitHb) rf.Houseboat = CloudedCore.kNo;   // docs/370 §78.2: the unit op lifts the houseboat-lot rule
                 int r = CloudedCore.RecloudDecide(rf);
+                if (r == CloudedCore.kCloudable && RtGameOp(id)) r = RtRingGate(lot, r);   // docs/handoff/recloud-gap-1231
                 if (r == CloudedCore.kCloudable) r = CloudedCore.HeldGate(r, CldHeld(lot, Household.ActiveHousehold, false));   // docs/370 §167 hard check; household things: OhRefusal
                 sRcLastReason = r;
                 if (r == CloudedCore.kPendingRoutes) why = CloudedCore.Name(r) + RcHouseholdRouters();
@@ -3127,8 +3128,14 @@ namespace Ts3Fixes
 
         static string RcHarness(string op)
         {
-            sRcOp = new RcWalk();
             if (!op.StartsWith("recloud-auto:")) sRtHarnessAt = CbNowUs();   // docs/416: a repro owns the re-cloud job; the in-play trigger waits
+            return RcGame(op);
+        }
+
+        // an op the game starts itself (born second pass, stone and houseboat feeds): no harness stamp, the trigger is not silenced
+        static string RcGame(string op)
+        {
+            sRcOp = new RcWalk();
             try { return RcHarnessOp(op); }
             finally { sRcOp = null; }
         }

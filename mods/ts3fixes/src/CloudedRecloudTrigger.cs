@@ -713,6 +713,17 @@ namespace Ts3Fixes
         }
 
         // household-scope Sims (IsPlayerSim: household, selectable or unknown scope) and their planned route ends; null = one unreadable
+        // every op the game starts: a lot inside a page-in ring would come straight back, so it stays (anchors unreadable: stays)
+        static int RtRingGate(Lot lot, int r)
+        {
+            List<Vector3> anchors = RtAnchors();
+            if (anchors == null) return CloudedCore.kHouseholdNear;
+            float dA = float.MaxValue;
+            foreach (Vector3 p in anchors) dA = Math.Min(dA, CldDist(p, lot));
+            int h = RecloudTriggerCore.RingHold(dA, CldDist(CameraController.GetTarget(), lot), CldDist(CameraController.GetPosition(), lot), kCldFarM, CldCamNearM());
+            return h == 1 ? CloudedCore.kHouseholdNear : h == 2 ? CloudedCore.kCameraNear : r;
+        }
+
         static List<Vector3> RtAnchors()
         {
             List<Vector3> l = new List<Vector3>();
