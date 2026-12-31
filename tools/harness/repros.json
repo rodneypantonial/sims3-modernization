@@ -566680,5 +566680,114 @@
         }
       }
     ]
+  },
+  {
+    "id": "recloud-slices-big-lr",
+    "bug": "docs/12391: cost of the sliced statics scan, page set and commit recheck on a big lived-in save",
+    "fix": "cloudedrecloudstaticsslice, cloudedrecloudpageslice (both default on)",
+    "save": "BigSave-LR",
+    "note": "UNVERIFIED in game. Re-clouds up to five vacant homes of the big save. No save written; recloud refuses household lots.",
+    "expect": "a recloud: page-recheck line per page-out",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 264
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 60
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "cloudedrecloudauto": false
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "recloud_free",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud",
+          "accept": "^recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ",
+          "maxS": 180
+        },
+        "max": 600,
+        "note": "one more vacant home out"
+      },
+      {
+        "cmd": "recloud_free",
+        "soft": true,
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud",
+          "accept": "^recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ",
+          "maxS": 180
+        },
+        "max": 600,
+        "note": "one more vacant home out"
+      },
+      {
+        "cmd": "recloud_free",
+        "soft": true,
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud",
+          "accept": "^recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ",
+          "maxS": 180
+        },
+        "max": 600,
+        "note": "one more vacant home out"
+      },
+      {
+        "cmd": "recloud_free",
+        "soft": true,
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud",
+          "accept": "^recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ",
+          "maxS": 180
+        },
+        "max": 600,
+        "note": "one more vacant home out"
+      },
+      {
+        "cmd": "recloud_free",
+        "soft": true,
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud",
+          "accept": "^recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ",
+          "maxS": 180
+        },
+        "max": 600,
+        "note": "one more vacant home out"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        }
+      }
+    ]
   }
 ]

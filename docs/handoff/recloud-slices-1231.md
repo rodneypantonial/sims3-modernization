@@ -16,10 +16,15 @@ recloud suite with these changes: 594 checks pass, 1 of 274 mutants survived (eq
 - Dropped mutant checked by reading: equivalent (ClassifyLinked takes every InVector node; a later vector object is a seed, so a new line). A direct ChildOfPage check was added to RecloudTest.
 - Recloud suite on this tree: rc=0, 595 checks, 273 of 273 mutants, wiring 54 of 54. NOT recompiled since the source change.
 
+## Part 5 (compiles, suites, queue)
+- Compiles rc=0, 0 errors: ts3fixes EA 1.69 and Steam 1.67, ts3agent. Outputs under `build/recloud-slices-*`, not registered.
+- Suites rc=0: recloudtrigger (50/50, 129 checks), frozenpageout (wiring ok, no fail printed), hbsail (mutants 25/25), cloudedspawngate (wiring ok).
+- Queue `tools/harness/queues/recloud-slices-measure-1231-ea.json` plus repro `recloud-slices-big-lr` (BigSave-LR). NOT RUN, pins OPEN, do not arm.
+  Dry run refuses only the OPEN pins; with the clouding-final-1229 pins as stand-ins the only FAIL is the new `page-recheck` line and switches missing from that old build.
+
 ## Left
-1. (recloud suite done)
-2. Compile ts3fixes (EA 1.69, Steam 1.67) and ts3agent.
-3. Suites one at a time: recloudtrigger, frozenpageout (3 known fails, compare with base), hbsail, cloudedspawngate.
-4. Queue from `recloud-commit-sizes-rerun2-1230-ea.json`, pins of this branch (needs builds registered as `<kind>.recloud-slices-1231`, lineage clouding-release; check which asi the branch needs). Its forbid `recloud: out ... (refused|fail|FAIL)` must let `page set changed while sliced` through so refusals can be counted against commits (check where the recheck refusal is logged, near CloudedRecloud.cs 2077-2165). Require `recloud: page-recheck us=` lines (HOLLOW without a re-cloud); forbid `recloud: page-recheck us=([2-9][0-9]{5}|[0-9]{7,}) `. `world-us=` is on the same line; commit step is on `recloud stage=done max-step-us=`. Dry run, `test-audit.ts`, do not start.
-5. Mutation record, then selftest-all and gate-check on the joined branch.
-6. Untracked scratch `recloud-slices-*`, `build-recloud-slices-*.log`: not committed.
+1. Register the merged build, fill `asi`, `fixesPackage` (and add `agentPackage`), dry run, `test-audit.ts --at write`.
+2. Mutation record: not written. Since 2026-12-18 mutation records are needed at fold and master only; the merger runs `gate-check.ts --run-mutants` on the joined files.
+3. selftest-all and gate-check on the joined branch.
+4. Big-save job is [inferred]: that `recloud` puts out vacant homes of BigSave-LR with no sidecar has not been run.
+5. Untracked scratch `recloud-slices-*`, `build-recloud-slices-*.log`: not committed.
