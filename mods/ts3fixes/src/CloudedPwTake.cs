@@ -256,6 +256,7 @@ namespace Ts3Fixes
         int mTake, mCtx, mEnded;
         long mStart;
         bool mIn;
+        int mUnclosed;      // held bits of the last take whose closer threw
         PwEvent mPend;      // interrupt that came from inside a step; More = none
         PwFacts mFacts;
         string mCause, mTakeWhy;          // why the running take left its path
@@ -284,7 +285,9 @@ namespace Ts3Fixes
                 mWait.TryGetValue(lot, out w);
                 try
                 {
-                    if (G.Exempt(lot)) no = "household";
+                    CloseAgain();
+                    if (mUnclosed != 0) no = "unclosed";
+                    else if (G.Exempt(lot)) no = "household";
                     else if (mHalf.Contains(lot)) no = "half-out";
                     else if (mOwed.ContainsKey(lot) && (G.LiveMs() < mOwed[lot] || !PayNow(lot))) no = "ids-owed";
                     else if (!shadow && G.LiveMs() < w.Until) no = "pause";
@@ -309,6 +312,7 @@ namespace Ts3Fixes
         public void Step()
         {
             if (mIn) return;
+            CloseAgain();
             PayHalf();
             if (mOwed.Count != 0) PayAll(false);
             if (mP == PwPhase.Idle) return;
@@ -431,7 +435,16 @@ namespace Ts3Fixes
                 else if (what == PwState.Native) G.CloseNative();
                 else G.CloseRecords();
             }
-            catch (Exception ex) { CloseErrors++; Threw(ex); }
+            catch (Exception ex) { CloseErrors++; mUnclosed |= what; Threw(ex); }
+        }
+
+        // only the last take's: Begin refuses until they are closed
+        void CloseAgain()
+        {
+            int left = mUnclosed;
+            mUnclosed = 0;
+            for (int bit = 1; left != 0; bit <<= 1)
+                if ((left & bit) != 0) { left &= ~bit; Close(bit); }
         }
 
         void Finish(PwPhase was, PwEvent e)

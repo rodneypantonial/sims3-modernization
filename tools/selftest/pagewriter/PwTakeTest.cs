@@ -443,6 +443,10 @@ static class PwTakeTest
         World w = New(); w.CloseThrow = true; w.PostNo = true;
         try { w.T.Begin(L, false); To(w, PwPhase.EaWrite); } catch (InvalidOperationException) { Ok(false, "a closer threw out of the take"); Environment.Exit(1); }   // Drive would crash on the same throw
         Ok(w.T.CloseErrors == 4 && !w.Rec && !w.Nat && !w.Bufs && !w.Job, "all four closers run");
+        // finding 7: a closer that threw is asked again, and no take starts over what is still open
+        Finish(w, true); int n = w.T.CloseErrors; w.T.Step(); Ok(w.T.CloseErrors == n + 4, "a failed close is not tried again");
+        Ok(!w.T.Begin(L2, false) && w.T.Why == "unclosed", "a take over what did not close");
+        w.CloseThrow = false; w.T.Step(); n = w.T.CloseErrors; w.PostNo = false; w.T.Step(); Ok(w.T.CloseErrors == n && w.T.Begin(L2, false), "closed at last");
     }
 
     static void Count()
