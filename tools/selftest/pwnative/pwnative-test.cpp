@@ -170,6 +170,33 @@ static void Sessions() {
         CHECK(PwNatOpen(&s, &again, 1, 2) == (off ? kPwNatOff : 0));
     }
 }
+// the script chunks of a take: 256 KB each, the first one fixes take and total
+static uint8_t g_chunk[(1 << 18) + 1];
+static void Chunks() {
+    const int K = 1 << 18;
+    for (int i = 0; i <= K; i++) g_chunk[i] = (uint8_t)(i * 7);
+    const PwNatEa e = Fake(g_rows);
+    { Ea ea; PwNatSess s = {}; E = &ea; uint32_t len = 0; CHECK(!PwPackScript(&s, 1, g_chunk, 4, 4));  // no session
+      CHECK(PwNatOpen(&s, &e, 1, 2) == 0 && PwPackScript(&s, 1, g_chunk, K, K) && !PwNatTakeScript(&s, &len));  // not sealed yet
+      s.sealed = true; uint8_t* p = PwNatTakeScript(&s, &len);
+      CHECK(p && len == (uint32_t)K && !memcmp(p, g_chunk, K) && !PwNatTakeScript(&s, &len)); free(p); PwNatClose(&s); }
+    { Ea ea; PwNatSess s = {}; E = &ea; PwNatOpen(&s, &e, 1, 2); uint32_t len = 0;
+      CHECK(PwPackScript(&s, 1, g_chunk, K, K + 1) && s.got == (uint32_t)K); s.sealed = true; CHECK(!PwNatTakeScript(&s, &len)); s.sealed = false;  // partial
+      CHECK(PwPackScript(&s, 1, g_chunk + K, 1, K + 1) && s.got == (uint32_t)K + 1 && !memcmp(s.script, g_chunk, K + 1)); PwNatClose(&s); CHECK(!s.script && !s.got); }
+    const struct { uint32_t take; int n, total; } no[] = {{1, 0, 8}, {1, 4, 0}, {1, K + 1, K + 1}, {1, 4, 9}, {2, 4, 8}, {1, 5, 8}, {1, -1, 8}, {1, 4, -1}};
+    for (const auto& c : no) {  // after a good first chunk of take 1, total 8: each ends the take
+        Ea ea; PwNatSess s = {}; E = &ea; PwNatOpen(&s, &e, 1, 2);
+        CHECK(PwPackScript(&s, 1, g_chunk, 4, 8));
+        CHECK(!PwPackScript(&s, c.take, g_chunk, c.n, c.total) && !s.depth && !s.script && Log_("ABCDEFfedcba"));
+    }
+    for (int total : {0, 0x1000000}) { Ea ea; PwNatSess s = {}; E = &ea; PwNatOpen(&s, &e, 1, 2); CHECK(!PwPackScript(&s, 1, g_chunk, 4, total) && !s.depth); }
+    { Ea ea; PwNatSess s = {}; E = &ea; PwNatOpen(&s, &e, 1, 2); CHECK(PwPackScript(&s, 1, g_chunk, 4, 0xFFFFFF)); PwNatClose(&s); }
+    { Ea ea; PwNatSess s = {}; E = &ea; PwNatOpen(&s, &e, 1, 2); g_pwNatTid ^= 1;  // off thread: nothing happens
+      CHECK(!PwPackScript(&s, 1, g_chunk, 4, 4) && s.depth == kPwSteps && !g_pwNatDrop); g_pwNatTid ^= 1; PwNatClose(&s); }
+    { Ea ea; Game g; PwNatSess s = {}; PwNat t; E = &ea, ea.game = &g; PwNatOpen(&s, &e, 1, 2); PwNatOps o = Ops(&g);  // a partial buffer is not sealed
+      PwNatStart(&t, &o, g_ids, 5); while (PwNatStep(&t, 0) == kPwNatMore) {}
+      CHECK(PwPackScript(&s, 1, g_chunk, 4, 8) && PwNatSeal(&s, &t) == kPwNatState && s.depth == kPwSteps && !ea.ends); PwNatClose(&s); }
+}
 static uint32_t g_vtSim[4] = {0, 0, 0, 100}, g_vtModel[4] = {0, 0, 0, 200}, g_vtAnim[4] = {0, 0, 0, 300}, g_vtOther[4] = {0, 0, 0, 400};
 static void Guards() {
     const uint32_t fn[3] = {100, 200, 300};
@@ -260,6 +287,7 @@ int main() {
     CHECK(!PwNatVisual(v, 10, false) && !PwNatVisual(v, 9, true) && !memcmp(v, w, 10));
     w[0] = 0x39; CHECK(PwNatVisual(v, 10, true) && !memcmp(v, w, 10)); CHECK(!PwNatVisual(v, 10, true));
     v[0] = 0x28; CHECK(PwNatVisual(v, 10, true) && v[0] == 0x38);  // a hidden object stays hidden: bit 0x1 is not touched
+    Chunks();
     printf("pwnative: %d failed\n", g_bad);
     return g_bad != 0;
 }

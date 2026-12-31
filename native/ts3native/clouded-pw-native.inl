@@ -193,7 +193,15 @@ struct PwNatSess {
     uint32_t endUs;
     bool ended, off;  // off: a session did not end cleanly, no more takes until restart
     bool sealed;  // the last take's temp file is there and nothing has asked for it to go
+    uint8_t* script;  // our packed script resource, collected chunk by chunk
+    uint32_t total, got, take;
 };
+static const int PW_SCRIPT_CHUNK = 1 << 18;  // largest chunk the managed side sends
+static const int PW_SCRIPT_MAX = 0x1000000;  // as PW_PAGE_MAX: ClReadAll reads below this only
+static void PwNatFree(PwNatSess* s) {
+    free(s->script);
+    s->script = NULL, s->total = s->got = s->take = 0;
+}
 // Safe from every state and when called twice. Each step is taken off before its call, so a fault cannot free it again.
 static void PwNatPop(PwNatSess* s, int keep) {
     while (s->depth > keep) {
@@ -203,8 +211,9 @@ static void PwNatPop(PwNatSess* s, int keep) {
         } __except (EXCEPTION_EXECUTE_HANDLER) {}
     }
 }
-static void PwNatClose(PwNatSess* s) { PwNatPop(s, 0); }  // without commit: the package is thrown away; the PwNat of this session is dead
+static void PwNatClose(PwNatSess* s) { PwNatPop(s, 0), PwNatFree(s); }  // without commit: the package is thrown away; the PwNat of this session is dead
 static void PwNatDiscard(PwNatSess* s) {
+    PwNatFree(s);
     if (!s->sealed) return;
     s->sealed = false;
     s->ea.discard(s->ea.g);
@@ -225,6 +234,7 @@ static int PwNatOpen(PwNatSess* s, const PwNatEa* ea, uint32_t lot, uint64_t id)
         if (!ea->rows[i]) return kPwNatRow;
     if (ea->busy(ea->g)) return kPwNatBusy;
     s->ea = *ea, s->sealed = false;
+    PwNatFree(s);  // a sealed take nobody collected
     g_pwNatTid = 0, g_pwNatDrop = false;
     for (int i = 0; i < kPwSteps; i++) {
         int rc = 0;
@@ -239,6 +249,27 @@ static int PwNatOpen(PwNatSess* s, const PwNatEa* ea, uint32_t lot, uint64_t id)
     }
     g_pwNatTid = GetCurrentThreadId();
     return 0;
+}
+// One chunk of the packed script resource, in order. The first one fixes take and total. A refusal (false) ends the take.
+static bool PwPackScript(PwNatSess* s, uint32_t take, const uint8_t* p, int n, int total) {
+    if (!PwNatMine()) return false;
+    if (s->depth == kPwSteps && p && n > 0 && n <= PW_SCRIPT_CHUNK && total > 0 && total < PW_SCRIPT_MAX) {
+        if (!s->script && (s->script = (uint8_t*)malloc(total))) s->take = take, s->total = total;
+        if (s->script && s->take == take && s->total == (uint32_t)total && (uint32_t)n <= s->total - s->got) {
+            memcpy(s->script + s->got, p, n), s->got += n;
+            return true;
+        }
+    }
+    PwNatDrop(s);
+    return false;
+}
+// The complete buffer of a sealed take, once: the caller frees it (it becomes a PwJob.res[]). NULL = none.
+static uint8_t* PwNatTakeScript(PwNatSess* s, uint32_t* len) {
+    if (!s->sealed || !s->script || s->got != s->total) return NULL;
+    uint8_t* p = s->script;
+    *len = s->total, s->script = NULL;
+    PwNatFree(s);
+    return p;
 }
 static PwNatSess* g_pwSealing;
 static bool PwNatSections(void* g) {  // EA's section writer ends the script session itself while +0x42 is 0: time it there
@@ -255,7 +286,7 @@ static bool PwNatSections(void* g) {  // EA's section writer ends the script ses
 static int PwNatSeal(PwNatSess* s, PwNat* t) {
     if (!PwNatMine()) return kPwNatThread;
     if (g_pwNatDrop && s->depth) return PwNatClose(s), t->phase = kPwNatDropped;
-    if (s->depth != kPwSteps || t->phase != 2) return kPwNatState;
+    if (s->depth != kPwSteps || t->phase != 2 || s->got != s->total) return kPwNatState;
     int rc = 0;
     s->sealing = t, s->sections = t->o.sections, s->ended = false, s->endUs = 0;
     g_pwSealing = s, t->o.sections = PwNatSections;

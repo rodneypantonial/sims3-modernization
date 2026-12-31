@@ -88,6 +88,7 @@ static void PwEaNote(void*, uint32_t us, uint32_t bytes) {
     Log("clouded: pwnat script-end lot=0x%016I64X us=%u bytes=%u", g_pwEa.id, us, bytes);
 }
 static void PwEaDiscard(void*) { DeleteFileW(g_pwEa.temp); }  // our own name; gone already when the page was renamed
+static bool PwPackScript(uint32_t take, const uint8_t* p, int n, int total) { return PwPackScript(&g_pwSess, take, p, n, total); }
 static bool PwNatOpenNow() { return g_pwSess.depth != 0; }
 static void PwNatAbort() { PwNatDrop(&g_pwSess); }
 // The lot writer of clouded.cpp is about to make files for this lot: it may get our temp name, so ours goes first.
