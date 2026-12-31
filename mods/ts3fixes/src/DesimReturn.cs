@@ -240,7 +240,7 @@ namespace Ts3Fixes
             {
                 string who = null;
                 foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
-                    if (s != null && !s.HasBeenDestroyed && s.LotCurrent == lot && s.SimDescription != null && KoLivesAt(s.SimDescription, lot)) { who = "a resident is at home: " + s.FullName; break; }
+                    if (s != null && !s.HasBeenDestroyed && s.LotCurrent == lot && s.SimDescription != null && KoLivesAt(s.SimDescription, lot) && !RtNpcPasses(s, lot, "on the lot")) { who = "a resident is at home: " + s.FullName; break; }
                 if (who == null && DrOn())
                     foreach (DsRec r in sDs.Values) if (!DrGaveUp(r.D.SimDescriptionId) && KoLivesAt(r.D, lot) && DrReturnable(r.D) && !DrFar(r) && !UdAway(r.D, lot)) { who = "a removed resident waits to return: " + r.D.FullName; break; }
                 if (who != null && !sKoKept.ContainsKey(lot.LotId)) { sKoKept[lot.LotId] = true; DrAdd(kDrKept); }   // homes, not calls: the re-cloud scan asks again each pass

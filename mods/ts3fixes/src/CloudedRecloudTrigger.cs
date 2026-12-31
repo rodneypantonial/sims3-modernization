@@ -462,6 +462,7 @@ namespace Ts3Fixes
             f.SelectedNear = CldB(CldNear(selected.Position, lot));
             p.Movers.Cancel = RtNcOn() && !p.Cancelled;
             p.Movers.Clear = !p.Cancelled && p.Census == null && VcOn() && RcFestivalRefusal(lot) == null;
+            p.Movers.Pass = true;
             if (p.Census == null) { string hold = RtNpcHold(lot, p.Movers, CbNowUs() + (long)(CloudedSlicedCore.kMinMs * 1000), kRtMore); if (hold != null) return hold; }
             bool hhRoute = false;
             foreach (Sim s in p.Sims)
@@ -525,8 +526,10 @@ namespace Ts3Fixes
         }
 
         // the job's checks: fresh positions, whole, at most RtCommitUs (over it: refused, asked again, later with more time). Ask only: RtMovers.Cancel stays false
+        static bool sRtPre;   // set by the job pre-check for its one call; the commit never passes an NPC
         static string RtNpcHold(Lot lot)
         {
+            bool pre = sRtPre; sRtPre = false;
             long t0 = CbNowUs();
             sRtFresh = null;
             if (VstHold(lot.LotId) != null) return VstHold(lot.LotId);   // cloudedvisit: the home paged in for a refused visit stays in
@@ -534,6 +537,7 @@ namespace Ts3Fixes
             if (leaving != null) return leaving;
             try { sRtFresh = RtScan(Sims3.Gameplay.Queries.GetObjects<Sim>()); }
             catch (Exception x) { return "Sim check threw " + x.GetType().Name + " (unknown scope)"; }
+            sRtFresh.Pass = pre;
             // the pre-check's home rules again at the commit: the household may have bought or moved in while the job ran
             if (lot.Household != null)
             {
@@ -588,6 +592,8 @@ namespace Ts3Fixes
                     sRtLot = lot.LotId;
                     bool crosses = r == null && !far && (RtCrossOn() || x.Hh) && RtCrosses(x, m.Box); sRtReadUs += CbNowUs() - read; RtPfCross(x, r == null && !far && !crosses);   // docs/416 sec. 8
                     if (r == null && !crosses) { RtNcFree(s, lot.LotId); continue; }
+                    // a queued target only: the NPC is elsewhere, so a route to or across the lot still holds
+                    if (!x.Hh && m.Pass && RtNpcPasses(s, lot, r) && (r != "queued interaction" || !(RtRouteTo(x, lot, until) || RtCrossOn() && RtCrosses(x, m.Box)))) { RtNcFree(s, lot.LotId); continue; }
                     int vcWhy;
                     if (!x.Hh && r == "on the lot" && m.Clear && VcAsk(s, lot, VcCarriers(Sims3.Gameplay.Queries.GetObjects<Sim>()), out vcWhy) != null) { m.Vc.Add(s); continue; }
                     if (!x.Hh && r != "on the lot" && m.Cancel)
@@ -603,9 +609,43 @@ namespace Ts3Fixes
             catch (Exception x) { return "Sim check threw " + x.GetType().Name + " (unknown scope)"; }
             finally { sRkScan = null; }
         }
+        // Rodney 12-31 (cloudedrecloudcagedpets): an NPC on a home or using it does not hold before the commit; ClearArea takes it and
+        // FpoResetScan resets its objects. Household scope, labour, tied, situation-named, protected act or unreadable: holds.
+        static bool RtNpcPasses(Sim s, Lot lot, string r)
+        {
+            if (!ShortcutOn("cloudedrecloudcagedpets") || lot.Household == null) return false;
+            if (r != "on the lot" && r != "exit slot" && r != "posture container" && r != "queued interaction") return false;
+            try
+            {
+                Household hh = Household.ActiveHousehold;
+                if (hh == null || UdPlayer(s) || s.InteractionQueue == null || OsPregHolds(s.SimDescription) || UdTied(s) || DhKeeps(s)) return false;
+                bool with = false, act = false;
+                VcActs(s, new List<Sim>(hh.AllActors), ref with, ref act);
+                return !with && !act;
+            }
+            catch (Exception) { return false; }
+        }
+        // the ready scan: every counted Sim on the lot passes (none found = hold)
+        static bool RtAllPass(Lot lot)
+        {
+            if (!ShortcutOn("cloudedrecloudcagedpets")) return false;
+            try
+            {
+                int n = 0;
+                foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
+                {
+                    if (s == null || s.HasBeenDestroyed || s.LotCurrent != lot || RkStays(lot.LotId, s)) continue;
+                    if (!RtNpcPasses(s, lot, "on the lot")) return false;
+                    n++;
+                }
+                return n > 0;
+            }
+            catch (Exception) { return false; }
+        }
         // EA counts a Sim on the lot: is it one that counts? (docs/1003: workers hidden inside a rabbit hole do not)
         static bool RtOccupied(Lot lot)
         {
+            if (RtAllPass(lot)) return false;
             RkScanBegin();
             try { return sRkScan == null || RkSimsOn(lot, Sims3.Gameplay.Queries.GetObjects<Sim>()); } finally { sRkScan = null; }   // null: switch off or unreadable
         }
@@ -654,7 +694,7 @@ namespace Ts3Fixes
             public List<Vector3> Dests = new List<Vector3>();   // household groups only: where the Sim's and its vehicle's route end
             public RtMover Driver; public int Drivers;   // a non-routing Sim in a vehicle: the routing movers with the same one (RtPair)
         }
-        sealed class RtMovers { public List<RtMover> L = new List<RtMover>(); public List<RtNc> Nc = new List<RtNc>(); public int At; public ulong LotId; public float[] Box; public bool Cancel, Clear; public List<Sim> Vc = new List<Sim>(); }
+        sealed class RtMovers { public List<RtMover> L = new List<RtMover>(); public List<RtNc> Nc = new List<RtNc>(); public int At; public ulong LotId; public float[] Box; public bool Cancel, Clear, Pass; public List<Sim> Vc = new List<Sim>(); }
 
         // every Sim with its position and its group, once per scan; routes are read later and only where a lot needs them (RtRead)
         static RtMovers RtScan(Sim[] sims)

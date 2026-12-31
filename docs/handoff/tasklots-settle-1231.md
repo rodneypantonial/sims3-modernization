@@ -102,3 +102,10 @@ Design (verified by reading, not compiled), all behind `cloudedrecloudcagedpets`
 5. Pins that will move: recloudtrigger run.ts shape rows "no Sim on the lot..." and "an occupied lot is not ready";
    householdexempt sites.json needs the new `x.Hh` line.
 Open: all code, test, mutant, both compiles, suites, repro, queue, test-audit.
+
+## Sixth pass 2026-12-31: NPC pass built (WIP)
+- `RtNpcPasses` / `RtAllPass` (CloudedRecloudTrigger.cs), behind `cloudedrecloudcagedpets`, homes only: pre-check, job pre-check (`sRtPre`), ready scan, `KoHold`. Commit unchanged.
+- recloudtrigger `--mutate` 317/317 killed, rc 0 (three stale pins and two anchors from earlier passes updated). sites.json: three lines for this change.
+- householdexempt still red on earlier passes' sites (at 8c24f10149: 11 unlisted in CloudedIdentity/Recloud/RecloudPets, 2 pins gone in CloudedIdentity).
+- To check: both compiles, recloud suite, HouseholdExempt result.
+- Risk: `KoHold` second clause ("a removed resident waits to return") unchanged; after ClearArea de-sims a resident and the job answers "desim in flight", the next pass may refuse there.
