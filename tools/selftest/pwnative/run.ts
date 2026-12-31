@@ -12,7 +12,7 @@ mkdirSync(OUT, { recursive: true });
 const vs = execFileSync(join(process.env['ProgramFiles(x86)']!, 'Microsoft Visual Studio/Installer/vswhere.exe'),
   ['-latest', '-products', '*', '-requires', 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64', '-property', 'installationPath'], { encoding: 'utf8' }).trim();
 copyFileSync(join(import.meta.dirname, 'pwnative-test.cpp'), join(OUT, 'pwnative-test.cpp'));
-writeFileSync(join(OUT, 'b.cmd'), `@call "${vs}\\VC\\Auxiliary\\Build\\vcvars32.bat" >nul 2>nul\r\n@cd /d "%~dp0"\r\n@cl /nologo /O2 /MT /EHsc /W4 /WX /wd4505 /wd4100 /wd4189 /wd4456 /wd4457 /wd4702 /Fet.exe pwnative-test.cpp\r\n`);
+writeFileSync(join(OUT, 'b.cmd'), `@call "${vs}\\VC\\Auxiliary\\Build\\vcvars32.bat" >nul 2>nul\r\n@cd /d "%~dp0"\r\n@cl /nologo /O2 /MT /EHsc /W4 /WX /wd4505 /wd4100 /wd4127 /wd4189 /wd4456 /wd4457 /wd4702 /Fet.exe pwnative-test.cpp\r\n`);
 
 function run(src: string) {
   writeFileSync(join(OUT, FILE), src);
@@ -52,6 +52,19 @@ const muts: [string, string, string][] = [
   ['a ring means no task', 'if (++guard > 65536) return -1;', 'if (++guard > 65536) break;'],
   ['an unreadable map means no task', '__except (EXCEPTION_EXECUTE_HANDLER) { return -1; }', '__except (EXCEPTION_EXECUTE_HANDLER) { return 0; }'],
   ['no map means no task', 'if (!buckets || !cnt) return -1;', 'if (!buckets || !cnt) return 0;'],
+  ['row 0 accepted', 'if (!ea->rows[i]) return kPwNatRow;', 'if (false) return kPwNatRow;'],
+  ['busy ignored', 'if (ea->busy(ea->g)) return kPwNatBusy;', ''],
+  ['opened twice', 'if (s->depth) return kPwNatBusy;', ''],
+  ['failed step not undone', '            PwNatClose(s);\n            return rc;', '            return rc;'],
+  ['failed script step left open', 'if (!rc || i == kPwOpenScript) s->depth = i + 1;', 'if (!rc) s->depth = i + 1;'],
+  ['step closed twice', 'const int i = --s->depth;', 'const int i = s->depth - 1; s->depth -= s->depth > 0 && i != 3;'],
+  ['seal while recording', 's->depth != kPwSteps || t->phase != 2', 's->depth != kPwSteps'],
+  ['script left open is a page', 'if (!rc && s->ea.scriptOpen(s->ea.g)) rc = kPwNatScript;', ''],
+  ['failed finish is a page', 'if (!rc && !s->ea.finish(s->ea.g)) rc = kPwNatStream;', 'if (!rc) s->ea.finish(s->ea.g);'],
+  ['failed commit is a page', 'if (!s->ea.commit(s->ea.g)) rc = kPwNatStream;', 's->ea.commit(s->ea.g);'],
+  ['package closed before commit', 'PwNatPop(s, kPwOpenPkg + 1);', 'PwNatPop(s, 0);'],
+  ['failed seal stays open', 'if (rc) PwNatClose(s), t->phase = rc;', 'if (rc) t->phase = rc;'],
+  ['time in the sections lost', 's->endUs = s->sealing->o.us(g) - t0, s->ended = true;', 's->ended = true;'],
 ];
 if (process.argv.includes('--mutate')) {
   let killed = 0;

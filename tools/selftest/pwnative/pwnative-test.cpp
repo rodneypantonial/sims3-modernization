@@ -79,8 +79,94 @@ static void Tasks() {
     at = 0; CHECK(PwNatTaskCtx(ids, 3) == -1);
     g_pwHostPP = NULL; CHECK(PwNatTaskCtx(ids, 3) == -1);
 }
+// The session around the frame, on fake EA calls. log: opened steps as 'A'+i, closed as 'a'+i.
+struct Ea {
+    char log[64] = {}; int len = 0, fail = -1, boom = -1, closeBoom = -1;
+    bool busy = false, script = false, stuck = false, noFinish = false, noCommit = false, endBoom = false, secEnds = false;
+    Game* game = NULL; int ends = 0, notes = 0; uint32_t noteUs = 0, noteBytes = 0;
+};
+static Ea* E;
+static void Say(char c) { if (E->len < 63) E->log[E->len++] = c; }
+template <int I> static bool EaOpen(void*, uint32_t, uint64_t) {
+    if (I == E->boom) RaiseException(0xE0000002, 0, 0, NULL);
+    if (I == kPwOpenScript) E->script = true;  // begun, also when the step then fails
+    if (I == E->fail) return false;
+    return Say((char)('A' + I)), true;
+}
+template <int I> static void EaClose(void*) {
+    Say((char)('a' + I));
+    if (I == kPwOpenScript) E->script = false;
+    if (I == E->closeBoom) RaiseException(0xE0000003, 0, 0, NULL);
+}
+#define STEP(i) {EaOpen<i>, EaClose<i>}
+static const uint32_t g_rows[3] = {1, 2, 3}, g_noRow[3] = {1, 0, 3};
+static PwNatEa Fake(const uint32_t* rows) {
+    PwNatEa e = {NULL, rows, 3, [](void*) { return E->busy; }, {STEP(0), STEP(1), STEP(2), STEP(3), STEP(4), STEP(5), STEP(6)},
+        [](void*) { return E->script; },
+        [](void*) { E->ends++, E->game->clock += 7, Say('!'); if (E->endBoom) RaiseException(0xE0000004, 0, 0, NULL); E->script = E->stuck; },
+        [](void*) { return Say('F'), !E->noFinish; }, [](void*) { return Say('M'), !E->noCommit; }, [](void*) { return 4096u; },
+        [](void*, uint32_t us, uint32_t bytes) { E->notes++, E->noteUs = us, E->noteBytes = bytes; }};
+    return e;
+}
+static const char* kAll = "ABCDEFG";
+static bool Log_(const char* want) { return !strcmp(E->log, want); }
+// opens, records every object, seals
+static int Seal(Ea* ea, Game* g, PwNatSess* s, PwNat* t, bool secEnds = false) {
+    E = ea, ea->game = g, ea->secEnds = secEnds;
+    const PwNatEa e = Fake(g_rows);
+    CHECK(PwNatOpen(s, &e, 1, 2) == 0);
+    PwNatOps o = Ops(g);
+    if (secEnds) o.sections = [](void* g) { Rep(g, 0x51, 17), G->clock += 300, E->script = false; return true; };
+    PwNatStart(t, &o, g_ids, 5);
+    while (PwNatStep(t, 0) == kPwNatMore) {}
+    return PwNatSeal(s, t);
+}
+static void Sessions() {
+    for (int i = 0; i < kPwSteps; i++)
+        for (int how = 0; how < 2; how++) {  // the step says no, or faults
+            Ea ea; PwNatSess s = {}; E = &ea, (how ? ea.boom : ea.fail) = i;
+            const PwNatEa e = Fake(g_rows);
+            CHECK(PwNatOpen(&s, &e, 1, 2) == (how ? kPwNatFault : kPwNatOpenBase - i));
+            char want[32] = {}; int n = 0;
+            for (int k = 0; k < i; k++) want[n++] = (char)('A' + k);
+            if (i == kPwOpenScript) want[n++] = 'e';  // a begun script session is ended
+            for (int k = i - 1; k >= 0; k--) want[n++] = (char)('a' + k);
+            CHECK(Log_(want) && !s.depth && !ea.script);
+        }
+    { Ea ea; PwNatSess s = {}; E = &ea; const PwNatEa e = Fake(g_noRow); CHECK(PwNatOpen(&s, &e, 1, 2) == kPwNatRow && !ea.len); }
+    { Ea ea; PwNatSess s = {}; E = &ea, ea.busy = true; const PwNatEa e = Fake(g_rows); CHECK(PwNatOpen(&s, &e, 1, 2) == kPwNatBusy && !ea.len); }
+    { Ea ea; PwNatSess s = {}; E = &ea; PwNatClose(&s); CHECK(!ea.len);  // never opened
+      const PwNatEa e = Fake(g_rows); CHECK(PwNatOpen(&s, &e, 1, 2) == 0 && Log_(kAll) && s.depth == kPwSteps);
+      CHECK(PwNatOpen(&s, &e, 1, 2) == kPwNatBusy && Log_(kAll));
+      PwNatClose(&s); PwNatClose(&s); CHECK(Log_("ABCDEFGgfedcba")); }
+    { Ea ea; PwNatSess s = {}; E = &ea, ea.closeBoom = 3; const PwNatEa e = Fake(g_rows); PwNatOpen(&s, &e, 1, 2); PwNatClose(&s); PwNatClose(&s);
+      CHECK(Log_("ABCDEFGgfedcba") && !s.depth); }
+    { Ea ea; Game g; PwNatSess s = {}; PwNat t; E = &ea; const PwNatEa e = Fake(g_rows); PwNatOpen(&s, &e, 1, 2);  // cancel in the middle
+      PwNatOps o = Ops(&g); PwNatStart(&t, &o, g_ids, 5); PwNatStep(&t, 0);
+      CHECK(PwNatSeal(&s, &t) == kPwNatState && s.depth == kPwSteps);
+      PwNatClose(&s); CHECK(Log_("ABCDEFGgfedcba") && !g.flag && !ea.ends && !ea.notes); }
+    { Ea ea; Game g; PwNatSess s = {}; PwNat t; CHECK(Seal(&ea, &g, &s, &t) == 0);
+      CHECK(Log_("ABCDEFG!FgfedcbM") && !s.depth && g.b == Want(-1));
+      CHECK(ea.ends == 1 && ea.notes == 1 && ea.noteUs == 7 && ea.noteBytes == 4096);
+      PwNatClose(&s); CHECK(Log_("ABCDEFG!FgfedcbM")); }
+    { Ea ea; Game g; PwNatSess s = {}; PwNat t; CHECK(Seal(&ea, &g, &s, &t, true) == 0);  // EA's section writer ended it
+      CHECK(!ea.ends && ea.notes == 1 && ea.noteUs == 300 && Log_("ABCDEFGFgfedcbM")); }
+    const struct { void (*set)(Ea*, Game*); int rc; const char* log; uint32_t bytes; int notes; } bad[] = {
+        {[](Ea*, Game* g) { g->noSect = true; }, kPwNatTail, "ABCDEFGgfedcba", 0, 0},  // close ends the script session
+        {[](Ea* e, Game*) { e->stuck = true; }, kPwNatScript, "ABCDEFG!gfedcba", 0, 1},
+        {[](Ea* e, Game*) { e->endBoom = true; }, kPwNatFault, "ABCDEFG!gfedcba", 0, 0},
+        {[](Ea* e, Game*) { e->noFinish = true; }, kPwNatStream, "ABCDEFG!Fgfedcba", 0, 1},
+        {[](Ea* e, Game*) { e->noCommit = true; }, kPwNatStream, "ABCDEFG!FgfedcbMa", 0, 1},
+    };
+    for (const auto& c : bad) {
+        Ea ea; Game g; PwNatSess s = {}; PwNat t; c.set(&ea, &g);
+        CHECK(Seal(&ea, &g, &s, &t) == c.rc && Log_(c.log) && !s.depth && t.phase == c.rc);
+        CHECK(ea.notes == c.notes && ea.noteBytes == c.bytes);
+    }
+}
 int main() {
     Tasks();
+    Sessions();
     int s;
     for (uint32_t budget : {0u, 15u, 100000u}) {
         Game g; PwNat t;
