@@ -140,3 +140,7 @@ All 7 `othersimsbehave --mutate` survivors were "not proven: anchor found 0 time
 the code before the slice and police-car changes. No missing test, no equivalent mutant, no game bug. Anchors now quote
 the current lines, mutations as before (the `kCloudedOtherSims` test the two step anchors carried is now in `OsActOn`):
 14/14, 11/11, 11/11, 19/19, 8/8, 20/20 killed.
+
+Queue sign: the interaction target is hashed with `RuntimeHelpers.GetHashCode` (reference hash), so no game override runs
+on a destroyed object. After it: othersims-slice (also `--mutate`, 23), othersims, othersimsbehave (also `--mutate`),
+householdexempt ok; ts3fixes built (Steam 1.67), not registered.

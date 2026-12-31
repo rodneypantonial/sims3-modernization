@@ -779,7 +779,7 @@ namespace Ts3Fixes
         {
             int q = 0;
             if (x.S.InteractionQueue != null) foreach (InteractionInstance i in x.S.InteractionQueue.InteractionList)
-                q = i == null ? q * 31 : (q * 31 + i.GetHashCode()) * 31 + (i.Target == null ? 0 : i.Target.GetHashCode());   // the far-route walk reads what it refers to
+                q = i == null ? q * 31 : (q * 31 + i.GetHashCode()) * 31 + (i.Target == null ? 0 : System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(i.Target));   // the far-route walk reads what it refers to
             SimRoutingComponent rc = x.S.SimRoutingComponent;
             return (x.Hh ? "h" : "-") + (x.Anywhere ? "a" : "-") + (x.V == null ? 0 : x.V.GetHashCode()) + "/"
                 + OsRoute(rc != null && rc.IsRouting ? rc.GetCurrentRoute() : null) + "/"
