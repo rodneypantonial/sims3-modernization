@@ -187,13 +187,22 @@ namespace Ts3Fixes
             return lot != null && Household.ActiveHousehold != null && (lot.Household == null || lot.Household != Household.ActiveHousehold);
         }
 
-        // RcOut, after the page set is fixed and before the first Destroy (the timers are cleared by the drop)
+        // why AcCapture would refuse this lot now; null = it can run. RcOut asks in the step of the write, before anything is released
+        static string AcRefusal(Lot lot)
+        {
+            if (!AcOn()) return null;
+            if (!AcScopeOk(lot)) return "timer capture, " + (Household.ActiveHousehold == null ? "unknown" : "household") + " scope (retry)";
+            return AcReflect() ? null : "timer capture, timers unreadable";
+        }
+
+        // RcOut, after the page set is fixed and before the first Destroy (the timers are cleared by the drop).
+        // Returns = complete (also with no timers, or the carry off); a refusal throws, so no caller can go on to the destroys
         static void AcCapture(Lot lot, ulong id, List<ulong> vector)
         {
             sAcCarry.Remove(id); sAcLeft.Remove(id);
             if (!AcOn()) return;
-            if (!AcScopeOk(lot)) { DiagLine("clouded-alarmcarry: out lot=0x" + id.ToString("X16") + " captured=0 scope=" + (Household.ActiveHousehold == null ? "unknown" : "household")); return; }
-            if (lot.AlarmManager == null || !AcReflect()) { DiagLine("clouded-alarmcarry: out lot=0x" + id.ToString("X16") + " captured=0 reflect-failed"); return; }
+            string no = AcRefusal(lot);
+            if (no != null) { DiagLine("clouded-alarmcarry: out lot=0x" + id.ToString("X16") + " refused: " + no); throw new InvalidOperationException(no); }
             Dictionary<ulong, bool> paged = new Dictionary<ulong, bool>();
             foreach (ulong o in vector) paged[o] = true;
             bool all = AcAll() && AcAllReflect();

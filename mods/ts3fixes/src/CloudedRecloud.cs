@@ -1988,7 +1988,7 @@ namespace Ts3Fixes
             RcLap("task");
             if (why == null) why = RhRecloudGate(lot);   // docs/370 sec. 159 (G5): refusal + job detach before any rabbit hole is destroyed (a refused later step: the parked jobs rebind in RhTick)
             RcLap("rhgate");
-            string acRun = why == null ? AcRunning(lot, vector) : null;   // before the id release: a refusal here has nothing to put back
+            string acRun = why == null ? AcRunning(lot, vector) ?? AcRefusal(lot) : null;   // before the id release: a refusal here has nothing to put back
             if (acRun != null) { if (rkKept != null) CloudedIc.RcKeep(1, Lo(id), Hi(id), 0, 0); c[kRcRefused]++; string al = "recloud refused lot=0x" + id.ToString("X16") + ": " + acRun; DiagLine(al); ans[0] = "recloud: " + al; yield break; }
             RcLap("acrunning");
             if (why == null) { RcStage("ids-release"); why = CiOutGate(lot, ci); }   // docs/370 §65.1: catalogue release last, all-or-nothing
@@ -2200,7 +2200,9 @@ namespace Ts3Fixes
                 int moved = 0;
                 foreach (RcKept k in s.Kept)
                     if (k.Item.HasBeenDestroyed || (k.Kind == RecloudCore.kKeptSlotted && k.Item.Parent != RcObj(k.Container))) moved++;
-                string diff = RecloudCore.GapDiff(was, RcGapIds(s), s.GapKept, moved == 0 ? RcLayout(s.Kept) : s.GapKept, moved);
+                // the scope first: the game ran since the commit's gate, and AcCapture refuses a household or unknown lot
+                string diff = FarLotExempt(s.Lot) || !AcScopeOk(s.Lot) ? "household or unknown scope"
+                    : RecloudCore.GapDiff(was, RcGapIds(s), s.GapKept, moved == 0 ? RcLayout(s.Kept) : s.GapKept, moved);
                 if (diff != null) { RcGapCancel(s, diff, was); return false; }
             }
             Lot lot = s.Lot;
