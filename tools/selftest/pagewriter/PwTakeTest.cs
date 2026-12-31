@@ -32,6 +32,7 @@ class World : IPwGame
     public long LiveMs() { if (LiveThrow) throw new InvalidOperationException("clock"); return Now; }
     public bool Exempt(ulong lot) { return Ex; }
     public PwEvent Poll(ulong lot) { Polls++; if (PollThrow) throw new InvalidOperationException("poll"); return Happened; }
+    public void Named(int take) { }
     public PwEvent Slice(PwPhase p, ulong lot)
     {
         if (p == PwPhase.Open) { Rec = Nat = true; Posted = false; }

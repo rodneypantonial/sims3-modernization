@@ -3031,6 +3031,20 @@ static int ClOutReadRc(const u8* p, DWORD err, const wchar_t* path) {
     return !p && err && ClStat(path, &sz, &t) && sz < 0x1000000 ? -29 : 0;
 }
 // 0 ok; -1 no page-out open; -20 EA's script save cycle did not end; -99 fault; other < 0 failed (page file deleted, row untouched)
+// The row g_clSet[g_clSetN] is filled: flush, check and copy of its page, then it counts. EA's writer and the page writer (PwRow).
+static void ClRowPublish(const wchar_t* page, const ClPageHdr& h) {
+    ClLot& row = g_clSet[g_clSetN];
+    const ClU64 id = h.lotId;
+    if (CoFlushOn()) g_coPageFor = page, g_coPageId = id, CoPostFlush(page, NULL, 0), g_coPageFor = NULL;  // docs/395: the page's flush
+    CoPostCheck(id, h.generation, false);  // docs/395: its check before its page-in (FIFO: after the flush)
+    ClCopyNewPage(ClCopyOf(page, id, h.generation, g_clGuid, ClWorldHash(), ClStamp(), h.headerCrc));  // [Clouded] PageCopy
+    row.defer = 0;
+    g_clSetN++, g_clGen++;
+    ClLqPub(g_clSet, g_clSetN);
+    ClHistAdd(id, h.generation, h.pkgCrc);
+    InterlockedIncrement(&g_clPagesW);
+}
+
 static int ClOutWriteImpl(int count, DWORD census, int same) {
     const bool rhKeeps = ClRhArmTake(g_clOut.id);  // docs/1003: armed for this lot (op 16); taken before any return
     if (g_clOut.stage != 1) return -1;
@@ -3130,20 +3144,13 @@ static int ClOutWriteImpl(int count, DWORD census, int same) {
     const int onLot = ClLotObjectsInto(lot, (ClU64*)(g_clIdsBuf + sizeof(ClIdsHdr)), CL_IDS_MAX);
     if (!ClIdsWrite(g_clOut.page, id, g_clOut.gen, crc, onLot))
         Log("clouded: recloud lot=0x%016I64X object list not written (%d objects, %lu)", id, onLot, GetLastError());
-    if (CoFlushOn()) g_coPageFor = g_clOut.page, g_coPageId = id, CoPostFlush(g_clOut.page, NULL, 0), g_coPageFor = NULL;  // docs/395: the page's flush
-    CoPostCheck(id, g_clOut.gen, false);  // docs/395: its check before its page-in (FIFO: after the flush)
-    ClCopyNewPage(ClCopyOf(g_clOut.page, id, g_clOut.gen, g_clGuid, ClWorldHash(), ClStamp(), h.headerCrc));  // [Clouded] PageCopy
     // docs/370 §75.10 (RC1c, exactness): every re-clouded lot is a page row; same=1 is never honoured, even from an older managed
     // build, because the id:class census behind it cannot see a moved or state-changed object (the world file would refill it).
     // shortcut: CL_SAME plumbing stays (rows, ClSaveRow, selftest), unused; delete it if no exact page == world-file compare comes.
     const bool sameOk = false;
     if (same) Log("clouded: recloud same ignored lot=0x%016I64X: every re-clouded lot is a page row (exact rule)", id);
-    row.defer = sameOk ? CL_SAME : 0;
-    g_clSetN++, g_clGen++;
-    ClLqPub(g_clSet, g_clSetN);
-    ClHistAdd(id, g_clOut.gen, crc);
+    ClRowPublish(g_clOut.page, h);
     if (rckKeeps) Log("clouded: recloud keep row lot=0x%016I64X dropped=%d kept=%d (session only)", id, ClRckCount(id), ClRckKept(id));
-    InterlockedIncrement(&g_clPagesW);
     Log("clouded: recloud page-written lot=0x%016I64X gen=%lu objects=%d census=%08lx bytes=%lu crc=%08lx%s page files written %ld read %ld left=%d", id, g_clOut.gen, count, census, len, crc,
         sameOk ? " same" : "", (long)g_clPagesW, (long)g_clPagesR, g_clSetN);
     Log("clouded: recloud-write lot=0x%016I64X us lotsave=%lu tablesave=%lu teardown=%lu readcrc=%lu publish=%lu rest=%lu", id, ClUs(tq[1] - tq[0]), ClUs(tq[2] - tq[1]),
@@ -5042,6 +5049,7 @@ static DWORD __cdecl ClIcCensus(int op, DWORD lo, DWORD hi, DWORD count, DWORD c
 #include "clouded-pw-native.inl"  // page writer WP1: the frame of a lot save in slices; no caller yet
 #include "clouded-pw-ops.inl"  // page writer WP1: the real PwNatOps
 #include "clouded-pw-ea.inl"  // page writer WP1: EA calls behind open, seal, close
+#include "clouded-pw-row.inl"  // page writer: meta and row for its icalls
 #include "clouded-pw-ic.inl"  // page writer: ts3fixes' PwNat (ic version 24)
 // Bytes from p to the end of its Boehm block (same header lookup as monojit GcSize / GC_base 0x00E4DC30, uncapped); 0 = none.
 static unsigned ClRwhGcRoom(const void* p) {
@@ -5124,6 +5132,9 @@ static const struct { const char* name; const void* fn; } kClIcs[] = {  // file 
         {"Ts3Fixes.CloudedNative::PwTaskCtx", (const void*)ClIcPwTaskCtx}, {"Ts3Fixes.CloudedNative::PwOpen", (const void*)ClIcPwOpen},  // ic version 24
         {"Ts3Fixes.CloudedNative::PwStart", (const void*)ClIcPwStart},     {"Ts3Fixes.CloudedNative::PwSlice", (const void*)ClIcPwSlice},
         {"Ts3Fixes.CloudedNative::PwAbort", (const void*)ClIcPwAbort},
+        {"Ts3Fixes.CloudedNative::PwHand", (const void*)ClIcPwHand},       {"Ts3Fixes.CloudedNative::PwSeal", (const void*)ClIcPwSeal},
+        {"Ts3Fixes.CloudedNative::PwPost", (const void*)ClIcPwPost},       {"Ts3Fixes.CloudedNative::PwPoll", (const void*)ClIcPwPoll},
+        {"Ts3Fixes.CloudedNative::PwRow", (const void*)ClIcPwRow},         {"Ts3Fixes.CloudedNative::PwCancel", (const void*)ClIcPwCancel},
         {"Ts3Fixes.PwCheckNative::Stamp", (const void*)ClIcPwStamp},  // own page writer, final check
         {"Ts3Fixes.PwCheckNative::Hash", (const void*)ClIcPwHash},
         {"Ts3Fixes.PwCheckNative::Statics", (const void*)ClIcPwStatics},

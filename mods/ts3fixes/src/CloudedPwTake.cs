@@ -211,6 +211,7 @@ namespace Ts3Fixes
         PwEvent Slice(PwPhase p, ulong lot); // Open, Seed, Native, Managed, Seal
         // take: names the worker slot of a running take, nothing else. It is never used twice in one game process, but starts again
         // with the next one, so it must not be part of a file name: files are named by lot and generation.
+        void Named(int take);                // before the first Slice of a take
         bool PackPost(int take);             // false: the buffers are still the take's
         PwEvent PackPoll(int take);
         PwEvent Check(ulong lot);            // commit gates and the final compare
@@ -292,7 +293,7 @@ namespace Ts3Fixes
                 catch (Exception ex) { no = "begin-" + ex.GetType().Name; }
                 if (no == null)
                 {
-                    mLot = lot; mTake = ++sTake; mCause = null; mTakeWhy = shadow ? "shadow" : null;
+                    mLot = lot; mTake = ++sTake; G.Named(mTake); mCause = null; mTakeWhy = shadow ? "shadow" : null;
                     mS = new PwState();
                     mS.Shadow = shadow;
                     mS.Drops = w.Drops; mS.TaskHits = w.Hits;

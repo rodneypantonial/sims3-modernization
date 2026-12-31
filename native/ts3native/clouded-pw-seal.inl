@@ -1,5 +1,8 @@
 // Page writer WP1, third seal step: EA's lot resource and key table out of the finished temp, with our script to the pack job.
 // Needs clouded-pw-pack.inl, clouded-carry.inl and clouded-pw-native.inl before it. Sim thread; the file work is the pack job's.
+static const DWORD PW_T_DOORS = 0x07CD07EC;  // the lot's two front door ids, group 0, instance = lot (docs/1060)
+static uint8_t g_pwDoors[24];
+static ClU64 g_pwDoorsLot;  // the lot g_pwDoors belongs to, 0 = this take has none
 static const DWORD PW_T_KEYS = 0x05ED1226;  // the lot's key table; not checked in a real temp yet, so a miss logs what is there
 
 // The group of the (type, inst) ClDbpf picks (the last match), which does not compare it; ~0 = none. types: every type:group.
@@ -54,9 +57,14 @@ static int PwSealPost(const wchar_t* temp, ClU64 id, DWORD gen, uint32_t take, u
     if (!rc && !j.res[2]) rc = kPwNatKeys, why = "key table missing, empty or bad, found";
     if (rc == kPwNatLotRes || rc == kPwNatKeys) PwSealIndex(p, 0, 0, types, sizeof types);
     free(p);
+    if (!rc && g_pwDoorsLot == id) {
+        u8* d = (u8*)malloc(sizeof g_pwDoors);
+        if (d) memcpy(d, g_pwDoors, sizeof g_pwDoors), j.res[3] = d, j.len[3] = sizeof g_pwDoors, j.type[3] = PW_T_DOORS, j.inst[3] = id, j.n = 4;
+        else rc = kPwNatPack, why = "no memory for the doors";
+    }
     if (!rc && !PwPackPost(&j)) rc = kPwNatPack, why = "pack job not taken";
     if (!rc) return Log("clouded: pwnat pack posted lot=0x%016I64X take=%u gen=%lu temp=%lu us=%lu", id, take, gen, n, ClUs(ClQpc() - q0)), 1;
-    for (int i = 0; i < 3; i++) free((void*)j.res[i]);
+    for (int i = 0; i < 4; i++) free((void*)j.res[i]);
     Log("clouded: pwnat seal refused lot=0x%016I64X take=%u gen=%lu rc=%d error=%lu: %s%s", id, take, gen, rc, err, why, types);
     return rc;
 }

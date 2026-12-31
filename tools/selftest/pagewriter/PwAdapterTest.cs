@@ -27,7 +27,7 @@ sealed class Port : IPwPort, IPwWorld
     // the temp page: complete after a good seal, gone after a close, the page after the swap
     public int SliceNo, StartRc, NatLeft = 1, SealRc, Lost; public bool Temp;
     public int Queued; public int EaQueued() { return Queued; }
-    public int[] Seals; int sealAt; public int NatSeal() { C("natseal"); int rc = Seals != null ? Seals[sealAt++] : SealRc; Temp = rc == 0; return rc; }
+    public int[] Seals; int sealAt; public bool NatHand(int t, ulong l, byte[] d) { C("hand"); Packed = d; return true; } public int NatSeal(int t) { C("natseal"); int rc = Seals != null ? Seals[sealAt++] : SealRc; Temp = rc == 0; return rc; }
     public void NatClose() { C("natclose"); if (Temp && !Out) Lost++; Temp = false; }
     public string RecOpen(ulong l, RwsHasher h) { C("recopen"); mHash = h; mRec = 0; mOpen = true; return RecNo; }
     public int H(object o) { int[] st = new int[1]; long[] hs = new long[1]; return mHash(new object[] { o }, new int[1], hs, st, null, null, 0, 1, 1); }
@@ -35,7 +35,7 @@ sealed class Port : IPwPort, IPwWorld
     public string RecSeal(ulong l) { C("recseal"); if (SeedTwice) { HashOf = 8; H(mObjs[1]); } return SealNo; }
     public int RecCount() { return mRec + 1 + Extra; } public void RecClose() { if (mOpen) C("recclose"); mOpen = false; }
     public void FreeBuffers() { C("free"); NatClose(); }   // as in the game: both are PwNatAbort
-    public bool PackPost(int t, ulong l, byte[] d) { Packed = d; return true; }
+    public bool PackPost(int t) { return true; }
     public int PackPoll(int t, out int b) { b = 1234; return PackRc; } public void PackCancel(int t) { C("packcancel"); }
     public string Gates(ulong l) { C("gates"); if (InGates != null) InGates(); return GateNo; }
     public string Release(ulong l) { C("release"); Ids = 2; if (InRelease != null) InRelease(); return ReleaseNo; } public string ConfirmGate(ulong l) { return null; }

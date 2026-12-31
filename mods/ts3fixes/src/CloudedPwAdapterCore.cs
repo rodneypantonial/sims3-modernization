@@ -25,14 +25,15 @@ namespace Ts3Fixes
         int NatOpen(ulong lot); int NatStart(ulong[] ids);   // 0 = done; the seed runs between them
         int NatSlice();                             // 1 more, 0 done, below 0 ended
         int EaQueued();                             // objects and tasks in EA's own writer; -1: not known
-        int NatSeal();                              // 1: more steps; 0: the temp page is complete and stands until the swap
+        bool NatHand(int take, ulong lot, byte[] doors);   // once, before the first NatSeal; doors null = the lot has none
+        int NatSeal(int take);                      // 1: more steps; 0: the temp is complete, nothing posted yet
         void NatClose();                            // throws an unswapped page away
         string RecOpen(ulong lot, RwsHasher hash);  // the hasher is called in the slice that wrote the records
         bool RecStep(out string refused);           // true: no record left
         string RecSeal(ulong lot); int RecCount(); void RecClose();
         string RecStale(ulong lot);                 // after RecSeal: the named statics against those of the seed; only "same" lets the page be used
         void FreeBuffers();
-        bool PackPost(int take, ulong lot, byte[] doors); int PackPoll(int take, out int bytes); void PackCancel(int take);
+        bool PackPost(int take); int PackPoll(int take, out int bytes); void PackCancel(int take);
         string Gates(ulong lot);                    // the re-cloud's own gates before anything is released
         string Release(ulong lot); string ConfirmGate(ulong lot);
         bool Swap(int take, ulong lot);             // our row is in and the drop record of the lot is built
@@ -55,6 +56,9 @@ namespace Ts3Fixes
         byte[] mDoors;
         ulong mLot;
         int mSealed = -1;           // record count of the writer at its seal
+        int mTake;                  // the worker slot of the running take
+        bool mHanded;               // script, doors and row numbers are with the native side
+        public void Named(int take) { mTake = take; }
         bool mStarted, mDetached, mChanged, mNamed;   // mNamed: the statics of the sealed records answered "same"
         ulong[] mIds;
         public string Reason;       // first thing that went wrong in this take
@@ -98,7 +102,7 @@ namespace Ts3Fixes
 
         void Clear(ulong lot)
         {
-            mSnap = null; mIndex = null; mWorld = null; mDoors = null; mLot = lot; mIds = null; mSealed = -1; mStarted = mDetached = mChanged = mNamed = false; Reason = null; Bytes = 0;
+            mSnap = null; mIndex = null; mWorld = null; mDoors = null; mLot = lot; mIds = null; mSealed = -1; mStarted = mDetached = mChanged = mNamed = mHanded = false; Reason = null; Bytes = 0;
         }
 
         // Seal of the check takes one stand-in record. Hashed records replace it; a writer that took more since its seal does not count the same.
@@ -204,13 +208,19 @@ namespace Ts3Fixes
                     }
                     rc = P.EaQueued();      // queued outside our calls: the page would lack it
                     if (rc != 0) return No(PwEvent.Refused, rc < 0 ? "ea-writer-unknown" : "ea-writer-used");
-                    rc = P.NatSeal();
+                    if (!mHanded)
+                    {
+                        if (!P.NatHand(mTake, lot, mDoors)) return No(PwEvent.Fail, "native-hand");
+                        mHanded = true;
+                        return PwEvent.More;
+                    }
+                    rc = P.NatSeal(mTake);
                     return rc == 0 ? PwEvent.Done : rc == 1 ? PwEvent.More : No(PwEvent.Fail, "native-seal " + rc);
                 default: return No(PwEvent.Unknown, "phase " + p);
             }
         }
 
-        public bool PackPost(int take) { if (P.PackPost(take, mLot, mDoors)) return true; No(PwEvent.Refused, "pack-post"); return false; }
+        public bool PackPost(int take) { if (P.PackPost(take)) return true; No(PwEvent.Refused, "pack-post"); return false; }
 
         public PwEvent PackPoll(int take)
         {

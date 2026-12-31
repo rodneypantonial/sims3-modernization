@@ -16,13 +16,14 @@ export function switchProblems(src: Map<string, string>, cpp: string): string[] 
   const bad: string[] = [];
   const only = (re: RegExp, file: string) => { for (const [f, s] of src) if (f !== file && re.test(s)) bad.push(`${re.source} used in ${f}`); };
   only(/CloudedIc\.Pw/, 'CloudedPwNat.cs');
-  only(/\bPwNat\.(Open|Start|Slice|Abort|TaskCtx)\b/, 'CloudedPwAdapter.cs');
+  only(/\bPwNat\.(Open|Start|Slice|Abort|TaskCtx|Hand|Seal)\b/, 'CloudedPwAdapter.cs');
+  only(/\bPwPackNat\.(Post|Poll|Row|Cancel)\b/, 'CloudedPwAdapter.cs');
   const all = [...src.values()].join('\n');
   if ([...(src.get('CloudedPwNat.cs') ?? '').matchAll(/bool Ready\(\) \{ return false; \}/g)].length !== 2) bad.push('PwNat.Ready is not a constant refusal: PwOn logs it with the switch at 0');
   if (!/if \(why == null && PwOn\(\)\)[\s\S]{0,2000}?PwBegin\(/.test(src.get('CloudedRecloud.cs') ?? '')) bad.push('PwBegin is not behind PwOn');
   if ((all.match(/\bPwBegin\(/g) ?? []).length !== 2) bad.push('PwBegin has another caller');
   if ((all.match(/\bnew Pw(Port|Play)\(/g) ?? []).length !== 2) bad.push('PwPort or PwPlay is made elsewhere');
-  for (const n of ['TaskCtx', 'Open', 'Start', 'Slice', 'Abort'])
+  for (const n of ['TaskCtx', 'Open', 'Start', 'Slice', 'Abort', 'Hand', 'Seal', 'Post', 'Poll', 'Row', 'Cancel'])
     if ((cpp.match(new RegExp(`ClIcPw${n}\\b`, 'g')) ?? []).length !== 1) bad.push(`ClIcPw${n}: more in clouded.cpp than its registration`);
   return bad;
 }
@@ -64,6 +65,19 @@ const muts: [string, string, string][] = [
   ['slice without open', 'if (!g_clLive || !PwIcOnSim() || !PwNatOpenNow()) return kPwNatState;', 'if (!g_clLive || !PwIcOnSim()) return kPwNatState;'],
   ['budget not clamped', 'budgetUs > 1000000 ? 1000000u : ', ''],
   ['abort keeps the progress', 'if (PwIcOnSim()) memset', 'if (false) memset'],
+  ['second hand-over', '|| g_pwIcTake || g_pwSess.stage) return 0;', ') return 0;'],
+  ['short doors taken', '== 24);', '!= 0);'],
+  ['refused hand-over keeps the session', '    PwNatAbort();\n    return 0;', '    return 0;'],
+  ['seal of another take', '!take || (uint32_t)take != g_pwIcTake) return kPwNatState;\n    __try {\n        if (g_pwSess', '!take) return kPwNatState;\n    __try {\n        if (g_pwSess'],
+  ['double seal posts', 'if (g_pwSess.stage >= 2) return 0;', ''],
+  ['post before the seal', '|| g_pwSess.stage != 2) return 0;', ') return 0;'],
+  ['poll before the post', 'if (g_pwSess.stage != 3) return kPwNatState;', ''],
+  ['pending reads as done', 'if (rc) return rc == 1 ? 0 : rc;', 'if (rc < 0) return rc;'],
+  ['row before poll', '(uint32_t)take != g_pwIcDone) return 0;', '(uint32_t)take != g_pwIcTake) return 0;'],
+  ['row twice', '        g_pwIcTake = g_pwIcDone = 0;\n        return 1;', '        return 1;'],
+  ['cancel leaves the session', 'PwNatAbort(), g_pwIcTake', 'g_pwIcTake'],
+  ['cancel leaves the slot', '        PwPackCancel((uint32_t)take);\n', ''],
+  ['abort keeps the take', 'if (PwIcOnSim()) memset(&g_pwIcNat, 0, sizeof g_pwIcNat), g_pwIcTake = g_pwIcDone = 0;', 'if (PwIcOnSim()) memset(&g_pwIcNat, 0, sizeof g_pwIcNat);'],
 ];
 if (process.argv.includes('--mutate') && !bad) {
   let killed = 0;
