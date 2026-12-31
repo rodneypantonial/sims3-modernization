@@ -534270,7 +534270,12 @@
           "everyS": 2,
           "oneFlip": "release job answer: recloud-poll repeats one running-job text until the job writes its result",
           "maxS": 120,
-          "hollow": "no venue lot re-clouded (the last answer names the refusal)"
+          "hollow": "no venue lot re-clouded (the last answer names the refusal)",
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: recloud refused lot=0x[0-9A-F]{16}: .*\\(retry\\)",
+            "maxS": 80
+          }
         },
         "note": "one born venue lot out before the clock jumps: the catch-up at its page-in runs EA spawner triggers"
       },
@@ -534611,7 +534616,12 @@
           "everyS": 2,
           "oneFlip": "release job answer: recloud-poll repeats one running-job text until the job writes its result",
           "maxS": 120,
-          "hollow": "no venue lot re-clouded (the last answer names the refusal)"
+          "hollow": "no venue lot re-clouded (the last answer names the refusal)",
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: recloud refused lot=0x[0-9A-F]{16}: .*\\(retry\\)",
+            "maxS": 80
+          }
         },
         "note": "forces a born community lot for the wildflower check (clouded-spawner-sv)"
       },
@@ -535279,6 +535289,15 @@
         "noMatch": [
           "ts3fixes: cloudedborn: gapa2: lights-set ok lot=0x0123456789ABCDEF recorded=1\nts3fixes: cloudedborn: holidaylights in lot=0x0123456789ABCDE0 engine=1 recorded=1 reapplied=0",
           "ts3fixes: cloudedborn: gapa2: lights-set ok lot=0x0123456789ABCDEF recorded=1\n"
+        ]
+      },
+      "^recloud: recloud refused lot=0x[0-9A-F]{16}: .*\\(retry\\)": {
+        "match": [
+          "recloud: recloud refused lot=0x0812000000000123: page-in check in flight (retry)"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x0812000000000123: objects not started (ensure held)",
+          "recloud: recloud out lot=0x0812000000000123 objects=57"
         ]
       }
     }
@@ -539476,7 +539495,12 @@
           ],
           "everyS": 2,
           "oneFlip": "release job answer: recloud-poll repeats one running-job text until the job writes its result",
-          "maxS": 120
+          "maxS": 120,
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: recloud refused lot=0x[0-9A-F]{16}: .*\\(retry\\)",
+            "maxS": 80
+          }
         }
       },
       {
@@ -540022,6 +540046,15 @@
         "noMatch": [
           "ts3fixes: recloud: recloud in lot={{homeLot}} census=equal objects=10/10 same=1",
           "ts3fixes: recloud: recloud out lot={{homeLot}} objects=10 census=0x1A2B3C4D same=1\nts3fixes: recloud: recloud in lot={{homeLot}} census=equal objects=10/10 same=1\nts3fixes: recloud: recloud out lot={{homeLot}} objects=10 census=0x1A2B3C4D same=1\nts3fixes: recloud: recloud in lot={{homeLot}} census=differs objects=10/10 same=1"
+        ]
+      },
+      "^recloud: recloud refused lot=0x[0-9A-F]{16}: .*\\(retry\\)": {
+        "match": [
+          "recloud: recloud refused lot=0x0812000000000123: page-in check in flight (retry)"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x0812000000000123: objects not started (ensure held)",
+          "recloud: recloud out lot=0x0812000000000123 objects=57"
         ]
       }
     }
