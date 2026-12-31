@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using Ts3Fixes;
 
-namespace Sims3.SimIFace { public interface IPersistPreSave { void PersistPreSave(); } }
+namespace Sims3.SimIFace { public interface IPersistPreSave { void PersistPreSave(); } public struct ResourceKey { public uint TypeId, GroupId; public ulong InstanceId; } }
 
 // the seal of our own page: late record, second writes, statics, refusals (CloudedPwRecords.cs)
 static partial class SliceTest
@@ -13,14 +13,16 @@ static partial class SliceTest
     class Holder { public Inner In = new Inner(); }
 
     static object[] statics;
+    static int sets;
+    static RwsStatics swap;
     static int failSet = -1, failGet = -1;
     static PwRecordWrite Pw(Fake f, int late, out RwsDriver d)
     {
         f.Objs[7] = 1;      // the thrower is a reference here
         statics = new object[] { "ea0", "ea1", "ea2" };
-        RwsSet set = (i, v) => { if (i == failSet && !(v is string)) throw new InvalidOperationException("set"); statics[i] = v; };
+        RwsSet set = (i, v) => { sets++; if (i == failSet && !(v is string)) throw new InvalidOperationException("set"); statics[i] = v; };
         d = new RwsDriver(f, () => f.Now);
-        PwRecordWrite p = new PwRecordWrite(d, new RwsStatics(i => { if (i == failGet) throw new InvalidOperationException("get"); return statics[i]; }, set), set);
+        PwRecordWrite p = new PwRecordWrite(d, swap = new RwsStatics(i => { if (i == failGet) throw new InvalidOperationException("get"); return statics[i]; }, set), set);
         p.Open(new object[] { 10, 11, 12 }, () => { if (late == -9) throw new InvalidOperationException("seed"); return late; });
         return p;
     }
@@ -61,27 +63,28 @@ static partial class SliceTest
         foreach (int bad in new int[] { -1, 3, 10, 99 })
         {
             f = new Fake(); p = Pw(f, 10, out d); while (!p.Step(30)) { }
-            Check("pw: cannot write again " + bad, !p.Seal(() => false, new int[] { bad }, none) && Theirs());
+            int end = f.Position;
+            Check("pw: cannot write again " + bad, !p.Seal(() => false, new int[] { bad }, none) && p.Refused == "changed" && f.Position == end && Theirs());
         }
         f = new Fake(); p = Pw(f, 10, out d); while (!p.Step(30)) { }
         int asked = 0;
         Check("pw: stale only after the seal's own code", !p.Seal(() => ++asked == 2, null, none) && asked == 2);
         f = new Fake(); p = Pw(f, 10, out d); while (!p.Step(30)) { }
-        Check("pw: unknown staleness refuses", !p.Seal(null, null, none));
+        Check("pw: unknown staleness refuses", !p.Seal(null, null, none) && p.Refused == "changed");
         f = new Fake(); p = Pw(f, 99, out d); while (!p.Step(30)) { }
-        Check("pw: late number out of range", !p.Seal(() => false, null, none));
+        Check("pw: late number out of range", !p.Seal(() => false, null, none) && p.Refused == "changed");
 
         f = new Fake(); p = Pw(f, 10, out d); p.Step(30);
         f.OnSave = i => { throw new TargetInvocationException(new InvalidOperationException("char-field type=X")); };
         Check("pw: a throw ends the write, no null record", p.Step(30) && p.Refused.EndsWith("char-field type=X") && Theirs() && !p.Seal(() => false, null, none));
         f = new Fake(); p = Pw(f, 10, out d); p.Step(30);
-        Check("pw: abort between slices", p.Abort(RecloudWriteSliceCore.kWhySave) == "save" && Theirs() && p.Step(30) && Theirs() && !p.Seal(() => false, null, none) && f.Written == 3);
+        Check("pw: abort between slices", p.Abort(RecloudWriteSliceCore.kWhySave) == "save" && p.Refused == "save" && Theirs() && p.Step(30) && Theirs() && !p.Seal(() => false, null, none) && f.Written == 3);
         f = new Fake(); p = Pw(f, 10, out d); p.Step(30);
         failSet = 1; p.Step(30);
         Check("pw: half swapped statics go back", p.Refused.EndsWith("set") && Theirs() && f.Written == 3);
         failSet = -1; f = new Fake(); p = Pw(f, 10, out d); p.Step(30);
-        failGet = 1; p.Step(30); failGet = -1;
-        Check("pw: unread statics are not cleared", p.Refused.EndsWith("get") && Theirs());
+        failGet = 1; sets = 0; p.Step(30); failGet = -1;
+        Check("pw: unread statics are not cleared", p.Refused.EndsWith("get") && sets == 0 && Theirs());
         p = Pw(new Fake(), -9, out d); Check("pw: seed throws", p.Refused.EndsWith("seed") && Theirs());
         p = Pw(new Fake(), -1, out d); Check("pw: no late record", p.Refused == "seed" && Theirs());
 
@@ -89,7 +92,7 @@ static partial class SliceTest
         {
             f = new Fake(); p = Pw(f, 10, out d); while (!p.Step(30)) { }
             int had = f.Position;
-            Check("pw: task body refuses", !p.Seal(() => false, null, codes) && p.Refused == "task-body" && Theirs() && f.Position == had);
+            Check("pw: task body refuses", !p.Seal(() => false, null, codes) && p.Refused == "task-body" && !swap.IsOpen && Theirs() && f.Position == had);
         }
         f = new Fake(); p = Pw(f, 10, out d); while (!p.Step(30)) { }
         f.NoPre = true;
@@ -98,7 +101,7 @@ static partial class SliceTest
         // the adapter's checks
         Check("pw: char in a nested struct", Refuse(new Holder(), 0) == "SliceTest+Holder");
         Check("pw: char array", Refuse(new char[1], 0) == "System.Char[]");
-        Check("pw: char list", Refuse(new Dictionary<char, int>(), 0) != null);
+        Check("pw: char list", Refuse(new Dictionary<char, int>(), 0) == typeof(Dictionary<char, int>).FullName);
         Check("pw: plain object passes", Refuse(new Obj(), 0) == "");
         Check("pw: whole array passes", Refuse(new int[] { 1, 2 }, 0) == "");
         Check("pw: short array refused", Refuse(new int[] { 1, 2 }, 1) == null);
@@ -112,8 +115,8 @@ static partial class SliceTest
     static string Refuse(object o, int shortBy)
     {
         Writer w = NewWriter(o); w.ShortArray = shortBy;
-        w.mClassDB.mClasses[typeof(Holder)] = new Persisted { mFields = new Pfi[] { new Pfi { mCode = 9 }, new Pfi { mCode = 16, mFieldInfo = typeof(Holder).GetField("In") } } };
-        w.mClassDB.mClasses[typeof(Inner)] = new Persisted { mFields = new Pfi[] { new Pfi { mCode = 4 } } };
+        w.mClassDB.mClasses[typeof(Holder)] = new Persisted { mFields = new Pfi[] { new Pfi { Code = 9 }, new Pfi { Code = 16, mFieldInfo = typeof(Holder).GetField("In") } } };
+        w.mClassDB.mClasses[typeof(Inner)] = new Persisted { mFields = new Pfi[] { new Pfi { Code = 4 } } };
         RwsWriterRecords r = new RwsWriterRecords(w, new Stream1(), FakeHash, 1);
         r.Checked = true; r.WriteHeader(); r.Save(0);
         try { r.Save(1); return ""; } catch (InvalidOperationException) { return r.CharType; }

@@ -20,24 +20,39 @@ static partial class SliceTest
         public void Write(ulong v) { w.Write(v); }
         public void Flush() { w.Flush(); }
         public void Seek(long p, SeekOrigin o) { m.Seek(p, o); }
+        public uint Handle { get { Open = this; return 77; } }
+        public static Stream1 Open;
         public string Bytes() { return BitConverter.ToString(m.ToArray()); }
     }
-    struct Entry { public object mObjectToSerialize, mObjectGroup; public int mReference; public object mGroupMarshaler; }
     class Obj { public int Field; public int[] Items = new int[] { 1, 2 }; }
     class Bad { }
+    class Twin { public int Field; public int[] Items = new int[] { 1, 2 }; }
+    class Fast { public int A = 5; public Sub In = new Sub { B = 6 }; public object Ref; }
+    struct Sub { public int B; }
     class Token { public int Id = 3; }
-    class Pfi { public int mCode; public FieldInfo mFieldInfo; }
-    class Persisted { public object mCustomFormatter = null; public Pfi[] mFields; public void Write(Stream1 s) { s.Write(7); } }
-    class Db { public ArrayList mClassesInOrder = new ArrayList(); public Hashtable mClasses = new Hashtable(); }
-    struct Key { public uint TypeId, GroupId; public ulong InstanceId; }
+    enum Ptc : byte { }
+    class Pfi { public Ptc mCode; public int Code { set { mCode = (Ptc)value; } } public FieldInfo mFieldInfo; }
+    class Persisted { public object mCustomFormatter = null; public Pfi[] mFields; public int[] mFastFields; public uint mMaxFastFieldsSize; public int mIndex = 0;
+        public void Write(Stream1 s) { s.Write(7); } public void Write(object o, Stream1 s, object w) { s.Write(8); } }
+    class Db { public ArrayList mClassesInOrder = new ArrayList(); public Hashtable mClasses = new Hashtable(); public Persisted GetPersistedClass(Type t, bool create) { return (Persisted)mClasses[t]; } }
+    // ScriptCore.Utility.ChunkedList: Count is a field
+    class Chunked<T>
+    {
+        readonly List<T> l = new List<T>();
+        public int Count;
+        public T this[int i] { get { return l[i]; } set { l[i] = value; } }
+        public void Add(T v) { l.Add(v); Count++; }
+    }
     class Writer
     {
+        public struct ObjectEntry { public object mObjectToSerialize, mObjectGroup; public int mReference; public object mGroupMarshaler; }
         public Stream1 mWriter;
         public int ShortArray;
         public Db mClassDB = new Db();
-        public List<Entry> mObjectsInOrder = new List<Entry>();
-        public List<int> mObjectTable = new List<int>();
-        public List<Key> mResourceKeyTable = new List<Key>();
+        public Chunked<ObjectEntry> mObjectsInOrder = new Chunked<ObjectEntry>();
+        public Chunked<int> mObjectTable = new Chunked<int>();
+        public Chunked<Sims3.SimIFace.ResourceKey> mResourceKeyTable = new Chunked<Sims3.SimIFace.ResourceKey>();
+        void SaveObjectAsType(object obj, Ptc ptc) { mWriter.Write((byte)(100 + (byte)ptc)); }
         void SaveBaseObject(int baseidx, object obj, object group, object marshaler)
         {
             if (obj is int[]) { mWriter.Write((byte)17); mWriter.Write(((int[])obj).Length); mWriter.Write((byte)9); for (int i = ShortArray; i < ((int[])obj).Length; i++) mWriter.Write(((int[])obj)[i]); return; }
@@ -69,10 +84,10 @@ static partial class SliceTest
         Writer w = new Writer();
         Persisted p = new Persisted();
         w.mClassDB.mClasses[typeof(Obj)] = p; w.mClassDB.mClassesInOrder.Add(p);
-        w.mObjectsInOrder.Add(new Entry { mObjectToSerialize = new Obj(), mReference = -1 });
-        w.mObjectsInOrder.Add(new Entry { mObjectToSerialize = second, mReference = -1 });
-        w.mObjectsInOrder.Add(new Entry { mReference = 1 });
-        w.mResourceKeyTable.Add(new Key { TypeId = 2, GroupId = 3, InstanceId = 4 });
+        w.mObjectsInOrder.Add(new Writer.ObjectEntry { mObjectToSerialize = new Obj(), mReference = -1 });
+        w.mObjectsInOrder.Add(new Writer.ObjectEntry { mObjectToSerialize = second, mReference = -1 });
+        w.mObjectsInOrder.Add(new Writer.ObjectEntry { mReference = 1 });
+        w.mResourceKeyTable.Add(new Sims3.SimIFace.ResourceKey { TypeId = 2, GroupId = 3, InstanceId = 4 });
         return w;
     }
 
@@ -109,13 +124,13 @@ static partial class SliceTest
         Check("adapter: changed array entry", !Sliced(w, new Stream1(), () => false, () => ((Obj)w.mObjectsInOrder[0].mObjectToSerialize).Items[1]++));
         Check("adapter: unreadable record", !Sliced(NewWriter(new Bad()), new Stream1(), () => false, null));
         w = NewWriter(new Obj());
-        Entry m = w.mObjectsInOrder[1]; m.mGroupMarshaler = new object(); w.mObjectsInOrder[1] = m;
+        Writer.ObjectEntry m = w.mObjectsInOrder[1]; m.mGroupMarshaler = new object(); w.mObjectsInOrder[1] = m;
         Check("adapter: marshaled record", !Sliced(w, new Stream1(), () => false, null));
 
         w = NewWriter(new Token()); m = w.mObjectsInOrder[1]; m.mGroupMarshaler = new object(); w.mObjectsInOrder[1] = m;
         Check("adapter: our marshaled token is hashed", Sliced(w, new Stream1(), () => false, null));
         w = NewWriter(new Obj());
-        w.mObjectsInOrder[0] = new Entry { mObjectToSerialize = new Token(), mReference = -1, mGroupMarshaler = new object() };
+        w.mObjectsInOrder[0] = new Writer.ObjectEntry { mObjectToSerialize = new Token(), mReference = -1, mGroupMarshaler = new object() };
         Check("adapter: changed token", !Sliced(w, new Stream1(), () => false, () => ((Token)w.mObjectsInOrder[0].mObjectToSerialize).Id++));
 
         object a = new object(), b = new object();
@@ -129,6 +144,66 @@ static partial class SliceTest
         Check("adapter: static now under another name", !Sliced(NewWriter(new Obj()), new Stream1(), stale, () => live[a] = "T.g"));
         live = new Hashtable(seed);
         Check("adapter: added static", !Sliced(NewWriter(new Obj()), new Stream1(), stale, () => live[b] = "T.g"));
+        FastFields();
+        long[] h1 = new long[2];
+        RwsWriterRecords.WithClass(FakeHash)(new object[] { new Obj(), new Twin() }, new int[2], h1, new int[2], new int[2], new int[2], 0, 2, 1);
+        Check("adapter: same fields, another class", h1[0] != h1[1]);
         Check("adapter: no statics is a difference", !RwsWriterRecords.SameStatics(null, live, name));
+    }
+
+    // a record with fast fields, a struct with its own, and a reference
+    static string FastRun(uint answer, int cut, int size, object formatter)
+    {
+        Writer w = NewWriter(new Fast()); Stream1 s = new Stream1();
+        ScriptCore.PersistImports.Answer = answer; ScriptCore.PersistImports.Cut = cut;
+        w.mClassDB.mClasses[typeof(Fast)] = new Persisted { mIndex = 3, mCustomFormatter = formatter, mFastFields = new int[1], mMaxFastFieldsSize = 4, mFields = new Pfi[] {
+            new Pfi { Code = 9, mFieldInfo = typeof(Fast).GetField("A") }, new Pfi { Code = 16, mFieldInfo = typeof(Fast).GetField("In") }, new Pfi { Code = 1, mFieldInfo = typeof(Fast).GetField("Ref") } } };
+        w.mClassDB.mClasses[typeof(Sub)] = new Persisted { mIndex = 4, mFastFields = new int[1], mMaxFastFieldsSize = (uint)size, mFields = new Pfi[] { new Pfi { Code = 9, mFieldInfo = typeof(Sub).GetField("B") } } };
+        RwsWriterRecords r = new RwsWriterRecords(w, s, FakeHash, 1);
+        r.Checked = true; w.mWriter = s;
+        try { r.Save(1); return s.Bytes(); } catch (InvalidOperationException x) { return x.Message; }
+    }
+
+    static void FastFields()
+    {
+        Stream1 want = new Stream1();
+        want.Write((byte)16); want.Write(3); want.Write(5); want.Write(4); want.Write(6); want.Write((byte)101);
+        Check("adapter: fast fields as EA writes them", FastRun(0xCC01, 0, 4, null) == want.Bytes());
+        Check("adapter: fast fields failed, only the low byte counts", FastRun(0xCC00, 0, 4, null) == "fast-fields type=SliceTest+Fast");
+        Check("adapter: a skipped fast field", FastRun(1, 1, 4, null) == "fast-fields type=SliceTest+Fast");
+        Check("adapter: a skipped fast field in a struct", FastRun(1, 0, 8, null) == "fast-fields type=SliceTest+Sub");
+        want = new Stream1(); want.Write((byte)16); want.Write((byte)116);
+        Check("adapter: a formatter class stays with EA's code", FastRun(0, 0, 4, new object()) == want.Bytes());
+    }
+
+    // the constructor and the list calls on EA's own classes: every member name and kind the adapter uses
+    static void EaShape(string dir)
+    {
+        Assembly sc = Assembly.LoadFrom(Path.Combine(dir, "ScriptCore.dll")), si = Assembly.LoadFrom(Path.Combine(dir, "SimIFace.dll"));
+        object w = Activator.CreateInstance(sc.GetType("ScriptCore.PersistWriter", true));
+        object s = System.Runtime.Serialization.FormatterServices.GetUninitializedObject(si.GetType("Sims3.SimIFace.FastStreamWriter", true));
+        GC.SuppressFinalize(s);
+        RwsWriterRecords r = new RwsWriterRecords(w, s, FakeHash, 1);
+        for (int i = 0; i < 70; i++) r.AddPosition(i);
+        r.SetPosition(66, 9);
+        Check("ea: writer shape, list count and setter " + dir, r.Written == 70 && r.Count == 0);
+    }
+}
+
+namespace ScriptCore
+{
+    static class Persist
+    {
+        internal static byte GetPersistedTypeCode(Type t, object db) { return (byte)(t.Name == "Fast" ? 16 : 9); }
+        internal static byte GetPersistedTypeCode(Type t, ref int flags, object db) { return 0; }
+    }
+    static class PersistImports
+    {
+        public static uint Answer; public static int Cut;
+        public static uint Serializer_WriteFastFields(object o, int[] fast, uint handle)
+        {
+            if (handle == 77 && Cut == 0) SliceTest.Stream1.Open.Write((int)o.GetType().GetFields()[0].GetValue(o));
+            return Answer;
+        }
     }
 }

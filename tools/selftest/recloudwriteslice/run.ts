@@ -3,13 +3,17 @@
 //   node tools/selftest/recloudwriteslice/run.ts            rules
 //   node tools/selftest/recloudwriteslice/run.ts --mutate   each mutation must FAIL (prints which survived)
 import { execFileSync, CSC } from '../csc-shim.ts';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const SRC = join(ROOT, 'mods', 'ts3fixes', 'src');
 const out = join(ROOT, 'build', 'selftest');
 mkdirSync(out, { recursive: true });
+// EA's assemblies are not in git: a worktree finds them through TS3_REF_DIR or in the main checkout, elsewhere the shape test is skipped
+const main = (() => { try { return resolve(execFileSync('git', ['-C', ROOT, 'rev-parse', '--path-format=absolute', '--git-common-dir']).toString().trim(), '..'); } catch { return ROOT; } })();
+const EA = [...new Set([process.env.TS3_REF_DIR ?? '', join(main, 'game-copy', 'assemblies-ea169'), join(main, 'game-copy', 'assemblies')])].filter((d) => d && existsSync(join(d, 'ScriptCore.dll')));
+if (!EA.length) console.log('SKIP ea shape: no ScriptCore.dll');
 
 function run(core: string, tag: string, records = adapter, pw = session): boolean {
   const r = join(out, `recloudwriteslice-records${tag}.cs`), c = join(out, `recloudwriteslice-core${tag}.cs`), exe = join(out, `recloudwriteslice-test${tag}.exe`);
@@ -19,7 +23,8 @@ function run(core: string, tag: string, records = adapter, pw = session): boolea
   writeFileSync(p, pw);
   try {
     execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', `/out:${exe}`, join(import.meta.dirname, 'SliceTest.cs'), join(import.meta.dirname, 'AdapterTest.cs'), join(import.meta.dirname, 'PwTest.cs'), c, r, p], { stdio: tag ? 'ignore' : 'inherit' });
-    execFileSync(exe, [], { stdio: tag ? 'ignore' : 'inherit' });
+    // one process per game version: both have the same assembly names
+    for (const ea of tag ? [EA.slice(0, 1)] : EA.length ? EA.map((d) => [d]) : [[]]) execFileSync(exe, ea, { stdio: tag ? 'ignore' : 'inherit', timeout: 60000 }); // a mutant may loop for ever
     return true;
   } catch { return false; }
 }
@@ -66,7 +71,7 @@ const coreMutants: [string, string][] = [
   ['now[i] != written[i]', 'now[i] != now[i]'],
   ['else blind = true;', ';'],
   ['if (r.Written != r.Count) return false;', ''],
-  ['catch (Exception) { r.Rewind(pos); r.SaveNull(next); }', 'catch (Exception) { r.SaveNull(next); }'],
+  ['if (Strict) throw; r.Rewind(pos); r.SaveNull(next);', 'if (Strict) throw; r.SaveNull(next);'],
   ['if (why == null || state != kRecords) return null;', 'if (why == null) return null;'],
   ['on && hooked && !worldLot', 'hooked && !worldLot'],
   ['on && hooked && !worldLot', 'on && !worldLot'],
@@ -90,7 +95,7 @@ const coreMutants: [string, string][] = [
   ['if (depth++ > 0) return;', 'depth++;'],
   ['--depth > 0) return;', 'depth-- < 0) return;'],
   ['depth == 0 || ', ''],
-  ['set(i, ours[i]);', 'set(i, theirs[i]);'],
+  ['set(done, ours[done]); done++;', 'set(done, theirs[done]); done++;'],
   ['ours[i] = get(i); ', ''],
   ['set(i, theirs[i]); ', ''],
   ['Array.Clear(ours, 0, kCount);\n            open = false', 'open = false'],
@@ -122,6 +127,15 @@ const recordMutants: [string, string][] = [
   ['p.PersistPreSave();', ''],
   ['if (p == null) return false;', 'if (p == null) return true;'],
   ['.SetValue(table, pos, new object[] { i })', '.GetValue(table, new object[] { i })'],
+  ['(done & 0xFF) == 0 || ', ''],
+  ['(done & 0xFF) == 0', 'done == 0'],
+  [' || Position != end', ''],
+  ['k = fast.Length;', ''],
+  ['if (Convert.ToInt32(code) == kObjectInst) WriteObject(v);\n                else ', ''],
+  ['if (fFormatter.GetValue(pc) != null)\n', 'if (false)\n'],
+  ['hashes[i] * 31 + objs[i].GetType().TypeHandle.Value.ToInt64()', 'hashes[i] * 31'],
+  ['Write", kAll, null, new Type[] { s }, null)', 'Write", kAll)'],
+  ['Field(order, "Count")', 'Field(order, "mCount")'],
   [' || seed.Count != now.Count', ''],
   [' || name(now[e.Key]) != name(e.Value)', ''],
 ];

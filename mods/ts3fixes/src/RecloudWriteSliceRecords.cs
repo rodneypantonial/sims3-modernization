@@ -19,9 +19,13 @@ namespace Ts3Fixes
         readonly RwsHasher hasher;
         readonly int threads;
         readonly FieldInfo fWriter;
-        readonly PropertyInfo orderCount, orderItem, tableCount, position;
-        readonly MethodInfo tableAdd, save, w8, w32, wu32, wu64, flush, seek;
-        FieldInfo fObj, fGroup, fRef, fMarshaler, fFormatter;
+        // ChunkedList.Count is a field. Every member is looked up in the constructor, which the selftest runs on EA's own types.
+        readonly FieldInfo orderCount, tableCount, keyCount, fClasses, fInOrder, fObj, fGroup, fRef, fMarshaler;
+        readonly FieldInfo fFormatter, fFields, fFast, fFastSize, fIndex, fCode, fInfo;
+        readonly PropertyInfo orderItem, tableItem, keyItem, position, handle;
+        readonly MethodInfo tableAdd, save, saveAs, w8, w32, wu32, wu64, flush, seek, getClass, writeClass, typeCode, fastWrite;
+        readonly object keys;
+        const int kObjectInst = 16;
         readonly object[] at = new object[1];
         // a marshaled type whose marshaler reads the record object only (our RcToken): hashed as plain. Any other is refused.
         public Type OwnToken;
@@ -38,12 +42,31 @@ namespace Ts3Fixes
             db = Field(writer, "mClassDB").GetValue(writer);
             order = Field(writer, "mObjectsInOrder").GetValue(writer);
             table = Field(writer, "mObjectTable").GetValue(writer);
-            orderCount = order.GetType().GetProperty("Count");
+            keys = Field(writer, "mResourceKeyTable").GetValue(writer);
+            orderCount = Field(order, "Count"); tableCount = Field(table, "Count"); keyCount = Field(keys, "Count");
             orderItem = order.GetType().GetProperty("Item");
-            tableCount = table.GetType().GetProperty("Count");
+            tableItem = table.GetType().GetProperty("Item");
+            keyItem = keys.GetType().GetProperty("Item");
             tableAdd = table.GetType().GetMethod("Add");
-            save = writer.GetType().GetMethod("SaveBaseObject", kAll);
-            Type s = stream.GetType();
+            Type w = writer.GetType(), s = stream.GetType();
+            save = w.GetMethod("SaveBaseObject", kAll);
+            saveAs = w.GetMethod("SaveObjectAsType", kAll);
+            Type entry = w.GetNestedType("ObjectEntry", BindingFlags.Public | BindingFlags.NonPublic);
+            fObj = Field(entry, "mObjectToSerialize"); fGroup = Field(entry, "mObjectGroup");
+            fRef = Field(entry, "mReference"); fMarshaler = Field(entry, "mGroupMarshaler");
+            fClasses = Field(db, "mClasses"); fInOrder = Field(db, "mClassesInOrder");
+            getClass = db.GetType().GetMethod("GetPersistedClass", kAll);
+            if (getClass == null) throw new MissingMemberException("PersistedClassDB shape");
+            Type pc = getClass.ReturnType;
+            fFormatter = Field(pc, "mCustomFormatter"); fFields = Field(pc, "mFields"); fFast = Field(pc, "mFastFields");
+            fFastSize = Field(pc, "mMaxFastFieldsSize"); fIndex = Field(pc, "mIndex");
+            Type pfi = fFields.FieldType.GetElementType();
+            fCode = Field(pfi, "mCode"); fInfo = Field(pfi, "mFieldInfo");
+            writeClass = pc.GetMethod("Write", kAll, null, new Type[] { s }, null);     // there is a second one with three arguments
+            const BindingFlags st = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+            typeCode = w.Assembly.GetType("ScriptCore.Persist", true).GetMethod("GetPersistedTypeCode", st, null, new Type[] { typeof(Type), db.GetType() }, null);
+            fastWrite = w.Assembly.GetType("ScriptCore.PersistImports", true).GetMethod("Serializer_WriteFastFields", st);
+            handle = s.GetProperty("Handle");
             position = s.GetProperty("Position");
             w8 = s.GetMethod("Write", new Type[] { typeof(byte) });
             w32 = s.GetMethod("Write", new Type[] { typeof(int) });
@@ -51,22 +74,18 @@ namespace Ts3Fixes
             wu64 = s.GetMethod("Write", new Type[] { typeof(ulong) });
             flush = s.GetMethod("Flush", Type.EmptyTypes);
             seek = s.GetMethod("Seek");
-            if (orderCount == null || orderItem == null || tableCount == null || tableAdd == null || save == null || position == null
+            if (orderItem == null || tableItem == null || keyItem == null || tableAdd == null || save == null || saveAs == null || position == null
+                || writeClass == null || typeCode == null || fastWrite == null || handle == null
                 || w8 == null || w32 == null || wu32 == null || wu64 == null || flush == null || seek == null)
                 throw new MissingMemberException("PersistWriter shape");
         }
 
-        static FieldInfo Field(object o, string name)
+        static FieldInfo Field(object o, string name) { return Field(o.GetType(), name); }
+        static FieldInfo Field(Type t, string name)
         {
-            FieldInfo f = o.GetType().GetField(name, kAll);
-            if (f == null) throw new MissingFieldException(o.GetType().Name, name);
+            FieldInfo f = t.GetField(name, kAll);
+            if (f == null) throw new MissingFieldException(t.Name, name);
             return f;
-        }
-
-        static object Member(object o, string name)
-        {
-            FieldInfo f = o.GetType().GetField(name, kAll);
-            return f != null ? f.GetValue(o) : o.GetType().GetProperty(name, kAll).GetValue(o, null);
         }
 
         void Call(MethodInfo m, object a) { at[0] = a; m.Invoke(stream, at); }
@@ -78,21 +97,14 @@ namespace Ts3Fixes
         object Entry(int i)
         {
             at[0] = i;
-            object e = orderItem.GetValue(order, at);
-            if (fObj == null)
-            {
-                Type t = e.GetType();
-                fObj = t.GetField("mObjectToSerialize", kAll); fGroup = t.GetField("mObjectGroup", kAll);
-                fRef = t.GetField("mReference", kAll); fMarshaler = t.GetField("mGroupMarshaler", kAll);
-            }
-            return e;
+            return orderItem.GetValue(order, at);
         }
 
-        public int Count { get { return (int)orderCount.GetValue(order, null); } }
-        public int Written { get { return (int)tableCount.GetValue(table, null); } }
+        public int Count { get { return (int)orderCount.GetValue(order); } }
+        public int Written { get { return (int)tableCount.GetValue(table); } }
         public int Position { get { return Convert.ToInt32(position.GetValue(stream, null)); } }
         public void AddPosition(int pos) { tableAdd.Invoke(table, new object[] { pos }); }
-        public void SetPosition(int i, int pos) { table.GetType().GetProperty("Item").SetValue(table, pos, new object[] { i }); }
+        public void SetPosition(int i, int pos) { tableItem.SetValue(table, pos, new object[] { i }); }
         public bool PreSave(int i)
         {
             Sims3.SimIFace.IPersistPreSave p; object e = Entry(i); p = fObj.GetValue(e) as Sims3.SimIFace.IPersistPreSave;
@@ -110,7 +122,12 @@ namespace Ts3Fixes
             object e = Entry(i);
             object o = fObj.GetValue(e);
             int start = Checked ? Position : 0;
-            save.Invoke(writer, new object[] { i + 1, o, fGroup.GetValue(e), fMarshaler.GetValue(e) });
+            if (Checked && o != null && fMarshaler.GetValue(e) == null && Convert.ToInt32(typeCode.Invoke(null, new object[] { o.GetType(), db })) == kObjectInst)
+            {
+                W8(kObjectInst);
+                WriteObject(o);
+            }
+            else save.Invoke(writer, new object[] { i + 1, o, fGroup.GetValue(e), fMarshaler.GetValue(e) });
             if (!Checked || o == null) return;
             Type t = o.GetType();
             // after the write: only then is the field list of its class made
@@ -120,20 +137,49 @@ namespace Ts3Fixes
                 throw new InvalidOperationException("array bytes type=" + t.FullName);
         }
 
+        // PersistWriter.SaveObjectAsType(o, ObjectInst), with the result of Serializer_WriteFastFields read: EA drops it
+        void WriteObject(object o)
+        {
+            object pc = getClass.Invoke(db, new object[] { o.GetType(), true });
+            if (fFormatter.GetValue(pc) != null)
+            {
+                saveAs.Invoke(writer, new object[] { o, Enum.ToObject(saveAs.GetParameters()[1].ParameterType, kObjectInst) });
+                return;
+            }
+            W32((int)fIndex.GetValue(pc));
+            Array fast = (Array)fFast.GetValue(pc), fields = (Array)fFields.GetValue(pc);
+            int k = 0;
+            if (fast != null)
+            {
+                Flush();
+                long end = Position + (uint)fFastSize.GetValue(pc);
+                // the native code returns a bool, so only the low byte counts. It skips a field it cannot write: hence the size.
+                uint done = (uint)fastWrite.Invoke(null, new object[] { o, fast, handle.GetValue(stream, null) });
+                if ((done & 0xFF) == 0 || Position != end) throw new InvalidOperationException("fast-fields type=" + o.GetType().FullName);
+                k = fast.Length;                // the fast fields come first in mFields
+            }
+            for (; k < fields.Length; k++)
+            {
+                object f = fields.GetValue(k), code = fCode.GetValue(f), v = ((FieldInfo)fInfo.GetValue(f)).GetValue(o);
+                if (Convert.ToInt32(code) == kObjectInst) WriteObject(v);
+                else saveAs.Invoke(writer, new object[] { v, code });
+            }
+        }
+
         bool HasChar(Type t, int depth)
         {
             if (t == typeof(char) || depth > 16) return true;
             if (t.IsArray) return t.GetElementType() == typeof(char);
             if (t.IsGenericType) foreach (Type a in t.GetGenericArguments()) if (a == typeof(char)) return true;
-            object pc = ((Hashtable)Member(db, "mClasses"))[t];
-            IEnumerable fields = pc == null || Field(pc, "mCustomFormatter").GetValue(pc) != null ? null : (IEnumerable)Field(pc, "mFields").GetValue(pc);
+            object pc = ((Hashtable)fClasses.GetValue(db))[t];
+            IEnumerable fields = pc == null || fFormatter.GetValue(pc) != null ? null : (IEnumerable)fFields.GetValue(pc);
             if (fields == null) return false;
             foreach (object f in fields)
             {
-                int code = Convert.ToInt32(Member(f, "mCode"));
+                int code = Convert.ToInt32(fCode.GetValue(f));
                 if (code == 4) return true;
                 // a struct inside the record, 22: with its length in front
-                if ((code == 16 || code == 22) && HasChar(((FieldInfo)Member(f, "mFieldInfo")).FieldType, depth + 1)) return true;
+                if ((code == 16 || code == 22) && HasChar(((FieldInfo)fInfo.GetValue(f)).FieldType, depth + 1)) return true;
             }
             return false;
         }
@@ -149,20 +195,17 @@ namespace Ts3Fixes
         public void WriteTables()
         {
             int objectTable = Position;
-            PropertyInfo item = table.GetType().GetProperty("Item");
-            for (int i = 0, n = Written; i < n; i++) W32((int)item.GetValue(table, new object[] { i }));
+            for (int i = 0, n = Written; i < n; i++) W32((int)tableItem.GetValue(table, new object[] { i }));
             int classList = Position;
-            ICollection classes = (ICollection)Member(db, "mClassesInOrder");
-            foreach (object c in classes) c.GetType().GetMethod("Write", kAll).Invoke(c, new object[] { stream });
+            ICollection classes = (ICollection)fInOrder.GetValue(db);
+            foreach (object c in classes) writeClass.Invoke(c, new object[] { stream });
             int keyList = Position;
-            object keys = Field(writer, "mResourceKeyTable").GetValue(writer);
-            int keyCount = (int)keys.GetType().GetProperty("Count").GetValue(keys, null);
-            PropertyInfo key = keys.GetType().GetProperty("Item");
-            W32(keyCount);
-            for (int i = 0; i < keyCount; i++)
+            int n2 = (int)keyCount.GetValue(keys);
+            W32(n2);
+            for (int i = 0; i < n2; i++)
             {
-                object k = key.GetValue(keys, new object[] { i });
-                Call(wu32, Member(k, "TypeId")); Call(wu32, Member(k, "GroupId")); Call(wu64, Member(k, "InstanceId"));
+                Sims3.SimIFace.ResourceKey k = (Sims3.SimIFace.ResourceKey)keyItem.GetValue(keys, new object[] { i });
+                Call(wu32, k.TypeId); Call(wu32, k.GroupId); Call(wu64, k.InstanceId);
             }
             Flush();
             Seek(8);
@@ -183,9 +226,8 @@ namespace Ts3Fixes
                 Type d = t.GetGenericTypeDefinition();
                 if (d == typeof(List<>) || d == typeof(Stack<>) || d == typeof(Queue<>) || d == typeof(Dictionary<,>) || d == typeof(SortedList<,>)) return 2;
             }
-            object pc = ((Hashtable)Member(db, "mClasses"))[t];
+            object pc = ((Hashtable)fClasses.GetValue(db))[t];
             if (pc == null) return t.IsPrimitive || t.IsEnum ? 0 : 3;
-            if (fFormatter == null) fFormatter = Field(pc, "mCustomFormatter");
             return fFormatter.GetValue(pc) == null ? 0 : 3;
         }
 
@@ -217,6 +259,17 @@ namespace Ts3Fixes
                 into[slot[i]] = (ulong)hashes[i];
             }
             return true;
+        }
+
+        // Stand-in until WP4's PwCheckNative::Stamp is merged: hash is CloudedIc.RecHash, which leaves out the object's class.
+        public static RwsHasher WithClass(RwsHasher hash)
+        {
+            return delegate(object[] objs, int[] fmts, long[] hashes, int[] status, int[] bytes, int[] arrlen, int from, int to, int threads)
+            {
+                int rc = hash(objs, fmts, hashes, status, bytes, arrlen, from, to, threads);
+                if (rc == 0) for (int i = from; i < to; i++) hashes[i] = hashes[i] * 31 + objs[i].GetType().TypeHandle.Value.ToInt64();
+                return rc;
+            };
         }
 
         // the named statics a write refers to, at the seed and again at Finish: the same objects under the same names.
