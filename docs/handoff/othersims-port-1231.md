@@ -403,6 +403,8 @@ NOT DONE, next in order:
    selected or unknown-scope Sim on the lot, a seen burglar, a save, trip or page job: untouched. A mutant for each.
 2. The three household sites without a covering case (CloudedOtherSimsVisitors.cs in householdexempt/sites.json, "no covering case"): the
    active/travel read and the return in `OsHomeless`, and the scope recheck in `OsVisitExitEmpty`. The same stub harness can cover them.
-3. rhcloud, visitorclear, householdexempt and othersims-mover: no result was read after the change. New lines in `OsActOn` may need a sites.json entry.
+3. After the change: othersims --mutate, othersims-off, othersims-mover, recloudtrigger, visitorclear, rhcloud rc 0; ts3fixes EA 1.69 rc 0.
+   rhcloud's pin and three householdexempt entries were updated for the new lines. householdexempt takes over 3 minutes: read its rc
+   (build/othersims-port-1231-hx.log) before relying on it.
 4. Seen, not changed: the settle also ends the officer's situation without asking whether the OFFICER is in sight or household.
 5. Other questions still keep memory-only clocks and records (pairs, vehicles, role hours, woohoo): no Sim is changed, not split.
