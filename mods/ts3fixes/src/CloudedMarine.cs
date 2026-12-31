@@ -36,6 +36,8 @@ namespace Ts3Fixes
             public Lot L;
             readonly Dictionary<object, Type> mPosture = new Dictionary<object, Type>();
 
+            readonly List<GameObject> mJigs = new List<GameObject>();
+
             public long NowUs() { return CbNowUs(); }
             public List<object> Animals()
             {
@@ -90,6 +92,12 @@ namespace Ts3Fixes
             {
                 Sim sim = (Sim)s;
                 mPosture[s] = sim.Posture == null ? null : sim.Posture.GetType();
+                foreach (InteractionInstance i in sim.InteractionQueue.InteractionList)
+                {
+                    FieldInfo f = i.GetType().GetField("mSharkAttackJig", BindingFlags.Instance | BindingFlags.NonPublic);
+                    GameObject jig = f == null ? null : f.GetValue(i) as GameObject;
+                    if (jig != null) mJigs.Add(jig);
+                }
                 sim.InteractionQueue.CancelAllInteractions();
             }
             // never a reset of the Sim: it is unknown whether that keeps the scuba posture
@@ -107,6 +115,13 @@ namespace Ts3Fixes
                 object spawner = m.mSpawnerParent;
                 m.Destroy();
                 if (spawner != null) McForget(spawner, m);
+            }
+            // EA's SharkAttack.Cleanup destroys its jig; one it did not reach stays on the lot
+            public void DropJigs()
+            {
+                foreach (GameObject j in mJigs)
+                    if (!j.HasBeenDestroyed) { j.Destroy(); Log("leftover jig destroyed object=0x" + j.ObjectId.Value.ToString("X16")); }
+                mJigs.Clear();
             }
             public void Log(string line) { DiagLine("recloud marine lot=0x" + L.LotId.ToString("X16") + " " + line); }
         }

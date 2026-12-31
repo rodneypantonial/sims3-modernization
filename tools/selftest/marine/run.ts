@@ -39,9 +39,14 @@ if (process.argv.includes('--mutate')) {
     ['if (w.PlayerOnLot()) return', 'if (false) return'],
     ['return attackState || users > 0;', 'return users > 0;'],
     ['if (w.Dying(s)) return', 'if (false) return'],
-    ['yield return false;', 'if (w.NowUs() < 0) yield return false;'],
-    ['why[0] = Refusal(w, animals, new List<List<object>>());', ''],
-    ['if (w.Animals().Count > 0)', 'if (false)'],
+    ['yield return false; c.Next(w.NowUs());   // at least one step', 'c.Next(w.NowUs());   //'],
+    ['if (why[0] != null && !marked[i]) continue;\n                if (c.Over', 'if (why[0] != null) continue;\n                if (c.Over'],   // shark left motionless
+    ['if (cancelled) w.DropJigs();', ''],
+    ['return now - Start >= kStepUs;', 'return false;'],
+    ['if (why[0] == null) why[0] = Refusal(w, left', 'if (false) why[0] = Refusal(w, left'],
+    ['if (why[0] != null) break;\n', '\n'],                                  // household between cancels
+    ['if (why[0] == null) why[0] = Refusal(w, animals, new List<List<object>>());\n            }', '\n            }'],
+    ['w.Animals().Count > 0)', 'w.Animals().Count < 0)'],
   ];
   mutants.forEach(([a, b], i) => {
     if (core.split(a).length !== 2) fail(`mutant ${i}: pattern not unique`);

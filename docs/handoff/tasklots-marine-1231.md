@@ -29,3 +29,30 @@ Design: `C:\ts3wt\_selftest-logs\marine-life-cloud-design-1231.md`. Nothing run 
 - Free check does not look for a leftover SharkAttack jig. Mermaid SummonShark interaction is not cancelled.
 - Unproven in game: the lot reaches the job with a shark on it (no other earlier refusal), cancel lets the NPC go in
   time, scuba posture stays, new sharks after page-in, save and reload.
+
+## Part 2 (stopped at the context cap)
+Done in code (replaces the "Failed cancel" and "Under 200 ms" open items above):
+- Every way out after `Mark` destroys the marked animal (NPC still held, household arrives); the lot then stays for that
+  scan. Attack jigs (`mSharkAttackJig`, read by reflection before the cancel) that are left are destroyed (`DropJigs`).
+  No NPC reset. Spawner entry drop unchanged (same `Destroy`).
+- Budget: `kStepUs = 50000`; cancels and destroys go on in the next step when it is used, refusals are rechecked after
+  each yield. Log `recloud marine lot=0x... time us=<longest step> total-us= steps=`.
+- `tools/selftest/marine`: new cases and mutants. Base test passes. Not proven: that the new test fails on the old core.
+
+Exact next step:
+1. `node tools/selftest/marine/run.ts --mutate` (15 mutants; over 280 s on the loaded PC, so run it in the background).
+2. Old-core check: compile MarineTest.cs against `git show 68590575fd:mods/ts3fixes/src/CloudedMarineCore.cs`, expect FAIL.
+3. Compile ts3fixes + ts3agent for EA 1.69 and Steam 1.67 (`CloudedMarine.cs` changed, not compiled since).
+4. Repro `recloud-tasklots-marine-1231-ea` (not started). Plan:
+   - ts3agent handler (new `MarineHandlers.cs`, register beside `RegisterLotsSpecial()` in HarnessHandlers.cs:51):
+     `marine_state` {count, classes, states, npc posture}; `marine_spawn` (reflect protected
+     `MarineLifeSpawner.SpawnObject()`); `marine_attack` (`shark.RequestState(MarineLifeStateType.AttackInit,
+     npc.SimDescription)`, refuses household / selectable / unknown); NPC diver through `ScubaDive(new Args{sim: name})`.
+   - Reuse `scuba_dive` / `scuba_state` (LotsSpecialHandlers.cs) and `sim_visit_lot` (how: goto) to leave the lot.
+   - Re-cloud the dive lot: `reflect_call Ts3Fixes.Fixes.CloudedBornCheck ["recloud:0x<lot>"]`, poll `recloud-status`.
+     IslaParadiso.world, switches kCloudedRecloud + kCloudedRecloudMarine via `build-fixes.ts --on`.
+   - Arm order: household on lot (refused, shark untouched), household leaves, NPC attack (NPC lets go, keeps scuba
+     posture, lot out), household back (new shark), leaves (rest shark, lot out), save, reload, status.
+   - logRequire `^ts3fixes: recloud marine lot=0x[0-9A-F]{16} time us=`; logForbid
+     `recloud marine .* time us=([2-9][0-9]{5}|[0-9]{7,}) `.
+   - gameplay-preconditions.csv row, repro above `sweep-*`, dry run, test-audit.ts.

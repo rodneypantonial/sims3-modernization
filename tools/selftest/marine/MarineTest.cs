@@ -8,9 +8,10 @@ class W : CloudedMarineCore.IWorld
     public sealed class S { public bool Player, Dying, Stuck; public string Name = "npc"; }
     public List<A> Animals_ = new List<A>();
     public bool Household, Stays;
-    public long Now;
+    public long Now, DestroyUs, CancelUs;
+    public bool HouseholdArrives;
     public List<string> Calls = new List<string>(), Logs = new List<string>();
-    public long NowUs() { return Now += 20000; }
+    public long NowUs() { return Now; }
     public List<object> Animals() { List<object> r = new List<object>(); foreach (A a in Animals_) if (!a.Gone) r.Add(a); return r; }
     public bool PlayerOnLot() { return Household; }
     public bool EaClass(object a) { return ((A)a).Ea; }
@@ -22,9 +23,10 @@ class W : CloudedMarineCore.IWorld
     public void DisableAttack(object a) { Calls.Add("disable"); }
     public void Mark(object a) { Calls.Add("mark"); }
     public void ClearRoute(object a) { Calls.Add("clear"); }
-    public void Cancel(object s) { Calls.Add("cancel"); }
+    public void Cancel(object s) { Calls.Add("cancel"); Now += CancelUs; }
     public bool Free(object s, object a) { return !((S)s).Stuck; }
-    public void Destroy(object a) { Calls.Add("destroy"); if (!Stays) ((A)a).Gone = true; }
+    public void Destroy(object a) { Calls.Add("destroy"); Now += DestroyUs; if (!Stays) ((A)a).Gone = true; }
+    public void DropJigs() { Calls.Add("jigs"); }
     public void Log(string line) { Logs.Add(line); }
 }
 
@@ -36,7 +38,7 @@ static class MarineTest
     {
         string[] why = new string[1]; steps = 0;
         IEnumerator<bool> it = CloudedMarineCore.Run(w, why);
-        while (it.MoveNext()) if (++steps > 100) { Check(false, "endless"); break; }
+        while (it.MoveNext()) { w.Now += 20000; if (w.HouseholdArrives) w.Household = true; if (++steps > 100) { Check(false, "endless"); break; } }
         return why[0];
     }
     static W One(bool attack, params W.S[] users)
@@ -60,23 +62,23 @@ static class MarineTest
 
         w = One(false);
         Check(Go(w, out n) == null && Calls(w) == "disable,destroy" && n == 0, "rest: destroyed, no mark, no step " + Calls(w));
-        Check(w.Logs.Count == 1 && w.Logs[0].StartsWith("removed shark"), "one line per removal");
+        Check(w.Logs.Count == 2 && w.Logs[0].StartsWith("removed shark") && w.Logs[1].StartsWith("time us=0 "), "one line per removal and the time");
 
         w = One(true, new W.S());
-        Check(Go(w, out n) == null && Calls(w) == "disable,mark,clear,cancel,destroy" && n == 1, "attack: order " + Calls(w) + " steps=" + n);
+        Check(Go(w, out n) == null && Calls(w) == "disable,mark,clear,cancel,destroy,jigs" && n == 1, "attack: order " + Calls(w) + " steps=" + n);
 
         w = One(true);   // AttackInit before any interaction: IsAttacking alone would say false
-        Check(Go(w, out n) == null && Calls(w) == "disable,mark,clear,destroy" && n == 1, "attack state without user is busy " + Calls(w));
+        Check(Go(w, out n) == null && Calls(w) == "disable,mark,clear,destroy,jigs" && n == 1, "attack state without user is busy " + Calls(w));
 
         w = One(false, new W.S());   // watched
-        Check(Go(w, out n) == null && Calls(w) == "disable,mark,clear,cancel,destroy", "watched is busy " + Calls(w));
+        Check(Go(w, out n) == null && Calls(w) == "disable,mark,clear,cancel,destroy,jigs", "watched is busy " + Calls(w));
 
         W.S stuck = new W.S(); stuck.Stuck = true;
         w = One(true, stuck);
-        string why = Go(w, out n);
-        Check(why != null && !w.Calls.Contains("destroy") && n > 1 && n < 20, "NPC not free: kept after the limit, steps=" + n);
-        stuck.Stuck = false; w.Calls.Clear();
-        Check(Go(w, out n) == null && w.Calls.Contains("destroy"), "next scan removes it");
+        string why = Go(w, out n);   // a marked shark is motionless: it goes anyway, the lot stays for this scan
+        Check(why != null && Calls(w) == "disable,mark,clear,cancel,destroy,jigs" && n > 1 && n < 20, "NPC not free: removed, lot kept " + Calls(w) + " steps=" + n);
+        w.Calls.Clear();
+        Check(Go(w, out n) == null && w.Calls.Count == 0, "next scan finds no animal");
 
         W.S hh = new W.S(); hh.Player = true;
         Kept(One(true, new W.S(), hh), "household Sim in the queue");
@@ -89,11 +91,24 @@ static class MarineTest
         w = One(true, new W.S()); W.A second = new W.A(); second.Users.Add(hh); w.Animals_.Add(second);
         Kept(w, "household Sim uses the second animal");
 
-        w = One(true, new W.S());   // arrives while the cancel runs
-        string[] y = new string[1];
-        IEnumerator<bool> r = CloudedMarineCore.Run(w, y);
-        while (r.MoveNext()) w.Household = true;
-        Check(y[0] != null && !w.Calls.Contains("destroy"), "household arrives during the step: kept");
+        w = One(true, new W.S()); w.Animals_.Add(new W.A()); w.HouseholdArrives = true;   // arrives while the cancel runs
+        why = Go(w, out n);
+        Check(why != null && w.Animals_[0].Gone && !w.Animals_[1].Gone && w.Calls.Contains("jigs"),
+            "household arrives: the marked shark still goes, the resting one stays, lot kept " + Calls(w));
+
+        w = One(false); w.DestroyUs = 60000; w.Animals_.Add(new W.A()); w.Animals_.Add(new W.A());
+        Check(Go(w, out n) == null && n == 2 && w.Animals().Count == 0, "budget: the rest goes on in the next steps, steps=" + n);
+        Check(w.Logs[w.Logs.Count - 1] == "time us=60000 total-us=180000 steps=3", "budget: time logged " + w.Logs[w.Logs.Count - 1]);
+
+        w = One(false); w.DestroyUs = 60000; w.Animals_.Add(new W.A()); w.HouseholdArrives = true;
+        Check(Go(w, out n) != null && w.Animals().Count == 1, "budget: household between steps, the rest stays");
+
+        w = One(true, new W.S()); w.CancelUs = 60000;
+        W.A two = new W.A(); two.Attack = true; two.Users.Add(new W.S()); w.Animals_.Add(two);
+        Check(Go(w, out n) == null && n == 2, "budget: cancels split over steps, steps=" + n);
+
+        w = One(true, new W.S()); w.CancelUs = 60000; two = new W.A(); two.Attack = true; w.Animals_.Add(two); w.HouseholdArrives = true;
+        Check(Go(w, out n) != null && w.Animals_[0].Gone && !w.Animals_[1].Gone, "budget: household between cancels, the marked shark goes");
 
         w = One(false); w.Stays = true;
         Check(Go(w, out n) != null, "animal still there after Destroy: kept");
