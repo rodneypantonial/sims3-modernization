@@ -1,17 +1,6 @@
 // Page writer WP1: the EA calls behind PwNatOpen / Seal / Close (recipe: docs/handoff/pw-wp1-1231.md). No caller yet.
 // Everything is written into a private package (a temp page file), never into EA's save package.
-static const DWORD PW_RES_OPEN = TS3A(0x007D8290), PW_RES_CLOSE = TS3A(0x007D7840), PW_HT_RESET = TS3A(0x007D3D10);
-static const DWORD PW_SET_VER = TS3A(0x00936E80), PW_SET_TAB = TS3A(0x00936D40), PW_SET_LOT = TS3A(0x00936E40);
-static struct PwEaState {
-    __declspec(align(16)) u8 ctx[0x40];
-    __declspec(align(16)) u8 set[0x80];
-    __declspec(align(16)) u8 wr[0x200];
-    __declspec(align(16)) u8 table_[0x100];
-    wchar_t page[MAX_PATH], temp[MAX_PATH];
-    ClU64 id;
-    DWORD pkg, script, gen, lot;
-    DWORD pad[4];  // no tail padding (C4324 is an error under /WX)
-} g_pwEa;
+static const DWORD PW_RES_OPEN = TS3A(0x007D8290), PW_RES_CLOSE = TS3A(0x007D7840);
 static PwNatSess g_pwSess;
 
 static bool PwEaBusy(void*) { return g_clOut.pkg != 0; }
@@ -24,7 +13,7 @@ static bool PwEaPkg(void*, uint32_t lot, uint64_t id) {
     ClPageName(name, 40, id, gen);
     _snwprintf_s(g_pwEa.page, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, name), _snwprintf_s(g_pwEa.temp, MAX_PATH, _TRUNCATE, L"%s.temp", g_pwEa.page);
     DeleteFileW(g_pwEa.temp);
-    g_pwEa.id = id, g_pwEa.gen = gen, g_pwEa.lot = lot;
+    g_pwEa.id = id, g_pwEa.gen = gen, g_pwEa.lot = lot, g_pwEa.t0 = ClQpc();
     g_pwEa.pkg = ClOpen(g_pwEa.temp, true);
     return g_pwEa.pkg != 0;
 }
@@ -62,17 +51,8 @@ static bool PwEaRes(void*, uint32_t, uint64_t id) {
     const DWORD key[4] = {(DWORD)id, (DWORD)(id >> 32), CL_T_OBJECTS, 0};
     return (CL_T2(PW_RES_OPEN, g_pwEa.ctx, key, 1) & 0xFF) != 0;
 }
-// Read on both exes (callee and call site in the lot save): thiscall; 0x7D3D10 no argument, `ret`, ecx = [set+0x14]; the other
-// three one argument, `ret 4`, ecx = set; only 0x936E40 has a result (al). EA skips 0x7D3D10 when set+0x19 is set: PwEaSet clears it.
-static bool PwOpPersist(void*) {
-    CL_T0(PW_HT_RESET, CL_RD(g_pwEa.set + 0x14));
-    CL_T1(PW_SET_VER, g_pwEa.set, 0x14);
-    CL_T1(PW_SET_TAB, g_pwEa.set, g_pwEa.table_);
-    return (CL_T1(PW_SET_LOT, g_pwEa.set, g_pwEa.lot) & 0xFF) != 0;
-}
 static void PwEaNone(void*) {}  // the context's destructor closes the stream
 static bool PwEaFinish(void*) {
-    CL_T0(PW_HT_RESET, CL_RD(g_pwEa.set + 0x14));
     CL_T0(PW_RES_CLOSE, g_pwEa.ctx);
     if (!g_pwEa.ctx[0x14]) return false;
     CL_T5(CL_TAB_SAVE, g_pwEa.table_, g_pwEa.ctx, CL_TABLE_GROUP, (DWORD)g_pwEa.id, (DWORD)(g_pwEa.id >> 32), 0);
@@ -96,12 +76,14 @@ static void PwEaNote(void*, uint32_t us, uint32_t bytes) {
 }
 static bool PwNatOpenNow() { return g_pwSess.depth != 0; }
 static void PwNatAbort() { PwNatClose(&g_pwSess); }
-// 0 = open: run the managed seed, then PwNatStart with ops on g_pwEa.ctx. Sim thread.
+// 0 = open: run the managed seed, then PwNatStart(t, &g_pwOps, ids, n). Sim thread.
 static int PwNatOpen(DWORD lot, ClU64 id) {
     static const uint32_t rows[] = {CL_NEW_TAGGED, CL_PKG_CTOR,  CL_CTX_CTOR, CL_CTX_DTOR, CL_SET_INIT,  CL_SET_FILL,    CL_SET_DTOR,
                                     CL_WR_CTOR,    CL_WR_INIT,   CL_WR_DTOR,  CL_SET_MODE, CL_TAB_CTOR,  CL_TAB_DTOR,    CL_TAB_SAVE,
                                     CL_SCRIPT_SAVE, CL_SCRIPT_END, PW_RES_OPEN, PW_RES_CLOSE, PW_HT_RESET, PW_SET_VER,  PW_SET_TAB,
-                                    PW_SET_LOT};
+                                    PW_SET_LOT,    PW_REG,       PW_KEYS,     PW_KEY_IDX,  PW_KT_CTOR,   PW_KT_ADD,     PW_KT_WRITE,
+                                    PW_KT_CLEAR,   PW_FREE,      PW_ROWS12,   PW_FLOAT,    PW_TELL,      PW_RECORD,     PW_SECTIONS,
+                                    PW_HANDLES};
     static const PwNatEa ea = {NULL, rows, sizeof rows / sizeof *rows, PwEaBusy,
                                {{PwEaPkg, PwEaPkgClose}, {PwEaSet, PwEaSetClose}, {PwEaCtx, PwEaCtxClose}, {PwEaTable, PwEaTableClose},
                                 {PwEaScript, PwEaScriptClose}, {PwEaRes, PwEaNone}},

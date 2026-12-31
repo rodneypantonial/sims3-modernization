@@ -5034,6 +5034,7 @@ static DWORD __cdecl ClIcCensus(int op, DWORD lo, DWORD hi, DWORD count, DWORD c
 #include "clouded-destroyrec.inl"  // docs/384 §4.1 r2k [Clouded] DestroyRecord: the destroy ring and its icalls
 #include "clouded-writehash.inl"  // docs/12390 job 5: the record hash of the change check
 #include "clouded-pw-native.inl"  // page writer WP1: the frame of a lot save in slices; no caller yet
+#include "clouded-pw-ops.inl"  // page writer WP1: the real PwNatOps
 #include "clouded-pw-ea.inl"  // page writer WP1: EA calls behind open, seal, close
 // Bytes from p to the end of its Boehm block (same header lookup as monojit GcSize / GC_base 0x00E4DC30, uncapped); 0 = none.
 static unsigned ClRwhGcRoom(const void* p) {
