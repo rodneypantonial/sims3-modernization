@@ -1,5 +1,5 @@
 {
- "note": "Release blocker: does our load lose a mop Jig, or is it already missing from the save? The rerun5 X2 save (Matrix-NewDowntownWorld-run-1) is gone, so: force a mop, save mid-mop with Born=0, then load that save twice per arm and look the Jig id up. Read: present only with born0 = our load loses it; absent in all = lost at the save side or by EA. Lookup jobs PASS on a valid lookup, whatever the answer. Lookup jobs run paused, so no route is planned: RouteAsync off there, else queue.ts voids them (2026-12-31).",
+ "note": "Release blocker: does our load lose a mop Jig, or is it already missing from the save? The rerun5 X2 save (Matrix-NewDowntownWorld-run-1) is gone, so: force a mop, save mid-mop with Born=0, then load that save twice per arm and look the Jig id up. Read: present only with born0 = our load loses it; absent in all = lost at the save side or by EA. Lookup jobs PASS on a valid lookup, whatever the answer. Lookup jobs run paused and plan no route: noRoutes; RouteAsync stays on (read back by logRequire).",
  "gateBranch": "bugfix/jig-reload-ab-1231",
  "rewind": "off",
  "rewindReason": "each job is a fresh load of one save",
@@ -9,6 +9,14 @@
  ],
  "agentPackage": "game-copy/ts3agent.package.savematrix-keepclear-1230-steam167",
  "regexCases": {
+  "route async: FallbackAsync=": {
+   "match": [
+    "route async: FallbackAsync=1 SyncCapMs=1000 LogFallbackStack=0"
+   ],
+   "noMatch": [
+    "route async disabled (Enabled=0)"
+   ]
+  },
   "clouded: born version \\d+ Born=0 ": {
    "match": [
     "OK   clouded: born version 1 Born=0 SaveLoad=1 Verbose=0"
@@ -65,6 +73,7 @@
    "iniBase": "game-copy/ts3native.ini.savematrix-join-1230-steam167",
    "fixesPackage": "game-copy/ts3fixes.package.savematrix-join-1230-steam167",
    "releaseDefaults": true,
+   "noRoutes": true,
    "agentArm": "sim_gone_load",
    "save": "Matrix-JigAB-1",
    "gameArgs": [
@@ -74,11 +83,11 @@
    "rewind": false,
    "ini": {
     "Clouded.Born": 0,
-    "RouteAsync.Enabled": 0,
     "UserDiag.LinesPerPrefix": 8000
    },
    "scriptErrorsMax": 0,
    "logRequire": {
+    "route async: FallbackAsync=": 1,
     "clouded: born version \\d+ Born=0 ": 1
    },
    "run": {
@@ -97,6 +106,7 @@
    "iniBase": "game-copy/ts3native.ini.savematrix-join-1230-steam167",
    "fixesPackage": "game-copy/ts3fixes.package.savematrix-join-1230-steam167",
    "releaseDefaults": true,
+   "noRoutes": true,
    "agentArm": "sim_gone_load",
    "save": "Matrix-JigAB-1",
    "gameArgs": [
@@ -106,11 +116,11 @@
    "rewind": false,
    "ini": {
     "Clouded.Born": 1,
-    "RouteAsync.Enabled": 0,
     "UserDiag.LinesPerPrefix": 8000
    },
    "scriptErrorsMax": 0,
    "logRequire": {
+    "route async: FallbackAsync=": 1,
     "clouded: born version \\d+ Born=1 ": 1
    },
    "run": {
@@ -129,6 +139,7 @@
    "iniBase": "game-copy/ts3native.ini.savematrix-join-1230-steam167",
    "fixesPackage": "game-copy/ts3fixes.package.savematrix-join-1230-steam167",
    "releaseDefaults": true,
+   "noRoutes": true,
    "agentArm": "sim_gone_load",
    "save": "Matrix-JigAB-1",
    "gameArgs": [
@@ -138,11 +149,11 @@
    "rewind": false,
    "ini": {
     "Clouded.Born": 0,
-    "RouteAsync.Enabled": 0,
     "UserDiag.LinesPerPrefix": 8000
    },
    "scriptErrorsMax": 0,
    "logRequire": {
+    "route async: FallbackAsync=": 1,
     "clouded: born version \\d+ Born=0 ": 1
    },
    "run": {
@@ -161,6 +172,7 @@
    "iniBase": "game-copy/ts3native.ini.savematrix-join-1230-steam167",
    "fixesPackage": "game-copy/ts3fixes.package.savematrix-join-1230-steam167",
    "releaseDefaults": true,
+   "noRoutes": true,
    "agentArm": "sim_gone_load",
    "save": "Matrix-JigAB-1",
    "gameArgs": [
@@ -170,11 +182,11 @@
    "rewind": false,
    "ini": {
     "Clouded.Born": 1,
-    "RouteAsync.Enabled": 0,
     "UserDiag.LinesPerPrefix": 8000
    },
    "scriptErrorsMax": 0,
    "logRequire": {
+    "route async: FallbackAsync=": 1,
     "clouded: born version \\d+ Born=1 ": 1
    },
    "run": {
