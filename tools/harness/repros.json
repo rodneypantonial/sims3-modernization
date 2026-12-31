@@ -545014,7 +545014,7 @@
           "day": "Monday",
           "hour": 12
         },
-        "note": "control: 6 sim hours"
+        "note": "control: clock jump to 12:00, no lived hours"
       },
       {
         "cmd": "clock_hour",
@@ -545023,7 +545023,7 @@
           "hour": 6
         },
         "waitS": 30,
-        "note": "control: on to the next morning, residents at home"
+        "note": "control: clock jump to Tuesday 06:00, then 30 s of play"
       },
       {
         "cmd": "autonomy",
@@ -545053,6 +545053,17 @@
         },
         "mustMatch": "home-pageins=0 ",
         "note": "control: page-in count unchanged"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "visittest:claim"
+          ]
+        },
+        "mustMatch": "^visittest: lot=0x[0-9A-F]{16} ",
+        "hollow": "no clouded home of a removed resident is left after the clock jump"
       },
       {
         "cmd": "reflect_call",
@@ -545164,6 +545175,14 @@
       }
     ],
     "regexCases": {
+      "^visittest: lot=0x[0-9A-F]{16} ": {
+        "match": [
+          "visittest: lot=0x00000000000000AB allowed=0 test=Def_TestFailed wanted=0 why="
+        ],
+        "noMatch": [
+          "visittest: no lot"
+        ]
+      },
       " wants=0$": {
         "match": [
           "visitwho: sim=0 bodies=0 at=0 greeted=0 wants=0"
