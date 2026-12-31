@@ -82,6 +82,10 @@ namespace Ts3Fixes
             public static Lot FindHook(Lot current)
             {
                 if (!Instantiator.kCloudedOtherSims || OsFvHeld()) return FindOrig(current);
+                return OsFvPick(current);   // own frame: the view and the enumerator never sit beside EA's body (saved by name)
+            }
+            static Lot OsFvPick(Lot current)
+            {
                 OsFvView v = null;
                 try { v = new OsFvView(); }
                 catch (Exception x) { DiagLine("other-sims: visitor leave filter threw " + x.GetType().Name); }

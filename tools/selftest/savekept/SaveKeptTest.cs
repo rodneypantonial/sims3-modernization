@@ -38,6 +38,7 @@ namespace Ts3Fixes
         public static readonly Dictionary<ulong, M> W = new Dictionary<ulong, M>();
         static readonly Dictionary<ulong, RcLot> sRcLots = new Dictionary<ulong, RcLot>();
         static readonly List<CbCheck> sCbChecks = new List<CbCheck>();
+        static ulong sCbFinishing;
         static readonly Dictionary<ulong, List<string>> sRcSaved = new Dictionary<ulong, List<string>>(), sRcSavedPose = new Dictionary<ulong, List<string>>();
         static readonly List<string> Log = new List<string>();
         static int Frames, Threw;

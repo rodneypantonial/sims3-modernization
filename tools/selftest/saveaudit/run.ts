@@ -222,7 +222,7 @@ static class T {
   static void CbFinish(CbCheck k, Lot l) { log += k.Replaying ? "!" : "F" + k.ReplayFail; }
   static void SgFinishThrew(CbCheck k, Exception x) {} static void MpQueue(ulong i, Lot l) {} static void SmLateRun(ulong i, string s) {} static void DiagLine(string s) {}
   static void CmbNote(ulong i) {} static void CmbQueue(ulong i, Lot l) {} static void LeQueue(ulong i, bool b) {}   // cloudedmodevents covers these
-  static long CbNowUs() { return 0; } static void MuDue() { log += "M"; }   // a mummy row of the lot can be given back after the check
+  static ulong sCbFinishing; static long CbNowUs() { return 0; } static void MuDue() { log += "M"; }   // a mummy row of the lot can be given back after the check
   ${body}
   static string Run(bool replayed, bool preStart) { log = ""; sCbChecks.Clear(); CbCheck k = new CbCheck(); k.Replayed = replayed; k.PreStart = preStart; sCbChecks.Add(k);
     RcSaveIn s = new RcSaveIn(); s.K = k; s.Lot = new Lot(); s.R = new RcLot(); try { RcSaveFinish(s); } catch (Exception) { log += "threw"; }   // a throw out of the finish: a wrong answer, not a crash
