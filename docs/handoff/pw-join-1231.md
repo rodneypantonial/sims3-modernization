@@ -31,3 +31,12 @@
 - OPEN: recloudwriteslice fails one check, GameTest.cs "port: sealed, statics unknown": RecSeal(9) answers "changed"
   (expected null), RecStale(9) "unknown". Cause not read, and not checked whether 3f272abbb5 already failed it.
   Its mutants have not run. run.ts now prints why the unmutated run fails.
+
+## Round 4 (pwjoin4)
+- recloudwriteslice is green (803ec2da2f); mutants 191 killed, 0 not proven, 0 survived. The OPEN item above is closed.
+  Cause: the fake PersistWriter in GameTest.cs made no class entry, so the fake hasher (format 3 refused since
+  2848a6aca5) could not hash the seeded record. First failing commit: 1e09f60c46; 3f272abbb5, b8ce77a121 and
+  afcfc3d9f5 pass. No product change. "statics unknown" there means the named statics (RecStale), not EA's save statics.
+- NOT started: merge of feature/pw-natbodies-0101 @ 2b37c313ad, its compiles and suites. `git merge-tree` shows
+  conflicts in native/ts3native/clouded-pw-ea.inl, tools/selftest-all.ts, tools/selftest/pagewriter/PwAdapterTest.cs
+  and tools/selftest/pagewriter/adapter.ts.
