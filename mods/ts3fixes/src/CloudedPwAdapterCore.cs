@@ -35,7 +35,7 @@ namespace Ts3Fixes
         bool PackPost(int take, ulong lot, byte[] doors); int PackPoll(int take, out int bytes); void PackCancel(int take);
         string Gates(ulong lot);                    // the re-cloud's own gates before anything is released
         string Release(ulong lot); string ConfirmGate(ulong lot);
-        bool Swap(int take, ulong lot);             // our row is in and the drop record of the lot is built
+        bool Swap(int take, ulong lot, PwSnapshot snap);   // our row is in and the drop record of the lot is built
         int Detach(ulong lot);                      // 1 done, 0 the lot changed since its page, below 0 failed
         int Drop(ulong lot, bool now);              // 1 done, 0 more, below 0 failed
         bool HalfOut(ulong lot);
@@ -246,7 +246,7 @@ namespace Ts3Fixes
             return no != null ? No(PwEvent.Refused, no) : Final(lot, true);   // same call as Check (PwCore.OneCall): nothing yields between them
         }
 
-        public PwEvent Swap(int take, ulong lot) { return P.Swap(take, lot) ? PwEvent.Done : No(PwEvent.Fail, "swap"); }
+        public PwEvent Swap(int take, ulong lot) { return P.Swap(take, lot, mSnap) ? PwEvent.Done : No(PwEvent.Fail, "swap"); }
 
         public PwEvent Detach(ulong lot, bool now)
         {

@@ -1957,7 +1957,11 @@ namespace Ts3Fixes
                     // our own page writer: the lot goes out through it or stays loaded, EA's writer is not its fallback
                     PwLot pl = new PwLot();
                     pl.Lot = lot; pl.Vector = vector; pl.Kinds = kinds;
-                    pl.Gates = delegate { ohSeen.Write = true; int pr = RtGameOp(id) ? RtRingGate(lot, CloudedCore.kCloudable) : CloudedCore.kCloudable; return RcStale(id, vector, swGen) ?? FlRefusal(lot) ?? (pr == CloudedCore.kCloudable ? null : CloudedCore.Name(pr)) ?? OhRefusal(lot, rkDrop, kept, ohSeen) ?? RcTaskRefusal(id, kinds, sHsKeepPort.ContainsKey(id) ? rkKept : null); };
+                    // shortcut: partial and hull lots are refused until it is known whether PwPackNat.Row marks a row partial (RkRegister / RkArm)
+                    bool part = rkKept != null || RkOn(id) || rkDrop.Exists(RcIsHull);
+                    pl.Record = delegate { return RcDropFacts(id, lot, vector, kept, before, pose, fieldRefs); };
+                    pl.Rows = delegate (RcSlice s) { s.Same = s.Same && !RecloudCore.SavePageIn(CloudedIc.PagedState(Lo(id), Hi(id))); s.Stepped = stepped; RcDropRecord(s, rkDrop, null, null, "own-page"); s.Drop = rkDrop; RcDropDue(s); RcDropOut(s, rkDrop); };
+                    pl.Gates = delegate { if (part) return "partial-lot"; ohSeen.Write = true; int pr = RtGameOp(id) ? RtRingGate(lot, CloudedCore.kCloudable) : CloudedCore.kCloudable; return RcStale(id, vector, swGen) ?? FlRefusal(lot) ?? (pr == CloudedCore.kCloudable ? null : CloudedCore.Name(pr)) ?? OhRefusal(lot, rkDrop, kept, ohSeen) ?? RcTaskRefusal(id, kinds, sHsKeepPort.ContainsKey(id) ? rkKept : null); };
                     pl.Release = delegate { return RhRecloudGate(lot) ?? CiOutGate(lot, ci); };
                     pl.Confirm = delegate { return AcRunning(lot, vector); };
                     string pw = PwBegin(pl);
@@ -2029,24 +2033,8 @@ namespace Ts3Fixes
             string acRun = AcRunning(lot, vector);   // nothing is written or taken yet: the lot stays as it is
             if (acRun != null) { if (rkKept != null) CloudedIc.RcKeep(1, Lo(id), Hi(id), 0, 0); c[kRcRefused]++; string al = "recloud refused lot=0x" + id.ToString("X16") + ": " + acRun; DiagLine(al); ans[0] = "recloud: " + al; yield break; }
             RcLap("acrunning");
-            List<string> keptLayout = RcLayout(kept);
-            RcLap("layout");
-            List<ulong> nativeOnly = RcNativeOnly(id, vector);
-            int rcEnsure = CbEnsureCount(nativeOnly);   // docs/handoff/ensure-unbound-1214: the ensure gate's base at this lot's page-in (kept ones too)
-            RcLap("nativeonly");
-            List<ulong> orphanFx = RcOrphanFx(id, nativeOnly, before);   // §98: out of `before` before its hash goes in the row
-            Dictionary<ulong, RecloudCore.FxSlot> fxSlots = RcFxSlots(nativeOnly);   // §217.7: slotted native-only effects, re-slotted at the page-in
-            List<string> born;
-            sRcBorn.TryGetValue(id, out born);
-            RcLap("fx");
-            MgDirtyLater(id, before, born);   // docs/402 M: why this frozen lot is dirty (log only, printed in a later step)
-            bool same = FpoSame(id, RecloudCore.Unchanged(before, born, kept.Count));   // docs/399 S5: a frozen lot with a household touch takes the exact path
-            if (CiUrnsHeld(id)) same = false;   // held descriptions are in no save: the lot goes to a page, which a save pages in first
-            uint census = RecloudCore.Hash(before);
+            RcSlice sl = RcDropFacts(id, lot, vector, kept, before, pose, fieldRefs);
             uint lo = Lo(id), hi = Hi(id);
-            RcLap("same");
-            Dictionary<string, string> rsState = RsStateOut(vector);   // docs/376 §11.11 GC-7 (off: null)
-            FpLot fpOut = FpRcTake(lot, id);   // docs/370 §145.7 (kCloudedBornIdentity; null when off): the page-out side of the identity diff
             if (rkKept != null)
             {
                 RcStage("keep-ids");   // §217.6: the drop ids and the kept count, before the cycle opens (native refuses them once open)
@@ -2092,7 +2080,7 @@ namespace Ts3Fixes
             RcLap("seed");
             RcStage("write");
             long tw0 = CbNowUs();
-            rc = CloudedIc.OutWrite(before.Count, census, CloudedCore.RecloudOutSame(same, rkKept != null));
+            rc = CloudedIc.OutWrite(before.Count, sl.Census, CloudedCore.RecloudOutSame(sl.Same, rkKept != null));
             if (rc != 0 && rkKept != null) CloudedIc.RcKeep(1, lo, hi, 0, 0);
             RcLap("nativewrite");
             // docs/399 §18.3: one light line per seed (always on, no per-object logging): sliceable = cycle-free share, open = AddObject replay
@@ -2105,32 +2093,15 @@ namespace Ts3Fixes
             if (rc != 0) { CiReattach(id); DiagLine("recloud: out lot=0x" + id.ToString("X16") + " fail write " + rc + " (lot stays loaded, script tasks may have ended)"); { ans[0] = "recloud: FAIL write " + rc + " (lot stays loaded, script tasks may have ended)"; yield break; } }
             // native ignores same=1 when the set has no .world source (the lot stays a page row): the row says what was written
             int state = CloudedIc.PagedState(lo, hi);
-            same = same && !RecloudCore.SavePageIn(state);
+            sl.Same = sl.Same && !RecloudCore.SavePageIn(state);
             // the row is written: the lot is out for every reader. Its drop record is built before the first step that can throw,
             // so a throw from here on books the lot through RcDropThrew (page-in and save bring the rest)
-            RcSlice sl = new RcSlice();
-            if (rkKept != null)
-            {
-                nativeOnly = CloudedCore.RecloudKeepDrop(nativeOnly, rkKept);
-                CbDiag(CloudedCore.KeepKindLine(id, rkKinds, rkKept.Count, rkDrop.Count) + " recloud");   // docs/370 §217.5 (a): once per keep re-cloud
-            }
-            sl.RkKept = rkKept;
-            sl.Id = id; sl.Lot = lot; sl.RhKept = RkOn(id); if (sl.RhKept) sl.RhIds = new Dictionary<ulong, bool>(sRkKeep); sl.Vector = ShortcutOn("cloudedrecloudmarkerlast") ? RecloudCore.MoveLast(rkDrop, RcIsMarker) : rkDrop; sl.NativeOnly = nativeOnly; sl.OrphanFx = orphanFx; sl.Kept = kept; sl.KeptLayout = keptLayout;
-            sl.Before = before; sl.Pose = pose; sl.Refs = fieldRefs; sl.Census = census; sl.Same = same; sl.Seeded = seeded; sl.State = rsState;
-            sl.FxSlots = fxSlots;   // docs/370 §217.7
-            try { sSgDue[id] = !SgOn() ? null : CloudedSpawnGateCore.Owed(vector, CbSpawned(), delegate(ulong o) { GameObject og = RcObj(o); return og != null && SgSpaceRock(og); }); }   // docs/370 sec. 106: gated spawns go only once the attempt is certain, after the page-in of this row
-            catch (Exception x) { sSgDue.Remove(id); SgThrew(id, "owed spawns", x); }   // the row is written: the drop goes on, nothing is owed
-            CbEnsureStore(id, rcEnsure);
+            RcDropRecord(sl, rkDrop, rkKept, rkKinds, seeded);
+            RcDropDue(sl);
             string dropFail = null;
             try
             {
-                string hullWhy = RcHullsOut(rkDrop);   // docs/370 §78.2: a hull's Dispose must not delete its re-clouded houseboat lot
-                if (hullWhy != null) throw new InvalidOperationException(hullWhy);
-                CdForget(id);   // the clouded-create detector's next look at this lot is a baseline
-                FpRcHold(id, fpOut);   // §145.7: the lot goes out, its page-out fingerprints wait for the page-in check
-                sRsf.Out(id, vector);   // CloudedResortStaff.cs: the staff records of these ids stay
-                CiResAdd(id, vector);   // docs/370 §65.8: the paged ids into the native reserve (a script create never draws them while out)
-                RcLap("record");
+                RcDropOut(sl, rkDrop);
                 sl.Drop = rkDrop; sl.Stepped = stepped;
                 // cloudedrecloudgapdetach: a sliced drop detaches in the first slice's step; every flush runs it first (RcSliceTick)
                 // frozen lots only: on any other lot its own timers would run in the gap. No hulls or units: RcHullsOut unbinds before it
@@ -2150,11 +2121,74 @@ namespace Ts3Fixes
             RcStage("destroy");
             // docs/370 §114: the drop runs in slices of RecloudCore.kSliceBudgetUs per sim step (RcStep) when the op allows it. The row is
             // written and the lot is out for every reader from here on; a reader of its objects flushes the rest first (RcSliceFlush)
-            if (sliced) { sRcSlice = sl; DiagLine("recloud: slicing lot=0x" + id.ToString("X16") + " objects=" + (vector.Count + nativeOnly.Count)); { ans[0] = null; yield break; } }
+            if (sliced) { sRcSlice = sl; DiagLine("recloud: slicing lot=0x" + id.ToString("X16") + " objects=" + (vector.Count + sl.NativeOnly.Count)); { ans[0] = null; yield break; } }
             string ended;
             try { RcSliceTick(sl, long.MaxValue); ended = RcSliceEnd(sl); }
             catch (Exception x) { RcDropThrew(sl, x); throw; }
             { ans[0] = ended; yield break; }
+        }
+
+        // the drop record, shared by the EA-writer path and our own page writer (CloudedPwAdapter).
+        // Read before anything is written: a refusal after it has nothing to undo
+        static RcSlice RcDropFacts(ulong id, Lot lot, List<ulong> vector, List<RcKept> kept, List<string> before, List<string> pose, Dictionary<string, string> fieldRefs)
+        {
+            RcSlice sl = new RcSlice();
+            sl.Id = id; sl.Lot = lot; sl.All = vector; sl.Kept = kept; sl.Before = before; sl.Pose = pose; sl.Refs = fieldRefs;
+            sl.KeptLayout = RcLayout(kept);
+            RcLap("layout");
+            sl.NativeOnly = RcNativeOnly(id, vector);
+            sl.Ensure = CbEnsureCount(sl.NativeOnly);   // docs/handoff/ensure-unbound-1214: the ensure gate's base at this lot's page-in (kept ones too)
+            RcLap("nativeonly");
+            sl.OrphanFx = RcOrphanFx(id, sl.NativeOnly, before);   // §98: out of `before` before its hash goes in the row
+            sl.FxSlots = RcFxSlots(sl.NativeOnly);   // §217.7: slotted native-only effects, re-slotted at the page-in
+            List<string> born;
+            sRcBorn.TryGetValue(id, out born);
+            RcLap("fx");
+            MgDirtyLater(id, before, born);   // docs/402 M: why this frozen lot is dirty (log only, printed in a later step)
+            sl.Same = FpoSame(id, RecloudCore.Unchanged(before, born, kept.Count));   // docs/399 S5: a frozen lot with a household touch takes the exact path
+            if (CiUrnsHeld(id)) sl.Same = false;   // held descriptions are in no save: the lot goes to a page, which a save pages in first
+            sl.Census = RecloudCore.Hash(before);
+            RcLap("same");
+            sl.State = RsStateOut(vector);   // docs/376 §11.11 GC-7 (off: null)
+            sl.Fp = FpRcTake(lot, id);   // docs/370 §145.7 (kCloudedBornIdentity; null when off): the page-out side of the identity diff
+            return sl;
+        }
+
+        // the rest of the record, once the row is written
+        static void RcDropRecord(RcSlice sl, List<ulong> rkDrop, Dictionary<ulong, bool> rkKept, string rkKinds, string seeded)
+        {
+            ulong id = sl.Id;
+            sl.T0 = CbNowUs();
+            if (rkKept != null)
+            {
+                sl.NativeOnly = CloudedCore.RecloudKeepDrop(sl.NativeOnly, rkKept);
+                CbDiag(CloudedCore.KeepKindLine(id, rkKinds, rkKept.Count, rkDrop.Count) + " recloud");   // docs/370 §217.5 (a): once per keep re-cloud
+            }
+            sl.RkKept = rkKept;
+            sl.RhKept = RkOn(id); if (sl.RhKept) sl.RhIds = new Dictionary<ulong, bool>(sRkKeep); sl.Vector = ShortcutOn("cloudedrecloudmarkerlast") ? RecloudCore.MoveLast(rkDrop, RcIsMarker) : rkDrop;
+            sl.Seeded = seeded;
+        }
+
+        // the first side effects of a written row; neither throws into the drop
+        static void RcDropDue(RcSlice sl)
+        {
+            ulong id = sl.Id;
+            try { sSgDue[id] = !SgOn() ? null : CloudedSpawnGateCore.Owed(sl.All, CbSpawned(), delegate(ulong o) { GameObject og = RcObj(o); return og != null && SgSpaceRock(og); }); }   // docs/370 sec. 106: gated spawns go only once the attempt is certain, after the page-in of this row
+            catch (Exception x) { sSgDue.Remove(id); SgThrew(id, "owed spawns", x); }   // the row is written: the drop goes on, nothing is owed
+            CbEnsureStore(id, sl.Ensure);
+        }
+
+        // the side effects that can throw: the caller books the lot through RcDropThrew
+        static void RcDropOut(RcSlice sl, List<ulong> rkDrop)
+        {
+            ulong id = sl.Id;
+            string hullWhy = RcHullsOut(rkDrop);   // docs/370 §78.2: a hull's Dispose must not delete its re-clouded houseboat lot
+            if (hullWhy != null) throw new InvalidOperationException(hullWhy);
+            CdForget(id);   // the clouded-create detector's next look at this lot is a baseline
+            FpRcHold(id, sl.Fp);   // §145.7: the lot goes out, its page-out fingerprints wait for the page-in check
+            sRsf.Out(id, sl.All);   // CloudedResortStaff.cs: the staff records of these ids stay
+            CiResAdd(id, sl.All);   // docs/370 §65.8: the paged ids into the native reserve (a script create never draws them while out)
+            RcLap("record");
         }
 
         // once per drop: in the commit's step before a gap (the Global hold is off since the commit began), else with the detach
@@ -2254,6 +2288,7 @@ namespace Ts3Fixes
             public Dictionary<ulong, bool> RhIds;   // docs/1003: its keep set, ids as CloudedRhCloudCore.Content
             public bool RhKept;   // docs/1003: a partial page-out (RabbitHoleCloud), its kept rabbit holes stay on the lot
             public ulong Id; public Lot Lot; public List<ulong> Vector, NativeOnly, OrphanFx; public List<RcKept> Kept; public List<string> KeptLayout, Before, Pose; public Dictionary<ulong, RecloudCore.FxSlot> FxSlots;
+            public List<ulong> All; public int Ensure; public FpLot Fp;   // All: the page set with the kept; Ensure, Fp: for RcDropDue, RcDropOut
             public Dictionary<string, string> Refs, State; public Dictionary<object, bool> OutsideDead; public uint Census; public bool Same; public string Seeded;
             public List<GameObject> Live; public Dictionary<ulong, object> LiveFrom; public int LiveCount; public long AbsorbUs;   // docs/384 §4.1 absorb index
             // docs/384 §4.1 r2k destroy ring: Seq = next record to read (-1 = full walk), Seq0 = the ring head at the index (an ours record

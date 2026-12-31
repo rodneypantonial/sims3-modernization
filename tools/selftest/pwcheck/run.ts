@@ -86,6 +86,9 @@ for (const [file, text] of [['CloudedPwAdapter.cs', 'w.Kinds = L.Kinds;'], ['Clo
   if (!readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', file), 'utf8').includes(text)) { console.log(`FAIL: ${file} lost: ${text}`); bad++; }
 
 const cmuts: [string, string, string][] = [
+  ['a child of another object counts', 'c.Id == child && c.Inventory == inventory', 'c.Inventory == inventory'],
+  ['a moved slot counts', '(inventory || c.Place == place)', 'true'],
+  ['inventory and slot are one', 'c.Inventory == inventory && (', '('],
   ['no budget', 'if (v.UsExpected > kLastUs) return', 'if (v.UsExpected < 0) return'],
   ['the budget itself refused', 'v.UsExpected > kLastUs', 'v.UsExpected >= kLastUs'],
   ['seal time not counted', 's.UsSeal = w.NowUs() - t0;', ''],

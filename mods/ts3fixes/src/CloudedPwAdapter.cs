@@ -12,7 +12,9 @@ namespace Ts3Fixes
         delegate string PwGateAsk();
 
         // what RcOutIter knows about the lot at the end of its frozen steps
-        sealed class PwLot { public Lot Lot; public List<ulong> Vector; public Dictionary<ulong, int> Kinds; public PwGateAsk Gates, Release, Confirm; public RcSlice Slice; }
+        sealed class PwLot { public Lot Lot; public List<ulong> Vector; public Dictionary<ulong, int> Kinds; public PwGateAsk Gates, Release, Confirm; public PwRecordAsk Record; public PwRowIn Rows; public RcSlice Slice; }
+        delegate RcSlice PwRecordAsk();          // reads only
+        delegate void PwRowIn(RcSlice s);        // our row is in: the rest of the record and its side effects
 
         sealed class PwPort : IPwPort
         {
@@ -35,7 +37,7 @@ namespace Ts3Fixes
                 if (!PwNat.Ready()) return PwNat.kMissing;
                 if (!PwPackNat.Ready()) return "pack-icalls-missing";
                 if (kStates == null) return "task-states-missing";
-                return L.Slice == null ? "no-drop-record" : null;      // PwLot.Slice, the drop record of the swap: nobody fills it yet
+                return L.Record == null || L.Rows == null ? "no-drop-record" : null;
             }
 
             public IPwWorld World(ulong lot, PwSnapCount count) { PwGameWorld w = new PwGameWorld(); w.Lot = lot; w.Contexts = PwNat.TaskCtx; w.Records = delegate { return count(); }; w.Named = mRecGame.NamedStatics; w.States = kStates; w.Kinds = L.Kinds; return mWorld = w; }
@@ -94,9 +96,51 @@ namespace Ts3Fixes
             public void PackCancel(int take) { PwPackNat.Cancel(take); }
             public string Gates(ulong lot) { return L.Gates(); }
             public string Release(ulong lot) { return L.Release(); }
-            public string ConfirmGate(ulong lot) { return L.Slice == null ? "no-drop-record" : L.Confirm(); }   // before the swap: a lot that is out needs one
-            public bool Swap(int take, ulong lot) { if (!PwPackNat.Row(take, lot)) return false; mOut[lot] = L.Slice; return true; }
-            public int Detach(ulong lot) { return L.Slice == null ? -1 : RcSliceDetach(L.Slice) ? 1 : 0; }
+            // before the swap, in the same call as the final check that follows: the drop record, reads only
+            public string ConfirmGate(ulong lot)
+            {
+                L.Slice = null;
+                string no = L.Confirm();
+                if (no != null) return no;
+                try { L.Slice = L.Record(); } catch (Exception x) { DiagLine("pw-own drop record threw " + x.GetType().Name + ": " + x.Message); return "drop-record-threw"; }
+                return null;
+            }
+
+            public bool Swap(int take, ulong lot, PwSnapshot snap)
+            {
+                RcSlice s = L.Slice;
+                if (s == null) return false;
+                // a child moved between the plan and Hold passes the check with its new parent while the record has the old one
+                foreach (RcKept k in s.Kept)
+                    if (!PwCheckCore.HasKid(snap, k.Container, k.Item.ObjectId.Value, k.Kind == RecloudCore.kKeptInventory, k.Slot))
+                    {
+                        DiagLine("pw-own refused lot=0x" + lot.ToString("X16") + ": kept moved id=" + k.Item.ObjectId.Value.ToString("X16"));
+                        return false;
+                    }
+                if (!PwPackNat.Row(take, lot)) return false;
+                try
+                {
+                    L.Rows(s);
+                    mOut[lot] = s;
+                    // Detach is a later call: it compares the lot and the kept objects with these first
+                    RcSliceTimers(s); s.GapKept = RcLayout(s.Kept); s.GapIds = RcGapIds(s);
+                }
+                catch (Exception x)   // the row is in: booked out, Detach answers failed
+                {
+                    sRcDamaged = true; L.Slice = null; mOut.Remove(lot);
+                    DiagLine("pw-own drop record lot=0x" + lot.ToString("X16") + " FAIL " + x.GetType().Name + ": " + x.Message);
+                    RcDropThrew(s, x);
+                }
+                return true;
+            }
+
+            public int Detach(ulong lot)
+            {
+                if (L.Slice == null) return -1;
+                if (RcSliceDetach(L.Slice)) return 1;
+                mOut.Remove(lot);   // cancelled: the lot stayed in (or RcGapCancel booked it), no half-out drop for it
+                return 0;
+            }
 
             public int Drop(ulong lot, bool now)
             {
