@@ -2092,14 +2092,11 @@ namespace Ts3Fixes
             // the row is written: the lot is out for every reader. Its drop record is built before the first step that can throw,
             // so a throw from here on books the lot through RcDropThrew (page-in and save bring the rest)
 #if TS3_PAGEWRITER
-            if (PwShadowOn())   // shadow run of our page writer: EA's row is in, the objects still stand. Writes a file only.
-            {
+            {   // shadow run of our page writer: EA's row is in, the objects still stand. Writes a file only.
                 bool through = false;
-                try { PwShadowRun(lot, vector, kinds, rkKept != null || RkOn(id) || rkDrop.Exists(RcIsHull)); through = true; }
-                finally { if (!through) { RcDropRecord(sl, rkDrop, rkKept, rkKinds, seeded); RcDropThrew(sl, new InvalidOperationException("pw-shadow: reset")); } }   // only a ResetException: book the lot before it goes on
-                RcLap("shadow");
+                try { if (PwShadowOn()) { PwShadowRun(lot, vector, kinds, rkKept != null || RkOn(id) || rkDrop.Exists(RcIsHull)); RcLap("shadow"); } through = true; }
+                finally { if (!through) { RcDropRecord(sl, rkDrop, rkKept, rkKinds, seeded); RcDropDue(sl); RcDropThrew(sl, new InvalidOperationException("pw-shadow: reset")); } }   // only a ResetException: book the lot before it goes on
             }
-#endif
             RcDropRecord(sl, rkDrop, rkKept, rkKinds, seeded);
             RcDropDue(sl);
             string dropFail = null;

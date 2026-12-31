@@ -121,7 +121,8 @@ static int PwEaPoll(void*, uint32_t take) { return PwSealPoll(take); }
 static void PwEaCancel(void*, uint32_t take) { PwPackCancel(take); }
 #endif
 static bool PwPackScript(uint32_t take, const uint8_t* p, int n, int total) { return PwPackScript(&g_pwSess, take, p, n, total); }
-static bool PwNatOpenNow() { return g_pwSess.depth != 0 || g_pwSess.stage != 0; }
+// a posted shadow job (stage 3) holds no script session: the lot writer may run beside it
+static bool PwNatOpenNow() { return g_pwSess.depth != 0 || (g_pwSess.stage != 0 && !(g_pwSess.stage == 3 && g_pwEa.eaPage[0])); }
 static void PwNatAbort() { PwNatDrop(&g_pwSess); }
 // The lot writer of clouded.cpp is about to make files for this lot: it may get our temp name, so ours goes first.
 static void PwNatForget(ClU64 id) {

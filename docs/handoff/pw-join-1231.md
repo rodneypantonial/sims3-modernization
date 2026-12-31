@@ -182,3 +182,28 @@ passed (0 failed) once; a second run failed at line 342 (a test file write) whil
 - Built: ts3fixes and ts3agent, 1.67 and 1.69; adapter suite plain ok 371. Not run: `--mutate`, native builds.
 - Unproven: EaQueued 0 right after EA's write (else `result=ea-writer-used`); effect of a second PreSave on the objects;
   step length of a whole take in one sim step; records closed and EA's writer of a later lot run while the job pends.
+
+## Round 11 (pwjoin12): review findings. Stopped at the context limit. NOTHING BUILT OR TESTED.
+
+Edited, unbuilt:
+- F1 `PwNatOpenNow()` (clouded-pw-ea.inl) is false for a posted shadow job. Read of the callers: PwNatOpen stays busy (stage 3),
+  so g_pwEa is not overwritten; PwIcStart/Slice/Hand now refuse; Poll does not use PwNatOpenNow. A page-in or save still
+  cancels the pending job (PwNatAbort): the pair is lost, nothing is overwritten.
+- F2 PwShadowOn: guarded, false on a throw (ResetException passes), no native call with the switch off (the switch line is
+  now only logged with it on). RcOutIter calls it inside the try/finally.
+- F3 the reset path calls RcDropDue after RcDropRecord.
+- Found beside the RcSeed question: PwRecGame.Free ran RcDropTokensIdle in the shadow run, before the lot is booked; with no
+  other lot out it drops the token maps RcDropRecord's later steps and the page-in read (inferred). Now skipped in shadow.
+
+Left:
+- F1 native test (shadow posted, ClOutBegin of another lot accepted, both end) and its mutant line. No test drives
+  ClOutBeginImpl to 0 yet: clouded-offload-test.h:598 has the nearest fake world.
+- F4 PwPairCopy (clouded-pw-pack.inl): replace CopyFileW with a read through a FILE_SHARE_READ|WRITE|DELETE handle and own
+  write of the .tmp; drop the pair when size or CRC differ from EA's row (g_clSet: see ClPageCheck for the CRC in the .hdr).
+  The selftest "failed copy" case (share 0 handle) then needs PW_E_OPEN/PW_E_READ instead of PW_E_WRITE.
+- F5 session stamp in PwPairName: pair.<lot>.<gen>.<session>.<edition>.own|ea.pwpage; adapt
+  tools/selftest/pwbytes/pairs.ts in worktree pw-offline-0101 (not looked at).
+- RcSeed second run, NOT settled. It replaces sRcStatics / sRcStaticsUnread / the seed timers, calls TkpSeedLot again, calls
+  RwpSeedBegin, and moves the page objects' tokens to sRcTokPruned (idempotent for the same page set, inferred). NamedStatics
+  saves and restores sRcStatics for its build; Seed does not. Read RcTokenFor, RwpSeedBegin, TokenPrune SeedLot and RwpReport.
+- ts3fixes 1.67 and 1.69, adapter suite, EA 1.69 native build (selftest pwpack).

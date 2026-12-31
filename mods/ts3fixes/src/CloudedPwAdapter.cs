@@ -97,7 +97,7 @@ namespace Ts3Fixes
             // the native seal counts no objects yet (pw-wp1-1231, -22): its session step stays unchecked, so it is refused
             const bool kSealCounted = false;
             readonly PwRecGame mRecGame = new PwRecGame();
-            PwRec Rec() { return mRec ?? (mRec = new PwRec(mRecGame, PwRecGame.Get, PwRecGame.Set, CbNowUs)); }
+            PwRec Rec() { mRecGame.Shadow = Shadow; return mRec ?? (mRec = new PwRec(mRecGame, PwRecGame.Get, PwRecGame.Set, CbNowUs)); }
             PwRec mRec;
             public string RecOpen(ulong lot, RwsHasher hash)
             {
@@ -208,9 +208,14 @@ namespace Ts3Fixes
 
         static bool PwShadowOn()
         {
-            bool on = ShortcutOn("cloudedownpageshadow");
-            if (!sPwShadowSaid) { sPwShadowSaid = true; DiagLine("pw-shadow switch cloudedownpageshadow=" + (on ? 1 : 0) + " cloudedownpage=" + (ShortcutOn("cloudedownpage") ? 1 : 0) + " native=" + (PwShadowArm(0) ? 1 : 0) + " ic=" + CloudedIc.Version() + " need=" + PwNat.kIc + " pairs=" + Instantiator.kCloudedOwnPageShadowPairs); }
-            return on && !ShortcutOn("cloudedownpage");
+            try
+            {
+            if (!ShortcutOn("cloudedownpageshadow")) return false;   // off: no native call
+            if (!sPwShadowSaid) { sPwShadowSaid = true; DiagLine("pw-shadow switch cloudedownpageshadow=1 cloudedownpage=" + (ShortcutOn("cloudedownpage") ? 1 : 0) + " native=" + (PwShadowArm(0) ? 1 : 0) + " ic=" + CloudedIc.Version() + " need=" + PwNat.kIc + " pairs=" + Instantiator.kCloudedOwnPageShadowPairs); }
+            return !ShortcutOn("cloudedownpage");
+            }
+            catch (Sims3.SimIFace.ResetException) { throw; }
+            catch (Exception x) { DiagLine("pw-shadow switch threw " + x.GetType().Name); return false; }
         }
 
         // after EA's page is written, before the drop record. Only a ResetException gets out.

@@ -13,6 +13,7 @@ namespace Ts3Fixes
         sealed class PwRecGame : IPwRecGame
         {
             public ulong Lot;
+            public bool Shadow;   // EA's row is in but the lot is not booked yet: the token maps must stay
             public Dictionary<ulong, int> Kinds;
             ScriptCore.PersistWriter writer;
             FastStreamWriter stream;
@@ -157,7 +158,7 @@ namespace Ts3Fixes
                 if (tasks != null) Quiet(delegate { tasks.Dispose(); });
                 native = 0; writer = null; stream = null; tasks = null; records = null; named = null;
                 // shortcut: a swapped lot is not in sRcLots until step 6 books it; then this must run after the booking
-                Quiet(RcDropTokensIdle);
+                if (!Shadow) Quiet(RcDropTokensIdle);
             }
 
             // one part that does not close must not keep the others open
