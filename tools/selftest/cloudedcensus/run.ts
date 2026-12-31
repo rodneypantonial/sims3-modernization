@@ -677,7 +677,7 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
     ['tomb back to Invoke', 'tomb', '((CbVoidFn)Bind(typeof(CbVoidFn), mgr, typeof(TombRoomManager).GetMethod("FogAppropriateRooms", kCbAny)))();', 'typeof(TombRoomManager).GetMethod("FogAppropriateRooms", kCbAny).Invoke(mgr, null);'],
     ['step rethrows', 'replay', 'fail++;', 'fail++; throw;'],
     ['step does not count', 'replay', '                fail++;\r\n', ''],
-    ['one try around the replay', 'replay', '            int fail = 0;\r\n            CrsEnter(lot);', '            int fail = 0;\r\n            try { CrsEnter(lot); } catch (Exception) { }'],
+    ['one try around the replay', 'replay', '            int fail = 0;\r\n            CbReplayStep(', '            int fail = 0;\r\n            try { } catch (Exception) { }\r\n            CbReplayStep('],
     ['special sub-steps share one step', 'special', '            CbReplayStep(id, "adventure keys", ref fail, delegate { CbAdvKeysReplay(lot); });\r\n', ''],
     ['census ignores a failed step', 'born', 'bool ok = k.ReplayFail == 0 && (refill ||', 'bool ok = (refill ||'],
     ['re-cloud census ignores a failed step', 'rc', 'bool equal = k.ReplayFail == 0 && RecloudCore.SameLines(', 'bool equal = RecloudCore.SameLines('],

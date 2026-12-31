@@ -557,3 +557,7 @@ Part 2 (teens) and part 3: NOT BUILT, no code changed. Read so far, for the next
 - CloudedOtherSimsDeathTest.cs:24 and Instantiator.cs:1477 test switch gate, ships off: othersims.
 - Switches-off changes of 41f6755ded (CloudedOppTarget.cs:47, CloudedRecloudNpcCancel.cs:55, DirectSave.cs:86,
   FarSimRebuild.cs:144, FarSimSearch.cs:328-479): othersims-off (its run.ts has no mutants).
+
+## cloudedcensus anchor fixed, 2026-12-31
+- run.ts:680 uses this branch's `CbReplayStep(` anchor again; whole cloudedcensus selftest PASS. This replaces "red, not pushed" above.
+- JOIN holds 29b619758b and needs the `CrsEnter(lot);` anchor form from 3a751fa7ae: the fold must keep JOIN's version of that line.
