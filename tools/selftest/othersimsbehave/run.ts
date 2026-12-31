@@ -176,7 +176,9 @@ const MUTANTS: [string, string, string, string][] = [
   ['6', 'CloudedOtherSimsRoleHoursCore.cs', 'return now - h.T0;', 'return now;'],
   ['6', 'CloudedOtherSimsRoleHoursCore.cs', 'if (hasGiver && !giverHere && minutesHere < kTransitMin)', 'if (hasGiver && minutesHere < kTransitMin)'],
   ['6', 'CloudedOtherSimsRoleHoursCore.cs', 'if (hasGiver && !giverHere && minutesHere < kTransitMin)', 'if (hasGiver && !giverHere && minutesHere < 0)'],
-  ['6', 'CloudedOtherSimsRoleHours.cs', 'OtherSimsRoleHoursCore.DropLeft(sOsRhHere, OsRhLotOf);', ''],
+  ['6', 'CloudedOtherSimsRoleHours.cs', 'OtherSimsRoleHoursCore.DropLeft(sOsRhHere, OsRhHolds);', ''],
+  ['6', 'CloudedOtherSimsRoleHours.cs', 'foreach (RtMover x in RtScan(new Sim[] { s }).L) return OsHolds(x, lot, OsBox(lot));', ''],
+  ['6', 'CloudedOtherSimsRoleHours.cs', 'if (s.LotCurrent != null && s.LotCurrent.LotId == id) return true;', ''],
 ];
 if (process.argv.includes('--mutate')) {
   const per: Record<string, [number, number]> = {}, survivors: string[] = [];

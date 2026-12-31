@@ -128,6 +128,7 @@ namespace Sims3.Gameplay.Core
     {
         public static readonly List<Lot> AllLots = new List<Lot>();
         public delegate bool LotPredicate(Lot lot);
+        public static Lot GetLot(ulong id) { foreach (Lot l in AllLots) if (l.LotId == id) return l; return null; }
     }
 }
 

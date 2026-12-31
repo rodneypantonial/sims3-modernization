@@ -109,7 +109,26 @@ namespace Ts3Fixes
             return OtherSimsRoleHoursCore.MinutesHere(sOsRhHere, id, s, lot.LotId, OsRhMin());
         }
 
-        static ulong OsRhLotOf(object who) { Sim s = (Sim)who; return s.HasBeenDestroyed || s.LotCurrent == null ? 0 : s.LotCurrent.LotId; }
+        // the record runs while the Sim is on the lot or still holds it by the test that asked. Off the lot only that one Sim is
+        // scanned: a smaller scan can only lose a link, which drops the record (the longer hold)
+        // shortcut: one scan per off-lot record per sim step (a moving Sim may walk its route); throttle if step times show it
+        static bool OsRhHolds(object who, ulong id)
+        {
+            Sim s = (Sim)who;
+            if (s.HasBeenDestroyed) return false;
+            if (s.LotCurrent != null && s.LotCurrent.LotId == id) return true;
+            bool quiet = sRtNoCount;
+            sRtNoCount = true;   // the route counters count the trigger's own questions only
+            try
+            {
+                Lot lot = LotManager.GetLot(id);
+                if (lot == null) return false;
+                foreach (RtMover x in RtScan(new Sim[] { s }).L) return OsHolds(x, lot, OsBox(lot));
+                return false;
+            }
+            catch (Exception) { return false; }   // unreadable: the clock restarts
+            finally { sRtNoCount = quiet; }
+        }
 
         internal static bool OsRhLeave(Sim s, Lot lot, int type)
         {
@@ -131,7 +150,7 @@ namespace Ts3Fixes
             if (sOsRhEnding.Count == 0 && sOsRhLeft.Count == 0 && !Instantiator.kCloudedOtherSims) return;
             try
             {
-                OtherSimsRoleHoursCore.DropLeft(sOsRhHere, OsRhLotOf);   // every step: a round is long enough at high speed to leave and be back
+                OtherSimsRoleHoursCore.DropLeft(sOsRhHere, OsRhHolds);   // every step: a round is long enough at high speed to stop holding and be back
                 OsRhFinish();
                 long now = CbNowUs();
                 if (now < sOsRhNext) return;

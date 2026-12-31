@@ -625,6 +625,27 @@ namespace Ts3Fixes
                 At(100); a = Ask(s, sLotA);
                 Ok(a.Act == OtherSimsCore.kHold && a.Why.Contains("role transit"), "back on the lot at 100: a new record, in transit again; got " + Why(a));
             });
+            Case("6", "a holder off the lot keeps its clock and may leave after 90 minutes", () =>
+            {
+                Sim s = Staff(sLotA, sLotB);
+                s.LotCurrent = sWorld; sUser = s; sUsed = sLotA;
+                At(0); OsAnswer a = Ask(s, sLotA);
+                Ok(a.Act == OtherSimsCore.kHold && a.Why.Contains("role transit"), "in transit at 0: " + Why(a));
+                for (int t = 10; t < 90; t += 10) { At(t); OsStep(); }
+                At(90); a = Ask(s, sLotA);
+                Ok(a.Act == OtherSimsCore.kLeave, "may leave at 90; got " + Why(a));
+                sUser = null;
+            });
+            Case("6", "a holder off the lot that stops holding starts a new record at the next hold", () =>
+            {
+                Sim s = Staff(sLotA, sLotB);
+                s.LotCurrent = sWorld; sUser = s; sUsed = sLotA;
+                At(0); Ask(s, sLotA);
+                sUser = null; At(50); OsStep();
+                sUser = s; At(100); OsAnswer a = Ask(s, sLotA);
+                Ok(a.Act == OtherSimsCore.kHold && a.Why.Contains("role transit"), "holds again at 100: in transit again; got " + Why(a));
+                sUser = null;
+            });
         }
     }
 }

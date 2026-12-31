@@ -11,7 +11,7 @@ namespace Ts3Fixes
 
         // since when a role Sim is asked on a lot. The record goes once he is off it, or a later visit counts the old time
         public sealed class Stay { public ulong Lot; public double T0; public object Who; }
-        public delegate ulong LotOf(object who);
+        public delegate bool Holds(object who, ulong lot);
         public static double MinutesHere(Dictionary<ulong, Stay> d, ulong id, object who, ulong lot, double now)
         {
             Stay h;
@@ -19,11 +19,11 @@ namespace Ts3Fixes
             h.Who = who;
             return now - h.T0;
         }
-        public static void DropLeft(Dictionary<ulong, Stay> d, LotOf lotOf)
+        public static void DropLeft(Dictionary<ulong, Stay> d, Holds holds)
         {
             List<ulong> gone = null;
             foreach (KeyValuePair<ulong, Stay> e in d)
-                if (lotOf(e.Value.Who) != e.Value.Lot) (gone ?? (gone = new List<ulong>())).Add(e.Key);
+                if (!holds(e.Value.Who, e.Value.Lot)) (gone ?? (gone = new List<ulong>())).Add(e.Key);
             if (gone != null) foreach (ulong id in gone) d.Remove(id);
         }
 

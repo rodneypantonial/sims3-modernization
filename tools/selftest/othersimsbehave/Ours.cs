@@ -137,7 +137,9 @@ namespace Ts3Fixes
         static Dictionary<Sim, bool> sOsQueued;
         static void RkScanBegin() { }
         static bool RkHiddenOn(Sim s, Lot lot) { return false; }
-        static string RcSimUses(Sim s, Lot lot) { return null; }
+        public static Sim sUser; public static Lot sUsed;   // a case's off-lot holder
+        static string RcSimUses(Sim s, Lot lot) { return s == sUser && lot == sUsed ? "queued interaction" : null; }
+        static bool sRtNoCount;
         static bool RtRouteTo(RtMover x, Lot lot, long until) { return false; }
         static bool RtCrossOn() { return false; }
         static bool RtCrosses(RtMover x, float[] box) { return false; }
