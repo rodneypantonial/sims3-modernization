@@ -22,19 +22,23 @@ sealed class Port : IPwPort, IPwWorld
     public object BaseRecord(ulong l) { return this; } public ulong[] PageIds(ulong l) { return new ulong[] { 11 }; }
     public PwScript[] Scripts(ulong l) { C("scripts"); return NoScripts ? null : Script; }
     public int Doors(ulong l, byte[] b) { C("doors"); b[0] = 5; return DoorsRc; }
-    public int NatOpen(ulong l, ulong[] i) { C("natopen"); return NatRc; } public int NatSlice() { Ms += 3; return 1; } public int NatSeal() { return 0; }
-    public void NatClose() { C("natclose"); }
+    public int NatOpen(ulong l) { C("natopen"); return NatRc; } public int NatStart(ulong[] i) { C(i.Length == 1 && i[0] == 11 ? "natstart" : "natstart-ids"); return StartRc; }
+    public int NatSlice() { C("natslice"); Ms += 3; return NatLeft-- > 0 ? 1 : 0; }
+    // the temp page: complete after a good seal, gone after a close, the page after the swap
+    public int StartRc, NatLeft = 1, SealRc, Lost; public bool Temp;
+    public int NatSeal() { C("natseal"); Temp = SealRc == 0; return SealRc; }
+    public void NatClose() { C("natclose"); if (Temp && !Out) Lost++; Temp = false; }
     public string RecOpen(ulong l, RwsHasher h) { C("recopen"); mHash = h; mRec = 0; mOpen = true; return RecNo; }
     public int H(object o) { int[] st = new int[1]; long[] hs = new long[1]; return mHash(new object[] { o }, new int[1], hs, st, null, null, 0, 1, 1); }
     public bool RecStep(out string no) { C("read"); no = H(mObjs[mRec]) == 0 ? null : "stamp"; mRec++; if (InRec != null) InRec(); return mRec == mObjs.Length; }
     public string RecSeal(ulong l) { if (SeedTwice) { HashOf = 8; H(mObjs[1]); } return SealNo; }
     public int RecCount() { return mRec + 1 + Extra; } public void RecClose() { if (mOpen) C("recclose"); mOpen = false; }
-    public void FreeBuffers() { C("free"); }
+    public void FreeBuffers() { C("free"); NatClose(); }   // as in the game: both are PwNatAbort
     public bool PackPost(int t, ulong l, byte[] d) { Packed = d; return true; }
     public int PackPoll(int t, out int b) { b = 1234; return PackRc; } public void PackCancel(int t) { C("packcancel"); }
     public string Gates(ulong l) { C("gates"); if (InGates != null) InGates(); return GateNo; }
     public string Release(ulong l) { C("release"); Ids = 2; return ReleaseNo; } public string ConfirmGate(ulong l) { return null; }
-    public bool Swap(int t, ulong l) { C("swap"); Out = true; return true; }
+    public bool Swap(int t, ulong l) { C("swap"); Out = Temp; return Temp; }
     public int Detach(ulong l) { C("detach"); return DetachRc; }
     public int Drop(ulong l, bool now) { C("drop"); return DropRc != 0 ? DropRc : now || DropLeft-- <= 0 ? 1 : 0; }
     public bool HalfOut(ulong l) { Halves++; return true; }
@@ -79,12 +83,19 @@ static class T
         Ok(n == 3 && p.LastWas.Length == 3 && p.LastWas[2] == 7, "every record in the check");
         Ok(p.Calls.LastIndexOf("gates") < p.Calls.IndexOf("release") && p.Calls.IndexOf("base", p.Calls.IndexOf("gates")) < p.Calls.IndexOf("release"), "check after the gates, before the release");
         Ok(p.Packed != null && p.Packed[0] == 5, "doors packed");
+        Ok(p.Lost == 0, "no close between a good seal and the swap");
+        int seal = p.Calls.IndexOf("natseal"), swap = p.Calls.IndexOf("swap");
+        Ok(seal > 0 && swap > seal && p.Calls.FindIndex(seal, swap - seal, delegate(string s) { return s == "natclose" || s == "free"; }) < 0, "page untouched from seal to swap");
+        Ok(p.Calls.IndexOf("recopen") < p.Calls.IndexOf("natstart") && p.Calls.IndexOf("natstart") < p.Calls.IndexOf("natslice"), "started after the seed");
+        Ok(p.Calls.FindAll(delegate(string s) { return s == "natslice"; }).Count == 2 && p.Calls.FindAll(delegate(string s) { return s == "natstart"; }).Count == 1, "1 is more, 0 is done, one start");
         Ok(p.Calls.FindAll(delegate(string s) { return s == "detach"; }).Count == 1, "one detach");
 
         p = new Port(); p.DoorsRc = 0; Run(p); Ok(p.Packed == null, "no doors, no resource");
         p = new Port(); p.DoorsRc = -1; Stays(p, "doors-unknown", "doors"); Ok(!p.Calls.Contains("natopen"), "doors refuse before the writer");
         p = new Port(); p.NotReady = "x"; Stays(p, "x", "not ready"); Ok(!p.Calls.Contains("base"), "ready first");
         p = new Port(); p.NatRc = -1; Stays(p, "native-open -1", "native");
+        p = new Port(); p.StartRc = -1; Stays(p, "native-start -1", "start");
+        p = new Port(); p.SealRc = -20; Stays(p, "native-seal -20", "native seal"); Ok(p.Calls.Contains("natclose"), "closed after a failed seal");
         p = new Port(); p.RecNo = "seed"; Stays(p, "seed", "records"); Ok(p.Calls.Contains("natclose"), "native closed");
         p = new Port(); p.StampRc = 1; Stays(p, "stamp", "failed stamp");
         p = new Port(); p.SealNo = "changed"; Stays(p, "changed", "changed at the seal");

@@ -59,16 +59,17 @@ namespace Ts3Fixes
             }
 
             public int Doors(ulong lot, byte[] into) { return PwDoorsNat.Take(lot, into); }
-            public int NatOpen(ulong lot, ulong[] ids) { return PwNat.Open(lot, ids); }
+            public int NatOpen(ulong lot) { return PwNat.Open(lot); }
+            public int NatStart(ulong[] ids) { return PwNat.Start(ids); }
             public int NatSlice() { return PwNat.Slice(RecloudCore.kSliceBudgetUs); }
             public int NatSeal() { return PwNat.Seal(); }
-            public void NatClose() { PwNat.Close(); }
+            public void NatClose() { PwNat.Abort(); }
             public string RecOpen(ulong lot, RwsHasher hash) { return "records-not-wired"; }
             public bool RecStep(out string refused) { refused = "records-not-wired"; return false; }
             public string RecSeal(ulong lot) { return "records-not-wired"; }
             public int RecCount() { return -1; }
             public void RecClose() { }
-            public void FreeBuffers() { PwNat.Close(); }
+            public void FreeBuffers() { PwNat.Abort(); }   // asked only for a sealed page that was not posted: it is given up
             public bool PackPost(int take, ulong lot, byte[] doors) { return PwPackNat.Post(take, lot, doors); }
             public int PackPoll(int take, out int bytes) { return PwPackNat.Poll(take, out bytes); }
             public void PackCancel(int take) { PwPackNat.Cancel(take); }

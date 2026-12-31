@@ -8,13 +8,13 @@ mkdirSync(out, { recursive: true });
 const src = readFileSync(join(SRC, 'CloudedPwAdapterCore.cs'), 'utf8').replace(/\r\n/g, '\n');
 const read = (f: string) => readFileSync(join(SRC, f), 'utf8').replace(/\r\n/g, '\n');
 
-function run(text: string, tag: string): string {   // 'pass', 'killed', else why nothing is proven
+function run(text: string, tag: string, take = join(SRC, 'CloudedPwTake.cs')): string {   // 'pass', 'killed', else why nothing is proven
   const c = join(out, `core${tag}.cs`), exe = join(out, `test${tag}.exe`);
   rmSync(exe, { force: true });
   writeFileSync(c, text);
   try {
     execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', '/nowarn:649,169,414', '/define:TS3_PAGEWRITER', `/out:${exe}`, join(import.meta.dirname, 'PwAdapterTest.cs'), c,
-      ...['CloudedPwTake.cs', 'CloudedPwCheckCore.cs',].map(f => join(SRC, f))], { stdio: 'pipe', timeout: 180_000 });
+      take, join(SRC, 'CloudedPwCheckCore.cs')], { stdio: 'pipe', timeout: 180_000 });
   } catch (e: any) { return `compile: ${String(e.stdout ?? e.message).split('\n').filter(l => /error/.test(l)).slice(0, 6).join('\n')}`; }
   try { const o = String(execFileSync(exe, [], { stdio: 'pipe', timeout: 30_000 })); if (!tag) console.log(o.trim()); return 'pass'; }
   catch (e: any) { const o = String(e.stdout ?? ''); if (!tag) console.log(o); return e.status === 1 && /^FAIL /m.test(o) ? 'killed' : `run: status ${e.status}`; }
@@ -50,6 +50,10 @@ if (process.argv.includes('--mutate') && !bad) {
     ['drop without detach', 'if (!mDetached) return No(PwEvent.Fail, "drop-before-detach");', ''],
     ['dirty ignored', 'P.Dirty(lot) ? PwEvent.EditTown : PwEvent.More', 'PwEvent.More'],
     ['no pause', 'mHold[mLot] = h;', ''],
+    ['closed after a good seal', 'rc = P.NatSeal();', 'rc = P.NatSeal(); P.NatClose();'],
+    ['closed when posted', 'if (P.PackPost(take, mLot, mDoors)) return true;', 'if (P.PackPost(take, mLot, mDoors)) { P.FreeBuffers(); return true; }'],
+    ['more read as done', 'return rc == 0 ? PwEvent.Done : rc == 1 ? PwEvent.More : No(PwEvent.Fail, "native-slice', 'return rc >= 0 ? PwEvent.Done : No(PwEvent.Fail, "native-slice'],
+    ['start not checked', 'if (rc != 0) return No(PwEvent.Fail, "native-start', 'if (rc > 0) return No(PwEvent.Fail, "native-start'],
     ['bytes lost', 'Bytes = bytes;', ''],
     ['longest step lost', 'if (now - t > mLongest) mLongest = now - t;', ''],
   ];
@@ -58,6 +62,11 @@ if (process.argv.includes('--mutate') && !bad) {
     const r = src.split(a).length === 2 ? run(src.replace(a, () => b), '-mut') : 'anchor not found once';
     if (r === 'killed') killed++; else { bad++; console.log(`FAIL mutant ${n}: ${r === 'pass' ? 'survived' : `not proven, ${r}`}`); }
   }
-  console.log(`mutants: ${killed} of ${muts.length} killed`);
+  // the take itself closes the native writer when it seals: the adapter's test must see the lost page
+  const take = read('CloudedPwTake.cs'), ta = 'if (e == PwEvent.Done) s.Held |= PwState.Job;', tf = join(out, 'take-mut.cs');
+  writeFileSync(tf, take.replace(ta, () => 'if (e == PwEvent.Done) { s.Held |= PwState.Job; s.Held &= ~PwState.Native; }'));
+  const tr = take.split(ta).length === 2 ? run(src, '-mut', tf) : 'anchor not found once';
+  if (tr === 'killed') killed++; else { bad++; console.log(`FAIL mutant take closes at the seal: ${tr}`); }
+  console.log(`mutants: ${killed} of ${muts.length + 1} killed`);
 }
 process.exit(bad ? 1 : 0);

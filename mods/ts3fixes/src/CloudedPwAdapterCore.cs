@@ -22,7 +22,10 @@ namespace Ts3Fixes
         ulong[] PageIds(ulong lot);
         PwScript[] Scripts(ulong lot);              // objects of the page with a script task or context; null = unknown
         int Doors(ulong lot, byte[] into);          // 24 bytes of 07CD07EC: 1 taken, 0 none, below 0 unknown
-        int NatOpen(ulong lot, ulong[] ids); int NatSlice(); int NatSeal(); void NatClose();
+        int NatOpen(ulong lot); int NatStart(ulong[] ids);   // 0 = done; the seed runs between them
+        int NatSlice();                             // 1 more, 0 done, below 0 ended
+        int NatSeal();                              // 0: the temp page is complete and stands until the swap
+        void NatClose();                            // throws an unswapped page away
         string RecOpen(ulong lot, RwsHasher hash);  // the hasher is called in the slice that wrote the records
         bool RecStep(out string refused);           // true: no record left
         string RecSeal(ulong lot); int RecCount(); void RecClose();
@@ -50,7 +53,8 @@ namespace Ts3Fixes
         byte[] mDoors;
         ulong mLot;
         int mSealed = -1;           // record count of the writer at its seal
-        bool mDetached, mChanged;
+        bool mStarted, mDetached, mChanged;
+        ulong[] mIds;
         public string Reason;       // first thing that went wrong in this take
         public long Bytes;
 
@@ -92,7 +96,7 @@ namespace Ts3Fixes
 
         void Clear(ulong lot)
         {
-            mSnap = null; mIndex = null; mWorld = null; mDoors = null; mLot = lot; mSealed = -1; mDetached = mChanged = false; Reason = null; Bytes = 0;
+            mSnap = null; mIndex = null; mWorld = null; mDoors = null; mLot = lot; mIds = null; mSealed = -1; mStarted = mDetached = mChanged = false; Reason = null; Bytes = 0;
         }
 
         // Seal of the check takes one stand-in record. Hashed records replace it; a writer that took more since its seal does not count the same.
@@ -117,7 +121,8 @@ namespace Ts3Fixes
             int d = P.Doors(lot, doors);
             if (d < 0) return No(PwEvent.Refused, "doors-unknown");
             mDoors = d == 0 ? null : doors;
-            int rc = P.NatOpen(lot, ids);
+            mIds = ids;
+            int rc = P.NatOpen(lot);
             return rc == 0 ? PwEvent.Done : No(PwEvent.Refused, "native-open " + rc);
         }
 
@@ -165,8 +170,14 @@ namespace Ts3Fixes
                     no = P.RecOpen(lot, Hash);
                     return no == null ? PwEvent.Done : No(PwEvent.Refused, no);
                 case PwPhase.Native:
+                    if (!mStarted)
+                    {
+                        rc = P.NatStart(mIds);
+                        if (rc != 0) return No(PwEvent.Fail, "native-start " + rc);
+                        mStarted = true;
+                    }
                     rc = P.NatSlice();
-                    return rc == 1 ? PwEvent.Done : rc == 0 ? PwEvent.More : No(PwEvent.Fail, "native-slice " + rc);
+                    return rc == 0 ? PwEvent.Done : rc == 1 ? PwEvent.More : No(PwEvent.Fail, "native-slice " + rc);
                 case PwPhase.Managed:
                     bool all = P.RecStep(out no);
                     return no != null ? No(PwEvent.Refused, no) : all ? PwEvent.Done : PwEvent.More;

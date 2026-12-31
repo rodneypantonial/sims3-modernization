@@ -6,10 +6,14 @@ namespace Ts3Fixes
     {
         public const string kMissing = "native-writer-missing";
         public static bool Ready() { return false; }
-        public static int Open(ulong lot, ulong[] ids) { return -1; }     // 0 = open
-        public static int Slice(long budgetUs) { return -1; }             // 1 = all native records written, 0 = more
-        public static int Seal() { return -1; }                           // 0 = sealed, buffers stand
-        public static void Close() { }                                    // stands a second call and a half-opened one
+        // PwNatOpen(DWORD lot, ClU64 id): its lot is EA's lot pointer, so the icall takes the id, does the lot and world checks of ClOutBeginImpl and ClFindLot.
+        // 0 open, -10 address row missing, -11 busy, -12 to -18 an opening step failed, -19 fault
+        public static int Open(ulong id) { return -1; }
+        public static int Start(ulong[] ids) { return -1; }               // PwNatStart, after the managed seed: 0 = started. It keeps the pointer: copy the ids
+        public static int Slice(long budgetUs) { return -1; }             // PwNatStep: 1 more, 0 all native records written, below 0 ended
+        public static int Seal() { return -1; }                           // PwNatSeal: 0 = page complete in the temp file, not renamed; else closed and thrown away
+        // PwNatAbort: any state, any number of calls. Never between a good Seal and the swap: the temp page belongs to the take then.
+        public static void Abort() { }
         public static int TaskCtx(ulong[] ids) { return -1; }             // script contexts of these objects; below 0 = unknown = a script
     }
 
