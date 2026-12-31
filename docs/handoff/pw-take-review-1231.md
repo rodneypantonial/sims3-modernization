@@ -109,3 +109,16 @@ Mutants to renew with these: "a failed undo is not half out", "a failed booking 
 
 ### saveaudit, saveguard, savekept (rc 1 on this branch)
 Run at 0f7c90d41f. saveaudit: the mutant anchor `sl.Detached = RcDetach(kept, empty);` is not found; the merge base 9fb9bab60b and ce56f605ff have it, this branch changed `CloudedRecloud.cs`. So not only an old base. savekept: `savekept.cs(112,183) CS0103 MuDue`. saveguard: `FAIL shape: the world load keeps a lot given up on out of the background fill`. Causes of the last two not traced; ce56f605ff is 115 commits ahead, so compare after a merge with it (not done).
+
+## Second review fixes (2026-12-31)
+
+| Finding | Commit | Test (PwTakeTest.cs) | Mutants (run.ts) |
+|---|---|---|---|
+| 1 failed undo booked half out | 849cdca114 | FailedUndo, Core; failed on the old core | "a failed undo books the lot", "a failed undo is not half out" |
+| 2 `Whole` forgot owed ids | 1cf454b35a | "a page-in forgets owed ids"; failed on the old code | "a page-in forgets owed ids", "a page-in does not make owed ids due" |
+| 3 lost ref kept the lot Broken | 81001022f6 | "at a save only a lot with a ref lost...", "lost ref at Save/Travel"; failed on the old code (with a `LostRefs` stub) | "a save keeps a lost ref broken", "any interrupt mends a lost ref", "a trip keeps a lost ref broken", "a lost ref mends with ids held", "a mended lost ref is not counted" |
+| 6 wrong comment at `Begin` | cd68a7bb70 | "begin on a broken lot"; passes on the old code too (core was right) | the existing "a take of a lot that owes ids" and "not booked yet" |
+
+Contract changes for the adapter: `IPwGame.Mended` is gone; `HalfOut` is only asked for swapped lots (so the `PwPort.HalfOut` fault above no longer matters); after a save or trip read `LostRefs`, warn and copy. That EA's load binds a lost ref as `CiReattach` leaves it is not verified.
+
+Open: findings 7, 8, 9, 5, 4 (plan table above); full mutant list, `selftest-all`, gate-check, game run.
