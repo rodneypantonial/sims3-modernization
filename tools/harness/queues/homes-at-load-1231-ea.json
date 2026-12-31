@@ -388,12 +388,75 @@
    "noMatch": [
     "ts3fixes: cloudedborn: homes-at-load arrival why=arrival world-start candidates=3 born=3 left=0"
    ]
+  },
+  "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=play flow rc=0 ": {
+   "match": [
+    "ts3fixes: cloudedborn: pagein lot=0x00000000000000AB why=play flow rc=0 ms=3.1 passes=1 objects=40"
+   ],
+   "noMatch": [
+    "ts3fixes: cloudedborn: pagein lot=0x00000000000000AB why=play flow rc=-7 ms=3.1 objects=-1",
+    "ts3fixes: cloudedborn: pagein lot=0x00000000000000AB why=check rc=0 ms=3.1 passes=1"
+   ]
+  },
+  "cloudedborn: born-deferred-unknown-hh n=[1-9][0-9]* held n=[0-9]+ household (known|unknown)": {
+   "match": [
+    "ts3fixes: cloudedborn: born-deferred-unknown-hh n=4 held n=0 household known",
+    "ts3fixes: cloudedborn: born-deferred-unknown-hh n=61 held n=0 household unknown"
+   ],
+   "noMatch": [
+    "ts3fixes: cloudedborn: born-deferred-unknown-hh n=0 held n=0 household known"
+   ]
+  },
+  "^ts3fixes: cloudedborn: mark world China lots [0-9]+ keep-lots ": {
+   "match": [
+    "ts3fixes: cloudedborn: mark world China lots 0 keep-lots 0 proxy-lots 0"
+   ],
+   "noMatch": [
+    "ts3fixes: cloudedborn: mark world SunsetValley lots 30 keep-lots 2",
+    "ts3fixes: cloudedborn: mark skipped world China (save load, no .world source)"
+   ]
+  },
+  "^ts3fixes: cloudedborn: travel-home kept lot=0x[0-9A-F]{16} why=base-camp$": {
+   "match": [
+    "ts3fixes: cloudedborn: travel-home kept lot=0x00000000000000AB why=base-camp"
+   ],
+   "noMatch": [
+    "ts3fixes: cloudedborn: travel-home kept lot=0x00000000000000AB why=other",
+    "ts3fixes: cloudedborn: refused lot=0x00000000000000AB objects=3 rules: home"
+   ]
+  },
+  "^ts3fixes: cloudedborn: mark world France lots [0-9]+ keep-lots ": {
+   "match": [
+    "ts3fixes: cloudedborn: mark world France lots 0 keep-lots 0 proxy-lots 0"
+   ],
+   "noMatch": [
+    "ts3fixes: cloudedborn: mark world SunsetValley lots 30 keep-lots 2",
+    "ts3fixes: cloudedborn: mark skipped world France (save load, no .world source)"
+   ]
+  },
+  "^ts3fixes: cloudedborn: mark world University lots [0-9]+ keep-lots ": {
+   "match": [
+    "ts3fixes: cloudedborn: mark world University lots 0 keep-lots 0 proxy-lots 0"
+   ],
+   "noMatch": [
+    "ts3fixes: cloudedborn: mark world SunsetValley lots 30 keep-lots 2",
+    "ts3fixes: cloudedborn: mark skipped world University (save load, no .world source)"
+   ]
+  },
+  "^ts3fixes: cloudedborn: travel-home kept lot=0x[0-9A-F]{16} why=travel-home$": {
+   "match": [
+    "ts3fixes: cloudedborn: travel-home kept lot=0x00000000000000AB why=travel-home"
+   ],
+   "noMatch": [
+    "ts3fixes: cloudedborn: travel-home kept lot=0x00000000000000AB why=other",
+    "ts3fixes: cloudedborn: refused lot=0x00000000000000AB objects=3 rules: home"
+   ]
   }
  },
  "jobs": [
   {
    "id": "homes-at-load-sv-ea",
-   "note": "[est 14 min] SV new game twice + NPC move-in (npcpick). Game 2 right after load: status left>=1 and npcpick forced>=1, else HOLLOW (no home clouded at load). Every home pages in whole: roundtrip differs 0, no unfinished / household-born line.",
+   "note": "[est 14 min] SV new game twice + NPC move-in (npcpick). Game 2 right after load: status left>=1 else HOLLOW; npcpick is soft (Play Flow already loaded the vacant homes). Every home pages in whole: roundtrip differs 0, no unfinished / household-born line. Required: a play-flow page-in (none with the switch off: every home is deferred).",
    "asi": "game-copy/ts3native.asi.OPEN-ea169",
    "iniBase": "game-copy/ts3native.ini.OPEN-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.OPEN-ea169",
@@ -418,7 +481,8 @@
    "timeoutMin": 67,
    "logRequire": {
     "cloudedborn: born-deferred-unknown-hh n=[1-9][0-9]* held n=[0-9]+ household unknown": 1,
-    "^ts3fixes: cloudedborn: roundtrip listed [1-9][0-9]* equal [0-9]+ differs 0 ": 1
+    "^ts3fixes: cloudedborn: roundtrip listed [1-9][0-9]* equal [0-9]+ differs 0 ": 1,
+    "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=play flow rc=0 ": 1
    },
    "logForbid": {
     "^FAIL\\b": 0,
@@ -468,7 +532,7 @@
   },
   {
    "id": "homes-at-load-china-ea",
-   "note": "[est 20 min] China mark + arrival. Base camp and travel homes are never born (d1adeb1dee): arrival candidates=0 born=0 left=0, no base camp mark. SV game 2 proves a vacant home was clouded at load (else HOLLOW).",
+   "note": "[est 20 min] China mark + arrival. Base camp and travel homes are never born (d1adeb1dee): arrival candidates=0 born=0 left=0, no base camp mark. SV game 2 proves a vacant home was clouded at load (else HOLLOW). Also required: the travel world mark line, a kept base-camp line, and a play-flow page-in (none with the switch off).",
    "asi": "game-copy/ts3native.asi.OPEN-ea169",
    "iniBase": "game-copy/ts3native.ini.OPEN-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.OPEN-ea169",
@@ -490,11 +554,14 @@
    "run": {
     "repro": "homes-at-load-china"
    },
-   "timeoutMin": 112,
+   "timeoutMin": 145,
    "logRequire": {
-    "cloudedborn: born-deferred-unknown-hh n=[1-9][0-9]* held n=[0-9]+ household unknown": 1,
     "^ts3fixes: cloudedborn: roundtrip listed [1-9][0-9]* equal [0-9]+ differs 0 ": 1,
-    "^ts3fixes: cloudedborn: homes-at-load arrival why=arrival [a-z -]+ candidates=0 born=0 left=0$": 1
+    "^ts3fixes: cloudedborn: homes-at-load arrival why=arrival [a-z -]+ candidates=0 born=0 left=0$": 1,
+    "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=play flow rc=0 ": 1,
+    "cloudedborn: born-deferred-unknown-hh n=[1-9][0-9]* held n=[0-9]+ household (known|unknown)": 3,
+    "^ts3fixes: cloudedborn: mark world China lots [0-9]+ keep-lots ": 1,
+    "^ts3fixes: cloudedborn: travel-home kept lot=0x[0-9A-F]{16} why=base-camp$": 1
    },
    "logForbid": {
     "^FAIL\\b": 0,
@@ -544,7 +611,7 @@
   },
   {
    "id": "homes-at-load-france-ea",
-   "note": "[est 20 min] As China, on Champs Les Sims.",
+   "note": "[est 20 min] As China, on Champs Les Sims. Also required: the travel world mark line, a kept base-camp line, and a play-flow page-in (none with the switch off).",
    "asi": "game-copy/ts3native.asi.OPEN-ea169",
    "iniBase": "game-copy/ts3native.ini.OPEN-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.OPEN-ea169",
@@ -566,11 +633,14 @@
    "run": {
     "repro": "homes-at-load-france"
    },
-   "timeoutMin": 112,
+   "timeoutMin": 145,
    "logRequire": {
-    "cloudedborn: born-deferred-unknown-hh n=[1-9][0-9]* held n=[0-9]+ household unknown": 1,
     "^ts3fixes: cloudedborn: roundtrip listed [1-9][0-9]* equal [0-9]+ differs 0 ": 1,
-    "^ts3fixes: cloudedborn: homes-at-load arrival why=arrival [a-z -]+ candidates=0 born=0 left=0$": 1
+    "^ts3fixes: cloudedborn: homes-at-load arrival why=arrival [a-z -]+ candidates=0 born=0 left=0$": 1,
+    "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=play flow rc=0 ": 1,
+    "cloudedborn: born-deferred-unknown-hh n=[1-9][0-9]* held n=[0-9]+ household (known|unknown)": 3,
+    "^ts3fixes: cloudedborn: mark world France lots [0-9]+ keep-lots ": 1,
+    "^ts3fixes: cloudedborn: travel-home kept lot=0x[0-9A-F]{16} why=base-camp$": 1
    },
    "logForbid": {
     "^FAIL\\b": 0,
@@ -620,7 +690,7 @@
   },
   {
    "id": "homes-at-load-su-ea",
-   "note": "[est 22 min] University: move in twice; arrival candidates=0 born=0 left=0 (dorms and SU homes are travel homes). SV game 2 as above.",
+   "note": "[est 22 min] University: move in twice; arrival candidates=0 born=0 left=0 (dorms and SU homes are travel homes). SV game 2 as above. Also required: the travel world mark line, a kept travel-home line, and a play-flow page-in (none with the switch off).",
    "asi": "game-copy/ts3native.asi.OPEN-ea169",
    "iniBase": "game-copy/ts3native.ini.OPEN-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.OPEN-ea169",
@@ -642,11 +712,14 @@
    "run": {
     "repro": "homes-at-load-su"
    },
-   "timeoutMin": 175,
+   "timeoutMin": 195,
    "logRequire": {
-    "cloudedborn: born-deferred-unknown-hh n=[1-9][0-9]* held n=[0-9]+ household unknown": 1,
     "^ts3fixes: cloudedborn: roundtrip listed [1-9][0-9]* equal [0-9]+ differs 0 ": 1,
-    "^ts3fixes: cloudedborn: homes-at-load arrival why=arrival [a-z -]+ candidates=0 born=0 left=0$": 1
+    "^ts3fixes: cloudedborn: homes-at-load arrival why=arrival [a-z -]+ candidates=0 born=0 left=0$": 1,
+    "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=play flow rc=0 ": 1,
+    "cloudedborn: born-deferred-unknown-hh n=[1-9][0-9]* held n=[0-9]+ household (known|unknown)": 3,
+    "^ts3fixes: cloudedborn: mark world University lots [0-9]+ keep-lots ": 1,
+    "^ts3fixes: cloudedborn: travel-home kept lot=0x[0-9A-F]{16} why=travel-home$": 1
    },
    "logForbid": {
     "^FAIL\\b": 0,

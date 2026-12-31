@@ -694,7 +694,7 @@ namespace Ts3Fixes
             if (first == null || CloudedIc.Mark(0, Lo(first.LotId), Hi(first.LotId), 0, 0, 0, 0) != 0) return;
             sCbBornT0 = SimClock.CurrentTicks;   // §43.6: lots marked now are born from this clock on
             sCbKeepLive.Clear(); CbMarkDataClear(); sCbMarkGuid = CbGameGuid(); sCbMarkWorld = World.GetWorldFileName(); CbSnapClear(); sCbPageIn.Clear(); FpClear(); sCbMsPar.Clear(); sTsHeld.Clear();
-            sCbSumKept = sCbSumHidden = sCbSumTwins = sCbSumUnpaired = sCbSumKeepLots = sCbSumProxy = sCbSumNpcHomes = 0; sCbSumClasses.Clear();
+            sCbSumKept = sCbSumHidden = sCbSumTwins = sCbSumUnpaired = sCbSumKeepLots = sCbSumProxy = sCbSumNpcHomes = sCbTravelKept = 0; sCbSumClasses.Clear();
             Cb2Reset();   // docs/370 §187: a new first mark drops the last one's deferred list
             HbBuildUnits();   // docs/370 §44 lever 2: port + houseboat units (kCloudedHouseboats; nothing when off)
             Lot active = LotManager.ActiveLot;
@@ -879,6 +879,7 @@ namespace Ts3Fixes
         // kinds always (TravelUtil.ChooseHomeLot base camp, owned kEP1_PlayerOwnable vacation home, SU dorm / apartment / empty
         // house via PlayFlowModel.PlayTravelHouseholdScreenMaskedFunc and TravelUtil.MoveIntoUniversityHousehold), and a lot holding
         // household Sims or household-owned objects never. Unknown scope counts as household.
+        static int sCbTravelKept;
         static int CbHomeGate(Lot lot, int r, Household hh, ref int deferred, ref int held)
         {
             if (r != CloudedCore.kCloudable) return r;
@@ -891,6 +892,9 @@ namespace Ts3Fixes
                 bool hhLot = hh != null ? (lot.Household == hh || hh.LotHome == lot || HhDeedHolds(hh, lot.LotId)) : AnyHhDeedHolds(lot.LotId);
                 int inhabited = lot.Household != null ? CloudedCore.kYes : CloudedCore.kNo;   // §216: only an empty home may be born
                 g = CloudedHomesCore.MarkGate(r, Instantiator.kCloudedHomesAtLoad, hh != null, homeCapable, travelHome, hhLot, inhabited);
+                // the only line that names a refused base camp or travel home (d1adeb1dee); queues homes-at-load require it
+                if (travelHome && g == CloudedCore.kHomeUnknownHh && sCbTravelKept++ < kCbRefusedLines)
+                    CbDiag("cloudedborn: travel-home kept lot=0x" + lot.LotId.ToString("X16") + " why=" + (lot.IsBaseCampLotType ? "base-camp" : "travel-home"));
                 if (g == CloudedCore.kCloudable) g = CloudedCore.HeldGate(g, CldHeld(lot, hh));
             }
             catch (Exception) { g = CloudedCore.kUnknownFact; }
