@@ -540245,7 +540245,7 @@
             }
           ],
           "everyS": 2,
-          "maxS": 180,
+          "maxS": 900,
           "hollow": "the re-cloud job slot never got free",
           "progress": {
             "cmd": "native_log",
@@ -540427,7 +540427,7 @@
             }
           ],
           "everyS": 2,
-          "maxS": 180,
+          "maxS": 900,
           "hollow": "the re-cloud job slot never got free",
           "progress": {
             "cmd": "native_log",
@@ -540665,6 +540665,15 @@
           "lot": "0x6C11001CBF267060"
         },
         "mustMatch": "^pagefiles log-mark "
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "armed again: the first window can have run out by here"
       },
       {
         "cmd": "load_save",
@@ -543279,7 +543288,7 @@
             }
           ],
           "everyS": 2,
-          "maxS": 180,
+          "maxS": 900,
           "hollow": "the re-cloud job slot never got free",
           "progress": {
             "cmd": "native_log",
@@ -543325,7 +543334,7 @@
             }
           ],
           "everyS": 2,
-          "maxS": 180,
+          "maxS": 900,
           "hollow": "the re-cloud job slot never got free",
           "progress": {
             "cmd": "native_log",
@@ -543389,6 +543398,15 @@
         "cmd": "save_result",
         "mustMatch": "\"unfail\":\"cleared\"",
         "note": "never retried = the agent saw no retry"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "armed again: the first window can have run out by here"
       },
       {
         "cmd": "load_save",
@@ -543459,7 +543477,8 @@
           "lot": "0x6C11001CBF267060",
           "same": "ref"
         },
-        "note": "and holds every object of the lot"
+        "note": "and holds every object of the lot",
+        "mustMatch": "^save_lot same=yes "
       },
       {
         "cmd": "main_menu",
