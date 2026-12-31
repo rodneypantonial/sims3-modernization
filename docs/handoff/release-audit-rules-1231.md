@@ -23,3 +23,16 @@ True faults (to apply in repros.json / queues):
 
 Unjudged: require-stricter 2 (release-matrix-alarmcarry-ea captured=[1-9], trip-wait-stuck tries=[1-9]), older-lines 1
 (trip-wait-stuck-1228 value_check stuck/read/filled/refill), 1 new V wait-progress from later commits (rerun the audit).
+
+## Items 44-48 (2026-12-31, no game run)
+- 44 applied to three waits (family-switch picker-yes and et-yes #19, rhcloud inside-day #23).
+- 45 applied (retryOn and regexCases, one j4 wait and two j6 waits).
+- 46 kept the lines required; made hard: j4-sv-gates steps 17 and 23, j4-ip-water 27, special-egypt 47. Cost: a failing
+  sv-gates or ip-water step now stops the destroy-gate or houseboat part behind it. Both round-trip steps still allow
+  `pending N`, while logRequire needs equal = listed (pending 0); the CloudedBornLeft = 0 wait before them should give that.
+- 47 applied to trip-wait-stuck-1228 only. bp-reload-world-1229 step 17 already has mustMatchRetryS 900: no change.
+- 48 false alarms, nothing changed. captured=[1-9]: repro step 22 requires global=[1-9], and global <= captured.
+  tries=[1-9]: CloudedTravelHold.ThHold counts the attempt before it logs STUCK, so tries >= 1. older-lines: STUCK needs
+  game 2's trip; pagein-native left=0 cannot print while >= 20 lots are held; refill's earlier window is closed by the
+  atMost 0 check and saveguard-fail; manifest-read is inferred to print only at a save load (no save is loaded before).
+- test-audit left: those J hits and `unregistered-pin` on rabbithole-cloud-1231-ea (known).
