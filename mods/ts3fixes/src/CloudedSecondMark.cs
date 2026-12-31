@@ -212,8 +212,8 @@ namespace Ts3Fixes
             sCb2YieldAt = 0;
             ulong id = sCb2Feed[0];
             sCb2Feed.RemoveAt(0);
-            sCb2FeedLot = id;   // set before the op: its first drive (inside RcHarness) reaches the sliced-walk choice (Cb2Feeding)
-            string r = RcHarness("recloud:0x" + id.ToString("X16"));
+            sCb2FeedLot = id;   // set before the op: its first drive (inside RcGame) reaches the sliced-walk choice (Cb2Feeding)
+            string r = RcGame("recloud:0x" + id.ToString("X16"));
             if (!(r != null && r.StartsWith("recloud: begun")))
             {
                 sCb2FeedLot = 0;

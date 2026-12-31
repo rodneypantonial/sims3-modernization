@@ -157,7 +157,7 @@ const SHAPES: Shape[] = [
     ['if (a == 1 && CloudedReentryCore.EpSaveCut(ans, sEvrCuts)) { a = 2;', 'if (false && CloudedReentryCore.EpSaveCut(ans, sEvrCuts)) { a = 2;']],
   ['docs/405 §10: the second pass reads its own op answer', 'CloudedSecondMark.cs', (s) => s.includes('(RcAnswerOf(op) ?? "recloud: out")'), ['RcAnswerOf(op)', 'sRcJobAnswer']],
   ['docs/405 §10: the second pass steps back for a due ep-venue lot before it begins', 'CloudedSecondMark.cs',
-    (s) => { const y = s.indexOf('if (CloudedReentryCore.SecondYields(sEvrQueue.Count > 0, sEvrDue, sCb2YieldAt, now))'); return y > 0 && y < s.indexOf('RcHarness("recloud:0x"'); },
+    (s) => { const y = s.indexOf('if (CloudedReentryCore.SecondYields(sEvrQueue.Count > 0, sEvrDue, sCb2YieldAt, now))'); return y > 0 && y < s.indexOf('RcGame("recloud:0x"'); },
     ['CloudedReentryCore.SecondYields(sEvrQueue', 'false && CloudedReentryCore.SecondYields(sEvrQueue']],
   ['docs/405 §10: both job begins drop the op\'s old answer, every end keeps it', 'CloudedRecloud.cs',
     (s) => s.includes('sRcAnswers.Begin(op);') && s.includes('sRcAnswers.Begin(job);') && s.split('RcAnswer(op, r);').length === 3 && s.includes('RcAnswer(sRcJob, r); sRcJob = null;'),

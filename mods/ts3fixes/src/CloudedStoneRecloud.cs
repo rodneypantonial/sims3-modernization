@@ -237,8 +237,8 @@ namespace Ts3Fixes
             string k = cl == null ? null : sCbKeepKinds;
             if (!CloudedCore.StoneRecloudWant(StRcOn(), loaded, k)) return at + " stays whole (loaded=" + loaded + " kinds=" + (k ?? "-") + ")";
             sRcKeepWant[id] = k;
-            sStRcLot = id;   // set before the op: its first drive (inside RcHarness) asks RtGameOp
-            string a = RcHarness("recloud:0x" + id.ToString("X16"));
+            sStRcLot = id;   // set before the op: its first drive (inside RcGame) asks RtGameOp
+            string a = RcGame("recloud:0x" + id.ToString("X16"));
             if (a != null && a.StartsWith("recloud: begun")) return at + " fed kind=" + k;
             sStRcLot = 0;
             sRcKeepWant.Remove(id);

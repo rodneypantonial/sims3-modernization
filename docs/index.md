@@ -1383,3 +1383,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - `docs/handoff/save-nobj-merge-step3-1226.md` (2026-12-26): offline merge of real pages into `saveload-source.nhd`, docs/1060 §11.11
 - [handoff/release-tests-fix-1231.md](handoff/release-tests-fix-1231.md): audit fixes to the clouding proof queues J3, J4, J5 and save-queue (timeouts, dialog re-arm, proof lines); second batch A-G left.
 - [handoff/release-tests-new-1231.md](handoff/release-tests-new-1231.md): queues for untested clouding features; `homewake-matrix-1231-ea` done, L2, L6, L5 open.
+- [recloud-gap-1231](handoff/recloud-gap-1231.md): game-started re-clouds vs preload ring (RtRingGate, RingHold), sRtHarnessAt set by harness ops only (RcGame).
