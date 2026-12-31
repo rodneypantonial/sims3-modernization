@@ -6,16 +6,40 @@ import { join, resolve } from 'node:path';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const OUT = join(ROOT, 'build', 'selftest', 'pwnative');
-const FILE = 'clouded-pw-native.inl';
-const SRC = readFileSync(join(ROOT, 'native', 'ts3native', FILE), 'utf8').replace(/\r\n/g, '\n');
+const FILES = ['clouded-pw-native.inl', 'clouded-pw-seal.inl', 'clouded-pw-pack.inl'];
+const read = (f: string) => readFileSync(join(ROOT, 'native', 'ts3native', f), 'utf8').replace(/\r\n/g, '\n');
+const SRC = FILES.map(read);
+// what the packer and the seal use of the real sources: from the line that starts so to the end of its braces
+const DEPS: [string, string[]][] = [
+  ['clouded.cpp', ['typedef unsigned __int64 ClU64;', 'struct ClLot {', 'static const DWORD CL_KEEPS', 'static const DWORD CL_PAGED', 'static DWORD ClPageRowFlags(', 'static LONGLONG ClQpc()', 'static DWORD ClUs(', 'static const DWORD CL_TABLE_GROUP',
+    'static void ClPageName(', 'struct ClPageHdr {', 'static const DWORD CL_HDR_MAGIC', 'struct ClCrcTable', 'static const ClCrcTable', 'static const DWORD* const g_clCrcTab',
+    'static DWORD ClCrc32(', 'static void ClHdrSeal(', 'static int ClDbpf(', 'static void* (*g_clReadAlloc)', 'static u8* ClReadAll(', 'static bool ClStat(',
+    'struct ClIdsHdr {', 'static const DWORD CL_IDS_MAGIC']],
+  ['decompress.cpp', ['int __cdecl RefpackRef(']],
+  ['clouded-carry.inl', ['static inline int ClCarryUnpack(']],
+  ['clouded-offload.inl', ['struct CoJob {', 'static DWORD CoCrcStep(']],
+  ['saveslim.cpp', ['static const int kHeldTries', 'static volatile ULONGLONG g_heldFrom', 'static volatile LONG g_heldSpent', 'static bool HeldWait(', 'static bool MoveHeld(']],
+];
+function cut(text: string, start: string) {
+  const at = text.startsWith(start) ? 0 : text.indexOf('\n' + start) + 1;
+  if (!at && !text.startsWith(start)) throw new Error(`not found: ${start}`);
+  let depth = 0, out = '';
+  for (const line of text.slice(at).split('\n')) {
+    out += line + '\n';
+    for (const c of line.replace(/\/\/.*/, '').replace(/'[{}]'/g, '')) depth += c === '{' ? 1 : c === '}' ? -1 : 0;
+    if (!depth) return out;
+  }
+  throw new Error(`no end: ${start}`);
+}
 mkdirSync(OUT, { recursive: true });
 const vs = execFileSync(join(process.env['ProgramFiles(x86)']!, 'Microsoft Visual Studio/Installer/vswhere.exe'),
   ['-latest', '-products', '*', '-requires', 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64', '-property', 'installationPath'], { encoding: 'utf8' }).trim();
 copyFileSync(join(import.meta.dirname, 'pwnative-test.cpp'), join(OUT, 'pwnative-test.cpp'));
+writeFileSync(join(OUT, 'pwnative-deps.inl'), DEPS.flatMap(([f, names]) => names.map((n) => cut(read(f), n))).join(''));
 writeFileSync(join(OUT, 'b.cmd'), `@call "${vs}\\VC\\Auxiliary\\Build\\vcvars32.bat" >nul 2>nul\r\n@cd /d "%~dp0"\r\n@cl /nologo /O2 /MT /EHsc /W4 /WX /wd4505 /wd4100 /wd4127 /wd4189 /wd4456 /wd4457 /wd4702 /Fet.exe pwnative-test.cpp\r\n`);
 
-function run(src: string) {
-  writeFileSync(join(OUT, FILE), src);
+function run(src: string[]) {
+  FILES.forEach((f, i) => writeFileSync(join(OUT, f), src[i]));
   const b = spawnSync('cmd.exe', ['/d', '/c', join(OUT, 'b.cmd')], { encoding: 'utf8', timeout: 120e3 });
   if (b.status !== 0) return { built: false, rc: -1, text: b.stdout };
   const r = spawnSync(join(OUT, 't.exe'), [], { encoding: 'utf8', timeout: 20e3 });
@@ -104,14 +128,25 @@ const muts: [string, string, string][] = [
   ['partial buffer sealed', ' || s->got != s->total : t->phase', ' : t->phase'],
   ['partial buffer handed out', ' || s->got != s->total) return NULL;', ') return NULL;'],
   ['unsealed buffer handed out', '!s->sealed || !s->script', '!s->script'],
-  ['close keeps the buffer', 'PwNatPop(s, 0), PwNatFree(s), ', 'PwNatPop(s, 0), '],
-  ['seal runs in one step', 'if (++s->stage < 2) return kPwNatMore;', 'if (++s->stage < 2) return PwNatSeal(s, t);'],
+  ['close keeps the buffer', 'PwNatFree(s), s->stage = 0;\n', 's->stage = 0;\n'],
+  ['seal runs in one step', 's->stage++;\n    return kPwNatMore;', 's->stage++;\n    return PwNatSeal(s, t);'],
   ['abort between steps leaves the temp', 'return PwNatClose(s), PwNatDiscard(s), t->phase = kPwNatDropped;', 'return PwNatClose(s), t->phase = kPwNatDropped;'],
   ['chunk between steps', '!s->stage && p', 'p'],
-  ['close keeps the step', 'PwNatFree(s), s->stage = 0; }', 'PwNatFree(s); }'],
+  ['close keeps the step', 'PwNatFree(s), s->stage = 0;\n}', 'PwNatFree(s);\n}'],
   ['lost objects pass', 'else if (!s->ea.objectsOk(s->ea.g)) rc = kPwNatCount;', ''],
   ['deleted twice', 's->sealed = false;\n    s->ea.discard', 's->ea.discard'],
   ['unsealed file deleted', 'if (!s->sealed) return;', ''],
+  ['open between steps', 'if (s->depth || s->stage) return', 'if (s->depth) return'],
+  ['missing key table accepted', 'if (!rc && !j.res[2]) rc = kPwNatKeys, why = "key table missing, empty or bad, found";', 'if (!rc && !j.res[2]) j.n = 2;'],
+  ['foreign take accepted', 'have ? PwSealMeta(take, id, gen) : ', 'have ? NULL : '],
+  ['foreign lot accepted', 'if (!why && s->job.lotId != id)', 'if (false)'],
+  ['foreign generation accepted', 'if (!why && s->job.gen != gen)', 'if (false)'],
+  ['key table of another group', ' || PwSealIndex(p, type, inst, NULL, 0) != group', ''],
+  ['old page touched on failure', 'if (s->made & (1 << f)) {', '{'],
+  ['failed take not cancelled', 'if (s->take && s->ea.cancel) s->ea.cancel(s->ea.g, s->take);', ''],
+  ['finished page cancelled', 'else s->stage = 0;', 'else PwNatClose(s);'],
+  ['abort in the pack step ignored', 'if (rc >= 0 && g_pwNatDrop) rc = kPwNatDropped;', ''],
+  ['temp kept beside the page', '    PwNatDiscard(s);  // forgets', '    PwNatFree(s);  // forgets'],
 ];
 const only = process.argv.find((a) => a.startsWith('--only='))?.slice(7).split(',');  // mutant names
 if (process.argv.includes('--mutate') && !bad) {  // on a failing base every mutant would look killed
@@ -119,7 +154,7 @@ if (process.argv.includes('--mutate') && !bad) {  // on a failing base every mut
   if (only && list.length !== only.length) throw new Error('unknown mutant name in --only');
   let killed = 0;
   for (const [name, from, to] of list) {
-    const hits = SRC.split(from).length - 1, r = run(SRC.replace(from, () => to));
+    const hits = SRC.join('\0').split(from).length - 1, r = run(SRC.map((s) => s.replace(from, () => to)));  // in one of the files
     // only a failed check counts, not a crash or a time-out
     if (hits === 1 && r.built && r.rc === 1 && r.text.includes('FAIL line')) { killed++; continue; }
     bad++;

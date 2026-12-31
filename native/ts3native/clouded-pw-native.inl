@@ -182,9 +182,14 @@ struct PwNatEa {
     bool (*objectsOk)(void* g);  // the closed temp queued no object into EA's script writer; unknown = false
     void (*note)(void* g, uint32_t us);
     void (*discard)(void* g);  // deletes the temp file of the last good seal; this writer made it
+    // the pack job (clouded-pw-seal.inl). post: the script buffer (malloc, NULL = there is none) is its own from here on. 1 = posted, < 0 = refused
+    int (*post)(void* g, uint32_t take, uint8_t* script, uint32_t len);
+    int (*poll)(void* g, uint32_t take);  // 1 = still running, 0 = the page is in place, < 0 = failed or lost
+    void (*cancel)(void* g, uint32_t take);  // from every state of the take; a running job frees its own buffers
 };
 // Open: -10 no address row, -11 busy, -(12 + step) that step failed. Open and Seal: -19 fault. Seal: -20 script session did not end.
-enum { kPwNatRow = -10, kPwNatBusy = -11, kPwNatOpenBase = -12, kPwNatFault = -19, kPwNatScript = -20, kPwNatOff = -21, kPwNatCount = -22 };
+enum { kPwNatRow = -10, kPwNatBusy = -11, kPwNatOpenBase = -12, kPwNatFault = -19, kPwNatScript = -20, kPwNatOff = -21, kPwNatCount = -22,
+       kPwNatTemp = -23, kPwNatLotRes = -24, kPwNatKeys = -25, kPwNatMeta = -26, kPwNatNoScript = -27, kPwNatPack = -28 };  // the third seal step
 struct PwNatSess {
     PwNatEa ea;
     int depth;  // steps that are open
@@ -195,7 +200,7 @@ struct PwNatSess {
     bool sealed;  // the last take's temp file is there and nothing has asked for it to go
     uint8_t* script;  // our packed script resource, collected chunk by chunk
     uint32_t total, got, take;
-    int stage;  // seal steps done: 1 = script session over
+    int stage;  // seal steps done: 1 = script session over, 2 = temp complete, 3 = pack job posted
 };
 static const int PW_SCRIPT_CHUNK = 1 << 18;  // largest chunk the managed side sends
 static const int PW_SCRIPT_MAX = 0x1000000;  // as PW_PAGE_MAX: ClReadAll reads below this only
@@ -212,7 +217,11 @@ static void PwNatPop(PwNatSess* s, int keep) {
         } __except (EXCEPTION_EXECUTE_HANDLER) {}
     }
 }
-static void PwNatClose(PwNatSess* s) { PwNatPop(s, 0), PwNatFree(s), s->stage = 0; }  // without commit: the package is thrown away; the PwNat of this session is dead
+static void PwNatClose(PwNatSess* s) {
+    PwNatPop(s, 0);
+    if (s->take && s->ea.cancel) s->ea.cancel(s->ea.g, s->take);  // its PwPackMeta or its job
+    PwNatFree(s), s->stage = 0;
+}  // without commit: the package is thrown away; the PwNat of this session is dead
 static void PwNatDiscard(PwNatSess* s) {
     PwNatFree(s);
     if (!s->sealed) return;
@@ -281,15 +290,39 @@ static bool PwNatSections(void* g) {  // EA's section writer ends the script ses
     if (was && !s->ea.scriptOpen(s->ea.g)) s->endUs = s->sealing->o.us(g) - t0, s->ended = true;  // upper bound: includes the other sections
     return r;
 }
+static int PwNatPackStep(PwNatSess* s, PwNat* t) {
+    const uint32_t take = s->take;
+    int rc = kPwNatFault;
+    g_pwNatIn = true;
+    __try {
+        if (s->stage == 3) rc = s->ea.poll(s->ea.g, take);
+        else {
+            uint32_t len = 0;
+            uint8_t* p = PwNatTakeScript(s, &len);
+            s->take = take, s->stage = 3;  // PwNatTakeScript forgot the take, the cancel needs it
+            rc = s->ea.post ? s->ea.post(s->ea.g, take, p, len) : (free(p), kPwNatPack);
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) { rc = kPwNatFault; }
+    g_pwNatIn = false;
+    if (rc >= 0 && g_pwNatDrop) rc = kPwNatDropped;
+    if (rc > 0) return kPwNatMore;
+    if (rc < 0) PwNatClose(s), t->phase = rc;
+    else s->stage = 0;
+    PwNatDiscard(s);  // forgets the take too: a finished page is not ours to cancel any more
+    return rc;
+}
 // After PwNatStep returned 0, one step per call: kPwNatMore = call again. 1: script session begin to end and the sections,
-// 2: resource table and commit. 0 = the temp file is complete, NOT a page: it holds EA's own script resource, so it never gets
-// the page name; only the pack job makes a page. < 0 = everything is closed and thrown away
-// (-1 = wrong phase, nothing touched).
+// 2: resource table and commit. The temp file is then complete, NOT a page: it holds EA's own script resource, so it never gets
+// the page name; only the pack job makes a page. 3: temp and our script go to the pack job, the calls after it only ask for its
+// end. 0 = the page is in place and the temp is gone: PwPackRow or PwPackCancel is the caller's. < 0 = everything is closed and
+// thrown away (-1 = wrong phase, nothing touched). A take without a script chunk has no number here: its PwPackMeta is the caller's
+// to cancel.
 // shortcut: EA writes all managed data in one call, replace it when the logged time goes over 200 ms
 static int PwNatSeal(PwNatSess* s, PwNat* t) {
     if (!PwNatMine()) return kPwNatThread;
     if (g_pwNatDrop && t->phase > 0) return PwNatClose(s), PwNatDiscard(s), t->phase = kPwNatDropped;
     if (!s->stage ? s->depth != kPwSteps || t->phase != 2 || s->got != s->total : t->phase != 3) return kPwNatState;
+    if (s->stage >= 2) return PwNatPackStep(s, t);
     int rc = 0;
     if (!s->stage) {
         s->sealing = t, s->sections = t->o.sections, s->ended = false, s->endUs = 0;
@@ -325,7 +358,6 @@ static int PwNatSeal(PwNatSess* s, PwNat* t) {
     if (rc == kPwNatScript || rc == kPwNatFault) s->off = true;
     if (rc) return PwNatClose(s), t->phase = rc;
     if (s->stage == 1) s->depth = 0, s->sealed = true;  // the commit closed the package
-    if (++s->stage < 2) return kPwNatMore;
-    s->stage = 0;
-    return 0;
+    s->stage++;
+    return kPwNatMore;
 }

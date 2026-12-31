@@ -82,12 +82,20 @@ static bool PwEaCommit(void*) {
 static bool PwEaObjectsOk(void*) { return Log("clouded: pwnat script objects=unknown"), false; }
 static void PwEaNote(void*, uint32_t us) { Log("clouded: pwnat script-end lot=0x%016I64X us=%u", g_pwEa.id, us); }
 static void PwEaDiscard(void*) { DeleteFileW(g_pwEa.temp); }  // our own name
+#ifdef PW_PACK_BUILT  // set where clouded.cpp includes clouded-pw-pack.inl; without it the third seal step refuses (kPwNatPack)
+#include "clouded-pw-seal.inl"
+static int PwEaPost(void*, uint32_t take, uint8_t* script, uint32_t len) { return PwSealPost(g_pwEa.temp, g_pwEa.id, g_pwEa.gen, take, script, len); }
+static int PwEaPoll(void*, uint32_t take) { return PwSealPoll(take); }
+static void PwEaCancel(void*, uint32_t take) { PwPackCancel(take); }
+#endif
 static bool PwPackScript(uint32_t take, const uint8_t* p, int n, int total) { return PwPackScript(&g_pwSess, take, p, n, total); }
 static bool PwNatOpenNow() { return g_pwSess.depth != 0 || g_pwSess.stage != 0; }
 static void PwNatAbort() { PwNatDrop(&g_pwSess); }
 // The lot writer of clouded.cpp is about to make files for this lot: it may get our temp name, so ours goes first.
 static void PwNatForget(ClU64 id) {
-    if (g_pwEa.id == id) PwNatDiscard(&g_pwSess);
+    if (g_pwEa.id != id) return;
+    if (g_pwSess.stage >= 2) PwNatDrop(&g_pwSess);  // its pack job would make a page of the same name
+    else PwNatDiscard(&g_pwSess);
 }
 // 0 = open: run the managed seed, then PwNatStart(t, &g_pwOps, ids, n). Sim thread.
 // -2 = no world, EA is writing a save, or the lot is not there or has no objects: nothing was opened.
@@ -96,13 +104,17 @@ static int PwNatOpen(ClU64 id) {
                                     CL_WR_CTOR,    CL_WR_INIT,   CL_WR_DTOR,  CL_SET_MODE, CL_TAB_CTOR,  CL_TAB_DTOR,    CL_TAB_SAVE,
                                     CL_SCRIPT_SAVE, CL_SCRIPT_END, PW_RES_OPEN, PW_RES_CLOSE, PW_HT_RESET, PW_SET_VER,  PW_SET_TAB,
                                     PW_SET_LOT,    PW_REG,       PW_KEYS,     PW_KEY_IDX,  PW_KT_CTOR,   PW_KT_ADD,     PW_KT_WRITE,
-                                    PW_KT_CLEAR,   PW_FREE,      PW_ROWS12,   PW_FLOAT,    PW_TELL,      PW_RECORD,     PW_SECTIONS,
+                                    PW_KT_CLEAR,   PW_EA_FREE,      PW_ROWS12,   PW_FLOAT,    PW_TELL,      PW_RECORD,     PW_SECTIONS,
                                     PW_HANDLES,    PW_HOST,       PW_SAVE_FN[0], PW_SAVE_FN[1], PW_SAVE_FN[2], PW_SIM_BIT, PW_SIM_TID};
     static const PwNatEa ea = {NULL, rows, sizeof rows / sizeof *rows, PwEaBusy,
                                {{PwEaPkg, PwEaPkgClose}, {PwEaSet, PwEaSetClose}, {PwEaCtx, PwEaCtxClose}, {PwEaTable, PwEaTableClose},
                                 {PwEaScript, PwEaScriptClose}, {PwEaRes, PwEaNone}},
                                PwEaScriptOpen, PwEaScriptBegin, PwEaScriptLeft, PwEaScriptEnd, PwEaFinish, PwEaCommit, PwEaObjectsOk, PwEaNote,
-                               PwEaDiscard};
+                               PwEaDiscard,
+#ifdef PW_PACK_BUILT
+                               PwEaPost, PwEaPoll, PwEaCancel
+#endif
+    };
     for (int i = 0; i < 3; i++)  // a wrong row would let a Sim, Model or Animation object through
         if (!PW_SAVE_FN[i] || !Matches((const u8*)(uintptr_t)PW_SAVE_FN[i], PW_SAVE_SIG[i], 7)) return kPwNatRow;
     if (!PW_SIM_TID || *(const DWORD*)(uintptr_t)PW_SIM_TID != GetCurrentThreadId()) return kPwNatThread;
@@ -112,4 +124,4 @@ static int PwNatOpen(ClU64 id) {
     if (!lot || !CL_RD(lot + 0x2D0) || ClLotObjects(lot) <= 0) return kPwNatLot;
     return PwNatOpen(&g_pwSess, &ea, lot, id);
 }
-static int PwNatSeal(PwNat* t) { return PwNatSeal(&g_pwSess, t); }  // 1 = again next slice; 0 = g_pwEa.temp is complete, a source for the pack job and never a page
+static int PwNatSeal(PwNat* t) { return PwNatSeal(&g_pwSess, t); }  // 1 = again next slice; 0 = the pack job's page is in place, then PwPackRow or PwPackCancel

@@ -3,9 +3,22 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <stdarg.h>
+#include <string>
 #include <vector>
 #define TS3A(a) (a)
+typedef uint8_t u8;
+static std::string g_log;
+static void Log(const char* f, ...) { char b[1024]; va_list v; va_start(v, f), vsnprintf(b, sizeof b, f, v), va_end(v); g_log += b, g_log += '\n'; }
+static HANDLE g_coThread = (HANDLE)1;
+static volatile LONG g_coPruneLeft;
+#include "pwnative-deps.inl"  // cut out of the real sources by run.ts: package reader, unpacker, page header, held file moves
+enum { CO_PACK = 5 };
+static CoJob* g_job;
+static void CoPost(CoJob* j) { g_job = j; }  // the worker runs when the test says so
+#include "clouded-pw-pack.inl"
 #include "clouded-pw-native.inl"
+#include "clouded-pw-seal.inl"
 static int g_bad;
 #define CHECK(c) do { if (!(c)) g_bad++, printf("FAIL line %d: %s\n", __LINE__, #c); } while (0)
 struct Game {
@@ -82,6 +95,7 @@ static void Tasks() {
 }
 // The session around the frame, on fake EA calls. log: opened steps as 'A'+i, closed as 'a'+i.
 struct Ea {
+ bool needScript = false; int cancels = 0;
     char log[64] = {}; int len = 0, fail = -1, boom = -1, closeBoom = -1;
     bool busy = false, script = false, left = false, noBegin = false, stuck = false, noFinish = false, noCommit = false, lost = false, endBoom = false, secEnds = false;
     Game* game = NULL; int ends = 0, notes = 0; uint32_t noteUs = 0;
@@ -107,7 +121,9 @@ static PwNatEa Fake(const uint32_t* rows) {
         [](void*) { const bool was = E->left; E->left = false; return was; },
         [](void*) { E->ends++, E->game->clock += 7, Say('!'); if (E->endBoom) RaiseException(0xE0000004, 0, 0, NULL); E->script = E->stuck; },
         [](void*) { return Say('F'), !E->noFinish; }, [](void*) { return Say('M'), !E->noCommit; }, [](void*) { return !E->lost; },
-        [](void*, uint32_t us) { E->notes++, E->noteUs = us; }, [](void*) { Say('X'); }};
+        [](void*, uint32_t us) { E->notes++, E->noteUs = us; }, [](void*) { Say('X'); },
+        [](void*, uint32_t, uint8_t* p, uint32_t) { Say('P'); const bool no = E->needScript && !p; free(p); return no ? (int)kPwNatNoScript : 1; },
+        [](void*, uint32_t) { Say('p'); return 0; }, [](void*, uint32_t) { E->cancels++; }};
     return e;
 }
 static const char* kAll = "ABCDEF";
@@ -152,11 +168,11 @@ static void Sessions() {
       CHECK(PwNatSeal(&s, &t) == kPwNatState && s.depth == kPwSteps);
       PwNatClose(&s); CHECK(Log_("ABCDEFfedcba") && !g.flag && !ea.ends && !ea.notes); }
     { Ea ea; Game g; PwNatSess s = {}; PwNat t; CHECK(Seal(&ea, &g, &s, &t) == 0);
-      CHECK(Log_("ABCDEFS!FfedcbM") && !s.depth && !s.stage && g.b == Want(-1));
+      CHECK(Log_("ABCDEFS!FfedcbMPpX") && !s.depth && !s.stage && g.b == Want(-1));
       CHECK(ea.ends == 1 && ea.notes == 1 && ea.noteUs == 7);
-      PwNatClose(&s); CHECK(Log_("ABCDEFS!FfedcbM")); }
+      PwNatClose(&s); CHECK(Log_("ABCDEFS!FfedcbMPpX") && !ea.cancels); }
     { Ea ea; Game g; PwNatSess s = {}; PwNat t; CHECK(Seal(&ea, &g, &s, &t, true) == 0);  // EA's section writer ended it
-      CHECK(!ea.ends && ea.notes == 1 && ea.noteUs == 300 && Log_("ABCDEFSFfedcbM")); }
+      CHECK(!ea.ends && ea.notes == 1 && ea.noteUs == 300 && Log_("ABCDEFSFfedcbMPpX")); }
     const struct { void (*set)(Ea*, Game*); int rc; const char* log; int notes; } bad[] = {
         {[](Ea*, Game* g) { g->noSect = true; }, kPwNatTail, "ABCDEFSfedcba", 0},  // close ends the script session
         {[](Ea* e, Game*) { e->stuck = true; }, kPwNatScript, "ABCDEFS!fedcba", 1},
@@ -194,7 +210,7 @@ static void Chunks() {
         Ea ea; PwNatSess s = {}; E = &ea; PwNatOpen(&s, &e, 1, 2);
         CHECK(PwPackScript(&s, 1, g_chunk, 4, 8));
         if (PwPackScript(&s, c.take, g_chunk, c.n, c.total)) { CHECK(!"a bad chunk was taken"); fflush(stdout), TerminateProcess(GetCurrentProcess(), 1); }  // no CRT shutdown: the heap may be gone
-        CHECK(!s.depth && !s.script && Log_("ABCDEFfedcba"));
+        CHECK(!s.depth && !s.script && ea.cancels == 1 && Log_("ABCDEFfedcba"));
     }
     { Ea ea; PwNatSess s = {}; E = &ea; PwNatOpen(&s, &e, 1, 2); CHECK(!PwPackScript(&s, 1, g_chunk, K + 1, K + 1) && !s.depth); }  // one byte too long
     for (int total : {0, 0x1000000}) { Ea ea; PwNatSess s = {}; E = &ea; PwNatOpen(&s, &e, 1, 2); CHECK(!PwPackScript(&s, 1, g_chunk, 4, total) && !s.depth); }
@@ -208,25 +224,25 @@ static void Chunks() {
 // between the seal steps: the script session is never open, an abort deletes the temp and nothing else
 static void Steps() {
     const PwNatEa e = Fake(g_rows);
-    const int at = 1;
-    {
+    for (int at = 1; at <= 3; at++) {
+        static const char* const open[] = {"", "ABCDEFS!", "ABCDEFS!FfedcbM", "ABCDEFS!FfedcbMP"}, *const gone[] = {"", "ABCDEFS!fedcba", "ABCDEFS!FfedcbMX", "ABCDEFS!FfedcbMPX"};
         for (int other = 0; other < 2; other++) {  // other: the abort comes from another thread, it only marks
             Ea ea; Game g; PwNatSess s = {}; PwNat t; E = &ea, ea.game = &g; PwNatOpen(&s, &e, 1, 2); PwNatOps o = Ops(&g);
             PwNatStart(&t, &o, g_ids, 5); while (PwNatStep(&t, 0) == kPwNatMore) {}
             for (int i = 0; i < at; i++) CHECK(PwNatSeal(&s, &t) == kPwNatMore);
-            CHECK(Log_("ABCDEFS!") && !ea.script && s.stage == at && PwNatOpen(&s, &e, 1, 2) == kPwNatBusy);
+            CHECK(Log_(open[at]) && !ea.script && s.stage == at && PwNatOpen(&s, &e, 1, 2) == kPwNatBusy);
             if (other) g_pwNatDrop = true; else PwNatDrop(&s);
-            CHECK(PwNatSeal(&s, &t) == kPwNatDropped && t.phase == kPwNatDropped && !s.depth && !s.stage && Log_("ABCDEFS!fedcba"));
+            CHECK(PwNatSeal(&s, &t) == kPwNatDropped && t.phase == kPwNatDropped && !s.depth && !s.stage && Log_(gone[at]));
             CHECK(PwNatSeal(&s, &t) == kPwNatState || other);
         }
     }
-    { Ea ea; Game g; PwNatSess s = {}; PwNat t; CHECK(Seal(&ea, &g, &s, &t) == 0 && s.sealed);  // marked from another thread after the last step
-      g_pwNatDrop = true; CHECK(PwNatSeal(&s, &t) == kPwNatDropped && !s.sealed && Log_("ABCDEFS!FfedcbMX")); }
+    { Ea ea; Game g; PwNatSess s = {}; PwNat t; CHECK(Seal(&ea, &g, &s, &t) == 0 && !s.sealed);  // marked from another thread after the last step
+      g_pwNatDrop = true; CHECK(PwNatSeal(&s, &t) == kPwNatDropped && !s.sealed && Log_("ABCDEFS!FfedcbMPpX")); }
     {  // no chunk between the steps, and the buffer is not handed out before the last one
         Ea ea; Game g; PwNatSess s = {}; PwNat t; E = &ea, ea.game = &g; PwNatOpen(&s, &e, 1, 2); PwNatOps o = Ops(&g); uint32_t len = 0;
         PwNatStart(&t, &o, g_ids, 5); while (PwNatStep(&t, 0) == kPwNatMore) {}
         CHECK(PwPackScript(&s, 1, g_chunk, 4, 4));
-        for (int i = 0; i < at; i++) PwNatSeal(&s, &t);
+        PwNatSeal(&s, &t);
         CHECK(!PwNatTakeScript(&s, &len));
         CHECK(!PwPackScript(&s, 1, g_chunk, 4, 4) && !s.stage && !s.depth);
     }
@@ -235,12 +251,12 @@ static void Steps() {
       PwNatSeal(&s, &t); CHECK(!PwPackScript(&s, 1, g_chunk, 4, 4) && !s.script && !s.stage); }
     { Ea ea; Game g; PwNatSess s = {}; PwNat t; uint32_t len = 0; E = &ea, ea.game = &g; PwNatOpen(&s, &e, 1, 2); PwNatOps o = Ops(&g);
       PwNatStart(&t, &o, g_ids, 5); while (PwNatStep(&t, 0) == kPwNatMore) {}
-      CHECK(PwPackScript(&s, 1, g_chunk, 4, 4) && SealAll(&s, &t) == 0);
-      uint8_t* p = PwNatTakeScript(&s, &len); CHECK(p && len == 4); free(p); }
+      CHECK(PwPackScript(&s, 1, g_chunk, 4, 4) && PwNatSeal(&s, &t) == kPwNatMore && PwNatSeal(&s, &t) == kPwNatMore);
+      uint8_t* p = PwNatTakeScript(&s, &len); CHECK(p && len == 4); free(p); PwNatDrop(&s); }
     { Ea ea; Game g; PwNatSess s = {}; PwNat t; E = &ea, ea.game = &g; PwNatOpen(&s, &e, 1, 2); PwNatOps o = Ops(&g);  // the temp was taken away between the steps
       PwNatStart(&t, &o, g_ids, 5); while (PwNatStep(&t, 0) == kPwNatMore) {}
-      PwNatSeal(&s, &t); PwNatSeal(&s, &t); PwNatDiscard(&s);
-      CHECK(PwNatSeal(&s, &t) == kPwNatState && Log_("ABCDEFS!FfedcbMX")); }
+      ea.needScript = true, PwNatSeal(&s, &t); PwNatSeal(&s, &t); PwNatDiscard(&s);
+      CHECK(PwNatSeal(&s, &t) == kPwNatNoScript && !s.stage && Log_("ABCDEFS!FfedcbMXP")); }
 }
 static uint32_t g_vtSim[4] = {0, 0, 0, 100}, g_vtModel[4] = {0, 0, 0, 200}, g_vtAnim[4] = {0, 0, 0, 300}, g_vtOther[4] = {0, 0, 0, 400};
 static void Guards() {
@@ -302,10 +318,194 @@ static void Guarded() {
     // a sealed page that is not wanted: deleted once, never a later or an unsealed one
     Fresh(); PwNatDrop(&g_s); CHECK(!strchr(g_ea.log, 'X'));
     Fresh(); while (PwNatStep(&g_t, 0) == kPwNatMore) {}
-    CHECK(SealAll(&g_s, &g_t) == 0 && g_s.sealed && !strchr(g_ea.log, 'X'));
+    CHECK(PwNatSeal(&g_s, &g_t) == kPwNatMore && PwNatSeal(&g_s, &g_t) == kPwNatMore && g_s.sealed && !strchr(g_ea.log, 'X'));
     OnOther([] { PwNatDrop(&g_s); }); CHECK(g_s.sealed);
     PwNatDrop(&g_s); PwNatDrop(&g_s); CHECK(!g_s.sealed && Log_("ABCDEFS!FfedcbMX"));
     g_pwNatDrop = false, g_pwNatTid = 0;  // the frame tests run without a session
+}
+// --- the third seal step with the real pack job on made-up files ---
+struct Res { DWORD type, group; ClU64 inst; std::string data; DWORD mem, comp; };
+static const ClU64 J_LOT = 0x0123456789ABCDEFull;
+static const DWORD J_GEN = 7, J_TAKE = 3;
+static wchar_t g_dir[MAX_PATH], g_temp[MAX_PATH], g_page[MAX_PATH], g_old[MAX_PATH];
+static const char kLot[] = "LOTRECORD-16-BYT", kKeys[] = "KEYS", kOurs[] = "OURSCRIPT";
+static std::string Slurp(const std::wstring& f) {
+    std::string r; HANDLE h = CreateFileW(f.c_str(), GENERIC_READ, 7, NULL, OPEN_EXISTING, 0, NULL); DWORD n = 0;
+    if (h == INVALID_HANDLE_VALUE) return "<none>";
+    r.resize(GetFileSize(h, NULL)); if (r.size()) ReadFile(h, &r[0], (DWORD)r.size(), &n, NULL);
+    CloseHandle(h); return r;
+}
+static void Spit(const std::wstring& f, const std::string& d) {
+    HANDLE h = CreateFileW(f.c_str(), GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL); DWORD n = 0;
+    CHECK(h != INVALID_HANDLE_VALUE && WriteFile(h, d.data(), (DWORD)d.size(), &n, NULL)); CloseHandle(h);
+}
+static bool There(const wchar_t* f, const wchar_t* ext = L"") { return GetFileAttributesW((std::wstring(f) + ext).c_str()) != INVALID_FILE_ATTRIBUTES; }
+static std::string Packed(const std::string& d) {  // RefPack, literals only; d is a multiple of 4
+    std::string r = {0x10, '\xFB', (char)(d.size() >> 16), (char)(d.size() >> 8), (char)d.size()};
+    for (size_t o = 0; o < d.size();) { const size_t n = min((size_t)112, d.size() - o); r += (char)(0xE0 + n / 4 - 1), r.append(d, o, n), o += n; }
+    return r += '\xFC';
+}
+static std::string Dbpf(const std::vector<Res>& v) {
+    DWORD head[24] = {0x46504244, 2}; std::vector<DWORD> ix(1, 0); std::string body;
+    for (const Res& r : v) {
+        for (DWORD x : {r.type, r.group, (DWORD)(r.inst >> 32), (DWORD)r.inst, (DWORD)(96 + body.size()), (DWORD)r.data.size() | 0x80000000, r.mem, r.comp | 0x10000}) ix.push_back(x);
+        body += r.data;
+    }
+    head[9] = (DWORD)v.size(), head[11] = (DWORD)ix.size() * 4, head[15] = 3, head[16] = (DWORD)(96 + body.size());
+    return std::string((char*)head, 96) + body + std::string((char*)ix.data(), ix.size() * 4);
+}
+static std::vector<Res> Good() {  // as EA leaves the temp: its own script resource is in there, the lot resource is packed
+    return {{CL_T_SCRIPT, 0, 1, "EASCRIPT", 8, 0}, {CL_T_OBJECTS, 0, J_LOT, Packed(std::string(kLot, 16)), 16, 0xFFFF}, {0x05ED1226, CL_TABLE_GROUP, J_LOT, kKeys, 4, 0}};
+}
+struct Join { Ea ea; Game g; PwNatSess s = {}; PwNat t; };
+static Join* J;
+static PwNatEa JoinEa() {
+    PwNatEa e = Fake(g_rows);
+    e.discard = [](void*) { Say('X'), DeleteFileW(g_temp); };
+    e.post = [](void*, uint32_t take, uint8_t* p, uint32_t n) { return PwSealPost(g_temp, J_LOT, J_GEN, take, p, n); };
+    e.poll = [](void*, uint32_t take) { return PwSealPoll(take); };
+    e.cancel = [](void*, uint32_t take) { PwPackCancel(take); };
+    return e;
+}
+static bool Meta(uint32_t take, ClU64 id, DWORD gen) {
+    static const ClU64 ids[2] = {5, 6};
+    PwJob j = {}; j.take = take, j.lotId = id, j.gen = gen;
+    const PwMeta m = {g_dir, 11, 12, 13, 14, 2, 15, ids, 2};
+    return PwPackMeta(&j, &m);
+}
+// open, meta, record, script, the first `steps` seal calls
+static void Begin(Join* j, const std::string& temp, int steps, bool meta = true, bool script = true) {
+    J = j, E = &j->ea, j->ea.game = &j->g, g_log.clear(), g_job = NULL;
+    const PwNatEa e = JoinEa();
+    CHECK(PwNatOpen(&j->s, &e, 1, 2) == 0 && (!meta || Meta(J_TAKE, J_LOT, J_GEN)));
+    PwNatOps o = Ops(&j->g);
+    PwNatStart(&j->t, &o, g_ids, 5); while (PwNatStep(&j->t, 0) == kPwNatMore) {}
+    if (script) CHECK(PwPackScript(&j->s, J_TAKE, (const uint8_t*)kOurs, 9, 9));
+    if (!temp.empty()) Spit(g_temp, temp);
+    for (int i = 0; i < steps; i++) CHECK(PwNatSeal(&j->s, &j->t) == kPwNatMore);
+}
+static void RunJob() { CHECK(g_job != NULL); if (g_job) PwRunJob(g_job), free(g_job), g_job = NULL; }
+// nothing of the take is left, the old page is as it was, no row comes out
+static void Clean(Join* j, int line) {
+    bool idle = true;
+    for (const PwSlot& s : g_pw) idle &= s.state == PW_FREE && !s.job.n && !s.ids;
+    ClLot row, same; memset(&row, 0xCC, sizeof row), same = row;
+    const bool ok = idle && !j->s.depth && !j->s.stage && !j->s.script && !j->s.sealed && !There(g_temp) && Slurp(g_old) == "OLD" && Slurp(std::wstring(g_old) + L".hdr") == "OLDHDR" &&
+                    !PwPackRow(J_TAKE, false, &row) && !memcmp(&row, &same, sizeof row);
+    if (!ok) g_bad++, printf("FAIL line %d: something is left (idle %d)\n", line, idle);
+}
+static bool NoPage() {
+    bool any = false;
+    for (const wchar_t* x : {L"", L".ids", L".hdr", L".tmp", L".ids.tmp", L".hdr.tmp"}) any |= There(g_page, x);
+    return !any;
+}
+#define CLEAN(j) Clean(&j, __LINE__)
+static int g_dropAt;
+static void Joins() {
+    static_assert(sizeof(ClPageHdr) == 64, "page header");
+    wchar_t tmp[MAX_PATH], name[40];
+    GetTempPathW(MAX_PATH, tmp), swprintf_s(g_dir, L"%spwnative%lu", tmp, GetCurrentProcessId());
+    CreateDirectoryW(g_dir, NULL);
+    ClPageName(name, 40, J_LOT, J_GEN), swprintf_s(g_page, L"%s\\%s", g_dir, name), swprintf_s(g_temp, L"%s.temp", g_page);
+    ClPageName(name, 40, J_LOT, J_GEN - 1), swprintf_s(g_old, L"%s\\%s", g_dir, name);
+    Spit(g_old, "OLD"), Spit(std::wstring(g_old) + L".hdr", "OLDHDR");
+    const std::string good = Dbpf(Good());
+    {  // in order: post, wait as long as the job takes, done
+        Join j; Begin(&j, good, 3);
+        CHECK(g_job && PwNatSeal(&j.s, &j.t) == kPwNatMore && PwNatSeal(&j.s, &j.t) == kPwNatMore && NoPage() && There(g_temp));
+        RunJob(); CHECK(PwNatSeal(&j.s, &j.t) == 0 && !There(g_temp) && !j.s.stage && !j.s.sealed);
+        PwNatDrop(&j.s);  // the page is the caller's now
+        const std::string p = Slurp(g_page); DWORD n = 0, loc[3] = {};
+        const u8* b = (const u8*)p.data();
+        CHECK(ClDbpf(b, p.size(), CL_T_SCRIPT, 1, &n, loc) == 3 && p.substr(loc[0], n) == kOurs);
+        CHECK(ClDbpf(b, p.size(), CL_T_OBJECTS, J_LOT, &n, loc) == 3 && p.substr(loc[0], n) == kLot && !loc[2]);
+        CHECK(ClDbpf(b, p.size(), 0x05ED1226, J_LOT, &n, loc) == 3 && p.substr(loc[0], n) == kKeys);
+        CHECK(There(g_page, L".ids") && There(g_page, L".hdr") && !There(g_page, L".tmp") && Slurp(g_old) == "OLD");
+        ClLot row = {}; CHECK(PwPackRow(J_TAKE, false, &row) && row.id == J_LOT && row.gen == J_GEN);
+        for (const wchar_t* x : {L"", L".ids", L".hdr"}) DeleteFileW((std::wstring(g_page) + x).c_str());
+        CLEAN(j);
+    }
+    // each refusal of the step; the reason is in the log
+    auto Without = [](int i) { std::vector<Res> v = Good(); v.erase(v.begin() + i); return Dbpf(v); };
+    auto With = [](int i, void (*f)(Res*)) { std::vector<Res> v = Good(); f(&v[i]); return Dbpf(v); };
+    const struct { std::string temp; int rc; const char* says; } no[] = {
+        {"", kPwNatTemp, "temp not"}, {"no package at all", kPwNatTemp, "temp not"}, {good.substr(0, good.size() - 8), kPwNatTemp, "temp not"},
+        {Without(1), kPwNatLotRes, "lot resource"}, {With(1, [](Res* r) { r->data = "", r->mem = 0; }), kPwNatLotRes, "lot resource"},
+        {With(1, [](Res* r) { r->inst++; }), kPwNatLotRes, "lot resource"}, {With(1, [](Res* r) { r->group = 9; }), kPwNatLotRes, "4D1A5589:00000009"},
+        {With(1, [](Res* r) { r->mem = 17; }), kPwNatLotRes, "lot resource"}, {With(1, [](Res* r) { r->mem = 0x1000000; }), kPwNatLotRes, "lot resource"},
+        {Without(2), kPwNatKeys, "found 06B981ED:00000000 4D1A5589:00000000"}, {With(2, [](Res* r) { r->data = "", r->mem = 0; }), kPwNatKeys, "key table"},
+        {With(2, [](Res* r) { r->type = 0xABCD; }), kPwNatKeys, "0000ABCD:00F0B54D"}, {With(2, [](Res* r) { r->group = 0; }), kPwNatKeys, "05ED1226:00000000"},
+        {With(2, [](Res* r) { r->inst++; }), kPwNatKeys, "key table"}};
+    for (const auto& c : no) {
+        Join j; Begin(&j, c.temp, 2);
+        const int rc = PwNatSeal(&j.s, &j.t);
+        CHECK(rc == c.rc && j.t.phase == c.rc && g_log.find(c.says) != std::string::npos && !g_job && NoPage());
+        if (g_job) RunJob(), PwPackCancel(J_TAKE);
+        CLEAN(j);
+    }
+    for (int i = 0; i < 4; i++) {  // PwPackMeta: none, of another take, lot, generation
+        Join j; Begin(&j, good, 2, false);
+        if (i) CHECK(Meta(i == 1 ? J_TAKE + 1 : J_TAKE, i == 2 ? J_LOT + 1 : J_LOT, i == 3 ? J_GEN + 1 : J_GEN));
+        CHECK(PwNatSeal(&j.s, &j.t) == kPwNatMeta && g_log.find(i < 2 ? "no PwPackMeta" : i == 2 ? "another lot" : "another generation") != std::string::npos && !g_job && NoPage());
+        if (i == 1) { bool kept = false; for (const PwSlot& s : g_pw) kept |= s.state == PW_META; CHECK(kept); PwPackCancel(J_TAKE + 1); }  // not ours to cancel
+        CLEAN(j);
+    }
+    { Join j; Begin(&j, good, 2, true, false); CHECK(PwNatSeal(&j.s, &j.t) == kPwNatNoScript && g_log.find("no script part") != std::string::npos && !g_job && NoPage());
+      PwPackCancel(J_TAKE); CLEAN(j); }  // no chunk came: the session has no number to cancel
+    { Join j; Begin(&j, good, 2); g_coThread = NULL; CHECK(PwNatSeal(&j.s, &j.t) == kPwNatPack && !g_job && NoPage()); g_coThread = (HANDLE)1; CLEAN(j); }
+    { Join j; Begin(&j, good, 2); j.s.ea.post = NULL; CHECK(PwNatSeal(&j.s, &j.t) == kPwNatPack && NoPage()); CLEAN(j); }  // the build without the packer
+    { Join j; Begin(&j, good, 2); j.s.ea.post = [](void*, uint32_t, uint8_t* p, uint32_t) -> int { free(p); RaiseException(0xE0000005, 0, 0, NULL); return 1; };
+      CHECK(PwNatSeal(&j.s, &j.t) == kPwNatFault && NoPage()); CLEAN(j); }
+    // abort in each step and while the job waits, then with the job done and nobody told
+    for (int at = 0; at <= 4; at++) {
+        Join j; Begin(&j, good, at < 4 ? at : 3);
+        if (at == 4) RunJob();
+        CHECK(There(g_page) == (at == 4));
+        PwNatDrop(&j.s);
+        CHECK(!There(g_temp) || at < 2); DeleteFileW(g_temp);  // before step 2 it is the package's own close that deletes it, a fake here
+        if (at == 3) { CHECK(g_job && g_pw[g_job->n].job.res[0]); RunJob(); }
+        CHECK(NoPage()); CLEAN(j);
+    }
+    for (int i = 0; i < 2; i++) {  // aborted from inside the call: post, poll
+        Join j; Begin(&j, good, i ? 3 : 2);
+        if (i) RunJob(), j.s.ea.poll = [](void*, uint32_t take) { PwNatDrop(&J->s); CHECK(J->s.stage == 3); return PwSealPoll(take); };
+        else j.s.ea.post = [](void*, uint32_t take, uint8_t* p, uint32_t n) { PwNatDrop(&J->s); return PwSealPost(g_temp, J_LOT, J_GEN, take, p, n); };
+        CHECK(PwNatSeal(&j.s, &j.t) == kPwNatDropped);
+        if (!i) RunJob();
+        CHECK(NoPage()); CLEAN(j);
+    }
+    for (g_dropAt = 0; g_dropAt < 12; g_dropAt++) {  // while the job runs, at each of its steps: its buffers stay until it is out
+        Join j; Begin(&j, good, 3);
+        g_pwAt = [](int at) {
+            if (at != g_dropAt) return;
+            PwNatDrop(&J->s);
+            const PwJob& w = g_pw[g_job->n].job;
+            CHECK(w.n == 3 && w.res[0] && !memcmp(w.res[0], kOurs, 9) && w.res[1] && !memcmp(w.res[1], kLot, 16) && w.res[2] && !memcmp(w.res[2], kKeys, 4));
+        };
+        RunJob(); g_pwAt = NULL;
+        CHECK(PwNatSeal(&j.s, &j.t) == kPwNatDropped && NoPage()); CLEAN(j);
+    }
+    { Join j; Begin(&j, good, 3);  // the disk is full
+      g_pwWrite = [](HANDLE, LPCVOID, DWORD, LPDWORD, LPOVERLAPPED) -> BOOL { return SetLastError(ERROR_DISK_FULL), FALSE; };
+      RunJob(); g_pwWrite = WriteFile;
+      CHECK(PwNatSeal(&j.s, &j.t) == kPwNatPack && g_log.find("pack failed") != std::string::npos && NoPage()); CLEAN(j); }
+    { Join j; Begin(&j, good, 3); PwPackCancel(J_TAKE);  // the take is gone behind our back
+      CHECK(PwNatSeal(&j.s, &j.t) == kPwNatPack); RunJob(); CHECK(NoPage()); CLEAN(j); }
+    { Spit(g_page, "THERE"), Spit(std::wstring(g_page) + L".hdr", "THEREHDR");  // a page of that name is not replaced and not deleted
+      Join j; Begin(&j, good, 3); RunJob();
+      CHECK(PwNatSeal(&j.s, &j.t) == kPwNatPack && Slurp(g_page) == "THERE" && Slurp(std::wstring(g_page) + L".hdr") == "THEREHDR"); CLEAN(j);
+      DeleteFileW(g_page), DeleteFileW((std::wstring(g_page) + L".hdr").c_str()); }
+    {  // how long the post takes with a big lot; printed, not checked
+        std::vector<Res> v = Good(); std::string big(12u << 20, 0);
+        for (size_t i = 0; i < big.size(); i++) big[i] = (char)(i * 31 >> 3);
+        v[1].data = Packed(big), v[1].mem = (DWORD)big.size();
+        Join j; Begin(&j, Dbpf(v), 2); const LONGLONG q = ClQpc();
+        CHECK(PwNatSeal(&j.s, &j.t) == kPwNatMore); printf("post step with a 12 MB lot: %lu us\n", ClUs(ClQpc() - q));
+        PwNatDrop(&j.s); RunJob(); CHECK(NoPage()); CLEAN(j);
+    }
+    DeleteFileW(g_old), DeleteFileW((std::wstring(g_old) + L".hdr").c_str());
+    CHECK(RemoveDirectoryW(g_dir));  // no file we do not know of
+    g_pwNatDrop = false, g_pwNatTid = 0;
 }
 int main() {
     Tasks();
@@ -334,6 +534,7 @@ int main() {
     v[0] = 0x28; CHECK(PwNatVisual(v, 10, true) && v[0] == 0x38);  // a hidden object stays hidden: bit 0x1 is not touched
     Chunks();
     Steps();
+    Joins();
     printf("pwnative: %d failed\n", g_bad);
     return g_bad != 0;
 }
