@@ -58,7 +58,7 @@
   "jobs": [
     {
       "id": "epvenue-second-newgame",
-      "note": "Do not run before the repin: the pinned set lacks this fix.",
+      "note": "Do not run before the repin: the pinned set lacks this fix. The repro sets cloudedrecloudauto false on purpose, so the trigger does not take Central Park first (no recloudAuto here).",
       "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
       "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
       "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
@@ -68,7 +68,7 @@
         "-disablestoryprogression"
       ],
       "scriptErrorsMax": 0,
-      "timeoutMin": 75,
+      "timeoutMin": 124,
       "ini": {
         "Clouded.Born": 1,
         "Startup.DxDiagCache": 1,

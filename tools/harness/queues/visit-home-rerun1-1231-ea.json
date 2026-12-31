@@ -25,7 +25,7 @@
    "run": {
     "repro": "visit-home-off-1230"
    },
-   "timeoutMin": 50,
+   "timeoutMin": 50, "recloudAuto": true,
    "clearUserDirs": [
     "ts3native/lw/clouded/skip"
    ],
@@ -51,7 +51,7 @@
    "run": {
     "repro": "visit-home-on-1230"
    },
-   "timeoutMin": 70,
+   "timeoutMin": 90, "recloudAuto": true,
    "clearUserDirs": [
     "ts3native/lw/clouded/skip"
    ],

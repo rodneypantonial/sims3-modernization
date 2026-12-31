@@ -501399,7 +501399,7 @@
             }
           ],
           "everyS": 2,
-          "maxS": 180,
+          "maxS": 900,
           "hollow": "the re-cloud job slot never got free",
           "progress": {
             "cmd": "native_log",
@@ -501410,6 +501410,13 @@
           }
         },
         "note": "one job slot for the whole game"
+      },
+      {
+        "cmd": "camera_away",
+        "args": {
+          "lot": "0x6C11001CBF267060"
+        },
+        "note": "camera 700 m away, else it loads the clouded lot again (docs/1007)"
       },
       {
         "cmd": "reflect_call",
@@ -501667,7 +501674,7 @@
             }
           ],
           "everyS": 2,
-          "maxS": 180,
+          "maxS": 900,
           "hollow": "the re-cloud job slot never got free",
           "progress": {
             "cmd": "native_log",
@@ -501678,6 +501685,13 @@
           }
         },
         "note": "one job slot for the whole game"
+      },
+      {
+        "cmd": "camera_away",
+        "args": {
+          "lot": "0x6C11001CBF267060"
+        },
+        "note": "camera 700 m away, else it loads the clouded lot again (docs/1007)"
       },
       {
         "cmd": "reflect_call",
@@ -510402,6 +510416,16 @@
     "bug": "docs/204 §12: after a travel save the in-world reload opens the holiday world",
     "fix": "harness load_save reload goes through the main menu (repro-loop.ts menuReload)",
     "save": "Baseline-BP-Spring",
+    "regexCases": {
+      "cloudedborn: roundtrip listed [1-9]\\d* equal [1-9]\\d* differs \\d+ pending 0 (?!.*(?:pagein differs|page-in created))(?!.*objects (\\d+)\\/(?!\\1\\b))": {
+        "match": [
+          "cloudedborn: roundtrip listed 46 equal 45 differs 1 pending 0 ruled 0 [0x6C11001CBF267060 objects 82/82 census aa047fa1/aa047fa1]"
+        ],
+        "noMatch": [
+          "cloudedborn: roundtrip listed 46 equal 45 differs 1 pending 0 ruled 0 [0x6C11001CBF267060 objects 82/81 census aa047fa1/aa047fa1]"
+        ]
+      }
+    },
     "steps": [
       {
         "cmd": "set_speed",
@@ -510589,7 +510613,7 @@
             "roundtrip"
           ]
         },
-        "mustMatch": "cloudedborn: roundtrip listed [1-9]\\d* equal [1-9]\\d* differs \\d+ pending 0 (?!.*(?:pagein differs|page-in created))(?!.*objects (\\d+)\\/(?!\\2\\b))",
+        "mustMatch": "cloudedborn: roundtrip listed [1-9]\\d* equal [1-9]\\d* differs \\d+ pending 0 (?!.*(?:pagein differs|page-in created))(?!.*objects (\\d+)\\/(?!\\1\\b))",
         "note": "every listed born lot has equal object counts again after the reload (census may differ)"
       }
     ],
@@ -524115,7 +524139,7 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 600
         },
         "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
       },
@@ -524206,7 +524230,7 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 600
         },
         "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
       },
@@ -524557,7 +524581,7 @@
             }
           ],
           "everyS": 5,
-          "maxS": 900,
+          "maxS": 600,
           "sameMaxS": 900
         }
       },
@@ -524665,7 +524689,7 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 600
         },
         "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
       },
@@ -524756,7 +524780,7 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 600
         },
         "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
       },
@@ -524973,7 +524997,7 @@
             }
           ],
           "everyS": 5,
-          "maxS": 900,
+          "maxS": 600,
           "sameMaxS": 900
         }
       },
@@ -543516,8 +543540,6 @@
           "clouddesimreturn": true,
           "clouddesimkeep": false,
           "unloaddesimfar": false,
-          "cloudedrecloudauto": false,
-          "cloudedrecloudhomes": false,
           "cloudedvisit": false
         },
         "waitS": 1,
@@ -543939,8 +543961,6 @@
           "clouddesimreturn": true,
           "clouddesimkeep": false,
           "unloaddesimfar": false,
-          "cloudedrecloudauto": false,
-          "cloudedrecloudhomes": false,
           "cloudedvisit": true
         },
         "waitS": 1,

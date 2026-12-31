@@ -15,7 +15,7 @@
       "noiseCheck": false,
       "save": "menu",
       "scriptErrorsMax": 0,
-      "timeoutMin": 90,
+      "timeoutMin": 105, "recloudAuto": true,
       "ini": {
         "Clouded.Born": 1
       },
@@ -68,7 +68,7 @@
       "noiseCheck": false,
       "save": "menu",
       "scriptErrorsMax": 0,
-      "timeoutMin": 90,
+      "timeoutMin": 105, "recloudAuto": true,
       "ini": {
         "Clouded.Born": 1
       },

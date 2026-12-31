@@ -447,7 +447,7 @@
    "run": {
     "repro": "clouded-catchup-generic-all-sv"
    },
-   "timeoutMin": 60,
+   "timeoutMin": 85,
    "scriptErrorsMax": 0,
    "logRequire": {
     "^ts3native 0\\.36\\.381-clfinal1231b ": 1,

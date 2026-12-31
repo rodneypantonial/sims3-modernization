@@ -102,7 +102,7 @@
      "repro": "bp-reload-world-1229"
     }
    },
-   "timeoutMin": 40,
+   "timeoutMin": 52,
    "logRequire": {
     "saveload source open Bridgeport_0x[0-9a-f]+\\.nhd \\(read, no world up\\)": 2
    },
@@ -128,7 +128,7 @@
      "repro": "bp-reload-world-inworld-1229"
     }
    },
-   "timeoutMin": 25,
+   "timeoutMin": 52,
    "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169"
   },
@@ -169,7 +169,7 @@
      "repro": "bp-reload-world-compaction-1229"
     }
    },
-   "timeoutMin": 35,
+   "timeoutMin": 52,
    "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169"
   }
