@@ -671,7 +671,7 @@ namespace Ts3Fixes
 
         static ulong sCbMarkGuid;   // the game the mark lists below belong to; refreshed at each save
         static ulong CbGameGuid() { try { return LoadSaveManager.GetCurrentGameGuid(); } catch (Exception) { return 0; } }
-        static void CbMarkDataClear() { sCbMarkClasses.Clear(); sCbMarkIds.Clear(); sCbMarkLv.Clear(); sCbMarkOut.Clear(); sCbMarkNoScript.Clear(); sCbMarkGate.Clear(); CiMarkClear(); }
+        static void CbMarkDataClear() { sCbMarkClasses.Clear(); sCbMarkIds.Clear(); sCbMarkLv.Clear(); sCbMarkOut.Clear(); sCbMarkNoScript.Clear(); sCbMarkGate.Clear(); CiMarkClear(); sCbMsPar.Clear(); }
         static string sCbMarkWorld;   // the world file the mark lists were read from
         // The lists describe the world file's lots, so a new game on the same world keeps them: native keeps its skip list there and no
         // second mark runs. A load of another game's save must not be judged by them, nor another world (a reload of the same game keeps them)
@@ -695,7 +695,7 @@ namespace Ts3Fixes
             foreach (Lot l in LotManager.AllLots) if (l != null && !l.IsWorldLot) { first = l; break; }
             if (first == null || CloudedIc.Mark(0, Lo(first.LotId), Hi(first.LotId), 0, 0, 0, 0) != 0) return;
             sCbBornT0 = SimClock.CurrentTicks;   // §43.6: lots marked now are born from this clock on
-            sCbKeepLive.Clear(); CbMarkDataClear(); sCbMarkGuid = CbGameGuid(); sCbMarkWorld = World.GetWorldFileName(); CbSnapClear(); sCbPageIn.Clear(); FpClear(); sCbMsPar.Clear(); sTsHeld.Clear();
+            sCbKeepLive.Clear(); CbMarkDataClear(); sCbMarkGuid = CbGameGuid(); sCbMarkWorld = World.GetWorldFileName(); CbSnapClear(); sCbPageIn.Clear(); FpClear(); sTsHeld.Clear();
             sCbSumKept = sCbSumHidden = sCbSumTwins = sCbSumUnpaired = sCbSumKeepLots = sCbSumProxy = sCbSumNpcHomes = sCbTravelKept = 0; sCbSumClasses.Clear();
             Cb2Reset();   // docs/370 §187: a new first mark drops the last one's deferred list
             HbBuildUnits();   // docs/370 §44 lever 2: port + houseboat units (kCloudedHouseboats; nothing when off)
