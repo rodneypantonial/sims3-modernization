@@ -24,3 +24,18 @@ Timeouts: single waits were not cut. They are the values used across the repo an
 ## Open
 - proof-shopstock dry-run refuses (exit 2): game-copy/ts3fixes.package.proof-shopstock-1231-ea169 is not built or registered. test-audit: grave-save and J3 pending-ledger rows (not from this work).
 - repro-order-check: 2 hits in directsim-items-*-bp, reported as known.
+
+## Third pass (no game run)
+- J6 count-zero: the cause was the pattern ending at `cache=`, not `parked=`; now ends `cache=hit:`, waiver removed. J2 (`for=[a-z]`, `n=[1-2]$`) fixed the same way. Bad cases added.
+- C checked: every checked step of `cloud-j6b-ce-ol` is in `clouded-spawner-ol`; job `cloud-fp-meteor-ol` runs it (fixes package fireparty1231-ea169). `ce-catchup` went from queue FAIL to HOLLOW.
+- test-audit --at write, all 1231 proof queues, grave-save, clouding-on-proof: only pending-ledger, repro-sim-wait notes (J3, npccancel) and the shop stock `unregistered-pin`. J2 and J6 rerun after their fix.
+- errortrap and firedamp dry runs exit 0. `game-copy` junction and `build/` in the worktree (dated before these dry runs): remove only with cleanup.ts.
+
+## Shop stock package (build with the final release set, not before)
+From a checkout at the final release sha, Git Bash, with the EA 1.69 assemblies:
+
+    TS3_REF_DIR=C:/Users/RPantonial/IdeaProjects/sims-3-modernization/game-copy/assemblies-ea169 node tools/setup/build-fixes.ts
+    cp build/ts3fixes.package <main>/game-copy/ts3fixes.package.proof-shopstock-1231-ea169
+    node tools/builds.ts add <main>/game-copy/ts3fixes.package.proof-shopstock-1231-ea169 --name ts3fixes.package.proof-shopstock-1231-ea169 --commit <final sha>
+
+No `--on` and no `--tag`: the job uses releaseDefaults, so the package is the shipped tuning. `<main>` is the main checkout; replace it literally. Repoint the queue's asi, ini and agent pins (now clfinal1231d-ea169) to the final set, then rerun test-audit. Command form taken from other handoffs and the script header; not executed.
