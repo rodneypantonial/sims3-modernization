@@ -137,10 +137,11 @@ if (process.argv.includes('--mutate')) {
     ['never gives up', '? max - 1 : tries', '? max : tries'], ['tries: household', '!player && tries', 'tries'], ['tries over max', 'tries >= max', 'tries == max'],
   ];
   check('7 holds', muts.filter(m => m[0].startsWith('hold ')).length === 7);
+  const code = core.replace(/^[ \t]*\/\/.*$/gm, '');   // the core's "// mutant:" rows repeat the anchors
   let killed = 0;
   for (const [name, from, to] of muts) {
-    if (core.split(from).length !== 2) { check('mutation text not there once: ' + name, false); continue; }
-    if (rules(core.replace(from, () => to), '-m')) check('SURVIVED: ' + name, false); else killed++;
+    if (code.split(from).length !== 2) { check('mutation text not there once: ' + name, false); continue; }
+    if (rules(code.replace(from, () => to), '-m')) check('SURVIVED: ' + name, false); else killed++;
   }
   for (const r of rows) {
     const t = rd(r[1]), i = t.indexOf(r[3], t.indexOf(r[2]));
