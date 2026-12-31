@@ -20,7 +20,8 @@ const passes = (code: string, name: string) => {
 
 // the two "object in use" filters ahead of the settle step ask RcUseHolds
 const game = readFileSync(join(root, 'mods/ts3fixes/src/CloudedRecloud.cs'), 'utf8');
-for (const call of ['if (g != null && RcUseHolds(g)) used = true;', 'if (g.InUse && RcUseHolds(g)) return at'])
+for (const call of ['if (g != null && RcUseHolds(g)) used = true;', 'if (g.InUse && RcUseHolds(g)) return at',
+  'stepped ? kPetBudgetUs : long.MaxValue', 'RcPetSettle(id, lot) ?? RcTaskRefusal(id'])
   if (!game.includes(call)) { console.log('FAIL wiring: ' + call); process.exit(1); }
 
 if (!passes(src, 'core')) { execFileSync(join(out, 'core.exe'), { stdio: 'inherit' }); process.exit(1); }
@@ -28,7 +29,8 @@ if (!process.argv.includes('--no-mutants')) {
   const lines = src.split('\n').filter(l => /a\.Add\(k/.test(l) || l.includes('if (p.PlayerUser) return a;'));
   let survived = 0;
   const cuts: [string, string][] = [...lines.map(l => [l, ''] as [string, string]),
-    ['!settles || ', ''], [' || users == 0', ''], [' || playerUser', '']];
+    ['!settles || ', ''], [' || users == 0', ''], [' || playerUser', ''],
+    ['now() - t0 >= budgetUs', 'false'], ['more = true; break;', 'break;'], ['next++;', 'next += 2;'], ['if (why != null) return why;', '']];
   cuts.forEach(([a, b], i) => {
     if (!src.includes(a)) { survived++; console.log('STALE: ' + a); }
     else if (passes(src.replace(a, b), 'mutant' + i)) { survived++; console.log('SURVIVED: ' + a.trim()); }

@@ -47,6 +47,18 @@ static class PetSettleTest
         Chk(RecloudPetCore.UseHolds(false, 1, false), "other object in use keeps the lot");
         Chk(RecloudPetCore.UseHolds(true, 0, false), "in use with no user keeps the lot");
         string d; Chk(Run(new P { Users = true }, out d, false) == "still in use", "cancel not done yet keeps the lot");
+        // the budget: each item takes 30 us of a 50 us step, so two a call, resumed where it left off, none twice
+        long clock = 0; int next = 0; bool more; string seen = "";
+        Converter<int, string> one = i => { seen += i; clock += 30; return null; };
+        Chk(RecloudPetCore.Slice(5, ref next, one, () => clock, 50, out more) == null && more && seen == "01", "stops at the budget: " + seen);
+        RecloudPetCore.Slice(5, ref next, one, () => clock, 50, out more);
+        Chk(more && seen == "0123", "resumes: " + seen);
+        RecloudPetCore.Slice(5, ref next, one, () => clock, 50, out more);
+        Chk(!more && seen == "01234" && next == 5, "finishes: " + seen);
+        next = 0;
+        Chk(RecloudPetCore.Slice(3, ref next, one, () => clock, 0, out more) == null && more && next == 1, "at least one a call");
+        next = 0;
+        Chk(RecloudPetCore.Slice(3, ref next, i => "no", () => clock, 50, out more) == "no" && !more && next == 0, "a reason ends it");
         Console.WriteLine(fails == 0 ? "petsettle OK" : "petsettle " + fails + " FAIL");
         return fails == 0 ? 0 : 1;
     }

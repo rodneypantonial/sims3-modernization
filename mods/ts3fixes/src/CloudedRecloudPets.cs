@@ -79,34 +79,50 @@ namespace Ts3Fixes
             return a == typeof(MinorPet).Assembly || a == typeof(BirdCage).Assembly;
         }
 
-        // null = every pet and cage rests, or there is nothing to do (switch off, a player Sim on the lot keeps it loaded anyway)
+        const long kPetBudgetUs = 50000;   // of one sim step
+        class PetRun { public List<GameObject> All; public int Next; public long Us; }
+
+        // the whole step in one go (the commit: no step ends between it and OutBegin, so a lot never goes out half settled)
         static string RcPetSettle(ulong id, Lot lot)
         {
+            bool more;
+            return RcPetSettle(id, lot, new PetRun(), long.MaxValue, out more);
+        }
+
+        // null = every pet and cage rests, or there is nothing to do (switch off, a player Sim on the lot keeps it loaded anyway),
+        // or, with more, the budget of this step is used: call again with the same run
+        static string RcPetSettle(ulong id, Lot lot, PetRun run, long budgetUs, out bool more)
+        {
+            more = false;
             if (!ShortcutOn("cloudedrecloudcagedpets")) return null;
             long t0 = CbNowUs();
             try
             {
                 foreach (Sim s in lot.GetAllActors()) if (UdPlayer(s)) return null;
-                List<GameObject> all = new List<GameObject>();
-                RecloudCore.TaskRefusal(RcTaskIds(id, null), o =>
+                if (run.All == null)
                 {
-                    GameObject g = RcObj(o);
-                    if (g is MinorPet || g is MinorPetTerrarium) all.Add(g);
-                    return false;
-                }, RcInside);
-                string why = null;
-                foreach (GameObject g in all)
+                    List<GameObject> all = run.All = new List<GameObject>();
+                    RecloudCore.TaskRefusal(RcTaskIds(id, null), o =>
+                    {
+                        GameObject g = RcObj(o);
+                        if (g is MinorPet || g is MinorPetTerrarium) all.Add(g);
+                        return false;
+                    }, RcInside);
+                }
+                string why = RecloudPetCore.Slice(run.All.Count, ref run.Next, i =>
                 {
-                    if (!PetEa(g)) continue;   // mod class: the task check refuses it
+                    GameObject g = run.All[i];
+                    if (g.HasBeenDestroyed || !PetEa(g)) return null;   // mod class: the task check refuses it
                     string name = g.GetType().Name + " 0x" + g.ObjectId.Value.ToString("X16");
-                    why = RecloudPetCore.Settle(after => PetRead(g), act =>
+                    string w = RecloudPetCore.Settle(after => PetRead(g), act =>
                     {
                         DiagLine("recloud pet-settle " + name + " step " + act);
                         PetAct(g, act);
                     });
-                    if (why != null) { why = "pet " + name + " " + why + " (retry)"; break; }
-                }
-                if (all.Count > 0) DiagLine("recloud pet-settle lot=0x" + id.ToString("X16") + " objects=" + all.Count + " us=" + (CbNowUs() - t0) + " " + (why ?? "resting"));
+                    return w == null ? null : "pet " + name + " " + w + " (retry)";
+                }, CbNowUs, budgetUs - (CbNowUs() - t0), out more);
+                run.Us += CbNowUs() - t0;
+                if (run.All.Count > 0) DiagLine("recloud pet-settle lot=0x" + id.ToString("X16") + " objects=" + run.All.Count + " done=" + run.Next + " us=" + run.Us + " " + (why ?? (more ? "goes on" : "resting")));
                 return why;
             }
             catch (Exception x) { return "pet settle threw " + x.GetType().Name + " (retry)"; }

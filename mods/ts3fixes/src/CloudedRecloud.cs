@@ -1884,6 +1884,16 @@ namespace Ts3Fixes
             // RecloudTriggerCore.kSliceUs (yield false ends the sim step) before the census; every RcFacts below reads this walk. Its
             // generation stamp (RcGen) is read again before the facts act and at the commit: changed = no page-out (stale, retry later).
             RcSlicedWalk sw = null; long swGen = 0;
+            // pets and cages to rest first, before the walk, the census and every other side effect (freeze reset, ClearArea).
+            // A stepped job ends the sim step each time the budget is used; the commit below reads them all again.
+            PetRun pets = new PetRun(); bool petsMore; string petWhy;
+            while (true)
+            {
+                petWhy = RcPetSettle(id, lot, pets, stepped ? kPetBudgetUs : long.MaxValue, out petsMore);
+                if (!petsMore) break;
+                yield return false;
+            }
+            if (petWhy != null) { c[kRcTask]++; c[kRcRefused]++; string psl = "recloud refused lot=0x" + id.ToString("X16") + ": " + petWhy; DiagLine(psl); ans[0] = "recloud: " + psl; yield break; }
             // docs/370 §187 / rerun7: the born-second-pass feed op slices its walk too (two unsliced ~41k-object household walks per refused attempt before)
             if (CloudedCore.RecloudSlicedWalk(stepped, RtOurs(id), Cb2Feeding(id), ScSlices(id)))
             {
@@ -1909,8 +1919,8 @@ namespace Ts3Fixes
             List<string> before = RcCensus(id, vector);
             string rkWhy = RkBegin(lot, id, vector);   // docs/1003 RabbitHoleCloud: kept rabbit holes + door jigs leave the vector (off: null, nothing trimmed)
             if (rkWhy != null) { c[kRcRefused]++; string rkl = "recloud refused lot=0x" + id.ToString("X16") + ": " + rkWhy; DiagLine(rkl); ans[0] = "recloud: " + rkl; yield break; }
-            // pets and cages to rest first; then before any other side effect (freeze reset, ClearArea)
-            string taskWhy = RcPetSettle(id, lot) ?? RcTaskPre(id);
+            // before any other side effect (freeze reset, ClearArea)
+            string taskWhy = RcTaskPre(id);
             if (taskWhy != null) { c[kRcTask]++; c[kRcRefused]++; string tsl = "recloud refused lot=0x" + id.ToString("X16") + ": " + taskWhy; DiagLine(tsl); ans[0] = "recloud: " + tsl; yield break; }
             OhSeen ohSeen = new OhSeen();
             if (stepped)

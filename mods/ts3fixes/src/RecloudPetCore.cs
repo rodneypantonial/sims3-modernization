@@ -42,6 +42,24 @@ namespace Ts3Fixes
             return null;
         }
 
+        public delegate long Clock();   // us
+
+        // items next..n-1 until the budget is used (at least one a call); more = call again with the same next. A non-null
+        // answer of an item ends the walk and is returned.
+        public static string Slice(int n, ref int next, Converter<int, string> one, Clock now, long budgetUs, out bool more)
+        {
+            more = false;
+            long t0 = now();
+            while (next < n)
+            {
+                string why = one(next);
+                if (why != null) return why;
+                next++;
+                if (next < n && now() - t0 >= budgetUs) { more = true; break; }
+            }
+            return null;
+        }
+
         // cancel/reset, then read again; a reason here is an error path (the lot stays loaded, next scan tries again)
         public static string Settle(Converter<int, Pet> read, Action<int> act)
         {
