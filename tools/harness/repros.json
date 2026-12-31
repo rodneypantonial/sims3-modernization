@@ -214703,8 +214703,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 90,
-          "sameMaxS": 90
+          "oneFlip": "markworld answers once that the world is marked",
+          "maxS": 90
         },
         "note": "wait for the first-visit mark of the vacation world (it runs at the end of EA's world start, as at a new game)"
       },
@@ -214946,8 +214946,8 @@
             }
           ],
           "everyS": 5,
+          "oneFlip": "opportunity phase turns accepted once",
           "maxS": 120,
-          "sameMaxS": 120,
           "hollow": "the household Sim never accepted an Egypt adventure in 120 s (opp_state names the phase and error)"
         },
         "note": "the selected household Sim accepts an available Egypt adventure through EA's opportunity manager (AddOpportunityNow): the pre / post acceptance setup reads the AdventureKeys, so the born tomb lots page in (keys-ready=yes); opp_state reports its id"
@@ -215853,8 +215853,8 @@
             }
           ],
           "everyS": 15,
+          "oneFlip": "a bool that turns true once, when the time portal appears",
           "maxS": 1500,
-          "sameMaxS": 1500,
           "hollow": "EA placed no time portal in 25 min (intro alarm)"
         },
         "note": "wait for EA's own portal intro (no harness placement)"
@@ -216077,8 +216077,8 @@
             }
           ],
           "everyS": 15,
+          "oneFlip": "a bool that turns true once, when the time portal appears",
           "maxS": 1500,
-          "sameMaxS": 1500,
           "hollow": "EA placed no time portal in 25 min (intro alarm)"
         },
         "note": "wait for EA's own portal intro (no harness placement)"
@@ -235196,9 +235196,9 @@
             }
           ],
           "everyS": 5,
+          "oneFlip": "static field read answers once the mod type is loaded",
           "maxS": 120,
-          "hollow": "no switch read 120 s after picker_play",
-          "sameMaxS": 120
+          "hollow": "no switch read 120 s after picker_play"
         }
       },
       {
@@ -438396,8 +438396,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300,
-          "sameMaxS": 300
+          "oneFlip": "picker load: live and target_active turn true once",
+          "maxS": 300
         },
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
       },
@@ -438480,8 +438480,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300,
-          "sameMaxS": 300
+          "oneFlip": "picker load: live and target_active turn true once",
+          "maxS": 300
         },
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
       },
@@ -438673,8 +438673,8 @@
             }
           ],
           "everyS": 3,
-          "maxS": 300,
-          "sameMaxS": 300
+          "oneFlip": "picker load: controller and model_ready turn true once",
+          "maxS": 300
         }
       },
       {
@@ -438694,8 +438694,8 @@
             }
           ],
           "everyS": 3,
-          "maxS": 90,
-          "sameMaxS": 90
+          "oneFlip": "one error dialog: the modal title matches once it opens",
+          "maxS": 90
         },
         "note": "our dialog, after the 20 s wait; any other dialog here is a FAIL, nothing presses it"
       },
@@ -438723,8 +438723,8 @@
             }
           ],
           "everyS": 3,
-          "maxS": 300,
-          "sameMaxS": 300
+          "oneFlip": "picker load: live and target_active turn true once",
+          "maxS": 300
         }
       },
       {
@@ -439413,8 +439413,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300,
-          "sameMaxS": 300
+          "oneFlip": "picker load: live and target_active turn true once",
+          "maxS": 300
         },
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
       },
@@ -439497,8 +439497,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300,
-          "sameMaxS": 300
+          "oneFlip": "picker load: live and target_active turn true once",
+          "maxS": 300
         },
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
       },
@@ -439690,8 +439690,8 @@
             }
           ],
           "everyS": 3,
-          "maxS": 180,
-          "sameMaxS": 180
+          "oneFlip": "leaving the move: sub_state turns to Edit Town once",
+          "maxS": 180
         },
         "note": "live mode > Edit Town (Options menu path)"
       },
@@ -439746,8 +439746,8 @@
             }
           ],
           "everyS": 3,
-          "maxS": 90,
-          "sameMaxS": 90
+          "oneFlip": "one error dialog: the modal title matches once it opens",
+          "maxS": 90
         },
         "note": "our dialog, after the 20 s wait; any other dialog here is a FAIL, nothing presses it"
       },
@@ -439775,8 +439775,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300,
-          "sameMaxS": 300
+          "oneFlip": "picker load: live and target_active turn true once",
+          "maxS": 300
         }
       },
       {
@@ -439915,8 +439915,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 120,
-          "sameMaxS": 120
+          "oneFlip": "a bool that turns false once, when the lot is back in",
+          "maxS": 120
         }
       },
       {
@@ -531723,8 +531723,8 @@
             }
           ],
           "everyS": 3,
+          "oneFlip": "born list install: the marks count is 0 until the list is installed in one go",
           "maxS": 90,
-          "sameMaxS": 90,
           "hollow": "no born-lot mark within 90 s of picker_play"
         },
         "note": "the mark ran"
@@ -533397,9 +533397,9 @@
             }
           ],
           "everyS": 5,
+          "oneFlip": "born status: waits for the command's first answer with the installed mark counts",
           "maxS": 120,
-          "hollow": "no cloudedborn status 120 s after picker_play",
-          "sameMaxS": 120
+          "hollow": "no cloudedborn status 120 s after picker_play"
         }
       },
       {
@@ -533655,9 +533655,9 @@
             }
           ],
           "everyS": 5,
+          "oneFlip": "born status: waits for the command's first answer with the installed mark counts",
           "maxS": 120,
-          "hollow": "no cloudedborn status 120 s after picker_play",
-          "sameMaxS": 120
+          "hollow": "no cloudedborn status 120 s after picker_play"
         }
       },
       {
@@ -539892,8 +539892,8 @@
             }
           ],
           "everyS": 10,
+          "oneFlip": "scuba travel: the at_dive_lot flag turns true once on arrival",
           "maxS": 300,
-          "sameMaxS": 300,
           "hollow": "the household Sim never reached a dive lot with a scuba buoy in 300 s (scuba_state names its lot): GoTo a dive lot did not work, see docs/370 sec. 59.6"
         },
         "note": "household Sim goes to the first dive lot (player-directed GoTo): destination page-in of a born dive lot, so its scuba buoy exists (scuba_dive phase visit)"
@@ -539911,8 +539911,8 @@
             }
           ],
           "everyS": 5,
+          "oneFlip": "the dive-seen flag turns true once",
           "maxS": 300,
-          "sameMaxS": 300,
           "hollow": "no Scuba interaction ran in 300 s (scuba_state current / interaction name what the Sim did)"
         },
         "note": "the household Sim scuba-dives at the dive site through EA's own ScubaBuoy ProxyScubaDiveHere interaction (scuba_dive phase queued); seen = it ran"
