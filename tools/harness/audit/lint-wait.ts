@@ -1,6 +1,8 @@
 // Faults the 12-31 auditors found by hand (chain-audit-1231 items 7, 10, 16, 22, 27, 32), moments write/start, for the repros a
 // queue runs. All are J: the text shows a risk, a person decides. Pure over the queue json and repros.json; prints nothing.
 import assert from 'node:assert/strict';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { AuditCtx, Finding } from './types.ts';
 import { jobsOf, reproIds } from './lint-util.ts';
 import { envFor } from './env.ts';
@@ -16,6 +18,8 @@ export const rules = [
   { id: 'pending-trigger', n: 109, moments: 'write,start', source: 'chain-audit-1231 item 22' },
   { id: 'off-unsaid', n: 110, moments: 'write,start', source: 'chain-audit-1231 item 22' },
   { id: 'require-stricter', n: 111, moments: 'write,start', source: 'chain-audit-1231 item 27' },
+  { id: 'notice-unwritten', n: 112, moments: 'write,start', source: 'chain-audit-1231 item 32' },
+  { id: 'save-nowait', n: 113, moments: 'write,start', source: 'chain-audit-1231 item 32' },
 ];
 
 type Repro = { id: string; steps?: any[] };
@@ -76,7 +80,28 @@ const floors = (re: string) => (re.match(/\[[1-9]-9\]/g) ?? []).length;
 export const requireStricter = (job: any, steps: any[]): string[] => requireSteps(job, steps)
   .filter(x => x.hits.some(h => !h.soft) && x.hits.every(h => h.soft || h.res.every(r => floors(r) < floors(x.key)))).map(x => x.key);
 
-export function check(queue: string, json: any, repros: Map<string, Repro>, tree?: { kname: Map<string, string>; shipped: Set<string> } | null): Finding[] {
+// a required notice whose text is in no source string: the save path cannot write it. `source` = the fix sources, "a" + "b" joined
+export const unwritten = (job: any, source: string): string[] => Object.keys(job.logRequire ?? {}).filter(k => {
+  const at = k.indexOf('notice: '), text = at < 0 ? '' : lit(k.slice(at + 8));
+  return source !== '' && text.length >= 12 && !source.includes(text);
+});
+// save_game returns before the save is written: the next step must not be allowed to race it
+const OVER = /^(save_game|load_save|load_world|main_menu|travel_\w+|quit\w*)$/, waits = (s: any) => /save_in_progress/.test(JSON.stringify(s.until ?? null));
+export const saveNoWait = (steps: any[]): string[] => steps.flatMap((s, i) => {
+  if (s.cmd !== 'save_game' || waits(s)) return [];
+  const rest = steps.slice(i + 1), end = rest.findIndex(x => OVER.test(x.cmd));
+  return rest.slice(0, end < 0 ? rest.length : end).some(waits) ? [] : [String(s.args?.name ?? i + 1)];
+});
+const sources = new Map<string, string>();
+const sourceOf = (repo: string) => {
+  if (!sources.has(repo)) {
+    const d = join(repo, 'mods/ts3fixes/src');
+    sources.set(repo, existsSync(d) ? readdirSync(d).filter(f => f.endsWith('.cs')).map(f => readFileSync(join(d, f), 'utf8')).join('\n').replace(/"\s*\+\s*"/g, '') : '');
+  }
+  return sources.get(repo)!;
+};
+
+export function check(queue: string, json: any, repros: Map<string, Repro>, tree?: { kname: Map<string, string>; shipped: Set<string> } | null, source = ''): Finding[] {
   const out: Finding[] = [];
   for (const id of new Set(jobsOf(json).flatMap(reproIds))) {
     const steps = stepsOf(repros.get(id)?.steps ?? []);
@@ -84,10 +109,14 @@ export function check(queue: string, json: any, repros: Map<string, Repro>, tree
     if (o.length) out.push(J('older-lines', queue, `repro ${id}: value_check ${o.join(', ')} after a value_mark log "(?!)" accepts a line from before the event (second load, or the same line already read); mark the same log regex, or use beat`));
     const r = refusalBlind(steps);
     if (r.length) out.push(J('recloud-refusal', queue, `repro ${id}: re-cloud wait matches only "recloud out" with no retryOn (${r.slice(0, 3).join(', ')}); add retryOn on "recloud refused ... (retry)"`));
+    const n = saveNoWait(steps);
+    if (n.length) out.push(J('save-nowait', queue, `repro ${id}: save_game ${n.slice(0, 3).join(', ')} with no wait for save_in_progress=false before the next load, save or the end`));
     if (p.length) out.push(J('pending-once', queue, `repro ${id}: "pending 0" read once (${p.join(', ')}): a good build can still be pending; add until or mustMatchRetryS`));
   }
   for (const j of jobsOf(json)) {
     const steps = reproIds(j).flatMap(id => stepsOf(repros.get(id)?.steps ?? []));
+    const gone = unwritten(j, source);
+    if (gone.length) out.push(J('notice-unwritten', queue, `job ${j.id}: logRequire /${gone[0]}/: no fix source holds this notice text`));
     const strict = requireStricter(j, steps);
     if (strict.length) out.push(J('require-stricter', queue, `job ${j.id}: logRequire /${strict[0]}/${strict.length > 1 ? ` (+${strict.length - 1})` : ''} asks for a non-zero count the repro's own check does not; a good build may fail it`));
     if (waitsPendingZero(steps) && recloudAutoFor(j, false, steps, json?.offOnPurpose)) out.push(J('pending-trigger', queue, `job ${j.id}: waits for RecloudPending = 0 with the re-cloud trigger on; the count may never reach 0`));
@@ -103,7 +132,7 @@ export function audit(ctx: AuditCtx): Finding[] {
   if (ctx.moment !== 'write' && ctx.moment !== 'start') return [];
   const repros = envFor(ctx).repros as Map<string, Repro>;
   const live = ctx.queues.map(q => ({ ...q, json: q.json && { ...q.json, jobs: jobsOf(q.json).filter(j => !q.skip?.includes(j.id)) } }));
-  return [...live.flatMap(q => q.json ? check(q.name, q.json, repros, treeOf(ctx.repo)) : []), ...sameRepro(live)];
+  return [...live.flatMap(q => q.json ? check(q.name, q.json, repros, treeOf(ctx.repo), sourceOf(ctx.repo)) : []), ...sameRepro(live)];
 }
 
 if (process.argv.includes('--self-check') && /lint-wait\.ts$/.test(process.argv[1] ?? '')) {
@@ -134,5 +163,11 @@ if (process.argv.includes('--self-check') && /lint-wait\.ts$/.test(process.argv[
   const strictJ = { logRequire: { 'cloudedborn: catchup slices=([2-9])': 1 } };
   assert.equal(requireStricter(strictJ, [step]).length, 1);
   assert.equal(requireStricter(strictJ, [{ ...step, mustMatch: 'cloudedborn: catchup slices=([2-9])' }]).length, 0);
+  const note = { logRequire: { 'save-guard: notice: These lots could not load': 1 } };
+  assert.equal(unwritten(note, 'Notice("Old text")').length, 1);
+  assert.equal(unwritten(note, '"These lots could not load: "').length, 0);
+  const save = { cmd: 'save_game', args: { name: 'S' } }, wait = { cmd: 'game_state', until: { all: [{ path: 'save_in_progress', equals: false }] } };
+  assert.deepEqual(saveNoWait([save, { cmd: 'load_save' }, wait]), ['S']);
+  assert.deepEqual(saveNoWait([save, wait, { cmd: 'load_save' }]), []);
   console.log('lint-wait self-check ok');
 }
