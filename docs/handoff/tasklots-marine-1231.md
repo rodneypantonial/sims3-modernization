@@ -73,3 +73,13 @@ Open, in order:
 2. `native/ts3native/build.cmd <out>` (the queue needs game-copy/ts3native.asi.tasklots-marine-1231-ea169; no registered build matches).
 3. Register asi, fixes, agent in builds.json (builds.ts; lineage).
 4. Queue dry run, test-audit.ts, selftest-all, gate-check, PLAN.md / docs status. Do not start the queue while another runs.
+
+## Part 4 (2026-12-31)
+Done (this replaces the "Part 2" and "Part 3" open lists; the mutants are finished):
+- ts3fixes EA 1.69 and Steam 1.67 built (rc=0): game-copy/ts3fixes.package.tasklots-marine-1231-{ea169,steam167},
+  sha256 06186920210525d4 / 294ea8a171767fa1.
+- m7 caught by run.ts itself (60 s timeout), rc=0; new option `--mutate --only <i>`.
+- ts3native sources equal c7de1e4844 (no native change); EA 1.69 asi is built with `CL=/DTS3A_TABLE` +
+  `native/ts3native/build.cmd build/marine-asi-ea169`.
+- Reserved, not yet written: docs/12399 (marine life clouding), docs/51 section 889. Design text:
+  `C:\ts3wt\_selftest-logs\marine-life-cloud-design-1231.md` (outside the repo).

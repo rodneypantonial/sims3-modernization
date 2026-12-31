@@ -1,5 +1,5 @@
 // Offline self-check of cloudedrecloudmarine (mods/ts3fixes/src/CloudedMarine*.cs). Windows (.NET Framework csc).
-//   node tools/selftest/marine/run.ts [--mutate]
+//   node tools/selftest/marine/run.ts [--mutate [--only <mutant index>]]
 import { execFileSync, CSC } from '../csc-shim.ts';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -48,10 +48,12 @@ if (process.argv.includes('--mutate')) {
     ['if (why[0] == null) why[0] = Refusal(w, animals, new List<List<object>>());\n            }', '\n            }'],
     ['w.Animals().Count > 0)', 'w.Animals().Count < 0)'],
   ];
+  const only = process.argv.includes('--only') ? Number(process.argv[process.argv.indexOf('--only') + 1]) : -1;
   mutants.forEach(([a, b], i) => {
+    if (only >= 0 && i !== only) return;
     if (core.split(a).length !== 2) fail(`mutant ${i}: pattern not unique`);
     else if (run(core.replace(a, b), `m${i}`)) fail(`mutant ${i} survived: ${a}`);
   });
-  console.log(`mutants: ${mutants.length}`);
+  console.log(`mutants: ${only >= 0 ? `only ${only} of ` : ''}${mutants.length}`);
 }
 process.exit(bad ? 1 : 0);
