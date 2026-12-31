@@ -38,7 +38,7 @@ namespace Ts3Fixes
         static void OsBudget(long now) { if (sOsUntil <= now) sOsUntil = now + OsSliceCore.kLimitUs; }
 
         // world load and quit
-        static void OsReset() { OsRoleReset(); OsSitReset(); OsPregReset(); sOsUntil = 0; sOsVisitSeen.Clear(); sOsExits.Clear(); sOsLeaving.Clear(); sOsFailed.Clear(); sOsSaid.Clear(); sOsPairs.Clear(); sOsVhCars.Clear(); sOsVhDrivers.Clear(); sOsVhAsked.Clear(); sOsRound = null; sOsActs.Clear(); sOsNext = sOsMinute = 0; sOsLines = 0; CqReset(); OsRhReset(); OsHeldReset(); OsFvReset(); OsDeathReset(); OsBuReset(); MuReset(); }
+        static void OsReset() { OsRoleReset(); OsSitReset(); OsPregReset(); sOsUntil = 0; sOsVisitSeen.Clear(); sOsExits.Clear(); sOsLeaving.Clear(); sOsFailed.Clear(); sOsSaid.Clear(); sOsPairs.Clear(); sOsVhCars.Clear(); sOsVhDrivers.Clear(); sOsVhAsked.Clear(); sOsRound = null; sOsBlindAt = 0; sOsActs.Clear(); sOsNext = sOsMinute = 0; sOsLines = 0; CqReset(); OsRhReset(); OsHeldReset(); OsFvReset(); OsDeathReset(); OsBuReset(); MuReset(); }
 
         static int OsNow() { return (int)(CbNowUs() / kOsRoundUs); }   // rounds by the clock: they go on when the pass is off
         // for the trigger: the lot is not paged out in the round of an exit nor in the next one
@@ -255,7 +255,7 @@ namespace Ts3Fixes
             {
                 if (now < sOsNext) return;
                 sOsNext = now + kOsRoundUs;
-                r = new OsRound(); r.Anchors = RtAnchors();
+                r = new OsRound(); r.Anchors = OsAnchors(now);
                 if (r.Anchors == null) return;
                 r.Cam = CameraController.GetTarget(); r.Eye = CameraController.GetPosition();
                 foreach (Lot l in LotManager.AllLots) r.Lots.Add(l);
@@ -264,8 +264,8 @@ namespace Ts3Fixes
             }
             else
             {   // the round goes on: the camera and the household may have moved
-                r.Cam = CameraController.GetTarget(); r.Eye = CameraController.GetPosition(); r.Anchors = RtAnchors();
-                if (r.Anchors == null) { sOsRound = null; return; }
+                r.Cam = CameraController.GetTarget(); r.Eye = CameraController.GetPosition(); r.Anchors = OsAnchors(now);
+                if (r.Anchors == null) return;
             }
             long until = now + RecloudTriggerCore.kSliceUs;
             RtMovers m = null;   // one scan for the lots of this step
@@ -310,6 +310,18 @@ namespace Ts3Fixes
                 if (CbNowUs() >= until) return;
             }
             sOsRound = null;
+        }
+
+        // a route may stay unreadable for as long as it lasts: the wait says so, once per spell
+        const long kOsBlindUs = 60000000;
+        static long sOsBlindAt;   // 0 = readable, -1 = said
+        static List<Vector3> OsAnchors(long now)
+        {
+            List<Vector3> a = RtAnchors();
+            if (a != null) sOsBlindAt = 0;
+            else if (sOsBlindAt == 0) sOsBlindAt = now;
+            else if (sOsBlindAt > 0 && now - sOsBlindAt >= kOsBlindUs) { DiagLine("other-sims: round waits, anchors unreadable for 60 s"); sOsBlindAt = -1; }
+            return a;
         }
 
         static bool OsFarUnseen(OsRound r, Lot lot)
