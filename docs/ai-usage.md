@@ -3073,3 +3073,4 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-12-28 | 04:27 | 5h -, 7d 68% | G | v037-plain-fireblastbake-steam | |
 | 2026-12-28 | 04:31 | 5h -, 7d 68% | G | v037-plain-smoke-sv-steam | |
 | 2026-12-28 | 04:40 | 5h -, 7d 68% | G | v037-plain-smoke-bp-steam | |
+| 2026-12-30 | 18:51 | 5h -, 7d 90% | G | clouded-frozen-requeue-bp-rerun2-1230 | |
