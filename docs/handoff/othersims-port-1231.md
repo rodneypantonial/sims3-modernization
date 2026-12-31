@@ -27,17 +27,19 @@ ts3fixes rc 0, ts3agent rc 0, ts3native /DTS3A_TABLE rc 0. No source fix needed.
 Steam `build.cmd` (extra): compiled, but its selftest run was cut by a 900 s timeout (rc 124) after reaching the P5 checks.
 OPEN: run the native selftest to the end (selftest.cpp and played.cpp changed). Untracked native/ts3native/othersims-port-1231-out left in place.
 
-## Next agent: changes that act with all switches off (review finding 5), not touched
-- FarSimRebuild.cs:142-144 `UdTied` (FqOppTie).
-- OppResume on every remake: FarSimRebuild.cs:244, DesimSave.cs:169, UnloadDesim.cs:528; body FarSimSearch.cs:469.
-- OppWaits early return (finding 2): DesimReturn.cs:122, 163, 196; body FarSimSearch.cs:456.
-- CloudedRecloudNpcCancel.cs:55 (FqOppTie).
-- DirectSave.cs:86 (genies).
-- Hooks: EaFixes.cs:121 (ApplyCloudedOppTarget), 133 (Role.IsTryingToStartRole); Fixes.cs:438, 571, 572, 894.
-- CloudedBorn.cs:384 and 3775-3785 NpcPickHook; MuDue at 2290, 2658.
-- PlayedHouseholds.cs:85-88 `PlayedSeal` (RowsSave), 70 (RowsOpened).
-- CloudedSaveBarrier.cs:721 (OsRhBeforeSave).
-- Also: kCloudedOtherSimsOwnPass stays off, then goes (finding 6).
+## Switches-off audit (finding 5), done for the listed sites
+Gated (41f6755ded): FqOppTie (history fallback, catches), UdTied, OppResume, OppWaits, NPC re-cloud cancel: on only with
+kCloudedOtherSims or clouddesimopp (OppFixOn). DirectSave genie: kCloudedOtherSims. Opportunity tag name: clouddesimopp.
+Source pins: tools/selftest/othersims-off. Everything below is read only, not tested.
+Kept, already inert off: OsPreg*, OsFreeGenie, EaFixes hooks (role "trying to start", opp tag hooks pass through), OsBu and
+OsFv hooks (pass through), OsRolePick, ApplyOtherSimsRole, OsRhBeforeSave, OsSitMayGo, the horse lot filter.
+Kept on purpose (rows an earlier session wrote must stay readable and give the Sim back): RowsOpened, sRows.Noted, MuDue,
+MuStep, mummy create guard, OsBuStep, OsRhStep.
+Needs a decision:
+- PlayedSeal calls RowsSave on every save; native "rowsave" rewrites the sidecar even with zero rows (simrows.cpp RowSave).
+  Skipping needs care: emptied rows must still be written.
+- The opportunity changes came with the tie work and only hold or bring back more NPCs; if they are wanted as a fix that
+  acts always, drop OppFixOn.
 
 ## Step two: left out of this import
 - PLAN.md
