@@ -238,6 +238,8 @@ async function selfCheck() {
   const all = loadTypes();
   assert.ok(all.length > 1000 && packsOf(all).includes('EP11'));
   const src = readFileSync(REPROS, 'utf8'), want = withSweepBlock(src, packsOf(all).map(p => sweepEntry(p, all)));
+  const ids = (JSON.parse(src) as any[]).map(e => e.id);
+  assert.deepEqual(ids.filter((x, i) => ids.indexOf(x) !== i), [], 'repros.json: duplicate repro ids');
   assert.equal(src, want, 'repros.json sweep-* block is stale: run node tools/harness/interaction-sweep-report.ts --gen-repros');
   const toy = '[\r\n  {\r\n    "id": "a"\r\n  }\r\n]\r\n', once = withSweepBlock(toy, [{ id: 'sweep-x' }]);
   assert.equal(withSweepBlock(once, [{ id: 'sweep-x' }]), once, 'idempotent');

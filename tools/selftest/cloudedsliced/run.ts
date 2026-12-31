@@ -124,6 +124,11 @@ if (!/sCbChecks\.Add\(k\);\s+RtIn\(id, why\);[^\n]*\n\s+try \{ FailMemoPageIn\(i
   // mutants of the pure half: each must turn cloudedsliced-test red
   const coreSrc = src('CloudedSlicedCore.cs');
   const mutants: [string, string, string][] = [
+    ['commit: every try gets more', '!whole || late < 2 ?', '!whole ?'],
+    ['commit: more only after three time-outs', 'late < 2 ?', 'late < 3 ?'],
+    ['commit: no larger step', 'Math.Min(late - 1, 3)', '0'],
+    ['commit: no ceiling', 'Math.Min(kWholeMaxMs, kMaxMs * (1 << Math.Min(late - 1, 3)))', 'kMaxMs * (1 << Math.Min(late - 1, 3))'],
+    ['commit: switch ignored', '!whole || late < 2', 'late < 2'],
     ['stale entry counts', 'return clouded(id);', 'return true;'],
     ['loading ignored', 'if (loading || flight) return true;', 'if (flight) return true;'],
     ['flight ignored', 'if (loading || flight) return true;', 'if (loading) return true;'],

@@ -55,7 +55,7 @@ const shape: [string, boolean][] = [
   ['return: homes kept loaded counts homes, not calls', dr.includes('if (who != null && !sKoKept.ContainsKey(lot.LotId)) { sKoKept[lot.LotId] = true; DrAdd(kDrKept); }') && dr.includes('sDrDue.Clear(); sKoKept.Clear();')],
   // docs/handoff/far-gap-fix-1213.md
   ['G2: the save asks SaveScope, in the rule, the fade loop and the drain', ds.includes('static bool DsScope(SimDescription d) { return UD.SaveScope(DsActive() == null, d == null, d != null && d.Household == null, PlayerDescRead(d)); }')
-    && ds.includes('static Household DsActive() { return Household.ActiveHousehold ?? sDsDeselected; }') && ds.includes('bool player = DsScope(d);') && ds.includes('return UD.SaveDecide(d == null || DsHasSim(d), player, home != null && UdAway(d, home)') && ds.includes('e.Value.D.CreatedSim != s || DsPlayer(e.Value.D)) continue;')
+    && ds.includes('static Household DsActive() { return Household.ActiveHousehold ?? sDsDeselected; }') && ds.includes('bool player = DsScope(d);') && ds.includes('return UD.SaveDecide(d == null || DsHasSim(d), player, home != null && UdAway(d, home)') && ds.includes('e.Value.D.CreatedSim != s || (DsPlayer(e.Value.D) && !(e.Value.NoHh && e.Value.D.Household == null && s != PlumbBob.SelectedActor && !s.IsSelectable && !DsNoHhOurs(s)))) continue;')
     && ds.includes('Exists(r => DsDoomed(r.D))')],
   ['far takes are drained before the save makes Sims', ds.includes('|| new List<SimDescription>(sFt4Desc.Values).Exists(DsDoomed)); k++)')],
   ['travel shows hidden scene Sims before the flush', rdn(join(SRC, 'FarSimLive.cs'), 'utf8').includes('try { ScnTravelShow(); }') && rdn(join(SRC, 'CloudedSaveBarrier.cs'), 'utf8').includes('if (travel || sSgMove) try { ScnTravelShow(); }')],
@@ -111,7 +111,7 @@ const shape: [string, boolean][] = [
     const src = (f: string) => readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', f), 'utf8').replace(/\r\n/g, '\n');
     const at = (s: string, head: string, guard: string, first: string) => { const b = s.slice(s.indexOf(head)); const g = b.indexOf(guard); return s.includes(head) && g > 0 && g < b.indexOf(first); };
     return at(ud, 'static bool UdStart(Sim s, Lot lot)', '\n            if (!sCbSaveHooked) return false;\n', 'if (CiGhostTake(s))')
-      && at(ud, 'static void UdFade(Sim s)', '\n            if (!sCbSaveHooked) { UdLog(', 'DsNote(s);')
+      && at(ud, 'static void UdFade(Sim s)', '\n            if (!sCbSaveHooked) { UdLog(', 'DsNote(s, player);')
       && src('CloudedIdentityUrn.cs').includes('\n            bool player = alive && (!sCbSaveHooked || UdPlayer(w.G));\n')
       && src('FarSimT4.cs').includes('\n            f.On = Ft4On() && sCbSaveHooked;');
   })()],
@@ -151,7 +151,7 @@ const shape: [string, boolean][] = [
     [ds, sbar.replace('Simulator.Sleep(ticks);', '')]].every(([d, b]) => (d !== ds || b !== sbar) && !drainWaits(d, b))],
   ['save: a fading Sim keeps its claim', ds.includes('d.CreatedSim == r.Old) return;')],
   // docs/handoff/far-household-1212.md F5
-  ['car: off the Sim before the reset and fade of the stub, after the scope refusal', (() => { const b = ud.slice(ud.indexOf('static void UdFade(Sim s)'), ud.indexOf('static readonly Dictionary<ulong, Sims3.Gameplay.Objects.Vehicles.Vehicle> sUdCar')); const p = b.indexOf('if (UdPlayer(s))'), c = b.indexOf('UdCarOff(s);'), f = b.indexOf('s.SetObjectToReset();'); return p > 0 && c > p && f > c; })()],
+  ['car: off the Sim before the reset and fade of the stub, after the scope refusal', (() => { const b = ud.slice(ud.indexOf('static void UdFade(Sim s)'), ud.indexOf('static readonly Dictionary<ulong, Sims3.Gameplay.Objects.Vehicles.Vehicle> sUdCar')); const p = b.indexOf('if (player) {'), c = b.indexOf('UdCarOff(s);'), f = b.indexOf('s.SetObjectToReset();'); return p > 0 && c > p && f > c; })()],
   ['car: only when EA would park or sell it, reservation cleared', ud.includes('if (!UnloadDesimCore.CarOff(car != null, homeless || s.LotHome != null)) return;') && /sUdCar\[s\.SimDescription\.SimDescriptionId\] = car;\s*s\.SetReservedVehicle\(null\);/.test(ud)],
   ['car: back on the next Sim of the description, never the one that fades', ud.includes('if (s != null && !had && sUdCar.Count > 0 && !sDsStrict.Holds(this)) UdCarBack((SimDescription)(object)this, s);') && ud.includes('if (!FarSimT4Core.CarBack(car != null, car != null && !car.HasBeenDestroyed, s.GetReservedVehicle() != null)) return;')],
   ['car: reset per world', ud.includes('sUdCar.Clear(); sUdCarsOff = sUdCarsBack = 0;')],
@@ -195,10 +195,12 @@ const shape: [string, boolean][] = [
   // docs/handoff/clouding-fold-1221.md R2
   ['fade undo: a throw in UdFade reaches it, the ceiling reaches it for every caller, reset per world', /catch \(Exception x\) \{ UdUndo\(s, "fade threw "/.test(ud) && ud.indexOf('sUdFading[s] = SimClock') < ud.indexOf('int st = UdKeepState(s);') && /FadePass<Sim>\(sUdFading,[^]{0,200}UdUndo\(x, /.test(ud) && ud.indexOf('FadePass<Sim>(') < ud.indexOf('if (sUdWalks.Count == 0) return;') && ud.includes('sUdFading.Clear();')],
   ['fade undo: alarm by its callback first, opacity, items without a copy swap, car, own claim', /alarms = UdFadeAlarmOff\(s\);[^]*?s\.FadeIn\(\);[^]*?sUdStashOps, null\);[^]*?UdCarBack\(d, s\);[^]*?r\.Old != s\) return;\s*sDs\.Remove\(d\.SimDescriptionId\);[^\n]*\n\s*DrBuilt\(d\);/.test(ud) && ud.includes('if (cb != null && cb.Target == (object)s && cb.Method.Name == "DestroyObjectOnFadeOutCallBack") { m.RemoveAlarm(')],
-  ['fade undo: alarm not removed = only alarm and opacity ran, the ceiling keeps the Sim, the log says it', /new string\[\] \{ "alarm", "opacity", "items", "car", "claim", "route" \}/.test(ud) && /\}, 2, delegate\(string step/.test(ud) && /if \(!ended\)[^\n]*\n\s*\{\s*UdLog\("clouded-desim: fade-undo REFUSED [^\n]*\n\s*return;\s*\}\s*sUdFading\.Remove\(s\);/.test(ud)],
+  ['fade undo: alarm not removed = only alarm and opacity ran, the ceiling keeps the Sim, the log says it', /new string\[\] \{ "alarm", "opacity", "items", "car", "beds", "claim", "route" \}/.test(ud) && /\}, 2, delegate\(string step/.test(ud) && /if \(!ended\)[^\n]*\n\s*\{\s*UdLog\("clouded-desim: fade-undo REFUSED [^\n]*\n\s*return;\s*\}\s*sUdFading\.Remove\(s\);/.test(ud)],
   // §42.1 gap closures (2026-12-05)
   ['D2/D13 EA reset before the fade (DaycareSituation pattern), state kept first', /int st = UdKeepState\(s\);[^]{0,500}?s\.SetObjectToReset\(\);[^\n]*\n\s*s\.FadeOut\(false, true\);/.test(ud)],
-  ['D2 bed owner released (EA RelinquishOwnership)', /b\.RelinquishOwnership\(s, s\.Household\)/.test(ud)],
+  ['D2 bed owner released (EA RelinquishOwnership), recorded first', /if \(p\.Owner == s\) r\.Parts\.Add\([^]{0,200}b\.RelinquishOwnership\(s, s\.Household\)/.test(ds) && ud.includes('if (beds) DsBedsOff(s);')],
+  ['beds: back on the new body, the undo, the scene undo and the tick', ud.includes('if (s != null && !had && !sDsStrict.Holds(this)) DsBedsBack((SimDescription)(object)this);') && ud.includes('delegate { DsBedsBack(d); },') && rdn(join(SRC, 'FarScene.cs'), 'utf8').includes('DsBedsBack(d);') && ud.includes('try { DsBedsTick(); }')],
+  ['beds: the owner is set directly, only on a free part, and a second removal stops the tick', ds.includes('!UD.BedFree(p.Owner == null, s.Bed == null || s.Bed == b)) continue;') && !ds.includes('.ClaimOwnership(') && ds.includes('r.Back = false;') && ds.includes('if (e.Value.Back) DsBedsGive(') && ds.includes('b.LotCurrent != h.LotHome) continue;')],
   ['D13 inventory to family inventory and back', /fam\.TryToAdd\(o\)\) \{ n\+\+; sUdStash\.Note\(/.test(ud) && /if \(s != null && !had && sUdStash\.Count > 0 && !sDsStrict\.Holds\(this\)\) UdRestore\(s\);/.test(ud)],
   ['items: one in use is moved too, not lost with the Sim', /if \(!inv\.TryToRemove\(o\)\) \{ inv\.RemoveByForce\(o\); if \(inv\.Contains\(o\)\) continue; \}/.test(ud)],
   ['items: a failed move never ends in the NPC purge', /else inv\.TryToAddTemporary\(o\);/.test(ud)],
@@ -254,7 +256,7 @@ const shape: [string, boolean][] = [
   ['reinstate reset per world (pending + retry list)', /sUdRsPending = false; sUdRsRetry\.Clear\(\); \}/.test(ud)],
   ['retry bounded by AfterTry, re-decided, only after the pass', /int next = UnloadDesimCore\.AfterTry\(s != null, tries\);\s*if \(next == UnloadDesimCore\.kRtRetry\) sUdRsRetry\.Add/.test(ud) && /if \(UdRsDecide\(d, home\) != UnloadDesimCore\.kRsYes\) \{ gone\+\+; return UnloadDesimCore\.kRetDrop; \}/.test(ud) && /UdRsMake\(d, home, 2\)/.test(ud) && /sUdRsRetry\.Count > 0 && !sUdRsPending/.test(ud)],
   ['retry: a throw goes through DrFail to the later list, only the world reset clears the list', /LaterPass<SimDescription, Lot>\(sUdRsRetry, [^]{0,700}RetryFail<SimDescription, Lot>\(sUdRsRetry, sUdRsLater, d, at, x, delegate\(SimDescription f, Exception y\)\s*\{\s*int r = DrFail\(f, us, /.test(ud) && ud.split('sUdRsRetry.Clear();').length === 2],
-  ['save make: in SbRun before the barrier, both removal sites noted', /noSim = DsBeforeSave\(travel, kind\)/.test(rdn(join(SRC, 'CloudedSaveBarrier.cs'), 'utf8')) && /DsNote\(s\);/.test(ud) && /DsNote\(s\);/.test(ft)],
+  ['save make: in SbRun before the barrier, both removal sites noted', /noSim = DsBeforeSave\(travel, kind\)/.test(rdn(join(SRC, 'CloudedSaveBarrier.cs'), 'utf8')) && /DsNote\(s, player\);/.test(ud) && /DsNote\(s\);/.test(ft)],
   ['retry count line', /"desim: reinstate retry made="/.test(ud)],
   // docs/410 S3/S4/S6
   ['S3: take + T4 wake use WakeCm (clouding radius for no-placeholder holds)', /UD\.WakeCm\(true, ShortcutOn\("unloaddesimfarwake"\), sFs\.C\.FarRadiusCm, kUhCldCm\)/.test(ft) && /UnloadDesimCore\.WakeCm\(sUhNoPh\.ContainsKey\(id\), cld, sFs\.C\.FarRadiusCm, kUhCldCm\)/.test(t4)],
@@ -279,13 +281,18 @@ const shape: [string, boolean][] = [
   ['recover-return: a dropped entry with no Sim drops it', dr.includes('if (s == UD.kRetDrop && d.CreatedSim == null) sDrRecover.Remove(d.SimDescriptionId);')],
   ['recover-return: world reset clears it', dr.includes('sDrRecover.Clear(); sDrRecoverHits = sDrRecoverBody = 0;')],
   ['recover-return: the line has its own cap, not UdLog\'s', ud.includes('if (sDrRecoverHits++ < 32)') && ud.includes('ShortcutLog(l); CbDiag(l);') && !ud.includes('UdLog("clouded-desim: recover-refused-return')],
-  ['recover-return: asked with desim-return on, NPC test, sim time', ud.includes('DrOn(), IsPlayerDesc(d), ow, has, SimClock.CurrentTicks, until);') && ud.includes('ow = mod == "NRaasOverwatch", has = d.CreatedSim != null;')],
+  ['recover-return: asked with desim-return on, NPC test, sim time', ud.includes('DrOn(), IsPlayerDesc(d), ow, has, SimClock.CurrentTicks, until);') && ud.includes('ow = mod == "NRaasOverwatch" && !sDrWindowOld, has = d.CreatedSim != null;')],
 ];
 let bad = 0;
 for (const [n, ok] of shape) if (!ok) { console.log(`FAIL source shape: ${n}`); bad++; }
 
 if (process.argv.includes('--mutate')) {
   const muts: [string, string, string, 'core' | 'cloud'][] = [
+    ['beds: written into a home that is out', ': lotOut ? kBedWait : kBedGive; }', ': kBedGive; }', 'core'],
+    ['beds: given after a move', ': moved ? kBedDrop : lotOut', ': lotOut', 'core'],
+    ['beds: judged with no body', '!simHere ? kBedWait : moved', 'moved', 'core'],
+    ['beds: taken from another Sim', 'return noOwner && noOtherBed; }', 'return noOtherBed; }', 'core'],
+    ['beds: a second bed', 'return noOwner && noOtherBed; }', 'return noOwner; }', 'core'],
     ['farnpc: a refused home is taken', '{ return npcHome && !household && !unknownScope && pickOk; }', '{ return npcHome && !household && !unknownScope; }', 'core'],
     ['farnpc: the player\'s home is taken', '{ return npcHome && !household && !unknownScope && pickOk; }', '{ return npcHome && !unknownScope && pickOk; }', 'core'],
     ['farnpc: an unknown-scope home is taken', '{ return npcHome && !household && !unknownScope && pickOk; }', '{ return npcHome && !household && pickOk; }', 'core'],

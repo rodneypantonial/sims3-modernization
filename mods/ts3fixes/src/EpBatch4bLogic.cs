@@ -213,6 +213,34 @@ namespace Ts3Fixes
                 }
                 // docs/656 §8.3 wildlotskip: a lot this horse or its herd could not reach lately is drawn again (same weights)
                 if (pick != null && ShortcutOn("wildlotskip")) pick = WlsHorsePick(horse, pick, on);
+                if (VcRefusePick(pick, "wildhorse")) return null;
+                return pick;
+            }
+            // FindHook as released in v0.3.5 to v0.3.7, kept unused: a task saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md). Frozen: its code stays as released (tools/selftest/hookbodies checks it; comments and spacing may change).
+            public static Lot FindHook_v037(SimDescription horse)
+            {
+                bool on = ShortcutOn("wildhorselot");
+                Lot pick = null;
+                if (!on)
+                {
+                    if (WildHorses.kPreferredCommercialLots != null && WildHorses.kPreferredCommercialLots.Length > 0) PatchCounters()[3266]++;
+                    pick = FindOrig(horse);
+                }
+                else
+                {
+                    try
+                    {
+                        List<Lot> list = new List<Lot>(), list2 = new List<Lot>();
+                        List<float> list3 = new List<float>();
+                        WhLists(horse, true, list, list3, list2);
+                        PatchCounters()[3265]++;
+                        if (list.Count <= 0) pick = list2.Count > 0 ? RandomUtil.GetRandomObjectFromList(list2) : null;
+                        else pick = RandomUtil.GetWeightedRandomObjectFromList(list3, list);
+                    }
+                    catch (Exception) { PatchCounters()[3267]++; pick = FindOrig(horse); }
+                }
+                // docs/656 §8.3 wildlotskip: a lot this horse or its herd could not reach lately is drawn again (same weights)
+                if (pick != null && ShortcutOn("wildlotskip")) pick = WlsHorsePick(horse, pick, on);
                 return pick;
             }
             public static Lot FindOrig(SimDescription horse) { return null; } // WildHorses.FindGoodLot

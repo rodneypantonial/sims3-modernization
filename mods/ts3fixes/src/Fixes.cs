@@ -3044,11 +3044,13 @@ namespace Ts3Fixes
                 case "cloudedborn": return Instantiator.kCloudedBorn;  // CloudedBorn.cs: born-paged mark and fill (docs/370 P2)
                 case "cloudedcatchup": return Instantiator.kCloudedCatchUp;  // CloudedCatchUp.cs: page-in catch-up of per-object sim time (docs/370 sec. 54)
                 case "cloudedrecloudauto": return Instantiator.kCloudedRecloudAuto;  // docs/416 in-play trigger
+                case "cloudedvisitorclear": return Instantiator.kCloudedVisitorClear;  // CloudedVisitorClear.cs (docs/12387)
                 case "cloudedvisitorcount": return Instantiator.kCloudedVisitorCensus;  // CloudedVisitorCount.cs (docs/12387): counts only, test only
                 case "cloudedrecloudhomes": return Instantiator.kCloudedRecloudHomes;  // docs/416 sec. 6: the trigger may take NPC homes too
                 case "cloudedrecloudroutecross": return Instantiator.kCloudedRecloudRouteCross;  // docs/416 sec. 8
                 case "cloudedrecloudroutesample": return Instantiator.kCloudedRecloudRouteSample;  // docs/416 sec. 9
                 case "cloudedrecloudnpccancel": return Instantiator.kCloudedRecloudNpcCancel;
+                case "cloudedwholecheck": return Instantiator.kCloudedWholeCheck;
                 case "cloudedrecloud": return Instantiator.kCloudedRecloud;  // CloudedRecloud.cs: re-cloud on demand (docs/370 21), harness ops only in RC1
                 case "cloudedtokenprune": return Instantiator.kCloudedTokenPrune;  // TokenPrune.cs: epoch prune of dead re-cloud tokens, seen-set prune, world-quit clears (docs/370 §242)
                 case "cloudedrecloudunits": return Instantiator.kCloudedRecloudUnits;  // CloudedRecloudUnit.cs: houseboat unit re-cloud (docs/370 §78.2), harness ops recloud-unit*  // CloudedRecloud.cs: re-cloud on demand (docs/370 21), harness ops only in RC1

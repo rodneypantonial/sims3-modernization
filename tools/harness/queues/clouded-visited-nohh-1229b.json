@@ -1,0 +1,277 @@
+{
+ "note": "FORCED, NOT RUN: household-less visitor (review fix, build 1229b). docs/1024.",
+ "gateBranch": "bugfix/cvl-make-pick-r2-1230",
+ "rewind": "off",
+ "rewindReason": "each job starts a new game",
+ "independentJobs": true,
+ "rewindGroupBySave": true,
+ "stopQueueOnFail": false,
+ "agentPackage": "game-copy/ts3agent.package.follow-up-fold-1224",
+ "regexCases": {
+  "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": {
+   "match": [
+    "ts3fixes: settings on: kA, kCloudedRecloud, kB"
+   ],
+   "noMatch": [
+    "ts3fixes: settings on: kCloudedRecloudAuto"
+   ]
+  },
+  "^ts3fixes: settings on: (.*, )?kCloudedSaveComplete(, |$)": {
+   "match": [
+    "ts3fixes: settings on: kA, kCloudedSaveComplete, kB"
+   ],
+   "noMatch": [
+    "ts3fixes: settings on: kCloudedSaveCompleteX"
+   ]
+  },
+  "^ts3fixes: settings on: (.*, )?kCloudedVisitorClear(, |$)": {
+   "match": [
+    "ts3fixes: settings on: kA, kCloudedVisitorClear, kB"
+   ],
+   "noMatch": [
+    "ts3fixes: settings on: kCloudedVisitorCensus"
+   ]
+  },
+  "^ts3fixes: visitor-clear: switch-lost": {
+   "match": [
+    "ts3fixes: visitor-clear: switch-lost"
+   ],
+   "noMatch": [
+    "ts3fixes: visitor-clear: switch=False"
+   ]
+  },
+  "^ts3native 0[.]36[.]377-v037into ": {
+   "match": [
+    "ts3native 0.36.377-v037into 2026-12-24 00:00:00"
+   ],
+   "noMatch": [
+    "ts3native 0.0.0 2026-12-24 00:00:00"
+   ]
+  },
+  "clouded: native fault": {
+   "match": [
+    "clouded: native fault at 0x1"
+   ],
+   "noMatch": [
+    "clouded: native ok"
+   ]
+  },
+  "cloudedborn: .* threw": {
+   "match": [
+    "ts3fixes: cloudedborn: pagein threw NullReferenceException"
+   ],
+   "noMatch": [
+    "ts3fixes: cloudedborn: pagein ok"
+   ]
+  },
+  "recloud-auto: round threw": {
+   "match": [
+    "ts3fixes: recloud-auto: round threw NullReferenceException"
+   ],
+   "noMatch": [
+    "ts3fixes: recloud-auto: start lot=0x1"
+   ]
+  },
+  "clouded-desim: household-touched": {
+   "match": [
+    "ts3fixes: clouded-desim: household-touched sim=X"
+   ],
+   "noMatch": [
+    "ts3fixes: clouded-desim: far gate open"
+   ]
+  },
+  "^ts3fixes: visitor-clear: switch=True": {
+   "match": [
+    "ts3fixes: visitor-clear: switch=True"
+   ],
+   "noMatch": [
+    "ts3fixes: visitor-clear: switch=False"
+   ]
+  },
+  "^ts3fixes: visitor-clear: leave lot=0x[0-9A-F]{16} ": {
+   "match": [
+    "ts3fixes: visitor-clear: leave lot=0x0908001F397A8970 sim=A B via=fade"
+   ],
+   "noMatch": [
+    "ts3fixes: visitor-clear: pick-refused x lot=0x0908001F397A8970"
+   ]
+  },
+  "^ts3fixes: visitor-clear: lot-out lot=0x[0-9A-F]{16} ": {
+   "match": [
+    "ts3fixes: visitor-clear: lot-out lot=0x0908001F397A8970 sims=1"
+   ],
+   "noMatch": [
+    "ts3fixes: visitor-clear: leave lot=0x0908001F397A8970 sim=A B via=fade"
+   ]
+  },
+  "^ts3fixes: visitor-census: lot=0x090800218A79BDF0 name=\"[^\"]*\" state=kept reason=household\\s*$": {
+   "match": [
+    "ts3fixes: visitor-census: lot=0x090800218A79BDF0 name=\"Park\" state=kept reason=household"
+   ],
+   "noMatch": [
+    "ts3fixes: visitor-census: lot=0x090800218A79BDF0 name=\"Park\" state=kept reason=near",
+    "ts3fixes: visitor-census: lot=0x090800218A79BDF0 name=\"Park\" state=clouded",
+    "ts3fixes: visitor-census: lot=0x0908001F397A8970 name=\"Park\" state=kept reason=household"
+   ]
+  },
+  "[Ss]ave (refused|REFUSED)": {
+   "match": [
+    "clouded: save REFUSED, its born manifest cannot be written",
+    "ts3fixes: x: save refused, the old file stays"
+   ],
+   "noMatch": [
+    "ts3fixes: cloudedsaveload: saved"
+   ]
+  },
+  "visitorclear put: nohh sim=": {
+   "match": [
+    "visitorclear put: nohh sim=A B"
+   ],
+   "noMatch": [
+    "visitorclear put: townie sim=A B"
+   ]
+  },
+  "^ts3fixes: visitor-clear: leave lot=0x[0-9A-F]{16} sim=.+ via=nohh-fade": {
+   "match": [
+    "ts3fixes: visitor-clear: leave lot=0x0908001F397A8970 sim=A B via=nohh-fade"
+   ],
+   "noMatch": [
+    "ts3fixes: visitor-clear: leave lot=0x0908001F397A8970 sim=A B via=fade"
+   ]
+  },
+  "desimsave: held [0-9]+ made [0-9]+ refused 0 ": {
+   "match": [
+    "desimsave: held 1 made 1 refused 0 x"
+   ],
+   "noMatch": [
+    "desimsave: held 1 made 0 refused 1 x"
+   ]
+  },
+  "desimsave: .* unsure=": {
+   "match": [
+    "desimsave: held 1 unsure=1"
+   ],
+   "noMatch": [
+    "desimsave: held 1 made 1 refused 0 "
+   ]
+  },
+  "visitorclear id: id=[1-9][0-9]* described=False bodies=0 alive=False loaded=True": {
+   "match": [
+    "visitorclear id: id=306 described=False bodies=0 alive=False loaded=True"
+   ],
+   "noMatch": [
+    "visitorclear id: id=306 described=False bodies=1 alive=True loaded=none",
+    "visitorclear id: id=306 described=False bodies=0 alive=False loaded=none",
+    "visitorclear id: id=306 described=False bodies=0 alive=False loaded=False",
+    "visitorclear id: id=306 described=False bodies=0 alive=False loaded=unread"
+   ]
+  },
+  "visitorclear id: id=[1-9][0-9]* described=False bodies=0 alive=False loaded=none": {
+   "match": [
+    "visitorclear id: id=306 described=False bodies=0 alive=False loaded=none"
+   ],
+   "noMatch": [
+    "visitorclear id: id=306 described=False bodies=1 alive=True loaded=none",
+    "visitorclear id: id=306 described=False bodies=0 alive=False loaded=True",
+    "visitorclear id: id=306 described=False bodies=0 alive=False loaded=False",
+    "visitorclear id: id=306 described=False bodies=0 alive=False loaded=unread"
+   ]
+  },
+  "visitor-clear: leave ": {
+   "match": [
+    "ts3fixes: visitor-clear: leave lot=0x0908001F397A8970 sim=A B via=fade"
+   ],
+   "noMatch": [
+    "ts3fixes: visitor-clear: lot-out lot=0x0908001F397A8970"
+   ]
+  }
+ },
+ "jobs": [
+  {
+   "id": "cvl-nohh-ea-1229b",
+   "note": "[est 10-20 min, not measured] CONTROL, visitor clear off: the same household-less Sim is read from the save and disposed by the game at world load (loaded=True, alive=False). Born and re-cloud off.",
+   "asi": "game-copy/ts3native.asi.cvl-make-body-1230",
+   "iniBase": "game-copy/ts3native.ini.cvl-make-body-1230",
+   "fixesPackage": "game-copy/ts3fixes.package.cvl-pick-src-1230",
+   "releaseDefaults": true,
+   "noiseCheck": false,
+   "rewind": false,
+   "save": "menu",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "scriptErrorsMax": 0,
+   "timeoutMin": 75,
+   "ini": {
+    "Clouded.Born": 0,
+    "Startup.DxDiagCache": 1,
+    "Clouded.Verbose": 0,
+    "UserDiag.LinesPerPrefix": 8000,
+    "Far.Surface": 1
+   },
+   "run": {
+    "repro": "visited-lots-nohh-ea-sv"
+   },
+   "clearUserDirs": [
+    "ts3native/lw/clouded/skip"
+   ],
+   "logRequire": {
+    "visitorclear put: nohh sim=": 1,
+    "visitorclear id: id=[1-9][0-9]* described=False bodies=0 alive=False loaded=True": 1
+   },
+   "logForbid": {
+    "clouded: native fault": 0,
+    "[Ss]ave (refused|REFUSED)": 0,
+    "visitor-clear: leave ": 0
+   }
+  },
+  {
+   "id": "cvl-nohh-bp-1229b",
+   "note": "[est 15-30 min, not measured] FORCED (put). A household-less visitor leaves by nohh-fade after 60 game minutes, its lot goes out, then save and reload; visitorclear id follows it by id. Gone after the reload, as in the control job: EA's own load sweep drops it.",
+   "asi": "game-copy/ts3native.asi.cvl-make-body-1230",
+   "iniBase": "game-copy/ts3native.ini.cvl-make-body-1230",
+   "fixesPackage": "game-copy/ts3fixes.package.cvl-pick-src-1230",
+   "releaseDefaults": true,
+   "noiseCheck": false,
+   "rewind": false,
+   "save": "menu",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "scriptErrorsMax": 0,
+   "timeoutMin": 75,
+   "recloudAuto": true,
+   "ini": {
+    "Clouded.Born": 1,
+    "Startup.DxDiagCache": 1,
+    "Clouded.Verbose": 0,
+    "UserDiag.LinesPerPrefix": 8000,
+    "Far.Surface": 1
+   },
+   "run": {
+    "repro": "visited-lots-nohh-sv"
+   },
+   "clearUserDirs": [
+    "ts3native/lw/clouded/skip"
+   ],
+   "logRequire": {
+    "visitorclear put: nohh sim=": 1,
+    "^ts3fixes: visitor-clear: leave lot=0x[0-9A-F]{16} sim=.+ via=nohh-fade": 1,
+    "desimsave: held [0-9]+ made [0-9]+ refused 0 ": 1,
+    "^ts3fixes: visitor-clear: switch=True": 1,
+    "^ts3fixes: visitor-clear: lot-out lot=0x[0-9A-F]{16} ": 1,
+    "^ts3native 0[.]36[.]377-v037into ": 1,
+    "visitorclear id: id=[1-9][0-9]* described=False bodies=0 alive=False loaded=True": 1,
+    "visitorclear id: id=[1-9][0-9]* described=False bodies=0 alive=False loaded=none": 1
+   },
+   "logForbid": {
+    "clouded: native fault": 0,
+    "cloudedborn: .* threw": 0,
+    "recloud-auto: round threw": 0,
+    "clouded-desim: household-touched": 0,
+    "[Ss]ave (refused|REFUSED)": 0,
+    "desimsave: .* unsure=": 0
+   }
+  }
+ ]
+}

@@ -133,6 +133,7 @@ namespace Ts3Fixes
         {
             sRcNative = -1;
             CbWarpWorldReset();   // docs/370 §234: every link is unknown again
+            OsReset();   // docs/12392
             RtReset();   // docs/416
             sSpMadeBy.Clear(); sMtTags.Clear(); sMtScope = 0; sFpKids.Clear(); sFpPole = 0; FpoReset(); sRcLots.Clear(); sRcStereoOff.Clear(); sRcBorn.Clear(); RkWorldReset(); RcDropTokens(); sRcJob = sRcJobAnswer = null; sRcAnswers.Clear(); sRcSlice = null; sCiScan = null; sRcFlushedAt.Clear(); sRcDropEnd.Clear(); sRcKeepWant.Clear(); sRcKeptCancel.Clear(); sRtNc.Clear(); Array.Clear(sRtNcN, 0, sRtNcN.Length); AcWorldReset(); MrpWorldReset(); FlWorldReset();
             ulong g = 0; long t = 0; bool trip = false;
@@ -148,7 +149,7 @@ namespace Ts3Fixes
 
         static void RcWorldQuit()
         {
-            HmWorldQuit();
+            HmWorldQuit(); sVcWhy.Clear();
             if (sRcLots.Count > 0) DiagLine("recloud: world quit with " + sRcLots.Count + " re-clouded lots (their rows stay in the born set)");
             RcSliceQuitCancel();   // docs/370 §205: dropped, not flushed (no Destroy calls during teardown; nothing saved at quit)
             sRcDamaged = sRcNativeFault;   // per world; after the slice cancel above
@@ -1852,6 +1853,7 @@ namespace Ts3Fixes
                 if (rkKept != null) rf.StoneLot = CloudedCore.RecloudStoneFact(rf.StoneLot, RkStonesKept(lot, rkKept), rkKinds);   // docs/370 §215.3: only a keep op that keeps the live stone
                 if (sRcUnitHb != 0 && id == sRcUnitHb) rf.Houseboat = CloudedCore.kNo;   // docs/370 §78.2: the unit op lifts the houseboat-lot rule
                 int r = CloudedCore.RecloudDecide(rf);
+                if (r == CloudedCore.kCloudable && RtGameOp(id)) r = RtRingGate(lot, r);   // docs/handoff/recloud-gap-1231
                 if (r == CloudedCore.kCloudable) r = CloudedCore.HeldGate(r, CldHeld(lot, Household.ActiveHousehold, false));   // docs/370 §167 hard check; household things: OhRefusal
                 sRcLastReason = r;
                 if (r == CloudedCore.kPendingRoutes) why = CloudedCore.Name(r) + RcHouseholdRouters();
@@ -1974,6 +1976,8 @@ namespace Ts3Fixes
             }
             else RcLapBegin();
             if (stepped && why == null) why = FlRefusal(lot);   // docs/1002 G6: sim time passed over the frozen steps; a festival window, kick or notice that opened meanwhile keeps the lot
+            // the ring again at the commit: the walk, route wait and freeze run over many sim steps, and RcStale only sees the trigger's wider band flip
+            if (why == null && RtGameOp(id)) { int rg = RtRingGate(lot, CloudedCore.kCloudable); if (rg != CloudedCore.kCloudable) { sRcLastReason = rg; why = CloudedCore.Name(rg); } }
             RcLap("festival");
             ohSeen.Write = true;   // cloudedleftovers acts only here, the last owner test
             if (why == null) why = OhRefusal(lot, rkDrop, kept, ohSeen);   // docs/2016: no yield from here to the write; asks only what came since the first answer
@@ -2440,7 +2444,7 @@ namespace Ts3Fixes
             RcLot rl2 = RcLotOf(s);
             rl2.OutT = FrozenPageOutCore.OutClock(FpoFrozen(id), sFpoTicks, Sims3.Gameplay.Utilities.SimClock.CurrentTicks);   // docs/370 §54.3: the catch-up at page-in counts from here (memory only); a frozen lot from its freeze (docs/399 sec. 4)
             sRcLots[id] = rl2;
-            c[kRcOuts]++;
+            c[kRcOuts]++; sRtSlow.Remove(id);
             if (!same) c[kRcWritten]++;
             long endUs = CbNowUs() - e0;   // the end checks are one more step of their own
             DiagLine(RecloudCore.EndLine(id, (m1 - m0) / 1000.0, (m2 - m1) / 1000.0, (m3 - m2) / 1000.0, defer && sCiScan != null, (m4 - m3) / 1000.0, (CbNowUs() - m4) / 1000.0));   // triage 1209: what a long end tick was spent on
@@ -3161,8 +3165,14 @@ namespace Ts3Fixes
 
         static string RcHarness(string op)
         {
-            sRcOp = new RcWalk();
             if (!op.StartsWith("recloud-auto:")) sRtHarnessAt = CbNowUs();   // docs/416: a repro owns the re-cloud job; the in-play trigger waits
+            return RcGame(op);
+        }
+
+        // an op the game starts itself (born second pass, stone and houseboat feeds): no harness stamp, the trigger is not silenced
+        static string RcGame(string op)
+        {
+            sRcOp = new RcWalk();
             try { return RcHarnessOp(op); }
             finally { sRcOp = null; }
         }

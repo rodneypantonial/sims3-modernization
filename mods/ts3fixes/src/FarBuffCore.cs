@@ -16,6 +16,14 @@ namespace Ts3Fixes
             if (endFx) return kEnd;
             return otherFx || !(timeout <= kMaxMin) ? kOther : kCarry;
         }
+        // Untimed (-1) moodlets worth carrying: an allowlist, because nearly every untimed one of EA's belongs to a system that adds it again
+        // and ends it on a change it watches itself (motives, temperature, room, surroundings, traits, objects, postures, managers).
+        // Carried: nothing adds these again by itself, they point at no object, lot or situation, and they end never (StylinPermanent,
+        // WishHappiness) or by a later action of the Sim that removes them by name (CleanSheets: next sleep; WishForLargeFamily: next baby).
+        public static bool CarryEndless(float timeout, string name)
+        {
+            return timeout == -1f && (name == "StylinPermanent" || name == "WishHappiness" || name == "WishForLargeFamily" || name == "CleanSheets");
+        }
         public static bool Refuse(int worst, bool on) { return worst > kCarry || (worst == kCarry && !on); }
 
         // minutes left now: EA lowers the count only in Autonomy.Update (since = minutes after the last one), never while paused
@@ -35,6 +43,8 @@ namespace Ts3Fixes
         // mutant: ["switch ignored", "(worst == kCarry && !on)", "false"]
         // mutant: ["effect let through with the switch", "worst > kCarry || ", ""]
         // mutant: ["paused buff runs down", "paused || !(since > 0f)", "!(since > 0f)"]
+        // mutant: ["timed one carried as untimed", "timeout == -1f && (", "("]
+        // mutant: ["any untimed one carried", "(name == \"StylinPermanent\" ||", "(true ||"]
         // mutant: ["away time free", "away > 0f ? left - away : left", "left"]
     }
 }

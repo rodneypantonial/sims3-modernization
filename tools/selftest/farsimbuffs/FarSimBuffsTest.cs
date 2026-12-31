@@ -57,6 +57,15 @@ static class FarSimBuffsTest
         Eq(FB.LeftAtBack(55f, 20f), 35f, "away time taken off"); Eq(FB.LeftAtBack(55f, 0f), 55f, "no time away"); Eq(FB.LeftAtBack(55f, -5f), 55f, "clock went back while away");
         Eq(FB.LeftAtBack(55f, 55f) <= 0f, true, "ran out on the minute"); Eq(FB.LeftAtBack(55f, 80f) <= 0f, true, "ran out");
 
+        // untimed: only the allowlist, only at exactly -1
+        foreach (string n in new[] { "StylinPermanent", "WishHappiness", "WishForLargeFamily", "CleanSheets" })
+        {
+            Eq(FB.CarryEndless(-1f, n), true, "untimed carried " + n);
+            Eq(FB.CarryEndless(60f, n), false, "timed stays with the timed rule " + n); Eq(FB.CarryEndless(0f, n), false, "count 0 " + n);
+        }
+        foreach (string n in new[] { "Hungry", "Starving", "Decorated", "ItsDark", "Comfy", "Pregnant", "SnuckIn", "OooBubbles", "PleasantlyWarm", "MyLove" })
+            Eq(FB.CarryEndless(-1f, n), false, "added again by EA or bound to an object, lot or manager " + n);
+
         // put back at every end of a hold, once
         T4 t = new T4(); Ops o = new Ops();
         for (int kind = 0; kind < T4.kK; kind++)

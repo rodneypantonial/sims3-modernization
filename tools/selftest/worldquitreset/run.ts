@@ -14,7 +14,9 @@ const checks: [string, boolean][] = [
   ['CbWorldQuit: EvrReset (EP-venue re-cloud queue)', quit.includes('EvrReset();')],
   ['EvrReset: queue, running op, first-hand time, given-back time', ['sEvrQueue.Clear();', 'sEvrRunning = 0;', 'sEvrDue = 0;', 'sEvrFirst = 0;', 'sEvrGiven = 0;', 'sEvrJob = null;'].every((s) => evr.includes(s))],
   ['CbWorldQuit: Cb2Reset (second-pass feed)', quit.includes('Cb2Reset();')],
-  ['CbWorldQuit: twin-slot baselines and movie-set parents', quit.includes('sTsHeld.Clear();') && quit.includes('sCbMsPar.Clear();')],
+  ['CbWorldQuit: twin-slot baselines', quit.includes('sTsHeld.Clear();')],
+  // movie-set parents live with the mark tables: a save load does not mark again, so quit keeps them and the next mark clears them
+  ['CbWorldQuit: keeps movie-set parents', quit.length > 0 && !quit.includes('sCbMsPar.Clear();')],
   ['CbWorldQuit: the resets run before the CbLive() return', quit.indexOf('Cb2Reset();') < quit.indexOf('if (!CbLive()) return;') && quit.indexOf('EvrReset();') < quit.indexOf('if (!CbLive()) return;')],
   ['RcWorldQuit: hold start of the take-out wait', body(rc, 'static void RcWorldQuit(').includes('sRcHeldSince = 0;')],
   ['far-shadow quit: T4 due wakes', /sFsQuit = delegate \{ FsReset\(\); sFt4Due\.Clear\(\); sFt4DueCb\.Clear\(\);/.test(fs)],
@@ -28,6 +30,7 @@ const J3: [string, string, string, string][] = [
   ['J3-3 damaged flag reset, kept after a native fault', 'CloudedRecloud.cs', 'static void RcWorldQuit(', 'sRcDamaged = sRcNativeFault;'],
   ['J3-4 commute trips cleared', 'CloudedRabbitHoleHousehold.cs', 'static void RhHhReset(', 'sRhHhTrips.Clear();'],
   ['J3 wiring: CbWorldQuit runs RhReset and RcWorldQuit', 'CloudedBorn.cs', 'static void CbWorldQuit(', 'RcWorldQuit();'],
+  ['movie-set parents cleared with the mark tables', 'CloudedBorn.cs', 'static void CbMark()', 'sCbMsPar.Clear();'],
   ['J3-4 wiring: RhReset', 'CloudedProxy.cs', 'static void RhReset(', 'RhHhReset();'],
 ];
 // the whole body: up to the closing brace on the method's indent, or the end of its one line

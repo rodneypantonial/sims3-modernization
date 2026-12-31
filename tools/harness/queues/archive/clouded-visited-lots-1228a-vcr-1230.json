@@ -1,0 +1,232 @@
+{
+ "note": "vcr-1230: rerun8 job cvl-child-1228 only, on the fixes package whose acting Sim check has no time stop (docs/416 sec. 10). Needs the check to finish with held=0 and the child taken. verdict REPORT line 'recloud sim-check' gives max total-ms and worst-ms; a step above 8 ms is measured, not approved.",
+ "gateBranch": "bugfix/vcr-pick-src-1230",
+ "rewind": "off",
+ "rewindReason": "each job starts a new game",
+ "independentJobs": true,
+ "rewindGroupBySave": true,
+ "stopQueueOnFail": false,
+ "agentPackage": "game-copy/ts3agent.package.follow-up-fold-1224",
+ "regexCases": {
+  "^ts3native 0[.]36[.]377-v037into ": {
+   "match": [
+    "ts3native 0.36.377-v037into 2026-12-24 00:00:00"
+   ],
+   "noMatch": [
+    "ts3native 0.0.0 2026-12-24 00:00:00"
+   ]
+  },
+  "clouded: native fault": {
+   "match": [
+    "clouded: native fault at 0x1"
+   ],
+   "noMatch": [
+    "clouded: native ok"
+   ]
+  },
+  "cloudedborn: .* threw": {
+   "match": [
+    "ts3fixes: cloudedborn: pagein threw NullReferenceException"
+   ],
+   "noMatch": [
+    "ts3fixes: cloudedborn: pagein ok"
+   ]
+  },
+  "recloud-auto: round threw": {
+   "match": [
+    "ts3fixes: recloud-auto: round threw NullReferenceException"
+   ],
+   "noMatch": [
+    "ts3fixes: recloud-auto: start lot=0x1"
+   ]
+  },
+  "clouded-desim: household-touched": {
+   "match": [
+    "ts3fixes: clouded-desim: household-touched sim=X"
+   ],
+   "noMatch": [
+    "ts3fixes: clouded-desim: far gate open"
+   ]
+  },
+  "^ts3fixes: visitor-clear: switch=True": {
+   "match": [
+    "ts3fixes: visitor-clear: switch=True"
+   ],
+   "noMatch": [
+    "ts3fixes: visitor-clear: switch=False"
+   ]
+  },
+  "^ts3fixes: visitor-clear: leave lot=0x[0-9A-F]{16} ": {
+   "match": [
+    "ts3fixes: visitor-clear: leave lot=0x0908001F397A8970 sim=A B via=fade"
+   ],
+   "noMatch": [
+    "ts3fixes: visitor-clear: pick-refused x lot=0x0908001F397A8970"
+   ]
+  },
+  "^ts3fixes: visitor-clear: lot-out lot=0x[0-9A-F]{16} ": {
+   "match": [
+    "ts3fixes: visitor-clear: lot-out lot=0x0908001F397A8970 sims=1"
+   ],
+   "noMatch": [
+    "ts3fixes: visitor-clear: leave lot=0x0908001F397A8970 sim=A B via=fade"
+   ]
+  },
+  "^ts3fixes: visitorclear make: ready sim=[^=]+$": {
+   "match": [
+    "ts3fixes: visitorclear make: ready sim=Mortimer Goth"
+   ],
+   "noMatch": [
+    "ts3fixes: visitorclear make: REFUSED no home lot sim=Mortimer Goth"
+   ]
+  },
+  "^ts3fixes: visitorclear put: townie sim=[^=]+ lot=": {
+   "match": [
+    "ts3fixes: visitorclear put: townie sim=Gunther Goth lot=0x0908001F397A8970"
+   ],
+   "noMatch": [
+    "ts3fixes: visitorclear put: REFUSED no NPC of kind townie skipped none only-made=True"
+   ]
+  },
+  "^ts3fixes: visitorclear hold: taken ": {
+   "match": [
+    "ts3fixes: visitorclear hold: taken moves=0"
+   ],
+   "noMatch": [
+    "ts3fixes: visitorclear hold: LOST no hold moves=0"
+   ]
+  },
+  "^ts3fixes: visitorclear watch: start sim=[^=]+ id=[0-9]+ marked=True$": {
+   "match": [
+    "ts3fixes: visitorclear watch: start sim=Mortimer Goth id=123 marked=True"
+   ],
+   "noMatch": [
+    "ts3fixes: visitorclear watch: start sim=Mortimer Goth id=123 marked=False"
+   ]
+  },
+  "^visitorclear oldwindow: set$": {
+   "match": [
+    "visitorclear oldwindow: set"
+   ],
+   "noMatch": [
+    "visitorclear oldwindow: none"
+   ]
+  },
+  "^visitorclear make: (ready sim=[^=]+|REFUSED body gone sim=[^=]+)$": {
+   "match": [
+    "visitorclear make: ready sim=Mortimer Goth",
+    "visitorclear make: REFUSED body gone sim=Mortimer Goth"
+   ],
+   "noMatch": [
+    "visitorclear make: REFUSED no home lot sim=Mortimer Goth"
+   ]
+  },
+  "^visitorclear body: (same|gone|replaced)$": {
+   "match": [
+    "visitorclear body: same",
+    "visitorclear body: gone"
+   ],
+   "noMatch": [
+    "visitorclear body: watching"
+   ]
+  },
+  "^visitorclear body: gone$": {
+   "match": [
+    "visitorclear body: gone"
+   ],
+   "noMatch": [
+    "visitorclear body: same"
+   ]
+  },
+  "^visitorclear body: same$": {
+   "match": [
+    "visitorclear body: same"
+   ],
+   "noMatch": [
+    "visitorclear body: gone"
+   ]
+  },
+  "^ts3fixes: clouded-desim: recover-allowed-return sim=[^=]+ by=NRaasOverwatch has-sim=1 n=": {
+   "match": [
+    "ts3fixes: clouded-desim: recover-allowed-return sim=Gunther Goth by=NRaasOverwatch has-sim=1 n=1"
+   ],
+   "noMatch": [
+    "ts3fixes: clouded-desim: recover-refused-return sim=Gunther Goth by=NRaasOverwatch has-sim=1 n=1"
+   ]
+  },
+  "^ts3fixes: clouded-desim: recover-refused-return sim=[^=]+ by=NRaasOverwatch has-sim=1 ": {
+   "match": [
+    "ts3fixes: clouded-desim: recover-refused-return sim=Gunther Goth by=NRaasOverwatch has-sim=1 n=1"
+   ],
+   "noMatch": [
+    "ts3fixes: clouded-desim: recover-refused-return sim=Gunther Goth by=NRaasErrorTrap has-sim=1 n=1"
+   ]
+  },
+  "^ts3fixes: visitorclear watch: body (gone|replaced) id=": {
+   "match": [
+    "ts3fixes: visitorclear watch: body gone id=1 at=x"
+   ],
+   "noMatch": [
+    "ts3fixes: visitorclear watch: end id=1 last x"
+   ]
+  },
+  "^ts3fixes: recloud sim-check caller=visitorclear lot=0x[0-9A-F]{16} held=0 list-ms=[0-9.]+ check-ms=": {
+   "match": [
+    "ts3fixes: recloud sim-check caller=visitorclear lot=0x0123456789ABCDEF held=0 list-ms=3.1 check-ms=4.2 route-ms=1 total-ms=8.3 worst-ms=8.3 sims=90/90"
+   ],
+   "noMatch": [
+    "ts3fixes: recloud sim-check caller=visitorclear lot=0x0123456789ABCDEF held=1 list-ms=3.1 check-ms=4.2 route-ms=1 total-ms=8.3 worst-ms=8.3 sims=12/90"
+   ]
+  }
+ },
+ "jobs": [
+  {
+   "id": "cvl-child-1228",
+   "note": "FORCED: the harness makes the state (a picked child) and teleports him; PASS is no evidence of natural clearing. CORRECTNESS: put on a far lot, the lot clouds, both lots return, check OK [est 8 min]",
+   "asi": "game-copy/ts3native.asi.cvl-make-pick-r3-1230",
+   "iniBase": "game-copy/ts3native.ini.cvl-make-pick-r3-1230",
+   "fixesPackage": "game-copy/ts3fixes.package.visitorclear-check-resume-1230",
+   "releaseDefaults": true,
+   "noiseCheck": false,
+   "rewind": false,
+   "save": "menu",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "scriptErrorsMax": 0,
+   "timeoutMin": 90,
+   "recloudAuto": true,
+   "ini": {
+    "Clouded.Born": 1,
+    "Startup.DxDiagCache": 1,
+    "Clouded.Verbose": 0,
+    "UserDiag.LinesPerPrefix": 8000,
+    "Far.Surface": 1
+   },
+   "run": {
+    "repro": "visited-lots-child-sv"
+   },
+   "clearUserDirs": [
+    "ts3native/lw/clouded/skip"
+   ],
+   "logRequire": {
+    "^ts3fixes: visitor-clear: switch=True": 1,
+    "^ts3fixes: visitor-clear: leave lot=0x[0-9A-F]{16} ": 1,
+    "^ts3fixes: visitor-clear: lot-out lot=0x[0-9A-F]{16} ": 1,
+    "^ts3native 0[.]36[.]377-v037into ": 1,
+    "^ts3fixes: visitorclear make: ready sim=[^=]+$": 1,
+    "^ts3fixes: visitorclear hold: taken ": 1,
+    "^ts3fixes: visitorclear watch: start sim=[^=]+ id=[0-9]+ marked=True$": 1,
+    "^ts3fixes: clouded-desim: recover-allowed-return sim=[^=]+ by=NRaasOverwatch has-sim=1 n=": 1,
+    "^ts3fixes: recloud sim-check caller=visitorclear lot=0x[0-9A-F]{16} held=0 list-ms=[0-9.]+ check-ms=": 1
+   },
+   "logForbid": {
+    "clouded: native fault": 0,
+    "cloudedborn: .* threw": 0,
+    "recloud-auto: round threw": 0,
+    "clouded-desim: household-touched": 0,
+    "^ts3fixes: clouded-desim: recover-refused-return sim=[^=]+ by=NRaasOverwatch has-sim=1 ": 0
+   }
+  }
+ ]
+}

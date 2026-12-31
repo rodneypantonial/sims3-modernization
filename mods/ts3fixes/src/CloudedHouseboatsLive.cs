@@ -130,8 +130,8 @@ namespace Ts3Fixes
                     if (KoOn() && KoHold(hb) != null) continue;   // clouddesimkeep, before the op: a unit is never split; asked again at the next scan
                 }
                 catch (Exception) { continue; }
-                sHlFeed = dock.LotId;   // set before the op: its first drive (inside RcHarness) asks RtGameOp
-                string r = RcHarness("recloud-unit:0x" + dock.LotId.ToString("X16"));
+                sHlFeed = dock.LotId;   // set before the op: its first drive (inside RcGame) asks RtGameOp
+                string r = RcGame("recloud-unit:0x" + dock.LotId.ToString("X16"));
                 if (r == null || !r.StartsWith("recloud: begun")) { sHlFeed = 0; return; }   // busy or not live: asked again
                 sHlTried[dock.LotId] = true;
                 sHlOp = dock.LotId;

@@ -655,6 +655,10 @@ namespace Ts3Fixes
             return unseen ? kRetMake : kRetSeen;
         }
 
+        // a removed body's bed record: kept until the Sim has a body and its home lot is in, dropped when the Sim moved
+        public const int kBedWait = 0, kBedDrop = 1, kBedGive = 2;
+        public static int BedPlan(bool simHere, bool moved, bool lotOut) { return !simHere ? kBedWait : moved ? kBedDrop : lotOut ? kBedWait : kBedGive; }
+        public static bool BedFree(bool noOwner, bool noOtherBed) { return noOwner && noOtherBed; }   // never a bed another Sim owns by now
         // docs/386 G2 (rerun-open-1209): NRaas RecoverMissingSimTask.Allowed (Overwatch's RecoverMissingSims alarm, ErrorTrap's
         // CheckRecovery 1 sim-minute after a load) rebuilds a resident with no Sim ON its home lot; on a clouded home that is a
         // Sim on a terrain-only lot. Refused only while the stub is on, for an NPC (scope Other; unknown = household) with no Sim
@@ -669,6 +673,7 @@ namespace Ts3Fixes
         // desim-return's make, and its queued task asked Allowed after the make (Instantiation hands back the existing Sim: logged as
         // recovered, and reset). So desim-return's NPC is refused, with or without a Sim, until a sim-time deadline: set once at
         // removal (kRecoverOpenMin) and once at the return (kRecoverBackMin), dropped on give-up, never extended by asking.
+        // docs/handoff/cvl-townie-lost-1229.md, "Lost body: design facts".
         public const int kRecoverOpenMin = 60, kRecoverBackMin = 10;   // [assumed values]
         // lost-far-sim 1226 (Connor Frio): Overwatch's InstantationCheck asks Allowed for every newly built Sim and destroys the body
         // on false, so Overwatch is never refused for a Sim that has one. ErrorTrap stays refused (its queued task, above).
@@ -708,7 +713,7 @@ namespace Ts3Fixes
         // reason code for FarSurface.TakeForUnload (1 born, 2 recloud, 3 street, 4 tile)
         public static int ReasonCode(string reason)
         {
-            return reason == "born" ? 1 : reason == "recloud" ? 2 : reason == "street" ? 3 : reason == "tile" ? 4 : 0;
+            return reason == "born" ? 1 : reason == "recloud" ? 2 : reason == "street" ? 3 : reason == "tile" ? 4 : reason == "visitor" ? 7 : 0;
         }
     }
 }

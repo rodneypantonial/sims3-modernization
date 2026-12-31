@@ -27,6 +27,10 @@ has(b, 'b.mBuff.AttemptAutoSolve && b.mBuff.SolveCommodity != CommodityKind.None
 has(b, 'catch (Exception) { r = 4;', 'a failed read counts as unreadable');
 for (const [m, root] of [['OnTimeout', 'Buff'], ['OnRemoval', 'Buff'], ['OnAddition', 'Buff'], ['OnPostAddition', 'Buff'], ['OnTimeOutUpdated', 'BuffInstance'], ['Dispose', 'BuffInstance']])
   has(b, `FbOverrides(t, typeof(${root}), "${m}"`, `${root}.${m} is checked`);
+has(b, 'b.TimeoutCount != -1f || !FB.CarryEndless(b.TimeoutCount, b.Guid.ToString())', 'untimed: the allowlist decides');
+has(b, 'float left = endless ? -1f : FB.LeftAtBack(r.Left, now - r.At); if (!endless && left <= 0f)', 'untimed does not run out');
+has(b, 'if (!endless) { r.B.mTimeoutCount = left;', 'untimed keeps -1 and its pause');
+has(b, 'old.RemoveAll(delegate(FbRec r) { return r.B.mTimeoutCount == -1f; });', 'an untimed one the game removed does not return');
 has(b, 'if (!ShortcutOn("farsimbuffs")) return null;', 'switch off: nothing is carried');
 has(b, 'if (!sFbHeld.TryGetValue(id, out l)) return; sFbHeld.Remove(id); FbBack(d, l);', 'the record goes before the put-back: never twice');
 has(b, 'if (s.BuffManager.HasElement(r.B.Guid)) continue;', 'a moodlet the new Sim has already is not added');
@@ -40,4 +44,19 @@ has(take, 't.Buffs = FbTake(s);', 'the unload take carries them');
 has(take, 'FbBack(t.D, t.Buffs);', 'EA built the Sim during the fade: put back there');
 has(take, 'if (t.Buffs != null) sFbHeld[t.Id] = t.Buffs;', 'else they wait in the hold');
 has(take, 'sFbHeld.Clear();', 'nothing crosses a world load');
-console.log('farsimbuffs: core, hold table and hook lines ok');
+// EA's visitor fade (UdFade) carries the plain ones too, until a new body exists (also the one a save builds)
+const FADE: [string, string][] = [
+  ['FarBuff.cs', 'List<FbRec> l = FbRead(s, true);'],
+  ['FarBuff.cs', 'plainOnly && FbOne(b) != FB.kCarry'],
+  ['FarBuff.cs', 'if (l != null) sFbFade[s.SimDescription.SimDescriptionId] = l;'],
+  ['FarBuff.cs', 'sFbFade.Remove(d.SimDescriptionId); FbBack(d, l);'],
+  ['UnloadDesim.cs', 'FbFadeTake(s); int st = UdKeepState(s);'],
+  ['UnloadDesim.cs', 'if (d != null) sFbFade.Remove(d.SimDescriptionId);'],
+  ['UnloadDesim.cs', '!sDsStrict.Holds(this)) FbFadeBack((SimDescription)(object)this);'],
+  ['UnloadDesim.cs', 'UhReset(); sFbFade.Clear();'],
+  ['DesimSave.cs', 'DsBedsBack(d); FbFadeBack(d);'],
+];
+const lost = (over: Record<string, string> = {}) => FADE.filter(([f, s]) => !(over[f] ?? src(f)).includes(s));
+assert.deepEqual(lost(), [], 'the fade carries the plain timed moodlets');
+for (const [f, s] of FADE) assert.ok(lost({ [f]: src(f).split(s).join('') }).length > 0, 'mutant lives: ' + s);
+console.log(`farsimbuffs: core, hold table and hook lines ok, fade mutants killed ${FADE.length}/${FADE.length}`);

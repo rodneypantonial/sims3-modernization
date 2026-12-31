@@ -195,9 +195,11 @@ namespace Ts3Fixes
 
         static readonly List<SimDescription> sUdGone = new List<SimDescription>();   // de-instantiated this world (harness check only)
         static readonly List<ulong> sUdHomeForced = new List<ulong>();   // homes the desimhome check re-clouded this world (once each)
-        static void UdFade(Sim s)
+        static void UdFade(Sim s) { UdFade(s, UdPlayer(s)); }
+        // player: the caller's household answer (the visitor clear passes CqHousehold's for a Sim without a household)
+        static void UdFade(Sim s, bool player)
         {
-            if (UdPlayer(s)) { CbDiag("clouded-desim: household-touched sim=" + (s == null ? "?" : s.FullName) + " (refused)"); return; }   // never: queue logForbid
+            if (player) { CbDiag("clouded-desim: household-touched sim=" + (s == null ? "?" : s.FullName) + " (refused)"); return; }   // never: queue logForbid
             // mutant: ["the fade runs without the save hook", "if (!sCbSaveHooked) { UdLog(", "if (false) { UdLog("]
             if (!sCbSaveHooked) { UdLog("clouded-desim: fade refused sim=" + s.FullName + " why=save hook"); return; }   // the callers refuse before this
             try
@@ -205,8 +207,9 @@ namespace Ts3Fixes
                 if (s.HasBeenDestroyed) return;
                 SimDescription d = s.SimDescription;
                 if (!sUdFading.ContainsKey(s)) sUdFading[s] = SimClock.ElapsedTime(TimeUnit.Minutes);   // a second call never moves the ceiling
-                DsNote(s);
-                DhScrub(s);   // desimrefs: stored situations and ownerless wish timers let go of the Sim before it is destroyed
+                DsNote(s, player);
+                DhScrub(s, player);   // desimrefs: stored situations and ownerless wish timers let go of the Sim before it is destroyed
+                FbFadeTake(s);
                 int st = UdKeepState(s);
                 UdCarOff(s);
                 sUdFades++; string kind = d == null ? "?" : d.Species + "/" + d.Age; int kn; sUdKinds.TryGetValue(kind, out kn); sUdKinds[kind] = kn + 1;
@@ -223,18 +226,19 @@ namespace Ts3Fixes
         // test only (CloudedBornCheck "fading"): NPCs whose fade is still running
         static string UdFadingCheck() { int n = 0; foreach (Sim x in sUdFading.Keys) if (!x.HasBeenDestroyed) n++; return "fading " + n; }
         // R2: a Sim we began to remove stays: what the removal took goes back. For any living Sim whose fade, take or demote threw; never
-        // throws. Not given back: bed ownership and the references DhScrub cleared (neither is remembered).
+        // throws. Not given back: the references DhScrub cleared (not remembered).
         static void UdUndo(Sim s, string why)
         {
             if (s == null) return;
             if (s.HasBeenDestroyed) { sUdFading.Remove(s); UdLog("clouded-desim: fade-undo skipped, Sim destroyed: " + why); return; }
             SimDescription d = s.SimDescription;
             int alarms = 0, items = 0;
-            bool ended = UnloadDesimCore.UndoAll(new string[] { "alarm", "opacity", "items", "car", "claim", "route" }, new UnloadDesimCore.UndoStep[] {
+            bool ended = UnloadDesimCore.UndoAll(new string[] { "alarm", "opacity", "items", "car", "beds", "claim", "route" }, new UnloadDesimCore.UndoStep[] {
                 delegate { alarms = UdFadeAlarmOff(s); },   // first: with it live the Sim still goes, and the items with it
                 delegate { s.FadeIn(); },
                 delegate { if (d != null) items = sUdStash.Back(d.SimDescriptionId, s.Inventory, sUdStashOps, null); },   // no placing: a same-type copy here is the Sim's own
                 delegate { if (d != null) UdCarBack(d, s); },
+                delegate { DsBedsBack(d); },
                 delegate
                 {
                     DsRec r;
@@ -252,6 +256,7 @@ namespace Ts3Fixes
                 return;
             }
             sUdFading.Remove(s);
+            if (d != null) sFbFade.Remove(d.SimDescriptionId);   // the same body stays and still has them
             sUdRestored += items;
             UdLog("clouded-desim: fade-undo sim=" + RcSimName(s) + " alarms=" + alarms + " items=" + items + " why=" + why);
         }
@@ -345,7 +350,7 @@ namespace Ts3Fixes
         {
             string k = "";
             foreach (KeyValuePair<string, int> e in sUdKinds) k += (k.Length > 0 ? "," : "") + e.Key + ":" + e.Value;
-            string r = "clouded-desim: state fades=" + sUdFades + " stashed=" + sUdStashed + " restored=" + sUdRestored + " beds=" + sUdBeds + " walks=" + sUdWalks.Count + " kinds=" + (k.Length > 0 ? k : "-") + " tied-lots=" + UdTieState() + " cars-off=" + sUdCarsOff + " cars-back=" + sUdCarsBack;   // appended: older regexes still match
+            string r = "clouded-desim: state fades=" + sUdFades + " stashed=" + sUdStashed + " restored=" + sUdRestored + " beds=" + sUdBeds + " buffs-held=" + sFbFade.Count + " walks=" + sUdWalks.Count + " kinds=" + (k.Length > 0 ? k : "-") + " tied-lots=" + UdTieState() + " cars-off=" + sUdCarsOff + " cars-back=" + sUdCarsBack;   // appended: older regexes still match
             CbDiag(r);
             return r;
         }
@@ -372,7 +377,7 @@ namespace Ts3Fixes
                 }
             }
             catch (Exception) { }
-            try { if (beds && s.LotHome != null) foreach (Bed b in s.LotHome.GetObjects<Bed>()) { if (s.Bed == b) sUdBeds++; b.RelinquishOwnership(s, s.Household); } } catch (Exception) { }
+            if (beds) DsBedsOff(s);
             return n;
         }
 
@@ -396,6 +401,7 @@ namespace Ts3Fixes
         // ErrorTrap "Recover Missing Logs: Bennett Obi" after clouded-desim faded him; a rebuild on a clouded home is a Sim on a
         // terrain-only lot. true = refuse (the mod's caller then skips the Sim, as for its own placeholder rule).
         static int sUdRecoverRefused;
+        static bool sDrWindowOld;   // test op "visitorclear oldwindow" only: the old rule (refuse Overwatch with a body too)
         static bool UdRecoverRefused(SimDescription d, string mod)
         {
             bool refuse, gap = false, body = false;
@@ -408,7 +414,7 @@ namespace Ts3Fixes
                 long until;
                 if (!refuse && d != null && sDrRecover.TryGetValue(d.SimDescriptionId, out until))
                 {
-                    bool gate = NraasCompatCore.RecoverGate(UdOn(), ShortcutOn("overwatchshim")), ow = mod == "NRaasOverwatch", has = d.CreatedSim != null;
+                    bool gate = NraasCompatCore.RecoverGate(UdOn(), ShortcutOn("overwatchshim")), ow = mod == "NRaasOverwatch" && !sDrWindowOld, has = d.CreatedSim != null;
                     refuse = gap = UnloadDesimCore.RecoverReturnRefused(gate, DrOn(), IsPlayerDesc(d), ow, has, SimClock.CurrentTicks, until);
                     body = !gap && UnloadDesimCore.RecoverReturnRefused(gate, DrOn(), IsPlayerDesc(d), false, has, SimClock.CurrentTicks, until);
                 }
@@ -647,6 +653,7 @@ namespace Ts3Fixes
             if (sUdStash.Loose > 0) try { sUdStash.Settle(sUdStashOps, true); } catch (Exception x) { UdLog("clouded-desim: settle items threw " + x.GetType().Name); }
             try { DvTick(); } catch (Exception x) { UdLog("directsave: tick threw " + x.GetType().Name); }
             HeldBackTick();   // a body made without the hook above
+            try { DsBedsTick(); } catch (Exception x) { UdLog("clouded-desim: beds tick threw " + x.GetType().Name); }
             DsResumeTick();   // after a game save: the far takes resume (DesimSave.cs)
             long fcb = FcbStart(); FcTick(); FcbAdd(kFcbTickUs, fcb);   // farcost census timer; docs/406 §8.8 far-Sim career step (FarCareer.cs, farcareer)
             TgTick();   // docs/370 §136 far visits arrive
@@ -691,7 +698,7 @@ namespace Ts3Fixes
             return clear ? CloudedCore.kCloudable : r;
         }
 
-        static void UdReset() { UhReset(); DsReset(); DhReset(); DrReset(); FrbReset(); FcReset(); sCiGhosts.Clear(); sUdWalks.Clear(); sUdFading.Clear(); sUdGone.Clear(); sUdHomeForced.Clear(); sUdRecoverRefused = 0; sUdStash.Clear(); sUdCar.Clear(); sUdCarsOff = sUdCarsBack = 0; sDvGranted.Clear(); sUdKinds.Clear(); sUdFades = sUdStashed = sUdRestored = sUdBeds = 0; sUdLines = 0; sUdNatHome = null; sUdRsLater.Clear(); sUdRsPending = false; sUdRsRetry.Clear(); }
+        static void UdReset() { UhReset(); sFbFade.Clear(); DsReset(); DhReset(); DrReset(); FrbReset(); FcReset(); sCiGhosts.Clear(); sUdWalks.Clear(); sUdFading.Clear(); sUdGone.Clear(); sUdHomeForced.Clear(); sUdRecoverRefused = 0; sUdStash.Clear(); sUdCar.Clear(); sUdCarsOff = sUdCarsBack = 0; sDvGranted.Clear(); sUdKinds.Clear(); sUdFades = sUdStashed = sUdRestored = sUdBeds = 0; sUdLines = 0; sUdNatHome = null; sUdRsLater.Clear(); sUdRsPending = false; sUdRsRetry.Clear(); }
         static string sUdNatHome;   // last natural go-home to an out home (harness check only)
 
         // destination rule: a lot that is out pages in before a Sim is made for it or sent home to it; true = it was out
@@ -756,6 +763,8 @@ namespace Ts3Fixes
                 if (s != null && !had) DvGrant((SimDescription)(object)this, s);
                 if (s != null && !had && sUdStash.Count > 0 && !sDsStrict.Holds(this)) UdRestore(s);   // a Sim that was there may be fading: its copies are not fresh
                 if (s != null && !had && sUdCar.Count > 0 && !sDsStrict.Holds(this)) UdCarBack((SimDescription)(object)this, s);   // F5: never back to the Sim that fades
+                if (s != null && !had && !sDsStrict.Holds(this)) DsBedsBack((SimDescription)(object)this);
+                if (s != null && !had && !sDsStrict.Holds(this)) FbFadeBack((SimDescription)(object)this);
                 if (s != null && sFc.Count > 0) FcGoLive((SimDescription)(object)this);   // docs/406 §8.8: far career reattach next frame
                 if (s != null) HeldBackTick();   // HeldRefs.cs: the new body takes over the references kept for it
                 return s;

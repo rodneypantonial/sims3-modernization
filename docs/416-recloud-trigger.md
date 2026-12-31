@@ -240,3 +240,45 @@ while it has no target and no completion event. The cap is 100,000 now, as in th
 - Not covered: an error from `make_household` or `own_vehicle` reads as a plain step FAIL (no setup label without a harness change).
 - Walk and car FAIL (not HOLLOW) when the Sim has no release line and a `held=longer-than-segments sample=<reason>` refusal with a reason other than `cap`. All three FAIL without the `rt-sample cost` line.
 - Trip job limits are the ceiling of their waits: walk 65, car 80, npc 75 min.
+
+## 11. Sim check that finishes (2026-12-30, lane visitorclear-check-resume)
+
+**Fault** (run clouded-visited-lots-1228a-rerun8, `cvl-child-1228`): `pre-refused ... the Sim check ran out of time (retry)` 4 times on the held lot. `VcClearNow`, `RtNcCancelNow` and the commit check `RtNpcHold(lot)` built a new list each try and had to look at the whole town within `kMaxMs` = 8 ms wall clock, list building included; out of time, everything was thrown away [verified, code]. NOT measured: the real duration, and which caller logged the line (same text).
+
+**Hook-and-flag cache (Rodney's idea), evaluated.** Facts the check reads per Sim and who writes them:
+
+| Fact | Writers | Hooked or cached by us | Flag possible |
+|---|---|---|---|
+| destroyed, spawned | EA create and destroy | `kSimDestroyed` listener (DeadRefs.cs:304, VehicleLeaks.cs:80) | not needed: fresh Sim list each step |
+| `LotCurrent` | follows position and parent, natively [inferred] | `Sim.OnLotChangedEvent` exists (EA; named in Batch582fLogic.cs:224), no index of ours | partly |
+| position, vehicle position | native movement every frame [inferred] | none | no |
+| route planned, replanned, cancelled | native planner; managed funnel `OnAboutToStartFollowingRoute` (ActDelay.cs:35), replans and vehicle routes not proven to pass it [inferred] | no route index | not proven complete |
+| queued interaction target | queue funnel `InsertInteraction` (ActDelay.cs:24); a target changed after insert passes no funnel [inferred] | no | not proven complete |
+| exit slot `RouteCurrentObject`, posture `Container` | field writes (read by reflection) | none | no |
+| group scope (household, parent, routing parent, ride) | many, partly native parenting | none | no |
+| rabbit-hole hidden, kept-inside | EA rabbit holes | read per call | read fresh |
+| save load | world load | `RtReset` | cache cleared there |
+
+A missed writer that leaves a flag "clear" can lose objects or Sims, and position, the exit slot and routes have no proven writer set. A flag cannot prove "clear"; a short direct check of "the Sims that matter" needs the same complete writer set to know who matters. No hook, no hot-path cost, no compare mode.
+
+**Carried route verdicts, built and then dropped** (WIP 2940842297). "This route does not hold this lot" was carried over steps, keyed by the route's values. `RouteHolds` also reads the Sim's or vehicle's current position ("at-lot" within 5 m, and the reach test `distance <= length + 5 m`), so a carried "clear" goes stale as the Sim moves; position in the key would change every step [verified, RecloudTriggerCore.PathHolds]. A wrong "clear" can lose objects or Sims.
+
+**Built.** The check an act follows (`RtCheckWhole`: commit, visitorclear, npc-cancel) lists every Sim, reads every fact and every route in one step, with no time stop, and carries nothing. It cannot starve. The pre-check, which only asks, stays sliced as before.
+
+**Frame time, changed rule, NOT approved by Rodney.** `kMaxMs` no longer stops this check, so a step can exceed 8 ms by the whole check (list, facts, routes). No waiver is added. Log, one per acting check: `recloud sim-check caller= lot= held= list-ms= check-ms= route-ms= total-ms= worst-ms= sims=k/n` (`check-ms` without route reads; `worst-ms` = largest total of the session). Only a game run shows the size; queue.ts prints the job REPORT line `recloud sim-check: lines= total-ms max= worst-ms max=`.
+
+**Test build (NOT RUN).** `ts3fixes.package.visitorclear-check-resume-1230` (lineage `cvl-make-pick-r2`), queue `tools/harness/queues/clouded-visited-lots-1228a-vcr-1230.json` (`cvl-child-1228` only; needs a `held=0` sim-check line, the child taken and the lot out).
+
+**Static review.** Callers of `RtNpcHold`: pre-check (`over` = `kRtMore`, unchanged), `RtCheckWhole` (`over` = null). No new switch, no cache, household rules unchanged. With the route cross switch off, `RtRouteTo`'s walk past the 8 ms mark still gets 1 ms per Sim and holds when unfinished, as before.
+
+**Pre-mortem.** (1) The check is long in a big town or on a weak PC: one long frame per acting check; the log fields show it. (2) The starvation had another cause than the time stop: the rerun still refuses and the refusal line names it. (3) Pre-check still reads routes over several steps: it only asks.
+
+**Seconds-long "frozen cancel step=pre-write ms=..."**: `ms` is the time since the freeze began, over all the job's steps [verified, FpoCancel], not one stall. A commit-check timeout cancels such a job (one cause of the wasted freeze); the duration itself is the job's length. Separate, not changed.
+
+## 2026-12-30 gate finish (bugfix/vcr-pick-src-1230)
+
+- [verified] A rebuild at 51f008ca32 equals ts3fixes.package.visitorclear-check-resume-1230 except PE timestamp, one compiler GUID and MVID. The vcr queue never pinned cvl-make-pick-r3 as its package; only the asi and ini carry that name.
+- Rule review of 51f008ca32: PASS. Minor, open: with RtCrossOn off, RtRouteTo (CloudedRecloudTrigger.cs:713) still uses the 8 ms limit, later route walks get 1 ms and an unread route holds the lot (errs safe).
+- The check step can take over 8 ms: no waiver, the game run measures it.
+
+Static review: no code changed on this branch (queue gateBranch, this section). Pre-mortem: the game run can fail the 8 ms check; that is the measurement, not a harness fault.

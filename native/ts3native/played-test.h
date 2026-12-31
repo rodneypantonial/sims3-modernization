@@ -78,6 +78,14 @@ static void TestPlayed() {
     s = "# own 7\r\n";
     assert(PlOwnOf(s, strlen(s), own, 2, &nhd) == 1 && nhd == 0);
 
+    // docs/12387: beds of Sims without a body. Missing, damaged and cut lines; answers come one bit at a time
+    u64 bed[2][3], bnhd = 9;
+    s = "# bed 11 22 1\r\n# bed 11 22\r\n# bed x 2 3\r\n# bed 1 0 3\r\n# bed 5 6 7\r\n# bed 8 9 10\r\n# bednhd 44\r\n";
+    assert(PlBedOf(s, strlen(s), bed, 2, &bnhd) == 2 && bed[0][0] == 11 && bed[0][1] == 22 && bed[1][2] == 7 && bnhd == 44);
+    s = "1\n# bed 5 6 7\n# bedn";
+    assert(PlBedOf(s, strlen(s), bed, 2, &bnhd) == 1 && bnhd == 0);
+    assert(PlBedOf("", 0, bed, 2, &bnhd) == 0 && bnhd == 0);
+
 #if !defined(TS3A_RETAIL)
     // the list belongs to the save whose .nhd has the same bytes. An unsaved key: nothing is written to the sidecar folder
     wchar_t a[MAX_PATH], b[MAX_PATH];
@@ -333,6 +341,26 @@ static void TestPlayed() {
     PlLine("seal 50"), note(a), assert(g_plSeal == 50 && !g_plSealNhd && !has("sealis 50"));  // the save's file was not known: no match
     assert(has("ownsame") == false && !g_clLoadNhd[0]);
     PlLine("open unsaved_1 1");
+
+    // beds: the save's mark, "bedend" leaves the mark for "ownend", bits of a row, a cut list
+    put(a, "beds"), put(b, "beds");
+    PlLine("bedput 5 9 2"), PlLine("bedput 0 9 2"), wcscpy_s(g_swDone, a), PlLine("bedend");
+    assert(g_swDone[0] && g_plBedN == 1 && g_plBedNhd);
+    PlLine("ownend");
+    g_swDone[0] = 0;  // the next save empties the path; a read leaves it
+    PlLine("bedput 6 9 2"), PlLine("bedend");  // travel or failed save: the list stays
+    assert(g_plBedN == 1 && g_plBed[0][0] == 5);
+    assert(has("bedbit 0") && !has("bedbit 1") && !has("bedbit x"));
+    assert(has("bedbit 0 0 0") && !has("bedbit 0 0 1") && has("bedbit 0 0 2") && has("bedbit 0 1 3") && has("bedbit 0 2 1") && !has("bedbit 0 3 0") && !has("bedbit 0 0 64"));
+    note(b), assert(has("bedsame") && !has("bedsame"));
+    put(b, "other"), note(b), assert(!has("bedsame"));
+    for (int i = 0; i <= kPlBedMax; i++) PlLine("bedput 5 9 2");
+    wcscpy_s(g_swDone, a), PlLine("bedend"), note(a), assert(!has("bedsame"));  // a cut list is never whole
+    // a half-sent list (the save threw before "bedend") is dropped by the next "bedbegin"
+    PlLine("bedput 8 9 2"), PlLine("bedbegin"), PlLine("bedput 9 9 2");
+    wcscpy_s(g_swDone, a), PlLine("bedend"), assert(g_plBedN == 1 && g_plBed[0][0] == 9);
+    g_swDone[0] = 0;
+    PlLine("open unsaved_1 1"), assert(!has("bedbit 0"));
     DeleteFileW(a), DeleteFileW(b);
     g_plOwnN = 0, g_plOwnNhd = 0, g_plOpen = open0, g_plKey[0] = 0;
 #endif
