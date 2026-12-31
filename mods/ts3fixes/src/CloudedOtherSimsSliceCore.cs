@@ -44,6 +44,20 @@ namespace Ts3Fixes
             return refused ? kRefused : walked ? kAllGiven : kMoreLater;
         }
 
+        // a verdict kept over the ticks of one walk, good while what it was read from (sign) is the same
+        public sealed class Memo<S>
+        {
+            readonly Dictionary<S, KeyValuePair<string, bool>> mSaid = new Dictionary<S, KeyValuePair<string, bool>>();
+            public bool Get(S one, string sign, Item<S> ask)
+            {
+                KeyValuePair<string, bool> v;
+                if (mSaid.TryGetValue(one, out v) && v.Key == sign) return v.Value;
+                bool a = ask(one);
+                mSaid[one] = new KeyValuePair<string, bool>(sign, a);
+                return a;
+            }
+        }
+
         // act pass: lots wait in a row, each tick asks the head lot's Sims not asked yet until the time is up
         public sealed class ActQueue<L, S>
         {
@@ -75,6 +89,8 @@ namespace Ts3Fixes
 // mutant: ["destroyed object handed over","if (!gone(goods[0]) && !give(goods[0]))","if (!give(goods[0]))"]
 // mutant: ["throw counts as given","HandOverThrew = x.GetType().Name; refused = true;","HandOverThrew = x.GetType().Name;"]
 // mutant: ["unfinished counts as done","walked ? kAllGiven : kMoreLater","kAllGiven"]
+// mutant: ["changed sign keeps the old verdict","&& v.Key == sign) return v.Value;",") return v.Value;"]
+// mutant: ["verdict not kept","mSaid[one] = new KeyValuePair<string, bool>(sign, a);",""]
 // mutant: ["lot queued twice","if (!Lots.Contains(lot)) Lots.Add(lot);","Lots.Add(lot);"]
 // mutant: ["asked Sim asked again","if (!mDone.ContainsKey(s)) todo.Add(s);","todo.Add(s);"]
 // mutant: ["done set kept for the next lot","Lots.RemoveAt(0); mDone.Clear();","Lots.RemoveAt(0);"]

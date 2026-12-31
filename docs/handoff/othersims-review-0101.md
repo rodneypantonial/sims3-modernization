@@ -75,3 +75,15 @@ The pure cores (the 11 with new mutant lines and the other `CloudedOtherSims*Cor
   - wait-progress (1): lot-repair-save-mid-1228-steam167
 - Missing harness saves: no dry-run fails on one. "ApexTest-Town.sims3 missing" is the save guard's hash note.
 - Stray file from this session: C:/ts3wt/osp-fix-0101-mut.mjs (delete refused by the guard); safe to delete.
+
+## Small review findings, 2027-01-01
+
+- Reset: `OsReset` now also clears the role send-outs, the situation-scope maps and the pregnancy anchors, and world quit calls it
+  (`CloudedBorn.cs` `CbWorldQuit`); before, only world load did.
+- Time: one route deadline per step (`sOsUntil`, `OsSliceCore.kLimitUs`; a second budget only when the act step used the first).
+  `OsMayClear` restarts from the first Sim each step on a fresh scan and keeps only route verdicts (`OsSliceCore.Memo`, keyed by
+  route and queue). A walk that does not finish changes nothing on the lot, so every push and exit rests on one step's reads.
+  `OsHouseholdHolds` and the second unsliced recheck are gone.
+- `OsVhEmptyPolice` removed: `git log -S` shows no commit ever called it; police cars hold while used (`OsCarUsed`).
+- Open: no timers (Lenovo adds them); no game run. [inferred] A new route with as many legs to the same point, queue unchanged,
+  reads as the old one. The first scan of a step and `RtScan` itself are not under the deadline.

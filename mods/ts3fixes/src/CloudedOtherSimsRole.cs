@@ -40,6 +40,8 @@ namespace Ts3Fixes
         // Sims this rule sent out, this session only. shortcut: after a load their next start pages the vacant lots in, as every other role start
         static readonly List<ulong> sOsStaffOut = new List<ulong>();
         static int sOsAnimalsOut;
+        // world load and quit (OsReset): a send-out of one world must not steer role Sims of the next
+        static partial void OsRoleReset() { sOsStaffOut.Clear(); sOsAnimalsOut = 0; }
 
         // Without these the next role start pages vacant clouded lots in (NpcPickHook) and animals pick clouded lots: every type holds.
         static void ApplyOtherSimsRole()

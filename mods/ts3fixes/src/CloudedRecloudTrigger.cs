@@ -773,6 +773,22 @@ namespace Ts3Fixes
             if (x.Hh && !(RtReadDest(x, sr, "sim") & RtReadDest(x, vr, "vehicle")) && blind == null) blind = "dest-unreadable";
             x.Blind = blind;
         }
+        // what a route verdict was read from: the Sim's and the vehicle's route and the queue
+        // shortcut: a new route with as many legs to the same point reads as the old one [inferred harmless]
+        static string OsRouteSign(RtMover x)
+        {
+            SimRoutingComponent rc = x.S.SimRoutingComponent;
+            int q = 0;
+            if (x.S.InteractionQueue != null) foreach (object i in x.S.InteractionQueue.InteractionList) q = q * 31 + (i == null ? 0 : i.GetHashCode());
+            return OsLegs(rc != null && rc.IsRouting ? rc.GetCurrentRoute() : null) + "/"
+                + OsLegs(x.V != null && x.V.RoutingComponent != null && x.V.RoutingComponent.IsRouting ? x.V.RoutingComponent.GetCurrentRoute() : null) + "/" + q;
+        }
+        static string OsLegs(Route r)
+        {
+            Vector3 d;
+            if (r == null) return "-";
+            return r.GetNumPaths() + (r.GetDestPoint(out d) ? "@" + d.x + "," + d.y + "," + d.z : "");
+        }
         // where the whole route ends (docs/51): the segment calls see one leg only, so a car, boat or portal route needs the path calls.
         // false = unknown: GetDestPoint names an earlier leg's end when a later leg has no nodes, so the last leg must be readable too
         static bool RouteEnd(Route r, out Vector3 d)

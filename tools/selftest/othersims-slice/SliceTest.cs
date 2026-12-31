@@ -25,6 +25,15 @@ static class SliceTest
         Check(calls == 8, "no step after the end, calls " + calls);
         // a finished walk does nothing more
         Check(OsSliceCore.Walk(100, ref next, OsSliceCore.kLimitUs, delegate { return t; }, delegate(int n) { Check(false, "after end"); return true; }), "finished stays finished");
+        // a walk over more ticks restarts at 0 and keeps the verdicts: 7 Sims, 20 ms each new one; done only in a tick that reached all
+        OsSliceCore.Memo<int> memo = new OsSliceCore.Memo<int>();
+        int asks = 0, passes = 0, at = 0;
+        bool all = false;
+        OsSliceCore.Item<int> route = delegate(int s) { asks++; t += 20000; return s == 3; };
+        while (!all && passes < 20) { passes++; at = 0; all = OsSliceCore.Walk(7, ref at, OsSliceCore.kLimitUs, delegate { return t; }, delegate(int i) { memo.Get(i, "a", route); return true; }); }
+        Check(all && asks == 7 && passes == 3, "resumes from the kept verdicts, got " + asks + " in " + passes);
+        Check(memo.Get(3, "a", route) && asks == 7, "same sign keeps the verdict");
+        Check(memo.Get(3, "b", route) && asks == 8, "a changed sign asks again");
         // act pass: 7 Sims, 20 ms each; one tick each asks 3, a Sim that left or came is seen by the next scan
         OsSliceCore.ActQueue<string, int> q = new OsSliceCore.ActQueue<string, int>();
         q.Add("a"); q.Add("b"); q.Add("a");
