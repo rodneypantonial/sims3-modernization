@@ -49,5 +49,5 @@ The timers work in the later lane builds (table above). For the failed builds th
 4. Detach time: print the end of a lap line (longer cap or a shorter line).
 
 ## Test state
-- Native EA/default compile (no DTS3A_TABLE) and `selftest --clouded` with the thread test: rc 0.
-- ts3fixes was not built; suite cloudedidentity was started, see the agent report or C:/ts3wt/recloud-measure-1231-ci.log. No game run.
+- Native Steam compile (EA table not compiled) and `selftest --clouded` with the thread test: rc 0.
+- Suite cloudedidentity printed "all checks ok" and "glue shape ok". ts3fixes package not built, suite recloud not run. No game run.
