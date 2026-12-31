@@ -39,10 +39,11 @@ const wired = (g: string) => WIRE.every(w => g.includes(w)) && !/\bEndService\(|
 // The direct SetToLeave calls can sleep. No save writes those frames only because every way to them starts in CbTask, a plain
 // Task (docs/handoff/follow-up-fold-step2-1225.md: Gameplay OneShotFunction is the one task whose stack is saved). A second
 // caller could root on a Sim: then run SetToLeave as CloudedResortStaff RsfEndShift does.
+// VcOtherType.Remove (the second OsLeave way) runs only from VcClearNow, inside the re-cloud trigger step of the same CbTask.
 const all = readdirSync(SRC).filter(f => f.endsWith('.cs')).map(f => [f, rd(f).replace(/\/\/.*$/gm, '')] as const);
 const callers = (name: string, src = all) => src.flatMap(([f, t]) => t.split('\n')
   .filter(l => new RegExp('\\b' + name + '\\(').test(l) && !new RegExp('static [\\w<>]+ ' + name + '\\(').test(l)).map(() => f)).join();
-const ROOTS = [['CbStep', 'CloudedBorn.cs'], ['OsStep', 'CloudedBorn.cs'], ['OsPass', 'CloudedOtherSims.cs'], ['OsLeave', 'CloudedOtherSims.cs'],
+const ROOTS = [['CbStep', 'CloudedBorn.cs'], ['OsStep', 'CloudedBorn.cs'], ['OsPass', 'CloudedOtherSims.cs'], ['OsLeave', 'CloudedOtherSims.cs,CloudedVisitorClear.cs'], ['VcClearNow', 'CloudedRecloudTrigger.cs'],
   ['OsServiceLeave', 'CloudedOtherSims.cs'], ['OsHeldLeave', 'CloudedOtherSimsService.cs']];
 const rooted = (src = all) => ROOTS.every(([n, f]) => callers(n, src) === f) && src.some(([, t]) => /\bclass CbTask : Task\b/.test(t));
 let bad = 0;

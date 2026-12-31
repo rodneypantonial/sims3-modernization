@@ -22,7 +22,7 @@ type Row = [string, string, string, string];
 const rows: Row[] = [
   ['UdNoReturn', 'UnloadDesim.cs', 'static bool UdNoReturn(', ask], ['UdRsDecide', 'UnloadDesim.cs', 'static int UdRsDecide(', ask], ['UdRsHoldFar', 'UnloadDesim.cs', 'static bool UdRsHoldFar(', ask],
   ['DrDecide', 'DesimReturn.cs', 'static int DrDecide(', ask], ['DsDecide', 'DesimSave.cs', 'static int DsDecide(SimDescription d, out int why)', ask],
-  ['body before the save', 'DirectSave.cs', 'static int DvSort(', 'd.IsPregnant || d.IsGenie || d.IsEP11Bot'],
+  ['body before the save', 'DirectSave.cs', 'static int DvSort(', 'd.IsPregnant || (Instantiator.kCloudedOtherSims && d.IsGenie) || d.IsEP11Bot'],
   ['OsAsk', 'CloudedOtherSims.cs', '', 'type == OtherSimsCore.kGenie ? OsGenieAsk(s)'],
   ['switch', 'CloudedOtherSimsGenie.cs', '', '!Instantiator.kCloudedOtherSims || '], ['hold name', 'CloudedOtherSimsGenie.cs', '', 'HeldBack(OtherSimsCore.kGenie, Instantiator.kCloudedOtherSimsHold)'],
   ['lamp', 'CloudedOtherSimsGenie.cs', '', 'g != null && g.IsTiedToLamp'], ['home', 'CloudedOtherSimsGenie.cs', '', 'd.LotHome != null'],

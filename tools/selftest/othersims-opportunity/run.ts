@@ -21,6 +21,7 @@ const shipped = [
   rd('FarSimSearch.cs').split('\n').filter(l => l.includes('static bool sOppWalkKeep') || l.includes('static readonly System.Reflection.FieldInfo sOppListener')).join('\n'),
   method('FarSimSearch.cs', 'static bool OppWaits('), method('FarSimSearch.cs', 'static void OppResume('),
   method('CloudedOtherSimsMoverCore.cs', 'public static string Tie('),
+  'static bool OppFixOn() { return true; }\n',   // the fix switched on; the off gate is pinned by the source row below
   'static long sOppNoted = -1;\n',
   'static bool sOppHooks = false; const int kOppHotHours = 3, kOppHotMax = 64; static readonly Dictionary<ulong, long> sOppHot = new Dictionary<ulong, long>();\n',
   'static class FS { ' + named.trim() + ' }\n',
@@ -37,10 +38,11 @@ const check = (name: string, ok: boolean) => { if (!ok) { bad++; console.log('FA
 type Row = [string, string, string, string];
 const rows: Row[] = [
   ['hooks off by default', 'FarSimSearch.cs', 'static long sOppNoted', 'static bool sOppHooks = false;'],
+  ['off gate of the fix', 'FarSimSearch.cs', 'static bool OppFixOn()', 'return Instantiator.kCloudedOtherSims || ShortcutOn("clouddesimopp");'],
   ['cleared at load and quit', 'DesimReturn.cs', 'static void DrReset(', 'sOppHot.Clear();'],
   ['every body take', 'FarSimRebuild.cs', 'static bool UdTied(', 'FqOppTie(Household.ActiveHousehold, s) || '],
   ['unreadable keeps the body', 'FarSimRebuild.cs', 'static bool UdTied(', 'catch (Exception) { return true; }'],
-  ['npc cancel', 'CloudedRecloudNpcCancel.cs', 'static RtNc RtNcAsk(', ' || FqOppTie(hh, s)'],
+  ['npc cancel', 'CloudedRecloudNpcCancel.cs', 'static RtNc RtNcAsk(', ' || (OppFixOn() && FqOppTie(hh, s))'],
   ['other sims', 'CloudedOtherSimsTied.cs', 'static string OsTie(', 'FqOppTie(hh, s)'],
   ['return make', 'UnloadDesim.cs', 'static Sim UdRsInstantiate(', 'OppResume(d, s);'],
   ['claim wake', 'FarSimRebuild.cs', 's = d.Instantiate(at);', 'OppResume(d, s);'],
