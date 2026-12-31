@@ -28,3 +28,8 @@ Code commit 94de7226bb. Static and offline only; no game run, no gate, not pushe
 1. 250/310 m gap (lots at 296, 269, 277 m): fixed, not run.
 2. 120 s silence from the born second pass: fixed, not run; real harness ops keep it.
 3. Lot 0xF59000346014B4A0, preload start at 142 m: left. At decide time the op refuses under 250 m for active-household actors (CloudedCensus.cs:401), now 330 m for all RtAnchors. The distance is not read again after the later slices, so a Sim moving in or routed there afterwards is still possible (inferred). Next step: re-run RtRingGate right before the native write in RcOutIter.
+
+## State at stop
+- ts3fixes compiles against assemblies-ea169: build/ea169/ts3fixes.package (not registered in builds.json).
+- cloudedpreload selftest fails "native cap op before the mode gate": it reads native source this branch does not touch (not checked on the base).
+- The batch over the other selftests was stopped unfinished; only cloudedcensus (200 s timeout) and cloudedpreload had reported non-zero.
