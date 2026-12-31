@@ -1,24 +1,67 @@
-# Page writer WP5 adapter: results and WP1 signatures (2026-12-31)
+# Page writer WP5 adapter: results and what is left (2026-12-31)
 
 Continues "Second half: the adapter" in docs/handoff/pw-wp5-1231.md, which has the design, the switch and the list of what is missing.
+The take's contract is the list "WP5's adapter must" in docs/handoff/pw-take-review-1231.md on bugfix/pw-take-review-1231 (0b6a4ba473, not merged here).
+
+## Done in the second session
+| Step | State |
+|---|---|
+| 1 Compile | EA 1.69 rc 0, Steam 1.67 rc 0 on b7de18f7c2 plus the test fix; nothing had to change. After step 4: see "Test results" |
+| 2 Mutant "no stamp" | The crash was in the test: the final check ended before its hash, `LastWas` stayed null, and an unhandled NullReferenceException ends the exe with 0xC0000005. The mutant now dies on named checks |
+| 3 WP1's signatures | `PwNat.Open(id)`, `Start(ids)`, `Slice`, `Seal`, `Abort`; table below |
+| 4 Second final check | `PwCheckCore.Again`: task gate, lot ids, rings. The full check with the hash runs once, before the releases |
+| 5 Record writer glue, statics, task states | OPEN, not started |
+| 6 Drop record, FpoGlobalRelease, pack icalls, publish lines | OPEN, not started. The adapter test is in `selftest-all.ts` and `selftest-pure.txt` |
+
+## WP1's functions as bound (read in feature/pw-wp1-1231 @ 3ddb2481c7) [verified]
+| Native | Managed | Note |
+|---|---|---|
+| `PwNatOpen(DWORD lot, ClU64 id)` | `Open(ulong id)` | The DWORD is EA's native lot pointer: `ClOutBeginImpl` gets it from `ClFindLot(id)`. The icall takes the id and must do that and the lot and world checks of `ClOutBeginImpl` itself |
+| `PwNatStart(t, ops, ids, n)` | `Start(ulong[] ids)` | After the managed seed, once. It keeps the pointer to the ids, so the icall must copy them |
+| `PwNatStep` | `Slice(budget)` | 1 = more, 0 = done, below 0 ended. The old stub had 0 and 1 swapped |
+| `PwNatSeal` | `Seal()` | 0 = the temp page is complete, not renamed. The rename belongs in `IPwPort.Swap` |
+| `PwNatAbort` | `Abort()` | From `NatClose` and `FreeBuffers` |
+
+**Close between a good seal and the swap:** the take makes none. Native, Records and Bufs are cleared before the swap only on ways that give the page up.
+Proven by the fake (a close throws its temp page away) and three mutants: close at the seal, close when posted, and the take clearing Native at the seal.
+**Different from what the coordinator said:** after a good `PwNatSeal` the depth is 0, so `PwNatAbort` does nothing and does NOT delete the temp file.
+A take that ends between seal and swap therefore leaves `<page>.temp` on disk until the next open of the same page name deletes it. WP1 or `PackCancel` should delete it.
+
+## The take's contract, point by point
+1. HalfOut: books through `RcDropThrew`, for any swapped lot (`PwPort.mOut`), not only the lot of the running take. False when the lot is not known.
+2. Detach: Differs again on every later call. A detach that threw is not run a second time: its list may be gone, so the lot is booked half out.
+3. Take numbers are in no file name of ours. PackCancel is still a stub.
+4. Closers: stubs stand a second call; the real ones have to.
+5. `PwTick` calls Step with no take running.
+6. Save and travel: `PwLeave` calls `Abort(0, ...)` also with no take open and logs `pw-own owed at <save|travel> ids=<n> half=<n>`. OPEN: it is reached through
+   `FpoFCancel` only, which callers skip when no frozen steps run (`sFpoIt == null`). Put a call at the save and travel entry itself.
+7. Facts reads the lot's vector again; `QuietMiss` is not filled (shadow is not wired).
+8. `LotOut` is `CbIndex(lot) >= 0`.
+
+**CloudedPwTake.cs is changed by another agent** (no hand-over to EA's writer in play). Its new input, whether the game is in play, loading, saving, travelling or
+quitting, is not passed in yet; unknown must count as play. `PwPlay.After` still answers phase `EaWrite` with `EaDone(lot, false)`: drop that when the phase is gone.
+
+## Still refuses
+| What | Brought by |
+|---|---|
+| `PwNat` (Ready, Open, Start, Slice, Seal, TaskCtx) | feature/pw-wp1-1231, plus icalls and the real `PwNatOps`, which nobody has built |
+| `PwPackNat` | icalls over clouded-pw-pack.inl (already here), step 6 |
+| `PwDoorsNat` | feature/save-pagefree-1231 (`ClDoorsTake`) |
+| `PwAdapter.ScriptAllowed` | feature/recloud-tasklots-1231 |
+| `Rec*` in `PwPort`, `StaticSlots`, `States` | step 5, WP3's code is here |
+| `PwLot.Slice` (no-drop-record) | step 6 |
+
+## Merge order before the first game run [inferred]
+bugfix/pw-take-review-1231 with its follow-up, bugfix/pw-check-review-1231, feature/pw-wp1-1231, feature/save-pagefree-1231, feature/recloud-tasklots-1231;
+then steps 5 and 6 and the icalls on the merged head, with `CL_IC_VERSION` and `PwCheckCore.kIcVersion` raised together. bugfix/pw-check-review-1231 also edits CloudedPwCheckCore.cs:
+check that `Again` keeps its new rules. The adapter test must be run again after the take merge (it compiles the real take, and one mutant names `OneCall`).
+
+## Pre-mortem
+The icall behind Open given the lot id's low half as the lot pointer; Start keeping a pointer into a managed array; a release that destroys a page object, which the second check
+sees as `destroyed` and undoes on every take (look for `at=Undo` first); an owed booking not paid before a save because no frozen steps ran.
 
 ## Test results
-- `node tools/selftest/pagewriter/adapter.ts --mutate`: 98 checks ok, 16 of 17 mutants killed. "no stamp" is not proven: its exe ends with 0xC0000005, cause not looked at.
-- `tools/selftest/pagewriter/run.ts` ok (306674 checks); `tools/selftest/pwcheck/run.ts` native ok, managed 195/195.
-- Game compiles, EA 1.69 and Steam 1.67: rc 1 on one error (`PwLot.Before`, wrong type). The unused field was removed; the result of the compile
-  after that was not read. Run both again first: `tools/setup/build-fixes.ts` with `TS3_REF_DIR` and `TS3_BUILD_DIR` as in pw-wp3-1231.md.
-
-## WP1's real functions (feature/pw-wp1-1231 @ 3ddb2481c7): the stubs do NOT match them yet
-Told by the coordinator at the end of the session, not read in the code. The stubs keep refusing until that branch is merged.
-
-| Native | Now in `PwNat` | To change |
-|---|---|---|
-| `int PwNatOpen(DWORD lot, ClU64 id)`: 0 open, -10 address row missing, -11 busy, -12 to -18 an opening step failed, -19 fault | `Open(ulong lot, ulong[] ids)` | take `(uint lot, ulong id)`; read there what the DWORD is. Every code but 0 already refuses (`native-open <rc>`) |
-| `int PwNatSeal(PwNat* t)`: 0 page complete in `g_pwEa.temp`, not renamed; -1 wrong phase, nothing touched; -2 to -5, -19 fault, -20 script session did not end: closed and thrown away | `Seal()` | every code but 0 already ends the take (`native-seal <rc>`) |
-| `void PwNatAbort()`: the close, safe in any state and twice | `Close()`, also called by `FreeBuffers` | bind `Close` to it |
-
-The adapter must do the lot and world checks, the managed seed, the page row and the rename. The rename belongs in `IPwPort.Swap`, after both final checks.
-
-**Check first:** `PwTakeRun` calls `CloseNative` when the bit Native is cleared and `FreeBuffers` when the bit Bufs is cleared. If either comes after a
-good seal and before the swap, a `Close` bound to `PwNatAbort` could throw the finished temp page away. Not checked.
-The real `PwNatOps` are another agent's work.
+- `tools/selftest/pagewriter/adapter.ts --mutate`: 133 checks ok, 26 of 26 mutants killed, none by a crash.
+- `tools/selftest/pwcheck/run.ts`: native ok, managed 195/195 (it has no case of its own for `Again`; the adapter test has).
+- Game compiles with the code of step 4: EA 1.69 rc 0, Steam 1.67 rc 0, 0 unresolved references on both.
+- Not run: `tools/selftest/pagewriter/run.ts` (CloudedPwTake.cs is unchanged), selftest-all, gate-check, the game. The changes in CloudedPwAdapter.cs (bookings, owed line at a save) are compiled only.
