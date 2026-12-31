@@ -539596,7 +539596,6 @@
         }
       },
       {
-        "soft": true,
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedSpawnGateCheck",
@@ -539605,7 +539604,7 @@
           ]
         },
         "mustMatch": "^cloudedborn: spawngate check verify-block ok lot=0x[0-9A-F]{16} blocked=[1-9][0-9]* oneshot=[0-9]+$",
-        "note": "the page-in line of the seed lot counted the blocked spawn"
+        "note": "the page-in line of the seed lot counted the blocked spawn; hard: this line is what the job proves (logRequire), a mismatch is a FAIL of the fix"
       },
       {
         "cmd": "reflect_call",
