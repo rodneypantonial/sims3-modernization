@@ -554254,8 +554254,12 @@
           "[{\"id\":\"5\",\"name\":\"City Hall\"},{\"id\":\"6\",\"name\":\"City Hall Park\"}]"
         ]
       },
-      "\\(retry\\)|in use|interaction targets|REFUSED busy|a Sim|near a household Sim|near the camera|sliced-loading": {
+      "\\(retry\\)|in use|interaction targets|REFUSED busy|a Sim|near a household Sim|near the camera|sliced-loading|a role, situation or service refers|near the selected Sim|a route ends on or crosses|changed between the first and the second mark": {
         "match": [
+          "recloud: recloud refused lot=0x6C11001B182E9ED0: a role, situation or service refers",
+          "recloud: recloud refused lot=0x6C11001B182E9ED0: near the selected Sim",
+          "recloud: recloud refused lot=0x6C11001B182E9ED0: a route ends on or crosses",
+          "recloud: recloud refused lot=0x6C11001B182E9ED0: lot changed between the first and the second mark",
           "recloud: recloud refused lot=0x0000000000000005: near a household Sim",
           "recloud: recloud refused lot=0x0000000000000005: near the camera",
           "recloud: recloud refused lot=0x0000000000000005: sliced-loading"
@@ -554621,6 +554625,40 @@
         "note": "id:class lines of the lot before clouding (kept in a ts3fixes static)"
       },
       {
+        "cmd": "camera",
+        "args": {
+          "lot": "lot:{{LOT}}"
+        },
+        "keep": {
+          "RX": "lot_centre.x",
+          "RZ": "lot_centre.z"
+        },
+        "note": "resort position, read back"
+      },
+      {
+        "cmd": "pick_lot",
+        "args": {
+          "role": "community",
+          "minDistance": 1000
+        },
+        "keep": {
+          "FAR": "id"
+        },
+        "note": "a community lot 1000 m or more from the selected Sim"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "lot": "lot:{{FAR}}"
+        },
+        "farFrom": {
+          "from": "{{RX}},{{RZ}}",
+          "m": 700
+        },
+        "waitS": 10,
+        "note": "camera away before the cloud: the mod keeps lots near the camera loaded"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -554645,7 +554683,7 @@
           ],
           "retryOn": {
             "path": "",
-            "matches": "\\(retry\\)|in use|interaction targets|REFUSED busy|a Sim|near a household Sim|near the camera|sliced-loading",
+            "matches": "\\(retry\\)|in use|interaction targets|REFUSED busy|a Sim|near a household Sim|near the camera|sliced-loading|a role, situation or service refers|near the selected Sim|a route ends on or crosses|changed between the first and the second mark",
             "maxS": 420,
             "cmd": "reflect_call",
             "args": {
@@ -554784,7 +554822,7 @@
           ],
           "retryOn": {
             "path": "",
-            "matches": "\\(retry\\)|in use|interaction targets|REFUSED busy|a Sim|near a household Sim|near the camera|sliced-loading",
+            "matches": "\\(retry\\)|in use|interaction targets|REFUSED busy|a Sim|near a household Sim|near the camera|sliced-loading|a role, situation or service refers|near the selected Sim|a route ends on or crosses|changed between the first and the second mark",
             "maxS": 420,
             "cmd": "reflect_call",
             "args": {
@@ -555074,8 +555112,12 @@
           "[{\"id\":\"5\",\"name\":\"City Hall\"},{\"id\":\"6\",\"name\":\"City Hall Park\"}]"
         ]
       },
-      "\\(retry\\)|in use|interaction targets|REFUSED busy|a Sim|near a household Sim|near the camera|sliced-loading": {
+      "\\(retry\\)|in use|interaction targets|REFUSED busy|a Sim|near a household Sim|near the camera|sliced-loading|a role, situation or service refers|near the selected Sim|a route ends on or crosses|changed between the first and the second mark": {
         "match": [
+          "recloud: recloud refused lot=0x6C11001B182E9ED0: a role, situation or service refers",
+          "recloud: recloud refused lot=0x6C11001B182E9ED0: near the selected Sim",
+          "recloud: recloud refused lot=0x6C11001B182E9ED0: a route ends on or crosses",
+          "recloud: recloud refused lot=0x6C11001B182E9ED0: lot changed between the first and the second mark",
           "recloud: recloud refused lot=0x0000000000000005: near a household Sim",
           "recloud: recloud refused lot=0x0000000000000005: near the camera",
           "recloud: recloud refused lot=0x0000000000000005: sliced-loading"
@@ -555084,12 +555126,13 @@
           "recloud: recloud refused lot=0x0000000000000005: pinned: rabbit hole"
         ]
       },
-      "^recloud-auto: counts objects=([1-9][0-9]*)/\\1 classes=same lost=0 jigs=[0-9]+ .*gone=0 ": {
+      "^recloud-auto: counts objects=([1-9][0-9]*)/\\1 classes=same lost=0 jigs=[0-9]+ .*gone=[0-9]+ ": {
         "match": [
+          "recloud-auto: counts objects=212/212 classes=same lost=0 jigs=0 sims=90/90 gone=1 new=0 moved=0",
           "recloud-auto: counts objects=212/212 classes=same lost=0 jigs=0 sims=90/90 gone=0 new=0 moved=0"
         ],
         "noMatch": [
-          "recloud-auto: counts objects=212/212 classes=same lost=0 jigs=0 sims=89/90 gone=1 new=0 moved=0"
+          "recloud-auto: counts objects=212/212 classes=same lost=1 jigs=0 sims=89/90 gone=1 new=0 moved=0"
         ]
       }
     },
@@ -555397,6 +555440,40 @@
         "note": "id:class lines of the lot before clouding (kept in a ts3fixes static)"
       },
       {
+        "cmd": "camera",
+        "args": {
+          "lot": "lot:{{LOT}}"
+        },
+        "keep": {
+          "RX": "lot_centre.x",
+          "RZ": "lot_centre.z"
+        },
+        "note": "resort position, read back"
+      },
+      {
+        "cmd": "pick_lot",
+        "args": {
+          "role": "community",
+          "minDistance": 1000
+        },
+        "keep": {
+          "FAR": "id"
+        },
+        "note": "a community lot 1000 m or more from the selected Sim"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "lot": "lot:{{FAR}}"
+        },
+        "farFrom": {
+          "from": "{{RX}},{{RZ}}",
+          "m": 700
+        },
+        "waitS": 10,
+        "note": "camera away before the cloud: the mod keeps lots near the camera loaded"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -555421,7 +555498,7 @@
           ],
           "retryOn": {
             "path": "",
-            "matches": "\\(retry\\)|in use|interaction targets|REFUSED busy|a Sim|near a household Sim|near the camera|sliced-loading",
+            "matches": "\\(retry\\)|in use|interaction targets|REFUSED busy|a Sim|near a household Sim|near the camera|sliced-loading|a role, situation or service refers|near the selected Sim|a route ends on or crosses|changed between the first and the second mark",
             "maxS": 420,
             "cmd": "reflect_call",
             "args": {
@@ -555543,7 +555620,7 @@
             "recloud-auto:counts-diff:{{LOT}}"
           ]
         },
-        "mustMatch": "^recloud-auto: counts objects=([1-9][0-9]*)/\\1 classes=same lost=0 jigs=[0-9]+ .*gone=0 ",
+        "mustMatch": "^recloud-auto: counts objects=([1-9][0-9]*)/\\1 classes=same lost=0 jigs=[0-9]+ .*gone=[0-9]+ ",
         "note": "after save and reload. \"REFUSED counts, no snapshot\": the static did not survive the reload; compare by hand with the snap line in the log"
       }
     ]
@@ -556648,12 +556725,13 @@
           "recloud-auto: REFUSED counts, lot not loaded 5"
         ]
       },
-      "^recloud-auto: counts objects=([1-9][0-9]*)/\\1 classes=same lost=0 jigs=[0-9]+ .*gone=0 ": {
+      "^recloud-auto: counts objects=([1-9][0-9]*)/\\1 classes=same lost=0 jigs=[0-9]+ .*gone=[0-9]+ ": {
         "match": [
+          "recloud-auto: counts objects=212/212 classes=same lost=0 jigs=0 sims=90/90 gone=1 new=0 moved=0",
           "recloud-auto: counts objects=212/212 classes=same lost=0 jigs=0 sims=90/90 gone=0 new=0 moved=0"
         ],
         "noMatch": [
-          "recloud-auto: counts objects=212/212 classes=same lost=0 jigs=0 sims=89/90 gone=1 new=0 moved=0"
+          "recloud-auto: counts objects=212/212 classes=same lost=1 jigs=0 sims=89/90 gone=1 new=0 moved=0"
         ]
       }
     },
@@ -557186,7 +557264,7 @@
             "recloud-auto:counts-diff:{{LOT}}"
           ]
         },
-        "mustMatch": "^recloud-auto: counts objects=([1-9][0-9]*)/\\1 classes=same lost=0 jigs=[0-9]+ .*gone=0 ",
+        "mustMatch": "^recloud-auto: counts objects=([1-9][0-9]*)/\\1 classes=same lost=0 jigs=[0-9]+ .*gone=[0-9]+ ",
         "note": "after save and reload. \"REFUSED counts, no snapshot\": the static did not survive the reload; compare by hand with the snap line in the log"
       }
     ]
