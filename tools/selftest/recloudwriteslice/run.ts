@@ -17,14 +17,17 @@ const EA = [...new Set([process.env.TS3_REF_DIR ?? '', join(main, 'game-copy', '
 if (!EA.length) console.log('SKIP ea shape: no ScriptCore.dll');
 
 // 'pass', 'failed' (a check said FAIL) or why nothing is proven
-function run(core: string, tag: string, records = adapter, pw = session): string {
+function run(core: string, tag: string, records = adapter, pw = session, rg = game, pp = port): string {
   const r = join(out, `recloudwriteslice-records${tag}.cs`), c = join(out, `recloudwriteslice-core${tag}.cs`), exe = join(out, `recloudwriteslice-test${tag}.exe`);
   writeFileSync(c, core);
   writeFileSync(r, records);
   const p = join(out, `recloudwriteslice-pw${tag}.cs`);
   writeFileSync(p, pw);
+  const g = join(out, `recloudwriteslice-game${tag}.cs`), o = join(out, `recloudwriteslice-port${tag}.cs`);
+  writeFileSync(g, rg);
+  writeFileSync(o, 'using System;\nnamespace Ts3Fixes { public static partial class Fixes { sealed class PortSlice : IPortSlice {\npublic readonly PortLot L = new PortLot();\n' + pp + '} } }\n');
   try {
-    execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', `/out:${exe}`, join(import.meta.dirname, 'SliceTest.cs'), join(import.meta.dirname, 'AdapterTest.cs'), join(import.meta.dirname, 'PwTest.cs'), c, r, p], { stdio: tag ? 'pipe' : 'inherit' });
+    execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', `/out:${exe}`, join(import.meta.dirname, 'SliceTest.cs'), join(import.meta.dirname, 'AdapterTest.cs'), join(import.meta.dirname, 'PwTest.cs'), join(import.meta.dirname, 'GameTest.cs'), c, r, p, g, o], { stdio: tag ? 'pipe' : 'inherit', timeout: 60000 });
     // one process per game version: both have the same assembly names
   } catch (e: any) { return 'compile: ' + (/error CS\d+[^\r\n]*/.exec(String(e.stdout ?? '') + e.message)?.[0] ?? 'failed'); }
   try {
@@ -36,6 +39,14 @@ function run(core: string, tag: string, records = adapter, pw = session): string
 const adapter = readFileSync(join(SRC, 'RecloudWriteSliceRecords.cs'), 'utf8').replace(/\r\n/g, '\n');
 const session = readFileSync(join(SRC, 'CloudedPwRecords.cs'), 'utf8').replace(/\r\n/g, '\n');
 const core = readFileSync(join(SRC, 'RecloudWriteSliceCore.cs'), 'utf8').replace(/\r\n/g, '\n');
+const game = readFileSync(join(SRC, 'CloudedPwRecGame.cs'), 'utf8').replace(/\r\n/g, '\n');
+// PwPort's members from NatSlice to RecClose, as they are in the source
+const port = (() => {
+  const s = readFileSync(join(SRC, 'CloudedPwAdapter.cs'), 'utf8').replace(/\r\n/g, '\n');
+  const a = s.indexOf('public int NatSlice()'), b = s.indexOf('public void RecClose()');
+  if (a < 0 || b < a) throw new Error('PwPort.NatSlice..RecClose not found');
+  return s.slice(a, s.indexOf('\n', b) + 1);
+})();
 if (!process.argv.includes('--mutate')) process.exit(run(core, '') === 'pass' ? 0 : 1);
 
 const coreMutants: [string, string][] = [

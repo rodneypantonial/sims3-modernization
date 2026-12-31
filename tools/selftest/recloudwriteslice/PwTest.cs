@@ -116,6 +116,7 @@ static partial class SliceTest
     {
         Recs();
         PreSaves();
+        Game();
         int[] none = { -1, -1 };
         RwsDriver d; Fake f = new Fake(); bool ours = true, between = true;
         PwRecordWrite p = Pw(f, 10, out d);

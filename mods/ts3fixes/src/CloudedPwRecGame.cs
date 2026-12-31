@@ -62,9 +62,7 @@ namespace Ts3Fixes
             public int Seed(object[] ours)
             {
                 if (Kinds == null) throw new InvalidOperationException("no page set");
-                stream.Write(1280);
-                stream.Write(1397375567);
-                for (int i = 0; i < 5; i++) stream.Write(0);
+                records.WriteHeader();      // also puts our stream into the writer
                 TkpSeedLot(Lot);
                 RcSeed(Kinds, new long[3]);
                 return writer.AddObject(tasks);
