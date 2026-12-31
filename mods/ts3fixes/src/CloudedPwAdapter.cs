@@ -123,7 +123,7 @@ namespace Ts3Fixes
                     L.Rows(s);
                     mOut[lot] = s;
                     // Detach is a later call: it compares the lot and the kept objects with these first
-                    RcSliceTimers(s); s.GapKept = RcLayout(s.Kept); s.GapIds = RcGapIds(s);
+                    FpoGlobalRelease(s.Id, true); RcSliceTimers(s); s.GapKept = RcLayout(s.Kept); s.GapIds = RcGapIds(s);
                 }
                 catch (Exception x)   // the row is in: booked out, Detach answers failed
                 {
