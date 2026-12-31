@@ -547112,11 +547112,17 @@
           "all": [
             {
               "path": "",
-              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+              "matches": "^recloud: (recloud out lot=0x[0-9A-F]{16}|FAIL)"
             }
           ],
           "everyS": 2,
-          "maxS": 90
+          "maxS": 300,
+          "hollow": "the picked lot was refused for 300 s",
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: (recloud refused lot=.*(\\(retry\\)|near |route|in flight)|REFUSED (a save is in progress|lot 0x[0-9A-F]{16} sliced-loading))",
+            "maxS": 240
+          }
         },
         "note": "re-cloud the picked lot (now paged in, plants with their OnCreation growth alarms): kCloudedAlarmCarry captures its persisted alarms before the drop"
       },
@@ -547152,7 +547158,7 @@
         },
         "mustMatch": "^recloud: (recloud out lot=0x[0-9A-F]{16}|FAIL)",
         "hollow": "the picked lot was not re-clouded (refused): no missed alarm to catch up",
-        "note": "the re-cloud answer kept by recloud-poll: the until above also stops on a refusal; a refusal is hollow, a re-cloud FAIL goes on and fails at recloud-in"
+        "note": "the re-cloud answer kept by recloud-poll: the until above ends on out or FAIL; a re-cloud FAIL goes on and fails at recloud-in"
       },
       {
         "cmd": "log_match",
@@ -547388,6 +547394,25 @@
       }
     ],
     "regexCases": {
+      "^recloud: (recloud refused lot=.*(\\(retry\\)|near |route|in flight)|REFUSED (a save is in progress|lot 0x[0-9A-F]{16} sliced-loading))": {
+        "match": [
+          "recloud: recloud refused lot=0x0908001D21C2C960 a Sim is near the lot",
+          "recloud: REFUSED a save is in progress"
+        ],
+        "noMatch": [
+          "recloud: recloud out lot=0x0908001D21C2C960 ",
+          "recloud: recloud refused lot=0x0908001D21C2C960 household lot"
+        ]
+      },
+      "^recloud: (recloud out lot=0x[0-9A-F]{16}|FAIL)": {
+        "match": [
+          "recloud: recloud out lot=0x0908001D21C2C960 ",
+          "recloud: FAIL x"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x0908001D21C2C960 (retry)"
+        ]
+      },
       "^clouded-catchup: stock lot=0x[0-9A-F]{16} found=[1-9][0-9]* made=[0-9]+ added=[0-9]+ pets=[1-9]": {
         "match": [
           "clouded-catchup: stock lot=0x0908001D21C2C960 found=1 made=1 added=1 pets=1"
@@ -547465,18 +547490,6 @@
         "noMatch": [
           "recloud: REFUSED no lot",
           "recloud: begun recloud:0x0812000000000123 extra"
-        ]
-      },
-      "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)": {
-        "match": [
-          "recloud: recloud out lot=0x0812000000000123 objects=40",
-          "recloud: recloud refused lot=0x0812000000000123 sims",
-          "recloud: REFUSED x",
-          "recloud: FAIL x"
-        ],
-        "noMatch": [
-          "recloud: pending lot=0x0812000000000123",
-          "recloud: begun recloud:0x0812000000000123"
         ]
       },
       "recloud: in asked [0-9]+ started [1-9]": {
