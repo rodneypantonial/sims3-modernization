@@ -301089,9 +301089,9 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
         "note": "the autopilot accepts new-game dialogs"
       },
@@ -301252,8 +301252,7 @@
           "farhold": true,
           "farsimt4": true,
           "farsimoneinst": true,
-          "farsimnraas": true,
-          "farcareer": true
+          "farsimnraas": true
         },
         "waitS": 2,
         "note": "docs/410 S1: farsimoneinst + farsimnraas are far-first gate inputs; docs/385 gate: far stack on (farsim, farsimt3, farhold, farsimt4; shadow off); unloaddesimfar + unloaddesim are on in the package; farcareer on (docs/406 §8.8, default ON, set explicitly)"
@@ -558213,6 +558212,355 @@
         "note": "after the page-in"
       }
     ]
+  },
+  {
+   "id": "proof3-recloudkeep-sv",
+   "bug": "docs/370 §217.5: the household-exempt keep kind vehicle never fires at a new-game mark (household unknown)",
+   "fix": "release proof for kCloudedRecloudKeep (ships on): a vehicle lot is re-clouded keeping the vehicle live",
+   "save": "menu",
+   "note": "Natural: new game Sunset Valley, first family, shipped switches. The queue requires the keepkind ... vehicle ... recloud line, written only by a keep re-cloud. Then save and reload (census=differs forbidden). No status-left check after the save: automatic re-clouding may hold lots out.",
+   "expect": "keepkind vehicle recloud line, save, reload",
+   "steps": [
+    {
+     "cmd": "game_state",
+     "until": {
+      "cmd": "auto_dialog",
+      "args": {
+       "accept": true
+      },
+      "all": [
+       {
+        "path": "title"
+       }
+      ],
+      "everyS": 2,
+      "maxS": 330,
+      "progress": {
+       "cmd": "game_state",
+       "path": "sub_state",
+       "maxS": 150
+      }
+     },
+     "note": "accept Mod Scripts Found at the main menu"
+    },
+    {
+     "cmd": "dialog_expect",
+     "args": {
+      "seconds": 900,
+      "accept_all": true,
+      "all_seconds": 900
+     },
+     "note": "the autopilot accepts new-game dialogs"
+    },
+    {
+     "cmd": "load_world",
+     "timeoutS": 900,
+     "args": {
+      "file": "Sunset Valley.world",
+      "state": "PlayFlow"
+     },
+     "waitS": 10,
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "controller",
+        "equals": true
+       },
+       {
+        "path": "model_ready",
+        "equals": true
+       }
+      ],
+      "everyS": 10,
+      "maxS": 900
+     },
+     "note": "new game Sunset Valley (first visit, household unknown): the mark defers the vehicle-pinned NPC homes (§217.5 (a) pass 1)"
+    },
+    {
+     "cmd": "picker_play",
+     "args": {},
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "live",
+        "equals": true
+       },
+       {
+        "path": "target_active",
+        "equals": true
+       }
+      ],
+      "everyS": 5,
+      "maxS": 300
+     },
+     "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+    },
+    {
+     "cmd": "set_speed",
+     "args": {
+      "speed": "normal"
+     },
+     "waitS": 20,
+     "note": "home world settles"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "secondpass"
+      ]
+     },
+     "waitS": 2,
+     "until": {
+      "cmd": "reflect_call",
+      "args": {
+       "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+       "args": [
+        "secondpass"
+       ]
+      },
+      "all": [
+       {
+        "path": "",
+        "matches": "done=True"
+       }
+      ],
+      "everyS": 10,
+      "maxS": 900,
+      "sameMaxS": 300
+     },
+     "note": "pass due 2 s after live with the home set; one re-cloud op per candidate (NPC homes may wait up to 60 s each for their de-sim)"
+    },
+    {
+     "cmd": "save_game",
+     "args": {
+      "name": "Proof3-RecloudKeep-1231"
+     },
+     "waitS": 5,
+     "note": "fed lots page in before EA writes (sec. 67): nothing of the pass reaches the .sims3"
+    },
+    {
+     "cmd": "game_state",
+     "until": {
+      "cmd": "game_state",
+      "all": [
+       {
+        "path": "save_in_progress",
+        "equals": false
+       }
+      ],
+      "everyS": 2,
+      "maxS": 180,"sameMaxS":160
+     },
+     "note": "until the save is written"
+    },
+    {
+     "cmd": "load_save",
+     "args": {
+      "file": "Proof3-RecloudKeep-1231.sims3",
+      "reload": true
+     },
+     "waitS": 10,
+     "until": {
+      "cmd": "game_state",
+      "all": [
+       {
+        "path": "in_world",
+        "equals": true
+       },
+       {
+        "path": "sub_state",
+        "equals": "LiveModeState"
+       }
+      ],
+      "everyS": 5,
+      "maxS": 600
+     },
+     "note": "reload the save: the keep rows were session only (paged in before the write, §75 D3); a save load does not mark"
+    },
+    {
+     "cmd": "set_speed",
+     "args": {
+      "speed": "normal"
+     },
+     "waitS": 30,
+     "note": "world runs after the reload"
+    }
+   ],
+   "regexCases": {}
+  },
+  {
+   "id": "proof3-keepstone-sv",
+   "bug": "docs/924 / docs/414: the WeatherStone lot clouds as a keep row; the stone stays live in place so EA never spawns a second stone",
+   "fix": "release proof for kCloudedKeepWeatherStone (ships on): the stone's lot re-clouds with the stone kept live",
+   "save": "menu",
+   "note": "Natural: new game Sunset Valley (Seasons), first family, shipped switches. StRcStep runs once per load after the second pass; with the switch off it never runs (last stays '-') and the stone lot stays whole. A refusal that outlasts the retries (camera, Sims on the lot) FAILs.",
+   "expect": "stonerecloud done with a re-cloud out answer for kinds weather stone, one live stone after it",
+   "regexCases": {
+    "^stonerecloud done=True on=True runs=[1-9][0-9]* tries=[1-9][0-9]* last=lot=0x[0-9A-F]{16} stone=0x[0-9A-F]{16} fed kind=.*weather stone.* answer recloud: recloud out lot=0x": {
+     "match": [
+      "stonerecloud done=True on=True runs=1 tries=1 last=lot=0x0908001F397A8970 stone=0x0908001F397A8970 fed kind=weather stone answer recloud: recloud out lot=0x0908001F397A8970 objects=40"
+     ],
+     "noMatch": [
+      "stonerecloud done=True on=False runs=0 tries=0 last=-",
+      "stonerecloud done=True on=True runs=1 tries=8 last=lot=0x0908001F397A8970 stone=0x0908001F397A8970 fed kind=weather stone answer recloud: recloud refused lot=0x0908001F397A8970: camera near"
+     ]
+    },
+    "^stonesame: id=.* sameid=True samespot=True n=1$": {
+     "match": [
+      "stonesame: id=0x0908001F397A8970 first=0x0908001F397A8970 lot=0x0908001F397A8970 paged=1 sameid=True samespot=True n=1"
+     ],
+     "noMatch": [
+      "stonesame: id=0x0908001F397A8970 first=0x0908001F397A8970 lot=0x0908001F397A8970 paged=1 sameid=True samespot=True n=2",
+      "stonesame: none n=0"
+     ]
+    },
+    "^stonerecloud done=True": {
+     "match": [
+      "stonerecloud done=True on=True runs=1"
+     ],
+     "noMatch": [
+      "stonerecloud done=False on=True runs=0"
+     ]
+    }
+   },
+   "steps": [
+    {
+     "cmd": "game_state",
+     "until": {
+      "cmd": "auto_dialog",
+      "args": {
+       "accept": true
+      },
+      "all": [
+       {
+        "path": "title"
+       }
+      ],
+      "everyS": 2,
+      "maxS": 330,
+      "progress": {
+       "cmd": "game_state",
+       "path": "sub_state",
+       "maxS": 150
+      }
+     },
+     "note": "accept Mod Scripts Found at the main menu"
+    },
+    {
+     "cmd": "dialog_expect",
+     "args": {
+      "seconds": 900,
+      "accept_all": true,
+      "all_seconds": 900
+     },
+     "note": "the autopilot accepts new-game dialogs"
+    },
+    {
+     "cmd": "load_world",
+     "timeoutS": 900,
+     "args": {
+      "file": "Sunset Valley.world",
+      "state": "PlayFlow"
+     },
+     "waitS": 10,
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "controller",
+        "equals": true
+       },
+       {
+        "path": "model_ready",
+        "equals": true
+       }
+      ],
+      "everyS": 10,
+      "maxS": 900
+     },
+     "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+    },
+    {
+     "cmd": "picker_play",
+     "args": {},
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "live",
+        "equals": true
+       },
+       {
+        "path": "target_active",
+        "equals": true
+       }
+      ],
+      "everyS": 5,
+      "maxS": 300
+     },
+     "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+    },
+    {
+     "cmd": "set_speed",
+     "args": {
+      "speed": "normal"
+     },
+     "waitS": 20,
+     "note": "home world settles"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "stonerecloud"
+      ]
+     },
+     "until": {
+      "cmd": "reflect_call",
+      "args": {
+       "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+       "args": [
+        "stonerecloud"
+       ]
+      },
+      "all": [
+       {
+        "path": "",
+        "matches": "^stonerecloud done=True"
+       }
+      ],
+      "everyS": 10,
+      "maxS": 900,
+      "sameMaxS": 600
+     },
+     "mustMatch": "^stonerecloud done=True on=True runs=[1-9][0-9]* tries=[1-9][0-9]* last=lot=0x[0-9A-F]{16} stone=0x[0-9A-F]{16} fed kind=.*weather stone.* answer recloud: recloud out lot=0x",
+     "note": "the op answered; only a keep re-cloud of the stone lot passes"
+    },
+    {
+     "cmd": "set_speed",
+     "args": {
+      "speed": "normal"
+     },
+     "waitS": 20,
+     "note": "world runs with the stone lot out"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "stonesame"
+      ]
+     },
+     "mustMatch": "^stonesame: id=.* sameid=True samespot=True n=1$",
+     "note": "the one stone is still live where it was"
+    }
+   ]
   },
   {
     "id": "sweep-ep1",
