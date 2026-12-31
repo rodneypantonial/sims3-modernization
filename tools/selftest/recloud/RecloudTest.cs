@@ -453,7 +453,7 @@ static class RecloudTest
         Chk(RecloudCore.TaskKind(false, true, false, true, false, 2) == RecloudCore.kTkTerrarium && RecloudCore.TaskKind(false, true, false, true, false, 0) == RecloudCore.kTkLoose, "tasklots: terrarium pet and loose pet");
         Chk(RecloudCore.TaskKind(false, true, false, false, true, 0) == RecloudCore.kTkMarine && RecloudCore.TaskKind(false, true, false, false, false, 1) == RecloudCore.kTkOther, "tasklots: marine and unknown");
         for (int k = 0; k < RecloudCore.TkNames.Length; k++)
-            Chk(RecloudCore.TaskAllowed(k, true) == (k == RecloudCore.kTkCage || k == RecloudCore.kTkTerrarium) && !RecloudCore.TaskAllowed(k, false), "tasklots: allow list " + k);
+            Chk(RecloudCore.TaskAllowed(k, true) == (k == RecloudCore.kTkCage || k == RecloudCore.kTkTerrarium || k == RecloudCore.kTkLoose) && !RecloudCore.TaskAllowed(k, false), "tasklots: allow list " + k);
         Chk(RecloudCore.TaskAfterFail(1, 2, 0) == "recloud tasks-after-fail lot=0x0000000000000001 allowed=2 proxy=2 missing=0", "tasklots: all restarted");
         Chk(RecloudCore.TaskAfterFail(1, 2, 1).Contains("proxy=1 missing=1 FAULT"), "tasklots: a missing script is a fault");
         Converter<ulong, IEnumerable<ulong>> held = o => o == 1 ? new ulong[] { 2 } : o == 2 ? new ulong[] { 3, 1 } : new ulong[0];

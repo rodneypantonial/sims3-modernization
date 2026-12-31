@@ -82,9 +82,9 @@ const MUTATIONS: [string, string, string][] = [
   ['tasklots: Task allowed', 'if (once) return kTkOnce;', ''],
   ['tasklots: mod class allowed', 'if (!ea) return kTkMod;', ''],
   ['tasklots: loose pet counts as caged', 'parent == 2 ? kTkTerrarium : kTkLoose', 'kTkTerrarium'],
-  ['tasklots: marine life allowed', '(kind == kTkCage || kind == kTkTerrarium)', '(kind == kTkCage || kind == kTkTerrarium || kind == kTkMarine)'],
+  ['tasklots: marine life allowed', '(kind == kTkCage || kind == kTkTerrarium || kind == kTkLoose)', '(kind == kTkCage || kind == kTkTerrarium || kind == kTkLoose || kind == kTkMarine)'],
   ['tasklots: switch ignored', 'return on && (kind', 'return (kind'],
-  ['tasklots: terrarium stays refused', '(kind == kTkCage || kind == kTkTerrarium)', '(kind == kTkCage)'],
+  ['tasklots: terrarium stays refused', '(kind == kTkCage || kind == kTkTerrarium || kind == kTkLoose)', '(kind == kTkCage || kind == kTkLoose)'],
   ['tasklots: a missing script is no fault', '(missing > 0 ? " FAULT', '(missing > 1 ? " FAULT'],
   ['task: threaded object passes', 'if (threaded(id)) return', 'if (threaded(id) && id == 0) return'],
   ['task: only the first id is read', 'try { if (threaded(id))', 'try { if (id != 2 && threaded(id))'],
@@ -358,7 +358,7 @@ const rcSrc = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedRecloud
 // each part after the one before it (wiring checks of call order)
 const inOrder = (s: string, parts: string[]): boolean => { let at = 0; for (const p of parts) { const i = s.indexOf(p, at); if (i < 0) return false; at = i + p.length; } return true; };
 const WIRING: [string, (b: string, r: string) => boolean, (b: string, r: string) => [string, string]][] = [
-  ['task: the job pre-check refuses before any side effect, the last one sits before OutBegin', (_b, r) => inOrder(r, ['string taskWhy = RcTaskPre(id);', 'RtNpcHold(lot)', 'ClearArea(lot, "recloud"', 'why = RcTaskRefusal(id, kinds', 'CloudedIc.OutBegin(lo, hi)']),
+  ['task: the job pre-check refuses before any side effect, the last one sits before OutBegin', (_b, r) => inOrder(r, ['petWhy = RcPetSettle(id, lot, pets, ', 'string taskWhy = RcTaskPre(id);', 'RtNpcHold(lot)', 'ClearArea(lot, "recloud"', 'RcPetSettle(id, lot) ?? RcTaskRefusal(id, kinds', 'CloudedIc.OutBegin(lo, hi)']),
     (b, r) => [b, r.replace('string taskWhy = RcTaskPre(id);', 'string taskWhy = null;')]],
   ['task: the harness pick skips a lot the job refuses', (_b, r) => r.includes('?? RcTaskPre(lot.LotId) : null;\n                return') || r.includes('?? RcTaskPre(lot.LotId) : null;\r\n                return'),
     (b, r) => [b, r.replace('new OhSeen()) ?? RcTaskPre(lot.LotId)', 'new OhSeen())')]],
@@ -456,7 +456,7 @@ const WIRING: [string, (b: string, r: string) => boolean, (b: string, r: string)
     (b, r) => [b, r.replace('now = RecloudCore.ReloadNow(now, saved, hidden);', '')]],
   ['rerun-open-1209 RcRun reuses the kept pick and stores it', (_b, r) => inOrder(r, ['bool kept = RecloudCore.PickKept(op);', 'if (kept && sRcNpcPick != 0) id = sRcNpcPick;', 'if (id == 0) id = RcPick();', 'if (kept) sRcNpcPick = id;']),
     (b, r) => [b, r.replace('if (kept) sRcNpcPick = id;', '')]],
-  ['docs/399 S2 off path: the one-call op drives the iterator unstepped to its end (same op order, one call); all 6 yields sit behind stepped (5 + the S3 reset step; 12 stepped guards: the docs/12391 statics warm-up and sliced ids walk yield only when stepped; the sliced walk is chosen by CloudedCore.RecloudSlicedWalk(stepped, ...) since the feed op slices too: the docs/416 trigger pre-check, the S3 Global rehold, the docs/399 sec. 10.2 O1-a pre-decide the docs/1002 G6 festival re-check and the audit G2-5 test hold before the last owner ask are guards without a yield)', (_b, r) => r.includes("RcOutIter(id, sliced, ans, stepped);") && /RcOutTry\(id, sliced, ans, false\);\s+while \(it\.MoveNext\(\)\) \{ \}/.test(r) && (r.match(/yield return true/g) || []).length === 6 && (r.match(/if \(stepped/g) || []).length === 11 && r.includes('if (s.Stepped) FpoGlobalRehold(s.Id);'),
+  ['docs/399 S2 off path: the one-call op drives the iterator unstepped to its end (same op order, one call); all 6 yields sit behind stepped (5 + the S3 reset step; 12 stepped guards: the docs/12391 statics warm-up and sliced ids walk yield only when stepped; the sliced walk is chosen by CloudedCore.RecloudSlicedWalk(stepped, ...) since the feed op slices too: the docs/416 trigger pre-check, the S3 Global rehold, the docs/399 sec. 10.2 O1-a pre-decide the docs/1002 G6 festival re-check and the audit G2-5 test hold before the last owner ask are guards without a yield)', (_b, r) => r.includes("RcOutIter(id, sliced, ans, stepped);") && /RcOutTry\(id, sliced, ans, false\);\s+while \(it\.MoveNext\(\)\) \{ \}/.test(r) && (r.match(/yield return true/g) || []).length === 6 && (r.match(/if \(stepped/g) || []).length === 12 && r.includes('if (s.Stepped) FpoGlobalRehold(s.Id);'),
     (b, r) => [b, r.replace('RcOutTry(id, sliced, ans, false);', 'RcOutTry(id, sliced, ans, true);')]],
   // docs/370 §217.7: the page-out records the slotted effects into the slice and the RcLot; the page-in re-slots before the fx restore and the census
   ['§217.7 page-out records the slotted effects and hands them to the page-in', (_b, r) => inOrder(r, ['List<ulong> orphanFx = RcOrphanFx(id, nativeOnly, before);', 'Dictionary<ulong, RecloudCore.FxSlot> fxSlots = RcFxSlots(nativeOnly);', 'sl.FxSlots = fxSlots;']) && r.includes('r.FxSlots = s.FxSlots;'),

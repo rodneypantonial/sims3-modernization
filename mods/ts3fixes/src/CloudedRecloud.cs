@@ -300,7 +300,7 @@ namespace Ts3Fixes
             if (!once && x != ScriptExecuteType.Threaded) return -1;
             bool ea = RcEaType(g);
             int parent = g.Parent is BirdCage ? 1 : g.Parent is MinorPetTerrarium ? 2 : 0;
-            return RecloudCore.TaskKind(once, ea, g.GetType() == typeof(BirdCage), g is MinorPet, g is MarineLifeBase, parent);
+            return RecloudCore.TaskKind(once, ea, g.GetType() == typeof(BirdCage) || g.GetType() == typeof(Sims3.Gameplay.Objects.Decorations.BirdTree), g is MinorPet, g is MarineLifeBase, parent);
         }
 
         // step A census, read only: once per world load (RtStep, 2 ms a step) and "recloud-tasks?". Counts LOTS per cause over every
@@ -741,7 +741,7 @@ namespace Ts3Fixes
             try
             {
                 bool used = false;
-                foreach (ulong id in ids) { GameObject g = RcObj(id); if (g != null && (g.InUse || (g.ActorsUsingMe != null && g.ActorsUsingMe.Count > 0))) used = true; }
+                foreach (ulong id in ids) { GameObject g = RcObj(id); if (g != null && RcUseHolds(g)) used = true; }
                 f.ObjectsInUse = CldB(used);
             }
             catch (Exception) { f.ObjectsInUse = CloudedCore.kUnknown; }
@@ -980,6 +980,24 @@ namespace Ts3Fixes
             DiagLine("recloud: stale lot=0x" + id.ToString("X16") + " changed: " + what);
         }
 
+        // what this job's reset step cancels or resets: left out of the stamp, so our own cancel is not "changed since the walk began"
+        static readonly Dictionary<ulong, bool> sRcOurs = new Dictionary<ulong, bool>();
+        static bool RcPlayerUses(GameObject g)
+        {
+            if (g.ActorsUsingMe != null) foreach (Sim s in g.ActorsUsingMe) if (s != null && UdPlayer(s)) return true;
+            return false;
+        }
+        static void RcMarkOurs(List<ulong> vector)
+        {
+            foreach (ulong v in vector)
+            {
+                GameObject g = RcObj(v);
+                if (g == null || g is Sim || g.HasBeenDestroyed || !FpoBusy(g) || RcPlayerUses(g)) continue;
+                sRcOurs[v] = true;
+                foreach (Sim u in FpoUsers(g)) if (!UdPlayer(u)) sRcOurs[u.ObjectId.Value] = true;
+            }
+        }
+
         static long RcGen(ulong id)
         {
             try
@@ -1000,7 +1018,7 @@ namespace Ts3Fixes
                     if (s == null || s.HasBeenDestroyed) continue;
                     long k = 0;
                     if (UdPlayer(s)) k = RcGenSim(s, lot, parts);
-                    else if (s.LotCurrent == lot) { k = RecloudTriggerCore.Mix(2, (long)s.ObjectId.Value); parts["npc 0x" + s.ObjectId.Value.ToString("X")] = "on-lot"; }
+                    else if (s.LotCurrent == lot && !sRcOurs.ContainsKey(s.ObjectId.Value)) { k = RecloudTriggerCore.Mix(2, (long)s.ObjectId.Value); parts["npc 0x" + s.ObjectId.Value.ToString("X")] = "on-lot"; }
                     unchecked { set += k; }   // order-free
                 }
                 h = RecloudTriggerCore.Mix(h, set);
@@ -1010,7 +1028,7 @@ namespace Ts3Fixes
                 {
                     ulong oid = CloudedIc.LotObject(Lo(id), Hi(id), i);
                     GameObject g = RcObj(oid);
-                    if (g != null && (g.InUse || (g.ActorsUsingMe != null && g.ActorsUsingMe.Count > 0))) unchecked { used += RecloudTriggerCore.Mix(3, (long)oid); }
+                    if (g != null && !(sRcOurs.ContainsKey(oid) && !RcPlayerUses(g)) && (g.InUse || (g.ActorsUsingMe != null && g.ActorsUsingMe.Count > 0))) unchecked { used += RecloudTriggerCore.Mix(3, (long)oid); }
                 }
                 h = RecloudTriggerCore.Mix(h, used);
                 h = h == 0 ? 1 : h;
@@ -1371,7 +1389,7 @@ namespace Ts3Fixes
                 if (g.HasBeenDestroyed) return at + "already destroyed";
                 string lr = RecloudCore.LotRefusal(g.GetType(), typeof(Sim.Placeholder), g.LotCurrent == lot);
                 if (lr != null) return at + lr + RcObjText(g) + RcPlaceholderText(g);
-                if (g.InUse) return at + "in use" + RcObjText(g);
+                if (g.InUse && RcUseHolds(g)) return at + "in use" + RcObjText(g);
                 int hops = 0;
                 for (IGameObject q = g.Parent; q != null; q = q.Parent)
                 {
@@ -1926,10 +1944,21 @@ namespace Ts3Fixes
             // RecloudTriggerCore.kSliceUs (yield false ends the sim step) before the census; every RcFacts below reads this walk. Its
             // generation stamp (RcGen) is read again before the facts act and at the commit: changed = no page-out (stale, retry later).
             RcSlicedWalk sw = null; long swGen = 0;
+            // pets and cages to rest first, before the walk, the census and every other side effect (freeze reset, ClearArea).
+            // A stepped job ends the sim step each time the budget is used; the commit below reads them all again.
+            PetRun pets = new PetRun(); bool petsMore; string petWhy;
+            while (true)
+            {
+                petWhy = RcPetSettle(id, lot, pets, stepped ? kPetBudgetUs : long.MaxValue, out petsMore);
+                if (!petsMore) break;
+                yield return false;
+            }
+            if (petWhy != null) { c[kRcTask]++; c[kRcRefused]++; string psl = "recloud refused lot=0x" + id.ToString("X16") + ": " + petWhy; DiagLine(psl); ans[0] = "recloud: " + psl; yield break; }
             // docs/370 §187 / rerun7: the born-second-pass feed op slices its walk too (two unsliced ~41k-object household walks per refused attempt before)
             if (CloudedCore.RecloudSlicedWalk(stepped, RtOurs(id), Cb2Feeding(id), ScSlices(id)))
             {
                 RcStage("walk-sliced");
+                sRcOurs.Clear();
                 swGen = RcGen(id);
                 sw = new RcSlicedWalk();
                 int ws;
@@ -1951,7 +1980,7 @@ namespace Ts3Fixes
             List<string> before = RcCensus(id, vector);
             string rkWhy = RkBegin(lot, id, vector);   // docs/1003 RabbitHoleCloud: kept rabbit holes + door jigs leave the vector (off: null, nothing trimmed)
             if (rkWhy != null) { c[kRcRefused]++; string rkl = "recloud refused lot=0x" + id.ToString("X16") + ": " + rkWhy; DiagLine(rkl); ans[0] = "recloud: " + rkl; yield break; }
-            // before any side effect (freeze reset, ClearArea)
+            // before any other side effect (freeze reset, ClearArea)
             string taskWhy = RcTaskPre(id);
             if (taskWhy != null) { c[kRcTask]++; c[kRcRefused]++; string tsl = "recloud refused lot=0x" + id.ToString("X16") + ": " + taskWhy; DiagLine(tsl); ans[0] = "recloud: " + tsl; yield break; }
             OhSeen ohSeen = new OhSeen();
@@ -1983,6 +2012,13 @@ namespace Ts3Fixes
                 // F step 6 (docs/399 S3, between the census and the facts): transient objects are reset (users cancelled first, one yield per object)
                 string[] rw = new string[1]; int[] rn = new int[1];
                 sRcStageCur = "reset";   // docs/1056 step 1: step label only, no line
+                if (sw != null && ShortcutOn("cloudedrecloudcagedpets"))
+                {
+                    // others' changes up to here are still noticed; the stamp is then taken again without what the reset step touches
+                    string st0 = RcStale(id, vector, swGen);
+                    if (st0 != null) { ans[0] = st0; yield break; }
+                    RcMarkOurs(vector); swGen = RcGen(id);
+                }
                 IEnumerator<bool> rs = FpoResetIter(lot, vector, rw, rn);
                 while (rs.MoveNext()) yield return true;
                 if (rn[0] > 0) { vector.Clear(); before = RcCensus(id, vector); RkTrim(id, vector); pose = RcPose(id, RkOn(id) ? sRkKeep : null); fieldRefs = RcRefs(vector); FpoGlobalHold(vector); }   // a reset may destroy: the census is read again, new timers held
@@ -2036,6 +2072,7 @@ namespace Ts3Fixes
                     // on the lot refuses this pass ("desim in flight"), so the page-out runs on the next pass, once the Sims are gone.
                     string refs;
                     int phTakes = sFt4PhTakes;
+                    sRtPre = true;
                     if (RtGameOp(id)) why = RtStay(id, RtNpcHold(lot));   // docs/416 sec. 1, every game-started op: before ClearArea, which then finds nobody to clear
                     if (why == null && KoOurs(id)) why = KoHold(lot);   // clouddesimkeep: an occupied home stays in; a harness op is not asked
                     if (why == null && rf.DesimClear == CloudedCore.kYes) why = RcBeforeTakes(id);
@@ -2046,6 +2083,7 @@ namespace Ts3Fixes
                     // ClearArea destroyed a far Sim's placeholder that the lot census still lists: the next ask lists the lot again
                     else if (sFt4PhTakes != phTakes) why = "placeholder taken (retry)";
                     else why = RtStay(id, RcRouteClear(lot)) ?? RcObjectsRefusal(lot, rkDrop);   // §217.6: kept objects stay live, never a reason to refuse
+                    if (why != null && why.Contains("desim in flight") && DrNpcPass()) DrWaitOut(id);
                 }
             }
             catch (Exception x) { why = "check threw " + x.GetType().Name + " (unknown scope)"; }
@@ -2152,7 +2190,7 @@ namespace Ts3Fixes
             ohSeen.Write = true;   // cloudedleftovers acts only here, the last owner test
             if (why == null) why = OhRefusal(lot, rkDrop, kept, ohSeen);   // docs/2016: no yield from here to the write; asks only what came since the first answer
             RcLap("owner");
-            if (why == null && (why = RcTaskRefusal(id, kinds, sHsKeepPort.ContainsKey(id) ? rkKept : null)) != null) c[kRcTask]++;   // same step as OutBegin / OutWrite
+            if (why == null && (why = RcPetSettle(id, lot) ?? RcTaskRefusal(id, kinds, sHsKeepPort.ContainsKey(id) ? rkKept : null)) != null) c[kRcTask]++;   // same step as OutBegin / OutWrite
             RcLap("task");
             if (why == null) why = RhRecloudGate(lot);   // docs/370 sec. 159 (G5): refusal + job detach before any rabbit hole is destroyed (a refused later step: the parked jobs rebind in RhTick)
             RcLap("rhgate");
@@ -2275,7 +2313,7 @@ namespace Ts3Fixes
                 RcLap("record");
                 sl.Drop = rkDrop; sl.Stepped = stepped;
                 // cloudedrecloudgapdetach: a sliced drop detaches in the first slice's step; every flush runs it first (RcSliceTick)
-                if (sliced && ShortcutOn("cloudedrecloudgapdetach")) { sl.GapKept = RcLayout(kept); sl.GapIds = RcLotIds(id); }
+                if (sliced && ShortcutOn("cloudedrecloudgapdetach")) { sl.GapKept = RcLayout(kept); sl.GapIds = RcLotIds(id); if (stepped) FpoGlobalRehold(id); }   // the Global timers do not run in the gap
                 else RcSliceDetach(sl);
             }
             catch (Exception x)
@@ -2327,6 +2365,7 @@ namespace Ts3Fixes
             RcStage("detach");
             List<Inventory> empty = new List<Inventory>();
             s.Detached = RcDetach(s.Kept, empty);
+            FpoGlobalRelease(s.Id, true);   // held over a gap only (else already released: no-op)
             AcCapture(lot, s.Id, s.Drop);   // §217.6: a kept object keeps its alarms live   // docs/clouded-mutations-objtime.md §4: persisted alarms of the paged objects, before the drop clears them
             CphNote(lot, s.Id, s.Drop);   // §4.4: the home's babies and toddlers without a body, checked at the page-in
             if (s.Stepped) FpoGlobalRehold(s.Id);   // S3: the Global timers of the lot objects wait again until the drop ends (a flush or the last slice)

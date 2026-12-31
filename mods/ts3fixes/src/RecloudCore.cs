@@ -573,7 +573,7 @@ namespace Ts3Fixes
             return marine ? kTkMarine : kTkOther;
         }
         // step B: only EA's bird cages and EA's caged small pets may lose their task to the lot save (cloudedrecloudcagedpets)
-        public static bool TaskAllowed(int kind, bool on) { return on && (kind == kTkCage || kind == kTkTerrarium); }
+        public static bool TaskAllowed(int kind, bool on) { return on && (kind == kTkCage || kind == kTkTerrarium || kind == kTkLoose); }
         // after a failed page-out: `missing` = allowed objects without a script proxy. Managed code cannot see the script's context.
         public static string TaskAfterFail(ulong lot, int allowed, int missing)
         {
