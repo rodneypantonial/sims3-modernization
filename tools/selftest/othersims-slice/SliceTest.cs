@@ -53,6 +53,19 @@ static class SliceTest
         Check(OsSliceCore.InCar(car, other, car), "posture container");
         Check(!OsSliceCore.InCar(car, other, other), "elsewhere");
         Check(!OsSliceCore.InCar(null, null, null), "no car");
+        // burglar hand-over: 7 objects, 20 ms each; object 5 destroyed, a load between slices keeps only the list
+        List<int> goods = new List<int>(new int[] { 1, 2, 3, 4, 5, 6, 7 }), got = new List<int>();
+        OsSliceCore.Item<int> gone = delegate(int o) { return o == 5; };
+        OsSliceCore.Item<int> give = delegate(int o) { got.Add(o); t += 20000; return true; };
+        OsSliceCore.Clock clock = delegate { return t; };
+        Check(OsSliceCore.HandOver(goods, gone, give, OsSliceCore.kLimitUs, clock) == OsSliceCore.kMoreLater && goods.Count == 4, "one slice, rest stays listed");
+        goods = new List<int>(goods);   // as loaded again
+        Check(OsSliceCore.HandOver(goods, gone, give, OsSliceCore.kLimitUs, clock) == OsSliceCore.kAllGiven && goods.Count == 0, "rest on a later pass");
+        Check(string.Join(",", got.ConvertAll<string>(delegate(int o) { return o.ToString(); }).ToArray()) == "1,2,3,4,6,7", "each once, destroyed skipped");
+        goods.Add(8); goods.Add(9);
+        Check(OsSliceCore.HandOver(goods, gone, delegate(int o) { return false; }, OsSliceCore.kLimitUs, clock) == OsSliceCore.kRefused && goods.Count == 2, "refused stays");
+        Check(OsSliceCore.HandOver(goods, gone, delegate(int o) { throw new InvalidOperationException(); }, OsSliceCore.kLimitUs, clock) == OsSliceCore.kRefused
+            && goods.Count == 2 && OsSliceCore.HandOverThrew == "InvalidOperationException", "throw holds");
         return fail == 0 ? 0 : 1;
     }
 }

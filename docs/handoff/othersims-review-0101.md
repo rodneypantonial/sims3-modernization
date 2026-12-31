@@ -24,14 +24,17 @@ Branch `bugfix/othersims-review-0101` from 1d64ed9d02. No game run, gate or self
 - After a sent `rowat`, answer 0 means: no row at i, or `!g_plOpen || !g_rowReady` (`simrows.cpp` `RowLine`). `mReady` true means `rowload` answered 1; `g_rowReady` goes false only in another `rowload` (sent once per load), `g_plOpen` only in the `open` line of a world load, after `sRows.Quit()` [verified in code].
 - `Get()`'s second ask is defensive only.
 
+## Burglar hand-over sliced
+- `OsSliceCore.HandOver` (moved from `OsVisitCore`): about 50 ms a pass, object leaves `StolenObjects` only after it, so the list (saved by EA) is the position. A destroyed object just leaves the list. `why=goods going over` until empty; police and burglar exit only after.
+- Limits: a load between slices forgets `Verdict` (session), rolled again, the rest may go the other way; event 0x91 fires only if the last slice keeps. Between passes EA's own situation runs on and may end it first, as after a refusal [inferred].
+
 ## Left
-- Burglar hand-over loop (`OsVisitCore.HandOver`, up to 100 objects): not sliced.
 - Mutant run of othersims, othersimsbehave: not run here (merger). Cases in othersims-core / simrows on merge/othersims-port-1231: not compared.
 
 ## Timer places (for CsBegin/CsEnd)
 - Re-cloud work and handler: `OsStep` (CloudedOtherSims.cs, called from CloudedBorn.cs).
 - Re-cloud work: `OsActStep` (CloudedOtherSims.cs, from `OsStep`); `OsPass` (same file). `OsActOn` only queues now.
-- Per-Sim check: the `ActQueue.Tick` call in `OsActStep`; the `Walk` in `OsMayClear`; theft step in `OsVisitSettle` (CloudedOtherSimsVisitors.cs, `OsSliceCore.Walk`).
+- Per-Sim check: the `ActQueue.Tick` call in `OsActStep`; the `Walk` in `OsMayClear`; theft step and goods hand-over in `OsVisitSettle` (CloudedOtherSimsVisitors.cs, `OsSliceCore.Walk`, `OsSliceCore.HandOver`).
 
 ## Mummy and the player's sarcophagus (not changed)
 `CloudedOtherSimsMummy.cs:117` skips `TombMummyCreate` while a mummy row waits. To follow "never stop a player action": let EA create the mummy, then after it repair: drop the waiting row and, if the old

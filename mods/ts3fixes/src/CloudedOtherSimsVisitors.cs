@@ -274,7 +274,8 @@ namespace Ts3Fixes
                 switch (OsVisitCore.Step(false, bs.Worker != null, bs.StolenObjects.Count, officer != null, true, curfew, teenCount))
                 {
                     case OsVisitCore.kStepGoods:
-                        bool all = OsVisitCore.HandOver<GameObject>(bs.StolenObjects, delegate(GameObject o)
+                        // a slice a pass, like the theft. shortcut: a load between slices rolls the verdict again, the rest may go the other way
+                        int gave = OsSliceCore.HandOver<GameObject>(bs.StolenObjects, delegate(GameObject o) { return o == null || o.HasBeenDestroyed; }, delegate(GameObject o)
                         {
                             if (!keeps) return home.SharedFamilyInventory.Inventory.TryToAdd(o);
                             // already listed: EA paid for it (LeaveSuccessful keeps its list), or we did
@@ -283,9 +284,9 @@ namespace Ts3Fixes
                             home.ComeAndSeeOutOfWorldObjects.Add(o);
                             bs.Worker.ModifyFunds(o.Value);
                             return true;
-                        });
-                        if (OsVisitCore.HandOverThrew != null) DiagLine("other-sims: visitor hand-over threw " + OsVisitCore.HandOverThrew);
-                        if (!all) { why = "goods refused"; return; }
+                        }, OsSliceCore.kLimitUs, CbNowUs);
+                        if (OsSliceCore.HandOverThrew != null) DiagLine("other-sims: visitor hand-over threw " + OsSliceCore.HandOverThrew);
+                        if (gave != OsSliceCore.kAllGiven) { why = gave == OsSliceCore.kRefused ? "goods refused" : "goods going over"; return; }
                         if (keeps) foreach (Sim x in home.Sims) EventTracker.SendEvent((EventTypeId)0x91, x);
                         break;
                     case OsVisitCore.kStepPoliceExit:

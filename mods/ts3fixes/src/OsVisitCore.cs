@@ -8,7 +8,6 @@ namespace Ts3Fixes
 {
     public static class OsVisitCore
     {
-        public delegate bool Give<T>(T one);          // the game's mscorlib has no Func
         public delegate bool Roll(double p);
         public const int kScopeOther = 0, kScopeOwn = 1, kScopeUnknown = 2, kScopeGuest = 3;
         // lotHousehold: the lot's EffectiveHousehold is set; anything not known counts as unknown, never as another household
@@ -98,20 +97,6 @@ namespace Ts3Fixes
             if (outcome == kAlarmKeeps) return kKeeps;
             if (outcome == kPoliceRoll) return officerWins() ? kReturns : kKeeps;
             return kTheftThenKeeps;
-        }
-
-        // one object at a time, off the list only after the hand-over. false = hold, the rest stays for the next pass
-        public static string HandOverThrew;   // exception type of the last throw, for the caller to log
-        public static bool HandOver<T>(IList<T> goods, Give<T> give)
-        {
-            HandOverThrew = null;
-            while (goods.Count > 0)
-            {
-                try { if (!give(goods[0])) return false; }
-                catch (Exception x) { HandOverThrew = x.GetType().Name; return false; }
-                goods.RemoveAt(0);
-            }
-            return true;
         }
 
         public const int kStepGoods = 0, kStepPoliceExit = 1, kStepBurglarExit = 2, kStepDone = 3, kStepHold = 4;

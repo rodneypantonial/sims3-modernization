@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace Ts3Fixes
@@ -20,6 +21,27 @@ namespace Ts3Fixes
                 if (next < count && now() - t0 >= limitUs) return false;
             }
             return true;
+        }
+
+        public const int kAllGiven = 0, kMoreLater = 1, kRefused = 2;
+        public delegate bool Item<T>(T one);
+        public static string HandOverThrew;   // exception type of the last throw, for the caller to log
+
+        // goods hand-over, one object at a time, off the list only afterwards: the list is the position, and it is in the save.
+        // A destroyed object only leaves the list. kRefused = hold, the rest stays for the next pass
+        public static int HandOver<T>(IList<T> goods, Item<T> gone, Item<T> give, long limitUs, Clock now)
+        {
+            HandOverThrew = null;
+            bool refused = false;
+            int next = 0;
+            bool walked = Walk(goods.Count, ref next, limitUs, now, delegate(int n)
+            {
+                try { if (!gone(goods[0]) && !give(goods[0])) refused = true; }
+                catch (Exception x) { HandOverThrew = x.GetType().Name; refused = true; }
+                if (!refused) goods.RemoveAt(0);
+                return !refused;
+            });
+            return refused ? kRefused : walked ? kAllGiven : kMoreLater;
         }
 
         // act pass: lots wait in a row, each tick asks the head lot's Sims not asked yet until the time is up
@@ -48,6 +70,11 @@ namespace Ts3Fixes
         public static bool InCar(object car, object parent, object container) { return car != null && (parent == car || container == car); }
     }
 }
+// mutant: ["hand-over has no time limit","bool walked = Walk(goods.Count, ref next, limitUs,","bool walked = Walk(goods.Count, ref next, long.MaxValue,"]
+// mutant: ["refused object leaves the list","if (!refused) goods.RemoveAt(0);","goods.RemoveAt(0);"]
+// mutant: ["destroyed object handed over","if (!gone(goods[0]) && !give(goods[0]))","if (!give(goods[0]))"]
+// mutant: ["throw counts as given","HandOverThrew = x.GetType().Name; refused = true;","HandOverThrew = x.GetType().Name;"]
+// mutant: ["unfinished counts as done","walked ? kAllGiven : kMoreLater","kAllGiven"]
 // mutant: ["lot queued twice","if (!Lots.Contains(lot)) Lots.Add(lot);","Lots.Add(lot);"]
 // mutant: ["asked Sim asked again","if (!mDone.ContainsKey(s)) todo.Add(s);","todo.Add(s);"]
 // mutant: ["done set kept for the next lot","Lots.RemoveAt(0); mDone.Clear();","Lots.RemoveAt(0);"]
