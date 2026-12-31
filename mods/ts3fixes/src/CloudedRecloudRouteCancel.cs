@@ -22,8 +22,7 @@ namespace Ts3Fixes
             {
                 if (UdPlayer(s) || s.SimDescription == null || FevClaimed(s.SimDescription.SimDescriptionId)) return false;
                 // the NPC cancel guards: household / unknown scope, on screen, role / service, household tie, protected action, situation
-                RtNc c = RtNcAsk(s, "route", lot.LotId);
-                if (c == null) return false;
+                if (RtNcAsk(s, "route", lot.LotId) == null) return false;
                 string key = s.SimDescription.SimDescriptionId.ToString("X") + ":" + lot.LotId.ToString("X16");
                 RxTry e;
                 if (!sRx.TryGetValue(key, out e)) { if (sRx.Count >= 512) sRx.Clear(); sRx[key] = e = new RxTry(); }
@@ -42,7 +41,7 @@ namespace Ts3Fixes
                 {
                     InteractionInstance i = s.InteractionQueue.GetCurrentInteraction();
                     if (i != null) act = i.GetType().Name;
-                    TrCapture(s, c.Errand, lot.LotId);
+                    TrCapture(s, sRtNc[s].Errand, lot.LotId);
                     s.InteractionQueue.CancelAllInteractions();
                     ok = true;
                 }
