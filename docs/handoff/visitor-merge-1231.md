@@ -31,3 +31,12 @@ Open:
    - `ScGateHook.StrayHook` CAN sleep: EA `StrayPets.GetStrayForLot` > `Relationship.Get` > ... > `OutfitUtils.SetOutfit` > `Simulator.Sleep`. The list entry is wrong. Fix: frozen `StrayHook_v037` (the v0.3.7 body) plus its remap, as `StrayHook_v036` (docs/1021-old-hook-bodies.md); check `SepPick` too.
    - `VipRefreshHook`: `RefreshVIPRooms` and `VipRefresh` sleep-free; only unresolved call is `ResortGuestCore.DoorOwed` predicates (read `RgSkipRefresh`'s two lambdas, then write "verified").
    - `BEp4WhHook.FindHook`: `FindGoodLot` sleep-free; the one hit goes `WlsHorsePick` > `Sim.FullName` > `Localization` > ... > time traveler, very likely false (name keys take no tokens). Cut the `get_FullName` edges, rerun the reachability over the whole hook, then write "verified".
+
+## Fifth agent (2026-12-31)
+- Frozen `StrayHook_v037` and `FindHook_v037` (both hooks can reach `Simulator.Sleep` statically; `FindHook` via lot and Sim name getters, so frozen rather than argued away). Their allow.txt entries are gone; the now unused oldframes line for StrayHook@v0.3.6 too. `VipRefreshHook.RefreshHook` entry now says verified.
+- save-matrix self-check: no strictness lost (`reloadCheckArgs` still appends `strictArgs`); only the assert was stale. rc 0.
+- recloudtrigger `--mutate`: 259 killed, 0 survived, rc 0.
+- registry.ts check: this branch adds no problem. A single-checkout copy of HEAD gives 0 (release 69f7842983 also 0); the 34 show only when the main checkout's ledger and source are scanned too, and this branch does not change the reservations file, registry.md or registry.ts.
+- rc 0: hookbodies, oldframes, householdexempt, cloudedsliced, fix-repro-check, EA 1.69 ts3fixes compile.
+- Not run: selftest-all, gate, game. Untracked scratch left in the worktree: native/ts3native/visitor-merge-1231-out/ (and ignored build/visitor-merge-1231*).
+- Left: queue.ts self-check "identity collisions" (fixed on bugfix/audit-deadswitch-1231).
