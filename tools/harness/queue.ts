@@ -257,7 +257,7 @@ import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { appendFileSync, copyFileSync, cpSync, createWriteStream, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readSync, openSync, closeSync, realpathSync, symlinkSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { basename, dirname, join, normalize, resolve, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, normalize, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import { CSV_HEADER, csvLine, summarize, type AgeRow } from './age-report.ts';
 import { ledgerReport } from './mono-ledger-report.ts';
@@ -1872,6 +1872,7 @@ export const missingWorlds = (steps: unknown, has: (f: string) => boolean): stri
 // InstalledWorlds (atlas-born-paged-1126 was refused for Sunset Valley); game root = Bin/../..
 export function worldInstalled(f: string, user: string, gameRoot: string): boolean {
   if (existsSync(join(user, 'InstalledWorlds', f))) return true;
+  if (!isAbsolute(gameRoot)) return false; // off Windows the folder of a C:\ path is '.': that would list the repo
   const shipped = (d: string) => existsSync(join(d, 'GameData', 'Shared', 'NonPackaged', 'Worlds', f));
   if (shipped(gameRoot)) return true;
   try { return readdirSync(gameRoot, { withFileTypes: true }).some(e => e.isDirectory() && shipped(join(gameRoot, e.name))); } catch { return false; }
@@ -2639,7 +2640,7 @@ if (values['self-check']) {
       assert.doesNotThrow(() => parseQueue([{ id: 'v', asi: 'x', save: 'S', neverLogAllow: al, regexCases: rc, run: { soak: { minutes: 1 } } }]));
       assert.throws(() => parseQueue([{ id: 'v', asi: 'x', save: 'S', neverLogAllow: al, regexCases: {}, run: { soak: { minutes: 1 } } }]), /no case for/);
     }
-    const cpp = readFileSync(join(import.meta.dirname, '../../native/ts3native/clouded.cpp'), 'utf8');
+    const cpp = ['clouded.cpp', 'clouded-sliced-ops.inl'].map(f => readFileSync(join(import.meta.dirname, '../../native/ts3native', f), 'utf8')).join('\n');
     const guard = readFileSync(join(import.meta.dirname, '../../mods/ts3fixes/src/CloudedSaveGuard.cs'), 'utf8');
     const guardCore = readFileSync(join(import.meta.dirname, '../../mods/ts3fixes/src/CloudedSaveGuardCore.cs'), 'utf8');
     const recloud = readFileSync(join(import.meta.dirname, '../../mods/ts3fixes/src/CloudedRecloud.cs'), 'utf8');
@@ -5425,7 +5426,7 @@ for (const [n, j] of jobs.entries()) {
     const c1 = afterRun?.native ?? await get('native');
     if (j.nativeRequire) row.nativeDelta = nSegs.length ? sumDeltas([...nSegs, flatDelta(nFrom, c1)]) : flatDelta(c0, c1);
     // no world loaded (save "menu", e.g. the dxdiag-cache menu arms 11-17): no route plan can run, so 0 async jobs is no void
-    const idle = j.run.menuMemory || j.run.matrix || noOurs(j) || !j.save || j.save === 'menu' || earlyStopKeepsFail(row.verdict, c1) ? '' : asyncIdle(jobIniText, c0, c1, !!j.quitsGame); // the hook can still fail after the check: plans prove it ran
+    const idle = j.run.menuMemory || j.run.matrix || noOurs(j) || j.pairMismatch /* ts3fixes turned itself off, nothing plans async */ || !j.save || j.save === 'menu' || earlyStopKeepsFail(row.verdict, c1) ? '' : asyncIdle(jobIniText, c0, c1, !!j.quitsGame); // the hook can still fail after the check: plans prove it ran
     if (idle) { row.verdict.push(`FAIL: ${idle}`); row.selfCheckFail = idle; }
     // forced repro loops exercise one path: a default-on feature the job's own ini does not name may idle there (2026-10-25:
     // DeferFootprint voided the boat and Overwatch verify jobs), so it is a note; natural and bundle runs keep the void

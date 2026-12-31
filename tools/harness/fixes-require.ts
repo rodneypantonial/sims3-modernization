@@ -190,8 +190,9 @@ export function mustMatchOnPoll(s: { cmd: string; args?: unknown; mustMatch?: st
 // "left 0" race (2026-12-11, ~150 repros): a mustMatch that wants `status left 0` can read while a second mark re-clouds lots
 // (left 1..n, the fill still draining). Such a step is re-asked every 3 s for up to 60 s (or "mustMatchRetryS": N, 0 = off)
 // before it FAILs; the assertion keeps its strength (the fill must reach 0), only the read is no longer a single sample.
+// The same for `marks [1-9]` (2026-12-31, 302 steps ask right after picker_play): the mark runs some seconds after the game goes live.
 export const mustMatchRetryS = (s: { mustMatch?: string; mustMatchRetryS?: number }): number =>
-  s.mustMatch ? (s.mustMatchRetryS ?? (/\bleft 0\b/.test(s.mustMatch) ? 60 : 0)) : 0;
+  s.mustMatch ? (s.mustMatchRetryS ?? (/\bleft 0\b|\bmarks \[1-9\]/.test(s.mustMatch) ? 60 : 0)) : 0;
 export async function mustMatchRetry<R extends { ok?: boolean; result?: unknown }>(s: { cmd: string; mustMatch?: string; hollow?: string; mustMatchRetryS?: number }, r: R,
   redo: () => Promise<R>, sleep: (ms: number) => Promise<unknown>, now: () => number = Date.now, everyS = 3): Promise<{ r: R; fail: string | null }> {
   const limit = mustMatchRetryS(s) * 1000, t0 = now();
@@ -217,6 +218,8 @@ export function verdictFail(expect: string | undefined, r: { ok?: boolean; resul
 }
 
 // repro.ts logMatch answer: only the matched text (its last line), so an until or mustMatch on it never sees text outside args.match
+// step "native_log" {match}: the last 20 lines of this run's ts3native.log that match, oldest first
+export const nativeLogAnswer = (text: string, match: string): string[] => { const re = new RegExp(match); return text.replace(/\r/g, '').split('\n').filter(l => re.test(l)).slice(-20); };
 export const logMatchAnswer = (text: string, match: string): string => `log_match: ${text.replace(/\r/g, '').match(new RegExp(match, 'm'))?.[0].split('\n').at(-1) ?? 'none'}`;
 
 // repros.json regex lint (2026-11-24 bp-dmx2s-venueclock-1 FAILed twice on an unescaped mustMatch /"adopted":[{/): every
@@ -320,6 +323,7 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
   // a log_match until / mustMatch is checked on the logMatch answer of its args.match cases (the rerun6 ts3fixes: prefix form is caught)
   const ev = 'cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 (out|stays in: )', evLine = 'ts3fixes: cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 stays in: recloud: refused';
   const evStep = (u: string, cases = true) => [{ id: 'x', regexCases: cases ? { [ev]: { match: [evLine], noMatch: ['ts3fixes: other'] } } : undefined, steps: [{ cmd: 'log_match', args: { match: ev }, until: { cmd: 'log_match', args: { match: ev }, all: [{ path: '', matches: u }] } }] }];
+  assert.deepEqual(nativeLogAnswer('a 1\r\nb\r\na 2\r\n', '^a \\d$'), ['a 1', 'a 2']); assert.deepEqual(nativeLogAnswer('b\n', '^a'), []);
   assert.equal(logMatchAnswer(`a\r\n${evLine}\r\n`, ev), 'log_match: cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 stays in: ');
   assert.deepEqual(reproRegexErrors(evStep('^log_match: cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 (out|stays in: )')), []);
   assert.match(reproRegexErrors(evStep('^log_match: ts3fixes: cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 (out|stays in: )')).join('\n'), /matches no logMatch answer/);
@@ -467,7 +471,7 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
     calls = 0;
     const plain = await mustMatchRetry({ cmd: 'reflect_call', mustMatch: 'left [1-9]' }, { ok: true, result: 'left 0' }, async () => (calls++, { ok: true, result: 'left 0' }), async () => {}, () => 0);
     assert.match(plain.fail ?? '', /does not match/); assert.equal(calls, 0);
-    assert.equal(mustMatchRetryS({ mustMatch: 'x left 0 y' }), 60); assert.equal(mustMatchRetryS({ mustMatch: 'left 0', mustMatchRetryS: 0 }), 0); assert.equal(mustMatchRetryS({ mustMatch: 'left [0-9]+' }), 0);
+    assert.equal(mustMatchRetryS({ mustMatch: 'x left 0 y' }), 60); assert.equal(mustMatchRetryS({ mustMatch: 'left 0', mustMatchRetryS: 0 }), 0); assert.equal(mustMatchRetryS({ mustMatch: 'left [0-9]+' }), 0); assert.equal(mustMatchRetryS({ mustMatch: 'status left [0-9]+ marks [1-9]' }), 60);
   }
   console.log('fixes-require selftest: PASS');
 })();
