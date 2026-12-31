@@ -55,3 +55,11 @@ Do it only if the game run shows (a) or `restore=` as a large part of `finish=`.
 - No result, stopped by the time limit used here: epcensus (60 s), householdexempt (60 s, in its mutants). recloud: stopped at 200 s, a
   second run with 900 s was not read when this was written (probe-out/clouding-pagein-1231-recloud.txt). Rerun all three.
 - The build intermediates build/clouding-pagein-1231 (about 18 MB) are still there: the delete was blocked by a hook.
+
+## Queue and suite pass (same day)
+- Repros `pagein-share-smoke-sv`, `pagein-share-sv`; queue `tools/harness/queues/clouding-pagein-share-1231-ea.json` (smoke about 10 min, arms about 25 min, both estimates); verdict `node tools/harness/pagein-share.ts <log folder>`. New Sunset Valley game, no save written. Not run.
+- ts3fixes pin `clpagein1231-ea169` is the EA 1.69 compile of 452576dd95, copied into game-copy and added to builds.json; repin to the final build.
+- Dry run, repro-loop, test-audit --at write: no lane fault left (pending-ledger P rows are not from this lane).
+- `recloud` rc 0 and `epcensus` rc 0 on 452576dd95. `cloudedcensus` section 220.4 is the same check 63726617ca updates: left as is.
+- `merge-tree` with merge/clouding-join-1231: no conflict (repros.json falls back to a text merge).
+- `householdexempt` (limit 3600 s) and `saveaudit` results: probe-out/clouding-pagein-1231-<suite>.txt; the join has a later saveaudit stub fix (8a53e6a85a).
