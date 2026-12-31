@@ -533,4 +533,4 @@ Part 2 (teens) and part 3: NOT BUILT, no code changed. Read so far, for the next
 - Fixed: savekept and saveaudit slices (stubs), 13 swap-audit rows (docs/242), fix-repro exemptions (not proven in game), realism rows, sweep-* block last in repros.json, selftest-all lists (othersims-mover, visitorclear, route-legs).
 - Known red: cloudedcensus section 220.4, owned by the Lenovo (bugfix/cloudedcensus-red-1231); nothing changed here.
 - No product code changed. No game run, no gate, not pushed.
-- Open: final `selftest-all --self-check` result (see the lane report).
+- `selftest-all --self-check` ok at d7cd58e864. Next: gate on the head, then push.
