@@ -140,8 +140,9 @@ const shape: [string, boolean][] = [
   ['keep: game-started jobs only, after RtNpcHold', /why = RtStay\(id, RtNpcHold\(lot\)\);[^\n]*\n\s*if \(why == null && KoOurs\(id\)\) why = KoHold\(lot\);/.test(rcl) && /KoOn\(\) && RtGameOp\(id\)/.test(dr) && /RecloudCore\.GameOp\(id, RtOurs\(id\), sCb2FeedLot, sScRunning\)/.test(dr)],
   ['keep: only a claim pages a home in or holds it', dr.includes('UD.RetLoadsHome(KoOn() && !DrNpcPass(), sDs.ContainsKey(id))') && !dr.slice(dr.indexOf('static string KoHold(')).includes('sUdRsLater')],
   // cloudedrecloudcagedpets: a passing NPC must not be de-simmed, made again and held by the next ask
-  ['npc pass: no resident is made again while the home\'s page-out is asked again', /if \(sDrOutWait\.TryGetValue\(id, out w\) && CbNowUs\(\) < w\) return true;/.test(dr)
+  ['npc pass: no resident is made again while the home\'s page-out is asked again', /bool busy = DrHomeBusy\(hid\) \|\| DrOutWaits\(d, hid, late\)/.test(dr) && /return !late && sDrOutWait\.TryGetValue\(id, out w\) && CbNowUs\(\) < w/.test(dr)
     && /why\.Contains\("desim in flight"\) && DrNpcPass\(\)\) DrWaitOut\(id\);/.test(rcl) && dr.includes('sDrOutWait.Clear();') && dr.includes('2 * RecloudTriggerCore.CooldownS(2)')],
+  ['npc pass: a visit wish or a late resident ends the wait', /CbNowUs\(\) < w && !\(VstLive\(\) && UD\.VisitHome\(sVstLot, id, VstVirtual\(d\)\)\);/.test(dr)],
   ['npc pass: a removed resident neither holds the home nor pages it in, late and visit ones still do', dr.includes('DrReturnable(r.D) && !DrFar(r) && !UdAway(r.D, lot) && !(DrNpcPass() && !OsPregLate(r.D) && !OppWaits(r.D) && !VstKeeps(r.D, lot.LotId))) { who = "a removed resident waits')
     && dr.includes('UD.RetLoadsHome(KoOn() && !DrNpcPass(), sDs.ContainsKey(id))')],
   ['return: a directly saved NPC DvTick still holds is far-Sim\'s', /DrFar\(DsRec r\) \{ return sDvHold\.Contains\(r\.D\) \|\|/.test(dr)],

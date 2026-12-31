@@ -93,10 +93,15 @@ namespace Ts3Fixes
         // the claim is far-Sim's: a record, a take whose record is written this frame, or a directly saved NPC DvTick still holds
         static bool DrFar(DsRec r) { return sDvHold.Contains(r.D) || sFt4.Has(r.D.SimDescriptionId) || sFt4Desc.ContainsKey(r.D.SimDescriptionId) || sUhTakes.Exists(t => t.S == r.Old); }
 
+        // the wait after a "desim in flight" refusal holds only the return: a late resident or a visit wish ends it
+        static bool DrOutWaits(SimDescription d, ulong id, bool late)
+        {
+            long w; return !late && sDrOutWait.TryGetValue(id, out w) && CbNowUs() < w && !(VstLive() && UD.VisitHome(sVstLot, id, VstVirtual(d)));
+        }
+
         // a page-out of the lot runs or is queued: a Sim made there now would be removed again
         static bool DrHomeBusy(ulong id)
         {
-            long w; if (sDrOutWait.TryGetValue(id, out w) && CbNowUs() < w) return true;
             if (RcSlicing(id) || FpoFrozen(id) || sCb2FeedLot == id || sScRunning == id || sRtPending == id || sCb2Feed.Contains(id) || sScQueue.Contains(id)) return true;
             if (sRcJob == null) return false;
             List<ulong> l = sRcJob.StartsWith("recloud:") ? RcParseList(sRcJob.Substring(8)) : null;
@@ -164,8 +169,8 @@ namespace Ts3Fixes
             ulong id = d.SimDescriptionId, hid = home.LotId;
             long due; sDrDue.TryGetValue(id, out due);
             int rs = DrDecide(d, d.CreatedSim != null, CbIndex(hid) >= 0);
-            bool busy = DrHomeBusy(hid), ready = UD.LaterReady(CbLive(), SpiPipeline(hid), sCbChecks.Exists(k => k.Id == hid)), rate = !made && us >= due;
             bool late = OsPregLate(d) || OppWaits(d);   // a pregnant NPC in the last hours before a step of EA's: seen or not, and her home comes in for her
+            bool busy = DrHomeBusy(hid) || DrOutWaits(d, hid, late), ready = UD.LaterReady(CbLive(), SpiPipeline(hid), sCbChecks.Exists(k => k.Id == hid)), rate = !made && us >= due;
             int s = UD.RetStep(rs, busy, ready, rate && rs == UD.kRsYes && !busy && ready && PG.MayStart(late, (FrbOn() ? !FrbWaits(d, home.EntryPoint(), true) : DrUnseen(home))), rate, PG.LoadsHome(late, UD.RetLoadsHome(KoOn() && !DrNpcPass(), sDs.ContainsKey(id)) || VstKeeps(d, hid)), us >= sDrPageAt && !CbBackedOff(hid) && !SpiPipeline(hid));
             if ((s == UD.kRetPageIn || s == UD.kRetMake) && UdAway(d, home)) return UD.kRetAway;
             if (s == UD.kRetPageIn)

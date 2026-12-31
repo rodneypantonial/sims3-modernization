@@ -121,3 +121,17 @@ Open: all code, test, mutant, both compiles, suites, repro, queue, test-audit.
   - :809 `sCiTargets` line: not judged (multi-line).
   - CloudedRecloud.cs :945, :953, :955, :989 and CloudedRecloudPets.cs :29, :50, :73, :101: every visible line skips or refuses on `UdPlayer`; open each before listing (`RcUseHolds`, `FpoUsers` cancel scope, :953 cut off).
 - Left: judge and list those sites, then suites householdexempt, recloudtrigger (`--mutate`), frozenpageout, unloaddesim `--mutate`, full recloud. Not ready to merge.
+
+## Eighth pass 2026-12-31: household sites judged, DrWaitOut ended early where needed
+- householdexempt: 11 sites listed in `sites.json`, 2 gone pins updated. All exempt and intact: `UdPlayer` = null, no description,
+  any `IsPlayerSim` (household, selected, selectable, unknown) or a throw. No code change needed. 135/135 mutants.
+- `DrWaitOut`: ends after 2 retry cooldowns, cleared per world, static (not saved), only `DrTick` reads it (saves make Sims by
+  `DsSave`). Found by reading: it also held late pregnancy / opportunity residents and a visit wish, and `VisitWant`'s wake.
+  Fixed: `DrOutWaits` (DesimReturn.cs), not `DrHomeBusy`; source-shape rows red before, green after. Not run in game.
+- Both editions compile. recloudtrigger `--mutate` 317/0, frozenpageout ok, recloud 269/269.
+- recloud wiring failed on the stale guard count (11, now 12: gapdetach `FpoGlobalRehold`). Pin updated, condition checked alone,
+  suite not rerun.
+- unloaddesim `--mutate` rc 1: mutants "save: written with one Sim-less" and "save: travel refused" find no anchor
+  `return left && !travel;`. `DesimSave.cs` / `UnloadDesimCore.cs` unchanged since c7de1e4844, so it predates this lane [inferred
+  from that; base not rerun]. Left open.
+- Left: fix or retire those two mutants, rerun unloaddesim and recloud, then gate. Not ready to merge.
