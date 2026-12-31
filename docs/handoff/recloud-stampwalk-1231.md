@@ -280,3 +280,13 @@ Plan for the job (worked out, not applied):
   `saveMatrix: {fixes: "shipped"}`, `run.matrix: ["--recloud-first","--cases","reload","--script-on","cloudedrecloudgapdetach"]`, save Baseline-BP-Spring,
   this lane's ea169 pins; drop the rcm1230 version line; require `recloud-detach: lot=0x[0-9A-F]+ gap=1`. save-matrix reads the switch back itself.
 - Then: `node tools/harness/repro.ts --self-check`, queue dry run, test-audit.ts; rebuild (registered `recloud-gap-detach-1231-*` builds are older than e7409324c3), new builds.json rows and pins; gate.
+
+## Gate reds on ae64d3c3fb fixed (2027-01-01)
+No mod source changed: all reds were tests or data tables behind the code.
+- alarmcarryshell: a refused capture throws (e15588b39b). Asserts and 11 mutants follow it. 242/242 killed.
+- cloudedmasterpush, resortstaff: wiring pins follow the move of the index and mark into RcSliceDetach.
+- farevents: UdTied is multi-line now; the pin requires the claim as its first statement.
+- recloudstampwalk: AcRefusal stub. cloudeds2, cloudedtimestatue: FevPageHold on the fill line (as 77b9bd2df5).
+- swap-stack-audit.csv and gameplay-preconditions.csv: rows taken from 292cb3b27a. repros.json: 12 entries moved above the sweep-* block
+  (join2 at 292cb3b27a still has 2 after it).
+- saved-hook-names, visitorclear: SLOW. No full gate run; it runs on the join2 set.

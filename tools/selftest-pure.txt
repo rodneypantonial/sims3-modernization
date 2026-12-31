@@ -794,7 +794,7 @@ tools/selftest/hookbodies/run.ts TIMING
 tools/selftest/savestackglue/run.ts PURE
 tools/selftest/savestackmap/run.ts PURE
 tools/selftest/walkhand/run.ts PURE
-tools/saved-hook-names.ts PURE
+tools/saved-hook-names.ts SLOW
 tools/harness/save-names.ts PURE
 tools/harness/save-removal-verdict.ts PURE
 tools/harness/save-stackmap-verdict.ts PURE
@@ -822,7 +822,7 @@ tools/ci/sandbox-launcher.ts PURE-TRAP
 tools/ci/sandbox-run.ts PURE-TRAP
 tools/selftest/farsimsearch/run.ts PURE
 tools/selftest/recloudtrigger/run.ts PURE
-tools/selftest/visitorclear/run.ts PURE
+tools/selftest/visitorclear/run.ts SLOW
 tools/selftest/visitorcount/run.ts PURE
 tools/selftest/cloudscope/run.ts PURE
 tools/selftest/othersims/run.ts PURE

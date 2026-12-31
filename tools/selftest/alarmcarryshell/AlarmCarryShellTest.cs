@@ -44,6 +44,7 @@ namespace Ts3Fixes
         static void Reset(bool all) { ModelReset(); Instantiator.kCloudedAlarmCarryAll = all; }
         static List<ulong> V(params ulong[] ids) { return new List<ulong>(ids); }
         static void Capture(params ulong[] ids) { AcCapture(L, kLot, V(ids)); }
+        static string Refused(params ulong[] ids) { try { Capture(ids); } catch (InvalidOperationException x) { return x.Message; } return null; }
         static void Drop(params ulong[] ids) { foreach (ulong id in ids) { GameObject g = W[id]; g.HasBeenDestroyed = true; L.AlarmManager.OnDispose(g); } }
         // the page-in: a new instance under the same id
         static void Back(params ulong[] ids)
@@ -112,17 +113,17 @@ namespace Ts3Fixes
         static void Scope()
         {
             Reset(false); Plant p = Put<Plant>(5); Add(L.AlarmManager, p, p.Grow, kOut + 1);
-            L.Household = Player; Capture(5);
-            Ok(Log.Count == 1 && Log[0] == kOutLine + "captured=0 scope=household", "active household's lot: " + Log[0]);
-            Household.ActiveHousehold = null; L.Household = null; Capture(5);
-            Ok(Log.Count == 2 && Log[1] == kOutLine + "captured=0 scope=unknown", "no active household: " + Log[1]);
-            Household.ActiveHousehold = Player; AcCapture(null, kLot, V(5));
-            Ok(Log.Count == 3 && Log[2] == kOutLine + "captured=0 scope=household", "no lot");
+            L.Household = Player;
+            Ok(Refused(5) == "timer capture, household scope (retry)" && Log.Count == 1 && Log[0] == kOutLine + "refused: timer capture, household scope (retry)", "active household's lot: " + Log[0]);
+            Household.ActiveHousehold = null; L.Household = null;
+            Ok(Refused(5) == "timer capture, unknown scope (retry)" && Log.Count == 2 && Log[1] == kOutLine + "refused: timer capture, unknown scope (retry)", "no active household: " + Log[1]);
+            Household.ActiveHousehold = Player; string noLot = null; try { AcCapture(null, kLot, V(5)); } catch (InvalidOperationException x) { noLot = x.Message; }
+            Ok(noLot != null && Log.Count == 3 && Log[2] == kOutLine + "refused: timer capture, household scope (retry)", "no lot");
             Ok(sAcCarry.Count == 0 && sCounters[kAcCaptured] == 0, "nothing captured");
             L.Household = null; Capture(5); Ok(sAcCarry.Count == 1, "a community lot is in scope");
 
             // captured once, then asked again out of scope: the old capture must not come back
-            L.Household = Player; Capture(5); L.Household = Npc; Log.Clear(); Drop(5); Back(5); Apply();
+            L.Household = Player; Refused(5); L.Household = Npc; Log.Clear(); Drop(5); Back(5); Apply();
             Ok(Live(L.AlarmManager).Count == 0 && Log.Count == 0, "a page-out forgets the capture before it");
 
             foreach (bool main in new bool[] { true, false })
@@ -133,11 +134,12 @@ namespace Ts3Fixes
             }
 
             Reset(false); p = Put<Plant>(5); Add(L.AlarmManager, p, p.Grow, kOut + 1); AlarmManager am = L.AlarmManager; L.AlarmManager = null; Capture(5);
-            Ok(Log.Count == 1 && Log[0] == kOutLine + "captured=0 reflect-failed", "a lot without a manager"); L.AlarmManager = am;
-            System.Reflection.FieldInfo f = sCxData; sCxData = null; Capture(5); sCxData = f;
-            Ok(Log.Count == 2 && Log[1] == Log[0], "catch-up reflection missing");
-            f = sAcHandle; sAcHandle = null; Capture(5); sAcHandle = f; Ok(Log.Count == 3 && Log[2] == Log[0], "handle field missing");
-            f = sAcIndex; sAcIndex = null; Capture(5); sAcIndex = f; Ok(Log.Count == 4 && Log[3] == Log[0], "index field missing");
+            Ok(Log.Count == 1 && Log[0] == kOutLine + "timers=0 captured=0" && sAcCarry.Count == 0, "a lot without a manager: " + Log[0]); L.AlarmManager = am;
+            const string bad = "timer capture, timers unreadable";
+            System.Reflection.FieldInfo f = sCxData; sCxData = null; string no = Refused(5); sCxData = f;
+            Ok(no == bad && Log.Count == 2 && Log[1] == kOutLine + "refused: " + bad, "catch-up reflection missing");
+            f = sAcHandle; sAcHandle = null; no = Refused(5); sAcHandle = f; Ok(no == bad && Log.Count == 3 && Log[2] == Log[1], "handle field missing");
+            f = sAcIndex; sAcIndex = null; no = Refused(5); sAcIndex = f; Ok(no == bad && Log.Count == 4 && Log[3] == Log[1], "index field missing");
             Reset(true); p = Put<Plant>(5); Add(AlarmManager.Global, p, p.Grow, kOut + 1);
             f = sAcComps; sAcComps = null; Capture(5); sAcComps = f;
             Ok(Log[0] == kOutLine + "timers=0 captured=0", "component field missing: the base carry only: " + Log[0]);

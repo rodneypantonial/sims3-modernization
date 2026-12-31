@@ -74,6 +74,7 @@ namespace Ts3Fixes
         static uint Hi(ulong id) { return (uint)(id >> 32); }
         static string RhRecloudGate(Lot l) { return RhSays; }
         static string AcRunning(Lot l, List<ulong> v) { return AcSays; }
+        static string AcRefusal(Lot l) { return null; }
         static string RkRegister(ulong id, List<ulong> d, int n) { if (Throws) throw new InvalidOperationException(); return RkSays; }
         static string HsRegisterOmit(ulong id, List<ulong> d) { return null; }
         static string CiOutGate(Lot lot, CiWalk w)

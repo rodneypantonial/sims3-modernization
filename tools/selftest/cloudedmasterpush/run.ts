@@ -70,7 +70,7 @@ function rules(s: Src, tuning: string): string[] {
   const mp = fin.indexOf('k.ReplayFail += MrpPageIn(lot, id);'), post = fin.indexOf('CbVenueReplay(lot, id);'), rcp = fin.indexOf('if (RcIsOut(id))'), st = fin.indexOf('CbStateMk(lot, id, null, "pagein", CbCarryLedger(id))');
   if (!(mp > 0 && post > 0 && post < mp && mp < rcp && mp < st)) e.push("CbFinish: MrpPageIn after EA's post-load step, before the re-cloud check and the born census");
   if (!between(s.fp, 'static void FpMark(Lot lot, ulong id, Dictionary<ulong, bool> spawned)', 'if (!FpOn()) return;').includes('MrpMark(lot, id, false);')) e.push('FpMark: MrpMark before the identity switch (every born mark site)');
-  const det = s.rc.indexOf('sl.Detached = RcDetach(kept, empty);'), mk = s.rc.indexOf('MrpMark(lot, id, true);'), drop = s.rc.indexOf('RcSliceIndex(sl);   // docs/384');
+  const det = s.rc.indexOf('s.Detached = RcDetach(s.Kept, empty);'), mk = s.rc.indexOf('MrpMark(lot, s.Id, true);'), drop = s.rc.indexOf('RcSliceIndex(s);   // docs/384');
   if (!(det > 0 && mk > det && mk < drop)) e.push('RcOut: MrpMark once the row is written (after the detach), before the drop');
   if ((s.rc.match(/MrpWorldReset\(\);/g) ?? []).length < 2) e.push('world load / quit must drop the marks');
   // kSpeakerReloadFix (docs/370 §173): the same push after a plain save load, own switch, no clouding needed, same scope rule
@@ -93,7 +93,7 @@ const wiringMutants: [string, Src, string][] = [
   ['repush-call-removed', { ...real, born: real.born.replace('k.ReplayFail += MrpPageIn(lot, id);', '') }, tuning],
   ['check-not-in-census', { ...real, born: real.born.replace('k.ReplayFail += MrpPageIn(lot, id);', 'MrpPageIn(lot, id);') }, tuning],
   ['mark-removed', { ...real, fp: real.fp.replace('MrpMark(lot, id, false);', '') }, tuning],
-  ['recloud-mark-removed', { ...real, rc: real.rc.replace('MrpMark(lot, id, true);', '') }, tuning],
+  ['recloud-mark-removed', { ...real, rc: real.rc.replace('MrpMark(lot, s.Id, true);', '') }, tuning],
   ['readd-skipped', { ...real, mp: real.mp.replace('if (!ml.Contains(sp)) ml.Add(sp);', '') }, tuning],
   ['check-ignores-list', { ...real, mp: real.mp.replace('live && MrpListed(m, sp)));', 'false));') }, tuning],
   ['born-marks-wiped-at-load', { ...real, mp: real.mp.replace('static void MrpWorldReset() { sMrpRc.Clear();', 'static void MrpWorldReset() { sMrpBorn.Clear(); sMrpRc.Clear();') }, tuning],

@@ -73,7 +73,7 @@ if (!bad && process.argv.includes('--mutate')) {
     ['the self-check commit is dropped', m('late', ' || sRcStampDecided++ % 8 == 0', '')],
     ['shadow lets the stamp decide', m('late', 'old = again == null || shadow ||', 'old = again == null ||')],
     ['the re-walk refusal is dropped', m('late', 'w.Refuse = again.Refuse;', '')],
-    ['the id release before the alarm check', { ...P, gates: once(once(P.gates, ac, ''), gate, gate + ac.replace('why == null ? AcRunning(lot, vector) : null', 'AcRunning(lot, vector)')) }],
+    ['the id release before the alarm check', { ...P, gates: once(once(P.gates, ac, ''), gate, gate + ac.replace('why == null ? AcRunning(lot, vector) ?? AcRefusal(lot) : null', 'AcRunning(lot, vector) ?? AcRefusal(lot)')) }],
     ['the page-out end gives nothing back', m('outEnd', 'CiLotIn(id, -1);', '')],
     ['the reattach is skipped', m('lotIn', 'try { CiReattach(id); }', 'try { }')],
   ];
