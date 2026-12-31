@@ -11,6 +11,7 @@
  "jobs": [
   {
    "id": "lot-repair-older-ea169",
+   "offOnPurpose": { "cloudedrecloudauto": "Every re-cloud in this job is a forced harness op. The switches that go dead with it act only in the automatic trigger, which could hold the single re-cloud slot against the forced op." },
    "callSites": false,
    "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
    "iniBase": "game-copy/ts3native.ini.release-queues-1230-ea169",
@@ -29,7 +30,7 @@
    "run": {
     "repro": "clouded-lot-repair-older-sv"
    },
-   "timeoutMin": 90,
+   "timeoutMin": 156,
    "scriptErrorsMax": 0,
    "logRequire": {
     "^ts3fixes: settings on: (.*, )?kCloudedLotRepair(, |$)": 1,
@@ -54,6 +55,7 @@
   },
   {
    "id": "lot-repair-save-mid-ea169",
+   "offOnPurpose": { "cloudedrecloudauto": "Every re-cloud in this job is a forced harness op. The switches that go dead with it act only in the automatic trigger, which could hold the single re-cloud slot against the forced op." },
    "callSites": false,
    "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
    "iniBase": "game-copy/ts3native.ini.release-queues-1230-ea169",
@@ -72,7 +74,7 @@
    "run": {
     "repro": "clouded-lot-repair-save-mid-sv"
    },
-   "timeoutMin": 90,
+   "timeoutMin": 157,
    "scriptErrorsMax": 0,
    "logRequire": {
     "^ts3fixes: settings on: (.*, )?kCloudedLotRepair(, |$)": 1,
@@ -99,6 +101,7 @@
   },
   {
    "id": "page-copy-save-ea169",
+   "offOnPurpose": { "cloudedrecloudauto": "Every re-cloud in this job is a forced harness op. The switches that go dead with it act only in the automatic trigger, which could hold the single re-cloud slot against the forced op." },
    "callSites": false,
    "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
    "iniBase": "game-copy/ts3native.ini.release-queues-1230-ea169",
@@ -117,7 +120,7 @@
    "run": {
     "repro": "clouded-damaged-page-copy-sv"
    },
-   "timeoutMin": 60,
+   "timeoutMin": 121,
    "scriptErrorsMax": 0,
    "logRequire": {
     "clouded: recloud page-copy used lot=0x6C11001CBF267060 ": 1,

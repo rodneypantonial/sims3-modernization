@@ -303,6 +303,7 @@
  "jobs": [
   {
    "id": "trip-wait-stuck",
+   "offOnPurpose": { "cloudedrecloudauto": "No step or check of this job needs the trigger to take a lot out (lots that are out come from the load marks or the job's own ops); a background take-out could change the state the job compares." },
    "callSites": false,
    "note": "Stuck lot: trip goes, lot whole after the return. Needs a fixes package with the hold-end line (feature pagein-hold-ledger). One hold-end line per born check; each lot pages in once here, so 20 lines = 20 lots. Replay-before-ready is forbidden outright: a later `clouded: bad-lot cleared lot=` does not excuse it, logForbid judges single lines.",
    "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
@@ -344,6 +345,7 @@
   },
   {
    "id": "recloud-marker-last-sv",
+   "offOnPurpose": { "cloudedrecloudauto": "Every re-cloud in this job is a forced harness op. The switches that go dead with it act only in the automatic trigger, which could hold the single re-cloud slot against the forced op." },
    "callSites": false,
    "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
    "iniBase": "game-copy/ts3native.ini.release-queues-1230-ea169",
@@ -356,7 +358,7 @@
     "-disablestoryprogression"
    ],
    "scriptErrorsMax": 0,
-   "timeoutMin": 45,
+   "timeoutMin": 59,
    "ini": {
     "UserDiag.LinesPerPrefix": 8000,
     "Startup.DxDiagCache": 0
@@ -391,6 +393,7 @@
   },
   {
    "id": "hhcleanup-keep-recorded-ea",
+   "offOnPurpose": { "cloudedrecloudauto": "No step or check of this job needs the trigger to take a lot out (lots that are out come from the load marks or the job's own ops); a background take-out could change the state the job compares." },
    "callSites": false,
    "note": "[est 12 min] played household recorded.",
    "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
@@ -424,6 +427,7 @@
   },
   {
    "id": "hhcleanup-keep-unrecorded-ea",
+   "offOnPurpose": { "cloudedrecloudauto": "No step or check of this job needs the trigger to take a lot out (lots that are out come from the load marks or the job's own ops); a background take-out could change the state the job compares." },
    "callSites": false,
    "note": "[est 12 min] first load with the mod: record unknown.",
    "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",

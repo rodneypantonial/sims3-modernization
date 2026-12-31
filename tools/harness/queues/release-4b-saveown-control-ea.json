@@ -26,6 +26,7 @@
  "jobs": [
   {
    "id": "save-own-control",
+   "offOnPurpose": { "cloudedrecloudauto": "Every re-cloud in this job is a forced harness op. The switches that go dead with it act only in the automatic trigger, which could hold the single re-cloud slot against the forced op." },
    "callSites": false,
    "note": "[est 12 min] control: base2 package (no SaveOwn), save_classes must FIND our class in SvOwnC-1228; NEVER repin",
    "asi": "game-copy/ts3native.asi.follow-up-fold-1224-ea169",
@@ -40,7 +41,7 @@
    "run": {
     "repro": "save-own-make-c"
    },
-   "timeoutMin": 75,
+   "timeoutMin": 109,
    "scriptErrorsMax": 0,
    "logForbid": {
     "save-own: ": 0

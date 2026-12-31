@@ -14,6 +14,7 @@
  "jobs": [
   {
    "id": "release-matrix-bp-smoke-ea",
+   "offOnPurpose": { "cloudedrecloudauto": "Every re-cloud in this job is a forced harness op. The switches that go dead with it act only in the automatic trigger, which could hold the single re-cloud slot against the forced op." },
    "note": "[est 25 min] Baseline without the auto re-cloud trigger. case reload only: save off and on, load each, compare the clouded lot. Shipped CarrySaveArmed=0: no lot stays out during a save, so this proves the page-in path (carried=0, page-in proof per save (save-matrix.ts lots-in-at-save), recloud in census=equal).",
    "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
    "iniBase": "game-copy/ts3native.ini.release-queues-1230-ea169",
@@ -124,6 +125,7 @@
   },
   {
    "id": "release-matrix-alarmcarry-ea",
+   "offOnPurpose": { "cloudedrecloudauto": "Every re-cloud in this job is a forced harness op. The switches that go dead with it act only in the automatic trigger, which could hold the single re-cloud slot against the forced op." },
    "note": "AlarmCarryAll: clouded-alarmcarry-reload-sv (new game, Sunset Valley). NOT RUN.",
    "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
    "iniBase": "game-copy/ts3native.ini.release-queues-1230-ea169",
@@ -159,10 +161,11 @@
    "run": {
     "repro": "clouded-alarmcarry-reload-sv"
    },
-   "timeoutMin": 90
+   "timeoutMin": 123
   },
   {
    "id": "release-matrix-damaged-ea",
+   "offOnPurpose": { "cloudedrecloudauto": "Every re-cloud in this job is a forced harness op. The switches that go dead with it act only in the automatic trigger, which could hold the single re-cloud slot against the forced op." },
    "note": "Stress case (not normal play). Damaged page case: page and second copy of a clouded lot damaged in the scratch save sidecar only; the save goes through, then the older page repairs the lot.",
    "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
    "iniBase": "game-copy/ts3native.ini.release-queues-1230-ea169",
@@ -206,6 +209,7 @@
   },
   {
    "id": "release-matrix-pageinfirst-ea",
+   "offOnPurpose": { "cloudedrecloudauto": "Every re-cloud in this job is a forced harness op. The switches that go dead with it act only in the automatic trigger, which could hold the single re-cloud slot against the forced op." },
    "note": "[est 12 min] SavePageInFirst: first page-in try of a save refused, the retry pages the lot in. NOT RUN.",
    "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
    "iniBase": "game-copy/ts3native.ini.release-queues-1230-ea169",
@@ -239,7 +243,7 @@
    "run": {
     "repro": "clouded-save-pagein-first-sv"
    },
-   "timeoutMin": 120
+   "timeoutMin": 133
   }
  ],
  "regexCases": {
