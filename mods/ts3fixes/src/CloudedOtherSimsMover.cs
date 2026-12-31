@@ -1,5 +1,5 @@
 // docs/12392 section 5: unicorn, vehicle, rider, carrier, homeless. Rule slot of package M: this file is that package's alone.
-// Only the unicorn leaves. A ride or a carry holds the lot while it lasts; the reset after 120 sim-minutes needs a change in OsLeave.
+// Only the unicorn leaves. A ride or a carry holds the lot while it lasts; CloudedOtherSimsPairs.cs asks EA to end it.
 using System.Collections.Generic;
 using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.CAS;
@@ -45,15 +45,24 @@ namespace Ts3Fixes
         }
 
         // asked for every Sim before its own type, so a tourist in a taxi is held as a ride too
-        static bool OsRideHold(Sim s, out OsAnswer a)
+        static bool OsRideHold(Sim s, Lot lot, out OsAnswer a)
         {
             SimRoutingComponent rc = s.SimRoutingComponent;
             Sim on = s.Parent as Sim;
             bool rides = s.IsInRidingPosture || (on != null && on.SimDescription.IsHorse);
             int type;
             string why = OtherSimsMoverCore.Ride(s.Parent is Vehicle || s.Posture is SittingInVehicle, rc != null && rc.RoutingParent is Vehicle, rides, on != null, out type);
-            a = OsHold(type, why);
+            if (why != null && type == OtherSimsCore.kVehicle)
+            {
+                Vehicle v = (s.Parent as Vehicle) ?? (s.Posture == null ? null : s.Posture.Container as Vehicle);
+                if (v != null) { a = OsVhAsk(v, s); return true; }   // package VH; only getting in keeps the plain hold
+            }
+            a = why != null && type != OtherSimsCore.kVehicle && on != null ? OsPairAsk(s, lot, type) : OsHold(type, why);
             return why != null;
         }
     }
 }
+// mutant: ["ride answer dropped","return why != null;","return false;"]
+// mutant: ["unicorn refusal ignored","if (no != null) return OsHold(type, no);","if (no == \"\") return OsHold(type, no);"]
+// mutant: ["homeless leaves","return OsHold(type, \"not proven that EA makes the body again\");","{ OsAnswer h = OsHold(type, \"not proven that EA makes the body again\"); h.Act = OtherSimsCore.kLeave; return h; }"]
+// mutant: ["unicorn exit never started","UnicornPool.DespawnNPCUnicorn();\n            return true;","UnicornPool.DespawnNPCUnicorn();\n            return false;"]

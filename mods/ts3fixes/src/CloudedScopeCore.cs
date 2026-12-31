@@ -25,7 +25,7 @@ namespace Ts3Fixes
             return kNoHh;
         }
 
-        public static bool Household(int code) { return code <= kRecord; }
+        public static bool Household(int code) { return code <= kRecord || code > kNoHh; }
 
         static readonly string[] sNames = { "gone", "threw", "not-live", "no-active", "selected", "no-desc", "active-hh",
                                             "was-hh", "kin", "linked", "record", "other-hh", "no-hh" };
@@ -39,3 +39,22 @@ namespace Ts3Fixes
         }
     }
 }
+// mutant: ["gone needs a selected Sim","if (gone) return kGone;","if (gone && selected) return kGone;"]
+// mutant: ["not-live needs no active household","if (!live) return kNotLive;","if (!live && activeNull) return kNotLive;"]
+// mutant: ["no active household needs not-live","if (activeNull) return kNoActive;","if (activeNull && !live) return kNoActive;"]
+// mutant: ["selected needs no description","if (selected) return kSelected;","if (selected && descNull) return kSelected;"]
+// mutant: ["no description needs no household","if (descNull) return kNoDesc;","if (descNull && hhNull) return kNoDesc;"]
+// mutant: ["active household needs no household","if (sameHh) return kActiveHh;","if (sameHh && hhNull) return kActiveHh;"]
+// mutant: ["was-hh needs kin","if (wasHh) return kWasHh;","if (wasHh && kin) return kWasHh;"]
+// mutant: ["kin needs a link","if (kin) return kKin;","if (kin && linked) return kKin;"]
+// mutant: ["linked needs a record","if (linked) return kLinked;","if (linked && record) return kLinked;"]
+// mutant: ["record needs was-hh","if (record) return kRecord;","if (record && wasHh) return kRecord;"]
+// mutant: ["other household before selected","if (selected) return kSelected;","if (!hhNull && !descNull) return kOtherHh; if (selected) return kSelected;"]
+// mutant: ["record not household","return code <= kRecord || code > kNoHh;","return code < kRecord || code > kNoHh;"]
+// mutant: ["negative code not household","return code <= kRecord || code > kNoHh;","return (code >= 0 && code <= kRecord) || code > kNoHh;"]
+// mutant: ["unknown code named no-hh","sNames[kThrew] : sNames[code]","sNames[kNoHh] : sNames[code]"]
+// mutant: ["negative code not caught in the name","code < 0 || code >= sNames.Length","code >= sNames.Length"]
+// mutant: ["lamp genie let go","lampGenie || (dead","false || (dead"]
+// mutant: ["dead without a grave let go","!graveFound || graveMoveable","false || graveMoveable"]
+// mutant: ["moveable grave let go","|| graveMoveable ||","||"]
+// mutant: ["own grave id let go","|| graveIdOwn)",")"]

@@ -140,3 +140,20 @@ namespace Ts3Fixes
         static int CqCodeOf(string why) { for (int i = 0; i <= CloudScopeCore.kNoHh; i++) if (CloudScopeCore.Name(i) == why) return i; return CloudScopeCore.kThrew; }
     }
 }
+// mutant: ["selectable Sim not selected"," || (d != null && s.IsSelectable)",""]
+// mutant: ["selected Sim asked for its household","if (!live || act == null || selected || d == null)","if (!live || act == null || d == null)"]
+// mutant: ["travel household let go"," || hh == GameStates.TravelHousehold",""]
+// mutant: ["no household read as other household","bool none = hh == null || (","bool none = ("]
+// mutant: ["kin never asked","bool kin = !wasHh && CqKin(d, act);","bool kin = false;"]
+// mutant: ["household link never asked","bool linked = !wasHh && !kin && s != null && HhLinkedNpc(s, s.CurrentInteraction);","bool linked = false;"]
+// mutant: ["record never asked","bool record = !wasHh && !kin && !linked && CqRecord(d, dead, genie);","bool record = false;"]
+// mutant: ["partner not kin","if (CqIn(d.Partner, act)) return true;",""]
+// mutant: ["spouse not kin","if (g.Spouse != null && CqIn(g.Spouse.SimDescription, act)) return true;",""]
+// mutant: ["children not kin"," || CqAnyIn(g.Children, act)",""]
+// mutant: ["siblings not kin"," || CqAnyIn(g.GetSiblings(), act)",""]
+// mutant: ["destroyed Sim read as no household","code = CloudScopeCore.kGone;","code = CloudScopeCore.kNoHh;"]
+// mutant: ["death style not dead"," || d.DeathStyle != SimDescription.DeathType.None",""]
+// mutant: ["memo never written","sCqWas[id] = act;","sCqWas.Remove(id);"]
+// mutant: ["no description without a body let go","code = CqCode(d, d == null ? null : d.CreatedSim);","code = d == null ? CloudScopeCore.kNoHh : CqCode(d, d.CreatedSim);"]
+// mutant: ["moveable grave ignored","u != null && u.PlayerMoveable","false"]
+// mutant: ["own grave id ignored","u != null && BuOwnId(u.mOriginalHouseholdId)","false"]

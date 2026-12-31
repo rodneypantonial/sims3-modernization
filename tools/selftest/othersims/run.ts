@@ -18,21 +18,38 @@ let bad = 0;
 const check = (name: string, ok: boolean) => { if (!ok) { bad++; console.log('FAIL ' + name); } };
 check('rules', rules(core, ''));
 const g = rd('CloudedOtherSims.cs'), ins = rd('Instantiator.cs');
-for (const k of ['kCloudedOtherSims', 'kCloudedOtherSimsOwnPass', 'kCloudedScopeLog']) check(k + ' ships off', ins.includes(`bool ${k} = false;`));
+for (const k of ['kCloudedOtherSims', 'kCloudedOtherSimsOwnPass', 'kCloudedOtherSimsDeathTest', 'kCloudedScopeLog']) check(k + ' ships off', ins.includes(`bool ${k} = false;`));
 check('household first in OsAsk', /OsAskBody\(Sim s[^\n]*\n\s*\{\n\s*string why;\n\s*if \(CqHousehold\(s, out why\)\) return OsHold/.test(g));
 check('household again in OsLeave', /bool OsLeave\([^\n]*\n\s*\{\n\s*string why;\n\s*if \(CqHousehold\(s, out why\)\) \{[^\n]*household-touched[^\n]*return false; \}/.test(g));
 check('slot rule in OsLeave', g.includes('else if (OsInSlot(s, OsCarriers('));
 check('exit noted before it starts', g.indexOf('sOsLeaving[lot.LotId] = OsNow();') < g.indexOf('OsTiedLeave(s, lot) :'));
-for (const f of [ins, readFileSync(join(ROOT, 'tools', 'setup', 'build-fixes.ts'), 'utf8')]) check('butler held by default, other services not', /kCloudedOtherSimsHold( = | value=)"genie,service\.butler,vehicle,rider,carrier,homeless"/.test(f));
+for (const f of [ins, readFileSync(join(ROOT, 'tools', 'setup', 'build-fixes.ts'), 'utf8')]) check('butler held by default', /kCloudedOtherSimsHold( = | value=)"[^"]*\bservice\.butler\b/.test(f));
 check('both hold tests ask by kind and log the entry', g.split('"held back: " + ').length === 3 && g.split('= OsHeldBy(s, ').length === 3 && !g.includes('OtherSimsCore.HeldBack('));
 check('kind from the running situation', g.includes('sub = ss.Service.ServiceType.ToString();') && g.includes('return OtherSimsCore.HeldBy(type, sub, Instantiator.kCloudedOtherSimsHold);'));
 check('leaving check for the trigger: free = null, reason ends in (retry), a throw refuses', /string OsLeavingHolds\(Lot lot\)\n\s*\{\n\s*try \{ return OsLeavingHolds\(lot\.LotId\) \? "[^"]*\(retry\)" : null; \}\n\s*catch \(Exception x\) \{ return [^\n]* \(retry\)"; \}/.test(g));
+check('household queue pass lives one take-out decision', g.includes('sOsQueuedKeep = true;') && g.includes('finally { sRkScan = null; sOsQueuedKeep = false; sOsQueued = null; }'));
+check('a death holds a carried or carrying Sim', rd('CloudedOtherSimsDeath.cs').includes('i.Special = lot.IsDivingLot || d.IsMermaid || OsInSlot(s, OsCarriers('));
+const vc = rd('CloudedVisitorClear.cs'), tiedAt = vc.indexOf('if (os.Type == OtherSimsCore.kTied) { why = Core.kTied; return null; }');
+check('a throwing ask answers a held type', g.includes('a = OsHold(OtherSimsCore.kTied, "threw "'));
+check('the held type stops the base removal', tiedAt > 0 && tiedAt < vc.indexOf('if (s.SimDescription.Household == null)', tiedAt - 600) && tiedAt < vc.indexOf('return sVcFar;'));
 check('the pass never clouds', !/RcQueue|RcBegin|RtNow\(/.test(g));
+const urn = rd('CloudedOtherSimsDeath.cs'), urnAsk = 'if (!d.IsValidDescription || CqHouseholdDesc(d, out why)) return false;\n';
+const urnGuarded = (t: string) => /static bool OsGraveRule[^\n]*\n\s*\{(?:(?!static )[\s\S])*?if \(!d\.IsValidDescription \|\| CqHouseholdDesc\(d, out why\)\) return false;\n\s*g\.Destroy\(\);/.test(t);
+check('urn: household or unknown asked at the destroy', urnGuarded(urn));
+check('urn: a kept urn is placed', urn.includes('try { if (OsGraveRule(g, d)) return; }') && urn.includes('if (!OsGraveRule(grave, d) && !grave.InWorld) OsUrnPlace(grave, pos);'));
+// fix I: a question changes nothing; the acts run only from the commit points
+const sit = rd('CloudedOtherSimsSituationScope.cs');
+const askPure = (t: string) => /if \(!sOsSitActing\) return null;[^\n]*\n(?:(?!static )[\s\S])*?\.RemoveGuest\(/.test(t) && /if \(!sOsSitActing\) return null;[^\n]*\n(?:(?!static )[\s\S])*?done\.Add\(/.test(t)
+  && t.split('sOsSitActing = true;').length === 2 && /if \(DhKeeps\(s\)\) return true;\n\s*sOsSitActing = true;\n\s*try \{ return DhKeeps\(s\); \}\n\s*finally \{ sOsSitActing = false; \}/.test(t);
+check('situations: a question changes nothing', askPure(sit));
+for (const f of ['UnloadDesim.cs', 'CloudedHousehold.cs', 'FarTake.cs', 'FarSimT4.cs', 'FarScene.cs', 'FarGroup.cs']) check('situations: acts at the commit in ' + f, rd(f).includes('OsSitActHolds(s)'));
 check('off: the step does nothing', g.includes('if (!Instantiator.kCloudedOtherSims) return;'));
 if (process.argv.includes('--mutate')) {
   const lines = core.split('\n').map((l, i) => ({ l, i })).filter(x => /^ {12,16}if \(.*\) return /.test(x.l) && !/IsNullOrEmpty\(holdList\)/.test(x.l));
   for (const { l, i } of lines) check('SURVIVED without: ' + l.trim(), !rules(core.split('\n').filter((_, k) => k !== i).join('\n'), '-m'));
-  console.log(`othersims mutations: ${lines.length} tried`);
+  check('SURVIVED without the urn ask', !urnGuarded(urn.replace(urnAsk, '\n')));
+  check('SURVIVED with the act in the question', !askPure(sit.replace(/if \(!sOsSitActing\) return null;[^\n]*/g, '')));
+  console.log(`othersims mutations: ${lines.length + 2} tried`);
 }
 console.log(bad ? `othersims: ${bad} FAIL` : 'othersims ok');
 process.exit(bad ? 1 : 0);

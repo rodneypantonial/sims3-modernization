@@ -122,6 +122,7 @@ namespace Ts3Fixes
         static void ScnSaveFlush() { Step("scene"); }
         static void FsbSaveFlush() { Step("bus"); }
         static void FpSaveFlush() { Step("parked"); }
+        static void OsRhBeforeSave() { }   // other-Sims role hours: not under test here
         static bool DsCheckThrew(string what, Exception x, bool household) { Console.WriteLine("FAIL [" + sRow + "] " + what + " threw " + x); sBad++; return true; }
         static void LsRecordThrown() { }
         static void DsThrowCleanup() { }

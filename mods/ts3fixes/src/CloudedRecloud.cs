@@ -695,6 +695,7 @@ namespace Ts3Fixes
                     }
                     if (e.Value >= maxDepth) continue;
                     if (!RecloudCore.Children(e.Key, kids, cap - nodes - q.Count)) return Over(e.Key);
+                    if (!lotObjects) OppWalkDrop(e.Key, kids);
                     if (!lotObjects) WishWalkDrop(e.Key, kids);
                     foreach (object v in kids)
                     {
@@ -3147,7 +3148,7 @@ namespace Ts3Fixes
                 }
                 finally { k.Replaying = false; sCdOwn--; }
             }
-            if (k != null && sCbChecks.Remove(k)) { try { CbFinish(k, lot); } catch (Exception x) { SgFinishThrew(k, x); } if (s.Ends) MpQueue(k.Id, lot); SmLateRun(k.Id, "finish"); }   // the task may have finished this check in the yield
+            if (k != null && sCbChecks.Remove(k)) { try { CbFinish(k, lot); } catch (Exception x) { SgFinishThrew(k, x); } if (s.Ends) MpQueue(k.Id, lot); SmLateRun(k.Id, "finish"); MuDue(); }   // the task may have finished this check in the yield
             int n = CloudedIc.LotCount(Lo(id), Hi(id));
             sRcSaved[id] = RcCensus(id, null);
             if (RecloudCore.SavePageIn(CloudedIc.PagedState(Lo(id), Hi(id))))   // §86: refused (objects beside): saved as its page

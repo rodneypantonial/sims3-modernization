@@ -362,6 +362,7 @@ namespace Ts3Fixes
         // DoDematerialize's tail on a parked Sim (P1-P3): placeholder at the Sim's spot, FS-7 / FS-8 undone, Sim destroyed.
         static void Ft4Demote(Sim s, ulong id, long now)
         {
+            if (OsSitActHolds(s)) return;
             SimDescription d = s.SimDescription;
             Sim.Placeholder p = null;
             try

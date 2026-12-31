@@ -19,7 +19,12 @@ namespace Ts3Fixes
         {
             OsAnswer a;
             string tie;
-            try { if (OsRideHold(s, out a)) return a; tie = OsTie(s); }
+            try
+            {
+                // before the ride answers: they can let the Sim go
+                if (OsQueuedByHousehold(s)) tie = OtherSimsMoverCore.Tie(false, false, false, false, false, true, false, false);
+                else { if (OsRideHold(s, lot, out a)) return a; tie = OsTie(s); }
+            }
             catch (Exception) { tie = OtherSimsMoverCore.Tie(true, false, false, false, false, false, false, false); }
             if (tie != null) return OsHold(OtherSimsCore.kTied, tie);
             a = new OsAnswer(); a.Type = OtherSimsCore.kNotMine; a.Act = OtherSimsCore.kPass; a.Why = "no tie";
@@ -34,7 +39,7 @@ namespace Ts3Fixes
             Household hh = Household.ActiveHousehold;
             if (d == null || hh == null) return OtherSimsMoverCore.Tie(true, false, false, false, false, false, false, false);
             return OtherSimsMoverCore.Tie(false, HhLinkedNpc(s, s.CurrentInteraction), OsInSituation(s), TieGuest(s, d, hh), TiePhone(hh),
-                OsQueuedOnHousehold(s), FqOppTie(hh, s), d.IsPregnant);
+                OsQueuedOnHousehold(s), FqOppTie(hh, s), OsPregHolds(d));
         }
 
         static bool OsInSituation(Sim s)
@@ -43,6 +48,34 @@ namespace Ts3Fixes
             foreach (Situation x in s.Autonomy.SituationComponent.Situations)
                 if (x != null && OtherSimsMoverCore.SituationHolds(x == job, x is GroupInteractionSituation)) return true;
             return job == null && DhKeeps(s);   // a situation that names the Sim without listing it
+        }
+
+        // targets of the queues of household Sims (CqHousehold, unknown scope included). Unknown scope is only found by asking,
+        // so the pass is over all actors: once per take-out decision (OsMayClear opens and drops it), never kept across ticks
+        static bool sOsQueuedKeep;
+        static Dictionary<Sim, bool> sOsQueued;
+
+        static bool OsQueuedByHousehold(Sim s)
+        {
+            Dictionary<Sim, bool> q = sOsQueued;
+            if (q == null)
+            {
+                q = new Dictionary<Sim, bool>();
+                foreach (Sim h in LotManager.Actors)
+                {
+                    if (h == null || h.InteractionQueue == null) continue;
+                    foreach (InteractionInstance i in h.InteractionQueue.InteractionList)
+                    {
+                        Sim t = i == null ? null : i.Target as Sim;
+                        if (t == null || t == h || q.ContainsKey(t)) continue;
+                        string why;
+                        if (!CqHousehold(h, out why)) break;
+                        q[t] = true;
+                    }
+                }
+                if (sOsQueuedKeep) sOsQueued = q;   // only a finished pass is kept
+            }
+            return q.ContainsKey(s);
         }
 
         static bool OsQueuedOnHousehold(Sim s)
@@ -56,3 +89,9 @@ namespace Ts3Fixes
         }
     }
 }
+// mutant: ["situation list skipped","foreach (Situation x in s.Autonomy.SituationComponent.Situations)","foreach (Situation x in new Situation[0])"]
+// mutant: ["situation null test inverted","if (x != null && OtherSimsMoverCore","if (x == null && OtherSimsMoverCore"]
+// mutant: ["queue list skipped","foreach (InteractionInstance i in s.InteractionQueue.InteractionList)","foreach (InteractionInstance i in new InteractionInstance[0])"]
+// mutant: ["queue target read as null","Sim t = i == null ? null : i.Target as Sim;","Sim t = null;"]
+// mutant: ["queue target null test inverted","if (t != null && t != s","if (t == null && t != s"]
+// mutant: ["no tie answered as leave","a.Act = OtherSimsCore.kPass; a.Why = \"no tie\";","a.Act = OtherSimsCore.kLeave; a.Why = \"no tie\";"]

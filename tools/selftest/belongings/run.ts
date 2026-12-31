@@ -31,7 +31,7 @@ function shape(s: Record<string, string>): string[] {
     ['F3: waiting items settle each frame and before a save', /sUdStash\.Loose > 0\) try \{ sUdStash\.Settle\(sUdStashOps, true\)/.test(s.ud) && s.ds.indexOf('sUdStash.Settle(sUdStashOps, true)') > 0 && s.ds.indexOf('sUdStash.Settle(sUdStashOps, true)') < s.ds.indexOf('HeldSaveScan();')],
     ['F1: the far demote keeps items and bed before EA destroys the Sim', /\n\s*UdKeepState\(s\);[^\n]*\n\s*FchAtTake\(d\); FbpAtTake\(d\);[^\n]*\n\s*s\.Destroy\(\); sFsSims\.Remove\(id\);/.test(s.t4)],
     ['F4: an accepted opportunity keeps the Sim, whatever the switch', /static bool FqOppTie\(Household act, Sim s\)\s*\{\s*if \(act == null\) return true;[^\n]*\n\s*foreach/.test(s.fq) && s.ud.includes('|| FqOppTie(Household.ActiveHousehold, s) ||')],
-    ['F4: a suspended one too', s.fq.includes('o.TargetSimDescription == s.SimDescription ||')],
+    ['F4: a suspended one too', s.fq.split('o.TargetSimDescription == s.SimDescription ||').length === 3],   // both paths: OppFixOn off and on
     ['F7: a Sim that no longer exists is EA\'s own flag', s.ud.includes('((SimDescription)who).IsValidDescription')],
   ];
   return c.filter(x => !x[1]).map(x => x[0]);
@@ -62,7 +62,8 @@ const mutants: [string, string, string, string][] = [
   ['F3: not settled before a save', 'ds', 'sUdStash.Settle(sUdStashOps, true); } catch (Exception x)', '} catch (Exception x)'],   // the settle before the save, not the one after it
   ['F4: the stub does not ask', 'ud', 'FqOppTie(Household.ActiveHousehold, s) || ', ''],
   ['F4: only with the search switch', 'fq', 'if (act == null) return true;', 'if (!ShortcutOn("farsimsearch")) return false;'],
-  ['F4: suspended not seen', 'fq', 'o.TargetSimDescription == s.SimDescription || ', ''],
+  ['F4: suspended not seen, fix off', 'fq', 'o.TargetSimDescription == s.SimDescription || FS.Named(true, o.TargetObject, o.SourceObject, s))) return', ''],
+  ['F4: suspended not seen, fix on', 'fq', 'o.TargetSimDescription == s.SimDescription || FS.Named(true, o.TargetObject, o.SourceObject, s)) && !OppMayLeave', ''],
   ['F7: no purge', 'book', 'if (mRecs.Count >= kPurgeAt) Purge(ops);', ''],
   ['F7: the living purged', 'book', 'if (ops.Valid(r.Who) || ', 'if ('],
 ];

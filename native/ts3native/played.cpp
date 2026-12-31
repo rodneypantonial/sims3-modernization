@@ -153,12 +153,13 @@ static int PlBedOf(const char* txt, size_t len, u64 (*rows)[3], int max, u64* nh
 
 // The mark of the loaded save. Reading it uses up the noted path, and "ownsame" and "sealis" both need it, in either order: the first
 // one to ask keeps it for the other. Each gets it once per load, else 0.
-// mutant: ["the first question uses the mark up for the other", "g_plLoadMark[0] = g_plLoadMark[1] = g_plLoadMark[2] = g_plLoadMark[3] = m;", "g_plLoadMark[who] = m;"]
+// mutant: ["the first question uses the mark up for the other", "for (u64& k : g_plLoadMark) k = m;", "g_plLoadMark[who] = m;"]
 // mutant: ["a question gets the mark twice", "g_plLoadMark[who] = 0;", ""]
-enum { kPlForOwn, kPlForSeal, kPlForLost, kPlForBed };
-static u64 g_plLoadMark[4];
+enum { kPlForOwn, kPlForSeal, kPlForLost, kPlForBed, kPlForRows, kPlAskers };
+static u64 g_plLoadMark[kPlAskers];
 static u64 PlLoadedMark(int who) {
-    if (const u64 m = ClLoadedMark()) g_plLoadMark[0] = g_plLoadMark[1] = g_plLoadMark[2] = g_plLoadMark[3] = m;
+    if (const u64 m = ClLoadedMark())
+        for (u64& k : g_plLoadMark) k = m;
     const u64 mark = g_plLoadMark[who];
     g_plLoadMark[who] = 0;
     return mark;
@@ -256,6 +257,19 @@ static void PlFromOf(const char* txt, size_t len, char (&out)[104]) {
         s = e < end ? e + 1 : end;
     }
 }
+// The open store goes on under g_plKey (Save As); old = its key before.
+static void PlMoved(const char* old) {
+    if (!strcmp(g_plFrom, g_plKey)) g_plFrom[0] = 0, g_plBlind = true;  // back onto the unread file: never written over, read it first
+    else if (strcmp(old, g_plKey)) {
+        if (g_plBlind) SCpy(g_plFrom, old), Log("played: %s: could not be read, %s gets its households once it can be", old, g_plKey);
+        g_plBlind = false;
+    }
+}
+
+#include "lostsim.cpp"  // "played: lost..." lines: the lost-Sim list
+static bool PlSave();
+#include "simrows.cpp"  // "played: row..." lines: the per-save rows
+
 // mutant: ["any open error is no file yet", "g_plBlind = e != ERROR_FILE_NOT_FOUND", "g_plBlind = false && e"]
 // mutant: ["no path is an empty set", "g_plBlind = e != ERROR_FILE_NOT_FOUND;", "g_plBlind = e != ERROR_FILE_NOT_FOUND && e != ERROR_BAD_PATHNAME;"]
 // mutant: ["the kept adds are not read", "PlMergeAdds(key);", ";"]
@@ -272,11 +286,14 @@ static void PlLoadFile(const char* key) {
     g_plOwnNhd = 0;
     g_plBedN = 0;
     g_plBedNhd = 0;
+    g_rowSavedN = 0;
+    g_rowInFile = true;
     DWORD got = 0;
     const DWORD e = PlRead(key, &got);
     if (e) {
         g_plBlind = e != ERROR_FILE_NOT_FOUND;  // no path (no user folder) is unknown, not an empty set
         g_plPartial = !g_plBlind;
+        g_rowInFile = g_plBlind;
         Log("played: %s: %s (%lu), empty set", key, g_plBlind ? "cannot read, the file is kept" : "no file yet", e);
         return;
     }
@@ -293,6 +310,8 @@ static void PlLoadFile(const char* key) {
     Log("played: %s: %d household things on foreign lots, save mark %016llX", key, g_plOwnN, g_plOwnNhd);
     g_plBedN = PlBedOf(buf, got, g_plBed, kPlBedMax, &g_plBedNhd);
     if (g_plBedN) Log("played: %s: %d beds of Sims without a body", key, g_plBedN);
+    RowParse(buf, got);
+    g_rowInFile = g_rowSavedN > 0;
     if (g_plStone) Log("played: %s: stone lot 0x%016llX", key, g_plStone);
     Log("played: %s: %d households read%s", key, g_plN, bad ? " (bad lines skipped)" : "");
     if (bad) Log("played: %s: %d lines were not household ids", key, bad);
@@ -451,6 +470,7 @@ static bool PlSave() {
         n = SFmt(line, "# bednhd %llu\r\n", g_plBedNhd);
         ok = n > 0 && WriteFile(h, line, (DWORD)n, &w, NULL);
     }
+    ok = ok && RowWrite(h);
     for (int i = 0; ok && i < g_plN; i++) {
         n = SFmt(line, "%llu\r\n", g_plIds[i]);
         ok = n > 0 && WriteFile(h, line, (DWORD)n, &w, NULL);
@@ -466,6 +486,7 @@ static bool PlSave() {
     ok = ok && FlushFileBuffers(h);  // on disk before it replaces the old file
     CloseHandle(h);
     if (!ok || !MoveFileExW(tmp, path, MOVEFILE_REPLACE_EXISTING)) { Log("played: %s: write failed (%lu)", g_plKey, GetLastError()); DeleteFileW(tmp); return false; }
+    g_rowInFile = g_rowSavedN > 0;
     return true;
 }
 
@@ -540,8 +561,6 @@ static bool PlKeyWorld(const char* arg) {
 // ts3fixes sends "unsaved_<world>" for a game that has no save yet: kept in memory only, written at the first save (saveas).
 static bool PlUnsaved(const char* key) { return !strncmp(key, "unsaved_", 8); }
 
-#include "lostsim.cpp"  // "played: lost..." lines: the lost-Sim list
-
 static bool g_plLostLine;  // the last line was a lost-list one: its answer needs no open played file
 
 static u8 PlLostLine(const char* s, const wchar_t* base) {
@@ -594,12 +613,13 @@ static void PlLine(const char* s) {
     PlRetryPend();
     if (g_plBlind && g_plOpen) PlRetry();  // a brief lock is usually gone by the next line
     if (g_plFrom[0] && !g_plBlind && g_plOpen) PlFromMerge();
+    if (!strncmp(s, "row", 3)) { g_plAnswer = RowLine(s); return; }  // after the retry: an unread file has no rows to give yet
     if (!strncmp(s, "open ", 5)) {
         char old[104];
         SCpy(old, g_plKey);
         if (!PlKeyWorld(s + 5)) { g_plOpen = false; g_plAnswer = 0; Log("played: bad key in '%s'", s); return; }
-        if (PlUnsaved(g_plKey) || strcmp(old, g_plKey)) g_plLoadMark[0] = g_plLoadMark[1] = g_plLoadMark[2] = g_plLoadMark[3] = 0;  // left from another load
-        if (PlUnsaved(g_plKey)) { g_plBlind = g_plPartial = false; g_plFrom[0] = 0; g_plN = 0; g_plStone = 0; g_plSeal = g_plSealNhd = 0; g_plOwnN = 0; g_plOwnNhd = 0; g_plBedN = 0; g_plBedNhd = 0; Log("played: %s: game not saved yet, set kept in memory until the first save", g_plKey); }
+        if (PlUnsaved(g_plKey) || strcmp(old, g_plKey)) memset(g_plLoadMark, 0, sizeof(g_plLoadMark));  // left from another load
+        if (PlUnsaved(g_plKey)) { g_plBlind = g_plPartial = false; g_plFrom[0] = 0; g_plN = 0; g_plStone = 0; g_plSeal = g_plSealNhd = 0; g_plOwnN = 0; g_plOwnNhd = 0; g_rowSavedN = 0; g_rowInFile = false; g_plBedN = 0; g_plBedNhd = 0; Log("played: %s: game not saved yet, set kept in memory until the first save", g_plKey); }
         else PlLoad(g_plKey);
         g_plOpen = true;
         g_plAnswer = 1;
@@ -610,11 +630,7 @@ static void PlLine(const char* s) {
         if (!PlKeyWorld(s + 7)) { Log("played: bad key in '%s'", s); return; }
         if (!g_plOpen) { PlLoad(g_plKey); g_plOpen = true; }  // nothing open yet: read what the new key already holds
         else {
-            if (!strcmp(g_plFrom, g_plKey)) g_plFrom[0] = 0, g_plBlind = true;  // back onto the unread file: never written over, read it first
-            else if (strcmp(old, g_plKey)) {
-                if (g_plBlind) SCpy(g_plFrom, old), Log("played: %s: could not be read, %s gets its households once it can be", old, g_plKey);
-                g_plBlind = false;
-            }
+            PlMoved(old);
             if (!PlSave()) PlKeepAdds(g_plIds, g_plN, g_plFrom, g_plPartial);
             Log("played: %d households copied from %s to %s", g_plN, old, g_plKey);
         }

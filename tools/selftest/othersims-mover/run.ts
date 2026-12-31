@@ -28,10 +28,14 @@ const inMover: Row[] = [
   ['riding posture', 's.IsInRidingPosture'], ['on a horse', 'on.SimDescription.IsHorse'], ['carried', 'rides, on != null, out type'],
 ];
 const inTied: Row[] = [
-  ['ride first', 'if (OsRideHold(s, out a)) return a;'], ['a throw holds', 'catch (Exception) { tie = OtherSimsMoverCore.Tie(true,'],
+  ['ride first', 'if (OsRideHold(s, lot, out a)) return a;'],
+  ['household queue before the ride', 'if (OsQueuedByHousehold(s)) tie = OtherSimsMoverCore.Tie(false, false, false, false, false, true,'],
+  ['household queue: all actors', 'foreach (Sim h in LotManager.Actors)'], ['household queue: every target', 'if (t == null || t == h || q.ContainsKey(t)) continue;'],
+  ['household queue: target is the Sim', 'return q.ContainsKey(s);'], ['household queue: only a finished pass is kept', 'if (sOsQueuedKeep) sOsQueued = q;'],
+  ['household queue: scope test', 'if (!CqHousehold(h, out why)) break;'], ['household queue: entry counted', 'q[t] = true;'], ['a throw holds', 'catch (Exception) { tie = OtherSimsMoverCore.Tie(true,'],
   ['no household holds', 'if (d == null || hh == null) return OtherSimsMoverCore.Tie(true,'], ['a tie holds', 'if (tie != null) return OsHold('],
   ['linked', 'HhLinkedNpc(s, s.CurrentInteraction), OsInSituation(s), TieGuest(s, d, hh), TiePhone(hh)'],
-  ['queued, opportunity, pregnant', 'OsQueuedOnHousehold(s), FqOppTie(hh, s), d.IsPregnant)'],
+  ['queued, opportunity, pregnant', 'OsQueuedOnHousehold(s), FqOppTie(hh, s), OsPregHolds(d))'],
   ['own service job', 'SituationHolds(x == job, x is GroupInteractionSituation)) return true;'], ['naming situation', 'return job == null && DhKeeps(s);'], ['queue target', 't != s && IsPlayerSim(t)) return true;'],
 ];
 const source = (m: string, t: string): string[] => [
@@ -42,7 +46,7 @@ const source = (m: string, t: string): string[] => [
 check('rules', rules(core, ''));
 for (const f of source(mover, tied)) check('source: ' + f, false);
 // the old callers keep the wide test
-check('UdTieWhy unchanged', rd('FarSimRebuild.cs').includes('return UD.TieWhy(d.IsPregnant, TieRomance(d), TieGuest(s, d, hh), TiePhone(hh));'));
+check('UdTieWhy unchanged', rd('FarSimRebuild.cs').includes('return UD.TieWhy(OsPregHolds(d), TieRomance(d), TieGuest(s, d, hh), TiePhone(hh));'));
 check('UdOdd unchanged', rd('UnloadDesim.cs').includes('FqOppTie(Household.ActiveHousehold, s) || UdTied(s) || DhKeeps(s)'));
 if (process.argv.includes('--mutate')) {
   const lines = core.split('\n').map((l, i) => ({ l, i })).filter(x => /^ {12}if \(.*\) return /.test(x.l));
