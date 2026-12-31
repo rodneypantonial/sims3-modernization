@@ -867,8 +867,8 @@
     },
     {
       "id": "j4-timestatue-ol",
-      "offOnPurpose": { "cloudedrecloudauto": "No step or check of this job needs the trigger to take a lot out (lots that are out come from the load marks or the job's own ops); a background take-out could change the state the job compares." },
-      "note": "Oasis Landing time statue. ~15 min. The arrival pass line proves the hook ran, not the pass delta. The queue runs this job with cloudedrecloudauto off (no recloudAuto in the run object, queue.ts recloudAutoFor), so born lots are not re-clouded on their own; the CloudedBornLeft = 0 waits need that.",
+      "recloudAuto": true,
+      "note": "Oasis Landing time statue. ~15 min. The arrival pass line proves the hook ran, not the pass delta.",
       "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
       "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
       "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",

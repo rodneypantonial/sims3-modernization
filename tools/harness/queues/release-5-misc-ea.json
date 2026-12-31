@@ -393,7 +393,7 @@
   },
   {
    "id": "hhcleanup-keep-recorded-ea",
-   "offOnPurpose": { "cloudedrecloudauto": "No step or check of this job needs the trigger to take a lot out (lots that are out come from the load marks or the job's own ops); a background take-out could change the state the job compares." },
+   "recloudAuto": true,
    "callSites": false,
    "note": "[est 12 min] played household recorded.",
    "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
@@ -427,7 +427,7 @@
   },
   {
    "id": "hhcleanup-keep-unrecorded-ea",
-   "offOnPurpose": { "cloudedrecloudauto": "No step or check of this job needs the trigger to take a lot out (lots that are out come from the load marks or the job's own ops); a background take-out could change the state the job compares." },
+   "recloudAuto": true,
    "callSites": false,
    "note": "[est 12 min] first load with the mod: record unknown.",
    "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",

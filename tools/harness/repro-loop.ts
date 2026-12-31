@@ -189,7 +189,7 @@ export const softVerdict = (verdict: string, fails: string[]): string =>
 // mutant: ["untilMet's sameMaxS stop drops the hollow text", "if (same) throw new Error(`${hollowTag(u)}", "if (same) throw new Error(`"]
 // mutant: ["untilMet's maxS stop drops the hollow text", "if (io.now() - t0 > (u.maxS ?? 300) * 1000) throw new Error(`${hollowTag(u)}", "if (io.now() - t0 > (u.maxS ?? 300) * 1000) throw new Error(`"]
 export function sameStuck(seen: { v?: string; since?: number }, v: unknown, now: number, maxS: number): string {
-  const t = JSON.stringify(v) ?? 'undefined';
+  const t = (JSON.stringify(v) ?? 'undefined').replace(/asked-ms=-?\d+/g, 'asked-ms=*'); // an age in the answer is not progress (recloud-instate)
   if (t !== seen.v || seen.since === undefined) { seen.v = t; seen.since = now; return ''; }
   return now - seen.since > maxS * 1000 ? `answer ${t.slice(0, 120)} unchanged for ${Math.round((now - seen.since) / 1000)} s (sameMaxS ${maxS})` : '';
 }
@@ -825,6 +825,7 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
       const sd: { v?: string; since?: number } = {};
       assert.equal(sameStuck(sd, 1, 0, 660), '', 'first sight starts the clock');
       assert.equal(sameStuck(sd, 1, 600_000, 660), '', 'mutation: under sameMaxS is no FAIL');
+      const ag: { v?: string; since?: number } = {}; sameStuck(ag, 'queued=1 asked-ms=5', 0, 60); assert.match(sameStuck(ag, 'queued=1 asked-ms=61000', 61_000, 60), /unchanged/, 'a growing age alone is no change');
       assert.match(sameStuck(sd, 1, 661_000, 660), /^answer 1 unchanged for 661 s/, 'left 1 for 661 s fails');
       const mv2: { v?: string; since?: number } = {};
       sameStuck(mv2, 3, 0, 660); assert.equal(sameStuck(mv2, 2, 500_000, 660), '', 'mutation: progress restarts the clock');

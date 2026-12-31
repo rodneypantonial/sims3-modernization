@@ -90,7 +90,9 @@
     "fixes": "shipped"
    },
    "scriptErrorsMax": 0,
-   "logRequire": {
+   "regexCases": { "recloud-auto: start lot=": {"match":["ts3fixes: recloud-auto: start lot=0x6C11001CBF267060 home=0"],"noMatch":["ts3fixes: recloud-auto: off"]} },
+  "logRequire": {
+    "recloud-auto: start lot=": 1,
     "recloud in lot=0x[0-9A-F]{16} census=equal objects=[1-9][0-9]*/": 2,
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,

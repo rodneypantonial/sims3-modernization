@@ -10,7 +10,7 @@
  "jobs": [
   {
    "id": "safespot-asleep-save-ea",
-   "offOnPurpose": { "cloudedrecloudauto": "No step or check of this job needs the trigger to take a lot out (lots that are out come from the load marks or the job's own ops); a background take-out could change the state the job compares." },
+   "recloudAuto": true,
    "callSites": false,
    "note": "[est 10 min] arm the hold, save during it, reload",
    "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
@@ -89,7 +89,7 @@
   },
   {
    "id": "save-own-a",
-   "offOnPurpose": { "cloudedrecloudauto": "Every re-cloud in this job is a forced harness op. The switches that go dead with it act only in the automatic trigger, which could hold the single re-cloud slot against the forced op." },
+   "recloudAuto": true,
    "callSites": false,
    "stopQueueOnFail": true,
    "note": "[est 12 min] fix: household waiting work trip, saved at normal speed",
@@ -118,7 +118,9 @@
   },
   {
    "id": "save-own-b",
-   "offOnPurpose": { "cloudedrecloudauto": "No step or check of this job needs the trigger to take a lot out (lots that are out come from the load marks or the job's own ops); a background take-out could change the state the job compares." },
+   "logRequire": {"^ts3fixes: recloud-auto: start lot=":1},
+   "regexCases": {"^ts3fixes: recloud-auto: start lot=":{"match":["ts3fixes: recloud-auto: start lot=0x6C11001CBF267060 home=0"],"noMatch":["ts3fixes: recloud-auto: off"]}},
+   "recloudAuto": true,
    "callSites": false,
    "note": "[est 6 min] fix: load SvOwnQ-1230 with the mod, the Sim goes to work",
    "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",

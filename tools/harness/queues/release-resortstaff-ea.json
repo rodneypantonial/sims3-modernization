@@ -28,7 +28,7 @@
  "jobs": [
   {
    "id": "resortstaff-smoke",
-   "offOnPurpose": { "cloudedrecloudauto": "No step or check of this job needs the trigger to take a lot out (lots that are out come from the load marks or the job's own ops); a background take-out could change the state the job compares." },
+   "recloudAuto": true,
    "callSites": false,
    "note": "[est 8 min] smoke: hire on three posts, read back",
    "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",

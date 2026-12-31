@@ -506326,7 +506326,7 @@
           ],
           "everyS": 5,
           "maxS": 240,
-          "sameMaxS": 230,
+          "sameMaxS": 170,
           "hollow": "the lot's content never came back in"
         },
         "note": "repaired in the background from the older page: the content is in. RcIsOut stays true here, only the held check clears it"
@@ -511026,6 +511026,22 @@
         "note": "home again"
       },
       {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 180,
+        "note": "the trigger needs 120 s idle, unpaused"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "recloud-auto: start lot="
+        },
+        "mustMatch": "^log_match: .*recloud-auto: start lot=",
+        "hollow": "the in-play trigger took no lot out before the save"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -511093,6 +511109,17 @@
         "args": {
           "speed": "normal"
         }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:off"
+          ]
+        },
+        "mustMatch": "recloud-auto: off",
+        "note": "from here the background fill must bring every lot back; the trigger would hold lots out"
       },
       {
         "cmd": "value_mark",
