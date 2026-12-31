@@ -42,6 +42,7 @@ const muts: [string, string, string][] = [
   ['group index 0', 'PwNatU32(t, 0xFFFFFFFF, NULL)', 'PwNatU32(t, 0, NULL)'],
   ['failed sections pass', 'if (!o.sections(o.g))', 'if (!o.sections(o.g) && !t->n)'],
   ['failed handle table passes', 'if (!o.handles(o.g))', 'if (!o.handles(o.g) && !t->n)'],
+  ['failed persist passes', 'if (!o->persist(o->g)) return PwNatEnd(t, kPwNatPersist);', 'o->persist(o->g);'],
   ['sealed twice', 't->phase = 3;', ''],
   ['parentless object made visible', ' || !hasParent', ''],
   ['visible bit set too', 'body[0] |= 0x10', 'body[0] |= 0x11'],

@@ -3,6 +3,7 @@
 struct PwNatOps {
     void* g;
     bool (*header)(void* g);  // version 0x14, key tables A and B, transform
+    bool (*persist)(void* g);  // 0x7D3D10, 0x936E80, 0x936D40, 0x936E40: writes nothing, EA runs it after the size field
     uint32_t (*tell)(void* g);  // 0xFFFFFFFF = failed
     bool (*seek)(void* g, uint32_t pos);
     bool (*write)(void* g, const void* p, uint32_t n);
@@ -15,7 +16,7 @@ struct PwNatOps {
     void (*skipTask)(void* g, bool on);  // private script context +0x42: 1 = the record call does not end the object's task
     uint32_t (*us)(void* g);
 };
-enum { kPwNatMore = 1, kPwNatDone = 0, kPwNatState = -1, kPwNatLot = -2, kPwNatGone = -3, kPwNatStream = -4, kPwNatTail = -5 };
+enum { kPwNatMore = 1, kPwNatDone = 0, kPwNatState = -1, kPwNatLot = -2, kPwNatGone = -3, kPwNatStream = -4, kPwNatTail = -5, kPwNatPersist = -6 };
 struct PwNat {
     PwNatOps o;
     const uint64_t* ids;  // lot vector order, the caller keeps it alive
@@ -37,8 +38,9 @@ static int PwNatStart(PwNat* t, const PwNatOps* o, const uint64_t* ids, uint32_t
     t->o = *o, t->ids = ids, t->n = n;
     if (!n || o->lotCount(o->g) != n) return PwNatEnd(t, kPwNatLot);
     // group index -1: a page is written with lot+0x75 = 0, so there is no script group record
-    if (!o->header(o->g) || !PwNatU32(t, 0, &t->atHandles) || !PwNatU32(t, 0, &t->atSize) || !PwNatU32(t, 0xFFFFFFFF, NULL) ||
-        !PwNatU32(t, 0, &t->atBlock) || !PwNatU32(t, 0, &t->atCount) || !o->ok(o->g)) return PwNatEnd(t, kPwNatStream);
+    if (!o->header(o->g) || !PwNatU32(t, 0, &t->atHandles) || !PwNatU32(t, 0, &t->atSize)) return PwNatEnd(t, kPwNatStream);
+    if (!o->persist(o->g)) return PwNatEnd(t, kPwNatPersist);
+    if (!PwNatU32(t, 0xFFFFFFFF, NULL) || !PwNatU32(t, 0, &t->atBlock) || !PwNatU32(t, 0, &t->atCount) || !o->ok(o->g)) return PwNatEnd(t, kPwNatStream);
     return t->phase = 1;
 }
 static int PwNatOne(PwNat* t) {
@@ -121,7 +123,7 @@ static int PwNatTaskCtx(const uint64_t* ids, uint32_t n) {
 }
 
 // Session around the frame: what has to be open before PwNatStart, and how it goes away again. The EA calls come in through PwNatEa.
-enum { kPwOpenPkg, kPwOpenSet, kPwOpenCtx, kPwOpenTable, kPwOpenScript, kPwOpenRes, kPwOpenPersist, kPwSteps };
+enum { kPwOpenPkg, kPwOpenSet, kPwOpenCtx, kPwOpenTable, kPwOpenScript, kPwOpenRes, kPwSteps };
 struct PwNatEa {
     void* g;
     const uint32_t* rows;  // every EA address the calls use; a 0 (no row for this exe) refuses

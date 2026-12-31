@@ -10,7 +10,7 @@ static int g_bad;
 #define CHECK(c) do { if (!(c)) g_bad++, printf("FAIL line %d: %s\n", __LINE__, #c); } while (0)
 struct Game {
     std::vector<uint8_t> b; uint32_t pos = 0, count = 5, clock = 0; bool ok = true, flag = false;
-    int refuse = -1, lose = -1, gone = -1, fault = -1, unsafe = 0, calls = 0; bool noSect = false, noHand = false, badEnd = false;
+    int refuse = -1, lose = -1, gone = -1, fault = -1, unsafe = 0, calls = 0; bool noSect = false, noHand = false, badEnd = false, noPersist = false; uint32_t persistAt = 0;
 };
 static uint64_t g_ids[5] = {0x1111222233334444ull, 7, 0xFFFFFFFF00000001ull, 9, 12};
 #define G ((Game*)g)
@@ -29,7 +29,7 @@ static bool Rec(void* g, void* o) {
     return i != G->refuse;
 }
 static PwNatOps Ops(Game* g) {
-    PwNatOps o = {g, [](void* g) { return Rep(g, 0x14, 33); }, [](void* g) { return G->pos; },
+    PwNatOps o = {g, [](void* g) { return Rep(g, 0x14, 33); }, [](void* g) { G->persistAt = G->pos; return !G->noPersist; }, [](void* g) { return G->pos; },
         [](void* g, uint32_t p) { return p <= G->b.size() ? (G->pos = p, true) : false; }, Wr, [](void* g) { return G->count; },
         [](void* g, uint64_t id) -> void* { for (int i = 0; i < 5; i++) if (g_ids[i] == id && i != G->gone) return (void*)(uintptr_t)(i + 1); return NULL; },
         Rec, [](void* g) { return G->ok; }, [](void* g) { G->unsafe += G->flag; Rep(g, 0x51, 17); if (G->badEnd) G->ok = false; return !G->noSect; },
@@ -101,14 +101,14 @@ template <int I> static void EaClose(void*) {
 #define STEP(i) {EaOpen<i>, EaClose<i>}
 static const uint32_t g_rows[3] = {1, 2, 3}, g_noRow[3] = {1, 0, 3};
 static PwNatEa Fake(const uint32_t* rows) {
-    PwNatEa e = {NULL, rows, 3, [](void*) { return E->busy; }, {STEP(0), STEP(1), STEP(2), STEP(3), STEP(4), STEP(5), STEP(6)},
+    PwNatEa e = {NULL, rows, 3, [](void*) { return E->busy; }, {STEP(0), STEP(1), STEP(2), STEP(3), STEP(4), STEP(5)},
         [](void*) { return E->script; },
         [](void*) { E->ends++, E->game->clock += 7, Say('!'); if (E->endBoom) RaiseException(0xE0000004, 0, 0, NULL); E->script = E->stuck; },
         [](void*) { return Say('F'), !E->noFinish; }, [](void*) { return Say('M'), !E->noCommit; }, [](void*) { return 4096u; },
         [](void*, uint32_t us, uint32_t bytes) { E->notes++, E->noteUs = us, E->noteBytes = bytes; }};
     return e;
 }
-static const char* kAll = "ABCDEFG";
+static const char* kAll = "ABCDEF";
 static bool Log_(const char* want) { return !strcmp(E->log, want); }
 // opens, records every object, seals
 static int Seal(Ea* ea, Game* g, PwNatSess* s, PwNat* t, bool secEnds = false) {
@@ -138,25 +138,25 @@ static void Sessions() {
     { Ea ea; PwNatSess s = {}; E = &ea; PwNatClose(&s); CHECK(!ea.len);  // never opened
       const PwNatEa e = Fake(g_rows); CHECK(PwNatOpen(&s, &e, 1, 2) == 0 && Log_(kAll) && s.depth == kPwSteps);
       CHECK(PwNatOpen(&s, &e, 1, 2) == kPwNatBusy && Log_(kAll));
-      PwNatClose(&s); PwNatClose(&s); CHECK(Log_("ABCDEFGgfedcba")); }
+      PwNatClose(&s); PwNatClose(&s); CHECK(Log_("ABCDEFfedcba")); }
     { Ea ea; PwNatSess s = {}; E = &ea, ea.closeBoom = 3; const PwNatEa e = Fake(g_rows); PwNatOpen(&s, &e, 1, 2); PwNatClose(&s); PwNatClose(&s);
-      CHECK(Log_("ABCDEFGgfedcba") && !s.depth); }
+      CHECK(Log_("ABCDEFfedcba") && !s.depth); }
     { Ea ea; Game g; PwNatSess s = {}; PwNat t; E = &ea; const PwNatEa e = Fake(g_rows); PwNatOpen(&s, &e, 1, 2);  // cancel in the middle
       PwNatOps o = Ops(&g); PwNatStart(&t, &o, g_ids, 5); PwNatStep(&t, 0);
       CHECK(PwNatSeal(&s, &t) == kPwNatState && s.depth == kPwSteps);
-      PwNatClose(&s); CHECK(Log_("ABCDEFGgfedcba") && !g.flag && !ea.ends && !ea.notes); }
+      PwNatClose(&s); CHECK(Log_("ABCDEFfedcba") && !g.flag && !ea.ends && !ea.notes); }
     { Ea ea; Game g; PwNatSess s = {}; PwNat t; CHECK(Seal(&ea, &g, &s, &t) == 0);
-      CHECK(Log_("ABCDEFG!FgfedcbM") && !s.depth && g.b == Want(-1));
+      CHECK(Log_("ABCDEF!FfedcbM") && !s.depth && g.b == Want(-1));
       CHECK(ea.ends == 1 && ea.notes == 1 && ea.noteUs == 7 && ea.noteBytes == 4096);
-      PwNatClose(&s); CHECK(Log_("ABCDEFG!FgfedcbM")); }
+      PwNatClose(&s); CHECK(Log_("ABCDEF!FfedcbM")); }
     { Ea ea; Game g; PwNatSess s = {}; PwNat t; CHECK(Seal(&ea, &g, &s, &t, true) == 0);  // EA's section writer ended it
-      CHECK(!ea.ends && ea.notes == 1 && ea.noteUs == 300 && Log_("ABCDEFGFgfedcbM")); }
+      CHECK(!ea.ends && ea.notes == 1 && ea.noteUs == 300 && Log_("ABCDEFFfedcbM")); }
     const struct { void (*set)(Ea*, Game*); int rc; const char* log; uint32_t bytes; int notes; } bad[] = {
-        {[](Ea*, Game* g) { g->noSect = true; }, kPwNatTail, "ABCDEFGgfedcba", 0, 0},  // close ends the script session
-        {[](Ea* e, Game*) { e->stuck = true; }, kPwNatScript, "ABCDEFG!gfedcba", 0, 1},
-        {[](Ea* e, Game*) { e->endBoom = true; }, kPwNatFault, "ABCDEFG!gfedcba", 0, 0},
-        {[](Ea* e, Game*) { e->noFinish = true; }, kPwNatStream, "ABCDEFG!Fgfedcba", 0, 1},
-        {[](Ea* e, Game*) { e->noCommit = true; }, kPwNatStream, "ABCDEFG!FgfedcbMa", 0, 1},
+        {[](Ea*, Game* g) { g->noSect = true; }, kPwNatTail, "ABCDEFfedcba", 0, 0},  // close ends the script session
+        {[](Ea* e, Game*) { e->stuck = true; }, kPwNatScript, "ABCDEF!fedcba", 0, 1},
+        {[](Ea* e, Game*) { e->endBoom = true; }, kPwNatFault, "ABCDEF!fedcba", 0, 0},
+        {[](Ea* e, Game*) { e->noFinish = true; }, kPwNatStream, "ABCDEF!Ffedcba", 0, 1},
+        {[](Ea* e, Game*) { e->noCommit = true; }, kPwNatStream, "ABCDEF!FfedcbMa", 0, 1},
     };
     for (const auto& c : bad) {
         Ea ea; Game g; PwNatSess s = {}; PwNat t; c.set(&ea, &g);
@@ -171,12 +171,13 @@ int main() {
     for (uint32_t budget : {0u, 15u, 100000u}) {
         Game g; PwNat t;
         CHECK(Run(&g, &t, budget, &s) == 0); CHECK(s == (budget == 0 ? 5 : budget == 15 ? 3 : 1));
-        CHECK(g.b == Want(-1)); CHECK(!g.unsafe && !g.flag);
+        CHECK(g.b == Want(-1)); CHECK(!g.unsafe && !g.flag && g.persistAt == 33 + 8);  // EA: between the size field and the group index
         CHECK(PwNatFinish(&t) == kPwNatState && PwNatStep(&t, 0) == kPwNatState && g.b == Want(-1));  // sealed once
     }
     for (int i = 0; i < 4; i++) { Game g; PwNat t; g.refuse = i; CHECK(Run(&g, &t, 0, &s) == 0); CHECK(g.b == Want(i)); }
     Ends(kPwNatStream, [](Game* g) { g->lose = 2; }); Ends(kPwNatGone, [](Game* g) { g->gone = 3; });
     Ends(kPwNatLot, [](Game* g) { g->count = 6; }); Ends(kPwNatTail, [](Game* g) { g->noSect = true; });
+    Ends(kPwNatPersist, [](Game* g) { g->noPersist = true; });
     Ends(kPwNatTail, [](Game* g) { g->noHand = true; }); Ends(kPwNatStream, [](Game* g) { g->badEnd = true; });
     { Game g; PwNat t; PwNatOps o = Ops(&g); PwNatStart(&t, &o, g_ids, 5); CHECK(PwNatFinish(&t) == kPwNatState); PwNatStep(&t, 0); g.count = 4; CHECK(PwNatStep(&t, 0) == kPwNatLot && g.calls == 1); }
     { Game g; PwNat t; PwNatOps o = Ops(&g); PwNatStart(&t, &o, g_ids, 5); while (PwNatStep(&t, 0) == 1); g.count = 4; CHECK(PwNatFinish(&t) == kPwNatLot); }

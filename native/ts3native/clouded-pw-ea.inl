@@ -9,13 +9,13 @@ static struct PwEaState {
     __declspec(align(16)) u8 table_[0x100];
     wchar_t page[MAX_PATH], temp[MAX_PATH];
     ClU64 id;
-    DWORD pkg, script, gen;
-    DWORD pad[5];  // no tail padding (C4324 is an error under /WX)
+    DWORD pkg, script, gen, lot;
+    DWORD pad[4];  // no tail padding (C4324 is an error under /WX)
 } g_pwEa;
 static PwNatSess g_pwSess;
 
 static bool PwEaBusy(void*) { return g_clOut.pkg != 0; }
-static bool PwEaPkg(void*, uint32_t, uint64_t id) {
+static bool PwEaPkg(void*, uint32_t lot, uint64_t id) {
     wchar_t dir[MAX_PATH], name[40];
     if (!ClDir(dir)) return false;
     const DWORD gen = ClNextGenIn(dir, id);
@@ -24,7 +24,7 @@ static bool PwEaPkg(void*, uint32_t, uint64_t id) {
     ClPageName(name, 40, id, gen);
     _snwprintf_s(g_pwEa.page, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, name), _snwprintf_s(g_pwEa.temp, MAX_PATH, _TRUNCATE, L"%s.temp", g_pwEa.page);
     DeleteFileW(g_pwEa.temp);
-    g_pwEa.id = id, g_pwEa.gen = gen;
+    g_pwEa.id = id, g_pwEa.gen = gen, g_pwEa.lot = lot;
     g_pwEa.pkg = ClOpen(g_pwEa.temp, true);
     return g_pwEa.pkg != 0;
 }
@@ -64,13 +64,13 @@ static bool PwEaRes(void*, uint32_t, uint64_t id) {
 }
 // Read on both exes (callee and call site in the lot save): thiscall; 0x7D3D10 no argument, `ret`, ecx = [set+0x14]; the other
 // three one argument, `ret 4`, ecx = set; only 0x936E40 has a result (al). EA skips 0x7D3D10 when set+0x19 is set: PwEaSet clears it.
-static bool PwEaPersist(void*, uint32_t lot, uint64_t) {
+static bool PwOpPersist(void*) {
     CL_T0(PW_HT_RESET, CL_RD(g_pwEa.set + 0x14));
     CL_T1(PW_SET_VER, g_pwEa.set, 0x14);
     CL_T1(PW_SET_TAB, g_pwEa.set, g_pwEa.table_);
-    return (CL_T1(PW_SET_LOT, g_pwEa.set, lot) & 0xFF) != 0;
+    return (CL_T1(PW_SET_LOT, g_pwEa.set, g_pwEa.lot) & 0xFF) != 0;
 }
-static void PwEaNone(void*) {}  // the context's destructor closes the stream; the persist tables go with the set
+static void PwEaNone(void*) {}  // the context's destructor closes the stream
 static bool PwEaFinish(void*) {
     CL_T0(PW_HT_RESET, CL_RD(g_pwEa.set + 0x14));
     CL_T0(PW_RES_CLOSE, g_pwEa.ctx);
@@ -104,7 +104,7 @@ static int PwNatOpen(DWORD lot, ClU64 id) {
                                     PW_SET_LOT};
     static const PwNatEa ea = {NULL, rows, sizeof rows / sizeof *rows, PwEaBusy,
                                {{PwEaPkg, PwEaPkgClose}, {PwEaSet, PwEaSetClose}, {PwEaCtx, PwEaCtxClose}, {PwEaTable, PwEaTableClose},
-                                {PwEaScript, PwEaScriptClose}, {PwEaRes, PwEaNone}, {PwEaPersist, PwEaNone}},
+                                {PwEaScript, PwEaScriptClose}, {PwEaRes, PwEaNone}},
                                PwEaScriptOpen, PwEaScriptEnd, PwEaFinish, PwEaCommit, PwEaScriptBytes, PwEaNote};
     return PwNatOpen(&g_pwSess, &ea, lot, id);
 }
