@@ -14,7 +14,7 @@
  "jobs": [
   {
    "id": "homewake-matrix-smoke-ea",
-   "note": "[est 16 min] reload case with held and double save, kUnloadDesimHomeWake on (test package). Save matrix of release-1-matrix-ea, plus: no far-wake-home line = no held NPC woke = HOLLOW (nothing under test was saved). UdLog stops after 200 lines. Household untouched: judged by the matrix household checks; far takes refuse household by scope.",
+   "note": "[est 22 min] setup repro homewake-held-setup-1231 (NPC held, home back, NPC woken; a failed setup = HOLLOW), then: reload case with held and double save, kUnloadDesimHomeWake on (test package). Save matrix of release-1-matrix-ea, plus: the setup repro gives the far-wake-home line (none = HOLLOW); the woken Sim's household membership is in the matrix household compare, its instance after load is info only (check lost other Sims). UdLog stops after 200 lines. Household untouched: judged by the matrix household checks; far takes refuse household by scope.",
    "asi": "game-copy/ts3native.asi.OPEN-ea169",
    "iniBase": "game-copy/ts3native.ini.OPEN-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.OPEN-ea169",
@@ -35,19 +35,19 @@
    },
    "scriptErrorsMax": 0,
    "logRequire": {
-    "recloud in lot=0x[0-9A-F]{16} census=equal objects=[1-9][0-9]*/": 2,
+    "recloud in lot=0x[0-9A-F]{16} census=equal objects=[1-9][0-9]*/": 3,
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
     "save-report: kind=\\S+ carried=0 pagedin=[1-9][0-9]* sims=[0-9]+>[0-9]+ r=0": 2,
-    "recloud stage=ids-walk ms=[0-9.]+": 1,
-    "recloud in lot=0x[0-9A-F]{16} .* state=(equal|differs) fields=[1-9][0-9]*": 1,
+    "recloud stage=ids-walk ms=[0-9.]+": 2,
+    "recloud in lot=0x[0-9A-F]{16} .* state=(equal|differs) fields=[1-9][0-9]*": 2,
     "^OK +clouded: born version [0-9]+ Born=1 SaveLoad=1 ": 1,
     "^SKIP clouded: carry-save CarrySave=1 but CarrySaveArmed=0 ": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kUnloadDesimFar(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kUnloadDesimHomeWake(, |$)": 1,
     "clouded-desim: far-wake-home sim=.+ \\(home in, unloaddesimhomewake\\)": 1,
-    "^ts3fixes: clouded-ids: walk lot=0x[0-9A-F]{16} steps=[1-9]": 1
+    "^ts3fixes: clouded-ids: walk lot=0x[0-9A-F]{16} steps=[1-9]": 2
    },
    "logForbid": {
     "^FAIL\\b": 0,
@@ -60,6 +60,8 @@
    },
    "run": {
     "matrix": [
+     "--setup-repro",
+     "homewake-held-setup-1231",
      "--script-on",
      "unloaddesimhomewake",
      "--recloud-first",
@@ -69,13 +71,13 @@
      "--double-save"
     ]
    },
-   "timeoutMin": 70,
+   "timeoutMin": 90,
    "agentArm": "sim_gone_load",
    "recloudAuto": true
   },
   {
    "id": "homewake-matrix-trip-ea",
-   "note": "[est 40 min] control, identical and the full trip with trip-reload, kUnloadDesimHomeWake on (test package). Save matrix of release-1-matrix-ea, plus: no far-wake-home line = no held NPC woke = HOLLOW (nothing under test was saved). UdLog stops after 200 lines. Household untouched: judged by the matrix household checks; far takes refuse household by scope.",
+   "note": "[est 46 min] setup repro homewake-held-setup-1231 (as in the smoke job), then: control, identical and the full trip with trip-reload, kUnloadDesimHomeWake on (test package). Save matrix of release-1-matrix-ea, plus: the setup repro gives the far-wake-home line (none = HOLLOW); the woken Sim's household membership is in the matrix household compare, its instance after load is info only (check lost other Sims). UdLog stops after 200 lines. Household untouched: judged by the matrix household checks; far takes refuse household by scope.",
    "asi": "game-copy/ts3native.asi.OPEN-ea169",
    "iniBase": "game-copy/ts3native.ini.OPEN-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.OPEN-ea169",
@@ -96,19 +98,19 @@
    },
    "scriptErrorsMax": 0,
    "logRequire": {
-    "recloud in lot=0x[0-9A-F]{16} census=equal objects=[1-9][0-9]*/": 2,
+    "recloud in lot=0x[0-9A-F]{16} census=equal objects=[1-9][0-9]*/": 3,
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
     "save-report: kind=\\S+ carried=0 pagedin=[1-9][0-9]* sims=[0-9]+>[0-9]+ r=0": 1,
-    "recloud stage=ids-walk ms=[0-9.]+": 1,
-    "recloud in lot=0x[0-9A-F]{16} .* state=(equal|differs) fields=[1-9][0-9]*": 1,
+    "recloud stage=ids-walk ms=[0-9.]+": 2,
+    "recloud in lot=0x[0-9A-F]{16} .* state=(equal|differs) fields=[1-9][0-9]*": 2,
     "^OK +clouded: born version [0-9]+ Born=1 SaveLoad=1 ": 1,
     "^SKIP clouded: carry-save CarrySave=1 but CarrySaveArmed=0 ": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kUnloadDesimFar(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kUnloadDesimHomeWake(, |$)": 1,
     "clouded-desim: far-wake-home sim=.+ \\(home in, unloaddesimhomewake\\)": 1,
-    "^ts3fixes: clouded-ids: walk lot=0x[0-9A-F]{16} steps=[1-9]": 1
+    "^ts3fixes: clouded-ids: walk lot=0x[0-9A-F]{16} steps=[1-9]": 2
    },
    "logForbid": {
     "^FAIL\\b": 0,
@@ -121,6 +123,8 @@
    },
    "run": {
     "matrix": [
+     "--setup-repro",
+     "homewake-held-setup-1231",
      "--script-on",
      "unloaddesimhomewake",
      "--recloud-first",
@@ -131,7 +135,7 @@
      "--save-held"
     ]
    },
-   "timeoutMin": 190,
+   "timeoutMin": 210,
    "agentArm": "sim_gone_load",
    "recloudAuto": true
   }

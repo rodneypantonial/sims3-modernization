@@ -551849,5 +551849,251 @@
       }
     ],
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
+  },
+  {
+    "id": "homewake-held-setup-1231",
+    "bug": "setup of the home wake matrix: one NPC held in a clouded home, then woken by the home page-in (kUnloadDesimHomeWake)",
+    "fix": "ts3fixes FarSimT4.cs far-wake-home",
+    "save": "Repro-HomewakeHeld-1231",
+    "note": "NOT RUN. Only for save-matrix.ts --setup-repro (repro.ts --no-load, in the loaded baseline; the save name is deliberately not a save). Any failed step = HOLLOW there. A farnpc \"moved\" visitor is refused: its home is another lot, so this page-in would not wake it. Far driver and switches as the package ships them; nothing is patched. Household, selected and unknown-scope Sims are refused by farnpc (UhEligible).",
+    "expect": "farnpc places a resident, recloud out, held>=1, recloud-in, wake-home>=1",
+    "regexCases": {
+      "^clouded-desim: far state on=True gate=open .* wake-home=True/[0-9]+": {
+        "match": [
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=1 pending=1 held=0 refused scope=0 farfirst=True wake-cld=True/0 wake-home=True/0/noout0 at-home=True/0"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=True gate=9 save-keep=True wake-home=True/0",
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=1 pending=1 held=0 refused scope=0 farfirst=True wake-cld=True/0 wake-home=False/0/noout0 at-home=True/0"
+        ]
+      },
+      "^clouded-desim: farnpc lot=0x[0-9A-F]{16} sim=.+ placed=(on-lot|instantiated)$": {
+        "match": [
+          "clouded-desim: farnpc lot=0x0908001F397A8970 sim=Ann Bee placed=instantiated"
+        ],
+        "noMatch": [
+          "clouded-desim: farnpc lot=0x0908001F397A8970 sim=Ann Bee placed=moved on True"
+        ]
+      },
+      "^recloud: begun recloud-npc$": {
+        "match": [
+          "recloud: begun recloud-npc"
+        ],
+        "noMatch": [
+          "recloud: REFUSED busy with recloud"
+        ]
+      },
+      "^recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ": {
+        "match": [
+          "recloud: recloud out lot=0x0908001F397A8970 objects=97 census=0x1"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x0908001F397A8970: near a household Sim"
+        ]
+      },
+      " held=[1-9][0-9]* ": {
+        "match": [
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=1 pending=1 held=1 refused scope=0 farfirst=True wake-cld=True/0 wake-home=True/0/noout0 at-home=True/0"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=1 pending=1 held=0 refused scope=0 farfirst=True wake-cld=True/0 wake-home=True/0/noout0 at-home=True/0"
+        ]
+      },
+      "^recloud: in asked [1-9][0-9]* started ([1-9]|0 pending [1-9][0-9]* deferred [0-9]+)": {
+        "match": [
+          "recloud: in asked 1 started 1 pending 1 deferred 0"
+        ],
+        "noMatch": [
+          "recloud: in asked 0 started 0 pending 0 deferred 0"
+        ]
+      },
+      " wake-home=True/[1-9][0-9]*": {
+        "match": [
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=1 pending=1 held=0 refused scope=0 farfirst=True wake-cld=True/0 wake-home=True/1/noout0 at-home=True/0"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=1 pending=1 held=1 refused scope=0 farfirst=True wake-cld=True/0 wake-home=True/0/noout0 at-home=True/0"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        }
+      },
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "none",
+          "dialogs": true
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "farstate"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^clouded-desim: far state on=True gate=open .* wake-home=True/[0-9]+"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 180,
+          "hollow": "far driver or home wake not live"
+        },
+        "note": "gate open, unloaddesimhomewake on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farnpc"
+          ]
+        },
+        "mustMatch": "^clouded-desim: farnpc lot=0x[0-9A-F]{16} sim=.+ placed=(on-lot|instantiated)$",
+        "waitS": 3,
+        "note": "a resident on the home recloud-npc takes next"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-npc"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud-npc$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* "
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120,
+          "hollow": "the NPC home did not re-cloud"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "farstate"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": " held=[1-9][0-9]* "
+            }
+          ],
+          "everyS": 3,
+          "maxS": 180,
+          "hollow": "no NPC held in the clouded home"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "^recloud: in asked [1-9][0-9]* started ([1-9]|0 pending [1-9][0-9]* deferred [0-9]+)",
+        "note": "every re-clouded lot, the NPC home among them"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RecloudPending"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "hollow": "the home page-in never finished"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "farstate"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": " wake-home=True/[1-9][0-9]*"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 180,
+          "hollow": "the home is back and no held NPC woke"
+        }
+      }
+    ]
   }
 ]
