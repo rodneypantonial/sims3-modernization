@@ -54,7 +54,7 @@ static partial class P
     static long CbNowUs() { return 5000000; }
     static List<ulong> RcLotIds(ulong id) { return new List<ulong>(Ids); }
     static List<string> RcLayout(List<RcKept> k) { return new List<string>(); }
-    static ulong DeadId; static GameObject RcObj(ulong o) { return o == DeadId ? null : new GameObject(); }
+    static ulong DeadId; static Dictionary<ulong, GameObject> Objs = new Dictionary<ulong, GameObject>(); static GameObject RcObj(ulong o) { GameObject g; return o == DeadId ? null : Objs.TryGetValue(o, out g) ? g : new GameObject(); }
     public static List<Urnstone> Urns = new List<Urnstone>(); static ulong LiveUrn;
     static Dictionary<ulong, List<CiUrn>> sCiUrns = new Dictionary<ulong, List<CiUrn>>(); static Dictionary<ulong, SimDescription> sCiHeld = new Dictionary<ulong, SimDescription>(); static Dictionary<ulong, object> sBuParked = new Dictionary<ulong, object>();
     static bool CiPlayer(SimDescription d) { return d.Player; } static bool CiRelPlayer(SimDescription d) { return d.Rel; } static Urnstone CiUrnLive(ulong id) { return id == LiveUrn ? new Urnstone() : null; } static void CbDiag(string s) { }
@@ -69,7 +69,7 @@ static partial class P
     static bool Held(SimDescription d) { return sCiUrns.ContainsKey(7) && sCiUrns[7].Count == 1 && sCiHeld.ContainsKey(d.SimDescriptionId) && d.Disposed == 0; }
     static void RcStage(string s) { } static List<GameObject> nothing;
     static int RcDetach(List<RcKept> k, List<Inventory> e) { Order.Add("detach"); return 0; }
-    static void RcSliceTimers(RcSlice s) { } static void CphNote(Lot l, ulong id, List<ulong> d) { } static void MrpMark(Lot l, ulong id, bool b) { } static void FlCapture(Lot l, ulong id) { }
+    static void RcSliceTimers(RcSlice s) { Order.Add("timers"); } static void CphNote(Lot l, ulong id, List<ulong> d) { } static void MrpMark(Lot l, ulong id, bool b) { } static void FlCapture(Lot l, ulong id) { }
     static object RcDeadOutside() { return null; } static void RcFxDiag(ulong id, object r, string s) { } static void RcSliceIndex(RcSlice s) { } static void RcRingStart(RcSlice s) { } static void RcEmpty(List<Inventory> e) { }
     static void RcSliceAbsorb(RcSlice s) { } static bool FpoFrozen(ulong id) { return false; } static bool FpoOwnNoteSlice(RcSlice s, long t, long b) { return false; } static void FpoOwnNote(GameObject g) { } static void FpoLotSnap(ulong id, long t) { }
     static string CbDestroyEnter() { return null; } static void CbDestroyLeave(string s) { }
@@ -131,6 +131,25 @@ static partial class P
         Chk(Freed(d, 0), "another urn has the Sim: hold ends, no dispose");
         d = Urn(2); s = New(false); Ids.Remove(2); d.CreatedSim = d; RcSliceFlush(7, "save");
         Chk(Freed(d, 0), "the Sim is out: hold ends, no dispose");
+        DeadId = 0;
+        s = New(false); Ids.Remove(1); RcSliceFlush(7, "save");
+        Chk(Destroys == 0 && Done == 1 && Answer.Contains("gone=1"), "alive but moved off the lot (not destroyed): cancel, the object is left alone");
+        for (int k = 0; k < 2; k++)
+        {
+            s = New(false); Objs.Clear(); GameObject box = new GameObject(), other2 = new GameObject(); Objs[5] = box;
+            RcKept kept = new RcKept(); kept.Item = new GameObject(); kept.Item.Parent = k == 0 ? box : other2; kept.Kind = RecloudCore.kKeptSlotted; kept.Container = 5; s.Kept.Add(kept);
+            RcSliceFlush(7, "save");
+            Chk(k == 0 ? Done == 0 && Ends == 1 : Done == 1 && Destroys == 0, k == 0 ? "a kept item still in its slot: no cancel" : "a kept item moved in the gap: cancel");
+        }
+        Objs.Clear();
+        s = New(false); RcSliceFlush(7, "save");
+        Chk(!Order.Contains("timers"), "after a gap the detach captures no timers again (a timer that came due stays as the commit left it)");
+        s = New(false); s.GapIds = null; RcSliceDetach(s);
+        Chk(Order.Contains("timers"), "no gap: the detach captures the timers");
+        s = New(true); RcSliceFlush(7, "save");
+        RcSlice next = new RcSlice(); next.GapIds = new List<ulong>(Ids); next.Drop = next.Vector; sRcSlice = next; sRcJob = "job2"; Answer = null;
+        bool flushed = RcSliceFlush(7, "save");
+        Chk(flushed && Ends == 1 && Answer == "ended" && sRcJob == null, "the next try on the same lot after a cancel goes out");
         Console.WriteLine(bad == 0 ? "gap ok" : "gap FAIL " + bad);
         return bad == 0 ? 0 : 1;
     }
