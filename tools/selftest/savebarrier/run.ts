@@ -51,7 +51,7 @@ const linked = perSave.match(/^ *delegate void DsLostFn\(\);\n *static uint DsWr
 if (!linked) { console.log('FAIL overlap test: DsWriteLinked not found'); process.exit(1); }
 const saveSleep = perSave.match(/^ *static void SaveSleep\(.*$/m);
 if (!saveSleep) { console.log('FAIL overlap test: SaveSleep not found'); process.exit(1); }
-const real = [...lines, carryOn[0], cnThere[0], saveSleep[0], kept[0], keepOld[0], linked[0], 'static void SgSay(string t) { }', '        static ulong sSgMoveRedo;', 'static string SgRenamed(string f) { return f; }', 'static void SgSplit(string f) { }'].join('\n');
+const real = [...lines, carryOn[0], cnThere[0], saveSleep[0], kept[0], keepOld[0], linked[0], 'static void SgSay(string t) { }', '        static ulong sSgMoveRedo;', 'static string SgRenamed(string f) { return f; }', 'static void SgSplit(string f) { }', 'static bool SgStrictNative() { return true; }', 'static void SgKeptTold(int r) { }'].join('\n');
 function overlap(src: string, tag: string, acc = real, rules = core): boolean | null {   // null: does not compile, never a kill
   const from = src.indexOf('        static int sSbWrote;'), to = src.indexOf('        // one settle pass (docs/412');
   if (from < 0 || to < from) { console.log('FAIL overlap test: SbRun block not found'); process.exit(1); }
@@ -208,7 +208,10 @@ over.push(
   ['a game save whose write step throws is not told', 'sb', 'else if (wrote0) SgNotice', 'else if (false) SgNotice'],
   ['a late trip says no copy could be made', 'sb', 'if (travel) copied = 3;', ''],
   ['watched bodies alone copy the save', 'sb', '(warn != null || kept) && kind', '(warn != null || kept || sDsWatch.Count > 0) && kind'],
-  ['a missing body gets no copy', 'sb', 'if (copied != 1) copied = SbCopyOld(travel, false); }', '}'],
+  ['the old save is renamed before the write', 'sb', 'CloudedIc.Carry(12, 0, 0) == 1) return kSbAsideLater;', 'CloudedIc.Carry(12, 0, 0) == 9) return kSbAsideLater;'],
+  ['a rename left to the write is never read', 'sb', 'copied = SbAsideResult(ref blocked)', 'copied = -1'],
+  ['a failed rename is not told', 'sb', 'SgNotWritten(); blocked = true; }', 'blocked = true; }'],
+  ['a missing body gets no copy', 'sb', 'if (copied != 1 && copied != kSbAsideLater) copied = SbCopyOld(travel, false); }', '}'],
   ['a failed copy renames the old save away', 'sb', 'SbCopyOld(travel, false)', 'SbCopyOld(travel, true)'],
   ['a loss seen after the write claims a failed copy', 'sb', 'if (!lostSeen && warn == null) copied = 2;', ''],
   ['a late unlink names a Sim twice', 'sb', '.IndexOf(", " + n + ", ") < 0) late', '.IndexOf(", " + n + ", ") > -2) late'],

@@ -22,7 +22,7 @@ public static class Simulator
 namespace Ts3Fixes
 {
     public static class Instantiator { public static bool kCloudedSavePageInFirst = true, kCloudedCarrySave = true; }
-    public static class CloudedIc { public static int Version() { return CloudedCarryCore.kIcVersion; } public static int sCopy = 1, sAside = -1; public static string sFrom = ""; public static int sMoved; public static int KeepFrom(string save) { sFrom = save; return 1; } public static int Carry(int a, uint b, uint c) { if (a == 19) return sCopy; if (a != 25) return 0; if (sAside == 1) sMoved++; return sAside; } public static uint PageInCost(int a) { return 0; } }
+    public static class CloudedIc { public static int Version() { return CloudedCarryCore.kIcVersion; } public static int sCopy = 1, sAside = -1; public static string sFrom = ""; public static int sMoved; public static int KeepFrom(string save) { sFrom = save; return 1; } public static int sArm, sRes; public static int Carry(int a, uint b, uint c) { if (a == 12) return sArm; if (a == 13) return b == 0 ? sRes : 0; if (a == 19) return sCopy; if (a != 25) return 0; if (sAside == 1) sMoved++; return sAside; } public static uint PageInCost(int a) { return 0; } }
     public class ClearNpcCore
     {
         public delegate uint Run();
@@ -246,7 +246,7 @@ namespace Ts3Fixes
             sRow = row;
             SaveGate.Reset(); sWritten.Clear(); sNotices.Clear(); sFiles.Clear(); sCopied.Clear(); sRcSaved.Clear(); sSaw.Clear(); sReport.Clear();
             sLater.Clear(); sWantCopy.Clear(); sWantGo.Clear(); sWantCarry.Clear(); sDrain.Clear(); sCarry.Clear(); sDvList.Clear(); sWantDv.Clear(); sWantRefuse.Clear(); SaveRun.Cur = new SaveRun();
-            sWantUnmade.Clear(); sDsWatch.Clear(); sUnlinkAfter = false; sFollows = false; CloudedIc.sCopy = 1; CloudedIc.sAside = -1; CloudedIc.sMoved = 0; sNoNative = sNoName = sThOff = sCheckThrows = sThrowAfter = false; SepKept.Agreed("A"); SepKept.Agreed("B");
+            sWantUnmade.Clear(); sDsWatch.Clear(); sUnlinkAfter = false; sFollows = false; CloudedIc.sCopy = 1; CloudedIc.sAside = -1; CloudedIc.sMoved = 0; CloudedIc.sArm = CloudedIc.sRes = 0; sNoNative = sNoName = sThOff = sCheckThrows = sThrowAfter = false; SepKept.Agreed("A"); SepKept.Agreed("B");
             sIsLate = false; sFiles.Add("A"); sFiles.Add("B"); sFiles.Add("C"); sLotOut = false; sThrowAt = sThrowArmed = sArm = sHoldStuck = sFailAt = null; sInWrite = null; sSgMoveRedo = 0; SaveRun.MoveReset();
             // a waiting save cannot sleep here (as outside a task), so its wait is over at once and the 30 s are not spent
             Simulator.OnSleep = delegate { throw new InvalidOperationException(); };
@@ -617,6 +617,20 @@ namespace Ts3Fixes
             World("kept name, set aside"); SepKept.Keep("A", "a0"); CloudedIc.sCopy = -1; CloudedIc.sAside = 1;
             a = Start("A", false, CloudedSaveGuardCore.kGame); Resume(a);
             Check("set aside then written: " + a.Result, a.Result == 0 && CloudedIc.sMoved == 1 && string.Join(" ", sNotices.ToArray()).Contains("A safety copy"));
+            // the rename is left to native's write (sArm): nothing renamed here, and the notice follows what native did (sRes)
+            foreach (string row in new[] { "copy fails, write works", "copy fails, write fails", "renaming fails" })
+            {
+                World("armed, " + row); SepKept.Keep("A", "a0"); CloudedIc.sCopy = -1; CloudedIc.sArm = 1;
+                CloudedIc.sRes = row == "copy fails, write works" ? 3 : row == "renaming fails" ? -2 : -1;
+                if (row != "copy fails, write works") sFailAt = "A";
+                a = Start("A", false, CloudedSaveGuardCore.kGame); Resume(a);
+                string said = string.Join(" | ", sNotices.ToArray());
+                Check("never renamed before the write: " + CloudedIc.sMoved, CloudedIc.sMoved == 0);
+                Check("the write was tried: " + a.Result, a.Result == (row == "copy fails, write works" ? 0u : 11u));
+                if (row == "copy fails, write works") Check("told renamed and saved: " + said, said.Contains("A safety copy of your previous save is kept"));
+                else Check("nothing told as saved or copied: " + said, !said.Contains("was saved") && !said.Contains("A safety copy"));
+                Check("not saved told only when neither: " + said, sNotices.Contains(kSgNotSaved) == (row == "renaming fails"));
+            }
             // rule 12-28: no copy blocks only a write over a named file that exists, with a live native part
             foreach (string how in new[] { "no native", "new name", "empty name" })
             {

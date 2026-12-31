@@ -764,7 +764,7 @@ namespace Ts3Fixes
             bool lostSeen = false;   // one was missing before the write, so a copy was tried
             SaveBarrierCore.Write inner = write, raw = delegate { SoOut(); try { return inner(); } finally { SoBack(); } };
             // no rename aside here: on a full disk the write fails too, and the old save must stay under its name
-            SaveBarrierCore.Write ea = delegate { return DsWriteLinked(raw, unlinked, delegate { if (kind == CloudedSaveGuardCore.kHold) return; lostSeen = true; if (copied != 1) copied = SbCopyOld(travel, false); }); };
+            SaveBarrierCore.Write ea = delegate { return DsWriteLinked(raw, unlinked, delegate { if (kind == CloudedSaveGuardCore.kHold) return; lostSeen = true; if (copied != 1 && copied != kSbAsideLater) copied = SbCopyOld(travel, false); }); };
             bool wrote0 = false;   // EA wrote the file
             SaveBarrierCore.Write put = ea;
             ea = delegate { uint res = put(); wrote0 = res == 0; return res; };
@@ -863,6 +863,8 @@ namespace Ts3Fixes
                 if (!SaveGate.Shared()) CarryReset();   // docs/1001: the marks are the running saves' together; the last one drops them
             }
             if (r == 0) { sCn.Written(); sSbWrote++; SgUnsureWritten(); }
+            // mutant: ["a rename left to the write is never read", "copied = SbAsideResult(ref blocked)", "copied = -1"]
+            if (copied == kSbAsideLater) { copied = SbAsideResult(ref blocked); if (blocked) carried = 0; }
             if (over) { carried = 0; go = copy = false; }   // refused as gone over: not written again, and go / copy are the other save's
             if (blocked) carried = 0;   // told in the write, or SaveHook writes a new name
             // a body lost at the write (F4): one notice, the same as for the Sims known before it
@@ -921,14 +923,35 @@ namespace Ts3Fixes
 
         static string SbWho(string names) { return string.IsNullOrEmpty(names) || names.Contains("?") ? "A neighborhood Sim" : names; }
 
-        // 1 = a copy stands, 2 = no older save, else none could be made
+        const int kSbAsideLater = 4;   // no copy: native is armed to rename the old save only after the new one is written
+
+        // what native did with it (op 13): 3 = renamed, 1 = copied after all, -2 = neither, so nothing was written
+        static int SbAsideResult(ref bool blocked)
+        {
+            int res = 0;
+            try { res = CloudedIc.Carry(13, 0, 0); } catch (Exception x) { ShortcutLog("save: keep result threw " + x.GetType().Name); }
+            SgDisarm();   // a write that never reached native leaves the arm
+            if (res == 3 && !SaveRun.Cur.sSgCopied) { SgSay(SgRenamed(sSgName + ".sims3")); SaveRun.Cur.sSgCopied = true; SgKeptTold(res); }
+            if (res == 1) SaveRun.Cur.sSgCopied = true;
+            if (SaveRun.Cur.sSgCopied) return 1;
+            // shortcut: SgKeepWrite's own -2 path tells the same, so a damaged lot here can say "not saved" twice; dedupe if seen
+            if (res == -2) { SgKeptTold(res); SgNotWritten(); blocked = true; }
+            return -1;
+        }
+
+        // 1 = a copy stands, 2 = no older save, kSbAsideLater, else none could be made
         static int SbCopyOld(bool travel, bool aside = true)
         {
             if (SaveRun.Cur.sSgCopied || SaveRun.Cur.sSgCopyHeld && !SaveRun.Cur.sSgNewName) return 1;
             string file = travel ? SgTripSave() : sSgName.Length == 0 ? "" : sSgName + ".sims3";
             int c = SbKeepOld(file, 0);
-            // no copy (disk full): the old save itself is set aside, which needs no space. Never on a trip: its write is not that file
-            return c == -1 && !travel && aside ? SbKeepOld(file, 1) : c;
+            if (c != -1 || travel || !aside) return c;   // never on a trip: its write is not that file
+            // no copy (disk full): the old save is renamed, which needs no space. Native does that only once the new one is written, so a
+            // failed write leaves it under its name (docs/12392 §3)
+            // mutant: ["the old save is renamed before the write", "CloudedIc.Carry(12, 0, 0) == 1) return kSbAsideLater;", "CloudedIc.Carry(12, 0, 0) == 9) return kSbAsideLater;"]
+            try { if (SgStrictNative() && CloudedIc.Carry(12, 0, 0) == 1) return kSbAsideLater; }
+            catch (Exception x) { ShortcutLog("save: keep arm threw " + x.GetType().Name); }
+            return SbKeepOld(file, 1);   // no armed native: renamed now, as before
         }
 
         static string SbCopyText(int c)
