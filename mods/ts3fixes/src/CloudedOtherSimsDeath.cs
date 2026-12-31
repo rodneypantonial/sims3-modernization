@@ -100,7 +100,7 @@ namespace Ts3Fixes
                 i.Dying = true;
                 i.Ended = d.Household == null;
                 i.Pet = d.IsPet;
-                i.Special = lot.IsDivingLot || d.IsMermaid || s.Parent != null || scene is GrimReaperSituation.ReapSoulDiving || (gs != null && gs.ChessOpponent != null) || OsDeathHorses(d);
+                i.Special = lot.IsDivingLot || d.IsMermaid || OsInSlot(s, OsCarriers(Sims3.Gameplay.Queries.GetObjects<Sim>())) || scene is GrimReaperSituation.ReapSoulDiving || (gs != null && gs.ChessOpponent != null) || OsDeathHorses(d);
                 i.Reaper = gs != null; i.Smc = gs != null && gs.SMCDeath != null;
                 i.Reaping = scene != null && scene.Target == s; i.ReaperBusy = scene != null && scene.Target != s;
                 i.Home = Household.ActiveHousehold != null && Household.ActiveHousehold.LotHome == lot;

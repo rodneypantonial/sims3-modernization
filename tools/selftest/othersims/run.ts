@@ -27,6 +27,7 @@ for (const f of [ins, readFileSync(join(ROOT, 'tools', 'setup', 'build-fixes.ts'
 check('both hold tests ask by kind and log the entry', g.split('"held back: " + ').length === 3 && g.split('= OsHeldBy(s, ').length === 3 && !g.includes('OtherSimsCore.HeldBack('));
 check('kind from the running situation', g.includes('sub = ss.Service.ServiceType.ToString();') && g.includes('return OtherSimsCore.HeldBy(type, sub, Instantiator.kCloudedOtherSimsHold);'));
 check('leaving check for the trigger: free = null, reason ends in (retry), a throw refuses', /string OsLeavingHolds\(Lot lot\)\n\s*\{\n\s*try \{ return OsLeavingHolds\(lot\.LotId\) \? "[^"]*\(retry\)" : null; \}\n\s*catch \(Exception x\) \{ return [^\n]* \(retry\)"; \}/.test(g));
+check('a death holds a carried or carrying Sim', rd('CloudedOtherSimsDeath.cs').includes('i.Special = lot.IsDivingLot || d.IsMermaid || OsInSlot(s, OsCarriers('));
 check('the pass never clouds', !/RcQueue|RcBegin|RtNow\(/.test(g));
 check('off: the step does nothing', g.includes('if (!Instantiator.kCloudedOtherSims) return;'));
 if (process.argv.includes('--mutate')) {
