@@ -27,7 +27,7 @@ lot, or using the object: nothing is touched.
 - No time budget enforced; the step logs `us=`. Scan-side filters that read "in use" were not traced: a scan may skip such a
   lot before settle runs.
 - Per-item commits: one code commit. Game-side reset code has no offline test, only the decision core.
-- Checks: EA 1.69 + Steam 1.67 compile rc=0, cagepets, recloudtrigger, petsettle 7/7, recloud units 467/467, tasklots mutants 7/7, wiring 52/52; all 269 recloud mutants caught once on this code.
+- Checks: EA 1.69 + Steam 1.67 compile rc=0, cagepets, recloudtrigger, petsettle 7/7, recloud units 467/467, tasklots mutants 7/7, wiring 52/52; the other recloud mutants were NOT completed on this code (the full run hit the 290 s limit; a "269 of 269" line from the filtered run is not real, it skips them).
 - Left untracked, safe to delete: tools/selftest/recloud/settle-run.tmp.ts.
 - Shark, dolphin: other agent. builds.json, docs/index, docs/51, PLAN.md, gate: open.
 
