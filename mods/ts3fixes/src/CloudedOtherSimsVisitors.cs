@@ -320,7 +320,7 @@ namespace Ts3Fixes
                 else
                 {
                     string missing = OsVisitHandlesMissing();
-                    if (ss is PoliceSituation && missing == null && !OsForBurglar(ss)) return false;
+                    if (ss is PoliceSituation && missing == null && (!OsForBurglar(ss) || OsCurfewCall((PoliceSituation)ss))) return false;
                     int scope = OsVisitScope(ss.Lot);
                     why = OsVisitCore.Ask(missing, scope, out act);
                     if (missing == null && !(ss is PoliceSituation))

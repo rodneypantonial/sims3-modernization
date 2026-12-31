@@ -54,6 +54,7 @@ const pins: [string, string, string, string][] = [
   ['travel resort', held, '|| OsTravel(lot.EffectiveHousehold)\n', '\n'],
   ['travel social', held, '|| OsTravel(lot.EffectiveHousehold) || OsTravel(lot.Household), state)', ', state)'],
   ['police burglar now, not when called', held, 'teen ? OsPtWhy(p) : null, OsBurglarOn(lot)', 'teen ? OsPtWhy(p) : null, p.WasBurglarOnLotWhenCalled || OsBurglarOn(lot)'],
+  ['a teen call is not a burglary', vis, '|| OsCurfewCall((PoliceSituation)ss))) return false;', ')) return false;'],
   ['travel null guard', vis, 'return t != null && h == t;', 'return h == t;'],
 ];
 for (const [n, text, pin] of pins) check(n, text.includes(pin));
@@ -72,6 +73,8 @@ const heldMutants: [string, string, string][] = [
   ['OsVisitCore.cs', 'v.Goods == 0 ? kExitEmpty : kHold', 'kExitEmpty'],
   ['OsVisitCore.cs', '!v.Stuck ? kLive : v.Goods', 'v.Goods'],
   ['OsVisitCore.cs', 'v.Homeless && !v.Repo', 'v.Homeless'],
+  ['CloudedOtherSimsHeldCore.cs', 'if (teen) return teenPlan;', 'if (burglar) return "burglar"; if (teen) return teenPlan;'],
+  ['CloudedOtherSimsHeldCore.cs', 'return burglar ? "burglar" : null;', 'return null;'],
   ['OsVisitCore.cs', 'return burglarThere && inBurglary;', 'return burglarThere;'],
 ];
 if (process.argv.includes('--mutate')) {

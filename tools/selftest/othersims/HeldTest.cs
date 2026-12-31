@@ -39,6 +39,10 @@ static class HeldTest
         Eq("burglar still burgling", OsVisitCore.PoliceForBurglar(true, true), true);
         Eq("burglar gone", OsVisitCore.PoliceForBurglar(false, false), false);
         Eq("no longer a burglar", OsVisitCore.PoliceForBurglar(true, false), false);
+        Eq("teen call with a burglar: the teen plan ends it", HeldSimsCore.Police(true, null, true, "RoundUpTeens"), null);
+        Eq("teen call with a burglar: the teen plan holds", HeldSimsCore.Police(true, "household teen", true, "RoundUpTeens"), "household teen");
+        Eq("no teen, burglar", HeldSimsCore.Police(false, null, true, "WaitForBurglar"), "burglar");
+        Eq("no teen, no burglar", HeldSimsCore.Police(false, null, false, "WaitForBurglar"), null);
         return bad == 0 ? 0 : 1;
     }
 }
