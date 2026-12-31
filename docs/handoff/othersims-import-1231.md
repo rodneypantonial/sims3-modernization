@@ -35,3 +35,13 @@ Left:
 1. Run recloud (find why it does not return), recloudtrigger, reprostep, savebarrier, savekept, simrows, unloaddesim, waitinglocals.
 2. verdict.ts self-test (tools/harness/verify-verdicts.ts over fixtures/verdict): not run.
 3. --mutate modes and selftest-all: not run. Queue pins not repinned (waits for the final build).
+
+## Third pass (2026-12-31): finished
+All rc=0: recloudtrigger, reprostep, savebarrier, savekept, simrows, unloaddesim, waitinglocals, recloud, othersims,
+`verify-verdicts.ts --self-check`, `verdict.ts --self-test`.
+- recloud did not hang: it compiles and runs 259 mutants on every call (764 s here, other tests running beside it). Give it 20 min.
+- savebarrier was red: the merge added the `OsRhBeforeSave` stub twice in SaveOverlapTest.cs; one dropped.
+- waitinglocals needs game DLLs; this worktree has no game-copy, so run it with `TS3_REF_DIR=<main checkout>/game-copy/assemblies`.
+  68 no-sleep proofs were not re-verified (no callgraph index). No port-lane fix needed.
+- othersims "visitors ship" check now pins the shipped off value in both files; it flips when the game proof exists.
+Still not run: --mutate modes, selftest-all, queue dry-runs; queue pins not repinned.
