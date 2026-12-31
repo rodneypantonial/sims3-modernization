@@ -328,6 +328,13 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
   assert.equal((await valueWindowStep({ cmd: 'value_mark', args: { name: 'x', agent: { cmd: 'time' }, path: 'm.q' } }, vio, vm, 1)).ok, false);
   // every repros.json regex compiles and its regexCases hold; the 2026-11-24 unescaped key is caught
   assert.deepEqual(reproRegexErrors(JSON.parse(readFileSync(new URL('./repros.json', import.meta.url), 'utf8'))), []);
+  { // epvenue second new game: only the reload's own census line passes, not an earlier in-session re-cloud in
+    const step = JSON.parse(readFileSync(new URL('./repros.json', import.meta.url), 'utf8')).find((e: any) => e.id === 'clouded-epvenue-second-newgame-sv').steps.find((x: any) => /reload-in lot=\{\{venue\}\}/.test(x.args?.match));
+    const re = step.args.match.replaceAll('{{venue}}', '0xA'), out = 'ep-venue recloud lot=0xA out\n';
+    assert.equal(logMatchAnswer(out + 'recloud in lot=0xA census=equal objects=1/1', re), 'log_match: none');
+    assert.match(logMatchAnswer(out + 'recloud reload-in lot=0xA census=equal objects=1/1', re), /reload-in/);
+    assert.equal(step.until.args.match, step.args.match);
+  }
   assert.match(reproRegexErrors([{ id: 'x', steps: [{ cmd: 'pet_adopt', mustMatch: '"adopted":[{' }] }])[0] ?? '', /^x: pet_adopt mustMatch: Invalid regular expression/);
   assert.match(reproRegexErrors([{ id: 'x', steps: [{ loop: { steps: [{ cmd: 'c', mustMatch: '(' }] } }] }])[0] ?? '', /^x: c mustMatch: /);
   assert.match(reproRegexErrors([{ id: 'x', regexCases: { a: { match: ['a'], noMatch: ['b'] } }, steps: [] }])[0] ?? '', /is no mustMatch/);

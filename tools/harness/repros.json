@@ -510940,6 +510940,14 @@
     "fix": "harness load_save reload goes through the main menu (repro-loop.ts menuReload)",
     "save": "Baseline-BP-Spring",
     "regexCases": {
+      "recloud-auto: start lot=": {
+        "match": [
+          "recloud-auto: start lot=0x1111111111111111 d-m=10"
+        ],
+        "noMatch": [
+          "recloud-auto: pre-refused lot=0x1111111111111111 near the camera"
+        ]
+      },
       "cloudedborn: roundtrip listed [1-9]\\d* equal [1-9]\\d* differs \\d+ pending 0 (?!.*(?:pagein differs|page-in created))(?!.*objects (\\d+)\\/(?!\\1\\b))": {
         "match": [
           "cloudedborn: roundtrip listed 46 equal 45 differs 1 pending 0 ruled 0 [0x6C11001CBF267060 objects 82/82 census aa047fa1/aa047fa1]"
@@ -527597,19 +527605,19 @@
       },
       "{{venue}} out[\\s\\S]*?cloudedborn: ep-venue recloud lot=0x6C11001ADE9027C0 (out|stays in: )": {
         "match": [
-          "0x1111111111111111 out\ncloudedborn: ep-venue recloud lot=0x6C11001ADE9027C0 stays in: household"
+          "{{venue}} out\ncloudedborn: ep-venue recloud lot=0x6C11001ADE9027C0 stays in: household"
         ],
         "noMatch": [
-          "cloudedborn: ep-venue recloud lot=0x6C11001ADE9027C0 out\n0x1111111111111111 out"
+          "cloudedborn: ep-venue recloud lot=0x6C11001ADE9027C0 out\n{{venue}} out"
         ]
       },
-      "ep-venue recloud lot={{venue}} out[\\s\\S]*?recloud (reload-)?in lot={{venue}} [^\\n]*census=equal": {
+      "ep-venue recloud lot={{venue}} out[\\s\\S]*?recloud reload-in lot={{venue}} [^\\n]*census=equal": {
         "match": [
-          "cloudedborn: ep-venue recloud lot=0x1111111111111111 out\nrecloud reload-in lot=0x1111111111111111 x census=equal",
-          "cloudedborn: ep-venue recloud lot=0x1111111111111111 out\nrecloud in lot=0x1111111111111111 x census=equal"
+          "cloudedborn: ep-venue recloud lot={{venue}} out\nrecloud reload-in lot={{venue}} x census=equal"
         ],
         "noMatch": [
-          "cloudedborn: ep-venue recloud lot=0x1111111111111111 out\nrecloud in lot=0x1111111111111111 x census=differs"
+          "cloudedborn: ep-venue recloud lot={{venue}} out\nrecloud in lot={{venue}} x census=equal",
+          "cloudedborn: ep-venue recloud lot={{venue}} out\nrecloud in lot={{venue}} x census=differs"
         ]
       }
     },
@@ -528115,12 +528123,12 @@
       {
         "cmd": "log_match",
         "args": {
-          "match": "ep-venue recloud lot={{venue}} out[\\s\\S]*?recloud (reload-)?in lot={{venue}} [^\\n]*census=equal"
+          "match": "ep-venue recloud lot={{venue}} out[\\s\\S]*?recloud reload-in lot={{venue}} [^\\n]*census=equal"
         },
         "until": {
           "cmd": "log_match",
           "args": {
-            "match": "ep-venue recloud lot={{venue}} out[\\s\\S]*?recloud (reload-)?in lot={{venue}} [^\\n]*census=equal"
+            "match": "ep-venue recloud lot={{venue}} out[\\s\\S]*?recloud reload-in lot={{venue}} [^\\n]*census=equal"
           },
           "all": [
             {
