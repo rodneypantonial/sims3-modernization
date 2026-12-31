@@ -41,6 +41,9 @@ namespace Ts3Fixes
         }
 
         // a tomb mummy is its own type whatever else it looks like; a tie or a service situation still asks first
+        public const int kUrnDone = 0, kUrnRule = 1, kUrnPlace = 2;
+        // the urn of a half-failed death: the home lot keeps it, elsewhere EA's grave rule decides
+        public static int UrnEnd(bool destroyed, bool settled, bool home) { return destroyed || settled ? kUrnDone : home ? kUrnPlace : kUrnRule; }
         public static int Mummy(int type, bool tombMummy) { return tombMummy && type != kTied && type != kService ? kMummy : type; }
 
         // the lot level: every holder must leave or pass, else nobody is asked to leave

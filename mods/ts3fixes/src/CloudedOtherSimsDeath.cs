@@ -135,7 +135,8 @@ namespace Ts3Fixes
             GrimReaperSituation.ReapSoul ri = null;
             Urnstone grave = null;
             Household hh = d.Household;
-            bool was = kill.CancelDeath, final = false; string at = "";
+            bool was = kill.CancelDeath, final = false, settled = false; string at = "";
+            var pos = s.Position;
             why = null;
             try
             {
@@ -174,6 +175,7 @@ namespace Ts3Fixes
                         case OsDeathCore.kPlace:
                             if (!Sims3.Gameplay.GlobalFunctions.PlaceAtGoodLocation(grave, new World.FindGoodLocationParams(s.Position), false)) grave.SetPosition(s.Position);
                             grave.OnHandToolMovement();
+                            settled = true;
                             break;
                         case OsDeathCore.kSchool: if (d.IsEnrolledInBoardingSchool()) d.BoardingSchool.OnRemovedFromSchool(); break;
                         case OsDeathCore.kFinalize: final = true; Urnstone.FinalizeSimDeath(d, hh, false); break;
@@ -192,7 +194,7 @@ namespace Ts3Fixes
                             d.ShowSocialsOnSim = true;
                             break;
                         case OsDeathCore.kDestroy: s.Destroy(); break;
-                        case OsDeathCore.kMausoleum: OsGraveRule(grave, d); break;
+                        case OsDeathCore.kMausoleum: OsGraveRule(grave, d); settled = true; break;
                         case OsDeathCore.kUseFlower:
                             DeathFlower f = s.Inventory.Find<DeathFlower>();
                             s.Inventory.RemoveByForce(f); f.Destroy();
@@ -216,8 +218,23 @@ namespace Ts3Fixes
                     if (!final) { kill.CancelDeath = was; if (grave != null) grave.Destroy(); }
                 }
                 catch (Exception) { why += ", undo failed"; }
+                try { if (final && grave != null) OsUrnOrphan(grave, d, lot, pos, settled || (ri != null && grave.InWorld)); }
+                catch (Exception) { why += ", urn left"; }
                 return false;
             }
+        }
+
+        // the death is final but the urn was neither placed nor sent: do the one EA would have done
+        static void OsUrnOrphan(Urnstone g, SimDescription d, Lot lot, Sims3.SimIFace.Vector3 pos, bool settled)
+        {
+            bool home = Household.ActiveHousehold != null && Household.ActiveHousehold.LotHome == lot;
+            int end = OtherSimsCore.UrnEnd(g.HasBeenDestroyed, settled || g.InInventory, home);
+            if (end == OtherSimsCore.kUrnDone) return;
+            if (end == OtherSimsCore.kUrnRule)
+                try { OsGraveRule(g, d); return; }
+                catch (Exception x) { DiagLine("other-sims: death grave threw " + x.GetType().Name); }
+            if (!Sims3.Gameplay.GlobalFunctions.PlaceAtGoodLocation(g, new World.FindGoodLocationParams(pos), false)) g.SetPosition(pos);
+            g.OnHandToolMovement();
         }
 
         static void OsSetProgress(GrimReaperSituation.ReapSoul r, int p) { sOsProgress.SetValue(r, Enum.ToObject(sOsProgress.FieldType, p)); }

@@ -45,7 +45,7 @@ const source = (m: string, t: string): string[] => [
 check('rules', rules(core, ''));
 for (const f of source(mover, tied)) check('source: ' + f, false);
 // the old callers keep the wide test
-check('UdTieWhy unchanged', rd('FarSimRebuild.cs').includes('return UD.TieWhy(d.IsPregnant, TieRomance(d), TieGuest(s, d, hh), TiePhone(hh));'));
+check('UdTieWhy unchanged', rd('FarSimRebuild.cs').includes('return UD.TieWhy(OsPregHolds(d), TieRomance(d), TieGuest(s, d, hh), TiePhone(hh));'));
 check('UdOdd unchanged', rd('UnloadDesim.cs').includes('FqOppTie(Household.ActiveHousehold, s) || UdTied(s) || DhKeeps(s)'));
 if (process.argv.includes('--mutate')) {
   const lines = core.split('\n').map((l, i) => ({ l, i })).filter(x => /^ {12}if \(.*\) return /.test(x.l));
