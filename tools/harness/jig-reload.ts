@@ -96,14 +96,14 @@ async function lookup(arm: string): Promise<void> {
   }
 }
 
-if (process.argv[2] === '--selftest') {
+if (process.argv[2] === '--self-check') {
   assert.equal(bornOf('x clouded: born version 1 Born=0 SaveLoad=1 '), '0');
   assert.equal(bornOf('nothing'), undefined);
   assert.equal(present({ ok: true, result: { type: 'Sims3.Gameplay.Objects.Jig' } }), 'yes');
   assert.equal(present({ ok: false, error: 'McpException: no object with id 5' }), 'no');
   assert.throws(() => present({ ok: false, error: 'timeout' }));
   assert.throws(() => present({ ok: true, result: { type: 'Sims3.Gameplay.Objects.Chair' } }));
-  console.log('jig-reload selftest ok');
+  console.log('jig-reload self-check ok');
 } else if (process.argv[2] === 'make' && SAVE.startsWith('Matrix-')) await make();
 else if (process.argv[2] === 'lookup' && /^born[01]$/.test(process.argv[3] ?? '')) await lookup(process.argv[3]);
-else { console.error('usage: jig-reload.ts make Matrix-<name> | lookup born0|born1 | --selftest'); process.exit(2); }
+else { console.error('usage: jig-reload.ts make Matrix-<name> | lookup born0|born1 | --self-check'); process.exit(2); }
