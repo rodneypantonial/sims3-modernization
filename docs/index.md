@@ -1418,3 +1418,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - `docs/12391-recloud-commit-slice.md` statics scan and page set in slices (2026-12-31, branch `feature/recloud-slices-1231`, NOT RUN): switches `cloudedrecloudstaticsslice`, `cloudedrecloudpageslice` (on), log `recloud: page-recheck us=`.
 - `docs/handoff/clouding-scans-1231.md` (2026-12-31, shared reads in the re-cloud and far-Sim scans, switches `cloudedscanfull` and `farwakeslice`: what is built, what is open).
 - `docs/handoff/clouding-join2-0101.md` (2027-01-01, the combined clouding set: what is merged, what passed, what is open).
+- `docs/handoff/npc-lanes-1231.md` (2026-12-31, NPC hold, sharks and NPC routes in one branch; save copy only for a far NPC without a body).

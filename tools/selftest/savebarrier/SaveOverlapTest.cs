@@ -99,6 +99,7 @@ namespace Ts3Fixes
             sCnCopy = sCnGo = false; sCnGoRes = 0; sCnWarn = null; Step("ds");
             if (sDrain.Contains(sRunning)) Park();
             if (sWantDv.Contains(sRunning)) sDvList.Add(sRunning);
+            if (sCheckThrows) throw new InvalidOperationException();
             if (sWantRefuse.Contains(sRunning)) return "a Sim";
             if (sWantCopy.Contains(sRunning)) sCnCopy = true;
             if (sWantGo.Contains(sRunning)) { sCnGo = true; sCnLostNow = new List<ulong> { Id(sRunning) }; }
@@ -125,13 +126,17 @@ namespace Ts3Fixes
         static void FsbSaveFlush() { Step("bus"); }
         static void FpSaveFlush() { Step("parked"); }
         static void OsRhBeforeSave() { }   // other-Sims role hours: not under test here
-        static bool DsCheckThrew(string what, Exception x, bool household) { Console.WriteLine("FAIL [" + sRow + "] " + what + " threw " + x); sBad++; return true; }
+        static bool DsCheckThrew(string what, Exception x, bool household) { if (sCheckThrows) return false; Console.WriteLine("FAIL [" + sRow + "] " + what + " threw " + x); sBad++; return true; }
         static void LsRecordThrown() { }
         static void DsThrowCleanup() { }
         static string DvRecheck(bool b, bool move, bool there, string kind) { return sWantUnmade.Contains(sRunning) ? "Ann" : null; }
         static readonly List<string> sWantUnmade = new List<string>();
         static int SbSims() { return 1; }
-        static uint DsWriteLinked(SaveBarrierCore.Write w) { return w(); }
+        // the real DsWriteLinked is cut from DesimSave.cs (run.ts)
+        sealed class SimDescription { public object CreatedSim = new object(); public string Name; }
+        static readonly Dictionary<SimDescription, int> sDsWatch = new Dictionary<SimDescription, int>(); static bool sUnlinkAfter;
+        static string DsName(SimDescription d) { return d.Name; }
+        static void Watch(string name, bool gone) { SimDescription d = new SimDescription(); d.Name = name; if (gone) d.CreatedSim = null; sDsWatch[d] = 0; }
         static object CnCarry() { return null; }
         static uint CnCopy(SaveBarrierCore.Write ea)
         {
@@ -139,7 +144,7 @@ namespace Ts3Fixes
             if (sThrowArmed == sRunning) throw new Sims3.SimIFace.ResetException();
             sCopied.Add(sRunning); sArm = null; return 11;
         }
-        static bool sNoNative, sNoName;
+        static bool sNoNative, sNoName, sCheckThrows, sThrowAfter;
         static bool CbLive() { return !sNoNative; }
         static void RsSaveCheck() { }
         static int sSgAskShort, sSgAskNoScript, sSgAskUrn, sSgAskThrew;
@@ -155,7 +160,7 @@ namespace Ts3Fixes
         static bool SgRefuse(bool travel, string kind) { return false; }
         static bool BuSaveRefuse(bool travel, string kind) { return false; }
         static uint SgManifestWrite(bool travel, string kind, SaveBarrierCore.Write w) { return w(); }
-        static uint SgKeepWrite(bool travel, string kind, SaveBarrierCore.Write w) { return w(); }
+        static uint SgKeepWrite(bool travel, string kind, SaveBarrierCore.Write w) { uint r = w(); if (sThrowAfter) throw new Sims3.SimIFace.ResetException(); return r; }
         static uint FcL1SaveWrite(SaveBarrierCore.Write w) { return w(); }
         static uint SgSampleWrite(bool travel, string kind, string name, SaveBarrierCore.Write w) { return w(); }
         static void RcSaveBegin() { sRcSaved.Clear(); }
@@ -241,7 +246,7 @@ namespace Ts3Fixes
             sRow = row;
             SaveGate.Reset(); sWritten.Clear(); sNotices.Clear(); sFiles.Clear(); sCopied.Clear(); sRcSaved.Clear(); sSaw.Clear(); sReport.Clear();
             sLater.Clear(); sWantCopy.Clear(); sWantGo.Clear(); sWantCarry.Clear(); sDrain.Clear(); sCarry.Clear(); sDvList.Clear(); sWantDv.Clear(); sWantRefuse.Clear(); SaveRun.Cur = new SaveRun();
-            sWantUnmade.Clear(); sFollows = false; CloudedIc.sCopy = 1; CloudedIc.sAside = -1; CloudedIc.sMoved = 0; sNoNative = sNoName = sThOff = false; SepKept.Agreed("A"); SepKept.Agreed("B");
+            sWantUnmade.Clear(); sDsWatch.Clear(); sUnlinkAfter = false; sFollows = false; CloudedIc.sCopy = 1; CloudedIc.sAside = -1; CloudedIc.sMoved = 0; sNoNative = sNoName = sThOff = sCheckThrows = sThrowAfter = false; SepKept.Agreed("A"); SepKept.Agreed("B");
             sIsLate = false; sFiles.Add("A"); sFiles.Add("B"); sFiles.Add("C"); sLotOut = false; sThrowAt = sThrowArmed = sArm = sHoldStuck = sFailAt = null; sInWrite = null; sSgMoveRedo = 0; SaveRun.MoveReset();
             // a waiting save cannot sleep here (as outside a task), so its wait is over at once and the 30 s are not spent
             Simulator.OnSleep = delegate { throw new InvalidOperationException(); };
@@ -366,6 +371,59 @@ namespace Ts3Fixes
                 Is("no second text", sRefusedTexts.ToString(), "0");
                 sWantRefuse.Remove("A"); sWantUnmade.Remove("A"); CloudedIc.sCopy = 1;
             }
+
+            // F4: watched bodies. None missing: no copy. One missing before the write: copy first, one notice, a failed copy (full
+            // disk) refuses nothing and renames nothing
+            foreach (string row in new[] { "save", "trip" })
+            {
+                World("watched, all there, " + row); Watch("Bob", false); CloudedIc.sFrom = "";
+                a = Start("A", row == "trip", row == "trip" ? "travel" : g); Resume(a);
+                Check("no copy: " + CloudedIc.sFrom, CloudedIc.sFrom == "" && a.Result == 0u && sWritten.Contains("A"));
+                Check("no notice of Bob", !string.Join("|", sNotices.ToArray()).Contains("Bob"));
+            }
+            foreach (string row in new[] { "save", "save, copy fails", "save, write fails", "save, known too", "save, after only", "trip", "trip, known too", "trip, same name", "trip, after only" })
+            {
+                bool trip = row.StartsWith("trip"), known = row.EndsWith("known too") || row == "trip, same name", after = row.EndsWith("after only");
+                string name = row == "trip, same name" ? "a Sim" : "Bob";
+                World("late unlink, " + row); Watch(name, !after);
+                if (after) { sUnlinkAfter = true; }
+                if (known) sWantRefuse.Add("A"); if (row == "save, copy fails") { CloudedIc.sCopy = -1; CloudedIc.sAside = 1; } if (row == "save, write fails") sFailAt = "A";
+                string atWrite = null; CloudedIc.sFrom = "";
+                sInWrite = delegate { atWrite = CloudedIc.sFrom; if (sUnlinkAfter) foreach (SimDescription d in sDsWatch.Keys) d.CreatedSim = null; };
+                a = Start("A", trip, trip ? "travel" : g); Resume(a);
+                Is("copy before the write", atWrite, after ? "" : trip ? "trip.sims3" : "a.sims3");
+                Check("not refused: " + a.Result, sWritten.Contains("A") && a.Result == (row == "save, write fails" ? 11u : 0u));
+                Check("old save not renamed", CloudedIc.sMoved == 0);
+                string got = string.Join("|", sNotices.ToArray()), copy = after ? "" : SbCopyText(CloudedIc.sCopy);
+                if (row == "save, write fails") Check("no notice of a loss: " + got, !got.Contains("Bob"));
+                else if (trip) Is("notices", got, "trip lost " + (row == "trip, known too" ? "a Sim, Bob" : name) + copy);
+                else if (!known) Is("notices", got, "Bob may be missing from this save." + copy);
+                else Check("one notice names both: " + got, sNotices.Count == 1 && got.Contains("a Sim, Bob"));
+                sWantRefuse.Remove("A"); CloudedIc.sCopy = 1; CloudedIc.sAside = -1;
+            }
+
+            // a trip after a told check fault: copy and notice all the same
+            World("trip, check fault told before"); sCheckThrows = true; CloudedIc.sFrom = "";
+            a = Start("A", true, "travel"); Resume(a);
+            Is("notices", string.Join("|", sNotices.ToArray()), "trip lost ?" + SbCopyText(1));
+            Is("copy of the old save asked", CloudedIc.sFrom, "trip.sims3");
+            sCheckThrows = false;
+            // a late loss joins the first one also when the name is written over
+            World("game save, kept name, a late loss"); sWantRefuse.Add("A"); sWantUnmade.Add("A");
+            a = Start("A", false, g); Resume(a);
+            Check("both named: " + string.Join("|", sNotices.ToArray()), sNotices.Count == 1 && sNotices[0].Contains("a Sim, Ann"));
+            sWantRefuse.Remove("A"); sWantUnmade.Remove("A");
+            // a throw after EA's write still tells the loss
+            foreach (bool trip in new[] { true, false })
+            {
+                World("throws after the write, " + (trip ? "trip" : "game save")); sWantRefuse.Add("A"); sThrowAfter = true;
+                a = Start("A", trip, trip ? "travel" : g); Resume(a);
+                Check("told once: " + string.Join("|", sNotices.ToArray()), sNotices.Count == 1 && sNotices[0].StartsWith(trip ? "trip lost a Sim" : "a Sim"));
+                sWantRefuse.Remove("A"); sThrowAfter = false;
+            }
+            World("late trip with a loss"); sWantRefuse.Add("A"); a = Start("A", true, "travel"); sIsLate = true; Resume(a); sIsLate = false;
+            Is("notices", string.Join("|", sNotices.ToArray()), "trip lost a Sim Your previous save was not changed.");
+            sWantRefuse.Remove("A");
 
             // the options menu's second save: waits for the first; still running after the wait it is refused and told
             World("options save, the first ends in its wait");

@@ -25,7 +25,7 @@ function shape(g: string, u: string, d: string, s: string): string[] {
     ['off by default', /kDirectSimSave = false;/.test(rd('Instantiator.cs')) && /"directsimsave"/.test(g)],
     ['alarms leave memory in the barrier finally', /finally\s*\{\s*try \{ if \(!SaveGate\.Shared\(\)\) DvClear\(\); \}/.test(s)],
     ['a refused save clears too', /!SaveGate\.Shared\(\)\) DvClear\(\); SaveThaw\(\);/.test(s)],
-    ['recheck right before the write', /string unmade = DvRecheck\([^\n]*\n[^\n]*SbNewName\(kind, unmade\)[^\n]*\n\s*if \(own [^\n]*\n\s*sSgMove = ownMove; sSgTrip = trip;\n\s*SgDisarm\(\);[^\n]*\n\s*(?:\/\/[^\n]*\n\s*)*if \(SbLate\(\)\) \{ if \(CloudedSaveGuardCore\.Ignored\(travel, kind\) \|\| kind == CloudedSaveGuardCore\.kHold\) \{ SbTellLate\(kSbNotMade\); \} return 11; \}[^\n]*\n\s*return write\(\);/.test(s)],
+    ['recheck right before the write', /string unmade = DvRecheck\([^\n]*\n[^\n]*SbNewName\(kind, unmade\)[^\n]*\n\s*if \(own [^\n]*\n\s*sSgMove = ownMove; sSgTrip = trip;\n\s*SgDisarm\(\);[^\n]*\n\s*(?:\/\/[^\n]*\n\s*)*if \(SbLate\(\)\) \{ if \(CloudedSaveGuardCore\.Ignored\(travel, kind\) \|\| kind == CloudedSaveGuardCore\.kHold\) \{ SbTellLate\(kSbNotMade\); \} if \(travel\) copied = 3; return 11; \}[^\n]*\n\s*return write\(\);/.test(s)],
     ['the travel hold is told nothing at the write', /if \(ignored\) \{ if \(kind != CloudedSaveGuardCore\.kHold\) DsRefuse\(names\); return null; \}/.test(g)],
     ['the rule of every arm is DsDecide (household, selected, unknown scope)', /sDv\.Arm\(ids, delegate\(ulong id\) \{ return DsDecide\(desc\[id\]\); \}/.test(g)],
     ['the load asks the shared predicate', /LoadRule\(IsPlayerDesc\(d\), DsHasSim\(d\)/.test(load)],

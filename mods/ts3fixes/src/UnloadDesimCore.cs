@@ -482,6 +482,12 @@ namespace Ts3Fixes
                 + " is missing afterwards, quit without saving and load your previous save.";
         }
 
+        public static string HbUnsavedText(string names)
+        {
+            return names + " lost their body and could not be put back. The game was not saved for this trip or move. If " + names
+                + " is missing afterwards, quit without saving and load your previous save.";
+        }
+
         // a later make waits for the whole page-in: live native answer, home in, not in the sliced pipeline, its checks done
         public static bool LaterReady(bool live, bool pipeline, bool checking) { return live && !pipeline && !checking; }
 

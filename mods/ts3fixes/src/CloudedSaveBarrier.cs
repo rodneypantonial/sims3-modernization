@@ -212,9 +212,16 @@ namespace Ts3Fixes
             SgNotice(kSbLaterLost);
         }
 
+        // a trip's notice is drawn over a closing world, where it is not seen: it is said again after the trip
+        static string sSbTripText;
+        static void SbTripNotice(string text) { SgNotice(text); sSbTripText = text; }
+
         // world quit and load: the open requests stay through a trip and our own reload, they never reach another town
         static void SbOweDrop()
         {
+            string trip = sSbTripText; sSbTripText = null;
+            // mutant: ["a trip's notice is not said after the trip", "sSgUnshown.Add(trip);", ""]
+            if (GameStates.IsTravelling && trip != null && !sSgUnshown.Contains(trip)) sSgUnshown.Add(trip);
             if (sSbOwnLoad || GameStates.IsTravelling) return;
             // another save must not get this one's words; the lost-save ones name no save and stay, as does the note file
             // mutant: ["queued words reach another save", "sSgUnshown.RemoveAll(t => t != kSbLaterLost);", ""]
@@ -717,7 +724,9 @@ namespace Ts3Fixes
             try { FpSaveFlush(); } catch (Exception) { }
             try { sDsInSave = true; noSim = DsBeforeSave(travel, kind); }
             catch (Sims3.SimIFace.ResetException) { try { DsThrowCleanup(); if (!SaveGate.Shared()) DvClear(); } finally { SaveThaw(); } throw; }   // destroyed task: nothing is written
-            catch (Exception x) { noSim = DsCheckThrew("DsBeforeSave", x, false) ? "?" : null; sCnCopy = sCnGo = false; sCnWarn = null; try { LsRecordThrown(); } catch (Exception) { } DsThrowCleanup(); }
+            catch (Exception x) { noSim = DsCheckThrew("DsBeforeSave", x, false) ? "?" : null; sCnCopy = sCnGo = false; sCnWarn = null; try { LsRecordThrown(); } catch (Exception) { } if (travel) noSim = "?"; DsThrowCleanup(); }
+            // if (travel) above: told once or not, who a trip loses is not known, so it gets the copy and the notice
+            // mutant: ["a trip after a told check fault is silent", "if (travel) noSim = \"?\";", ""]
             finally { sDsInSave = false; }
             bool there = !CloudedSaveGuardCore.TargetGone, copy = there && kind != CloudedSaveGuardCore.kMove && noSim != null && sCnCopy, go = there && noSim != null && sCnGo, asked = false;   // kClearLostNpc: refused as well, but the old save is copied first
             OsRhBeforeSave();   // docs/handoff/clouded-role-save-1228.md: after DsBeforeSave, which ends fading bodies; catches its own errors
@@ -751,8 +760,14 @@ namespace Ts3Fixes
             // our queued interactions out around EA's own write only (SaveOwn.cs): everything above may wait frames, and in one of
             // them a Sim could start the stand-in
             // mutant: ["our interactions written", "SoOut();", ""]
+            List<string> unlinked = new List<string>();   // Sims a late Dispose left without a body at EA's write
+            bool lostSeen = false;   // one was missing before the write, so a copy was tried
             SaveBarrierCore.Write inner = write, raw = delegate { SoOut(); try { return inner(); } finally { SoBack(); } };
-            SaveBarrierCore.Write ea = delegate { return DsWriteLinked(raw); };
+            // no rename aside here: on a full disk the write fails too, and the old save must stay under its name
+            SaveBarrierCore.Write ea = delegate { return DsWriteLinked(raw, unlinked, delegate { if (kind == CloudedSaveGuardCore.kHold) return; lostSeen = true; if (copied != 1) copied = SbCopyOld(travel, false); }); };
+            bool wrote0 = false;   // EA wrote the file
+            SaveBarrierCore.Write put = ea;
+            ea = delegate { uint res = put(); wrote0 = res == 0; return res; };
             // warned before: written, behind a safety copy of the old save (armed right at EA's call, so no refusal leaves it armed)
             SaveBarrierCore.Write linked = ea;
             if (go) ea = delegate { int res = 0; try { return sCn.GoRun(sCnLostNow, sCnName, CnCarry(), delegate { return linked(); }, out res); } finally { sCnGoRes = res; } };
@@ -798,12 +813,12 @@ namespace Ts3Fixes
                         sSgMove = ownMove; sSgTrip = trip;
                         bool moveOnly = kind == CloudedSaveGuardCore.kMove && !go;
                         string unmade = DvRecheck(ownMove || kind == CloudedSaveGuardCore.kHold, moveOnly, there, kind);
-                        if (unmade != null) { if (moveOnly) return (uint)Sims3.SimIFace.LoadSaveManager.eLoadSaveErrorCode.kOtherError; if (!travel && SbNewName(kind, unmade)) return 11; warn = travel && warn != null ? warn + ", " + unmade : unmade; }
+                        if (unmade != null) { if (moveOnly) return (uint)Sims3.SimIFace.LoadSaveManager.eLoadSaveErrorCode.kOtherError; if (!travel && SbNewName(kind, unmade)) return 11; warn = warn != null ? warn + ", " + unmade : unmade; }
                         if (own != null && (over = !own())) return 11;
                         sSgMove = ownMove; sSgTrip = trip;
                         SgDisarm();   // a save beside this one that threw between its arm and EA's write left that arm; write() arms its own
                         // mutant: ["a late save is not told it was not made", "SbTellLate(kSbNotMade); ", ""]
-                        if (SbLate()) { if (CloudedSaveGuardCore.Ignored(travel, kind) || kind == CloudedSaveGuardCore.kHold) { SbTellLate(kSbNotMade); } return 11; }   // hung past SbWait's ceiling: the name is no longer this save's
+                        if (SbLate()) { if (CloudedSaveGuardCore.Ignored(travel, kind) || kind == CloudedSaveGuardCore.kHold) { SbTellLate(kSbNotMade); } if (travel) copied = 3; return 11; }   // hung past SbWait's ceiling: the name is no longer this save's
                         return write();
                     },
                     delegate
@@ -816,6 +831,17 @@ namespace Ts3Fixes
                         sRcSavedGuid = rcGuid; sRcSavedTicks = rcTicks;
                     },
                     SaveThaw, out passes, out settled);
+            }
+            // a throw around EA's write skips the notice below: told here
+            // mutant: ["a trip whose write step throws is not told", "if (travel) DsTripLost(warn, SbWho(warn), SbCopyText(copied), copied, r);\n                    else", ""]
+            catch (Exception)
+            {
+                if (warn != null && kind != CloudedSaveGuardCore.kHold)
+                {
+                    if (travel) DsTripLost(warn, SbWho(warn), SbCopyText(copied), copied, r);
+                    else if (wrote0) SgNotice(SbWho(warn) + " may be missing from this save." + SbCopyText(copied));
+                }
+                throw;
             }
             finally
             {
@@ -839,6 +865,15 @@ namespace Ts3Fixes
             if (r == 0) { sCn.Written(); sSbWrote++; SgUnsureWritten(); }
             if (over) { carried = 0; go = copy = false; }   // refused as gone over: not written again, and go / copy are the other save's
             if (blocked) carried = 0;   // told in the write, or SaveHook writes a new name
+            // a body lost at the write (F4): one notice, the same as for the Sims known before it
+            string late = null;
+            foreach (string n in unlinked) if ((", " + warn + ", " + late + ", ").IndexOf(", " + n + ", ") < 0) late = late == null ? n : late + ", " + n;
+            if (late != null && kind != CloudedSaveGuardCore.kHold)
+            {
+                if (!lostSeen && warn == null) copied = 2;   // found after the write only: no copy was tried, so none is spoken of
+                if (travel || warn != null && r == 0) warn = warn == null ? late : warn + ", " + late;
+                else if (r == 0) { SgNotice(SbWho(late) + " may be missing from this save." + SbCopyText(copied)); SaveRun.Cur.sSgWarned = true; }
+            }
             // EA travels whatever r says, so a trip is told also when the write failed
             if (travel) { if (warn != null && kind != CloudedSaveGuardCore.kHold) DsTripLost(warn, SbWho(warn), SbCopyText(copied), copied, r); }
             else if (r == 0 && warn != null && kind != CloudedSaveGuardCore.kHold) { SgNotice(SbWho(warn) + " could not be put back in the world. The game was saved anyway, but " + SbWho(warn) + " may be missing from this save." + SbCopyText(copied)); DsTold(); SaveRun.Cur.sSgWarned = true; }
@@ -887,18 +922,18 @@ namespace Ts3Fixes
         static string SbWho(string names) { return string.IsNullOrEmpty(names) || names.Contains("?") ? "A neighborhood Sim" : names; }
 
         // 1 = a copy stands, 2 = no older save, else none could be made
-        static int SbCopyOld(bool travel)
+        static int SbCopyOld(bool travel, bool aside = true)
         {
             if (SaveRun.Cur.sSgCopied || SaveRun.Cur.sSgCopyHeld && !SaveRun.Cur.sSgNewName) return 1;
             string file = travel ? SgTripSave() : sSgName.Length == 0 ? "" : sSgName + ".sims3";
             int c = SbKeepOld(file, 0);
             // no copy (disk full): the old save itself is set aside, which needs no space. Never on a trip: its write is not that file
-            return c == -1 && !travel ? SbKeepOld(file, 1) : c;
+            return c == -1 && !travel && aside ? SbKeepOld(file, 1) : c;
         }
 
         static string SbCopyText(int c)
         {
-            return c == 1 ? " A safety copy of your previous save is kept in your Saves folder." : c == 2 ? "" : " No safety copy of your previous save could be made.";
+            return c == 1 ? " A safety copy of your previous save is kept in your Saves folder." : c == 3 ? " Your previous save was not changed." : c == 2 ? "" : " No safety copy of your previous save could be made.";
         }
 
         // one settle pass (docs/412 §3.2.2); true when it did any work
