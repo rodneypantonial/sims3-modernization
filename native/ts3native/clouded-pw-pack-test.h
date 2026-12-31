@@ -214,6 +214,27 @@ static void TpwShadowEnd(uint32_t take) {  // what the session does after its pa
     PwEaPkgClose(NULL);
     assert(!TcoHas(g_pwEa.temp) && TpwEaKept() && TpwAllFree());
 }
+// F1: beside a posted shadow job the lot writer starts for another lot, and the job's poll still finds it
+static void TpwShadowBeside(uint32_t take) {
+    TpwShadowPost(take);
+    const bool live0 = g_clLive;
+    const DWORD pp0 = CL_WM_PP;
+    g_clLive = true, CL_WM_PP = 0;  // no world: -2 is the refusal right after the one-session gate (-1)
+    g_pwNatDrop = false, g_pwSess = {};
+    g_pwSess.ea.poll = PwEaPoll, g_pwSess.ea.cancel = PwEaCancel, g_pwSess.ea.discard = PwEaDiscard;
+    g_pwSess.take = take, g_pwSess.sealed = true, g_pwSess.stage = 2;
+    assert(ClOutBeginImpl(TPW_ID + 1) == -1);  // the temp is complete but the job is not posted
+    g_pwSess.stage = 3;
+    const wchar_t ea0 = g_pwEa.eaPage[0];
+    g_pwEa.eaPage[0] = 0, assert(ClOutBeginImpl(TPW_ID + 1) == -1), g_pwEa.eaPage[0] = ea0;  // a normal take's job
+    assert(ClOutBeginImpl(TPW_ID + 1) == -2 && g_pwSess.stage == 3 && g_pwSess.take == take);
+    PwNat t = {};
+    t.phase = 3;
+    assert(PwNatSeal(&g_pwSess, &t) == kPwNatMore);
+    TpwRun();
+    assert(PwNatSeal(&g_pwSess, &t) == 0 && !g_pwSess.stage && !PwNatOpenNow());
+    g_clLive = live0, CL_WM_PP = pp0, g_pwSess = {};
+}
 static void TestPwShadow() {
     static ClLot set0;
     const int setN = g_clSetN;
@@ -270,6 +291,12 @@ static void TestPwShadow() {
     assert(TpwPoll(75) == PW_E_RENAME && !TcoHas(g_tpwOwn) && TpwIs(g_tpwCopy, "old pair"));
     TpwShadowEnd(75);
     DeleteFileW(g_tpwCopy);
+
+    g_pwPairs = 0;
+    TpwShadowBeside(76);
+    assert(g_pwPairs == 1 && TpwIs(g_tpwCopy, "EA's page") && TcoHas(g_tpwOwn));
+    TpwShadowEnd(76);
+    DeleteFileW(g_tpwOwn), DeleteFileW(g_tpwCopy);
 
     for (int forget = 0; forget < 2; forget++) {  // abort and forget: the session's own clean-up
         TpwShadow();
