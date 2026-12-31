@@ -63,6 +63,14 @@
    "noMatch": [
     "clouded: saveload in lot=0x00000000000000A1 bound 3 of 3 save indexes"
    ]
+  },
+  "fx-restore lot=0x6C11001CC6D05A30 lost=[1-9]": {
+   "match": [
+    "ts3fixes: recloud fx-restore lot=0x6C11001CC6D05A30 lost=1 offlist=0 restored=0 failed=0 left=[x]"
+   ],
+   "noMatch": [
+    "ts3fixes: recloud fx-restore lot=0x6C11001CC6D05A30 lost=0"
+   ]
   }
  },
  "jobs": [
@@ -150,6 +158,50 @@
     "has objects without their saved scripts": 0,
     "saves are refused": 0,
     "scripts are missing": 0
+   }
+  },
+  {
+   "id": "pagein-stonefx-cycle",
+   "asi": "game-copy/ts3native.asi.pagein-maxreq-1231-ea169",
+   "iniBase": "game-copy/ts3native.ini.pagein-maxreq-1231-ea169",
+   "fixesPackage": "game-copy/ts3fixes.package.pagein-maxreq-1231-ea169",
+   "releaseDefaults": true,
+   "noiseCheck": false,
+   "save": "menu",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "scriptErrorsMax": 0,
+   "ini": {
+    "Clouded.Born": 1,
+    "Startup.DxDiagCache": 1,
+    "Clouded.Verbose": 0,
+    "Clouded.KeepScriptState": 1,
+    "UserDiag.LinesPerPrefix": 8000,
+    "Clouded.SaveLoad": 1,
+    "Far.Surface": 1,
+    "Clouded.PageInCost": 1
+   },
+   "clearUserDirs": [
+    "ts3native/lw/clouded/skip"
+   ],
+   "note": "[est 20 min in game, not measured] weather stone lot out and in three times. Expected to FAIL with the known fault: the stone effect is lost on a lot coming back (fx-restore lost=1 or more). No page written is HOLLOW.",
+   "timeoutMin": 50,
+   "run": {
+    "repro": "pagein-stonefx-cycle-sv"
+   },
+   "offOnPurpose": {
+    "cloudedrecloudauto": "the job forces each lot out with recloud_all; the automatic trigger can hold the single re-cloud slot"
+   },
+   "logForbid": {
+    "clouded: native fault": 0,
+    "clouded: fault in": 0,
+    "cloudedborn: .* threw": 0,
+    "\\(save refused: EA keeps the old file\\)": 0,
+    "has objects without their saved scripts": 0,
+    "saves are refused": 0,
+    "scripts are missing": 0,
+    "fx-restore lot=0x6C11001CC6D05A30 lost=[1-9]": 0
    }
   }
  ]

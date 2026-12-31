@@ -579944,5 +579944,691 @@
         "note": "page-ins still pending"
       }
     ]
+  },
+  {
+    "id": "pagein-stonefx-cycle-sv",
+    "regexCases": {
+      "stonepin: lot=0x6C11001CC6D05A30": {
+        "match": [
+          "ts3fixes: stonepin: lot=0x6C11001CC6D05A30 src=mark"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 0"
+        ]
+      },
+      "clouded: recloud page-written lot=0x6C11001CC6D05A30 [^\\n]*": {
+        "match": [
+          "ts3native: clouded: recloud page-written lot=0x6C11001CC6D05A30 gen=1 objects=10"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 0"
+        ]
+      },
+      "clouded: recloud page-written lot=0x6C11001CC6D05A30 [^\\n]*[\\s\\S]*?sliced-pagein: done lot=0x6C11001CC6D05A30 [^\\n]*max-req=\\w+ [^\\n]*[\\s\\S]*?recloud fx-restore lot=0x6C11001CC6D05A30 lost=0\\b[^\\n]*": {
+        "match": [
+          "ts3native: clouded: recloud page-written lot=0x6C11001CC6D05A30 gen=1 objects=10\nts3native: sliced-pagein: done lot=0x6C11001CC6D05A30 rc=0 slices=6 max-req=drain max-req-us=46314\nts3fixes: recloud fx-restore lot=0x6C11001CC6D05A30 lost=0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 0"
+        ]
+      },
+      "clouded: recloud page-written lot=0x6C11001CC6D05A30 [^\\n]*[\\s\\S]*?sliced-pagein: done lot=0x6C11001CC6D05A30 [^\\n]*max-req=\\w+ [^\\n]*[\\s\\S]*?recloud fx-restore lot=0x6C11001CC6D05A30 lost=0\\b[^\\n]*[\\s\\S]*?clouded: recloud page-written lot=0x6C11001CC6D05A30 [^\\n]*": {
+        "match": [
+          "ts3native: clouded: recloud page-written lot=0x6C11001CC6D05A30 gen=1 objects=10\nts3native: sliced-pagein: done lot=0x6C11001CC6D05A30 rc=0 slices=6 max-req=drain max-req-us=46314\nts3fixes: recloud fx-restore lot=0x6C11001CC6D05A30 lost=0\nts3native: clouded: recloud page-written lot=0x6C11001CC6D05A30 gen=1 objects=10"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 0"
+        ]
+      },
+      "clouded: recloud page-written lot=0x6C11001CC6D05A30 [^\\n]*[\\s\\S]*?sliced-pagein: done lot=0x6C11001CC6D05A30 [^\\n]*max-req=\\w+ [^\\n]*[\\s\\S]*?recloud fx-restore lot=0x6C11001CC6D05A30 lost=0\\b[^\\n]*[\\s\\S]*?clouded: recloud page-written lot=0x6C11001CC6D05A30 [^\\n]*[\\s\\S]*?sliced-pagein: done lot=0x6C11001CC6D05A30 [^\\n]*max-req=\\w+ [^\\n]*[\\s\\S]*?recloud fx-restore lot=0x6C11001CC6D05A30 lost=0\\b[^\\n]*": {
+        "match": [
+          "ts3native: clouded: recloud page-written lot=0x6C11001CC6D05A30 gen=1 objects=10\nts3native: sliced-pagein: done lot=0x6C11001CC6D05A30 rc=0 slices=6 max-req=drain max-req-us=46314\nts3fixes: recloud fx-restore lot=0x6C11001CC6D05A30 lost=0\nts3native: clouded: recloud page-written lot=0x6C11001CC6D05A30 gen=1 objects=10\nts3native: sliced-pagein: done lot=0x6C11001CC6D05A30 rc=0 slices=6 max-req=drain max-req-us=46314\nts3fixes: recloud fx-restore lot=0x6C11001CC6D05A30 lost=0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 0"
+        ]
+      },
+      "clouded: recloud page-written lot=0x6C11001CC6D05A30 [^\\n]*[\\s\\S]*?sliced-pagein: done lot=0x6C11001CC6D05A30 [^\\n]*max-req=\\w+ [^\\n]*[\\s\\S]*?recloud fx-restore lot=0x6C11001CC6D05A30 lost=0\\b[^\\n]*[\\s\\S]*?clouded: recloud page-written lot=0x6C11001CC6D05A30 [^\\n]*[\\s\\S]*?sliced-pagein: done lot=0x6C11001CC6D05A30 [^\\n]*max-req=\\w+ [^\\n]*[\\s\\S]*?recloud fx-restore lot=0x6C11001CC6D05A30 lost=0\\b[^\\n]*[\\s\\S]*?clouded: recloud page-written lot=0x6C11001CC6D05A30 [^\\n]*": {
+        "match": [
+          "ts3native: clouded: recloud page-written lot=0x6C11001CC6D05A30 gen=1 objects=10\nts3native: sliced-pagein: done lot=0x6C11001CC6D05A30 rc=0 slices=6 max-req=drain max-req-us=46314\nts3fixes: recloud fx-restore lot=0x6C11001CC6D05A30 lost=0\nts3native: clouded: recloud page-written lot=0x6C11001CC6D05A30 gen=1 objects=10\nts3native: sliced-pagein: done lot=0x6C11001CC6D05A30 rc=0 slices=6 max-req=drain max-req-us=46314\nts3fixes: recloud fx-restore lot=0x6C11001CC6D05A30 lost=0\nts3native: clouded: recloud page-written lot=0x6C11001CC6D05A30 gen=1 objects=10"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 0"
+        ]
+      },
+      "clouded: recloud page-written lot=0x6C11001CC6D05A30 [^\\n]*[\\s\\S]*?sliced-pagein: done lot=0x6C11001CC6D05A30 [^\\n]*max-req=\\w+ [^\\n]*[\\s\\S]*?recloud fx-restore lot=0x6C11001CC6D05A30 lost=0\\b[^\\n]*[\\s\\S]*?clouded: recloud page-written lot=0x6C11001CC6D05A30 [^\\n]*[\\s\\S]*?sliced-pagein: done lot=0x6C11001CC6D05A30 [^\\n]*max-req=\\w+ [^\\n]*[\\s\\S]*?recloud fx-restore lot=0x6C11001CC6D05A30 lost=0\\b[^\\n]*[\\s\\S]*?clouded: recloud page-written lot=0x6C11001CC6D05A30 [^\\n]*[\\s\\S]*?sliced-pagein: done lot=0x6C11001CC6D05A30 [^\\n]*max-req=\\w+ [^\\n]*[\\s\\S]*?recloud fx-restore lot=0x6C11001CC6D05A30 lost=0\\b[^\\n]*": {
+        "match": [
+          "ts3native: clouded: recloud page-written lot=0x6C11001CC6D05A30 gen=1 objects=10\nts3native: sliced-pagein: done lot=0x6C11001CC6D05A30 rc=0 slices=6 max-req=drain max-req-us=46314\nts3fixes: recloud fx-restore lot=0x6C11001CC6D05A30 lost=0\nts3native: clouded: recloud page-written lot=0x6C11001CC6D05A30 gen=1 objects=10\nts3native: sliced-pagein: done lot=0x6C11001CC6D05A30 rc=0 slices=6 max-req=drain max-req-us=46314\nts3fixes: recloud fx-restore lot=0x6C11001CC6D05A30 lost=0\nts3native: clouded: recloud page-written lot=0x6C11001CC6D05A30 gen=1 objects=10\nts3native: sliced-pagein: done lot=0x6C11001CC6D05A30 rc=0 slices=6 max-req=drain max-req-us=46314\nts3fixes: recloud fx-restore lot=0x6C11001CC6D05A30 lost=0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 0"
+        ]
+      }
+    },
+    "bug": "the visual effect of the kept weather stone is lost when its lot comes back",
+    "fix": "measurement only: keep-twin fx and fx-restore lost=0 lines",
+    "save": "menu",
+    "note": "NOT RUN. New game 1 writes the mark list, new game 2 has born-clouded lots; the weather stone lot goes out and in three times. With the known fault this is expected to FAIL (fx-restore lost=1 or more). No save written.",
+    "expect": "three rounds, each with fx-restore lost=0",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 240
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "clouddesimreturn": true,
+          "clouddesimkeep": false,
+          "unloaddesimfar": true,
+          "farsim": true,
+          "farsimshadow": false,
+          "farsimt3": true,
+          "farhold": true,
+          "farsimt4": true,
+          "farsimoneinst": true,
+          "farsimnraas": true,
+          "cloudedrecloudauto": false,
+          "cloudedrecloudhomes": false,
+          "livecensus": true,
+          "npcpartyhost": true,
+          "farsimfloor": true,
+          "farsimvisitt4": true,
+          "farsimaway": true,
+          "eventcrowd": true,
+          "farwalk": false,
+          "farviewcars": false
+        },
+        "waitS": 1,
+        "note": "far stack as in the 12-19 package (floor, T4 visits, away, festival crowd on); farwalk and farviewcars off first (the off arm)"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game Sunset Valley"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [0-9]+ marks [1-9]"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 60
+        },
+        "note": "new game 1 wrote the mark list"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots (26 on 12-31) are born clouded"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "note": "hold the household at home: run 2026-12-12 refused the seed lot as near a household Sim (250 m) 2.5 min after it passed the same test at the seed; a member walked closer [inferred]"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "stonepin: lot=0x6C11001CC6D05A30"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 270,
+          "hollow": "the stone lot is not pinned in this game"
+        },
+        "note": "require: this is the weather stone lot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in:0x6C11001CC6D05A30"
+          ]
+        },
+        "mustMatch": "^recloud: in asked 1 ",
+        "waitS": 5,
+        "note": "page the born stone lot in (nothing to do when it is already in)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RecloudPending"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900,
+          "sameMaxS": 300
+        },
+        "timeoutS": 120
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001CC6D05A30"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud:0x6C11001CC6D05A30$",
+        "until": {
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 295
+          },
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud out lot=0x[0-9A-F]{16}|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 300,
+          "hollow": "the picked lot was refused for 300 s",
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: (recloud refused lot=.*(\\(retry\\)|near |route|in flight)|REFUSED (a save is in progress|lot 0x[0-9A-F]{16} sliced-loading))",
+            "maxS": 240
+          }
+        },
+        "waitS": 2,
+        "note": "round 1: out"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "clouded: recloud page-written lot=0x6C11001CC6D05A30 [^\\n]*"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 270,
+          "hollow": "round 1: no page written"
+        },
+        "note": "round 1: its own page file was written"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in:0x6C11001CC6D05A30"
+          ]
+        },
+        "mustMatch": "^recloud: in asked 1 started 1\\b",
+        "note": "round 1: back",
+        "timeoutS": 120
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RecloudPending"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900,
+          "sameMaxS": 300
+        },
+        "timeoutS": 120
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "clouded: recloud page-written lot=0x6C11001CC6D05A30 [^\\n]*[\\s\\S]*?sliced-pagein: done lot=0x6C11001CC6D05A30 [^\\n]*max-req=\\w+ [^\\n]*[\\s\\S]*?recloud fx-restore lot=0x6C11001CC6D05A30 lost=0\\b[^\\n]*"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 270
+        },
+        "note": "round 1: paged in with no effect lost"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001CC6D05A30"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud:0x6C11001CC6D05A30$",
+        "until": {
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 295
+          },
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud out lot=0x[0-9A-F]{16}|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 300,
+          "hollow": "the picked lot was refused for 300 s",
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: (recloud refused lot=.*(\\(retry\\)|near |route|in flight)|REFUSED (a save is in progress|lot 0x[0-9A-F]{16} sliced-loading))",
+            "maxS": 240
+          }
+        },
+        "waitS": 2,
+        "note": "round 2: out"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "clouded: recloud page-written lot=0x6C11001CC6D05A30 [^\\n]*[\\s\\S]*?sliced-pagein: done lot=0x6C11001CC6D05A30 [^\\n]*max-req=\\w+ [^\\n]*[\\s\\S]*?recloud fx-restore lot=0x6C11001CC6D05A30 lost=0\\b[^\\n]*[\\s\\S]*?clouded: recloud page-written lot=0x6C11001CC6D05A30 [^\\n]*"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 270,
+          "hollow": "round 2: no page written"
+        },
+        "note": "round 2: its own page file was written"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in:0x6C11001CC6D05A30"
+          ]
+        },
+        "mustMatch": "^recloud: in asked 1 started 1\\b",
+        "note": "round 2: back",
+        "timeoutS": 120
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RecloudPending"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900,
+          "sameMaxS": 300
+        },
+        "timeoutS": 120
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "clouded: recloud page-written lot=0x6C11001CC6D05A30 [^\\n]*[\\s\\S]*?sliced-pagein: done lot=0x6C11001CC6D05A30 [^\\n]*max-req=\\w+ [^\\n]*[\\s\\S]*?recloud fx-restore lot=0x6C11001CC6D05A30 lost=0\\b[^\\n]*[\\s\\S]*?clouded: recloud page-written lot=0x6C11001CC6D05A30 [^\\n]*[\\s\\S]*?sliced-pagein: done lot=0x6C11001CC6D05A30 [^\\n]*max-req=\\w+ [^\\n]*[\\s\\S]*?recloud fx-restore lot=0x6C11001CC6D05A30 lost=0\\b[^\\n]*"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 270
+        },
+        "note": "round 2: paged in with no effect lost"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001CC6D05A30"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud:0x6C11001CC6D05A30$",
+        "until": {
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 295
+          },
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud out lot=0x[0-9A-F]{16}|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 300,
+          "hollow": "the picked lot was refused for 300 s",
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: (recloud refused lot=.*(\\(retry\\)|near |route|in flight)|REFUSED (a save is in progress|lot 0x[0-9A-F]{16} sliced-loading))",
+            "maxS": 240
+          }
+        },
+        "waitS": 2,
+        "note": "round 3: out"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "clouded: recloud page-written lot=0x6C11001CC6D05A30 [^\\n]*[\\s\\S]*?sliced-pagein: done lot=0x6C11001CC6D05A30 [^\\n]*max-req=\\w+ [^\\n]*[\\s\\S]*?recloud fx-restore lot=0x6C11001CC6D05A30 lost=0\\b[^\\n]*[\\s\\S]*?clouded: recloud page-written lot=0x6C11001CC6D05A30 [^\\n]*[\\s\\S]*?sliced-pagein: done lot=0x6C11001CC6D05A30 [^\\n]*max-req=\\w+ [^\\n]*[\\s\\S]*?recloud fx-restore lot=0x6C11001CC6D05A30 lost=0\\b[^\\n]*[\\s\\S]*?clouded: recloud page-written lot=0x6C11001CC6D05A30 [^\\n]*"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 270,
+          "hollow": "round 3: no page written"
+        },
+        "note": "round 3: its own page file was written"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in:0x6C11001CC6D05A30"
+          ]
+        },
+        "mustMatch": "^recloud: in asked 1 started 1\\b",
+        "note": "round 3: back",
+        "timeoutS": 120
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RecloudPending"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900,
+          "sameMaxS": 300
+        },
+        "timeoutS": 120
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "clouded: recloud page-written lot=0x6C11001CC6D05A30 [^\\n]*[\\s\\S]*?sliced-pagein: done lot=0x6C11001CC6D05A30 [^\\n]*max-req=\\w+ [^\\n]*[\\s\\S]*?recloud fx-restore lot=0x6C11001CC6D05A30 lost=0\\b[^\\n]*[\\s\\S]*?clouded: recloud page-written lot=0x6C11001CC6D05A30 [^\\n]*[\\s\\S]*?sliced-pagein: done lot=0x6C11001CC6D05A30 [^\\n]*max-req=\\w+ [^\\n]*[\\s\\S]*?recloud fx-restore lot=0x6C11001CC6D05A30 lost=0\\b[^\\n]*[\\s\\S]*?clouded: recloud page-written lot=0x6C11001CC6D05A30 [^\\n]*[\\s\\S]*?sliced-pagein: done lot=0x6C11001CC6D05A30 [^\\n]*max-req=\\w+ [^\\n]*[\\s\\S]*?recloud fx-restore lot=0x6C11001CC6D05A30 lost=0\\b[^\\n]*"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 270
+        },
+        "note": "round 3: paged in with no effect lost"
+      }
+    ]
   }
 ]
