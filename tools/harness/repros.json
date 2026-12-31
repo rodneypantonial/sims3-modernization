@@ -578810,10 +578810,36 @@
   },
   {
     "id": "pagein-maxreq-smoke-sv",
+    "regexCases": {
+      "sliced-pagein: done lot=0x6C11001CCF084CC0 [^\\n]*max-req=\\w+ max-req-us=[0-9]+": {
+        "match": [
+          "sliced-pagein: done lot=0x6C11001CCF084CC0 rc=0 slices=6 max-slice-us=46314 total-us=125589 objects=134 hidden=131 restored=131 gc-main=0 gc-fiber=0 gc-stress=0 max-frame-us=80333 max-req=drain max-req-us=46314 max-req-slice=3 max-req-obj=0x0000000000000000 max-req-vt=0x00000000"
+        ],
+        "noMatch": [
+          "sliced-pagein: done lot=0x6C11001CCF084CC0 rc=0 slices=6 max-slice-us=46314 total-us=125589 objects=134 hidden=131 restored=131 gc-main=0 gc-fiber=0 gc-stress=0 max-frame-us=80333"
+        ]
+      },
+      "sliced-pagein: done lot=0x0908002170D57180 [^\\n]*max-req=\\w+ max-req-us=[0-9]+": {
+        "match": [
+          "sliced-pagein: done lot=0x0908002170D57180 rc=0 slices=6 max-slice-us=46314 total-us=125589 objects=134 hidden=131 restored=131 gc-main=0 gc-fiber=0 gc-stress=0 max-frame-us=80333 max-req=drain max-req-us=46314 max-req-slice=3 max-req-obj=0x0000000000000000 max-req-vt=0x00000000"
+        ],
+        "noMatch": [
+          "sliced-pagein: done lot=0x0908002170D57180 rc=0 slices=6 max-slice-us=46314 total-us=125589 objects=134 hidden=131 restored=131 gc-main=0 gc-fiber=0 gc-stress=0 max-frame-us=80333"
+        ]
+      },
+      "sliced-pagein: done lot=0x6C11001D27D24720 [^\\n]*max-req=\\w+ max-req-us=[0-9]+": {
+        "match": [
+          "sliced-pagein: done lot=0x6C11001D27D24720 rc=0 slices=6 max-slice-us=46314 total-us=125589 objects=134 hidden=131 restored=131 gc-main=0 gc-fiber=0 gc-stress=0 max-frame-us=80333 max-req=drain max-req-us=46314 max-req-slice=3 max-req-obj=0x0000000000000000 max-req-vt=0x00000000"
+        ],
+        "noMatch": [
+          "sliced-pagein: done lot=0x6C11001D27D24720 rc=0 slices=6 max-slice-us=46314 total-us=125589 objects=134 hidden=131 restored=131 gc-main=0 gc-fiber=0 gc-stress=0 max-frame-us=80333"
+        ]
+      }
+    },
     "bug": "clouding-freeze-inventory 12-31: one native page-in step blocks up to 890 ms; which piece is it",
     "fix": "measurement only: max-req= on the sliced-pagein done line",
     "save": "menu",
-    "note": "NOT RUN. New game Sunset Valley has no born-clouded lot (no born list): re-cloud every eligible lot, then page it back in. No save written.",
+    "note": "NOT RUN in this form. New game 1 on Sunset Valley writes the mark list, new game 2 has born-clouded lots; three of them (134, 106 and 219 objects, paged in by runs of 12-30) are paged in. No re-cloud: the born second pass holds its slot and refused 39 of 39 lots on 01-01. No save written.",
     "expect": "sliced-pagein done lines that carry max-req=",
     "steps": [
       {
@@ -578916,6 +578942,104 @@
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [0-9]+ marks [1-9]"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 60
+        },
+        "note": "new game 1 wrote the mark list"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots (26 on 12-31) are born clouded"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
         "cmd": "autonomy",
         "args": {
           "sim": "household",
@@ -578931,41 +579055,138 @@
         "waitS": 2
       },
       {
-        "cmd": "recloud_all",
+        "cmd": "reflect_call",
         "args": {
-          "want": 3,
-          "max": 400,
-          "lotS": 90
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in:0x6C11001CCF084CC0"
+          ]
         },
-        "mustMatch": "^recloud_all: out [1-9][0-9]* lots",
-        "note": "a few lots out: enough for page-ins that fill max-req=; born-pass re-clouds are waited out"
+        "mustMatch": "^recloud: in asked 1 ",
+        "waitS": 5,
+        "note": "page this born lot in now (nothing to do when it is already in)"
       },
       {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
-            "recloud-in"
+            "recloud-in:0x0908002170D57180"
           ]
         },
-        "waitS": 180,
-        "note": "page every remaining re-clouded lot back in"
+        "mustMatch": "^recloud: in asked 1 ",
+        "waitS": 5,
+        "note": "page this born lot in now (nothing to do when it is already in)"
       },
       {
         "cmd": "reflect_call",
         "args": {
-          "path": "Ts3Fixes.Fixes.RecloudPending"
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in:0x6C11001D27D24720"
+          ]
         },
-        "note": "page-ins still pending"
+        "mustMatch": "^recloud: in asked 1 ",
+        "waitS": 5,
+        "note": "page this born lot in now (nothing to do when it is already in)"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "sliced-pagein: done lot=0x6C11001CCF084CC0 [^\\n]*max-req=\\w+ max-req-us=[0-9]+"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 270,
+          "hollow": "born lot 0x6C11001CCF084CC0 did not page in with a max-req= read"
+        },
+        "note": "its done line carries the longest piece"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "sliced-pagein: done lot=0x0908002170D57180 [^\\n]*max-req=\\w+ max-req-us=[0-9]+"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 270,
+          "hollow": "born lot 0x0908002170D57180 did not page in with a max-req= read"
+        },
+        "note": "its done line carries the longest piece"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "sliced-pagein: done lot=0x6C11001D27D24720 [^\\n]*max-req=\\w+ max-req-us=[0-9]+"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 270,
+          "hollow": "born lot 0x6C11001D27D24720 did not page in with a max-req= read"
+        },
+        "note": "its done line carries the longest piece"
       }
     ]
   },
   {
     "id": "pagein-maxreq-tour-sv",
+    "regexCases": {
+      "sliced-pagein: done lot=0x6C11001CCF084CC0 [^\\n]*max-req=\\w+ max-req-us=[0-9]+": {
+        "match": [
+          "sliced-pagein: done lot=0x6C11001CCF084CC0 rc=0 slices=6 max-slice-us=46314 total-us=125589 objects=134 hidden=131 restored=131 gc-main=0 gc-fiber=0 gc-stress=0 max-frame-us=80333 max-req=drain max-req-us=46314 max-req-slice=3 max-req-obj=0x0000000000000000 max-req-vt=0x00000000"
+        ],
+        "noMatch": [
+          "sliced-pagein: done lot=0x6C11001CCF084CC0 rc=0 slices=6 max-slice-us=46314 total-us=125589 objects=134 hidden=131 restored=131 gc-main=0 gc-fiber=0 gc-stress=0 max-frame-us=80333"
+        ]
+      },
+      "sliced-pagein: done lot=0x0908002170D57180 [^\\n]*max-req=\\w+ max-req-us=[0-9]+": {
+        "match": [
+          "sliced-pagein: done lot=0x0908002170D57180 rc=0 slices=6 max-slice-us=46314 total-us=125589 objects=134 hidden=131 restored=131 gc-main=0 gc-fiber=0 gc-stress=0 max-frame-us=80333 max-req=drain max-req-us=46314 max-req-slice=3 max-req-obj=0x0000000000000000 max-req-vt=0x00000000"
+        ],
+        "noMatch": [
+          "sliced-pagein: done lot=0x0908002170D57180 rc=0 slices=6 max-slice-us=46314 total-us=125589 objects=134 hidden=131 restored=131 gc-main=0 gc-fiber=0 gc-stress=0 max-frame-us=80333"
+        ]
+      },
+      "sliced-pagein: done lot=0x6C11001D27D24720 [^\\n]*max-req=\\w+ max-req-us=[0-9]+": {
+        "match": [
+          "sliced-pagein: done lot=0x6C11001D27D24720 rc=0 slices=6 max-slice-us=46314 total-us=125589 objects=134 hidden=131 restored=131 gc-main=0 gc-fiber=0 gc-stress=0 max-frame-us=80333 max-req=drain max-req-us=46314 max-req-slice=3 max-req-obj=0x0000000000000000 max-req-vt=0x00000000"
+        ],
+        "noMatch": [
+          "sliced-pagein: done lot=0x6C11001D27D24720 rc=0 slices=6 max-slice-us=46314 total-us=125589 objects=134 hidden=131 restored=131 gc-main=0 gc-fiber=0 gc-stress=0 max-frame-us=80333"
+        ]
+      }
+    },
     "bug": "clouding-freeze-inventory 12-31: one native page-in step blocks up to 890 ms; which piece is it",
     "fix": "measurement only: max-req= on the sliced-pagein done line",
     "save": "menu",
-    "note": "NOT RUN. New game Sunset Valley (no born-clouded lot): re-cloud every eligible lot, camera tour, then page the rest back in. No save written.",
+    "note": "NOT RUN in this form. New game 1 on Sunset Valley writes the mark list, new game 2 has born-clouded lots; three of them (134, 106 and 219 objects, paged in by runs of 12-30) are paged in, then the camera tour pages in more. No re-cloud: the born second pass holds its slot and refused 39 of 39 lots on 01-01. No save written.",
     "expect": "as many sliced-pagein done lines with max-req= as the town gives",
     "steps": [
       {
@@ -579068,6 +579289,104 @@
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [0-9]+ marks [1-9]"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 60
+        },
+        "note": "new game 1 wrote the mark list"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots (26 on 12-31) are born clouded"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
         "cmd": "autonomy",
         "args": {
           "sim": "household",
@@ -579083,13 +579402,103 @@
         "waitS": 2
       },
       {
-        "cmd": "recloud_all",
+        "cmd": "reflect_call",
         "args": {
-          "max": 400,
-          "lotS": 90
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in:0x6C11001CCF084CC0"
+          ]
         },
-        "mustMatch": "^recloud_all: out [1-9][0-9]+ lots",
-        "note": "at least 10 lots out, so at least 10 page-ins can follow"
+        "mustMatch": "^recloud: in asked 1 ",
+        "waitS": 5,
+        "note": "page this born lot in now (nothing to do when it is already in)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in:0x0908002170D57180"
+          ]
+        },
+        "mustMatch": "^recloud: in asked 1 ",
+        "waitS": 5,
+        "note": "page this born lot in now (nothing to do when it is already in)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in:0x6C11001D27D24720"
+          ]
+        },
+        "mustMatch": "^recloud: in asked 1 ",
+        "waitS": 5,
+        "note": "page this born lot in now (nothing to do when it is already in)"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "sliced-pagein: done lot=0x6C11001CCF084CC0 [^\\n]*max-req=\\w+ max-req-us=[0-9]+"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 270,
+          "hollow": "born lot 0x6C11001CCF084CC0 did not page in with a max-req= read"
+        },
+        "note": "its done line carries the longest piece"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "sliced-pagein: done lot=0x0908002170D57180 [^\\n]*max-req=\\w+ max-req-us=[0-9]+"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 270,
+          "hollow": "born lot 0x0908002170D57180 did not page in with a max-req= read"
+        },
+        "note": "its done line carries the longest piece"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "sliced-pagein: done lot=0x6C11001D27D24720 [^\\n]*max-req=\\w+ max-req-us=[0-9]+"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 270,
+          "hollow": "born lot 0x6C11001D27D24720 did not page in with a max-req= read"
+        },
+        "note": "its done line carries the longest piece"
       },
       {
         "cmd": "camera",

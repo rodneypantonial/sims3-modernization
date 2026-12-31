@@ -90,7 +90,7 @@
    "clearUserDirs": [
     "ts3native/lw/clouded/skip"
    ],
-   "note": "[est 8 min in game, not measured] proves max-req= appears and is filled; re-cloud 3 lots, page them back in.",
+   "note": "[est 8 min in game, not measured] proves max-req= appears and is filled; new game 2 has born-clouded lots, 3 of them are paged in.",
    "timeoutMin": 50,
    "run": {
     "repro": "pagein-maxreq-smoke-sv"

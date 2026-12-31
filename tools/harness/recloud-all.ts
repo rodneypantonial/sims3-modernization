@@ -1,7 +1,7 @@
 // recloud_all repro step (docs/270 §51): re-cloud every eligible loaded lot at runtime, one "recloud" op at a time (the managed op
 // takes one lot: changed lots first, then lots with a born baseline, then the rest; RecloudPick in CloudedRecloud.cs), until it
 // answers "REFUSED no lot RecloudDecide accepts". Used to build snapshot S2 (= S1 + every eligible lot clouded at runtime).
-//   args: { max?: lots (default 400), want?: stop once this many are out, lotS?: s per op (default 90), pollS?: s (default 2), busyS?: s (default 300) }
+//   args: { max?: lots (default 400), want?: stop once this many are out, lotS?: s per op (default 90), pollS?: s (default 2), busyS?: s one job may hold the slot (default 300) }
 // The born passes of a new game hold the single op slot (waited out, busyS), and a busy PC refuses single lots ("retry", a Sim walked
 // near): the loop goes on until 10 refusals in a row (pagein-maxreq-smoke 12-31).
 //   result: "recloud_all: out <n> lots, refused <r>, stop: <last answer>"; a FAIL/threw answer, a stall or no stop line -> ok false
@@ -21,7 +21,12 @@ export async function recloudAll(args: { max?: number; want?: number; lotS?: num
   let n = 0, refused = 0, row = 0, last = '';
   for (let i = 0; i < max; i++) {
     let b = await call('recloud');
-    for (const until = d.now() + busyMs; b.ok && /^recloud: REFUSED busy with /.test(text(b)) && d.now() < until; b = await call('recloud')) await d.sleep(poll);
+    // the born second pass feeds one lot after another (64 lots of ~8 s, pagein-maxreq-smoke 01-01): the limit counts per lot, not for the pass
+    for (let who = '', until = 0; b.ok && /^recloud: REFUSED busy with /.test(text(b)); b = await call('recloud')) {
+      if (text(b) !== who) { who = text(b); until = d.now() + busyMs; }
+      if (d.now() >= until) break;
+      await d.sleep(poll);
+    }
     if (!b.ok || !/^recloud: begun recloud$/.test(text(b))) return { ok: false, error: `recloud_all: op ${i + 1} not begun: ${text(b).slice(0, 300)} (out ${n})` };
     const end = d.now() + lotMs;
     for (;;) { const p = await call('recloud-poll'); last = text(p); if (p.ok && !/^recloud: running/.test(last)) break; if (d.now() > end) return { ok: false, error: `recloud_all: op ${i + 1} still running after ${lotMs / 1000} s (out ${n})` }; await d.sleep(poll); }
@@ -72,6 +77,17 @@ async function selfCheck() {
   d.ag = async (c, a: any) => a.args[0] === 'recloud' && busy-- > 0 ? { ok: true, result: 'recloud: REFUSED busy with recloud:0x7D6F001A00D62480' } : ag(c, a);
   r = await recloudAll({ want: 1 }, d);
   assert.equal(r.ok, true, 'a busy slot is waited out');
+  // 01-01 smoke: "op 1 not begun: recloud: REFUSED busy with recloud:0x6C11001BA64BDBA0" after 300 s, lot 39 of the 64 of the born pass
+  const pass = (lotMs: number) => {
+    const e = fake([out('6C11001AFEEEF710')]), ag2 = e.ag;
+    e.ag = async (c, a: any) => a.args[0] === 'recloud' && e.now() < 64 * 7600
+      ? { ok: true, result: `recloud: REFUSED busy with recloud:0x${(0x6C11001BA64BDBA0n + BigInt(Math.floor(e.now() / lotMs))).toString(16).toUpperCase()}` } : ag2(c, a);
+    return e;
+  };
+  r = await recloudAll({ want: 1 }, pass(7600));
+  assert.equal(r.ok, true, 'a born pass that moves from lot to lot is waited out past 300 s');
+  r = await recloudAll({ want: 1 }, pass(1e9));
+  assert.equal(r.ok, false, 'mutation: one lot that holds the slot 300 s fails'); assert.match(r.error!, /op 1 not begun: recloud: REFUSED busy with recloud:0x6C11001BA64BDBA0 \(out 0\)/);
   assert.ok(!LOT_REFUSED.test('recloud: REFUSED busy with recloud:1') && !LOT_REFUSED.test('recloud: FAIL threw X'));
   assert.ok(!OUT.test('recloud: recloud out lot=0x6C11 objects=1') && !DONE.test('recloud: REFUSED busy'));
   console.log('recloud-all self-check ok');
