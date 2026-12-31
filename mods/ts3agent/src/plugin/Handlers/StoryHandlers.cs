@@ -905,7 +905,7 @@ namespace Ts3Agent
             return r;
         }
 
-        // pregnancy_advance {sim, partner?, to: pregnant|labor|birth}: Pregnancy.Start(female, maleDescription) (the game's
+        // pregnancy_advance {sim, partner?, to: pregnant|labor|birth, hour?: stop at this pregnancy hour instead}: Pregnancy.Start(female, maleDescription) (the game's
         // try-for-baby result; partner defaults to sim's partner), then Pregnancy.HourlyCallback() once per pregnancy hour
         // up to the stage, as the game's own DEBUG "Pregnancy... > Have Baby" cheat steps it: labor = hour
         // kHourToStartContractions (water breaks, contractions), birth = kHoursOfPregnancy (HaveTheBaby). An already
@@ -931,7 +931,7 @@ namespace Ts3Agent
                 r["started_with"] = dad.FullName;
                 if (p == null) { r["mom"] = mom.FullName; r["note"] = "plant sim: forbidden fruit in inventory"; return r; }
             }
-            int goal = to == "birth" ? Pregnancy.kHoursOfPregnancy
+            int goal = a.Has("hour") ? (int)a.Long("hour") : to == "birth" ? Pregnancy.kHoursOfPregnancy
                 : to == "labor" ? (int)typeof(Pregnancy).GetField("kHourToStartContractions", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null)
                 : to == "pregnant" ? 0 : -1;
             if (goal < 0) throw new McpException("to must be pregnant, labor or birth");
