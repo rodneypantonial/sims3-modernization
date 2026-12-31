@@ -1127,7 +1127,7 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
     await assert.rejects(runStep({ cmd: 'go', until: { cmd: 'x', all: [{ path: 'hour', atLeast: 7 }], everyS: 30, maxS: 600, sameMaxS: 60, hollow: 'h' } } as any,
       { now: () => tt, halted: () => false, sleep: async (ms: number) => { tt += ms; }, step: async () => null, ag: async () => ({ ok: true, result: { hour: 3 } }) } as any), /^Error: hollow repro: h; x until .* \(step go\)$/);
     const src = readFileSync(new URL('./repro.ts', import.meta.url), 'utf8').replace(/^\s*\/\/ mutant:.*$/gm, ''); // repro.ts's own until loop: both stops carry hollowTag
-    assert.ok(src.includes('if (same && await bad(s, stepNo, `${stamp()} FAIL: ${hollowTag(u)}${s.cmd} until ${JSON.stringify(u.all)}: ${same}`))'), 'repro.ts sameMaxS stop carries hollowTag');
+    assert.ok(src.includes('if (same && await bad(s, stepNo, `${stamp()} FAIL: ${hollowTag(u)}${s.cmd} until ${JSON.stringify(u.all)}: ${same}${retried()}`))'), 'repro.ts sameMaxS stop carries hollowTag');
     assert.ok(src.includes('* 1000 && await bad(s, stepNo, `${stamp()} FAIL: ${hollowTag(u)}${s.cmd} until ${JSON.stringify(u.all)} not met in'), 'repro.ts maxS stop carries hollowTag');
     assert.ok(src.includes('return `${hollowTag(u)}${s.cmd} until not met in'), 'repro.ts reload until carries hollowTag');
   }

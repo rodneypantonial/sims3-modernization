@@ -412,7 +412,8 @@ for (const s0 of (r.steps ?? []).slice(stepFrom, stepTo)) {
     const ok = (res: any) => { const moved = mv ? movesSeen(mv, u.moves, res, Date.now()) : true; return moved && res?.ok && untilAll(u.all, base, p => get(res.result, p)); };
     let last: any = null, met = true;
     const seenMenu: { since?: number } = {}, seenModal: { title?: string; since?: number } = {}, seenSame: { v?: string; since?: number } = {};
-    let unknownLogged = false;
+    let unknownLogged = false, lastRetry = ''; // lastRetry: the last answer retryOn retried on, named when the wait gives up
+    const retried = () => lastRetry ? `; last refusal: ${lastRetry.slice(0, 300)}` : '';
     const pr = u.progress, seenPr: { v?: string; since?: number } = {}, signal = pr ? progressSignal(pr, { ag, log: join(BIN, 'ts3native.log'), saves: join(process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3'), 'Saves') }) : null;
     const prBad = pr ? progressBad(pr, u.maxS ?? 300) : '';
     if (prBad) await fail(`${stamp()} FAIL: harness: step ${stepNo}: ${prBad}`);
@@ -444,19 +445,22 @@ for (const s0 of (r.steps ?? []).slice(stepFrom, stepTo)) {
       const same = u.sameMaxS && last?.ok ? sameStuck(seenSame, get(last.result, u.all[0]?.path ?? ''), Date.now(), u.sameMaxS) : '';
       // mutant: ["sameMaxS ignored", "if (same && await bad(", "if (false && await bad("]
       // mutant: ["sameMaxS stop drops the hollow text", "if (same && await bad(s, stepNo, `${stamp()} FAIL: ${hollowTag(u)}", "if (same && await bad(s, stepNo, `${stamp()} FAIL: "]
-      if (same && await bad(s, stepNo, `${stamp()} FAIL: ${hollowTag(u)}${s.cmd} until ${JSON.stringify(u.all)}: ${same}`)) { met = false; break; }
+      if (same && await bad(s, stepNo, `${stamp()} FAIL: ${hollowTag(u)}${s.cmd} until ${JSON.stringify(u.all)}: ${same}${retried()}`)) { met = false; break; }
       // "retryOn": {"path","matches","maxS"}: a failOn answer whose text at path matches is a transient refusal (P1 page-out of a lot a Sim is routing near): re-send the step every everyS until maxS, then FAIL as before; without failOn the text match alone retries (recloud: a final refusal "in use" re-begins the re-cloud)
       const ro = u.retryOn, rt = ro && (!u.failOn || get(last?.result, u.failOn)) ? String(get(last.result, ro.path) ?? '') : '';
       if (ro && rt && new RegExp(ro.matches).test(rt) && Date.now() - t0 <= (ro.maxS ?? 60) * 1000) {
         console.log(`${stamp()}   retry: ${rt.slice(0, 200)}`);
         await sleep((u.everyS ?? 5) * 1000);
-        await ag(ro.cmd ?? s.cmd, ro.cmd ? ro.args ?? {} : args, s.timeoutS); // retryOn.cmd/args: re-send another command (a read-only check step re-begins the re-cloud)
+        lastRetry = rt;
+        const again = await ag(ro.cmd ?? s.cmd, ro.cmd ? ro.args ?? {} : args, s.timeoutS), at = String(again?.ok ? get(again.result, ro.path) ?? '' : again?.error ?? '');
+        if (!again?.ok || /REFUSED/.test(at)) { lastRetry = at; console.log(`${stamp()}   retry refused: ${at.slice(0, 200)}`); }
+        // retryOn.cmd/args: re-send another command (a read-only check step re-begins the re-cloud)
         await sleep(2000); // let State leave the refused answer
         continue;
       }
       if (u.failOn && get(last?.result, u.failOn) && await bad(s, stepNo, `${stamp()} FAIL: ${s.cmd} ${u.failOn}: ${JSON.stringify(last.result).slice(0, 400)}`)) { met = false; break; }
       // mutant: ["maxS stop drops the hollow text", "* 1000 && await bad(s, stepNo, `${stamp()} FAIL: ${hollowTag(u)}", "* 1000 && await bad(s, stepNo, `${stamp()} FAIL: "]
-      if (Date.now() - t0 > (u.maxS ?? 300) * 1000 && await bad(s, stepNo, `${stamp()} FAIL: ${hollowTag(u)}${s.cmd} until ${JSON.stringify(u.all)} not met in ${u.maxS ?? 300} s${mv ? ` (moves: ${mv.line || 'no move seen'})` : ''}: ${JSON.stringify(show(last?.result, u.show) ?? last?.error).slice(0, u.show ? 1200 : 2000)}`)) { met = false; break; } // 2000: a timed-out poll keeps the whole state (travel_state travel_phase / inworld_post_init were cut at 200)
+      if (Date.now() - t0 > (u.maxS ?? 300) * 1000 && await bad(s, stepNo, `${stamp()} FAIL: ${hollowTag(u)}${s.cmd} until ${JSON.stringify(u.all)} not met in ${u.maxS ?? 300} s${mv ? ` (moves: ${mv.line || 'no move seen'})` : ''}: ${JSON.stringify(show(last?.result, u.show) ?? last?.error).slice(0, u.show ? 1200 : 2000)}${retried()}`)) { met = false; break; } // 2000: a timed-out poll keeps the whole state (travel_state travel_phase / inworld_post_init were cut at 200)
       await sleep((u.everyS ?? 5) * 1000);
     }
     if (met) console.log(`${stamp()}   until met after ${((Date.now() - t0) / 1000).toFixed(0)} s: ${JSON.stringify(show(last.result, u.show)).slice(0, u.show ? 1200 : 160)}`);
