@@ -978,7 +978,7 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
     ['mods/ts3fixes/src/CloudedSeasonMutations.cs', 'static string RcFestivalRefusal(Lot lot) { return FlRefusal(lot); }'],
     ['mods/ts3fixes/src/CloudedSeasonMutations.cs', 'if (FlMarkerReplay(lot, ms)) return;'],
     ['mods/ts3fixes/src/CloudedSpecial.cs', 'CloudedSpecialCore.Must(CloudedCore.AdvKeysDue(CloudedIc.Expect(Lo(id), Hi(id), 5)), FlDue(lot),'],
-    ['mods/ts3fixes/src/CloudedRecloud.cs', 'FlCapture(lot, id);'],
+    ['mods/ts3fixes/src/CloudedRecloud.cs', 'FlCapture(lot, s.Id);'],
     ['mods/ts3fixes/src/CloudedFestivalLots.cs', 'static bool FlOn() { return Instantiator.kCloudedFestivalLots && CbSeasonOn() && AcOn(); }'],
     ['mods/ts3fixes/src/Instantiator.cs', 'public static bool kCloudedFestivalLots = true;'],
     ['mods/ts3fixes/src/CloudedSpecial.cs', 'delegate { SmMarkerReplay(lot); }'],
