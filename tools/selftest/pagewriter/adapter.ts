@@ -27,6 +27,7 @@ const wires: [string, boolean][] = [
   ['clear closes the take', F.includes('static void FpoFClear() { PwLeave(')], ['cancel names its reason', F.includes('PwLeave(id, w); FpoFClear();')],
   ['world load', F.includes('static void FpoReset() { PwWorldLoad();')],
   ['save pays what is owed', /static partial void PwSavePass\(bool travel, ref int broken\)\s*\{\s*if \(sPwPlay == null\) return;\s*PwLeave\(0, travel \? "travel" : "save"\);\s*broken = sPwPlay\.Run\.Owed \+ sPwPlay\.Run\.HalfOwed;/.test(G)],
+  ['urn refs counted', G.includes('public long IdsLost() { return sCiDangling + sCiUrnDangling; }')],
   ['lost refs read', G.includes('static partial void PwSaveLost(ref int lost) { if (sPwPlay != null) lost = sPwPlay.TakeLost(); }')],
   ['lost refs read only by the warning', B.split('PwSaveLost(ref lost);').length === 2 && /static void PwSaveWarn[^]{0,200}PwSaveLost\(ref lost\);/.test(B)],
   ['warns once, never stops', /if \(broken > 0 \|\| lost > 0\) SgNotice\([^\n]*SbCopyText\(SbCopyOld\(travel\)\)\);/.test(B) && /static void PwSaveWarn/.test(B) && /catch \(Exception x\) \{ ShortcutLog\("save-barrier: page writer owed threw/.test(B)],

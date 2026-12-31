@@ -106,7 +106,7 @@ namespace Ts3Fixes
             public void Tasks(ulong lot, out int ctx, out int ended) { ctx = ended = -1; }
             public void Reattach(ulong lot) { CiReattach(lot); }
             public int IdsHeld(ulong lot) { List<CloudedIdentityCore.Ref> r; return (sCiOut.TryGetValue(lot, out r) ? r.Count : 0) + (CiUrnsHeld(lot) ? 1 : 0); }
-            public long IdsLost() { return sCiDangling; }
+            public long IdsLost() { return sCiDangling + sCiUrnDangling; }
             public bool LotOut(ulong lot) { return CbIndex(lot) >= 0; }
             public void Log(string line) { DiagLine(line); }
         }
