@@ -138,6 +138,9 @@ namespace Ts3Fixes
             return r;
         }
 
+        // docs/12391: a child on a bone or a non-containment slot is on no list RecheckWalk reads; only its own parent link names it
+        public static bool ChildOfPage(ulong parent, Dictionary<ulong, bool> vec, Dictionary<ulong, int> firstKinds) { return vec.ContainsKey(parent) || firstKinds.ContainsKey(parent); }
+
         public delegate bool PageRead(ulong id, out PageNode node);   // false: no live object
         public delegate void PageHolds(ulong id, List<ulong> into);   // appends id's slot children and inventory items
 

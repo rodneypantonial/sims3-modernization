@@ -198,9 +198,13 @@ static class RecloudTest
     static List<string> Fresh(World w, List<ulong> lotIds, Dictionary<ulong, int> firstKinds, Dictionary<ulong, uint> slots)
     {
         Dictionary<ulong, RecloudCore.PageNode> all = w.Nodes();
-        Dictionary<ulong, RecloudCore.PageNode> n = RecloudCore.RecheckWalk(lotIds, firstKinds,
+        List<ulong> seeds = new List<ulong>(lotIds);
+        Dictionary<ulong, bool> vec = new Dictionary<ulong, bool>();
+        foreach (Obj o in w.Objs.Values) if (o.InVector) vec[o.Id] = true;
+        foreach (KeyValuePair<ulong, RecloudCore.PageNode> e in all) if (e.Value.Parent != 0 && RecloudCore.ChildOfPage(e.Value.Parent, vec, firstKinds)) seeds.Add(e.Key);
+        Dictionary<ulong, RecloudCore.PageNode> n = RecloudCore.RecheckWalk(seeds, firstKinds,
             delegate (ulong id, out RecloudCore.PageNode p) { return all.TryGetValue(id, out p) ? true : false; },
-            delegate (ulong id, List<ulong> into) { foreach (KeyValuePair<ulong, RecloudCore.PageNode> e in all) if (e.Key != 0x6F && (e.Value.Parent == id || e.Value.InvOwner == id)) into.Add(e.Key); });
+            delegate (ulong id, List<ulong> into) { foreach (KeyValuePair<ulong, RecloudCore.PageNode> e in all) if (e.Key != 0x6F && e.Key != 0x70 && (e.Value.Parent == id || e.Value.InvOwner == id)) into.Add(e.Key); });
         return RecloudCore.PageLines(RecloudCore.ClassifyLinked(n), n, slots);
     }
     static void PageChange(string what, bool refused, Action<World> change)
@@ -234,6 +238,10 @@ static class RecloudTest
         PageChange("slotless child put on a paged object", true, delegate (World w) { w.Add(0x6F, "Fx", false); w.Objs[0x6F].Parent = 0x20; });
         PageChange("slotless child put on a kept object", true, delegate (World w) { w.Add(0x6F, "Fx", false); w.Objs[0x6F].Parent = 0x31; });
         PageChange("slotless child put on an unlinked object", false, delegate (World w) { w.Add(0x6F, "Fx", false); w.Objs[0x6F].Parent = 0x50; });
+        // 0x70 is not in the lot's ids either: only its parent link names it
+        PageChange("unlisted slotless child put on a paged object", true, delegate (World w) { w.Add(0x70, "Fx", false); w.Objs[0x70].Parent = 0x20; });
+        PageChange("unlisted slotless child put on a kept object", true, delegate (World w) { w.Add(0x70, "Fx", false); w.Objs[0x70].Parent = 0x31; });
+        PageChange("unlisted slotless child put on an unlinked object", false, delegate (World w) { w.Add(0x70, "Fx", false); w.Objs[0x70].Parent = 0x50; });
         PageChange("linked object deleted", true, delegate (World w) { w.Destroy(0x31); });
         PageChange("paged container deleted", true, delegate (World w) { w.Destroy(0x20); });
         PageChange("new object in a paged inventory", true, delegate (World w) { w.Add(0x60, "Food", false); w.Put(0x11, 0x60); });

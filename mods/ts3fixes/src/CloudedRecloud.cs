@@ -1405,8 +1405,8 @@ namespace Ts3Fixes
         }
 
         // at the commit, no yield before or after: read again the vector, the lot's ids, the first answer's linked objects, their
-        // chains, slot children and inventories, and refuse on any difference, so a stale page set is never committed. Not the whole
-        // world: a child parented to a lot object is in the lot's ids, a slot or an inventory [inferred, docs/51]
+        // chains, slot children and inventories, plus every world object whose parent is one of those, and refuse on any difference,
+        // so a stale page set is never committed
         static string RcPageRecheck(List<ulong> vector, List<ulong> lotIds, RcPage first)
         {
             long t0 = CbNowUs();
@@ -1415,8 +1415,16 @@ namespace Ts3Fixes
             RcPage p = new RcPage();
             List<ulong> seeds = new List<ulong>(vector); seeds.AddRange(lotIds);
             string why;
+            long worldUs = 0;
             try
             {
+                foreach (GameObject o in Sims3.Gameplay.Queries.GetObjects<GameObject>())
+                {
+                    if (o == null || o.HasBeenDestroyed) continue;
+                    IGameObject par = o.Parent;
+                    if (par != null && RecloudCore.ChildOfPage(par.ObjectId.Value, vec, first.Kinds)) seeds.Add(o.ObjectId.Value);
+                }
+                worldUs = CbNowUs() - t0;
                 RecloudCore.RecheckWalk(seeds, first.Kinds,
                     delegate (ulong id, out RecloudCore.PageNode n)
                     {
@@ -1429,7 +1437,7 @@ namespace Ts3Fixes
             }
             catch (Exception x) { why = "page recheck threw " + x.GetType().Name + " (unknown scope)"; }
             int diff = why != null ? 0 : RecloudCore.PageDiff(first.Lines, p.Lines);
-            DiagLine("recloud: page-recheck us=" + (CbNowUs() - t0) + " objects=" + p.Nodes.Count + " diff=" + diff);
+            DiagLine("recloud: page-recheck us=" + (CbNowUs() - t0) + " world-us=" + worldUs + " objects=" + p.Nodes.Count + " diff=" + diff);
             if (why != null) return why;
             return diff == 0 ? null : "page set changed while sliced (" + diff + " lines, retry)";
         }

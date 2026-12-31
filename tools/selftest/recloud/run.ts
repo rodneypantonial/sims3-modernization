@@ -340,6 +340,8 @@ const MUTATIONS: [string, string, string][] = [
   ['sliced page set: the recheck sees the inventory owner', 'n.InvOwner.ToString("X16") + ":" + n.Parent', 'n.Parent'],
   ['sliced page set: the recheck sees the slot', 'n.Parent.ToString("X16") + ":" + slot);', 'n.Parent.ToString("X16"));'],
   ['sliced page set: the recheck reads what an object holds', 'if (n.InVector || firstKinds.ContainsKey(id)) holds(id, todo);', ''],
+  ['sliced page set: a child of a first-linked object counts', 'vec.ContainsKey(parent) || firstKinds.ContainsKey(parent)', 'vec.ContainsKey(parent)'],
+  ['sliced page set: a child of a vector object counts', 'vec.ContainsKey(parent) || firstKinds.ContainsKey(parent)', 'firstKinds.ContainsKey(parent)'],
   ['sliced page set: the recheck reads what a linked object holds', 'n.InVector || firstKinds.ContainsKey(id)) holds', 'n.InVector) holds'],
   ['sliced page set: a difference counts both ways', 'Missing(first, now).Count + Missing(now, first).Count', 'Missing(first, now).Count'],
 ];
@@ -479,6 +481,8 @@ const WIRING: [string, (b: string, r: string) => boolean, (b: string, r: string)
     (b, r) => [b, r.replace('if (!Instantiator.kCloudedReslotFx) return r;', '')]],
   ['page recheck runs at the commit, after the last yield and before the first release', (_b, r) => inOrder(r, ['RcLap("walkstale");', 'if (why == null && pageSliced) why = RcPageRecheck(pageVec, lotAll, page);', 'if (why == null) FpoGlobalRelease(id, true);']),
     (b, r) => [b, r.replace('if (why == null && pageSliced) why = RcPageRecheck(pageVec, lotAll, page);', '')]],
+  ['page recheck seeds every world child of the page set', (_b, r) => r.includes('if (par != null && RecloudCore.ChildOfPage(par.ObjectId.Value, vec, first.Kinds)) seeds.Add(o.ObjectId.Value);'),
+    (b, r) => [b, r.replace('RecloudCore.ChildOfPage(par.ObjectId.Value, vec, first.Kinds)) seeds.Add(o.ObjectId.Value);', 'RecloudCore.ChildOfPage(par.ObjectId.Value, vec, first.Kinds)) { }')]],
 ];
 let wbad = 0;
 for (const [name, ok, mutate] of WIRING) {
