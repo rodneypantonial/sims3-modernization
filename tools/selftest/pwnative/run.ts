@@ -26,6 +26,10 @@ console.log(base.text.trim().slice(0, 3000));
 let bad = base.rc === 0 ? 0 : 1;
 
 const muts: [string, string, string][] = [
+  ['no session begun at the seal', 's->ea.scriptBegin(s->ea.g);', ''],
+  ['a handle left behind passes', 'if (!rc && s->ea.scriptLeft(s->ea.g)) rc = kPwNatScript;', ''],
+  ['writer stays on after a bad end', 's->off = true;', ''],
+  ['switched-off writer opens', 'if (s->off) return kPwNatOff;', ''],
   ['count of all objects', 'if (r) t->written++;', 't->written++; if (r) ;'],
   ['refused record stays', 'else if (!t->o.seek(t->o.g, at))', 'else if (!at)'],
   ['block size off by 4', 'end - t->atBlock - 4', 'end - t->atBlock'],
@@ -57,7 +61,6 @@ const muts: [string, string, string][] = [
   ['busy ignored', 'if (ea->busy(ea->g)) return kPwNatBusy;', ''],
   ['opened twice', 'if (s->depth) return kPwNatBusy;', ''],
   ['failed step not undone', '            PwNatClose(s);\n            return rc;', '            return rc;'],
-  ['failed script step left open', 'if (!rc || i == kPwOpenScript) s->depth = i + 1;', 'if (!rc) s->depth = i + 1;'],
   ['step closed twice', 's->ea.step[i].close(s->ea.g);', 's->ea.step[i].close(s->ea.g), s->ea.step[i].close(s->ea.g);'],
   ['seal while recording', 's->depth != kPwSteps || t->phase != 2', 's->depth != kPwSteps'],
   ['script left open is a page', 'if (!rc && s->ea.scriptOpen(s->ea.g)) rc = kPwNatScript;', ''],

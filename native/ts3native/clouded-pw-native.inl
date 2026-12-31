@@ -134,6 +134,8 @@ struct PwNatEa {
         void (*close)(void* g);
     } step[kPwSteps];
     bool (*scriptOpen)(void* g);  // our script context +0x41
+    void (*scriptBegin)(void* g);  // 0x94ED90, only at the seal: the session is never open across slices
+    bool (*scriptLeft)(void* g);  // the handle at +0x3C outlived the end: released here, true = there was one
     void (*scriptEnd)(void* g);  // 0x94F3D0: all managed data in one call
     bool (*finish)(void* g);  // close the lot resource, save the resource table
     bool (*commit)(void* g);  // close the private package with commit
@@ -141,14 +143,14 @@ struct PwNatEa {
     void (*note)(void* g, uint32_t us, uint32_t bytes);
 };
 // Open: -10 no address row, -11 busy, -(12 + step) that step failed. Open and Seal: -19 fault. Seal: -20 script session did not end.
-enum { kPwNatRow = -10, kPwNatBusy = -11, kPwNatOpenBase = -12, kPwNatFault = -19, kPwNatScript = -20 };
+enum { kPwNatRow = -10, kPwNatBusy = -11, kPwNatOpenBase = -12, kPwNatFault = -19, kPwNatScript = -20, kPwNatOff = -21 };
 struct PwNatSess {
     PwNatEa ea;
     int depth;  // steps that are open
     PwNat* sealing;
     bool (*sections)(void*);
     uint32_t endUs;
-    bool ended;
+    bool ended, off;  // off: a session did not end cleanly, no more takes until restart
 };
 // Safe from every state and when called twice. Each step is taken off before its call, so a fault cannot free it again.
 static void PwNatPop(PwNatSess* s, int keep) {
@@ -161,6 +163,7 @@ static void PwNatPop(PwNatSess* s, int keep) {
 }
 static void PwNatClose(PwNatSess* s) { PwNatPop(s, 0); }  // without commit: the package is thrown away; the PwNat of this session is dead
 static int PwNatOpen(PwNatSess* s, const PwNatEa* ea, uint32_t lot, uint64_t id) {
+    if (s->off) return kPwNatOff;
     if (s->depth) return kPwNatBusy;
     for (uint32_t i = 0; i < ea->nRows; i++)
         if (!ea->rows[i]) return kPwNatRow;
@@ -171,7 +174,7 @@ static int PwNatOpen(PwNatSess* s, const PwNatEa* ea, uint32_t lot, uint64_t id)
         __try {
             if (!s->ea.step[i].open(s->ea.g, lot, id)) rc = kPwNatOpenBase - i;
         } __except (EXCEPTION_EXECUTE_HANDLER) { rc = kPwNatFault; }
-        if (!rc || i == kPwOpenScript) s->depth = i + 1;  // a begun script session is ended even when its step failed
+        if (!rc) s->depth = i + 1;
         if (rc) {
             PwNatClose(s);
             return rc;
@@ -197,13 +200,15 @@ static int PwNatSeal(PwNatSess* s, PwNat* t) {
     s->sealing = t, s->sections = t->o.sections, s->ended = false, s->endUs = 0;
     g_pwSealing = s, t->o.sections = PwNatSections;
     __try {
-        rc = PwNatFinish(t);
+        s->ea.scriptBegin(s->ea.g);
+        rc = s->ea.scriptOpen(s->ea.g) ? PwNatFinish(t) : kPwNatScript;
         if (!rc && s->ea.scriptOpen(s->ea.g)) {  // the section writer did not end it
             const uint32_t t0 = t->o.us(t->o.g);
             s->ea.scriptEnd(s->ea.g);
             s->endUs = t->o.us(t->o.g) - t0, s->ended = true;
         }
         if (!rc && s->ea.scriptOpen(s->ea.g)) rc = kPwNatScript;
+        if (!rc && s->ea.scriptLeft(s->ea.g)) rc = kPwNatScript;
         if (!rc && !s->ea.finish(s->ea.g)) rc = kPwNatStream;
         if (!rc) {
             PwNatPop(s, kPwOpenPkg + 1);
@@ -212,6 +217,7 @@ static int PwNatSeal(PwNatSess* s, PwNat* t) {
     } __except (EXCEPTION_EXECUTE_HANDLER) { rc = kPwNatFault; }
     t->o.sections = s->sections;
     if (s->ended) s->ea.note(s->ea.g, s->endUs, rc ? 0 : s->ea.scriptBytes(s->ea.g));
+    if (rc == kPwNatScript || rc == kPwNatFault) s->off = true;
     if (rc) PwNatClose(s), t->phase = rc;
     else s->depth = 0;  // the commit closed the package
     return rc;

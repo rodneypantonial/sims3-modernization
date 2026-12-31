@@ -1,6 +1,7 @@
 // Page writer WP1: the EA calls behind PwNatOpen / Seal / Close (recipe: docs/handoff/pw-wp1-1231.md). No caller yet.
 // Everything is written into a private package (a temp page file), never into EA's save package.
 static const DWORD PW_RES_OPEN = TS3A(0x007D8290), PW_RES_CLOSE = TS3A(0x007D7840);
+static const DWORD PW_HOST = TS3A(0x007692B0);
 static PwNatSess g_pwSess;
 
 static bool PwEaBusy(void*) { return g_clOut.pkg != 0; }
@@ -34,17 +35,29 @@ static bool PwEaCtx(void*, uint32_t, uint64_t) { return CL_T2(CL_CTX_CTOR, g_pwE
 static void PwEaCtxClose(void*) { ClQuiet(CL_CTX_DTOR, g_pwEa.ctx); }
 static bool PwEaTable(void*, uint32_t, uint64_t) { return CL_T1(CL_TAB_CTOR, g_pwEa.table_, 0), true; }
 static void PwEaTableClose(void*) { ClQuiet(CL_TAB_DTOR, g_pwEa.table_); }
-static bool PwEaScript(void*, uint32_t, uint64_t) {
+static bool PwEaScript(void*, uint32_t, uint64_t) {  // no session yet: only claims the context
     const DWORD sc = ClScriptCtx(g_pwEa.set);
     if (!sc || CL_RB(sc + 0x42) || CL_RB(sc + 0x41) || CL_RB(sc + 0x40)) return false;  // in use: not ours to end
     g_pwEa.script = sc;
-    CL_T0(CL_SCRIPT_SAVE, sc);
-    return CL_RB(sc + 0x41) != 0;
+    return true;
 }
+static void PwEaScriptBegin(void*) { CL_T0(CL_SCRIPT_SAVE, g_pwEa.script); }
 static bool PwEaScriptOpen(void*) { return g_pwEa.script && CL_RB(g_pwEa.script + 0x41); }
 static void PwEaScriptEnd(void*) { CL_T1(CL_SCRIPT_END, g_pwEa.script, g_pwEa.ctx); }
+// Field is cleared before the release: 0x94ED90 makes a new handle only when it is 0, so a faulted release leaks and is never reused.
+static bool PwEaScriptLeft(void*) {
+    const DWORD h = g_pwEa.script ? CL_RD(g_pwEa.script + 0x3C) : 0;
+    if (!h) return false;
+    *(DWORD*)(uintptr_t)(g_pwEa.script + 0x3C) = 0;
+    __try {
+        const DWORD host = ((DWORD(__cdecl*)())(uintptr_t)PW_HOST)();
+        if (host) CL_T1(CL_VT(host, 0xD8), host, h);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    return true;
+}
 static void PwEaScriptClose(void* g) {
     if (PwEaScriptOpen(g)) PwEaScriptEnd(g);
+    PwEaScriptLeft(g);
     g_pwEa.script = 0;
 }
 static bool PwEaRes(void*, uint32_t, uint64_t id) {
@@ -84,11 +97,11 @@ static int PwNatOpen(ClU64 id) {
                                     CL_SCRIPT_SAVE, CL_SCRIPT_END, PW_RES_OPEN, PW_RES_CLOSE, PW_HT_RESET, PW_SET_VER,  PW_SET_TAB,
                                     PW_SET_LOT,    PW_REG,       PW_KEYS,     PW_KEY_IDX,  PW_KT_CTOR,   PW_KT_ADD,     PW_KT_WRITE,
                                     PW_KT_CLEAR,   PW_FREE,      PW_ROWS12,   PW_FLOAT,    PW_TELL,      PW_RECORD,     PW_SECTIONS,
-                                    PW_HANDLES};
+                                    PW_HANDLES,    PW_HOST};
     static const PwNatEa ea = {NULL, rows, sizeof rows / sizeof *rows, PwEaBusy,
                                {{PwEaPkg, PwEaPkgClose}, {PwEaSet, PwEaSetClose}, {PwEaCtx, PwEaCtxClose}, {PwEaTable, PwEaTableClose},
                                 {PwEaScript, PwEaScriptClose}, {PwEaRes, PwEaNone}},
-                               PwEaScriptOpen, PwEaScriptEnd, PwEaFinish, PwEaCommit, PwEaScriptBytes, PwEaNote};
+                               PwEaScriptOpen, PwEaScriptBegin, PwEaScriptLeft, PwEaScriptEnd, PwEaFinish, PwEaCommit, PwEaScriptBytes, PwEaNote};
     const DWORD wm = ClWorld();  // the same checks as ClOutBeginImpl
     if (!wm || !Readable((const void*)(uintptr_t)wm, 0xB4) || !CL_RB(wm + 0x41) || CL_RB(wm + 0x45)) return kPwNatLot;
     const DWORD lot = ClFindLotWalk(id);

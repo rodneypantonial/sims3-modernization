@@ -100,7 +100,9 @@ static bool PwOpHandles(void*) {  // no result of its own: a lost write shows in
     CL_T0(PW_HT_RESET, table);
     return PwOpOk(NULL);
 }
-static void PwOpSkipTask(void*, bool on) { CL_RB(g_pwEa.script + 0x42) = on; }
-// For PwNatStart, after PwNatOpen returned 0 and the managed seed ran.
+// +0x41 as well, only inside a slice: with it 0 the record call writes both script indexes as -1 (0x94EEA0). No session is begun
+// for it, so the caller must have its own writer in the managed statics while a slice runs (PwRec.Run).
+static void PwOpSkipTask(void*, bool on) { CL_RB(g_pwEa.script + 0x42) = on, CL_RB(g_pwEa.script + 0x41) = on; }
+// For PwNatStart, after PwNatOpen returned 0; the managed seed goes into the caller's own writer.
 static const PwNatOps g_pwOps = {NULL, PwOpHeader, PwOpPersist, PwOpTell, PwOpSeek, PwOpWrite, PwOpLotCount, PwOpFind, PwOpRecord,
                                  PwOpOk, PwOpSections, PwOpHandles, PwOpSkipTask, PwOpUs};
