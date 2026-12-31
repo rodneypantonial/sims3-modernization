@@ -1,0 +1,154 @@
+# Other-Sims lane port, step one (2026-12-31)
+
+Branch `merge/othersims-port-1231` from `merge/visitor-clear-1231` @ 99874078b8. Source: PR #2307 at 51986c2f63 against its
+base, `git diff refs/review/cc1231-rv1231 refs/review/pr2307-rv1231`. Import commit f73b72800b (75 files: mods/ts3fixes/src,
+native/ts3native, mods/ts3agent, tools/setup/build-fixes.ts). Not pushed; no game run, gate or selftest-all.
+
+## Conflicts (14 files) and choices
+- CloudedOtherSims, ...Core, ...Mover, ...MoverCore, ...Role, ...Service, ...Tied, CloudedScope, CloudedScopeCore: PR
+  version whole. Our side had only the older package M/S form (stubs, `OsHold("not built")`).
+- CloudedScopeCore.Household: now `code <= kRecord || code > kNoHh` (an unknown code counts as household).
+- CloudedBorn.cs: PR side (adds `MuStep()`, not under the other-Sims switch).
+- PatchHandlers.cs: union (ours `cloudedvisitorclear`, `cloudedwholecheck`; PR `clouddesimopp`, `cloudedossituations`).
+- Instantiator.cs, build-fixes.ts: kept our `kCloudedVisitorClear`, then the PR block.
+- played.cpp: union. Askers are Own, Seal, Lost, Bed (ours), Rows (PR); bed lines and "# row" lines both read and written.
+- Our other newer fixes (RtCheckWhole, re-cloud keep rules, save guards) sit in hunks that merged 3-way without conflict
+  [inferred from the clean merge, not re-read].
+
+## Switches as compiled
+- kCloudedOtherSims=false, kCloudedOtherSimsOwnPass=false, kCloudedOsVisitors=false (PR had true), in Instantiator.cs and
+  build-fixes.ts.
+- clouddesimopp: no tunable and no SwDefault case, so off (`default: return false`) [verified]; no code change.
+- Held: kCloudedOtherSimsHold has service.butler and mummy; kCloudedOtherSimsHeldKinds has mummy.
+- kCloudedOtherSimsDeath, kCloudedOsSituations, kCloudedGhostReturn: false.
+
+## Compile (EA 1.69, refs game-copy/assemblies-ea169)
+ts3fixes rc 0, ts3agent rc 0, ts3native /DTS3A_TABLE rc 0. No source fix needed.
+
+## Next agent: changes that act with all switches off (review finding 5), not touched
+- FarSimRebuild.cs:142-144 `UdTied` (FqOppTie).
+- OppResume on every remake: FarSimRebuild.cs:244, DesimSave.cs:169, UnloadDesim.cs:528; body FarSimSearch.cs:469.
+- OppWaits early return (finding 2): DesimReturn.cs:122, 163, 196; body FarSimSearch.cs:456.
+- CloudedRecloudNpcCancel.cs:55 (FqOppTie).
+- DirectSave.cs:86 (genies).
+- Hooks: EaFixes.cs:121 (ApplyCloudedOppTarget), 133 (Role.IsTryingToStartRole); Fixes.cs:438, 571, 572, 894.
+- CloudedBorn.cs:384 and 3775-3785 NpcPickHook; MuDue at 2290, 2658.
+- PlayedHouseholds.cs:85-88 `PlayedSeal` (RowsSave), 70 (RowsOpened).
+- CloudedSaveBarrier.cs:721 (OsRhBeforeSave).
+- Also: kCloudedOtherSimsOwnPass stays off, then goes (finding 6).
+
+## Step two: left out of this import
+- PLAN.md
+- docs/04-re-findings.md
+- docs/12387-clouded-lot-visitors.md
+- docs/12392-clouded-other-sims.md
+- docs/51-inference-ledger.md
+- docs/data/builds.json
+- docs/data/change-ledger/2026-12.jsonl
+- docs/data/fix-ledger.jsonl
+- docs/data/gameplay-preconditions.csv
+- docs/data/results/2026-12-30-queue-othersims-savematrix-rerun2-ea169-1230.ea-laptop.md
+- docs/data/results/2026-12-30-queue-othersims-savematrix-rerun4-ea169-1230.ea-laptop.md
+- docs/data/results/2026-12-30-save-matrix.md
+- docs/data/swap-stack-audit.csv
+- docs/handoff/clouded-burglar-1228.md
+- docs/handoff/clouded-butler-1228.md
+- docs/handoff/clouded-death-1228.md
+- docs/handoff/clouded-held-c-1228.md
+- docs/handoff/clouded-held-g-1228.md
+- docs/handoff/clouded-held-i-1228.md
+- docs/handoff/clouded-held-p-1228.md
+- docs/handoff/clouded-held-rh-1228.md
+- docs/handoff/clouded-homeless-visit-1228.md
+- docs/handoff/clouded-lot-visitors-1227.md
+- docs/handoff/clouded-mummy-1228.md
+- docs/handoff/clouded-other-m-1228.md
+- docs/handoff/clouded-other-r-1228.md
+- docs/handoff/clouded-other-sims-1228.md
+- docs/handoff/clouded-other-v-1228.md
+- docs/handoff/clouded-resort-shift-1228.md
+- docs/handoff/clouded-role-save-1228.md
+- docs/handoff/clouded-sim-rows-1228.md
+- docs/handoff/clouded-sims-join-1228.md
+- docs/handoff/clouded-sims-join-redchecks-1229.md
+- docs/handoff/clouded-situations-1228.md
+- docs/handoff/clouded-vehicles-1228.md
+- docs/handoff/othersims-matrix-keepline-1230.md
+- docs/index.md
+- tools/harness/precheck.ts
+- tools/harness/queues/archive/README.md
+- tools/harness/queues/archive/clouded-lot-visitors-1227.json
+- tools/harness/queues/drafts/README.md
+- tools/harness/queues/drafts/clouded-other-r-1228.json.draft
+- tools/harness/queues/drafts/othersims-death-1228.json.draft
+- tools/harness/queues/itemid-saveload-1228-ea169.json
+- tools/harness/queues/othersims-kinds-ea169-1228.json
+- tools/harness/queues/othersims-kinds2-ea169-1228.json
+- tools/harness/queues/othersims-savematrix-ea169-1229.json
+- tools/harness/queues/othersims-savematrix-rerun1-ea169-1230.json
+- tools/harness/queues/othersims-savematrix-rerun2-ea169-1230.json
+- tools/harness/queues/othersims-savematrix-rerun3-ea169-1230.json
+- tools/harness/queues/othersims-savematrix-rerun4-ea169-1230.json
+- tools/harness/queues/othersims-savematrix-rerun5-ea169-1230.json
+- tools/harness/repro-loop.ts
+- tools/harness/repro.ts
+- tools/harness/repros.json
+- tools/harness/save-matrix.ts
+- tools/harness/sets/proven-fixes.txt
+- tools/harness/verdict.ts
+- tools/selftest-all.ts
+- tools/selftest-lock.ts
+- tools/selftest-pure.txt
+- tools/selftest/cloudedheldkinds/HeldKindsTest.cs
+- tools/selftest/cloudedheldkinds/run.ts
+- tools/selftest/cloudscope/ScopeTest.cs
+- tools/selftest/cloudscope/run.ts
+- tools/selftest/ghostreturn/GhostReturnTest.cs
+- tools/selftest/ghostreturn/run.ts
+- tools/selftest/householdexempt/sites.json
+- tools/selftest/itemid/ItemIdTest.cs
+- tools/selftest/itemid/run.ts
+- tools/selftest/othersims-butler/ButlerTest.cs
+- tools/selftest/othersims-butler/RowStub.cs
+- tools/selftest/othersims-butler/run.ts
+- tools/selftest/othersims-genie/GenieTest.cs
+- tools/selftest/othersims-genie/run.ts
+- tools/selftest/othersims-mover/MoverTest.cs
+- tools/selftest/othersims-mover/run.ts
+- tools/selftest/othersims-mummy/MummyTest.cs
+- tools/selftest/othersims-mummy/run.ts
+- tools/selftest/othersims-opportunity/OppTest.cs
+- tools/selftest/othersims-opportunity/run.ts
+- tools/selftest/othersims-pairs/PairsTest.cs
+- tools/selftest/othersims-pairs/run.ts
+- tools/selftest/othersims-pregnant/run.ts
+- tools/selftest/othersims-review/run.ts
+- tools/selftest/othersims-role/RoleTest.cs
+- tools/selftest/othersims-role/run.ts
+- tools/selftest/othersims-rolehours/RoleHoursTest.cs
+- tools/selftest/othersims-rolehours/run.ts
+- tools/selftest/othersims-service/ServiceTest.cs
+- tools/selftest/othersims-service/run.ts
+- tools/selftest/othersims-vehicle/VehicleTest.cs
+- tools/selftest/othersims-vehicle/run.ts
+- tools/selftest/othersims-visitor/VisitorTest.cs
+- tools/selftest/othersims-visitor/run.ts
+- tools/selftest/othersims/OsVisitTest.cs
+- tools/selftest/othersims/OtherTest.cs
+- tools/selftest/othersims/SituationGroupTest.cs
+- tools/selftest/othersims/run.ts
+- tools/selftest/othersimsdeath/DeathTest.cs
+- tools/selftest/othersimsdeath/run.ts
+- tools/selftest/recloud/RecloudTest.cs
+- tools/selftest/recloudtrigger/run.ts
+- tools/selftest/reprostep/run.ts
+- tools/selftest/savebarrier/SaveOverlapTest.cs
+- tools/selftest/savekept/SaveKeptTest.cs
+- tools/selftest/simrows/SimRowsTest.cs
+- tools/selftest/simrows/run.ts
+- tools/selftest/unloaddesim/run.ts
+- tools/selftest/waitinglocals/run.ts
+- tools/selftest/waitinglocals/waiting-hooks.txt
+- tools/swap-stack-audit.ts
+
+builds.json: drop rows not built from our tree (finding 7).
