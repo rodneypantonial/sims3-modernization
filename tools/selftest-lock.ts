@@ -188,6 +188,8 @@ const SCAN_GLOBS: Record<string, string[]> = {
   'tools/selftest/switchcache/run.ts': ['mods/ts3fixes/src/**/*.cs'],
   'tools/selftest/waitinglocals/run.ts': ['mods/ts3fixes/src/**/*.cs'],
   'tools/setup/tuning-defaults.ts': ['mods/ts3fixes/src/**/*.cs'],
+  'tools/harness/audit/dead-switch.ts': ['mods/ts3fixes/src/*.cs'],
+  'tools/selftest/recloudtrigger/run.ts': ['mods/ts3fixes/src/**'], // --mutate copies the whole folder
   'tools/selftest/cloudedini/run.ts': ['native/ts3native/**/*.{cpp,h,inl}'],
   'tools/hook-sites.ts': ['native/ts3native/**/*.{cpp,h,inl}'],
   'tools/selftest/cloudwarm/covmut.ts': ['native/ts3native/**'],

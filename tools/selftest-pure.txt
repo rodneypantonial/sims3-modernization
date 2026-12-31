@@ -452,7 +452,7 @@ tools/selftest/routesrc/run.ts SLOW
 tools/selftest/savecomplete/run.ts SLOW
 tools/selftest/standwait/run.ts SLOW
 tools/selftest/stepaside/run.ts SLOW
-tools/selftest/unloaddesim/run.ts SLOW
+tools/selftest/unloaddesim/run.ts TIMING
 tools/selftest/unseen/run.ts SLOW
 tools/selftest/unseenfb/run.ts SLOW
 tools/selftest/vacation/run.ts SLOW
