@@ -170,12 +170,13 @@ const MUTANTS: [string, string, string, string][] = [
   ['5', G, 'OsAnswer a = OsAsk(s, lot, carriers);\n                    if (a.Act == OtherSimsCore.kPush', 'OsAnswer a = OsAct(s, lot, carriers);\n                    if (a.Act == OtherSimsCore.kPush'],
   ['5', G, 'OsAnswer a = OsAsk(s, s.LotCurrent, carriers);', 'OsAnswer a = OsAct(s, s.LotCurrent, carriers);'],
   ['5', 'CloudedOtherSimsPairs.cs', 'OsAnswer a = OsAsk(s, lot, carriers);\n            if (a.Act != OtherSimsCore.kPush) return;', 'OsAnswer a = OsAct(s, lot, carriers);\n            if (a.Act != OtherSimsCore.kPush) return;'],
-  // 6: the role-hour record (the cases that pass today)
+  // 6: the role-hour record
   ['6', 'CloudedOtherSimsRoleHoursCore.cs', 'if (!d.TryGetValue(id, out h) || h.Lot != lot)', 'if (!d.TryGetValue(id, out h))'],
   ['6', 'CloudedOtherSimsRoleHoursCore.cs', 'h.Lot = lot; h.T0 = now;', 'h.Lot = lot; h.T0 = 0;'],
   ['6', 'CloudedOtherSimsRoleHoursCore.cs', 'return now - h.T0;', 'return now;'],
   ['6', 'CloudedOtherSimsRoleHoursCore.cs', 'if (hasGiver && !giverHere && minutesHere < kTransitMin)', 'if (hasGiver && minutesHere < kTransitMin)'],
   ['6', 'CloudedOtherSimsRoleHoursCore.cs', 'if (hasGiver && !giverHere && minutesHere < kTransitMin)', 'if (hasGiver && !giverHere && minutesHere < 0)'],
+  ['6', 'CloudedOtherSimsRoleHours.cs', 'OtherSimsRoleHoursCore.DropLeft(sOsRhHere, OsRhLotOf);', ''],
 ];
 if (process.argv.includes('--mutate')) {
   const per: Record<string, [number, number]> = {}, survivors: string[] = [];

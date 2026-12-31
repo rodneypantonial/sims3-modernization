@@ -1,6 +1,6 @@
 // tools/selftest/othersimsbehave: small stand-ins for EA's game types, only what the compiled CloudedOtherSims* code reads.
 // Member names that our code looks up by reflection (OsVisitNeed, the Role fields) are the names our own source uses; the
-// values and the behaviour are the stand-in's own. Every EA fact the repo does not hold is marked QUESTION (run.ts lists them).
+// values and the behaviour are the stand-in's own. Every EA fact the repo does not hold is marked QUESTION.
 // Each change a stand-in makes to the game is written to EaLog, which the cases compare.
 using System;
 using System.Collections.Generic;
