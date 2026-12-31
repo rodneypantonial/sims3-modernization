@@ -66,6 +66,10 @@ function run(text: string, tag: string): { r: Result; why?: string } {
 const EQUIVALENT: Record<string, string> = {};
 
 const muts: [string, string, string][] = [
+  ['a stop has no pause', 'bool stopped = mS.Ending == PwEnd.Stopped', 'bool stopped = false && mS.Ending == PwEnd.Stopped'],
+  ['a save stop pauses', 's.Free |= e == PwEvent.Save ||', 's.Free |= false ||'],
+  ['a shadow stop pauses', '&& !mS.Shadow && !mS.Free', '&& !mS.Free'],
+  ['a stop cuts a longer pause', 'Math.Max(w.Until, now + PwCore.PauseMs(1))', 'now + PwCore.PauseMs(1)'],
   ['a refused booking is asked every step', '(all || G.LiveMs() >= mHalf[lot])', 'true'],
   ['a save waits for the next booking try', '(all || G.LiveMs()', '(G.LiveMs()'],
   ['a failed booking sets no next try', 'if (!done) mHalf[lot] = G.LiveMs() + Gap(lot);', ''],

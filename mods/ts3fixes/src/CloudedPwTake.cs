@@ -36,6 +36,7 @@ namespace Ts3Fixes
         public int Drops;        // of this lot, over takes; back to 0 with a written page
         public int TaskHits;     // of this lot: they lengthen the pause but are no drops
         public bool TaskHit;     // of this take, until its undo is done
+        public bool Free;        // stopped by a save or a quit: no pause
         public PwEvent Answer;   // shadow: what the final check said
         public PwEnd Ending;
         public int Tries;        // failed calls of the running detach or drop
@@ -198,6 +199,7 @@ namespace Ts3Fixes
 
         static PwPhase Interrupt(PwPhase p, PwEvent e, ref PwState s)
         {
+            s.Free |= e == PwEvent.Save || e == PwEvent.Quit;
             if (p == PwPhase.Detach || p == PwPhase.Drop || p == PwPhase.Half)
             {
                 if (e == PwEvent.Quit || e == PwEvent.Load) { s.Held &= PwState.Row; return PwPhase.End; }   // no Destroy while the world goes down
@@ -496,12 +498,15 @@ namespace Ts3Fixes
             try { now = G.LiveMs(); } catch (Exception ex) { Threw(ex); }
             if ((mS.Held & PwState.Ids) != 0) mOwed[mLot] = now;
             if ((mS.Held & PwState.Live) != 0 && !mHalf.ContainsKey(mLot)) mHalf.Add(mLot, now + Gap(mLot));
-            if (mS.Drops + mS.TaskHits == 0) mWait.Remove(mLot);
+            // stopped by the world: the same event is likely to stop the next take too
+            bool stopped = mS.Ending == PwEnd.Stopped && !mS.Shadow && !mS.Free;
+            if (mS.Drops + mS.TaskHits == 0 && !stopped) mWait.Remove(mLot);
             else
             {
                 Wait w;
                 mWait.TryGetValue(mLot, out w);
                 if (mS.Ending == PwEnd.Retry || mS.Ending == PwEnd.Half) w.Until = now + PwCore.PauseMs(mS.Drops + mS.TaskHits);
+                else if (stopped) w.Until = Math.Max(w.Until, now + PwCore.PauseMs(1));
                 w.Drops = mS.Drops; w.Hits = mS.TaskHits;
                 mWait[mLot] = w;
             }

@@ -442,6 +442,23 @@ static class PwTakeTest
         }
     }
 
+    // finding 5: a take stopped by anything but a save, a quit or a load is not started again at once
+    static void StopPause()
+    {
+        foreach (PwEvent i in Ints) foreach (bool shadow in new bool[] { false, true })
+        {
+            World w = New(); w.T.Begin(L, shadow); To(w, PwPhase.Check); w.T.Abort(0, i);
+            bool free = shadow || i == PwEvent.Save || i == PwEvent.Quit || i == PwEvent.Load;
+            Ok(w.T.LastEnd == PwEnd.Stopped && w.T.Begin(L, false) == free, i + " " + shadow + ": pause after a stop " + w.T.Why);
+            if (free) continue;
+            w.Now += 10000; Ok(w.T.Begin(L, false), i + ": the pause after a stop is too long");
+        }
+        // a longer pause is not cut short
+        World m = New(); m.Away = false; m.Say[PwPhase.Check] = PwEvent.Fail; RunPlay(m, false); m.Now += 1000000; RunPlay(m, false);
+        long t = m.Now; m.Say.Clear(); m.Now += 1000000; m.T.Begin(L, false); To(m, PwPhase.Check); m.Now = t; m.T.Abort(0, PwEvent.Enter);
+        m.Now = t + 10000; Ok(!m.T.Begin(L, false), "a stop cuts a longer pause short");
+    }
+
     // finding 9: a refused booking and a closer that throws are asked less and less often
     static void Backoff()
     {
@@ -665,7 +682,7 @@ static class PwTakeTest
     {
         Watchdog();
         Ok(Enum.GetValues(typeof(PwPhase)).Length == 18 && Steps.Length + Ints.Length == Enum.GetValues(typeof(PwEvent)).Length && Ints.Length == 11, "phase and event lists");
-        Core(); Closers(); AfterSwap(); TakeNumbers(); OwedLimit(); PayInterrupts(); NoRelease(); SaveInStep(); Backoff(); InStep(); Compared(); Drive(); Special(); InPlay(); FailedUndo(); Count();
+        Core(); Closers(); AfterSwap(); TakeNumbers(); OwedLimit(); PayInterrupts(); NoRelease(); SaveInStep(); Backoff(); StopPause(); InStep(); Compared(); Drive(); Special(); InPlay(); FailedUndo(); Count();
         Console.WriteLine(sFail == 0 ? "pagewriter ok (" + sChecks + " checks)" : "FAIL pagewriter: " + sFail + " of " + sChecks);
         return sFail == 0 ? 0 : 1;
     }
