@@ -311,6 +311,42 @@ static int PwNatPackStep(PwNatSess* s, PwNat* t) {
     PwNatDiscard(s);  // forgets the take too: a finished page is not ours to cancel any more
     return rc;
 }
+// EA's own script resource in the closed temp: NULL = EA's script writer held nothing but its own record, else why not. *n: -1 = not read.
+// N == 1 for an empty session (the task collection itself) comes from reading EA's code, not yet measured in game.
+static const char* PwObjectsWhy(const u8* p, DWORD len, long* n) {
+    DWORD h[7], first, keys;  // version, magic, classes, N, class table, record table, key table
+    if (len < sizeof h) return "shorter than its header";
+    memcpy(h, p, sizeof h);
+    if (h[0] != 1280) return "another version";
+    if (h[1] != 0x534A424F) return "another magic";
+    *n = (long)h[3];
+    if (h[3] != 1) return "not exactly one record";
+    if (h[5] < sizeof h || h[5] > len - 4) return "record table outside the resource";
+    if (h[4] != h[5] + 4 * h[3]) return "class table not behind the record table";
+    memcpy(&first, p + h[5], 4);
+    if (first != sizeof h) return "first record not behind the header";
+    if (h[6] < sizeof h || h[6] > len - 4) return "key table outside the resource";
+    memcpy(&keys, p + h[6], 4);
+    return h[6] + 4 + 16ull * keys != len ? "key table does not end the resource" : NULL;
+}
+// PwNatEa.objectsOk: everything but a whole resource with one record refuses
+static bool PwObjectsOk(const wchar_t* temp, ClU64 id) {
+    DWORD len = 0, err = 0, size = 0, loc[3] = {0, 0, 0};
+    long n = -1;
+    const char* why;
+    u8 *p = ClReadAll(temp, &len, &err), *out = NULL;
+    if (!p) why = "temp not readable";
+    else if (ClDbpf(p, len, CL_T_SCRIPT, 1, &size, loc) <= 0) why = "no package or an empty one";
+    else if (!size) why = "script resource missing or empty";
+    else if (!loc[1] || loc[1] >= (DWORD)PW_SCRIPT_MAX) why = "bad memory size";
+    else if (!loc[2]) why = size != loc[1] ? "stored and memory size differ" : PwObjectsWhy(p + loc[0], size, &n);
+    else if (loc[2] != 0xFFFF) why = "unknown compression word";
+    else if ((out = (u8*)malloc(loc[1])) == NULL) why = "no memory";
+    else why = RefpackFast(out, loc[1], p + loc[0], size) != (int)loc[1] ? "bad packing" : PwObjectsWhy(out, loc[1], &n);
+    free(out), free(p);
+    Log("clouded: pwnat script objects=%ld lot=0x%016I64X size=%lu mem=%lu comp=%04lX error=%lu: %s", n, id, size, loc[1], loc[2], err, why ? why : "ok");
+    return !why;
+}
 // After PwNatStep returned 0, one step per call: kPwNatMore = call again. 1: script session begin to end and the sections,
 // 2: resource table and commit. The temp file is then complete, NOT a page: it holds EA's own script resource, so it never gets
 // the page name; only the pack job makes a page. 3: temp and our script go to the pack job, the calls after it only ask for its
