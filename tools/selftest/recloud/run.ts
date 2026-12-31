@@ -331,6 +331,10 @@ const MUTATIONS: [string, string, string][] = [
   ['npc-cancel no time limit', 'return sinceUs < kNcCeilingUs ? kNcWait : kNcTimedOut;', 'return kNcWait;'],
   ['npc-cancel cancel again each ask', 'if (!sent || !CancelKept(sinceUs)) return kNcSend;', 'if (!sent || sinceUs >= 0) return kNcSend;'],
 ];
+MUTATIONS.push(
+  ['route cancel: no limit', 'if (sent >= kRxMax) return', 'if (sent > 99) return'],
+  ['route cancel: no wait', 'return sinceUs < kRtCeilingUs ? kRxWait : kRxSend;', 'return kRxSend;'],
+  ['route cancel: held for ever', 'sinceUs < kRxHoldUs ? kRxHeld : kRxSend', 'kRxHeld']);
 const text = readFileSync(core, 'utf8').replace(/^[ \t]*\/\/ mutant:.*\r?\n/gm, '');   // the marker lines of run-mutants.ts repeat the anchors
 let bad = 0;
 MUTATIONS.forEach(([name, from, to], i) => {
@@ -480,6 +484,15 @@ console.log(`recloud wiring: ${WIRING.length} call sites ok, ${WIRING.length} mu
 {
   const src = (f: string) => readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', f), 'utf8');
   const W2: [string, string, string, string][] = [
+    ['route cancel: off by switch', 'CloudedRecloudRouteCancel.cs', 'if (!ShortcutOn("cloudedrecloudroutecancel")) return false;', ''],
+    ['route cancel: household, selected and unknown refused', 'CloudedRecloudRouteCancel.cs', 'if (UdPlayer(s) || s.SimDescription == null ||', 'if ('],
+    ['route cancel: NPC guards (on screen, unknown scope) refuse', 'CloudedRecloudRouteCancel.cs', 'if (RtNcAsk(s, "route", lot.LotId) == null) return false;', ''],
+    ['route cancel: unreadable counts as household', 'CloudedRecloudRouteCancel.cs', 'catch (Exception) { return false; }   // unreadable', 'catch (Exception) { return true; }   // unreadable'],
+    ['route cancel: a failed cancel is logged and counted', 'CloudedRecloudRouteCancel.cs', 'catch (Exception) { }\r\n                e.N++;', 'catch (Exception) { return false; }\r\n                e.N++;'],
+    ['route cancel: held keeps the refusal', 'CloudedRecloudRouteCancel.cs', 'return false;\r\n                }\r\n                if (e.N >=', 'return true;\r\n                }\r\n                if (e.N >='],
+    ['route cancel: crossing NPC at the whole check', 'CloudedRecloudTrigger.cs', 'if (crosses && !x.Hh && !m.Cancel && over == kRtLate && RxCancel(', 'if (crosses && RxCancel('],
+    ['route cancel: tied NPC', 'CloudedRecloud.cs', 'if (RxCancel(x.S, lot, "tied-route")) { wait++; continue; } ', ''],
+    ['route cancel: game op NPC', 'CloudedRecloud.cs', 'if (RxCancel(x.S, lot, "game-op-route")) { wait++; continue; } ', ''],
     ['rc1219 A2 the seed keeps the id it prunes from the by-ref map', 'CloudedRecloud.cs', '{ sRcTokPruned[o.ObjectId.Value] = pruned; sRcTokObject.Remove(o.ObjectId.Value); }', '{ sRcTokObject.Remove(o.ObjectId.Value); }'],
     ['rc1219 A2 an object token falls back to the pruned map', 'CloudedRecloud.cs', 'case 3: RcMarshaler.sByRef++; return wasPruned;', 'case 3: return null;'],
     ['rc1219 A2 the pruned map goes with the others', 'CloudedRecloud.cs', 'sRcTokLot = sRcTokPruned = null; }', 'sRcTokLot = null; }'],

@@ -1272,6 +1272,15 @@ namespace Ts3Fixes
             if (!sent || !CancelKept(sinceUs)) return kNcSend;
             return sinceUs < kNcCeilingUs ? kNcWait : kNcTimedOut;
         }
+        // cloudedrecloudroutecancel: sent = cancels of this Sim for this lot; after kRxMax of them it holds the lot for kRxHoldUs
+        public const int kRxSend = 0, kRxWait = 1, kRxHeld = 2, kRxMax = 3;
+        public const long kRxHoldUs = 600000000L;
+        public static int RouteCancelStep(int sent, long sinceUs)
+        {
+            if (sent <= 0) return kRxSend;
+            if (sent >= kRxMax) return sinceUs < kRxHoldUs ? kRxHeld : kRxSend;
+            return sinceUs < kRtCeilingUs ? kRxWait : kRxSend;
+        }
         public const int kNcRoute = 0, kNcUse = 1, kNcTied = 2, kNcSituation = 3;
         public static int NpcCancelReason(bool tied, bool situation, string hold) { return tied ? kNcTied : situation ? kNcSituation : hold == null || hold == "route" ? kNcRoute : kNcUse; }
         // cloudedrecloudroutewait: a sliced op whose routing NPCs were just cancelled waits for them inside the try, not through a retry
