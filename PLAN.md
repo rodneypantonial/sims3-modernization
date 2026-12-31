@@ -26616,6 +26616,8 @@ Gate papers 12-29: docs/12394-save-join.md and a fix-ledger row. Still not run i
 
 ## Clouding release build (2026-12-28): merged, built, not run in game
 
+- 2026-12-29 (branch `feature/recloud-slicewrite-1229`, offline only, NOT connected): sliced re-cloud write, driver core plus a per-record change check (`docs/handoff/recloud-slicewrite-1229.md`). RUN FIRST `recloud-write-hash-1228-ea` (r3 branch) and the `recloud-commit:` laps before connecting it.
+
 `merge/clouding-release-1228` joins the reviewed clouding lanes (routes, trip hold, lot repair, save keep-old, sliced re-cloud walks, commit-step timers). Set `clouding-release-1228` (asi 0.36.379-clrel1228; ts3fixes for Steam 1.67 and EA 1.69). Handoff: `docs/handoff/clouding-merge-1228.md`. The sliced walks and timers never ran in game. No release without Rodney.
 
 ## Clouding release: review fix lanes (2026-12-29): merged, not built as a set, not run in game
@@ -31438,3 +31440,4 @@ The EA save + quit job failed with `quitsimreset: state=6 sims=1 skipped=0 why=t
 
 - resortstaff-retry-1230: harness op `resort-own-staffed` hires on the resort with the most staffed posts (rerun 1 smoke was hollow); NOT RUN in game, queue `release-resortstaff-rerun2-1230-ea`.
 - 2026-12-30 `bugfix/trip-pagein-1230`: merged `bb1c255654` (merge/clouding-final-prep-1230) so this lane gate covers `clouding-final-prep2-1230-ea169`; `save-matrix.ts` keeps both sides (rounds, trip lot, page-in why; `--lot`, `--refuse-first`, ON-load fail carried). Harness only, NOT RUN in game.
+- 2026-12-31 (branch `feature/recloud-slicewrite-1231`, offline only, NOT connected): sliced re-cloud write, game adapter of the record interface and statics compare, offline tested on a fake writer, one hash call per slice; end-hook branch and switch still missing (`docs/handoff/recloud-slicewrite-1231.md`).
