@@ -190,7 +190,7 @@ over.push(
   ['a free new name is not used', 'sb', 'return !SaveRun.Cur.sSgNewName && SgNewNameFollows(kind);', 'return false;'],
   ['the first save with a lost Sim is refused', 'sb', 'else if (!SbNameFree(kind)) { warn = noSim; copy = go = false; }', ''],
   ['SaveHook is not told who stayed out', 'sb', 'SaveRun.Cur.sSgSimOut = SbWho(names);', ''],
-  ['the warning is not marked', 'sb', 'SaveRun.Cur.sSgWarned = true;', ''],
+  ['the warning is not marked', 'sb', 'DsTold(); SaveRun.Cur.sSgWarned = true;', 'DsTold();'],
   // SbNewName's (the bare line is first met in SbMoveLost, the next row)
   ['the first save with a lost Sim is refused, no new name asked', 'sb', 'SaveRun.Cur.sSgKeepOld = true;   // SaveHook writes under a new name', ''],
   ['a town move with a lost Sim asks for no new name', 'sb', 'SaveRun.Cur.sSgKeepOld = true;\n            return true;', 'return true;'],
@@ -205,6 +205,13 @@ over.push(
   ['a trip whose write step throws is not told', 'sb', 'if (travel) DsTripLost(warn, SbWho(warn), SbCopyText(copied), copied, r);\n                    else if', 'if'],
   ['a game save whose write step throws is not told', 'sb', 'else if (wrote0) SgNotice', 'else if (false) SgNotice'],
   ['a late trip says no copy could be made', 'sb', 'if (travel) copied = 3;', ''],
+  ['a watched body gets no copy', 'sb', ' || sDsWatch.Count > 0', ''],
+  ['a failed copy refuses a save with only watched bodies', 'sb', '(warn != null || kept) && copied == -1', 'copied == -1'],
+  ['a late unlink names a Sim twice', 'sb', '.IndexOf(", " + n + ", ") < 0) late', '.IndexOf(", " + n + ", ") > -2) late'],
+  ['a late unlink on a trip is silent', 'sb', 'if (travel || warn != null && r == 0) warn', 'if (warn != null && r == 0) warn'],
+  ['a late unlink makes a second notice', 'sb', 'if (travel || warn != null && r == 0) warn', 'if (travel) warn'],
+  ['a late unlink is told after a failed write', 'sb', 'else if (r == 0) { SgNotice(SbWho(late)', 'else { SgNotice(SbWho(late)'],
+  ['a late unlink is not told', 'sb', 'SgNotice(SbWho(late) + " may be missing from this save." + SbCopyText(copied)); ', ''],
 );
 let okOver = 0;
 for (const [name, where, from, to] of over) {

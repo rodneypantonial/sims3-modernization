@@ -760,8 +760,9 @@ namespace Ts3Fixes
             // our queued interactions out around EA's own write only (SaveOwn.cs): everything above may wait frames, and in one of
             // them a Sim could start the stand-in
             // mutant: ["our interactions written", "SoOut();", ""]
+            List<string> unlinked = new List<string>();   // Sims a late Dispose unlinked during EA's write
             SaveBarrierCore.Write inner = write, raw = delegate { SoOut(); try { return inner(); } finally { SoBack(); } };
-            SaveBarrierCore.Write ea = delegate { return DsWriteLinked(raw); };
+            SaveBarrierCore.Write ea = delegate { return DsWriteLinked(raw, unlinked); };
             bool wrote0 = false;   // EA wrote the file
             SaveBarrierCore.Write put = ea;
             ea = delegate { uint res = put(); wrote0 = res == 0; return res; };
@@ -769,7 +770,7 @@ namespace Ts3Fixes
             SaveBarrierCore.Write linked = ea;
             if (go) ea = delegate { int res = 0; try { return sCn.GoRun(sCnLostNow, sCnName, CnCarry(), delegate { return linked(); }, out res); } finally { sCnGoRes = res; } };
             // hh-allow: docs/1024 "Save write gate": writes the whole save, exempts no Sim
-            write = delegate { if (CbLive()) RsSaveCheck(); if (CbLive()) SgWriteJudge(travel, kind, notSettled); if ((warn != null || kept) && kind != CloudedSaveGuardCore.kHold) { copied = SbCopyOld(travel); if (blocked = copied == -1 && !travel && CbLive() && sSgName.Length > 0 && !CloudedSaveGuardCore.TargetGone) { SgNotWritten(); return 11; } } return SgKeepWrite(travel, kind, delegate { return SgManifestWrite(travel, kind, delegate { return FcL1SaveWrite(ea); }); }); };
+            write = delegate { if (CbLive()) RsSaveCheck(); if (CbLive()) SgWriteJudge(travel, kind, notSettled); if ((warn != null || kept || sDsWatch.Count > 0) && kind != CloudedSaveGuardCore.kHold) { copied = SbCopyOld(travel); if (blocked = (warn != null || kept) && copied == -1 && !travel && CbLive() && sSgName.Length > 0 && !CloudedSaveGuardCore.TargetGone) { SgNotWritten(); return 11; } } return SgKeepWrite(travel, kind, delegate { return SgManifestWrite(travel, kind, delegate { return FcL1SaveWrite(ea); }); }); };
             // hh-allow: test only (saveguard-nopagein): skips the out-lot checks; SgSampleRefuses keeps household and unknown-scope lots
             string sample = SaveRun.Cur.NoPageIn;
             if (sample != null) write = delegate
@@ -862,6 +863,14 @@ namespace Ts3Fixes
             if (r == 0) { sCn.Written(); sSbWrote++; SgUnsureWritten(); }
             if (over) { carried = 0; go = copy = false; }   // refused as gone over: not written again, and go / copy are the other save's
             if (blocked) carried = 0;   // told in the write, or SaveHook writes a new name
+            // a body lost during the write (F4): one notice, the same as for the Sims known before it
+            string late = null;
+            foreach (string n in unlinked) if ((", " + warn + ", " + late + ", ").IndexOf(", " + n + ", ") < 0) late = late == null ? n : late + ", " + n;
+            if (late != null && kind != CloudedSaveGuardCore.kHold)
+            {
+                if (travel || warn != null && r == 0) warn = warn == null ? late : warn + ", " + late;
+                else if (r == 0) { SgNotice(SbWho(late) + " may be missing from this save." + SbCopyText(copied)); SaveRun.Cur.sSgWarned = true; }
+            }
             // EA travels whatever r says, so a trip is told also when the write failed
             if (travel) { if (warn != null && kind != CloudedSaveGuardCore.kHold) DsTripLost(warn, SbWho(warn), SbCopyText(copied), copied, r); }
             else if (r == 0 && warn != null && kind != CloudedSaveGuardCore.kHold) { SgNotice(SbWho(warn) + " could not be put back in the world. The game was saved anyway, but " + SbWho(warn) + " may be missing from this save." + SbCopyText(copied)); DsTold(); SaveRun.Cur.sSgWarned = true; }

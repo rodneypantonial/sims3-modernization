@@ -265,11 +265,11 @@ namespace Ts3Fixes
 
         // EA's write, every path (CloudedSaveBarrier.cs): the steps before it may yield, so a late Dispose can come after the last
         // tick there. Nothing here throws into the save
-        static uint DsWriteLinked(SaveBarrierCore.Write write)
+        static uint DsWriteLinked(SaveBarrierCore.Write write, List<string> unlinked)
         {
             try { DsWatchTick(false); } catch (Exception x) { ShortcutLog("desimsave: watch threw " + x.GetType().Name); }
             uint r = write();
-            try { foreach (SimDescription d in sDsWatch.Keys) if (d.CreatedSim == null) ShortcutLog("desimsave: no link after the write sim=" + DsName(d)); }
+            try { foreach (SimDescription d in sDsWatch.Keys) if (d.CreatedSim == null) { unlinked.Add(DsName(d)); ShortcutLog("desimsave: no link after the write sim=" + DsName(d)); } }
             catch (Exception x) { ShortcutLog("desimsave: link check threw " + x.GetType().Name); }
             return r;
         }
@@ -1331,7 +1331,7 @@ namespace Ts3Fixes
             string l = "desimsave: TRAVEL save written with no Sim for " + names + " copy=" + copied + " r=" + r;
             ShortcutLog(l); DiagLine(l);
             string w = sLsFault.WrittenNotice();
-            SbTripNotice((w == null ? "" : w + " ") + UD.HbWarnText(who) + copyText);
+            SbTripNotice((w == null ? "" : w + " ") + (copied == 3 ? UD.HbUnsavedText(who) : UD.HbWarnText(who)) + copyText);   // 3: a late trip, nothing was written
         }
 
         // EA ignores the result of this save (town move, hold; a trip: DsTripLost), so nothing is refused: notices only

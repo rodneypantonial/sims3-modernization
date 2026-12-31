@@ -299,6 +299,7 @@ static class UnloadDesimTest
                     Eq(noHome && !hb ? 0 : 1, read, "household skip: switch off and no home reads nothing else" + w);
                 }
         // a trip or town move is written anyway, with the warning
+        Eq(true, UnloadDesimCore.HbUnsavedText("Ann").Contains("Ann") && !UnloadDesimCore.HbUnsavedText("Ann").Contains("anyway") && UnloadDesimCore.HbUnsavedText("Ann").Contains("was not saved"), "hhbodiless: a late trip does not say it is saving");
         Eq(true, UnloadDesimCore.HbWarnText("Ann").Contains("Ann") && UnloadDesimCore.HbWarnText("Ann").Contains("saving anyway"), "hhbodiless: the warning names the Sim");
         Eq(true, UnloadDesimCore.HbRefuseText("Ann", true).Contains("previous save is intact"), "hhbodiless: intact is said");
         Eq(false, UnloadDesimCore.HbRefuseText("Ann", false).Contains("intact"), "hhbodiless: intact is not said without the file");

@@ -132,7 +132,8 @@ namespace Ts3Fixes
         static string DvRecheck(bool b, bool move, bool there, string kind) { return sWantUnmade.Contains(sRunning) ? "Ann" : null; }
         static readonly List<string> sWantUnmade = new List<string>();
         static int SbSims() { return 1; }
-        static uint DsWriteLinked(SaveBarrierCore.Write w) { return w(); }
+        static readonly List<int> sDsWatch = new List<int>(); static readonly List<string> sUnlink = new List<string>();
+        static uint DsWriteLinked(SaveBarrierCore.Write w, List<string> unlinked) { uint r = w(); unlinked.AddRange(sUnlink); return r; }
         static object CnCarry() { return null; }
         static uint CnCopy(SaveBarrierCore.Write ea)
         {
@@ -242,7 +243,7 @@ namespace Ts3Fixes
             sRow = row;
             SaveGate.Reset(); sWritten.Clear(); sNotices.Clear(); sFiles.Clear(); sCopied.Clear(); sRcSaved.Clear(); sSaw.Clear(); sReport.Clear();
             sLater.Clear(); sWantCopy.Clear(); sWantGo.Clear(); sWantCarry.Clear(); sDrain.Clear(); sCarry.Clear(); sDvList.Clear(); sWantDv.Clear(); sWantRefuse.Clear(); SaveRun.Cur = new SaveRun();
-            sWantUnmade.Clear(); sFollows = false; CloudedIc.sCopy = 1; CloudedIc.sAside = -1; CloudedIc.sMoved = 0; sNoNative = sNoName = sThOff = sCheckThrows = sThrowAfter = false; SepKept.Agreed("A"); SepKept.Agreed("B");
+            sWantUnmade.Clear(); sDsWatch.Clear(); sUnlink.Clear(); sFollows = false; CloudedIc.sCopy = 1; CloudedIc.sAside = -1; CloudedIc.sMoved = 0; sNoNative = sNoName = sThOff = sCheckThrows = sThrowAfter = false; SepKept.Agreed("A"); SepKept.Agreed("B");
             sIsLate = false; sFiles.Add("A"); sFiles.Add("B"); sFiles.Add("C"); sLotOut = false; sThrowAt = sThrowArmed = sArm = sHoldStuck = sFailAt = null; sInWrite = null; sSgMoveRedo = 0; SaveRun.MoveReset();
             // a waiting save cannot sleep here (as outside a task), so its wait is over at once and the 30 s are not spent
             Simulator.OnSleep = delegate { throw new InvalidOperationException(); };
@@ -366,6 +367,24 @@ namespace Ts3Fixes
                 Is("copy made", SaveRun.Cur.sSgCopied.ToString(), row.StartsWith("loss").ToString());
                 Is("no second text", sRefusedTexts.ToString(), "0");
                 sWantRefuse.Remove("A"); sWantUnmade.Remove("A"); CloudedIc.sCopy = 1;
+            }
+
+            // F4: a watched body unlinked during the write. Copy before the write, one notice, a failed copy refuses nothing
+            foreach (string row in new[] { "save", "save, copy fails", "save, write fails", "save, known too", "trip", "trip, known too", "trip, same name" })
+            {
+                bool trip = row.StartsWith("trip"), known = row.EndsWith("known too") || row == "trip, same name";
+                World("late unlink, " + row); sDsWatch.Add(1); sUnlink.Add(row == "trip, same name" ? "a Sim" : "Bob");
+                if (known) sWantRefuse.Add("A"); if (row == "save, copy fails") CloudedIc.sCopy = -1; if (row == "save, write fails") sFailAt = "A";
+                string atWrite = null; CloudedIc.sFrom = ""; sInWrite = delegate { atWrite = CloudedIc.sFrom; };
+                a = Start("A", trip, trip ? "travel" : g); Resume(a);
+                Is("copy before the write", atWrite, trip ? "trip.sims3" : "a.sims3");
+                Check("not refused: " + a.Result, sWritten.Contains("A") && a.Result == (row == "save, write fails" ? 11u : 0u));
+                string got = string.Join("|", sNotices.ToArray()), copy = SbCopyText(CloudedIc.sCopy);
+                if (row == "save, write fails") Check("no notice of a loss: " + got, !got.Contains("Bob"));
+                else if (trip) Is("notices", got, "trip lost " + (row == "trip" ? "Bob" : row == "trip, same name" ? "a Sim" : "a Sim, Bob") + copy);
+                else if (!known) Is("notices", got, "Bob may be missing from this save." + copy);
+                else Check("one notice names both: " + got, sNotices.Count == 1 && got.Contains("a Sim, Bob"));
+                sWantRefuse.Remove("A"); CloudedIc.sCopy = 1;
             }
 
             // a trip after a told check fault: copy and notice all the same
