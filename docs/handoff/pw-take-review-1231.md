@@ -122,3 +122,5 @@ Run at 0f7c90d41f. saveaudit: the mutant anchor `sl.Detached = RcDetach(kept, em
 Contract changes for the adapter: `IPwGame.Mended` is gone; `HalfOut` is only asked for swapped lots (so the `PwPort.HalfOut` fault above no longer matters); after a save or trip read `LostRefs`, warn and copy. That EA's load binds a lost ref as `CiReattach` leaves it is not verified.
 
 Open: findings 7, 8, 9, 5, 4 (plan table above); full mutant list, `selftest-all`, gate-check, game run.
+
+Results at 8ae4280020: savebarrier rc=0 (93/93), savecomplete rc=0, pagewriter rc=0 (443093 checks), `--only` mutants for the changed lines 15/15 killed, ts3fixes with `/define:TS3_PAGEWRITER` (temporary edit, reverted) built for EA 1.69 and Steam 1.67 assemblies, both rc 0. Findings 7, 8, 9, 5, 4 not started (context).
