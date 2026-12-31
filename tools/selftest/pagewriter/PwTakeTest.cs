@@ -356,6 +356,8 @@ static class PwTakeTest
         Ok(w.T.Counts.Takes == 1 && w.T.Counts.Quiet == 0, "a native change seen only at the begin counts as quiet");
         w = New(); w.T.Begin(L, true); To(w, PwPhase.EaWrite); w.T.EaDone(L, true); w.At = PwPhase.Compare; w.Inside = PwEvent.Save; w.T.Step();
         Ok(w.T.Counts.Takes == 0, "a compare that a save came into is counted");
+        w = New(); w.T.Begin(L, true); To(w, PwPhase.EaWrite); w.Now = 59000; w.T.EaDone(L, true); w.Now = 70000; w.T.Step();
+        Ok(w.T.Counts.Takes == 1, "the compare runs on the take's time");
     }
 
     static void Special()

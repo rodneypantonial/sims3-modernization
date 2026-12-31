@@ -432,6 +432,7 @@ namespace Ts3Fixes
             if (mP != was && e != PwEvent.Done) mTakeWhy = was + "-" + e;
             if (was == PwPhase.Compare && (e == PwEvent.Done || e == PwEvent.Differs) && mPend == PwEvent.More)
                 Counts.Shadow(mLot, mS.Answer == PwEvent.Differs, e == PwEvent.Done, mCause, mFacts, mCtx, mEnded);
+            if (mP == PwPhase.Compare && was != mP) try { mStart = G.LiveMs(); } catch (Exception ex) { Threw(ex); }   // its own 60 s
             if (mP == PwPhase.End) Finish(was, e);
         }
 
