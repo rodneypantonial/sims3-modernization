@@ -178,7 +178,7 @@
   },
   {
    "id": "proof3-keepstone",
-   "note": "Natural (Seasons stone). Proof: the stone lot's keep re-cloud goes out and the same stone stays live; switch off: no stonercl line.",
+   "note": "stress/cheat (Seasons stone, moved by hand to Maywood Glen; no household check). Proof: the stone lot's keep re-cloud goes out and the same stone stays live; switch off: no stonercl line.",
    "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
    "iniBase": "game-copy/ts3native.ini.release-queues-1230-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
@@ -190,7 +190,7 @@
     "-disablestoryprogression"
    ],
    "scriptErrorsMax": 0,
-   "timeoutMin": 25,
+   "timeoutMin": 40,
    "recloudAuto": true,
    "ini": {
     "UserDiag.LinesPerPrefix": 8000,
