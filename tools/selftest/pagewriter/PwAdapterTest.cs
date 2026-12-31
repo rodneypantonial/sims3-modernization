@@ -156,6 +156,7 @@ static class T
         p = new Port(); p.Play = false; p.GateNo = "festival"; y = Run(p); Ok(y.WaitMs(1) == 40000, "wait: the pause held here " + y.WaitMs(1));
         Ok(y.WaitMs(2) == 0, "wait: another lot");
         p = new Port(); p.ReleaseNo = "ids"; p.ReattachLoses = 1; y = Run(p); Ok(y.TakeLost() > 0, "lost: a ref the take could not attach"); Ok(y.TakeLost() == 0, "lost: said once");
+        p.ReattachLoses = 0; y.Abort(0, PwEvent.Save, "save"); Ok(y.Run.LostRefs == 1 && y.TakeLost() == 1, "lost: the lot a save gives up on " + y.Run.LostRefs); Ok(y.TakeLost() == 0, "lost: that one said once too");
         p = new Port(); p.Dangle = 3; y = new PwPlay(p); Ok(y.TakeLost() == 0, "lost: from before the first take");
         p.Dangle = 4; Ok(y.TakeLost() == 1, "lost: at a later page-in");
         y.Abort(0, PwEvent.Load, "load"); p.Dangle = 1; Ok(y.TakeLost() == 1, "lost: the game clears the count at a load");

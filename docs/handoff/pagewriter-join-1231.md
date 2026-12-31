@@ -1,3 +1,28 @@
+# Page writer join: steps 3-5 wired, step 2 NOT built (2026-12-31)
+
+## Done
+- Step 3 (fe3db528a8): `PwSavePass` and `PwSaveLost` (`CloudedPwAdapter.cs`), `PwPlay.TakeLost` (`CloudedPwAdapterCore.cs`), one warning in `PwSaveWarn` (`CloudedSaveBarrier.cs`), with a safety copy; the save or trip always goes on.
+- Step 4 (3b08ecfb62): `PwPort.IdsLost` = `sCiDangling + sCiUrnDangling`; later page-in losses reach the same warning through `TakeLost`.
+- Step 5 (e64b214041): wiring rows in `adapter.ts` for switch 0.
+
+## Step 2 not built: pre-mortem
+A take that always fails leaves its lot loaded and saved the normal way (no data at risk). Step 2 would add a page-out inside a save. Read offline, not run:
+- Save cancelled or failing halfway: the lot would be out with its row staged only for this write. NOT closed: whether the native page store and row staging accept a page-out made inside the save window, and which save gets the row.
+- `RcOut` also runs `CxDrain`, `FpoBegin` and a synchronous drop. Only `SaveInProgress()` (`CloudedRecloud.cs`, `RcOutIter`) is a known save refusal; the rest of that path was never exercised inside a save. NOT closed.
+- Lot with household, selected or unknown-scope Sims, lot being viewed: the existing `RcOutIter` refusals would stay, not verified from the save pass.
+- Page-out failing: the lot stays in only if every failure path above is safe in a save; not verified.
+- Gain is small: without save-without-page-in, `RecloudSavePageInCount` in the same pass may page the lot in again.
+So it is not built. To build it: first prove in the game that a re-cloud inside a save window is safe (cancelled save included), or take marked lots at a loading screen that is not a save.
+
+## Test runs (mutants on)
+- `adapter.ts`: ok 185, 34/34. `savebarrier`, `savecomplete`: rc 0.
+- Open, in files steps 3-5 did not change (not run at a0a0402866 to compare): `pagewriter/run.ts` 150/155, survivor "in play a refused release goes to EA", 4 not proven; `recloud` fails the docs/399 S2 wiring check (yield / stepped-guard count in `RcOutIter`); `householdexempt` lists 4 unlisted scope sites (`CloudedIdentityUrn.cs`, two in `CloudedPwAdapter.cs`, `CloudedPwTake.cs`) to review and list in `sites.json`.
+
+## Not verified
+The game-side bodies (`CloudedPwAdapter.cs`) are covered by source wiring rows and the compile only. No game run, gate or selftest-all.
+
+---
+
 # Page writer join: step 1 of 5 wired, steps 2-5 open (context limit, 2026-12-31)
 
 ## Done
