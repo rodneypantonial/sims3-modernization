@@ -107,6 +107,15 @@ static class UnloadDesimTest
         Eq(UnloadDesimCore.kRsHasSim, UnloadDesimCore.Reinstate(true, true, true, true, true, true), "has a Sim: nothing to do");
         for (int lr = UnloadDesimCore.kRsYes; lr <= UnloadDesimCore.kRsOdd; lr++)
             Eq(lr == 3 || lr == 4 ? 0 : 1, UnloadDesimCore.LaterEnds(lr) ? 1 : 0, "later reinstate waits only for a clouded home or an away resident: " + lr);
+        Eq(UnloadDesimCore.kBedGive, UnloadDesimCore.BedPlan(true, false, false), "beds: Sim back, same home, lot in: give");
+        Eq(UnloadDesimCore.kBedWait, UnloadDesimCore.BedPlan(false, false, false), "beds: no body: keep the record");
+        Eq(UnloadDesimCore.kBedWait, UnloadDesimCore.BedPlan(false, true, true), "beds: no body: judged later");
+        Eq(UnloadDesimCore.kBedWait, UnloadDesimCore.BedPlan(true, false, true), "beds: home out: never written, kept");
+        Eq(UnloadDesimCore.kBedDrop, UnloadDesimCore.BedPlan(true, true, false), "beds: moved: nothing");
+        Eq(UnloadDesimCore.kBedDrop, UnloadDesimCore.BedPlan(true, true, true), "beds: moved, home out: nothing");
+        Eq(1, UnloadDesimCore.BedFree(true, true) ? 1 : 0, "beds: free part, no other bed");
+        Eq(0, UnloadDesimCore.BedFree(false, true) ? 1 : 0, "beds: another Sim owns it");
+        Eq(0, UnloadDesimCore.BedFree(true, false) ? 1 : 0, "beds: the Sim has another bed");
         Eq(UnloadDesimCore.kRsScope, UnloadDesimCore.Reinstate(false, true, false, false, false, false), "household / selected / unknown scope: EA's");
         Eq(UnloadDesimCore.kRsScope, UnloadDesimCore.Reinstate(false, true, true, true, true, true), "scope wins over every other reason");
         Eq(UnloadDesimCore.kRsClouded, UnloadDesimCore.Reinstate(false, false, true, false, false, false), "clouded home: stays de-simmed");

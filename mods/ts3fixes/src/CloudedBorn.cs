@@ -658,7 +658,7 @@ namespace Ts3Fixes
             CarryReset();   // docs/1001
             CaReset();   // docs/391 MP-1
             StoneReset();   // docs/924 §4 stone pin
-            Cb2Reset(); sTsHeld.Clear(); sCbMsPar.Clear();   // docs/405 §10.1: second-pass feed (lot ids, due times), twin-slot baselines, movie-set parents end with their world (were reset only at a new game's mark)
+            Cb2Reset(); sTsHeld.Clear();   // docs/405 §10.1: second-pass feed (lot ids, due times), twin-slot baselines end with their world. sCbMsPar stays: it lives with the mark tables (a save load does not mark again)
             if (!CbLive()) return;
             CslArm();
             CdQuit();
@@ -2147,6 +2147,8 @@ namespace Ts3Fixes
                 {
                     uint r = SaveGameOrig(info, bIsTravelling);
                     SaveNamesLog("save");   // docs/1016 save names (v0.3.5)
+                    // docs/12387 bed records: before HmSave, whose "ownend" uses the save mark up
+                    if (r == 0 && !travel) try { PlayedSyncKey(); DsBedSave(); } catch (Exception) { }
                     // docs/2016: right after EA's write, as the clouded set's own list. OptionsModel.SaveGame only queues a task when it is
                     // not synchronous and returns before the file exists
                     if (r == 0 && !travel) try { PlayedSyncKey(); PlayedSeal(); HmSave(); } catch (Exception) { }
@@ -3084,6 +3086,7 @@ namespace Ts3Fixes
             RcStep();   // a queued harness re-cloud (docs/370 §29), before the fill: it needs no born lot left
             if (rt0 != 0) RtJobCost(CbNowUs() - rt0); ScCost(sc0);
             RtStep();   // docs/416: the in-play re-cloud trigger reads its ended job, else may queue the next one
+            OsStep();   // docs/12392: the other Sims leave a far unseen lot (off: one bool)
             RvStep();   // docs/12387: visitor counter, read-only (off: one bool)
             if (sCiScan != null && RecloudCore.StepRuns(true, RcPaused(), sSaveBarrier || SaveInProgress())) CiStaticStep();   // triage 1209: the deferred static scan, 10 ms a step
             PcFrame(tickMs);   // docs/384 §7: frame times for the f0 window and the 10 frames after a finished page-in
@@ -3230,6 +3233,17 @@ namespace Ts3Fixes
             if (op == "catchuprecloud") op = "recloud:0x" + sCxPick.ToString("X16");   // docs/clouded-mutations-objtime.md §4 repro: re-cloud the catch-up pick
             if (op.StartsWith("walk-")) return WsCheck(op);
             if (op == "fading") return UdFadingCheck();
+            sVcHarness = true;   // only the harness calls this: desim-return's makes get a body watch
+            if (op != null && op.StartsWith("visitorclear make ")) return VcMake(op.Substring(18));   // docs/12387 (test only)
+            if (op == "visitorclear oldwindow") { sDrWindowOld = true; return VcSay("visitorclear oldwindow: set"); }
+            if (op == "visitorclear body") return "visitorclear body: " + (sVcBody ?? "watching");
+            if (op != null && op.StartsWith("visitorclear put ")) return VcPut(op.Substring(17));   // docs/12387 (test only)
+            if (op == "visitorclear id") return VcIdNow();
+            if (op == "visitorclear mark") return VcMarkNow();
+            if (op == "visitorclear hold") return VcHoldStart();
+            if (op == "visitorclear held") return VcHeld();
+            if (op == "visitorclear check") return VcCheckNow();
+            if (op == "visitorclear census") return VcCensus();
             if (op == "careers" || op == "careers-base") return CbCareersCheck(op == "careers-base");
             if (op == "rhsettle") return RhSettleCheck();   // docs/370 sec. 201 (CloudedCareersSettle.cs)
             if (op == "careers-picks") { CkNotePicks(sCbPickSeen); return "cloudedborn: careers picks seen " + sCbPickSeen.Count; }   // before a repro step changes a household job

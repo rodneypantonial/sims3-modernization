@@ -16,7 +16,8 @@ namespace Ts3Fixes
     // travel path (SimDescription.TravelBuffs, not persisted, and BuffManager.LoadBuffsFromTravel) when the FS-16 record ends.
     // A moodlet whose class does something at its end, or cannot be read, still refuses the Sim (FarBuffCore.One).
     // Scope is FsExcl's own order: household, selected and unknown scope are refused before a moodlet is looked at.
-    // shortcut: untimed moodlets are lost at the take, as before; carry them when a census shows they matter.
+    // Untimed moodlets never refuse a Sim; the few of FarBuffCore.CarryEndless are carried the same way, the others are dropped as
+    // before (EA adds them again, or they belong to an object, lot, situation or manager that may be gone).
     // Counters [9324-9329]: takes the rule saves (switch off: would save) / still refused, end effect / still refused, other /
     // moodlets put back / run out while away / errors.
     public static partial class Fixes
@@ -55,14 +56,16 @@ namespace Ts3Fixes
             int worst = FB.kNone;
             if (s.BuffManager == null) return worst;
             foreach (BuffInstance b in s.BuffManager.Buffs)
-            {
-                if (b == null) continue;
+                if (b != null) worst = Math.Max(worst, FbOne(b));
+            return worst;
+        }
+
+        static int FbOne(BuffInstance b)
+        {
                 int o = b.mBuff == null ? 4 : FbOver(b.mBuff.GetType(), true) | FbOver(b.GetType(), false);
                 // the put-back would search an auto-solve action and queue it on the Sim (BuffManager.AddBuff), also inside the save flush
                 if (b.mBuff != null && b.mBuff.AttemptAutoSolve && b.mBuff.SolveCommodity != CommodityKind.None) o |= 2;
-                worst = Math.Max(worst, FB.One(b.TimeoutCount, (o & 4) == 0, (o & 1) != 0, (o & 2) != 0));
-            }
-            return worst;
+                return FB.One(b.TimeoutCount, (o & 4) == 0, (o & 1) != 0, (o & 2) != 0);
         }
 
         static int sFbAs = -1;   // farcensus only (read-only): the rule asked as off (0) or on (1) for one call; -1 = the switch
@@ -78,6 +81,12 @@ namespace Ts3Fixes
         static List<FbRec> FbTake(Sim s)
         {
             if (!ShortcutOn("farsimbuffs")) return null;
+            return FbRead(s, false);
+        }
+
+        // plainOnly: only what FarBuffCore.One lets be put back
+        static List<FbRec> FbRead(Sim s, bool plainOnly)
+        {
             List<FbRec> l = null;
             try
             {
@@ -86,7 +95,9 @@ namespace Ts3Fixes
                 float now = SimClock.ElapsedTime(TimeUnit.Minutes), last = sFbLastTime != null && s.Autonomy != null ? (float)sFbLastTime.GetValue(s.Autonomy) : 0f;
                 foreach (BuffInstance b in s.BuffManager.Buffs)
                 {
-                    if (b == null || b.TimeoutCount <= 0f) continue;
+                    if (b == null) continue;
+                    if (b.TimeoutCount <= 0f) { if (b.TimeoutCount != -1f || !FB.CarryEndless(b.TimeoutCount, b.Guid.ToString())) continue; }
+                    else if (plainOnly && FbOne(b) != FB.kCarry) continue;
                     FbRec r = new FbRec();
                     r.B = b; r.At = now; r.Left = FB.LeftAtTake(b.TimeoutCount, b.mTimeoutPaused, last > 0f ? now - last : 0f);
                     if (l == null) l = new List<FbRec>();
@@ -110,11 +121,11 @@ namespace Ts3Fixes
                 List<BuffInstance> back = new List<BuffInstance>();
                 foreach (FbRec r in l)
                 {
-                    float left = FB.LeftAtBack(r.Left, now - r.At);
-                    if (left <= 0f) { k[kFb + 4]++; continue; }
+                    bool endless = r.B.mTimeoutCount == -1f;   // no minutes to take off
+                    float left = endless ? -1f : FB.LeftAtBack(r.Left, now - r.At);
+                    if (!endless && left <= 0f) { k[kFb + 4]++; continue; }
                     if (s.BuffManager.HasElement(r.B.Guid)) continue;   // the new Sim got it already: EA's is newer
-                    r.B.mTimeoutCount = left;
-                    r.B.mTimeoutPaused = false;   // whatever paused it stayed behind
+                    if (!endless) { r.B.mTimeoutCount = left; r.B.mTimeoutPaused = false; }   // whatever paused it stayed behind
                     back.Add(r.B);
                 }
                 if (back.Count == 0) return;
@@ -131,6 +142,30 @@ namespace Ts3Fixes
             List<FbRec> l;
             if (!sFbHeld.TryGetValue(id, out l)) return;
             sFbHeld.Remove(id);
+            FbBack(d, l);
+        }
+
+        // UnloadDesim.cs UdFade: EA's fade drops the moodlets as the far take does. Not behind farsimbuffs: without it they are lost.
+        // shortcut: memory only. A save builds a Sim with a home before EA writes, so they are in the file; a fade with no home (stray,
+        // wild horse, service) is saved without a Sim and a reload loses them.
+        static readonly Dictionary<ulong, List<FbRec>> sFbFade = new Dictionary<ulong, List<FbRec>>();
+
+        static void FbFadeTake(Sim s)
+        {
+            if (s.SimDescription == null) return;
+            List<FbRec> l = FbRead(s, true);
+            List<FbRec> old;
+            if (l != null) sFbFade[s.SimDescription.SimDescriptionId] = l;   // nothing read (a second call): the first record stays
+            // the live body has none left: an untimed one of an earlier record was removed by the game and must not return
+            else if (sFbFade.TryGetValue(s.SimDescription.SimDescriptionId, out old)) old.RemoveAll(delegate(FbRec r) { return r.B.mTimeoutCount == -1f; });
+        }
+
+        // the faded description has a new body
+        static void FbFadeBack(SimDescription d)
+        {
+            List<FbRec> l;
+            if (d == null || d.CreatedSim == null || !sFbFade.TryGetValue(d.SimDescriptionId, out l)) return;
+            sFbFade.Remove(d.SimDescriptionId);
             FbBack(d, l);
         }
 

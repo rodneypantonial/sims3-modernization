@@ -26,19 +26,21 @@ namespace Ts3Fixes
     // game save the far take resumes (DsResumeTick). Household, selected, unknown scope: never (IsPlayerDesc).
     public static partial class Fixes
     {
-        sealed class DsRec { public SimDescription D; public Sim Old; public bool Far; public bool HasAt; public Vector3 At; public bool Lost; public int Fails; public long NextUs; }   // Fails, NextUs: switched-to makes that left no Sim. Lost: our rebuild failed (Ft4Ops.Lost), At = its last spot
+        sealed class DsRec { public SimDescription D; public Sim Old; public bool Far; public bool HasAt; public Vector3 At; public bool Lost; public int Fails; public long NextUs; public bool NoHh; }   // Fails, NextUs: switched-to makes that left no Sim. Lost: our rebuild failed (Ft4Ops.Lost), At = its last spot
         static readonly Dictionary<ulong, DsRec> sDs = new Dictionary<ulong, DsRec>();         // NPCs we removed (or are fading) this world
         static readonly Dictionary<ulong, DsRec> sDsResume = new Dictionary<ulong, DsRec>();   // made for the save in progress
 
         static readonly List<ulong> sDsEver = new List<ulong>();   // every NPC removed in this process, kept over loads (load census)
 
         // at each removal by us, before EA's fade destroys the Sim
-        static void DsNote(Sim s)
+        static void DsNote(Sim s) { DsNote(s, UdPlayer(s)); }
+        static void DsNote(Sim s, bool player)
         {
             try
             {
-                if (s == null || s.SimDescription == null || UdPlayer(s)) return;
+                if (s == null || s.SimDescription == null || player) return;
                 DsClaim(s.SimDescription, s);
+                if (s.SimDescription.Household == null) sDs[s.SimDescription.SimDescriptionId].NoHh = true;
                 FnrRaceNote(s.SimDescription);   // harness only (FarReproChecks.cs, return table F9); returns at once unless a repro armed it
                 if (!sDsEver.Contains(s.SimDescription.SimDescriptionId)) sDsEver.Add(s.SimDescription.SimDescriptionId);
             }
@@ -95,7 +97,7 @@ namespace Ts3Fixes
             sDsHeld.Remove(key);
             DsKeep(d, had.Value);
         }
-        static void DsReset() { sDsHeld.Clear(); sDsNoActive = 0; sDs.Clear(); sDsResume.Clear(); sDsBuilds.Late = false; sDsWatch.Clear(); sDsShort.Clear(); sDsBeds.Clear(); sDsDeselected = null; sDsReselect = null; sDsWishes.Clear(); DsPetReset(); sDsHhUs = 0; sDsMaking = 0; sDsHhLines = 0; sCn.Reset(GameStates.IsTravelling); DvReset(); HeldReset(); }
+        static void DsReset() { sDsHeld.Clear(); sDsNoActive = 0; sDs.Clear(); sDsResume.Clear(); sDsBuilds.Late = false; sDsWatch.Clear(); sDsShort.Clear(); sDsBeds.Clear(); sDsBedsRead = sDsBedsWhole = false; sDsDeselected = null; sDsReselect = null; sDsWishes.Clear(); DsPetReset(); sDsHhUs = 0; sDsMaking = 0; sDsHhLines = 0; sCn.Reset(GameStates.IsTravelling); DvReset(); HeldReset(); }
 
         // every Sim build of a save goes through DsBuild (UD.SaveBuilds): the late Dispose of a failed body must not unlink the good one
         static readonly UD.SaveBuilds sDsBuilds = new UD.SaveBuilds();
@@ -166,6 +168,7 @@ namespace Ts3Fixes
             if (sUdStash.Count > 0) UdRestore(d.CreatedSim);
             if (sUdCar.Count > 0) UdCarBack(d, d.CreatedSim);
             DsBedsBack(d);
+            FbFadeBack(d);
             HeldBackTick();
         }
         // facts d: only for a body just built. Older bodies keep DsHasSim
@@ -453,6 +456,19 @@ namespace Ts3Fixes
             catch (Exception) { return true; }   // unreadable = unknown scope = household
         }
         static bool DsScope(SimDescription d) { return UD.SaveScope(DsActive() == null, d == null, d != null && d.Household == null, PlayerDescRead(d)); }   // throws when unreadable
+        // a household-less Sim asked again at the save's fade end: kin or an ownership record may be newer than its fade. Not live and
+        // no active household say nothing about the Sim (a save can run in Build mode), so kin is read by itself there
+        static bool DsNoHhOurs(Sim s)
+        {
+            try
+            {
+                string why;
+                if (CqHousehold(s, out why) && why != CloudScopeCore.Name(CloudScopeCore.kNotLive) && why != CloudScopeCore.Name(CloudScopeCore.kNoActive)) return true;
+                Household act = DsActive();
+                return act == null || CqKin(s.SimDescription, act);
+            }
+            catch (Exception) { return true; }
+        }
         // our fade still runs: its destroy alarm would go into the file and take the Sim after the load
         static bool DsFades(SimDescription d) { DsRec r; return d != null && sDs.TryGetValue(d.SimDescriptionId, out r) && r.Old != null && d.CreatedSim == r.Old && !DsDoomed(d); }
 
@@ -576,34 +592,74 @@ namespace Ts3Fixes
         static readonly Dictionary<SimDescription, Sim> sDsShort = new Dictionary<SimDescription, Sim>();
         static bool sDsShortBusy { get { return SaveRun.Cur.sDsShortBusy; } set { SaveRun.Cur.sDsShortBusy = value; } }
         static string sDsShortLeft { get { return SaveRun.Cur.sDsShortLeft; } set { SaveRun.Cur.sDsShortLeft = value; } }   // what could not be set aside, for the refusal
-        // the beds a dropped short body owned: given to its new body (DsAccept)
-        static readonly Dictionary<ulong, List<KeyValuePair<Bed, BedData>>> sDsBeds = new Dictionary<ulong, List<KeyValuePair<Bed, BedData>>>();
+        // the beds a removed body owned (short body, fade, far take): given to its next body. Memory only: a save builds every body
+        // first (DsBeforeSave). Bed by guid and part by area, so a record outlives a page-out of the home lot.
+        // A home lot that is out at save time leaves the owner out of the file: DsBedSave puts those records in the per-save file.
+        sealed class DsBedRec { public SimDescription D; public ulong Lot; public bool Back; public List<KeyValuePair<ObjectGuid, int>> Parts = new List<KeyValuePair<ObjectGuid, int>>(); }
+        static readonly Dictionary<ulong, DsBedRec> sDsBeds = new Dictionary<ulong, DsBedRec>();
         static void DsBedsOff(Sim s)
         {
             try
             {
-                if (s == null || s.LotHome == null) return;
-                List<KeyValuePair<Bed, BedData>> owned = new List<KeyValuePair<Bed, BedData>>();
+                if (s == null || s.SimDescription == null) return;
+                DsBedRec r;
+                if (sDsBeds.TryGetValue(s.SimDescription.SimDescriptionId, out r)) r.Back = false;   // going again: the tick must not give to this body
+                if (s.LotHome == null) return;
+                r = new DsBedRec(); r.D = s.SimDescription; r.Lot = s.LotHome.LotId;
                 foreach (Bed b in s.LotHome.GetObjects<Bed>())
                 {
-                    foreach (BedData p in b.PartComp.PartDataList.Values) if (p.Owner == s) owned.Add(new KeyValuePair<Bed, BedData>(b, p));
+                    foreach (BedData p in b.PartComp.PartDataList.Values) if (p.Owner == s) r.Parts.Add(new KeyValuePair<ObjectGuid, int>(b.ObjectId, (int)p.Area));
                     if (s.Bed == b) sUdBeds++;
                     b.RelinquishOwnership(s, s.Household);
                 }
-                if (owned.Count == 0) return;
-                sDsBeds[s.SimDescription.SimDescriptionId] = owned;
-                ShortcutLog("desimsave: short beds released=" + owned.Count + " sim=" + DsName(s.SimDescription));
+                if (r.Parts.Count == 0) return;
+                sDsBeds[s.SimDescription.SimDescriptionId] = r;
+                UdLog("clouded-desim: beds released=" + r.Parts.Count + " sim=" + DsName(s.SimDescription));
             }
-            catch (Exception x) { ShortcutLog("desimsave: short beds threw " + x.GetType().Name); }
+            catch (Exception x) { ShortcutLog("desimsave: beds off threw " + x.GetType().Name); }
         }
+        // the Sim has its body (back, or the removal was undone)
         static void DsBedsBack(SimDescription d)
         {
-            List<KeyValuePair<Bed, BedData>> owned;
-            if (!sDsBeds.TryGetValue(d.SimDescriptionId, out owned)) return;
-            sDsBeds.Remove(d.SimDescriptionId);
-            foreach (KeyValuePair<Bed, BedData> e in owned)
-                try { if (!e.Key.HasBeenDestroyed && e.Value.Owner == null) e.Key.ClaimOwnership(d.CreatedSim, e.Value); }   // not one given away since
-                catch (Exception x) { ShortcutLog("desimsave: short bed back threw " + x.GetType().Name + " sim=" + DsName(d)); }
+            DsBedRec r;
+            if (d == null || d.CreatedSim == null || !sDsBeds.TryGetValue(d.SimDescriptionId, out r)) return;
+            r.Back = true;
+            DsBedsGive(d.SimDescriptionId, r);
+        }
+        // records that waited for the home lot
+        static void DsBedsTick()
+        {
+            DsBedsRead();
+            if (sDsBeds.Count == 0) return;
+            foreach (KeyValuePair<ulong, DsBedRec> e in new List<KeyValuePair<ulong, DsBedRec>>(sDsBeds)) if (e.Value.Back) DsBedsGive(e.Key, e.Value);
+        }
+        static void DsBedsGive(ulong id, DsBedRec r)
+        {
+            try
+            {
+                Sim s = r.D.CreatedSim;
+                Household h = r.D.Household;
+                int plan = UD.BedPlan(s != null, h == null || h.LotHome == null || h.LotHome.LotId != r.Lot, CbCount() > 0 && CbIndex(r.Lot) >= 0);
+                if (plan == UD.kBedWait) return;
+                sDsBeds.Remove(id);
+                if (plan == UD.kBedDrop) return;
+                int n = 0;
+                foreach (KeyValuePair<ObjectGuid, int> e in r.Parts)
+                {
+                    Bed b = GameObject.GetObject<Bed>(e.Key);
+                    if (b == null || b.HasBeenDestroyed || b.LotCurrent != h.LotHome) continue;
+                    foreach (BedData p in b.PartComp.PartDataList.Values)
+                    {
+                        if ((int)p.Area != e.Value || !UD.BedFree(p.Owner == null, s.Bed == null || s.Bed == b)) continue;
+                        p.Owner = s;   // not ClaimOwnership: EA's releases the partner's beds too
+                        h.HouseholdSimsChanged += b.HouseholdSimsChanged;
+                        s.Bed = b;
+                        n++;
+                    }
+                }
+                UdLog("clouded-desim: beds back=" + n + "/" + r.Parts.Count + " sim=" + DsName(r.D));
+            }
+            catch (Exception x) { sDsBeds.Remove(id); ShortcutLog("desimsave: beds back threw " + x.GetType().Name + " sim=" + DsName(r.D)); }
         }
         static List<ulong> sDsShortRefused { get { return SaveRun.Cur.sDsShortRefused; } }
         // ForceSelectActor(null) makes ActiveHousehold null. The household it was stays the answer (DsActive) until someone of it is
@@ -1109,7 +1165,7 @@ namespace Ts3Fixes
                 try
                 {
                     Sim s = e.Value.Old;
-                    if (s == null || e.Value.D.CreatedSim != s || DsPlayer(e.Value.D)) continue;   // G2: s is this description's Sim, so DsPlayer covers UdPlayer(s)
+                    if (s == null || e.Value.D.CreatedSim != s || (DsPlayer(e.Value.D) && !(e.Value.NoHh && e.Value.D.Household == null && s != PlumbBob.SelectedActor && !s.IsSelectable && !DsNoHhOurs(s)))) continue;   // G2: s is this description's Sim, so DsPlayer covers UdPlayer(s)
                     sDvFading.Add(e.Key);
                     if (!DsDoomed(e.Value.D)) s.Destroy();
                     AlarmManager.Global.OnDispose(s);   // EA's own cleanup, run again by its Dispose: the fade alarm is never in the file

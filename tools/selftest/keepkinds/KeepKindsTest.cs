@@ -192,6 +192,8 @@ static class KeepKindsTest
         Check(!CloudedCore.RecloudKeepGate(true, true, false, false, false, "vehicle"), "keep re-cloud: unknown household never re-clouded");
         Check(!CloudedCore.RecloudKeepGate(true, true, true, false, true, "vehicle"), "keep re-cloud: household / selected Sim on or living there");
         Check(!CloudedCore.RecloudKeepGate(false, true, true, false, false, "vehicle"), "keep re-cloud: switch off");
+        Check(CloudedCore.RecloudKeepFail(true, true, true, true, false, "vehicle") == "household-lot" && CloudedCore.RecloudKeepFail(true, true, true, false, true, "vehicle") == "exempt-sim"
+            && CloudedCore.RecloudKeepFail(true, true, false, true, false, "vehicle") == "household-unknown", "keep re-cloud: the refusal names the failed gate");
         Check(!CloudedCore.RecloudKeepGate(true, false, true, false, false, "vehicle"), "keep re-cloud: native gate off");
         Check(!CloudedCore.RecloudKeepGate(true, true, true, false, false, "vehicle+role giver") && !CloudedCore.RecloudKeepGate(true, true, true, false, false, "role set") && !CloudedCore.RecloudKeepGate(true, true, true, false, false, ""), "keep re-cloud: kinds 1, 2, 4 only");
         {

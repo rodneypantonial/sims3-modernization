@@ -272,6 +272,8 @@ export type StepDone = { r: any; secs: number; why: 'fixed' | 'signal' | 'cap' |
 // (save-removal-timers-day 2026-12-14: 400 Sim minutes never passed). A new key goes here only together with the code that reads it.
 // note and setup only describe a step; snapshot is read by queue-rewind.ts; waitS beside waitUntil is replaced by it (see top); a
 // failed cleanup never fails the run, so its optional is only a note.
+// a reply slower than the 8 s default is printed with its time, so a step's long timeoutS does not hide a real slowdown
+export const slowReply = (cmd: string, ms: number): string => ms > 8000 ? `SLOW REPLY ${cmd}: ${(ms / 1000).toFixed(1)} s` : '';
 export type Runner = 'repro' | 'prof' | 'loop' | 'reload';
 const WAIT_KEYS = 'waitUntil minS maxS sameMaxS between', BASE_KEYS = 'cmd args note setup waitS timeoutS mustMatch hollow until';
 const PROF_KEYS = `${BASE_KEYS} ${WAIT_KEYS} optional max show pausesClock tally expectLog`;
@@ -495,19 +497,27 @@ export const STOP_LINE = /((?:stopped at \d+ events|loop (?:cap|window end) reac
 // fails with the dialog named. r0 = the first answer; any other answer goes back unchanged.
 // main_menu refused with "close the open dialog first" gets the same retry (ip-clouded-integ 2026-12-05: EA's "Check Out Your
 // Smart Phone!" tutorial on the player profile was open at main_menu; the step's until then polled 600 s without a new request).
+// set_speed only: a missed reply (game busy just after load) is retried like a lock, under the same limit.
 const LOCKED = /game speed is locked/;
 export const MENU_LOCKED = /close the open dialog first/;
 export async function untilUnlocked(call: () => Promise<any>, r0: any,
   io: { sleep: (ms: number) => Promise<unknown>; now: () => number; log: (l: string) => void; dialog: () => Promise<string> },
   re = LOCKED, what = 'set_speed: game speed') {
-  if (r0?.ok || !re.test(String(r0?.error))) return r0;
+  let missed = false; // after a missed reply, "still pending" is that first request still unanswered
+  const again = (x: any) => {
+    if (x?.ok) return false;
+    const e = String(x?.error), mute = re === LOCKED && e.startsWith("no reply to 'set_speed'");
+    missed ||= mute;
+    return mute || re.test(e) || (missed && e.includes('previous request still pending'));
+  };
+  if (!again(r0)) return r0;
   const t0 = io.now();
   let r = r0, misses = 0, next = t0 + 30000;
   io.log(`${what} locked, open dialog ${await io.dialog()}; retrying every 5 s (fail after 2 x 30 s)`);
   for (;;) {
     await io.sleep(5000);
     r = await call();
-    if (r?.ok || !re.test(String(r?.error))) { io.log(`${what} unlocked after ${((io.now() - t0) / 1000).toFixed(0)} s`); return r; }
+    if (!again(r)) { if (r?.ok) io.log(`${what} unlocked after ${((io.now() - t0) / 1000).toFixed(0)} s`); return r; }
     if (io.now() < next) continue;
     const d = await io.dialog();
     if (++misses >= 2) return { ...r, error: `${r.error}; still locked after ${((io.now() - t0) / 1000).toFixed(0)} s (2 checks), open dialog ${d}` };
@@ -632,7 +642,22 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
     const menuR = { ok: false, error: 'close the open dialog first' };
     r = await untilUnlocked(async () => ++n >= 2 ? { ok: true, result: { leaving: 'LiveModeState' } } : menuR, menuR, lio, MENU_LOCKED, 'main_menu: dialog');
     assert.deepEqual([r.ok, t], [true, 10000]); assert.match(lines[0], /^main_menu: dialog locked/);
-    assert.equal(await untilUnlocked(async () => menuR, lockedR, lio, MENU_LOCKED), lockedR); }
+    assert.equal(await untilUnlocked(async () => menuR, lockedR, lio, MENU_LOCKED), lockedR);
+    // set_speed with no reply: retried; OK passes, silence fails at the limit, another error returns at once
+    const mute = { ok: false, error: "no reply to 'set_speed' (game paused, loading or blocked?)" };
+    t = 0; lines.length = 0;
+    r = await untilUnlocked(async () => ({ ok: true }), mute, lio);
+    assert.deepEqual([r.ok, t], [true, 5000]); assert.match(lines.at(-1)!, /unlocked after 5 s/);
+    t = 0; r = await untilUnlocked(async () => mute, mute, lio);
+    assert.deepEqual([r.ok, t], [false, 60000]); assert.match(r.error, /^no reply to 'set_speed'.*after 60 s/);
+    t = 0; lines.length = 0;
+    assert.equal(await untilUnlocked(async () => other, mute, lio), other);
+    assert.deepEqual([t, lines.length], [5000, 1]);
+    const pend = { ok: false, error: 'RPCException: Error: previous request still pending' };
+    let k = 0; t = 0;
+    r = await untilUnlocked(async () => ++k >= 2 ? { ok: true } : pend, mute, lio);
+    assert.deepEqual([r.ok, t], [true, 10000]);
+    assert.equal(await untilUnlocked(async () => ({ ok: true }), pend, lio), pend); }
   // untilMenuSettled: shutting down twice then ready; never ready -> FAIL at maxS; old agent (error) -> go on
   { let t = 0, k = 0; const lines: string[] = [];
     const mio = { sleep: async (ms: number) => { t += ms; }, now: () => t, log: (l: string) => lines.push(l) };
@@ -950,6 +975,7 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
     await assert.rejects((await armWait({ cmd: 'x', waitUntil: { counter: 'c' }, maxS: 9 }, quietCap.io, [], true)).wait(), /not met in 9 s$/);
     assert.equal((await (await armWait({ cmd: 'x', waitUntil: { counter: 'c' }, maxS: 9 }, quietCap.io)).wait()).why, 'cap');
   }
+  assert.equal(slowReply('reflect_call', 8000), ''); assert.equal(slowReply('reflect_call', 21345), 'SLOW REPLY reflect_call: 21.3 s');
   { // ignoredKeys: what a runner passes over
     const ig = (s: any, run: 'repro' | 'prof' = 'repro') => ignoredKeys({ steps: [s] }, run);
     assert.deepEqual(ig({ cmd: 'a', args: {}, waitS: 1, timeoutS: 9, until: { cmd: 'b', all: [{ path: 'x', equals: 1 }], sameMaxS: 5 } }), []);
