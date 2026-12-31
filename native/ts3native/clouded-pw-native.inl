@@ -177,3 +177,40 @@ static int PwNatOpen(PwNatSess* s, const PwNatEa* ea, uint32_t lot, uint64_t id)
     }
     return 0;
 }
+static PwNatSess* g_pwSealing;
+static bool PwNatSections(void* g) {  // EA's section writer ends the script session itself while +0x42 is 0: time it there
+    PwNatSess* s = g_pwSealing;
+    const bool was = s->ea.scriptOpen(s->ea.g);
+    const uint32_t t0 = s->sealing->o.us(g);
+    const bool r = s->sections(g);
+    if (was && !s->ea.scriptOpen(s->ea.g)) s->endUs = s->sealing->o.us(g) - t0, s->ended = true;  // upper bound: includes the other sections
+    return r;
+}
+// After PwNatStep returned 0. 0 = the private package is complete, committed and closed; < 0 = everything is closed and thrown away
+// (-1 = wrong phase, nothing touched).
+// shortcut: EA writes all managed data in one call, replace it when the logged time goes over 200 ms
+static int PwNatSeal(PwNatSess* s, PwNat* t) {
+    if (s->depth != kPwSteps || t->phase != 2) return kPwNatState;
+    int rc = 0;
+    s->sealing = t, s->sections = t->o.sections, s->ended = false, s->endUs = 0;
+    g_pwSealing = s, t->o.sections = PwNatSections;
+    __try {
+        rc = PwNatFinish(t);
+        if (!rc && s->ea.scriptOpen(s->ea.g)) {  // the section writer did not end it
+            const uint32_t t0 = t->o.us(t->o.g);
+            s->ea.scriptEnd(s->ea.g);
+            s->endUs = t->o.us(t->o.g) - t0, s->ended = true;
+        }
+        if (!rc && s->ea.scriptOpen(s->ea.g)) rc = kPwNatScript;
+        if (!rc && !s->ea.finish(s->ea.g)) rc = kPwNatStream;
+        if (!rc) {
+            PwNatPop(s, kPwOpenPkg + 1);
+            if (!s->ea.commit(s->ea.g)) rc = kPwNatStream;
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) { rc = kPwNatFault; }
+    t->o.sections = s->sections;
+    if (s->ended) s->ea.note(s->ea.g, s->endUs, rc ? 0 : s->ea.scriptBytes(s->ea.g));
+    if (rc) PwNatClose(s), t->phase = rc;
+    else s->depth = 0;  // the commit closed the package
+    return rc;
+}

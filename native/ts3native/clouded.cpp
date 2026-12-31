@@ -2957,9 +2957,11 @@ static int ClOutAbortImpl() {
     return 1;
 }
 // 0 ok; -1..-8 refused, the lot untouched; <= -9 failed (nothing written)
+static bool PwNatOpenNow();  // clouded-pw-ea.inl: the page writer's session
+static void PwNatAbort();
 static int ClOutBeginImpl(ClU64 id) {
     ClRhArmBegin();  // docs/1003: an arm belongs to one cycle
-    if (!g_clLive || g_clOut.pkg) return -1;
+    if (!g_clLive || g_clOut.pkg || PwNatOpenNow()) return -1;  // one managed script session
     if (g_clOwed) return -2;  // no list is written now: a lot clouded here would be in none
     if (g_clCopyPending) return -8;  // PageCopy: a late renewal must not meet a new page of its lot; ts3fixes asks again
     const DWORD wm = ClWorld();
@@ -3161,6 +3163,7 @@ static ClU64 g_clHeld[CL_MAX];
 static int g_clHeldN;
 static LONG g_clSbNet;  // docs/412 §3.2.4: ClSavePre's nets that did work (a save-barrier bug); read as PageInCost(100), always on
 static void ClSavePre() {  // empty born lots get imposter-dirty lot+0xBA 0 for the save (no empty imposter baked), 1 again after
+    PwNatAbort();  // as g_clOut below: EA's save opens its own script save cycle
     g_clPend = 0, g_clPendRes = 0;
     if (!g_clLive) return;
     CoDrain("native save"), CoSummary("save");  // docs/395: the snapshot copy reads the .nhd the save rewrites; the last prune is done
@@ -3773,6 +3776,7 @@ static int ClQuitImpl() {
     ClHbvLog("quit"), InterlockedExchange(&g_clHbvN, 0);  // docs/394 §14
     ClJnQuit();  // docs/389 N2: before ClDrQuit closes the world gate
     ClDrQuit();
+    PwNatAbort();
     if (g_clOut.pkg) ClOutAbortImpl();
     g_clRckN = 0, g_clRckKeptN = 0, g_clOmitN = 0;  // §217.6: session only
     g_clBadNewN = g_clBadSaidN = 0, g_clBadSaidRead = false;
@@ -5030,6 +5034,7 @@ static DWORD __cdecl ClIcCensus(int op, DWORD lo, DWORD hi, DWORD count, DWORD c
 #include "clouded-destroyrec.inl"  // docs/384 §4.1 r2k [Clouded] DestroyRecord: the destroy ring and its icalls
 #include "clouded-writehash.inl"  // docs/12390 job 5: the record hash of the change check
 #include "clouded-pw-native.inl"  // page writer WP1: the frame of a lot save in slices; no caller yet
+#include "clouded-pw-ea.inl"  // page writer WP1: EA calls behind open, seal, close
 // Bytes from p to the end of its Boehm block (same header lookup as monojit GcSize / GC_base 0x00E4DC30, uncapped); 0 = none.
 static unsigned ClRwhGcRoom(const void* p) {
     __try {
