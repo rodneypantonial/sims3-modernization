@@ -539180,8 +539180,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300,
-          "sameMaxS": 300
+          "maxS": 450,
+          "sameMaxS": 400
         }
       },
       {
@@ -539488,7 +539488,7 @@
           ],
           "everyS": 20,
           "maxS": 600,
-          "sameMaxS": 600
+          "sameMaxS": 400
         }
       },
       {
