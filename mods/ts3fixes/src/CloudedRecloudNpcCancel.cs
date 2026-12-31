@@ -233,12 +233,20 @@ namespace Ts3Fixes
             catch (Exception x) { TrLine("capture threw " + x.GetType().Name); }
         }
 
+        static long sTrHeld;   // since when TrStep is held (pause, build/buy, save): given back to the trips' clocks
+
         // CbStep: give a kept trip back, or drop it
         static void TrStep()
         {
-            if (sTr.Count == 0) return;
+            if (sTr.Count == 0) { sTrHeld = 0; return; }
             if (!ShortcutOn("cloudedrecloudtiedcancel")) { sTr.Clear(); return; }
-            if (!Sims3.Gameplay.GameStates.IsLiveState || Sims3.Gameplay.GameStates.IsBuildBuyLikeState || RcPaused() || sSaveBarrier || SaveInProgress()) return;
+            if (!Sims3.Gameplay.GameStates.IsLiveState || Sims3.Gameplay.GameStates.IsBuildBuyLikeState || RcPaused() || sSaveBarrier || SaveInProgress()) { if (sTrHeld == 0) sTrHeld = CbNowUs(); return; }
+            if (sTrHeld != 0)
+            {
+                long now = CbNowUs();
+                foreach (Trip t in sTr.Values) t.At = RecloudCore.TripUnheld(t.At, sTrHeld, now);
+                sTrHeld = 0;
+            }
             foreach (ulong id in new List<ulong>(sTr.Keys))
             {
                 try { TrOne(id, sTr[id]); }
@@ -258,14 +266,16 @@ namespace Ts3Fixes
                 foreach (InteractionInstance i in s.InteractionQueue.InteractionList)
                 {
                     if (i == null) continue;
-                    if (t.Old.Contains(i)) cancelling = true; else other = i.GetType().FullName;
+                    if (t.Old.Contains(i)) cancelling = true;
+                    else if (RecloudCore.TripOtherWork(i.Autonomous, i.GetPriority().Level > InteractionPriorityLevel.Autonomous, i is VisitLot || i is VisitCommunityLot)) other = i.GetType().FullName;
                 }
             long now = CbNowUs();
             int a = RecloudCore.TripStep(t, gone, !gone && IsPlayerSim(s), cancelling, other != null, sRcLots.ContainsKey(t.Lot), sRcJob != null || sRcSlice != null, now);
             if (a == RecloudCore.kTrWait) return;
             sTr.Remove(id);
             string who = TrWho(id, t.Lot) + " dest=0x" + t.Dest.ToString("X16") + " after-s=" + (now - t.At) / 1000000L + " lot-was-out=" + (t.WasOut ? 1 : 0);
-            if (a == RecloudCore.kTrResume) TrLine((FsvPush(s, dest, true) ? "resumed" : "refused") + who);
+            string no;
+            if (a == RecloudCore.kTrResume) TrLine(FsvPush(s, dest, true, out no) ? "resumed" + who : "refused" + who + " reason=" + no);
             else TrLine("dropped" + who + " reason=" + (a == RecloudCore.kTrGone ? "sim-or-lot-gone" : a == RecloudCore.kTrPlayer ? "household-or-selected"
                 : a == RecloudCore.kTrExpired ? "expired" : "other-work interaction=" + other));
         }

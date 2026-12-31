@@ -6,9 +6,9 @@ Branch `feature/tied-resume-0101` (from `292cb3b27a`). Behind `cloudedrecloudtie
 
 A re-cloud cancels an invited guest's or an opportunity target's queue (`RtNcCancel`, `RxCancel`). Just before that, a queued `VisitLot` / `VisitCommunityLot` is noted in memory (`TrCapture`). `TrStep` (every `CbStep`) later pushes it once through `FsvPush`:
 
-- after the re-clouded lot is out; or after 60 s with no re-cloud job running if it never went out;
-- destination = the re-clouded lot: kept while that lot is out, pushed when it is back in;
-- dropped when the Sim or lot is gone, the Sim is household or selected, has other work at resume time, or after 10 min;
+- after the re-clouded lot is out; or, if it never went out and is not the destination, after 60 s with no re-cloud job running;
+- destination = the re-clouded lot: pushed only after that lot went out and came back in, else it expires (the trigger never gives a lot up, it only cools it down and asks again);
+- dropped when the Sim or lot is gone, the Sim is household or selected, has other work at resume time (not autonomous, above autonomous priority, or another visit; a plain autonomous action is not, the visit queues behind it), or after 10 min. Both clocks leave out time `TrStep` was held (pause, build/buy, save);
 - a resume skips only the "lot visited within N h" check; household, relationship and EA's test still apply.
 
 Decision: `RecloudCore.TripStep`. Cleared on world load and quit.
@@ -17,7 +17,7 @@ Decision: `RecloudCore.TripStep`. Cleared on world load and quit.
 
 - `kept sim=<id> lot=0x<re-clouded> dest=0x<destination> kind=community|residential`
 - `resumed sim=<id> lot=0x.. dest=0x.. after-s=<n> lot-was-out=0|1`
-- `refused sim=<id> ...` (same fields; the preceding `farsimvisitlive: <name> does not visit <lot> (<why>)` line gives the reason)
+- `refused sim=<id> ... reason=<why>` (same fields; a resume writes no `farsimvisitlive:` line and does not use its cap of 20)
 - `dropped sim=<id> ... reason=sim-or-lot-gone|household-or-selected|expired|other-work interaction=<class>|threw <type>`
 - `not-a-visit sim=<id> lot=0x.. interaction=<class>[,<class>]`
 - `capture threw <type>`
@@ -25,6 +25,7 @@ Decision: `RecloudCore.TripStep`. Cleared on world load and quit.
 ## Unproven (no game run)
 
 - [inferred] A guest's or opportunity target's trip is a `VisitLot` / `VisitCommunityLot` in the queue. `not-a-visit` lines show what else it is.
-- [inferred] The Sim is still idle when the lot goes out. The trigger asks a refused lot again after 30 s, and autonomy may queue something by then, giving `reason=other-work`. If that is common, narrow "other work" (for example ignore autonomous priority).
+- [inferred] The Sim is still idle when the lot goes out. A user-directed or higher action queued by then gives `reason=other-work`.
 - [inferred] A resumed trip whose route crosses a lot that stayed in can be cancelled again; the existing cancel limits bound this.
-- [inferred] The 60 s and 10 min clocks are real time, so they also run while the game is paused.
+- [inferred] `CbStep` ticks while the game is paused (`RcStep` relies on the same), so the hold is noted. One hold gives back at most 10 min (`kHoldCreditUs`).
+- [inferred] A `VisitLot` pushed behind a long autonomous action passes EA's test at push time and starts when that action ends.

@@ -1379,7 +1379,7 @@ namespace Ts3Fixes
         // Dest = where the Sim was going, Lot = the lot being re-clouded.
         public class TripRec { public ulong Dest, Lot; public long At; public bool WasOut, Done; }
         public const int kTrWait = 0, kTrResume = 1, kTrGone = 2, kTrPlayer = 3, kTrExpired = 4, kTrBusy = 5, kTrDone = 6;
-        public const long kTrGiveUpUs = 60000000L;   // the lot never went out; the trigger asks a "(retry)" lot again after 30 s
+        public const long kTrGiveUpUs = 60000000L;   // the lot never went out and is not the destination; the trigger asks a "(retry)" lot again after 30 s
         // cancelling = a cancelled interaction is still queued; attempt = a re-cloud job runs. Any answer but wait ends the record.
         public static int TripStep(TripRec r, bool gone, bool player, bool cancelling, bool busy, bool lotOut, bool attempt, long now)
         {
@@ -1390,11 +1390,16 @@ namespace Ts3Fixes
             if (gone) a = kTrGone;
             else if (player) a = kTrPlayer;
             else if (age >= kCancelKeptUs) a = kTrExpired;
-            else if (cancelling || lotOut && r.Dest == r.Lot || !(r.WasOut || !attempt && age >= kTrGiveUpUs)) return kTrWait;
+            else if (cancelling || lotOut && r.Dest == r.Lot || !(r.WasOut || r.Dest != r.Lot && !attempt && age >= kTrGiveUpUs)) return kTrWait;   // the trigger never gives a lot up, so a visit to it waits
             else a = busy ? kTrBusy : kTrResume;
             r.Done = true;
             return a;
         }
+
+        // other work at resume time: an idle Sim's own autonomous action is not (the visit queues behind it)
+        public static bool TripOtherWork(bool autonomous, bool aboveAutonomous, bool visit) { return !autonomous || aboveAutonomous || visit; }
+        // the 60 s and 10 min clocks count unheld time only
+        public static long TripUnheld(long at, long heldSinceUs, long nowUs) { return UnheldT0(at, Math.Max(at, heldSinceUs), nowUs); }
 
         // cloudedrecloudnpccancel (docs/handoff/recloud-cancel-npc-1224.md): who the trigger may send EA's cancel to. null = may.
         // visiting = NpcTieHolds; romance does not block; labour is a protected act.

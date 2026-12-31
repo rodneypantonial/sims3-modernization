@@ -283,13 +283,17 @@ static class RecloudTest
         r = Trip(1);
         Chk(Tr(r, true, 1) == RecloudCore.kTrWait && Tr(r, true, up) == RecloudCore.kTrWait, "tied resume: not to the lot while it is out");
         Chk(Tr(r, false, up + 1) == RecloudCore.kTrResume, "tied resume: when the destination comes back in");
-        Chk(Tr(Trip(1), false, up) == RecloudCore.kTrResume, "tied resume: the destination never goes out");
+        r = Trip(1);
+        Chk(Tr(r, false, up) == RecloudCore.kTrWait && Tr(r, false, end) == RecloudCore.kTrExpired, "tied resume: a destination that never goes out waits for expiry");
         r = Trip(1); Tr(r, true, 1);
         Chk(Tr(r, true, end) == RecloudCore.kTrExpired, "tied resume: expired");
         Chk(RecloudCore.TripStep(Trip(2), true, false, false, false, false, false, 1) == RecloudCore.kTrGone, "tied resume: Sim gone");
         Chk(RecloudCore.TripStep(Trip(2), false, true, false, false, false, false, 1) == RecloudCore.kTrPlayer, "tied resume: Sim became household");
         Chk(RecloudCore.TripStep(Trip(2), false, false, false, true, true, false, 1) == RecloudCore.kTrBusy, "tied resume: Sim busy");
         Chk(RecloudCore.TripStep(Trip(2), false, false, true, false, true, false, 1) == RecloudCore.kTrWait, "tied resume: the cancel is not done yet");
+        Chk(!RecloudCore.TripOtherWork(true, false, false), "tied resume: an autonomous action is not other work");
+        Chk(RecloudCore.TripOtherWork(false, false, false) && RecloudCore.TripOtherWork(true, true, false) && RecloudCore.TripOtherWork(true, false, true), "tied resume: a pushed, a higher or a visit action is other work");
+        Chk(RecloudCore.TripUnheld(5, 10, 100) == 5 + 90 && RecloudCore.TripUnheld(50, 10, 100) == 100, "tied resume: held time is not counted");
     }
 
     static int Main()

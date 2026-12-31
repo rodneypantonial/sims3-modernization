@@ -170,10 +170,12 @@ namespace Ts3Fixes
         }
 
         // EA's own visit interaction at autonomous priority; InteractionQueue.Add runs its Test (EA refuses what EA would not do).
-        static bool FsvPush(Sim s, Lot lot, bool resume = false)
+        static bool FsvPush(Sim s, Lot lot) { string no; return FsvPush(s, lot, false, out no); }
+        // resume = a re-cloud gives a cancelled visit back; no = why it was refused
+        static bool FsvPush(Sim s, Lot lot, bool resume, out string no)
         {
             int[] k = PatchCounters();
-            string no = s == null || s.HasBeenDestroyed || s.SimDescription == null ? "Sim gone" : lot == null ? "no lot" : null;
+            no = s == null || s.HasBeenDestroyed || s.SimDescription == null ? "Sim gone" : lot == null ? "no lot" : null;
             if (no == null && IsPlayerSim(s)) { k[kFsv + 11]++; no = "household, selected or unknown scope"; }
             if (no == null && lot.IsCommunityLot && lot.Household != null) no = "a household owns the lot";
             if (no == null && !lot.IsCommunityLot) no = FsvHhGate(s.SimDescription, lot, resume);
@@ -187,7 +189,7 @@ namespace Ts3Fixes
                 if (!ok) no = "EA's test refused";
             }
             if (!resume) k[ok ? kFsv + 9 : kFsv + 10]++;   // FS-12 visit counts only
-            if (sFsvLines++ < kFsvLogCap)
+            if (!resume && sFsvLines++ < kFsvLogCap)   // a resume has its own line
                 ShortcutLog("farsimvisitlive: " + (s != null && !s.HasBeenDestroyed ? s.FullName : "?") + (ok ? " visits " : " does not visit ") + (lot != null ? lot.Name : "-") + (no != null ? " (" + no + ")" : ""));
             return ok;
         }
