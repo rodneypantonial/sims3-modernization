@@ -907,6 +907,7 @@ tools/ghidra/names/coverage.ts PURE
 tools/ghidra/names/harvest.ts PURE
 tools/selftest/othersims-mover/run.ts PURE
 tools/selftest/othersims-off/run.ts PURE
+tools/selftest/othersimsbehave/run.ts PURE
 tools/selftest/bartendercount/run.ts
 tools/selftest/resortworkermotive/run.ts
 tools/selftest/ghostlife/run.ts
