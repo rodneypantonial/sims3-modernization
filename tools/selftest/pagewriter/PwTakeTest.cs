@@ -65,12 +65,10 @@ class World : IPwGame
     public PwEvent Drop(ulong lot, bool now) { if (!Row) Bad.Add("drop without row"); if (!DetachOk) Bad.Add("drop without the detach"); Dropped++; PwEvent e = Ans(PwPhase.Drop); if (e == PwEvent.Done) Live = false; return e; }
     public bool HalfOut(ulong lot)
     {
-        Pay(); Halves++; if (!(Row && Out) && !Released && Lost == 0) Bad.Add("booking of a lot that is in"); if (Dead) Bad.Add("booking in a new world");
+        Pay(); Halves++; if (!(Row && Out)) Bad.Add("booking of a lot that is in"); if (Dead) Bad.Add("booking in a new world");
         if (HalfMode == 2) throw new InvalidOperationException("half"); if (HalfMode == 1) return false;
         Live = false; return true;
     }
-    public int Mends;
-    public void Mended(ulong lot) { Mends++; if (Released || Lost > 0) Bad.Add("mended with ids missing"); }
     public PwEvent Compare(int take, out string cause) { cause = Cause; if (!Job) Bad.Add("compare without files"); return Ans(PwPhase.Compare); }
     public int Ctx, Ended;
     public void Tasks(ulong lot, out int ctx, out int ended) { ctx = Ctx; ended = Ended; }
@@ -188,7 +186,7 @@ static class PwTakeTest
         m = New(); m.Away = false; m.Say[PwPhase.Open] = PwEvent.TaskCtx; Ok(RunPlay(m, true), "shadow with a task keeps EA's page");
     }
 
-    // a failed undo: the lot is half out, booked, written by nobody until it is whole, nothing deleted
+    // a failed undo: the lot is in and broken, not booked, written by nobody until it is whole, nothing deleted
     static void FailedUndo()
     {
         for (int away = 0; away < 2; away++) foreach (int mode in new int[] { 1, 2, 3 })
@@ -196,8 +194,8 @@ static class PwTakeTest
             string n = "failed undo " + mode + " away " + away;
             World w = New(); w.Away = away == 1; w.UndoMode = mode; w.Say[PwPhase.Confirm] = PwEvent.Refused;
             Ok(!RunPlay(w, false), n + ": EA's writer");
-            Ok(w.T.LastEnd == PwEnd.Half && w.Halves == 1 && w.T.Broken(L) && !w.T.Broken(L2), n + ": not booked as half out, " + w.T.LastEnd + " " + w.Halves);
-            Ok(w.T.Owed == 1 && w.OldPage && !w.Row && w.Mends == 0, n + ": page or ids");
+            Ok(w.T.LastEnd == PwEnd.Half && w.Halves == 0 && w.T.HalfOwed == 0 && w.T.Broken(L) && !w.T.Broken(L2), n + ": half out, or booked: " + w.T.LastEnd + " " + w.Halves);
+            Ok(w.T.Owed == 1 && w.OldPage && !w.Row, n + ": page or ids");
             w.Now += 9999; Ok(!w.T.Begin(L, false) && !w.T.Begin(L, true), n + ": a take of a broken lot");
             int un = w.Undos;
             for (int s = 0; s < 600; s++) { w.Now += 1000; w.T.Step(); }
@@ -206,26 +204,17 @@ static class PwTakeTest
             w.UndoMode = 0; w.Now += 60000; w.T.Step();
             if (mode == 2)   // a ref was lost: only a page-in mends that
             {
-                Ok(w.T.Broken(L) && w.Mends == 0 && !w.T.Begin(L, false), n + ": whole with a ref lost");
+                Ok(w.T.Broken(L) && !w.T.Begin(L, false), n + ": whole with a ref lost");
                 w.T.Whole(L);
             }
-            else Ok(w.Mends == 1, n + ": booking not taken back");
             Ok(!w.T.Broken(L) && w.T.Owed == 0, n + ": still broken"); w.Say.Clear(); Ok(w.T.Begin(L, false), n + ": no take when whole");
         }
         // whole again at once: the pause still holds
         World a = New(); a.UndoMode = 1; a.Say[PwPhase.Confirm] = PwEvent.Refused; RunPlay(a, false); a.UndoMode = 0; a.Say.Clear(); a.Now += 1000; a.T.Step();
         Ok(!a.T.Broken(L) && !a.T.Begin(L, false) && a.T.Why == "pause", "a failed undo is followed by a pause");
-        // the ids come back before the booking took: no booking of a whole lot
-        a = New(); a.UndoMode = 1; a.HalfMode = 1; a.Say[PwPhase.Confirm] = PwEvent.Refused; RunPlay(a, false); a.UndoMode = 0; a.Out = true; a.Now += 1000; a.T.Step();
-        Ok(!a.T.Broken(L) && a.T.HalfOwed == 0, "booking of a lot that is whole again");
-        // the booking itself fails: still broken, asked again
-        World h = New(); h.Away = false; h.UndoMode = 1; h.HalfMode = 1; h.Say[PwPhase.Confirm] = PwEvent.Refused; RunPlay(h, false);
-        Ok(h.T.HalfOwed == 1 && h.T.Broken(L), "booking owed");
-        int had = h.Halves; h.Now += 100; h.T.Step(); Ok(h.Halves == had + 1 && h.T.HalfOwed == 1, "a lot with ids out is booked even if not out");
-        h.HalfMode = 0; h.T.Step(); Ok(h.T.HalfOwed == 0 && h.T.Broken(L), "booked late");
         // a save inside the release, then the undo fails: the same
-        h = New(); h.UndoMode = 1; h.At = PwPhase.Release; h.Inside = PwEvent.Save; h.T.Begin(L, false); To(h, PwPhase.Idle);
-        Ok(h.T.LastEnd == PwEnd.Half && h.Halves == 1 && h.T.Broken(L), "stopped undo that fails is half out");
+        World h = New(); h.UndoMode = 1; h.At = PwPhase.Release; h.Inside = PwEvent.Save; h.T.Begin(L, false); To(h, PwPhase.Idle);
+        Ok(h.T.LastEnd == PwEnd.Half && h.Halves == 0 && h.T.Broken(L), "stopped undo that fails is broken, not booked");
         h.T.Abort(0, PwEvent.Load); Ok(!h.T.Broken(L), "a new world has no broken lot");
     }
 
@@ -261,12 +250,11 @@ static class PwTakeTest
                 if (to == PwPhase.End)
                 {
                     Ok((s.Held & ~(PwState.Row | PwState.Ids | PwState.Live)) == 0, n + ": held at End " + s.Held);
-                    Ok((s.Held & PwState.Ids) == 0 || p == PwPhase.Half && s.Ending == PwEnd.Half, n + ": ids kept without a failed undo");
-                    if (p == PwPhase.Undo) Ok(e == PwEvent.Done || e == PwEvent.Load, n + ": failed undo ends without the booking");
+                    Ok((s.Held & PwState.Ids) == 0 || p == PwPhase.Undo && s.Ending == PwEnd.Half, n + ": ids kept without a failed undo");
                     Ok((s.Held & PwState.Live) == 0 || p == PwPhase.Half && e != PwEvent.Done, n + ": live objects without a failed booking");
                     Ok(s.Ending != PwEnd.None, n + ": no ending");
                 }
-                if (p == PwPhase.Undo && e != PwEvent.Done && !PwCore.IsInterrupt(e)) Ok(to == PwPhase.Half && (s.Held & (PwState.Ids | PwState.Live)) == (PwState.Ids | PwState.Live) && s.Ending == PwEnd.Half, n + ": failed undo is not half out");
+                if (p == PwPhase.Undo && e != PwEvent.Done && !PwCore.IsInterrupt(e)) Ok(to == PwPhase.End && (s.Held & (PwState.Ids | PwState.Live)) == PwState.Ids && s.Ending == PwEnd.Half, n + ": failed undo is booked or forgets its ids");
                 if ((gone & PwState.Ids) != 0) Ok(e == PwEvent.Load || e == PwEvent.Done && (p == PwPhase.Undo || p == PwPhase.Swap ), n + ": ids forgotten");
                 if ((gone & PwState.Live) != 0) Ok(e == PwEvent.Load || e == PwEvent.Quit || e == PwEvent.Done && (p == PwPhase.Drop || p == PwPhase.Half), n + ": live objects forgotten");
                 Ok((gone & PwState.Row) == 0, n + ": row lost");
@@ -279,7 +267,7 @@ static class PwTakeTest
                     Ok(!after || (to == PwPhase.End) == (e == PwEvent.Quit || e == PwEvent.Load), n + ": drop after the swap");
                     if (e == PwEvent.Load) Ok(to == PwPhase.End && (s.Held & PwState.Ids) == 0, n + ": old world");
                 }
-                if (p == PwPhase.Undo && s0.Ending == PwEnd.Stopped) Ok(to == PwPhase.End || to == p && PwCore.IsInterrupt(e) || to == PwPhase.Half && e != PwEvent.Done, n + ": stopped undo goes on");
+                if (p == PwPhase.Undo && s0.Ending == PwEnd.Stopped) Ok(to == PwPhase.End || to == p && PwCore.IsInterrupt(e) || to == PwPhase.End && e != PwEvent.Done, n + ": stopped undo goes on");
                 q.Enqueue(new KeyValuePair<PwPhase, PwState>(to, s));
             }
         }
