@@ -24,6 +24,12 @@ export function gapCancel(here: string, srcDir: string, out: string): boolean {
   const base = run(real);
   if (!base.ok) { console.log(base.log); return false; }
   const mutants: [string, string, string][] = [
+    ['an object alive off the lot counts as on it', 'return RcLotIds(s.Id).FindAll(o => !dead.ContainsKey(o));', 'List<ulong> x = RcLotIds(s.Id).FindAll(o => !dead.ContainsKey(o)); foreach (ulong v in s.Vector) if (!dead.ContainsKey(v) && !x.Contains(v)) x.Add(v); return x;'],
+    ['a moved kept item is not seen', '(k.Kind == RecloudCore.kKeptSlotted && k.Item.Parent != RcObj(k.Container))', 'false'],
+    ['timers captured again after the gap', 'if (!gap) RcSliceTimers(s);', 'RcSliceTimers(s);'],
+    ['timers never captured without a gap', 'if (!gap) RcSliceTimers(s);', ''],
+    ['timers not released on cancel', 'FpoRelease(id);', ''],
+    ['the job stays after a cancel', 'sRcJob = null;', ''],
     ['difference does not cancel', 'if (diff != null) { RcGapCancel(s, diff, was); return false; }', ''],
     ['flush destroys after a cancel', 'if (s.GapIds != null && !RcSliceDetach(s)) return true;', 'if (s.GapIds != null) RcSliceDetach(s);'],
     ['flush runs the end checks after a cancel', 'r = s.GapEnd ?? RcSliceEnd', 'r = RcSliceEnd'],
