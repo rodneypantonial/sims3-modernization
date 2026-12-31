@@ -554758,12 +554758,12 @@
         "cmd": "pick_lot",
         "args": {
           "role": "community",
-          "minDistance": 1000
+          "minDistance": 600
         },
         "keep": {
           "FAR": "id"
         },
-        "note": "a community lot 1000 m or more from the selected Sim"
+        "note": "a community lot 600 m or more from the selected Sim (proven: Overlook pond 788 m from Villa Alto, docs/handoff/recloud-auto-tests-1212.md; 1000 m is not proven)"
       },
       {
         "cmd": "camera",
@@ -554772,7 +554772,7 @@
         },
         "farFrom": {
           "from": "{{RX}},{{RZ}}",
-          "m": 700
+          "m": 400
         },
         "waitS": 10,
         "note": "camera away before the cloud: the mod keeps lots near the camera loaded"
@@ -555573,12 +555573,12 @@
         "cmd": "pick_lot",
         "args": {
           "role": "community",
-          "minDistance": 1000
+          "minDistance": 600
         },
         "keep": {
           "FAR": "id"
         },
-        "note": "a community lot 1000 m or more from the selected Sim"
+        "note": "a community lot 600 m or more from the selected Sim (proven: Overlook pond 788 m from Villa Alto, docs/handoff/recloud-auto-tests-1212.md; 1000 m is not proven)"
       },
       {
         "cmd": "camera",
@@ -555587,7 +555587,7 @@
         },
         "farFrom": {
           "from": "{{RX}},{{RZ}}",
-          "m": 700
+          "m": 400
         },
         "waitS": 10,
         "note": "camera away before the cloud: the mod keeps lots near the camera loaded"
