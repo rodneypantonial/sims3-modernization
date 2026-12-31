@@ -646,6 +646,59 @@ namespace Ts3Fixes
                 Ok(a.Act == OtherSimsCore.kHold && a.Why.Contains("role transit"), "holds again at 100: in transit again; got " + Why(a));
                 sUser = null;
             });
+            Case("6", "many records off the lot: two scans a step, round-robin, the trigger's scan untouched", () =>
+            {
+                OffLot(7); sAllRoute = true;
+                At(10); sOwnScans = sTriggerScans = 0;
+                OsStep(); Eq(sOwnScans, 2, "scans in step 1");
+                OsStep(); OsStep(); OsStep(); Eq(sOwnScans, 7, "each of 7 once after 4 steps");
+                OsStep(); Eq(sOwnScans, 7, "none is due again yet");
+                Eq(sTriggerScans, 0, "RtScan calls");
+                At(20); OsStep(); Eq(sOwnScans, 9, "due again");
+                sAllRoute = false;
+            });
+            Case("6", "an unchecked record keeps its last answer until its turn", () =>
+            {
+                Sim s = OffLot(1)[0];
+                sRouter = s; At(10); OsStep();
+                sRouter = null; sOwnScans = 0; OsStep(); Eq(sOwnScans, 0, "not due");
+                At(100); OsAnswer a = Ask(s, sLotA); Eq(a.Act, OtherSimsCore.kLeave, "old clock before the turn; got " + Why(a));
+                OsStep(); At(101); a = Ask(s, sLotA);
+                Ok(a.Act == OtherSimsCore.kHold, "dropped at its turn; got " + Why(a));
+            });
+            foreach (bool cross in new bool[] { false, true })
+                Case("6", "a holder by " + (cross ? "crossing" : "route") + " keeps its clock", () =>
+                {
+                    Sim s = Staff(sLotA, sLotB);
+                    s.LotCurrent = sWorld; if (cross) sCrosser = s; else sRouter = s;
+                    sCross = cross;
+                    At(0); Ask(s, sLotA);
+                    for (int t = 10; t < 90; t += 10) { At(t); OsStep(); }
+                    At(90); OsAnswer a = Ask(s, sLotA);
+                    sRouter = sCrosser = null; sCross = false;
+                    Ok(a.Act == OtherSimsCore.kLeave, "may leave at 90; got " + Why(a));
+                });
+            foreach (bool scan in new bool[] { false, true })
+                Case("6", "a record whose " + (scan ? "scan" : "lot read") + " throws is dropped, the others go on", () =>
+                {
+                    Sim bad = Staff(sLotA, sLotB), gone = Staff(sLotA, sLotB), kept = Staff(sLotA, sLotB);
+                    At(0); Ask(bad, sLotA); Ask(gone, sLotA); Ask(kept, sLotA);
+                    bad.LotCurrent = gone.LotCurrent = sWorld;
+                    if (scan) sBadScan = bad; else bad.Unreadable = true;
+                    At(10); OsStep();
+                    sBadScan = null; bad.Unreadable = false; bad.LotCurrent = gone.LotCurrent = sLotA;
+                    At(100);
+                    Eq(Ask(bad, sLotA).Act, OtherSimsCore.kHold, "the throwing record restarted");
+                    Eq(Ask(gone, sLotA).Act, OtherSimsCore.kHold, "the next one was removed too");
+                    Eq(Ask(kept, sLotA).Act, OtherSimsCore.kLeave, "the on-lot one kept its clock");
+                });
+        }
+        static Sim[] OffLot(int n)
+        {
+            Sim[] all = new Sim[n];
+            At(0);
+            for (int i = 0; i < n; i++) { all[i] = Staff(sLotA, sLotB); Ask(all[i], sLotA); all[i].LotCurrent = sWorld; }
+            return all;
         }
     }
 }

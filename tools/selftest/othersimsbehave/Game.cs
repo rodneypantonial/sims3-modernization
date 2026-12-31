@@ -64,7 +64,7 @@ namespace Sims3.Gameplay.Abstracts
 {
     public class GameObject
     {
-        public string Name = "?"; public bool HasBeenDestroyed; public GameObject Parent; public Lot LotCurrent; public bool InWorld = true; public int Value;
+        public string Name = "?"; public bool HasBeenDestroyed; public GameObject Parent; public bool Unreadable; Lot mLot; public Lot LotCurrent { get { if (Unreadable) throw new System.InvalidOperationException(); return mLot; } set { mLot = value; } } public bool InWorld = true; public int Value;
         public void UnParent() { EaLog.Add("unparent " + Name); Parent = null; }
         public void RemoveFromWorld() { EaLog.Add("remove " + Name); InWorld = false; }
     }

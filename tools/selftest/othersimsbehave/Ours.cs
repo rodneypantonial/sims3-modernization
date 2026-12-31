@@ -28,6 +28,7 @@ namespace Ts3Fixes
     public static class RecloudTriggerCore
     {
         public const long kSliceUs = 1000;
+        public sealed class Sampled { }
         public const int kSkip = 0, kBusy = 1, kWait = 2, kReady = 3;
         public static bool Far(float dAnchor, float dCam, float dEye, float outM, float camM) { return true; }
         public static bool BlindHolds(float px, float pz, float[] box, bool household, float nearM) { return true; }
@@ -117,7 +118,9 @@ namespace Ts3Fixes
         // the trigger's scan, as much of it as OsMayClear and OsPass read
         sealed class RtMover { public Sim S; public bool Hh, Routing; public Vehicle V; public Vector3 At; }
         sealed class RtMovers { public List<RtMover> L = new List<RtMover>(); }
-        static RtMovers RtScan(Sim[] sims)
+        static RtMovers RtScan(Sim[] sims) { sTriggerScans++; return RtMovers0(sims); }
+        static RtMovers RtMoversOf(Sim[] sims) { sOwnScans++; foreach (Sim s in sims) if (s == sBadScan) throw new System.InvalidOperationException(); return RtMovers0(sims); }
+        static RtMovers RtMovers0(Sim[] sims)
         {
             RtMovers m = new RtMovers();
             foreach (Sim s in sims) { if (s == null) continue; RtMover x = new RtMover(); x.S = s; string w; x.Hh = CqHousehold(s, out w); m.L.Add(x); }
@@ -140,9 +143,13 @@ namespace Ts3Fixes
         public static Sim sUser; public static Lot sUsed;   // a case's off-lot holder
         static string RcSimUses(Sim s, Lot lot) { return s == sUser && lot == sUsed ? "queued interaction" : null; }
         static bool sRtNoCount;
-        static bool RtRouteTo(RtMover x, Lot lot, long until) { return false; }
-        static bool RtCrossOn() { return false; }
-        static bool RtCrosses(RtMover x, float[] box) { return false; }
+        static long sRtWalkUs;
+        static Dictionary<object, RecloudTriggerCore.Sampled> sRtOwnSamples;
+        sealed class RcByRef : IEqualityComparer<object> { bool IEqualityComparer<object>.Equals(object a, object b) { return a == b; } public int GetHashCode(object o) { return System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(o); } }
+        public static Sim sRouter, sCrosser, sBadScan; public static bool sAllRoute, sCross; public static int sTriggerScans, sOwnScans;
+        static bool RtRouteTo(RtMover x, Lot lot, long until) { return sAllRoute || x.S == sRouter; }
+        static bool RtCrossOn() { return sCross; }
+        static bool RtCrosses(RtMover x, float[] box) { return x.S == sCrosser; }
 
         // the visitor clear's own ways and its census (CloudedVisitorClear.cs, not compiled)
         sealed class StubWay : VcMethod

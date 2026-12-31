@@ -109,25 +109,41 @@ namespace Ts3Fixes
             return OtherSimsRoleHoursCore.MinutesHere(sOsRhHere, id, s, lot.LotId, OsRhMin());
         }
 
-        // the record runs while the Sim is on the lot or still holds it by the test that asked. Off the lot only that one Sim is
-        // scanned: a smaller scan can only lose a link, which drops the record (the longer hold)
-        // shortcut: one scan per off-lot record per sim step (a moving Sim may walk its route); throttle if step times show it
+        // the record runs while the Sim is on the lot or still holds it by the test that asked. On the lot: exact, every step.
+        // Off the lot only that one Sim is scanned: at once when first seen off, then every kOsRhScanUs, at most kOsRhScans a step,
+        // longest overdue first; in between the last answer stands. So a Sim that stopped holding is dropped within
+        // kOsRhScanUs + ceil(records / kOsRhScans) steps (first seen off: ceil(records / kOsRhScans) steps). The scan of one is its
+        // own grouping: a lone passenger reads "no-driver" and holds (the record stays), a lone driver misses its riders (dropped)
+        const long kOsRhScanUs = 2000000;
+        const int kOsRhScans = 2;
+
+        static int OsRhWhere(object who, ulong id)
+        {
+            try
+            {
+                Sim s = (Sim)who;
+                if (s.HasBeenDestroyed) return OtherSimsRoleHoursCore.kGone;
+                return s.LotCurrent != null && s.LotCurrent.LotId == id ? OtherSimsRoleHoursCore.kOnLot : OtherSimsRoleHoursCore.kOffLot;
+            }
+            catch (Exception) { return OtherSimsRoleHoursCore.kGone; }   // unreadable: the clock restarts
+        }
+
         static bool OsRhHolds(object who, ulong id)
         {
-            Sim s = (Sim)who;
-            if (s.HasBeenDestroyed) return false;
-            if (s.LotCurrent != null && s.LotCurrent.LotId == id) return true;
             bool quiet = sRtNoCount;
-            sRtNoCount = true;   // the route counters count the trigger's own questions only
+            long walk = sRtWalkUs;
+            Dictionary<object, RecloudTriggerCore.Sampled> own = sRtOwnSamples;
+            sRtNoCount = true;   // the route counters, sample cache and cost lines are the trigger's own questions only
+            sRtOwnSamples = new Dictionary<object, RecloudTriggerCore.Sampled>(new RcByRef());
             try
             {
                 Lot lot = LotManager.GetLot(id);
                 if (lot == null) return false;
-                foreach (RtMover x in RtScan(new Sim[] { s }).L) return OsHolds(x, lot, OsBox(lot));
+                foreach (RtMover x in RtMoversOf(new Sim[] { (Sim)who }).L) return OsHolds(x, lot, OsBox(lot));
                 return false;
             }
             catch (Exception) { return false; }   // unreadable: the clock restarts
-            finally { sRtNoCount = quiet; }
+            finally { sRtNoCount = quiet; sRtWalkUs = walk; sRtOwnSamples = own; }
         }
 
         internal static bool OsRhLeave(Sim s, Lot lot, int type)
@@ -150,7 +166,7 @@ namespace Ts3Fixes
             if (sOsRhEnding.Count == 0 && sOsRhLeft.Count == 0 && !Instantiator.kCloudedOtherSims) return;
             try
             {
-                OtherSimsRoleHoursCore.DropLeft(sOsRhHere, OsRhHolds);   // every step: a round is long enough at high speed to stop holding and be back
+                OtherSimsRoleHoursCore.DropLeft(sOsRhHere, OsRhWhere, OsRhHolds, CbNowUs(), kOsRhScanUs, kOsRhScans);   // every step: a round is long enough at high speed to leave and be back
                 OsRhFinish();
                 long now = CbNowUs();
                 if (now < sOsRhNext) return;

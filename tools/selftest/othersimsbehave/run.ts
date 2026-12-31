@@ -176,9 +176,14 @@ const MUTANTS: [string, string, string, string][] = [
   ['6', 'CloudedOtherSimsRoleHoursCore.cs', 'return now - h.T0;', 'return now;'],
   ['6', 'CloudedOtherSimsRoleHoursCore.cs', 'if (hasGiver && !giverHere && minutesHere < kTransitMin)', 'if (hasGiver && minutesHere < kTransitMin)'],
   ['6', 'CloudedOtherSimsRoleHoursCore.cs', 'if (hasGiver && !giverHere && minutesHere < kTransitMin)', 'if (hasGiver && !giverHere && minutesHere < 0)'],
-  ['6', 'CloudedOtherSimsRoleHours.cs', 'OtherSimsRoleHoursCore.DropLeft(sOsRhHere, OsRhHolds);', ''],
-  ['6', 'CloudedOtherSimsRoleHours.cs', 'foreach (RtMover x in RtScan(new Sim[] { s }).L) return OsHolds(x, lot, OsBox(lot));', ''],
-  ['6', 'CloudedOtherSimsRoleHours.cs', 'if (s.LotCurrent != null && s.LotCurrent.LotId == id) return true;', ''],
+  ['6', 'CloudedOtherSimsRoleHours.cs', 'OtherSimsRoleHoursCore.DropLeft(sOsRhHere, OsRhWhere, OsRhHolds, CbNowUs(), kOsRhScanUs, kOsRhScans);', ''],
+  ['6', 'CloudedOtherSimsRoleHours.cs', 'const int kOsRhScans = 2;', 'const int kOsRhScans = 99;'],
+  ['6', 'CloudedOtherSimsRoleHours.cs', 'foreach (RtMover x in RtMoversOf(', 'foreach (RtMover x in RtScan('],
+  ['6', 'CloudedOtherSimsRoleHours.cs', 'catch (Exception) { return OtherSimsRoleHoursCore.kGone; }', 'catch (ArgumentException) { return OtherSimsRoleHoursCore.kGone; }'],
+  ['6', 'CloudedOtherSimsRoleHours.cs', 'catch (Exception) { return false; }   // unreadable: the clock restarts', 'catch (ArgumentException) { return false; }'],
+  ['6', 'CloudedOtherSimsRoleHoursCore.cs', 'next.Due = now + every;', 'next.Due = now;'],
+  ['6', 'CloudedOtherSimsRoleHoursCore.cs', 'else if (!h.Off) { h.Off = true; h.Due = 0; }', 'else if (!h.Off) { h.Off = true; h.Due = long.MaxValue; }'],
+  ['6', 'CloudedOtherSimsRoleHours.cs', 'foreach (RtMover x in RtMoversOf(new Sim[] { (Sim)who }).L) return OsHolds(x, lot, OsBox(lot));', ''],
 ];
 if (process.argv.includes('--mutate')) {
   const per: Record<string, [number, number]> = {}, survivors: string[] = [];

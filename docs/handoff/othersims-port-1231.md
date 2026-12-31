@@ -431,8 +431,16 @@ Clocks written by a question, read in code:
 - Role hours (`OsRhMinutesHere`): FIXED. cc7f98f62c dropped the record of a Sim off the lot. That also dropped, on every step, the
   record of a Sim that holds the lot without standing on it, so its "role transit" wait never ended and the lot stayed loaded.
   bugfix/othersims-dropleft-1231: `DropLeft` keeps the record while the Sim is on the lot or `OsHolds` (the test `OsMayClear` asks
-  by) says it holds it. Off the lot only that Sim is scanned (`RtScan` of one), each sim step. Cases: othersimsbehave group 6.
-  Unproven: no game run; the step cost of an off-lot holder is not measured [inferred small: few role Sims hold a record].
+  by) says it holds it.
+  Cost bound (review fix, 2026-12-31): the on-lot test is exact, every sim step. Off the lot only that Sim is scanned: at once when
+  first seen off, then every 2 s real time (`kOsRhScanUs`), at most 2 scans a step (`kOsRhScans`), longest overdue first; between
+  scans the last answer stands. Worst case a step: 2 one-Sim scans, each at most one route walk (about 1 ms or more for a
+  5000-node route [inferred]), plus one cheap read per record. A Sim that stopped holding is dropped within 2 s plus
+  ceil(R/2) sim steps (R = records off the lot, at most `kCqMemoMax`); a Sim first seen off the lot within ceil(R/2) steps. One
+  that stops holding and is back on the lot inside that window keeps its clock. The scan uses `RtMoversOf` and its own sample
+  cache, so the trigger's samples and cost lines are not touched. A read that throws drops that record only.
+  A scan of one is its own grouping: a lone passenger reads "no-driver" and holds, a lone driver misses its riders.
+  Cases: othersimsbehave group 6. Unproven: no game run, step cost not measured, new mutants not run.
 
 ## Takeover from the Lenovo, 2026-12-31: role-hour clock, waitinglocals, teens question
 
