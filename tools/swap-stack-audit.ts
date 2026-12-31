@@ -34,6 +34,7 @@ const TARGET_VARS: Record<string, string> = {
   'FirewalkSkill.cs:sFwsType': 'Sims3.Gameplay.Objects.Miscellaneous.FirewalkPit+Firewalk',
   'ContemplateRoom.cs:sCtrDef': 'Sims3.Gameplay.Core.ContemplateSomethingAutonomous+Definition',
   'BeeAttackStale.cs:feed': 'Sims3.Gameplay.Objects.Insect.BeekeepingBox+Feed+Definition', 'BeeAttackStale.cs:clean': 'Sims3.Gameplay.Objects.Insect.BeekeepingBox+Clean+Definition', 'BeeAttackStale.cs:harvest': 'Sims3.Gameplay.Objects.Insect.BeekeepingBox+Harvest+Definition', 'BeeAttackStale.cs:smoke': 'Sims3.Gameplay.Objects.Insect.BeekeepingBox+SmokeOut+Definition',
+  'CloudedOtherSimsVisitor.cs:t': 'Sims3.Gameplay.Services.FakeMetaAutonomy',
   'PregReveal.cs:def': 'Sims3.Gameplay.ActorSystems.Pregnancy+ShowPregnancy+Definition',
   'TreehouseTrait.cs:tfb': 'Sims3.Gameplay.Objects.Environment.Treehouse+TryForBaby',
   'PenWait.cs:wkDef': 'Sims3.Store.Objects.WalkerClassic+TakeOut+Definition',
