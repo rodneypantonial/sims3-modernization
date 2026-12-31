@@ -3134,3 +3134,5 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-12-30 | 19:33 | 5h 8%, 7d 96% | G | save-join-travel3-sv | |
 | 2026-12-27 | 03:07 | 5h -, 7d 59% | G | sv-cloudedleftovers | |
 | 2026-12-27 | 10:52 | 5h 30%, 7d 11% | G | save-nopagein-sample | |
+| 2027-01-01 | 02:39 | 5h -, 7d 16% | G | pagein-maxreq-smoke | |
+| 2027-01-01 | 02:58 | 5h -, 7d 17% | G | pagein-maxreq-tour | |
