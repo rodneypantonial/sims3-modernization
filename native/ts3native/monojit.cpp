@@ -231,7 +231,7 @@ static size_t g_jitCwBytes, g_jitCwUsed;  // the reserve and the code warm bodie
 static int g_jitCwSlots, g_jitCwMeth;     // method slots held and used by warm bodies
 static DWORD g_jitCwBudgetUs = 500, g_jitCwDelayMs = 3000, g_jitCwUpT0;  // drain budget a tick; delay after the world is up; when it came up
 struct JitCwPend { BYTE* rm; void* domain; };
-static const int JIT_CW_PEND = 2048;
+static const int JIT_CW_PEND = 4096;
 static JitCwPend g_jitCwPend[JIT_CW_PEND];
 static int g_jitCwPendHead, g_jitCwPendN;  // FIFO: [head, n)
 static LONG g_jitCwDefer, g_jitCwDrained, g_jitCwFirst, g_jitCwRefused, g_jitCwFull;
@@ -239,7 +239,7 @@ static LONGLONG g_jitCwLoadUs, g_jitCwDrainUs, g_jitCwFirstUs, g_jitCwTickMaxUs;
 static bool g_jitCwEmptyLogged = true;
 // the warm keys in an open-addressing set (JitListed runs for every transform and every call site JitPreTransform walks: a
 // linear scan of ~1k keys there would lengthen the load screen); a lookup hashes each dot-boundary suffix of the name
-static const int JIT_CW_SET = 4096;  // > 2x kJitCwRowN (static_assert below)
+static const int JIT_CW_SET = 8192;  // > 2x kJitCwRowN (static_assert below)
 static short g_jitCwSet[JIT_CW_SET];   // row index + 1, 0 = empty
 static DWORD JitCwHash(const char* s) { DWORD h = 2166136261u; while (*s) h = (h ^ (BYTE)*s++) * 16777619u; return h; }
 static void JitCwSetBuild() {
