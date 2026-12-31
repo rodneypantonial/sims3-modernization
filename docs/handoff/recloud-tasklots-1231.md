@@ -45,3 +45,37 @@ Design: task-lots design 2026-12-31 (way 1, steps A and B). Not pushed, no game 
    each and `tick=` different between the two reads (FAIL otherwise); then `recloud-failafter` (only on a `Repro-` save: save the born game under that
    name first), page-out, `tick=` advancing again and `missing=0`. HOLLOW without a lot-out line. Then `tools/harness/test-audit.ts` on the queue.
 3. Register builds (builds.json), docs/index.md line, docs/51 entry, PLAN.md row, push.
+
+## Game test: findings of the third agent (2026-12-31). Repro, agent command and queue still NOT written
+Everything here was read in the EA 1.69 IL [verified] unless tagged. It answers the open point in item 2.
+
+**Pet into the cage.** EA's own put-in is one call: `MinorPetTerrarium.Stock` and `MinorPet.PutInTerrarium` both do
+`pet.ParentToSlot(cage, cage.PetContainmentSlot)`; Stock then calls `SetBehaviorSMCStateActive()` and `StartBehaviorSMC(..)`.
+`MinorPet.Make(species, setCaptured: true, startBehavior: false)` creates the pet out of world (null when the species has no data).
+`DebugImmediateStock` is NOT a route: it only adds the pet to the cage's inventory. `AllowsPetType` guards the cage; BirdCage allows birds.
+
+**Script proof for pets (corrects "minor pets have no such field").** `MinorPet.Simulate` loops: `mBehaviorSMCState` 1 (StopRequested)
+makes the pet's own script stop the animation and write 2 (Stopped); then it sleeps `BehaviorAlarmCallbackFrequency` sim minutes. Outside
+that loop only `SetBehaviorSMCStateStopped` (called by Stock) writes 2. So: set 1 by reflection, wait, read 2 = the script runs; still 1 =
+dead script. Then call `SetBehaviorSMCStateActive()`. It works on any lot; `mHunger` does not, it moves only when
+`DoesLotSupportTerrariumBehavior()` is true (active lot, outside, or the household's home). The empty cage and the bird cage use `tick=`.
+
+**Plan for the test-only agent command `cagepets`** (new handler, registered in SystemHandlers.cs like `RegisterForceRakePick`, row in
+`docs/data/gameplay-preconditions.csv`; refuse the household's home lot and unknown scope; pure verdict in its own `*Core.cs`):
+- `setup`: put a pet in each given cage, optional loose pet. Use a species with no captured pet in the world, so the world-wide count of
+  captured pets of that species must be exactly 1 afterwards (0 = missing, 2 = doubled, wherever the copy is).
+- `ping`: write state 1 on each pet; `read`: one line with count, same id, parent is its cage, state 2, cage `tick=` moved, verdict PASS or FAIL
+  with the reason; then set the pets active again.
+Unit cases for the verdict: pass, missing pet, doubled pet, dead script (state 1, or `tick=` unchanged), never clouded (no lot-out line).
+
+**Queue.** Base repro `recloud-scripttask-sv` steps 0-15 (control re-cloud included), EA lineage pins as in `recloud-stamp-1228-ea.json`.
+- Job A: buy bird cage, terrarium and empty cage; setup, ping and read; switch on with read-back; `recloud:` out, `recloud-in:`, ping and
+  read; last the loose pet: refused, naming the loose pet's id.
+- Job B: same lot, save as `Repro-...`, menu, load it, `recloud-failafter`, `recloud:`; require `fail write` and `missing=0`, then read.
+  Do not copy `"recloud: FAIL": 0` from the base queue's logForbid into this job.
+- `CloudedSaveGuardCore.SaveNotRepro` lets a never-saved new game through (the load name is no `.sims3`), so `recloud-failafter` is not
+  limited to `Repro-` saves alone. Job B must load the `Repro-` save itself.
+- Longest step: `recloud stage=done ms=...` already carries the longest step (`CostLinesCore.StepTail`) and `recloud-commit:` the parts.
+  `logReport` prints only proven or not proven, never a number. Either read the step in a repro step whose answer the result shows, or
+  add a number form to `logReport`. Report only, limit 200 ms, target 50 ms.
+- Expected minutes are not known: no run or dry-run of this queue exists.
