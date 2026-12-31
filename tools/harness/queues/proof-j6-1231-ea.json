@@ -1,5 +1,5 @@
 {
- "note": "proof-j6-1231-ea (WRITTEN, NOT RUN): EA, clouding on-proof J6, two jobs, about 50 min estimated. Correctness only.",
+ "note": "proof-j6-1231-ea (WRITTEN, NOT RUN): EA, clouding on-proof J6, one job, about 35 min estimated. Correctness only. cloud-j6b-ce-ol folded into cloud-fp-meteor-ol (proof-fireparty-1231-ea).",
  "edition": "ea",
  "agentPackage": "game-copy/ts3agent.package.clfinal1231d-ea169",
  "gateBranch": "merge/clouding-final-1231",
@@ -181,32 +181,6 @@
     "wildflower dropped .* spring=1 same-spring=0 can-spawn=1": 0,
     "clouded-catchup: lot=0x[0-9A-F]{16} FAIL ": 0
    }
-  },
-  {
-   "id": "cloud-j6b-ce-ol",
-   "note": "[est 15 min] stress: Cause-effect spawner catch-up in Oasis Landing. A FAIL can still mean no cause-effect spawner stood on a born lot: nothing is logged then.",
-   "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
-   "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
-   "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
-   "releaseDefaults": true,
-   "noiseCheck": false,
-   "callSites": false,
-   "save": "menu",
-   "gameArgs": [
-    "-disablestoryprogression"
-   ],
-   "scriptErrorsMax": 0,
-   "ini": {
-    "UserDiag.Enabled": 1
-   },
-   "logRequire": {
-    "cloudedborn: ce-catchup lot=0x[0-9A-F]{16} spawners=[1-9][0-9]* changed=1": 1
-   },
-   "run": {
-    "repro": "cloud-j6b-ce-ol"
-   },
-   "timeoutMin": 90,
-   "pinReason": "J6 proves the shipped clfinal1231d-ea169 build"
   }
  ]
 }

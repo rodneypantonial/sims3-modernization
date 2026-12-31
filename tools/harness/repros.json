@@ -235178,6 +235178,30 @@
         "note": "Play on the first family (player new-game path)"
       },
       {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedCeCatchUp"
+        },
+        "mustMatch": "^true$",
+        "hollow": "kCloudedCeCatchUp is off after the world load",
+        "until": {
+          "cmd": "reflect_get",
+          "args": {
+            "path": "Ts3Fixes.Instantiator.kCloudedCeCatchUp"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "."
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120,
+          "hollow": "no switch read 120 s after picker_play",
+          "sameMaxS": 120
+        }
+      },
+      {
         "cmd": "set_speed",
         "args": {
           "speed": "ultra"
@@ -235427,6 +235451,22 @@
         },
         "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0",
         "note": "round trip: born lots equal their world-file state with the spawner handling on"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "cloudedworldtypes: arrival pass=[12] born=[1-9]"
+        },
+        "mustMatch": "^log_match: (?!none$)",
+        "hollow": "the second arrival ran no dirty pass over born lots: no cause-effect catch-up can follow"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "cloudedborn: ce-catchup lot=0x[0-9A-F]{16} spawners=[1-9][0-9]* changed=1"
+        },
+        "mustMatch": "^log_match: (?!none$)",
+        "hollow": "no cause-effect spawner stood on a born lot (nothing is logged then): kCloudedCeCatchUp not proven"
       }
     ],
     "regexCases": {
@@ -235515,6 +235555,31 @@
         ],
         "noMatch": [
           "cloudedborn: hold left 0"
+        ]
+      },
+      "cloudedworldtypes: arrival pass=[12] born=[1-9]": {
+        "match": [
+          "cloudedworldtypes: arrival pass=1 born=14"
+        ],
+        "noMatch": [
+          "cloudedworldtypes: arrival pass=0 born=14",
+          "cloudedworldtypes: arrival pass=1 born=0"
+        ]
+      },
+      "^log_match: (?!none$)": {
+        "match": [
+          "log_match: cloudedborn: wildflower skip lot=0x0123456789ABCDEF n=1"
+        ],
+        "noMatch": [
+          "log_match: none"
+        ]
+      },
+      "cloudedborn: ce-catchup lot=0x[0-9A-F]{16} spawners=[1-9][0-9]* changed=1": {
+        "match": [
+          "cloudedborn: ce-catchup lot=0x0123456789ABCDEF spawners=2 changed=1 n=1"
+        ],
+        "noMatch": [
+          "cloudedborn: ce-catchup lot=0x0123456789ABCDEF spawners=0 changed=1 n=1"
         ]
       }
     }
