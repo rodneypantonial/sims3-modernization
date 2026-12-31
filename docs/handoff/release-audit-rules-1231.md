@@ -1,11 +1,25 @@
 # release-audit rules (2026-12-31), handoff
 
-Done: items 7, 10, 16, 22, 27, 32 and the busy-resend rule, in tools/harness/audit/lint-wait.ts and history.ts
-(estimate-note). All J. Selftests pass at 8d724f4ef3 (lint-wait, history, test-audit). Commits b2a000c021..a72ca9e255
-before 8d724f4ef3 do not load lint-wait from item 32 on (duplicate const); squash or keep, do not bisect on them.
+Rules done (items 7, 10, 16, 22, 27, 32, busy-resend) in tools/harness/audit/lint-wait.ts and history.ts. Commits
+b2a000c021..a72ca9e255 before 8d724f4ef3 do not load lint-wait from item 32 on (duplicate const); do not bisect on them.
 Not run: selftest-all, mutants.
 
-Left: adjudicate the new hits. Full output of test-audit --at write over the 34 queues: C:/ts3wt/release-audit-rules-1231.out
-(exit 2; counts:       9 J busy-resend;     16 J estimate-note;      1 J judge;      7 J off-unsaid;      1 J older-lines;      9 J pending-once;      2 J recloud-refusal;      3 J require-soft;      2 J require-stricter;     27 J save-nowait;      3 P 34;      1 P order;    156 P pending-ledger;      5 P regex-anchor;      6 P repro-sim-wait;     11 P time-limit;     20 V unregistered-pin;      2 V wait-progress;). Nothing adjudicated yet; no queue or repro edited. Check first: whether save_game blocks until
-written (save-nowait), whether recloud-instate answers REFUSED busy (busy-resend), and estimate-note (the history
-estimate of 4 min is a lump median, so likely a true fault in the estimator, not in the notes).
+## Hits adjudicated (no queue or repro edited)
+
+False alarms, rules fixed: save-nowait 27 (repro.ts `startSave` waits for the disk after every save_game except
+`save_as`; the far-j2-all-sv own `until` is redundant); busy-resend 9 (instate, auto:status, askstate, rhout only read);
+off-unsaid 7 (livecensus is logs-only); pending-once where a drain wait precedes; estimate-note (same-save median of
+unrelated repros; the note's time is now used).
+
+True faults (to apply in repros.json / queues):
+
+| queue | repro / job, step | change |
+|---|---|---|
+| release-2-famswitch-ea | family-switch-picker-yes-save-sv and family-switch-et-yes-sv, #19 `until` | add `"sameMaxS": 150` |
+| proof-j4-clouding-1231-ea | clouded-j4-sv-gates, recloud-kind:spawnseed `until`; proof-j6-1231-ea cloud-j6-aged-sv, both recloud-kind:venue | add `"retryOn": {"path":"","matches":"^recloud: recloud refused lot=0x[0-9A-F]{16}: .*\\(retry\\)","maxS":80}` |
+| proof-j4-clouding-1231-ea | job j4-sv-gates logRequire "spawngate check verify-clear ok " (step 17 soft) | move to logReport |
+| proof-j4-clouding-1231-ea | jobs j4-ip-water (step 27 soft), j4-tombs-egypt (step 47 soft) logRequire "roundtrip listed ... differs 0 " | move to logReport |
+| release-5-misc-ea, reload-world-1229-ea | trip-wait-stuck-1228, bp-reload-world-1229: `status` step before pause (inferred race: page-in checks may still be queued) | add `"until"` on status, `"matches": "status left 0 .* checks 0 "`, everyS 5, maxS 300, sameMaxS 150 |
+
+Unjudged: require-stricter 2 (release-matrix-alarmcarry-ea captured=[1-9], trip-wait-stuck tries=[1-9]), older-lines 1
+(trip-wait-stuck-1228 value_check stuck/read/filled/refill), 1 new V wait-progress from later commits (rerun the audit).
