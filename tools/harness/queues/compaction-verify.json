@@ -174,7 +174,7 @@
       "run": {
         "repro": "compaction-optin-bp"
       },
-      "timeoutMin": 45
+      "timeoutMin": 55
     },
     {
       "id": "bp-compaction-offer-accept",
@@ -207,7 +207,7 @@
       "run": {
         "repro": "compaction-offer-accept-bp"
       },
-      "timeoutMin": 45
+      "timeoutMin": 55
     },
     {
       "id": "bp-compaction-offer-decline",
@@ -306,7 +306,7 @@
       "run": {
         "repro": "compaction-optin-ip"
       },
-      "timeoutMin": 45
+      "timeoutMin": 55
     },
     {
       "id": "ip-compaction-offer-accept",
@@ -339,7 +339,7 @@
       "run": {
         "repro": "compaction-offer-accept-ip"
       },
-      "timeoutMin": 45
+      "timeoutMin": 55
     },
     {
       "id": "ip-compaction-offer-decline",

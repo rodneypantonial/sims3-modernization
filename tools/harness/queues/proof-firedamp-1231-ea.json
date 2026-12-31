@@ -6,14 +6,6 @@
  "rewind": "off",
  "rewindReason": "each job starts from the menu save",
  "regexCases": {
-  "0": {
-   "match": [
-    "0"
-   ],
-   "noMatch": [
-    "12"
-   ]
-  },
   "cloudedborn: .* threw": {
    "match": [
     "cloudedborn: page-in threw NullReferenceException"

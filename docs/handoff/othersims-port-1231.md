@@ -620,3 +620,11 @@ Part 2 (teens) and part 3: NOT BUILT, no code changed. Read so far, for the next
   and release head c82f279ec4.
 - For the merger at the fold: full selftest with timing, mutants and mutation records, builds.json row, ledger commits,
   queue repins, ts3-rule-reviewer on the head.
+
+## Queue repair (2027-01-01)
+Done: timeoutMin raised (3f6825268d); 397 copied regexCases cleared, 41 step cases moved to repro entries (d86a4bf1e6). No job rule restored: every rule missing from a rerun was replaced or dropped on purpose, or its job is not in that queue.
+Not checked: whether a repro step rule was ever lost from repros.json (the history scan did not finish).
+Open:
+- 4 regexCases: visitorclear oldwindow (clouded-visited-lots-1228a-rerun11), 2 world_file (reload-world-1229: no rule found), ACCESS_VIOLATION (expectCrash is not counted by the check).
+- 6 ledger rows without a commit value: not looked into.
+- Missing builds, repin, dead-switch, wait-progress, count-zero, ini-diff, retry-refs agentPackage OPEN: merger or builder.

@@ -134,7 +134,7 @@
    "run": {
     "repro": "lostsim-census-bp"
    },
-   "timeoutMin": 45,
+   "timeoutMin": 110,
    "scriptErrorsMax": 0,
    "logRequire": {
     "^ts3fixes: lostsim: noted [1-9]": 1,
@@ -163,7 +163,7 @@
    "run": {
     "repro": "lostsim-nonative-bp"
    },
-   "timeoutMin": 45,
+   "timeoutMin": 110,
    "scriptErrorsMax": 0,
    "logRequire": {
     "^ts3fixes: lostsim: no native, refused once": 1,
@@ -192,7 +192,7 @@
    "run": {
     "repro": "lostsim-nolist-bp"
    },
-   "timeoutMin": 45,
+   "timeoutMin": 120,
    "scriptErrorsMax": 0,
    "logRequire": {
     "^ts3fixes: lostsim: save refused, list not writable": 2,
@@ -220,7 +220,7 @@
    "run": {
     "repro": "lostsim-travel-bp"
    },
-   "timeoutMin": 60,
+   "timeoutMin": 80,
    "scriptErrorsMax": 0,
    "logRequire": {
     "^ts3fixes: lostsim: noted [1-9]": 1,

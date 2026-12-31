@@ -83,14 +83,6 @@
     "recloud-commit: lot=0x7D6F001A00D62480 ms census=1"
    ]
   },
-  "^ts3fixes: settings on: (.*, )?kCloudedRecloudStampDecide(, |$)": {
-   "match": [
-    "ts3fixes: settings on: kCloudedRecloud, kCloudedRecloudStampDecide, kX"
-   ],
-   "noMatch": [
-    "ts3fixes: settings on: kCloudedRecloud, kCloudedRecloudStampShadow"
-   ]
-  },
   "recloud-commit: lot=0x6C11001BA64BDBA0 ms ": {
    "match": [
     "ts3fixes: recloud-commit: lot=0x6C11001BA64BDBA0 ms census=1.0"
@@ -113,40 +105,6 @@
    ],
    "noMatch": [
     "recloud-commit: lot=0x6C11001AE960E9F0 ms census=1.0"
-   ]
-  },
-  "recloud-stamp: lot=0x[0-9A-F]+ ": {
-   "match": [
-    "recloud-stamp: lot=0x7D6F001A00D62480 result=ok nodes=5 changed=0 stamp-ms=2.0 record-ms=1.0 walk-ms=200.0 missed=0 extra=0"
-   ],
-   "noMatch": [
-    "recloud-stamp: disagreement, old walk for the rest of the session"
-   ]
-  },
-  "recloud-stamp: lot=0x[0-9A-F]+ result=ok .* missed=0 ": {
-   "match": [
-    "recloud-stamp: lot=0x7D6F001A00D62480 result=ok nodes=5 changed=0 stamp-ms=2.0 record-ms=1.0 walk-ms=200.0 missed=0 extra=0"
-   ],
-   "noMatch": [
-    "recloud-stamp: lot=0x7D6F001A00D62480 result=ok nodes=5 changed=0 stamp-ms=2.0 record-ms=1.0 walk-ms=200.0 missed=1 extra=0"
-   ]
-  },
-  "recloud-stamp: lot=0x[0-9A-F]+ result=ok .* stamp-ms=([4-9][0-9]|[1-9][0-9][0-9]+)[.]": {
-   "match": [
-    "recloud-stamp: lot=0x7D6F001A00D62480 result=ok nodes=5 changed=0 stamp-ms=40.0 record-ms=1.0 walk-ms=200.0 missed=0 extra=0",
-    "recloud-stamp: lot=0x7D6F001A00D62480 result=ok nodes=5 changed=0 stamp-ms=123.4 record-ms=1.0 walk-ms=200.0 missed=0 extra=0"
-   ],
-   "noMatch": [
-    "recloud-stamp: lot=0x7D6F001A00D62480 result=ok nodes=5 changed=0 stamp-ms=39.9 record-ms=1.0 walk-ms=200.0 missed=0 extra=0",
-    "recloud-stamp: lot=0x7D6F001A00D62480 result=ok nodes=5 changed=0 stamp-ms=4.0 record-ms=1.0 walk-ms=200.0 missed=0 extra=0"
-   ]
-  },
-  "^ts3fixes: settings on: (.*, )?kCloudedRecloudStampShadow(, |$)": {
-   "match": [
-    "ts3fixes: settings on: kCloudedRecloud, kCloudedRecloudStampShadow, kX"
-   ],
-   "noMatch": [
-    "ts3fixes: settings on: kCloudedRecloud, kCloudedRecloudStampDecide"
    ]
   },
   "^ts3fixes: settings on: (.*, )?kCloudedRecloudStamp(Shadow|Decide)(, |$)": {

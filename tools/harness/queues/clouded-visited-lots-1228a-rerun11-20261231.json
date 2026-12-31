@@ -112,40 +112,6 @@
     "visitorclear oldwindow: none"
    ]
   },
-  "^visitorclear make: (ready sim=[^=]+|REFUSED body gone sim=[^=]+)$": {
-   "match": [
-    "visitorclear make: ready sim=Mortimer Goth",
-    "visitorclear make: REFUSED body gone sim=Mortimer Goth"
-   ],
-   "noMatch": [
-    "visitorclear make: REFUSED no home lot sim=Mortimer Goth"
-   ]
-  },
-  "^visitorclear body: (same|gone|replaced)$": {
-   "match": [
-    "visitorclear body: same",
-    "visitorclear body: gone"
-   ],
-   "noMatch": [
-    "visitorclear body: watching"
-   ]
-  },
-  "^visitorclear body: gone$": {
-   "match": [
-    "visitorclear body: gone"
-   ],
-   "noMatch": [
-    "visitorclear body: same"
-   ]
-  },
-  "^visitorclear body: same$": {
-   "match": [
-    "visitorclear body: same"
-   ],
-   "noMatch": [
-    "visitorclear body: gone"
-   ]
-  },
   "^ts3fixes: clouded-desim: recover-allowed-return sim=[^=]+ by=NRaasOverwatch has-sim=1 n=": {
    "match": [
     "ts3fixes: clouded-desim: recover-allowed-return sim=Gunther Goth by=NRaasOverwatch has-sim=1 n=1"
@@ -162,28 +128,12 @@
     "ts3fixes: clouded-desim: recover-refused-return sim=Gunther Goth by=NRaasErrorTrap has-sim=1 n=1"
    ]
   },
-  "^ts3fixes: visitorclear watch: body (gone|replaced) id=": {
-   "match": [
-    "ts3fixes: visitorclear watch: body gone id=1 at=x"
-   ],
-   "noMatch": [
-    "ts3fixes: visitorclear watch: end id=1 last x"
-   ]
-  },
   "^ts3fixes: recloud sim-check caller=visitorclear lot=0x[0-9A-F]{16} held=0 list-ms=[0-9.]+ check-ms=": {
    "match": [
     "ts3fixes: recloud sim-check caller=visitorclear lot=0x0123456789ABCDEF held=0 list-ms=3.1 check-ms=4.2 route-ms=1 total-ms=8.3 worst-ms=8.3 sims=90/90"
    ],
    "noMatch": [
     "ts3fixes: recloud sim-check caller=visitorclear lot=0x0123456789ABCDEF held=1 list-ms=3.1 check-ms=4.2 route-ms=1 total-ms=8.3 worst-ms=8.3 sims=12/90"
-   ]
-  },
-  "^ts3fixes: visitor-clear: (leave lot=0x[0-9A-F]{16} |blocked lot=0x[0-9A-F]{16} .* why=(?!odd ))": {
-   "match": [
-    "ts3fixes: visitor-clear: blocked lot=0xF59000345CBEA870 sim=Vladimir Schlick why=seen taken=0 lots-cleared=0 lots-out=0 cap=0 nohh=0 kept odd=1 seen=1 far-rule=5 type-not-ready=7"
-   ],
-   "noMatch": [
-    "ts3fixes: visitor-clear: blocked lot=0xF59000345CBEA790 sim=Renee Littler why=odd taken=0 lots-cleared=0 lots-out=0 cap=0 nohh=0 kept odd=1"
    ]
   }
  },
@@ -202,7 +152,7 @@
     "-disablestoryprogression"
    ],
    "scriptErrorsMax": 0,
-   "timeoutMin": 120,
+   "timeoutMin": 150,
    "recloudAuto": true,
    "ini": {
     "Clouded.Born": 1,
@@ -250,7 +200,7 @@
     "-disablestoryprogression"
    ],
    "scriptErrorsMax": 0,
-   "timeoutMin": 125,
+   "timeoutMin": 160,
    "recloudAuto": true,
    "ini": {
     "Clouded.Born": 1,

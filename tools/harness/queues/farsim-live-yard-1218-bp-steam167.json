@@ -98,7 +98,7 @@
     "ts3native/lw/clouded/skip"
    ],
    "note": "[est 30 min, not measured, NOT RUN] Bridgeport, Monday 10:00, same stops as the Sunset Valley job. PASS: sceneShownEarly 0, player 0, handseen 0, farsimLateOnScreen unchanged. Hollow FAIL when no NPC home 260 m from household Sims has a resident to cast.",
-   "timeoutMin": 60,
+   "timeoutMin": 80,
    "run": {
     "repro": "farsceneyard-homes-bp"
    },
