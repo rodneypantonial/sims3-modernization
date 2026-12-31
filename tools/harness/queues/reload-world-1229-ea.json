@@ -169,7 +169,7 @@
      "repro": "bp-reload-world-compaction-1229"
     }
    },
-   "timeoutMin": 35,
+   "timeoutMin": 50,
    "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169"
   }
