@@ -32,6 +32,19 @@ static void TestClRwh() {
     *(unsigned*)(real + 16) = 7;
     ClRwhHashOne(rec, kRwhFmtNone, o, pages);
     assert(o.hash != h && o.status == kRwhOk);
+    // 1, 2 and 8 threads give the same answer for every record, also when some are unreadable
+    static const u8* objs[3000];
+    static int fmts[3000];
+    static ClRwhOut one[3000], many[3000];
+    for (int i = 0; i < 3000; i++) objs[i] = i % 7 == 3 ? NULL : i % 2 ? rec : real, fmts[i] = kRwhFmtNone;
+    ClRwhHashAll(objs, fmts, 3000, one, 1);
+    assert(one[1].hash == o.hash && one[3].status == kRwhUnreadable && one[0].hash != one[1].hash);
+    for (int threads : {2, 8}) {
+        memset(many, 0xCC, sizeof(many));
+        ClRwhHashAll(objs, fmts, 3000, many, threads);
+        for (int i = 0; i < 3000; i++)
+            assert(many[i].hash == one[i].hash && many[i].status == one[i].status && many[i].bytes == one[i].bytes && many[i].arrlen == one[i].arrlen);
+    }
     g_clRwhRoom = was;
     VirtualFree(mem, 0, MEM_RELEASE);
 }
