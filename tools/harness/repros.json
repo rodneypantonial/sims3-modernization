@@ -441102,9 +441102,9 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
         "note": "the autopilot accepts new-game dialogs"
       },
@@ -441211,6 +441211,15 @@
       {
         "cmd": "main_menu",
         "note": "quit so the next new game starts born"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "armed again before load_world; no dialog named, so the normal rules answer each one"
       },
       {
         "cmd": "load_world",
@@ -441321,6 +441330,15 @@
         "note": "the trip is queued on a Sim: a paused clock never runs it"
       },
       {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "armed again before travel_vacation; no dialog named, so the normal rules answer each one"
+      },
+      {
         "cmd": "travel_vacation",
         "args": {
           "world": "france",
@@ -441380,6 +441398,15 @@
           "untilS": 60
         },
         "hollow": "the hold took under 1100 ms: the slow case was not exercised"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "armed again before travel_home; no dialog named, so the normal rules answer each one"
       },
       {
         "cmd": "travel_home",
