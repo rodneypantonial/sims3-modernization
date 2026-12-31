@@ -367,6 +367,26 @@ namespace Ts3Fixes
             return true;
         }
 
+        // The task states of a page: per id the execute type and the native context count; null = unknown. No stacks: Gate passes only
+        // None or InitFailed with 0 contexts, so no page object holds a running task whose stack could change under these two values.
+        public static object[] TaskStatesOf(IPwWorld w, ulong[] ids)
+        {
+            try
+            {
+                object[] a = new object[2 * ids.Length];
+                for (int i = 0; i < ids.Length; i++)
+                {
+                    string type = w.ExecuteType(ids[i]);
+                    int n = w.TaskContexts(new ulong[] { ids[i] });
+                    if (type == null || n < 0) return null;
+                    a[2 * i] = type;
+                    a[2 * i + 1] = n;
+                }
+                return a;
+            }
+            catch (Exception) { return null; }   // task states
+        }
+
         static object[] Copy(object[] a)
         {
             if (a == null) return null;

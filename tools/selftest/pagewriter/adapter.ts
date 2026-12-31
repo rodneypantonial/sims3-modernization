@@ -31,7 +31,7 @@ const wires: [string, boolean][] = [
   ['native calls trapped', ['Open(lot)', 'Start(ids)', 'Seal()'].every(c => P.includes(`Rec().Trapped(delegate { return PwNat.${c}; },`))],
   ['names compared with the seed', P.includes('w.Named = mRecGame.NamedStatics;') && P.includes('return mRec.Stale();')],
   ['named baseline ends with the world', /void WorldGone\(\) \{[^\n]*mWorld\.Named = null;/.test(P)],
-  ['half wired refuses', /if \(kStates == null\) return "task-states-missing";\n\s*return L\.Slice == null \? "no-drop-record" : null;/.test(P) && P.includes('w.States = kStates;')],
+  ['half wired refuses', /return L\.Slice == null \? "no-drop-record" : null;/.test(P) && P.includes('w.States = delegate { return PwCheckCore.TaskStatesOf(w, ids); };')],
   ['refused slice names the step', P.includes('}) ? rc : -100;')],
   ['no fallback to EA', /while \(PwStep\(\)\) yield return true;[^]{0,500}?yield break;\n/.test(R)],
 ];

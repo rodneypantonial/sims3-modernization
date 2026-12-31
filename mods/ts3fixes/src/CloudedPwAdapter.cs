@@ -20,7 +20,6 @@ namespace Ts3Fixes
             public long Live, LastUs;
             readonly Dictionary<ulong, RcSlice> mOut = new Dictionary<ulong, RcSlice>();   // swapped, not finished: a booking is asked again in a later take
             PwGameWorld mWorld;
-            static readonly PwTaskStates kStates = null;   // the task states of the final check: not built yet, Ready refuses until they are
             public void WorldGone() { if (mRec != null) mRec.Close(); if (mWorld != null) mWorld.Named = null; mWorld = null; L = null; mOut.Clear(); }   // a load abort calls no closer
 
             public long LiveMs() { return Live / 1000; }
@@ -34,11 +33,10 @@ namespace Ts3Fixes
                 if (L == null || L.Lot == null || L.Lot.LotId != lot) return "no-lot";
                 if (!PwNat.Ready()) return PwNat.kMissing;
                 if (!PwPackNat.Ready()) return "pack-icalls-missing";
-                if (kStates == null) return "task-states-missing";
                 return L.Slice == null ? "no-drop-record" : null;      // PwLot.Slice, the drop record of the swap: nobody fills it yet
             }
 
-            public IPwWorld World(ulong lot, PwSnapCount count) { PwGameWorld w = new PwGameWorld(); w.Lot = lot; w.Contexts = PwNat.TaskCtx; w.Records = delegate { return count(); }; w.Named = mRecGame.NamedStatics; w.States = kStates; w.Kinds = L.Kinds; return mWorld = w; }
+            public IPwWorld World(ulong lot, PwSnapCount count) { PwGameWorld w = new PwGameWorld(); w.Lot = lot; w.Contexts = PwNat.TaskCtx; w.Records = delegate { return count(); }; w.Named = mRecGame.NamedStatics; ulong[] ids = PageIds(lot); w.States = delegate { return PwCheckCore.TaskStatesOf(w, ids); }; w.Kinds = L.Kinds; return mWorld = w; }
             public object BaseRecord(ulong lot) { return L.Lot; }
             public ulong[] PageIds(ulong lot) { return L.Vector.ToArray(); }
 

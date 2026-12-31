@@ -186,6 +186,19 @@ static class Test
         return s;
     }
 
+    static void States(string what, string type, int contexts, Action<World> change, PwResult want)
+    {
+        ulong[] ids = { 11, 12 };
+        World src = new World { Type = type, Contexts = contexts }, w = new World();
+        w.Tasks = PwCheckCore.TaskStatesOf(src, ids);
+        PwSnapshot s = Sealed(w);
+        change(src);
+        w.Tasks = PwCheckCore.TaskStatesOf(src, ids);
+        w.NoTasks = w.Tasks == null;
+        PwVerdict v = s == null ? null : PwCheckCore.Check(w, s, 4);
+        Need(v != null && v.Answer == want && (want == PwResult.Same || v.Reason == "task-states"), "task states, " + what + ": " + v);
+    }
+
     static int Main()
     {
         After("nothing changed", w => { }, PwResult.Same, "equal");
@@ -237,6 +250,16 @@ static class Test
         After("task bytes written in place", w => ((byte[])w.Tasks[2])[0] = 9, PwResult.Changed, "task-states");
         After("task count", w => w.Tasks = new object[] { 1, "x" }, PwResult.Changed, "task-states");
         After("task states unknown", w => w.NoTasks = true, PwResult.Unknown, "task-states");
+        // the task states source: its values go through Seal and Check as the game's do; the gate of this world stays clean
+        States("unchanged", "None", 0, s => { }, PwResult.Same);
+        States("unchanged with a task", "Yield", 1, s => { }, PwResult.Same);
+        States("task started", "None", 0, s => { s.Type = "Yield"; s.Contexts = 1; }, PwResult.Changed);
+        States("task ended", "Yield", 1, s => { s.Type = "None"; s.Contexts = 0; }, PwResult.Changed);
+        States("execute type changed", "Yield", 1, s => s.Type = "Sleep", PwResult.Changed);
+        States("context count changed", "Yield", 1, s => s.Contexts = 2, PwResult.Changed);
+        States("context count unknown", "None", 0, s => s.Contexts = -1, PwResult.Unknown);
+        States("execute type unknown", "None", 0, s => s.Type = null, PwResult.Unknown);
+        States("execute type throws", "None", 0, s => s.ThrowType = true, PwResult.Unknown);
         After("hash", w => { w.HashRc = 1; w.Info = new int[] { 1, 0, 12, 1, 1 }; }, PwResult.Changed, "hash why=1");
         After("hash no answer", w => { w.HashRc = -1; }, PwResult.Unknown, "hash");
         After("hash 0 with a reason", w => w.Info = new int[] { 6, 0, 0, 0, 0 }, PwResult.Changed, "hash why=6");
