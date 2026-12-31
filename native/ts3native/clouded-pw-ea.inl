@@ -83,7 +83,7 @@ static int PwNatOpen(ClU64 id) {
                                     CL_WR_CTOR,    CL_WR_INIT,   CL_WR_DTOR,  CL_SET_MODE, CL_TAB_CTOR,  CL_TAB_DTOR,    CL_TAB_SAVE,
                                     CL_SCRIPT_SAVE, CL_SCRIPT_END, PW_RES_OPEN, PW_RES_CLOSE, PW_HT_RESET, PW_SET_VER,  PW_SET_TAB,
                                     PW_SET_LOT,    PW_REG,       PW_KEYS,     PW_KEY_IDX,  PW_KT_CTOR,   PW_KT_ADD,     PW_KT_WRITE,
-                                    PW_KT_CLEAR,   PW_FREE,      PW_ROWS12,   PW_FLOAT,    PW_TELL,      PW_RECORD,     PW_SECTIONS,
+                                    PW_KT_CLEAR,   PW_EA_FREE,      PW_ROWS12,   PW_FLOAT,    PW_TELL,      PW_RECORD,     PW_SECTIONS,
                                     PW_HANDLES};
     static const PwNatEa ea = {NULL, rows, sizeof rows / sizeof *rows, PwEaBusy,
                                {{PwEaPkg, PwEaPkgClose}, {PwEaSet, PwEaSetClose}, {PwEaCtx, PwEaCtxClose}, {PwEaTable, PwEaTableClose},

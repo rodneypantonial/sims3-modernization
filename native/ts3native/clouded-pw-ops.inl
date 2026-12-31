@@ -2,7 +2,7 @@
 // All arguments were read at the call sites in the lot save, both exes. Sim thread. No offline test.
 static const DWORD PW_HT_RESET = TS3A(0x007D3D10), PW_SET_VER = TS3A(0x00936E80), PW_SET_TAB = TS3A(0x00936D40), PW_SET_LOT = TS3A(0x00936E40);
 static const DWORD PW_REG = TS3A(0x00938B50), PW_KEYS = TS3A(0x00939000), PW_KEY_IDX = TS3A(0x009389D0), PW_KT_CTOR = TS3A(0x0093C130);
-static const DWORD PW_KT_ADD = TS3A(0x0093C270), PW_KT_WRITE = TS3A(0x0093BFC0), PW_KT_CLEAR = TS3A(0x006258F0), PW_FREE = TS3A(0x004E3F70);
+static const DWORD PW_KT_ADD = TS3A(0x0093C270), PW_KT_WRITE = TS3A(0x0093BFC0), PW_KT_CLEAR = TS3A(0x006258F0), PW_EA_FREE = TS3A(0x004E3F70);
 static const DWORD PW_ROWS12 = TS3A(0x007D7960), PW_FLOAT = TS3A(0x004DDFF0), PW_TELL = TS3A(0x007D8240), PW_RECORD = TS3A(0x00939220);
 static const DWORD PW_SECTIONS = TS3A(0x00937450), PW_HANDLES = TS3A(0x007D44E0);
 static struct PwEaState {
@@ -54,7 +54,7 @@ static void PwKeyAdd(u8* table, DWORD reg, const DWORD* key) {
 static void PwKeyFree(u8* table) {
     CL_T2(PW_KT_CLEAR, table + 0x28, CL_RD(table + 0x2C), CL_RD(table + 0x30));
     *(DWORD*)(table + 0x34) = 0;
-    if (CL_RD(table + 0x30) > 1) ((void(__cdecl*)(DWORD))(uintptr_t)PW_FREE)(CL_RD(table + 0x2C));
+    if (CL_RD(table + 0x30) > 1) ((void(__cdecl*)(DWORD))(uintptr_t)PW_EA_FREE)(CL_RD(table + 0x2C));
 }
 // shortcut: one uncut loop over the lot's objects, as in EA's save; cut it when the logged time goes over 10 ms
 static bool PwOpHeader(void* g) {
