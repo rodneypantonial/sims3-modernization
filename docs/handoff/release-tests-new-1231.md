@@ -31,6 +31,8 @@ Done: homes-at-load npcpick soft, play-flow page-in required; China/France/SU re
 
 Homewake-matrix setup repro (audit item 7): written, `homewake-held-setup-1231` in repros.json, `--setup-repro` in both jobs; a failed setup ends HOLLOW; timeouts 90/210. farnpc `moved` visitors are refused. Nothing patched: far driver as the package ships it (inferred that the far-on set is in the OPEN package). NPC survival: matrix household compare covers membership; the Sim instance after load is info only. Not run.
 
+Still open (agent stopped at the context cap, not looked at beyond these lines): (a) homes-at-load-1231-ea.json timeoutMin 145/145/195 (lines 557, 636, 715) against summed waits of about 158 and 192; verify China, France, SU sums, set sum plus about 5. (b) `status left` checks: the line is printed by mods/ts3fixes/src/CloudedBorn.cs:3351 (`status left <n> marks ...`); confirm what n must be at each check.
+
 Not verified (code reading only): that the base camp reaches CbHomeGate as cloudable on China and France (inferred from d1adeb1dee, which says China's was born); homes-at-load `status left [1-9]` in game 2 needs born lots left after Play Flow (venues); China `status left 0` after the mark assumes no venue is born there.
 
 L2 older queue: `tools/harness/queues/ea-homes-at-load-1211.json` on origin/preview/far-sim-fs16 (NOT ARMED, 12-11 build); not used. Its forbids are already in ours.
