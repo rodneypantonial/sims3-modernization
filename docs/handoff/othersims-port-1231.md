@@ -25,7 +25,6 @@ native/ts3native, mods/ts3agent, tools/setup/build-fixes.ts). Not pushed; no gam
 ## Compile (EA 1.69, refs game-copy/assemblies-ea169)
 ts3fixes rc 0, ts3agent rc 0, ts3native /DTS3A_TABLE rc 0. No source fix needed.
 Steam `build.cmd` (extra): compiled, but its selftest run was cut by a 900 s timeout (rc 124) after reaching the P5 checks.
-OPEN: run the native selftest to the end (selftest.cpp and played.cpp changed). Untracked native/ts3native/othersims-port-1231-out left in place.
 
 ## Switches-off audit (finding 5), done for the listed sites
 Gated (41f6755ded): FqOppTie (history fallback, catches), UdTied, OppResume, OppWaits, NPC re-cloud cancel: on only with
@@ -158,7 +157,7 @@ Needs a decision:
 builds.json: drop rows not built from our tree (finding 7).
 
 ## Native selftest, 2026-12-31
-Run to the end: rc 1, assertion !has("bedbit 0") at native/ts3native/played-test.h:363. Not fixed, not compared with the base.
+Ran to the end once with rc 1 at played-test.h:363; fixed by 89c300dfb1, green since.
 Compiles (EA 1.69) and TS selftests were run at 41f6755ded, before the later commits on this branch.
 
 ## Review fixes A to I, 2026-12-31
@@ -287,7 +286,7 @@ A "*" in "read" means the surrounding code was read [verified]; the others are j
   covering case say so in `test`.
 - Seen, not changed: the burglar/repoman/police and party sites exempt the household from more than teleports, fakes and
   save changes may require (docs/1024); not audited against that rule.
-- ts3fixes built for EA 1.69 (absolute `TS3_BUILD_DIR`; a relative one failed with CS0006). Native selftest still red
+- ts3fixes built for EA 1.69 (absolute `TS3_BUILD_DIR`; a relative one failed with CS0006). Native selftest: see the green entry below
   (played-test.h:363). ts3agent and ts3native not rebuilt (no change there).
 
 ## Two open points closed, 2026-12-31
@@ -300,3 +299,25 @@ A "*" in "read" means the surrounding code was read [verified]; the others are j
 - Inferred / left: the commit is per body, so a lot can still be refused later for another Sim after a guest was removed.
   With two events on one Sim, the go-here mark can be written in the pass where a party removal starts. The WooHoo wait
   clock and the hold log line still start on a question (our own memory only).
+
+## Holds fixes, 2026-12-31 (memory lanes/othersims-holds-1231.md)
+
+Done (5738d3f70e and the handoff commit): review points 1-3. Caller held before HeldSimsCore.Police, no caller is not
+household in OsPtWhy, OsTravel helper (travel household only when not null) in scope, repo settle, resort and social
+tests. Source pins with mutants only, no behaviour test.
+
+Not done, in order:
+2. Police with a burglar. Held.cs OsHeldWhy: use only OsBurglarOn(lot). HeldSimsCore.Police: teen plan before burglar;
+   Leave releases after the 120 sim-minute limit (first ask noted in sOsPtSince) and only with nobody in a car.
+   OsVisitorAsk: false when mBurglar is null, destroyed or not in a BurglarSituation, and for calls with teens or curfew.
+3. Teens in the car. Verified in IL, EA 1.69 and 1.67 alike (183 bytes, same code):
+   PoliceSituation/BringTeensHome::OnRouted(Sim, float32), with mNeedToTeleport false, calls
+   AddExitReason((ExitReason)64 = Finished) on each teen. It is the success and failure callback of the drive.
+   Plan: at the limit PtPlan returns a "tell" result; answer it as OtherSimsCore.kPush (lot stays held, skips the slot
+   refusal at OsAskBody line 86, which would turn a kLeave answer for anyone in a car into "slot"). Tell once per teen.
+   OPEN: kPush answers are carried out only by OsPass (OsPairPush/OsVhPush loop), which is the test driver
+   (kCloudedOtherSimsOwnPass off). CloudedVisitorClear acts on kLeave only, so it needs its own commit point.
+4. Burglar gaps (OsVisitCore.Plan theft/fight stuck: cancel once, settle at a later ask; lot without a household).
+
+Checks after step 1: othersims --mutate ok (25 tried), othersims-off, belongings, unloaddesim, householdexempt rc 0.
+ts3fixes EA 1.69 rc 0 with absolute TS3_BUILD_DIR=<wt>/build/ea169 and TS3_REF_DIR=<main>/game-copy/assemblies-ea169.
