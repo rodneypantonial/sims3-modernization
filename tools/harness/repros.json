@@ -235364,6 +235364,74 @@
         "note": "a born row for the meteor draw whatever the fill left: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why and the meteor step then fails with born 0"
       },
       {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 90,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 75
+          }
+        },
+        "note": "second try, soft: hold left counts re-clouded lots, so one success keeps a lot out for the draw"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 90,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 75
+          }
+        },
+        "note": "third try, soft: hold left counts re-clouded lots, so one success keeps a lot out for the draw"
+      },
+      {
         "cmd": "set_speed",
         "args": {
           "speed": "pause"
