@@ -1,7 +1,7 @@
 # Release queue state (2026-12-31, branch bugfix/release-audit-fix-1231, joined with merge/clouding-final-1231 a263245b75)
 
 ## Audit
-`test-audit.ts --at write` on 34 queues, 76 jobs. Left: `unregistered-pin` only (pins and ini are renewed at
+`test-audit.ts --at write` on 35 queues, 79 jobs. Left: `unregistered-pin`, V dialog-window 3 (proof-three: 1800 s asked, cap 900 s), J pending-once (bp-reload-world-1229), J budget and 3 judged false alarms (pins and ini are renewed at
 the final build). Repin must also renew the ini: release-queues-1230-ea169 lacks StaleRestore, OlderPage, UnboundHoldSteps.
 Trigger = cloudedrecloudauto: off where the job declares it in offOnPurpose or ini; on where releaseDefaults.
 Minutes: history median of the job, else of its run kind and save, else (marked *) the queue-merge estimate from timeouts.
@@ -42,7 +42,7 @@ Minutes: history median of the job, else of its run kind and save, else (marked 
 | rabbithole-cloud-1231-ea | rhcloud-cityhall-on (4, on)<br>rhcloud-cityhall-off (4, on)<br>rhcloud-inside-day (4, on)<br>rhcloud-inside-eject (4, on) | 15 | unregistered-pin 3 |
 | rabbithole-resort-1231-ea | rhcloud-resort-on (4, on)<br>rhcloud-resort-off (4, on) | 7 | none |
 | release-route-sample-1231-ea | route-sample-smoke (4, on)<br>route-sample-npc (4, on)<br>route-sample-walk (4, on) | 11 | none |
-| release-proof-three-1231-ea | proof3-recloudkeep (9, on)<br>proof3-farcareer (20, on)<br>proof3-keepstone (12, on) | 41 | none |
+| release-proof-three-1231-ea | proof3-recloudkeep (9, on)<br>proof3-farcareer (20, on)<br>proof3-keepstone (12, on) | 41 | V dialog-window 3 |
 
 ## Chains (at most 240 min each, release blockers first), total 503 min
 
