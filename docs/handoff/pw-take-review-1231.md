@@ -86,3 +86,26 @@ static partial void PwSavePass(bool travel, ref int broken)
 - After the reshape: savebarrier rc=0, savecomplete rc=0, pagewriter ok (473610 checks).
 - saveaudit, saveguard, savekept exit 1 both with and without the `CloudedSaveBarrier.cs` change (saveguard 1 FAIL line each; the other two print no FAIL line). Cause not checked.
 - Not run on this head: `selftest-all`, gate-check, a managed DLL build/registration, any game run.
+
+## Second review (PR comment 8256256451): analysed, NOT fixed (context limit)
+
+No source changed in this round. Read in `CloudedPwTake.cs` at 0f7c90d41f; the findings hold as written unless noted. Planned fixes, each needs a test that fails on the old code:
+
+| # | Plan |
+|---|---|
+| 1 (save data) | A failed undo never calls `HalfOut`: `PwPhase.Undo` fails only for a lot that is in, so end there with `Ids` held and `PwEnd.Half` (no `Live`, no `PwPhase.Half`). `mOwed` already makes it `Broken`. Then `IPwGame.Mended` has no caller: remove it. `PayHalf` loses its `mOwed` test; line 203 keeps only `PwState.Row` on Quit. Core test: update the `p == PwPhase.Undo` checks. |
+| 2 (save data) | `Whole`: clear `mLost`, `mHalf`, `mGap`; keep `mOwed` and set it due now, so only `IdsHeld == 0` removes it. Change the checks at `PwTakeTest.cs` "a page-in makes it whole". |
+| 3 (save data) | At `Save`/`Travel` only: `IdsHeld == 0` mends a lost ref, logs it and counts it (`LostRefs`), so the adapter can still warn and copy. Basis: `CiReattach` removes dangling refs from the held list (read); that EA's load would bind the same is not verified. |
+| 4 (no save data) | `WaitMs(lot)`: no side effect; > 0 for pause, owed, half out. The adapter asks it before `RcOut`, with a refusal text without " in flight". |
+| 5 | A `Stopped` end of a real take pauses `PauseMs(1)`, except after Save, Load, Quit (flag set in `Interrupt`). |
+| 6 (save data only if the adapter ignores `Broken`) | Partly right: no core bug found, the comment at `Begin` is wrong ("shadow: the caller runs EA's writer" must say "unless Broken(lot)"). "Ask OutOfPlay again before EaWrite" is for real takes only. Comment/doc only, so no failing test is possible. |
+| 7 | `PwPhase.Undo` done: `return s.Ending == PwEnd.Retry \|\| !s.EaOk ? Drop(ref s) : PwPhase.EaWrite;` |
+| 8 | `Drive`: note a `Save`/`Travel` taken from `mPend`, then `PayHalf` and `PayAll(true)` after the loop. |
+| 9 | `mGap` doubling for bookings (`mHalf` as lot -> next try) and for `CloseAgain`; a save forces bookings. |
+
+Earlier 5 and 9 close with findings 3 and 8. 12: no core change; across game starts it stays a contract on `PackPost`/`PackCancel`. 6 (task hits): no change; outside play the next take finds the task at Open and goes to EA's writer.
+
+Mutants to renew with these: "a failed undo is not half out", "a failed booking of an undo is forgotten", "a quit in the booking forgets the ids", "the booking is never taken back", "a page-in mends nothing", "a lot with ids out is not booked", "a mended lot keeps its booking owed".
+
+### saveaudit, saveguard, savekept (rc 1 on this branch)
+Run at 0f7c90d41f. saveaudit: the mutant anchor `sl.Detached = RcDetach(kept, empty);` is not found; the merge base 9fb9bab60b and ce56f605ff have it, this branch changed `CloudedRecloud.cs`. So not only an old base. savekept: `savekept.cs(112,183) CS0103 MuDue`. saveguard: `FAIL shape: the world load keeps a lot given up on out of the background fill`. Causes of the last two not traced; ce56f605ff is 115 commits ahead, so compare after a merge with it (not done).
