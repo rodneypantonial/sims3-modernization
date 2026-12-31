@@ -1374,3 +1374,9 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [handoff/release-tests-fix2-1231.md](handoff/release-tests-fix2-1231.md): audit fixes to the clouding release must-pass queues; release-5 done, the rest listed with verified facts.
 - [handoff/release-tests-fix4-1231.md](handoff/release-tests-fix4-1231.md): which save warning the player gets (overwrite, Save As, second save), must-pass keys for release-1, 2, 3.
 - [handoff/release-tests-fix5-1231.md](handoff/release-tests-fix5-1231.md): audit fixes to six release test queues (queues 1-2 done, 3-6 left)
+- `docs/12398-rabbithole-resort-tests.md` (2026-12-31, branch `test/rabbithole-resort-1231`, test files only, NOT RUN): Isla Paradiso resort rabbit hole cloud test, queue `rabbithole-resort-1231-ea`, `RabbitHoleCloud` 1 and 0, harness `farFrom` and `{{hex16:NAME}}`; pre-mortem and static review.
+- `docs/1060-save-no-page-in.md` (2026-12-26, design; offline merge tool and sample op built; 2026-12-31: one real page merged offline, §11.16; remaining steps §12; never loaded in game): a save never pages a clouded lot in: every page-in at a save today (`RcSaveLoad`, `ScPageInAll`, `SgRetry`), carry writer extended to page files, gate at page-out, refusal and travel fallback, `kCloudedCarryPaged`, v0.3.6 / v0.3.7 status, save matrix
+- `docs/handoff/save-no-page-in-1226.md` (2026-12-26): sample save with a lot out: op `saveguard-nopagein`, queue `save-nopagein-sample-1226`
+- `docs/handoff/save-no-page-in-step2-1226.md` (2026-12-26): `tools/save-page-merge.ts` handoff, docs/1060 §11.4 step 2
+- `docs/handoff/save-nobj-1226.md` (2026-12-26): `NOBJ` trailing section of a lot record
+- `docs/handoff/save-nobj-merge-step3-1226.md` (2026-12-26): offline merge of real pages into `saveload-source.nhd`, docs/1060 §11.11

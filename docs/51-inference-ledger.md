@@ -10968,3 +10968,25 @@ Addresses are Steam 1.67; EA 1.69 in brackets, matched by a unique masked 32-byt
 - Join (pagein-join-1231, offline): the "failed copy is not retried" rule is replaced. A failed copy of an unproven lot is retried at each save until a write of that name returned 0; only then is it left alone, and it never reads as a copy.
 - Step 3 (pagein-step3-1231, offline): `[Clouded] UnboundHoldSteps` (60..600, default 60) sets the hold ceiling for NPC lots; the log line `clouded: hold end` gives age, lastbound and the unbound product keys, to size it and to test I-887-2.
 - Crash in job `resortguest` of resort-guests-1230-ea (dump `resortguest-1231-40524.dmp`, kept outside the repo; one hit so far). First fault msvcr80+0x153D8, called from 0x892CD0 (the Sims3Logs.xml writer, docs/255), with the insert position 5 bytes past the end; second fault 0x004D61D5. Cause of the wrong position unknown: not proven to be EA's or ours.
+
+## Resort staff rerun 2 (2026-12-30, harness op `resort-own-staffed`)
+
+The rerun 1 smoke was hollow: the bar hire answered `object not found post=bar` on the first resort lot. The logs do not name that lot's posts, so it is unknown whether it has no bar or its objects were not registered.
+
+**Pre-mortem: if the next run fails in the game, then because** no resort has three loaded staffed objects (the op refuses and logs each resort's posts), EA's hire list is shorter than the asked index, the chosen lot refuses to page out, or the staffing pass never reaches it. None of the steps after the first hire has run in the game.
+
+**Static review (2026-12-30).** `resort-own` and the other repros that use it are unchanged. The new op and posts `p1` to `p3` are test-only. Queues that still pin an older ts3fixes package do not know the new op and will fail hollow.
+| I-1060-1 | 1060 | A page's task states must be merged into the save's own `TaskStateCollection`; a second record is never read | `BeginLoadObjects` takes one via `PersistReader.GetObjectByType`, first match | IL read | n/a | n/a | verified in code |
+| I-1060-2 | 1060 | The managed part of the collection can be merged with computed numbers (task, method, reference, class, offsets) | `TaskStateCollection.Write`/`WriteTask`/`Read`/`ReadTask` | run a parser on the page copies: every record must end exactly | n/a | n/a | parser run (1060 §11.9): 4965 of 4965 collections exact, 119 task bodies (save only; pages have none); the merge itself not built |
+| I-1060-3 | 1060 | The native yield number in a task body points into native data outside the script stream and needs its own relocation | `TaskControl_SaveNativeYieldObject(writer handle, call)` returns it | read both native bodies; count tasks with a number other than -1 in the pages | n/a | n/a | counted (1060 §11.9): 0 numbers other than -1 in 4964 pages and 1 save; native bodies not read; open only for a lot that has one |
+| I-1060-4 | 1060 | `ScriptObjectGroup.mStackIndices` holds task numbers as plain boxed Int32 records, which the relocation must change too | `PreSave` / `PostLoad` store and use them; how the group record writes the table was not read | follow the group's reference in a page | n/a | n/a | inferred |
+
+## 1060. A static named by a paged lot is the record its live owners share (2026-12-31, docs/1060 §11.16; offline, not loaded in game)
+
+- [inferred] One distinct target under the same field path from the save's records of the owner's class is what the page object pointed at. Confirm: load a merged sample and compare with the full save (docs/1060 §12 step 2).
+
+## 1060. The merged lot's cached routing 046A7235 (2026-12-31, docs/1060 §12.1; Steam 1.67, EA 1.69 not checked)
+
+- [verified, static 1.67] A load with the cached routing resource suppresses object footprints (`0x829A60`), so EA does not rebuild that lot's routing: the empty lot's cache stays in a merged save.
+- [verified, static 1.67] A missing `046A7235` clears world+0x976 (`0x82CA10`) and EA builds the routing of this lot and later ones itself.
+- [inferred] A save with cached and uncached lots mixed loads correctly. Confirm: job C of queue `save-no-page-in-load-1231-ea`.

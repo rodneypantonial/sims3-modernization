@@ -23,17 +23,18 @@ import { recloudFree } from './recloud-free.ts';
 import { cameraAway } from './camera-pose.ts';
 import { pidOf } from './rewind-smoke.ts';
 import { readSwitches } from './session-reuse.ts';
-import { logMatchAnswer, nativeLogAnswer, mustMatchFail, mustMatchOnPoll, mustMatchRetry, valueWindowStep, verdictFail, stepFailText } from './fixes-require.ts';
+import { farRetry, logMatchAnswer, nativeLogAnswer, mustMatchFail, mustMatchOnPoll, mustMatchRetry, valueWindowStep, verdictFail, stepFailText } from './fixes-require.ts';
 import { armWait, menuReload, classifyRefusal, hollowTag, ignoredKeys, showKeys as show, MENU_LOCKED, MODAL_MAX_S, menuDrop, modalStuck, progressBad, progressSignal, progressStuck, sameStuck, softGate, loadNotSent, softVerdict, untilAll, untilMenuSettled, untilUnlocked } from './repro-loop.ts';
 import { runTiers, TIER_HOLLOW } from './tiers.ts';
-import { deleteScratch, keepSave, stageSave } from './scratch-files.ts';
+import { deleteScratch, noSave, keepSave, stageSave, claimSave, exitClaimed, sweepClaimed } from './scratch-files.ts';
 import { farFail, fillStep, keepLoad, keepOpen, keepStore, keepVars, movesSeen, newMoves, walkTarget } from './walk-target.ts';
 import { npcLedger } from './npc-ledger.ts';
 import { liveTour } from './live-tour.ts';
 import { festivalRead } from './festival-read.ts';
 import { routeSave, saveHashStep } from './save-hash.ts';
 import { carryDiffStep } from './carry-diff.ts';
-import { lotCensusStep, saveLotStep, type LotStore } from './lot-check.ts';
+import { lotCensusStep, lotRoutesStep, saveLotStep, type LotStore } from './lot-check.ts';
+import { newGame } from './new-game.ts';
 import { missingSave, startSave } from './save-written.ts';
 import { alarmcarryStep } from './alarmcarry-check.ts';
 import { hhStep } from './hhcleanup-check.ts';
@@ -47,6 +48,7 @@ const ROOT = resolve(import.meta.dirname, '..', '..');
 const USER = process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3');
 const pageMark: PageMark = {}, startedAt = Date.now(); // page_files (page-files.ts)
 const lotCounts: LotStore = new Map(); // lot_census / save_lot labels (lot-check.ts)
+const lotRoutes = new Map(); // lot_routes labels
 const LIB = JSON.parse(readFileSync(join(ROOT, 'tools', 'harness', 'repros.json'), 'utf8')) as any[];
 const [cmd, id] = process.argv.slice(2);
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
@@ -152,11 +154,14 @@ function sweepDeps(a: any): Partial<SweepDeps> {
 
 pageFilesBack(USER, console.log); // page folders a killed run left away, before the game loads
 process.on('exit', () => { pageFilesBack(USER, console.log); });
+const swept = sweepClaimed(USER); if (swept) console.log(swept);
+process.on('exit', code => { try { const l = exitClaimed(USER, code); if (l) console.log(`failed run: ${l}`); } catch (e) { console.log(`claimed saves not deleted, the next start retries: ${e}`); } });
 console.log(`${stamp()} ${r.id}: ${r.bug}\n  fix under test: ${r.fix}`);
 if (!process.argv.includes('--no-load'))
   execFileSync(process.execPath, [join(ROOT, 'tools', 'harness', 'cycle.ts'), '--save', `${r.save}.sims3`], { windowsHide: true, stdio: 'inherit' });
 const alive = watchGame(); // FAIL as soon as the game dies, never a PASS on a dead game
-await ag('autopilot', { enabled: true, speed: 'ultra', dialogs: true });
+// a "listedDialogs" repro starts at the main menu with autopilot dialogs off until its new game is live (new-game.ts)
+await ag('autopilot', { enabled: true, speed: 'ultra', dialogs: !((r.steps ?? []) as any[]).some(x => x.listedDialogs) });
 // --set a=true,b=false: switch fixes for this run (patches command), e.g. to bisect which one causes a bug
 const set = process.argv.indexOf('--set');
 if (set > 0) {
@@ -228,6 +233,7 @@ let prev: any = null, stepNo = stepFrom - 1;
 const vars: Record<string, string> = {}, keepFile = (name: string) => join(ROOT, 'probe-out', 'repro-keep', `${name}.json`);
 if (r.keepTo && !stepFrom) keepOpen(keepFile(r.keepTo));
 if (r.keepFrom) try { Object.assign(vars, keepLoad(keepFile(r.keepFrom))); console.log(`${stamp()} kept values from ${r.keepFrom}: ${JSON.stringify(vars)}`); } catch (e: any) { await fail(`FAIL: ${e.message}`); }
+let picked: any; // the last pick_lot answer (farRetry)
 for (const s0 of (r.steps ?? []).slice(stepFrom, stepTo)) {
   stepNo++;
   let s: any = s0;
@@ -244,6 +250,12 @@ for (const s0 of (r.steps ?? []).slice(stepFrom, stepTo)) {
   }
   // "keysFromPrev": true fills args.keys with the keys of the previous step's items (e.g. cas_parts -> wear_parts)
   let args = s.keysFromPrev && prev?.items ? { ...s.args, keys: prev.items.map((x: any) => x.key) } : s.args;
+  if (s.listedDialogs) {
+    const why = await newGame(args.file, { ag, sleep, now: Date.now, log: l => console.log(`${stamp()} ${l}`) });
+    if (why) await fail(`${stamp()} FAIL: step ${stepNo} new game: ${why}`);
+    await ag('autopilot', { dialogs: true }); // in the world: the autopilot rules of every repro
+    continue;
+  }
   // "delete_scratch" runs here, not in the game: removes Repro-* scratch saves and Atlas placement sidecars (scratch-files.ts)
   // a load from the menu waits until EA has left the old world (repro-loop.ts untilMenuSettled, sv-clouded-integ 2026-12-05)
   if (s.cmd === 'load_world' || (s.cmd === 'load_save' && !args?.reload)) {
@@ -287,12 +299,15 @@ for (const s0 of (r.steps ?? []).slice(stepFrom, stepTo)) {
     ? saveHashStep(process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3'), s.cmd, args, saveHashes)
     : s.cmd === 'route_save' // test-only (save-hash.ts): walk + save until a save holds a plan hook frame
     ? await routeSave(process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3'), args ?? {}, { ag, sleep, now: Date.now, log: l => console.log(`${stamp()} ${l}`) })
+    : s.cmd === 'lot_routes' ? await lotRoutesStep(args, lotRoutes, ag)
     : s.cmd === 'lot_census' ? await lotCensusStep(args, lotCounts, { ag, sleep, now: Date.now }) // test-only, read-only (lot-check.ts)
     : s.cmd === 'save_lot' ? saveLotStep(USER, args, lotCounts)
     : s.cmd === 'alarmcarry_check' ? alarmcarryStep(logTail(1 << 24, logStart)) // alarmcarry-check.ts
     : s.cmd.startsWith('hh_') ? await hhStep(s.cmd, args, ag, USER, l => console.log(`${stamp()} ${l}`), () => logTail(1 << 24, logStart)) // test-only (hhcleanup-check.ts)
     : s.cmd === 'page_files' // test-only (page-files.ts): our page files away for one load; the game must not be in a world then
     ? (args?.op === 'away' || args?.op === 'defer-guid') && (await ag('game_state')).result?.in_world !== false ? { ok: false, error: 'page_files away / defer-guid: the game is in a world (or does not answer)' } : pageFilesStep(USER, args, pageMark, startedAt, () => logTail(1 << 24, logStart))
+    : s.cmd === 'no_save'
+    ? (() => { try { const result = noSave(USER, args ?? {}); claimSave(USER, (args as { save: string }).save); return { ok: true, result }; } catch (e) { return { ok: false, error: String(e) }; } })()
     : s.cmd === 'delete_scratch'
     ? (() => { try { return { ok: true, result: deleteScratch(process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3'), args ?? {}) }; } catch (e) { return { ok: false, error: String(e) }; } })()
     : s.tiers ? await runTiers(s.cmd, s.tiers, a => ag(s.cmd, a as object, s.timeoutS), l => console.log(`${stamp()} ${l}`)) // tiers.ts: run-time pick, then the hard-coded target, else hollow
@@ -346,7 +361,10 @@ for (const s0 of (r.steps ?? []).slice(stepFrom, stepTo)) {
   // "mustMatch": the answer must match (as profile-world.ts), e.g. a read-back of a value
   const onPoll = mustMatchOnPoll(s, args); // the until re-sends this step: mustMatch is checked on the answer that met it
   // otherwise the `left 0` race: re-read while the fill drains (mustMatchRetry, master 5d1037613)
-  const { r: resF, fail: mm } = onPoll ? { r: res, fail: null as string | null } : await mustMatchRetry(s, res, () => ag(s.cmd, args, s.timeoutS), sleep).then(x => rereadVerdict(s, x, () => ag(s.cmd, args, s.timeoutS), sleep));
+  let { r: resF, fail: mm } = onPoll ? { r: res, fail: null as string | null } : await mustMatchRetry(s, res, () => ag(s.cmd, args, s.timeoutS), sleep).then(x => rereadVerdict(s, x, () => ag(s.cmd, args, s.timeoutS), sleep));
+  const far = mm && s.farFrom ? await farRetry(s, s0.args?.lot, mm, picked, vars, (c, a) => ag(c, a, s.timeoutS)) : null;
+  if (far) { console.log(`${stamp()}   ${mm!.replace(/^hollow repro: /, '')}; tried one more lot: ${JSON.stringify(far.res.result).slice(0, 160)}`); ({ res: resF, fail: mm } = far); }
+  if (s.cmd === 'pick_lot' && resF.ok) picked = resF.result;
   // "preNeed": "<need>" (precheck.ts, docs/400): this mustMatch states a fact about the world, not the fix under test (the picked lot is still
   // clouded): a miss is "FAIL: HOLLOW-PRE <need>: ..." (hollow, harness), never a clouding FAIL
   if (mm) await bad(s, stepNo, 'FAIL: ' + (s.preNeed ? `HOLLOW-PRE ${s.preNeed}: ` : '') + mm);

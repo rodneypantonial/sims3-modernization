@@ -131,7 +131,7 @@ namespace Ts3Fixes
         static Dictionary<ulong, string> sRcDropEnd = new Dictionary<ulong, string>();
         static long RcSinceFlushUs(ulong id) { return sRcDropEnd.ContainsKey(id) ? 7000 : long.MaxValue; }
         class CbLotState { public int Count; public uint Census; }
-        class RcLot { public List<string> Census; }
+        class RcLot { public List<string> Census; public Dictionary<ulong, bool> RhIds; }
         static bool sSaveBarrier, sCarryRedo;
         // model stand-ins for the lot in flight (CloudedSliced.cs / CloudedRecloud.cs are not compiled here)
         class RcSlice { public ulong Id; }
@@ -259,6 +259,7 @@ namespace Ts3Fixes
         static void SgNotice(string text) { Notices.Add(text); Order.Add("notice"); }
         static bool LiveCb = true;
         static bool CbLive() { return LiveCb; }
+        static bool UrnLost; static bool BuSaveRefuse(bool travel, string kind) { return UrnLost; }
 
         // ---- checks ----
         static int sBad, sN;
@@ -317,6 +318,7 @@ namespace Ts3Fixes
                 Ok(CloudedSaveGuardCore.RefuseAllowed(CloudedSaveGuardCore.kGame) && CloudedSaveGuardCore.RefuseAllowed(CloudedSaveGuardCore.kBackground) && CloudedSaveGuardCore.RefuseAllowed(CloudedSaveGuardCore.kForced) && !CloudedSaveGuardCore.RefuseAllowed(CloudedSaveGuardCore.kHold) && !CloudedSaveGuardCore.RefuseAllowed(CloudedSaveGuardCore.kMove), "refuse allowed: save, background and first save yes; travel hold and town move no");
                 CloudedSaveGuardCore.Separate = sep;
             }
+            Ok(CloudedSaveGuardCore.SaveNotRepro("Town.sims3") && CloudedSaveGuardCore.SaveNotRepro("Town.sims3:W_0x1") && !CloudedSaveGuardCore.SaveNotRepro("Repro-A.sims3") && !CloudedSaveGuardCore.SaveNotRepro("Isla Paradiso.world") && !CloudedSaveGuardCore.SaveNotRepro(null), "destructive op: only a test save or a new game");
             Ok(CloudedSaveGuardCore.File("town") == "town.sims3" && CloudedSaveGuardCore.File("town.sims3:World") == "town.sims3" && CloudedSaveGuardCore.File("") == null, "file: a save name gets its .sims3 ending once");
             Ok(CloudedSaveGuardCore.SepBase(new string('a', 50)) == new string('a', 40), "separate name: a long name is cut to 40");
             {   // a kept name (docs/1061): a file that is gone has nothing to lose; the earlier SaveName is never another kept name
@@ -619,6 +621,27 @@ namespace Ts3Fixes
             Ok(SgRetry(false, paged) == 1 && string.Join(",", How.ToArray()) == "last10" && paged.Contains(10) && !SgOutRefuse(SgOut(), false, "save") && sSgOutAsked.Count == 0, "out: the last try brings it in");
             Rows.Add(10); BeginTry(); Ok(SgOutRefuse(SgOut(), false, "save") && !SgOutAsked(SgOut()), "out: out again starts anew");
             SgShortReset(); Ok(sSgOutAsked.Count == 0, "out: world quit clears");
+            sSgNoPageIn = true; foreach (string o in new[] { "travel save", CloudedSaveGuardCore.kHold, CloudedSaveGuardCore.kMove, CloudedSaveGuardCore.kBackground }) { Ok(SgNoPageInTake(o, "Repro-x") == null && sSgNoPageIn, "no page-in: not for " + o); }
+            SgShortReset(); Reset(); Rows.Add(10); Def.Add(10); Ok(!SgSampleRefuses(), "sample: an NPC lot out is written");
+            Exempt.Add(10); Ok(SgSampleRefuses(), "sample: a household or unknown-scope lot out refuses"); Exempt.Clear();
+            sSgPartial[11] = 1; Ok(SgSampleRefuses(), "sample: a half loaded lot refuses"); sSgPartial.Clear();
+            sSgNoScript[11] = "t"; Ok(SgSampleRefuses(), "sample: a lot without scripts refuses"); sSgNoScript.Clear();
+            sSgOff = true; Ok(SgSampleRefuses(), "sample: guard off refuses"); sSgOff = false;
+            // the sample write itself: the name, every refusal, and the line only for a written file
+            SgWriteFn sw = delegate { Order.Add("write"); return 0; };
+            foreach (string name in new string[] { null, "", "Town.sims3", "repro-x.sims3", "My Repro-x.sims3" })
+            {
+                Order.Clear(); Diag.Clear();
+                Ok(SgSampleWrite(false, "save", name, sw) == 11 && !Order.Contains("write") && !Diag.Exists(l => l.Contains("TEST SAMPLE")) && Diag.Exists(l => l.Contains("refused") && l.Contains("Repro-*")), "sample write: name refused: " + name);
+            }
+            Order.Clear(); Diag.Clear(); Ok(SgSampleWrite(false, "save", "Repro-x.sims3", sw) == 0 && Order.Contains("write") && Diag.Exists(l => l.Contains("TEST SAMPLE") && l.EndsWith(" kind=save out=1")), "sample write: a Repro- name is written and logged");
+            Exempt.Add(10); Order.Clear(); Diag.Clear(); Ok(SgSampleWrite(false, "save", "Repro-x.sims3", sw) == 11 && !Order.Contains("write") && !Diag.Exists(l => l.Contains("TEST SAMPLE")) && Diag.Exists(l => l.Contains("household or unknown-scope")), "sample write: household lot out refuses with its reason"); Exempt.Clear();
+            UrnLost = true; Order.Clear(); Diag.Clear(); Ok(SgSampleWrite(false, "save", "Repro-x.sims3", sw) == 11 && !Order.Contains("write") && Diag.Exists(l => l.Contains("lost urn")), "sample write: urn refusal kept"); UrnLost = false;
+            Order.Clear(); Diag.Clear(); Ok(SgSampleWrite(false, "save", "Repro-x.sims3", delegate { return 11; }) == 11 && !Diag.Exists(l => l.Contains("TEST SAMPLE")) && Diag.Exists(l => l.Contains("write=11")), "sample write: a failed write is not a sample");
+            Reset(); Order.Clear(); Diag.Clear(); sSgNoPageIn = true;
+            Ok(SgNoPageInTake("save", "Repro-x") == "Repro-x" && !sSgNoPageIn && SgNoPageInTake("save", "Repro-x") == null, "no page-in: one save only");
+            sSgNoPageIn = true; Ok(SgNoPageInTake("save", null) == "", "no page-in: an unknown name is no name");
+            sSgNoPageIn = true; SgShortReset(); Ok(!sSgNoPageIn, "no page-in: world quit clears");
             SgBegin(); Ok(SgOutRefuse(null, false, "save"), "out: unknown count refused"); SgBegin(); Ok(SgOutRefuse(null, false, "save") && !SgOutRefuse(null, true, "travel"), "out: unknown count, next save refused too");
             // sec. 233: a lot that is in without its saved scripts (its row has ended): named once, never loaded again. Review F4: the player's
             // save is refused once and told why, then every save goes on after a notice and a full copy; trips and the hold never wait for it
@@ -812,6 +835,13 @@ namespace Ts3Fixes
             List<string> page = new List<string>(); int[] all = new int[22];
             for (int i = 0; i < 22; i++) { page.Add(L((ulong)(100 + i), "C" + i)); all[i] = i; }
             Action open = delegate { Reset(); sSaveBarrier = false; CloudedIc.Skip = true; sCbBackoff.Clear(); sRcDropEnd.Clear(); Rows.Add(10); Paged.Add(10); sRcLots[10] = new RcLot { Census = page }; };
+            // docs/1003: object 0 stayed live with a kept rabbit hole (false = NPC or carried, true = the hole) and is gone at the page-in
+            int[] rest = new int[21]; for (int i = 0; i < 21; i++) rest[i] = i + 1;
+            foreach (bool hole in new bool[] { false, true })
+            {
+                open(); int s6 = sC[9336]; sRcLots[10].RhIds = new Dictionary<ulong, bool>(); sRcLots[10].RhIds[100] = hole;
+                Ok(PageIn(page, rest) == (hole ? S : -21) && Rows.Contains(10) == hole, hole ? "kept rabbit hole gone: short" : "kept NPC gone: the lot is in"); sC[9336] = s6;
+            }
             // 1 of 22: not in, retried after the wait, complete, nothing twice
             open(); sRcDropEnd[10] = "re-cloud drop end"; int c6 = sC[9336], c7 = sC[9337], c8 = sC[9338];
             Ok(PageIn(page, 0) == S && Rows.Contains(10) && sSgPartial.ContainsKey(10) && SgOut().Count == 1, "short: the row and its page stay");
