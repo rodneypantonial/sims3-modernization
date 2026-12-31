@@ -913,6 +913,45 @@ namespace Ts3Fixes
         // that got there first must not hide a household holder, nor the depth limit a field.
         public static bool StampExpand(int oldDepth, bool oldPlayer, int depth, bool player) { return depth < oldDepth || player && !oldPlayer; }
 
+        public delegate string TargetOn(object o);   // null = not on the lot, else the suffix of its key
+
+        // Objects the stamped walk met off the lot. One that moves onto the lot changes no byte of its holder, so the commit asks
+        // again. Every NPC key counts (the catalogue decides by key); one household key is enough, it refuses.
+        public sealed class StampTargets
+        {
+            readonly Dictionary<object, object[]> last;   // object -> {key, player, earlier entry}
+            public StampTargets(IEqualityComparer<object> byRef) { last = new Dictionary<object, object[]>(byRef); }
+            public int Count { get { return last.Count; } }
+
+            public void Add(object o, string key, bool player)
+            {
+                object[] old;
+                last.TryGetValue(o, out old);
+                for (object[] e = old; e != null; e = (object[])e[2])
+                    if ((bool)e[1] == player && (player || (string)e[0] == key)) return;
+                last[o] = new object[] { key, player, old };
+            }
+
+            // the objects on the lot now: NPC keys join hits, a household or unknown-scope holder refuses. Returns how many.
+            public int Check(TargetOn on, List<string> hits, ref string refuse)
+            {
+                int n = 0;
+                foreach (KeyValuePair<object, object[]> t in last)
+                {
+                    string suffix = on(t.Key);
+                    if (suffix == null) continue;
+                    n++;
+                    for (object[] e = t.Value; e != null; e = (object[])e[2])
+                    {
+                        string key = (string)e[0] + suffix;
+                        if ((bool)e[1]) { if (refuse == null) refuse = "household or unknown Sim holds " + key; }
+                        else if (!hits.Contains(key)) hits.Add(key);
+                    }
+                }
+                return n;
+            }
+        }
+
         // the stage line of RcSliceEnd (what the 173.8 ms tick was spent on); static = "deferred" (scan resumes in slices) or "sync"
         public static string EndLine(ulong lot, double ringMs, double bornMs, double staticMs, bool deferred, double tokMs, double restMs)
         {

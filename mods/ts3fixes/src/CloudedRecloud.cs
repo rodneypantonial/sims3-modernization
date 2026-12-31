@@ -1988,6 +1988,9 @@ namespace Ts3Fixes
             RcLap("task");
             if (why == null) why = RhRecloudGate(lot);   // docs/370 sec. 159 (G5): refusal + job detach before any rabbit hole is destroyed (a refused later step: the parked jobs rebind in RhTick)
             RcLap("rhgate");
+            string acRun = why == null ? AcRunning(lot, vector) : null;   // before the id release: a refusal here has nothing to put back
+            if (acRun != null) { if (rkKept != null) CloudedIc.RcKeep(1, Lo(id), Hi(id), 0, 0); c[kRcRefused]++; string al = "recloud refused lot=0x" + id.ToString("X16") + ": " + acRun; DiagLine(al); ans[0] = "recloud: " + al; yield break; }
+            RcLap("acrunning");
             if (why == null) { RcStage("ids-release"); why = CiOutGate(lot, ci); }   // docs/370 §65.1: catalogue release last, all-or-nothing
             if (why != null)
             {
@@ -1998,9 +2001,6 @@ namespace Ts3Fixes
                 { ans[0] = "recloud: " + rl; yield break; }
             }
             RcLap("idsrelease");
-            string acRun = AcRunning(lot, vector);   // nothing is written or taken yet: the lot stays as it is
-            if (acRun != null) { if (rkKept != null) CloudedIc.RcKeep(1, Lo(id), Hi(id), 0, 0); c[kRcRefused]++; string al = "recloud refused lot=0x" + id.ToString("X16") + ": " + acRun; DiagLine(al); ans[0] = "recloud: " + al; yield break; }
-            RcLap("acrunning");
             List<string> keptLayout = RcLayout(kept);
             RcLap("layout");
             List<ulong> nativeOnly = RcNativeOnly(id, vector);

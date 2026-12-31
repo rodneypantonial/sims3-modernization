@@ -3,6 +3,28 @@
 Read only: nothing built, tested or run. Code read: `C:\ts3wt\clouding-join-1231` @ 9fb9bab60b, mods/ts3fixes/src.
 R = CloudedRecloud.cs, I = CloudedIdentity.cs, U = CloudedIdentityUrn.cs, C = RecloudCore.cs. [V] = read in code or in a log, [I] = inferred.
 
+## State of the build (branch feature/recloud-stampwalk-1231)
+Base: feature/recloud-detach-1231 plus the one-batch hash c3cd46f98e. Both stamp switches stay off; nothing has run in game.
+
+- **Step 1, done, always active.** `AcRunning` runs before the id release. No second `CiReattach` after `RkRegister`: both page-out drivers end in `finally { CiOutEnd(id); }`, which reattaches on that refusal, on begin fault -99 and on a throw. This corrects section 4 item 5. `tools/selftest/recloudstampwalk` runs seven refusals (gate, alarm, holder, keep ids, throw, begin -3, begin -99) and counts what is left released.
+- **Step 2, done, only with a stamp switch.** The lookup map is filled in the slices. Objects and career locations met off the lot are asked again at the commit (every NPC key per object; a household key refuses). A re-walk that cannot finish is a doubt and runs the full walk.
+- **Step 3, not built.** The self-check stays in the commit on decided commits 1, 9, 17. See below.
+- **Step 4, done.** Laps `idswalk` and `idsstatic` before `idsrelease`; `detach` was there. The `recloud-stamp` line ends with `hash-ms= rewalk-ms= target-ms= targets= moved=`. Catch-up round (section 4 item 2) not built: it waits for the shadow run's `rewalk-ms`.
+
+### Why the self-check was not moved
+- `CiRelease` reads every career and urn again at the commit [V]. So a holder that the stamp misses is one that the catalogue does not know, or a household or unknown-scope one. `CiAttach` only knows `Career.mCareerLoc` [V], so nothing can put such a holder back.
+- After the drop the holder points at a destroyed object. Putting it back needs a page-in of the lot and then a write into the field, list slot or dictionary slot that held it. During a save that would be a page-in in order to save, which the project rules out; writing null would lose a link that EA cannot find again [I].
+- A sliced check that only logs would weaken the alarm: today a miss is found before the drop and the lot stays in.
+- Possible way on: record holder object, field and object id per miss, page the lot in at once, then write the new object. A save that lands in between still needs an answer first.
+
+### Shadow run must show
+`cloudedrecloudstampshadow` on, several lots, one busy: `result=ok`, `missed=0` on every line, `hash-ms` + `rewalk-ms` + `target-ms` under about 40, no `result=doubt`, and the sizes of `changed=` and `targets=`.
+
+### Pre-mortem
+- The target list is large and `LotCurrent` is slow: `target-ms` shows it.
+- A target whose holder let go of it still counts: it can only refuse more, and the retry walks afresh.
+- The map and target list are kept in the slices only with a stamp switch on: watch `record-ms` and the walk's step times.
+
 ## Answer
 - 97-99% of the lap is the second Sim walk. The release itself is 3-8 ms. [V]
 - The replacement is already in the tree, switched off: the byte stamp (`cloudedrecloudstampdecide`). It hashes every node of the sliced walk again and walks only the changed ones.
