@@ -31440,3 +31440,4 @@ The EA save + quit job failed with `quitsimreset: state=6 sims=1 skipped=0 why=t
 
 - resortstaff-retry-1230: harness op `resort-own-staffed` hires on the resort with the most staffed posts (rerun 1 smoke was hollow); NOT RUN in game, queue `release-resortstaff-rerun2-1230-ea`.
 - 2026-12-30 `bugfix/trip-pagein-1230`: merged `bb1c255654` (merge/clouding-final-prep-1230) so this lane gate covers `clouding-final-prep2-1230-ea169`; `save-matrix.ts` keeps both sides (rounds, trip lot, page-in why; `--lot`, `--refuse-first`, ON-load fail carried). Harness only, NOT RUN in game.
+- 2026-12-31 (branch `feature/recloud-slicewrite-1231`, offline only, NOT connected): sliced re-cloud write, game adapter of the record interface and statics compare, offline tested on a fake writer; end-hook branch and switch still missing (`docs/handoff/recloud-slicewrite-1231.md`).

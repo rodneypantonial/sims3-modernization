@@ -1,7 +1,7 @@
 using System;
 using Ts3Fixes;
 
-static class SliceTest
+static partial class SliceTest
 {
     static int fails;
     // 40 records, two of them references, record 7 throws half written, record 5 adds two more (the list grows)
@@ -15,13 +15,14 @@ static class SliceTest
         public int Unread = -1;
         public bool Hashes(int first, ulong[] into)
         {
+            bool ok = true;
             for (int i = 0; i < into.Length; i++)
             {
-                if (first + i == Unread) return false;
+                if (first + i == Unread) ok = false;   // the values are still right: only the answer says no
                 ulong v;
                 into[i] = Changed.TryGetValue(first + i, out v) ? v : (ulong)(first + i);
             }
-            return true;
+            return ok;
         }
         public Fake() { for (int i = 0; i < 40; i++) Objs.Add(i == 3 || i == 20 ? 1 : -1); }
         public int Count { get { return Objs.Count; } }
@@ -124,9 +125,9 @@ static class SliceTest
             f = new Fake();
             d = new RwsDriver(f, () => f.Now);
             d.Begin();
-            if (!late) f.Unread = 1;
+            if (!late) f.Unread = 2;   // the last of the slice: only the blind flag can refuse
             d.Step(30);
-            if (late) f.Unread = 1;
+            f.Unread = late ? 1 : -1;
             Check("a record that cannot be hashed (" + (late ? "at the end" : "when written") + "): no page", !d.Finish(() => false));
         }
 
@@ -266,6 +267,7 @@ static class SliceTest
         s.End();
 
         Driver();
+        Adapter();
 
         Console.WriteLine(fails == 0 ? "recloudwriteslice: ok" : "recloudwriteslice: " + fails + " FAIL");
         return fails == 0 ? 0 : 1;

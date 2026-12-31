@@ -1,4 +1,4 @@
-// Offline self-check of the sliced lot write core (mods/ts3fixes/src/RecloudWriteSliceCore.cs, not connected to the
+// Offline self-check of the sliced lot write core (RecloudWriteSliceCore.cs and RecloudWriteSliceRecords.cs, not connected to the
 // game yet). Windows (.NET Framework csc).
 //   node tools/selftest/recloudwriteslice/run.ts            rules
 //   node tools/selftest/recloudwriteslice/run.ts --mutate   each mutation must FAIL (prints which survived)
@@ -11,16 +11,18 @@ const SRC = join(ROOT, 'mods', 'ts3fixes', 'src');
 const out = join(ROOT, 'build', 'selftest');
 mkdirSync(out, { recursive: true });
 
-function run(core: string, tag: string): boolean {
-  const c = join(out, `recloudwriteslice-core${tag}.cs`), exe = join(out, `recloudwriteslice-test${tag}.exe`);
+function run(core: string, tag: string, records = adapter): boolean {
+  const r = join(out, `recloudwriteslice-records${tag}.cs`), c = join(out, `recloudwriteslice-core${tag}.cs`), exe = join(out, `recloudwriteslice-test${tag}.exe`);
   writeFileSync(c, core);
+  writeFileSync(r, records);
   try {
-    execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', `/out:${exe}`, join(import.meta.dirname, 'SliceTest.cs'), c], { stdio: tag ? 'ignore' : 'inherit' });
+    execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', `/out:${exe}`, join(import.meta.dirname, 'SliceTest.cs'), join(import.meta.dirname, 'AdapterTest.cs'), c, r], { stdio: tag ? 'ignore' : 'inherit' });
     execFileSync(exe, [], { stdio: tag ? 'ignore' : 'inherit' });
     return true;
   } catch { return false; }
 }
 
+const adapter = readFileSync(join(SRC, 'RecloudWriteSliceRecords.cs'), 'utf8').replace(/\r\n/g, '\n');
 const core = readFileSync(join(SRC, 'RecloudWriteSliceCore.cs'), 'utf8').replace(/\r\n/g, '\n');
 if (!process.argv.includes('--mutate')) process.exit(run(core, '') ? 0 : 1);
 
@@ -78,5 +80,17 @@ for (const [a, b] of coreMutants) {
   if (!core.includes(a)) { console.log(`NOMATCH core: ${a}`); survived++; continue; }
   if (run(core.replace(a, b), `-m${i++}`)) { console.log(`SURVIVED core: ${a} => ${b}`); survived++; }
 }
-console.log(`mutants: ${coreMutants.length - survived} killed, ${survived} survived`);
+const recordMutants: [string, string][] = [
+  ['if (status[i] != 0) { Unreadable++; return false; }', ''],
+  ['Marshaled++; MarshaledType = o == null ? "null" : o.GetType().Name; return false;', ''],
+  ['&& !token', ''],
+  ['into[slot[i]] = (ulong)hashes[i];', ''],
+  [' || seed.Count != now.Count', ''],
+  [' || name(now[e.Key]) != name(e.Value)', ''],
+];
+for (const [a, b] of recordMutants) {
+  if (!adapter.includes(a)) { console.log(`NOMATCH records: ${a}`); survived++; continue; }
+  if (run(core, `-m${i++}`, adapter.replace(a, b))) { console.log(`SURVIVED records: ${a} => ${b}`); survived++; }
+}
+console.log(`mutants: ${coreMutants.length + recordMutants.length - survived} killed, ${survived} survived`);
 process.exit(survived ? 1 : 0);
