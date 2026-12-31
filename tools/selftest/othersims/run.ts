@@ -68,6 +68,8 @@ const pins: [string, string, string, string][] = [
   ['no act in a save, trip or page-in', g, 'DrHeld() || !RtGate(CbNowUs(), true)) return;', 'false) return;'],
   ['a household Sim on the lot: nobody touched', g, 'if (player || on.Count == 0) return;', 'if (on.Count == 0) return;'],
   ['the trigger scan acts', rd('CloudedRecloudTrigger.cs'), 'occupied = true; if (VcOn()) OsActOn(lot); }', 'occupied = true; }'],
+  ['officer: household, selected or unknown scope stays', vis, 'if (CqHousehold(cop, out hh)) return "officer is household:" + hh;', ''],
+  ['officer in sight stays', vis, 'return TownieUnseen(cop, null) ? null : "officer in sight";', 'return null;'],
   ['travel null guard', vis, 'return t != null && h == t;', 'return h == t;'],
 ];
 for (const [n, text, pin] of pins) check(n, text.includes(pin));
@@ -79,6 +81,7 @@ const heldRules = (cores: Record<string, string>, tag: string): boolean => {
   execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${exe}`, join(import.meta.dirname, 'HeldTest.cs'), ...files], { stdio });
   try { execFileSync(exe, [], { stdio, timeout: 60000 }); return true; } catch { return false; } // selftest-pure-ok: a hang limit only
 };
+check('the officer is asked before the cancel and both settles', vis.split('string stays = OsOfficerStays(cop);\n').length === 4 && vis.split('if (stays != null) { why = stays; return; }').length === 4);
 check('held rules', heldRules(heldCores, ''));
 const heldMutants: [string, string, string][] = [
   ['OsVisitCore.cs', 'v.Stuck && !v.Nudged ? kCancel : kHold', 'kHold'],

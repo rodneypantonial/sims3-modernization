@@ -119,6 +119,16 @@ namespace Ts3Fixes
             return (bool)OsVisitValue(typeof(PoliceSituation), "IsCurfewSituation", officer) || (teens != null && teens.Count > 0);
         }
 
+        // settling a burglar ends his officer's call too, wherever the officer is: the burglar's own questions, asked for the officer.
+        // null = the call may end
+        static string OsOfficerStays(Sim cop)
+        {
+            string hh;
+            if (cop == null) return null;
+            if (CqHousehold(cop, out hh)) return "officer is household:" + hh;
+            return TownieUnseen(cop, null) ? null : "officer in sight";
+        }
+
         // no goods, no household: police first, then the burglar. Nothing is moved or paid
         static void OsVisitExitEmpty(Sim s, BurglarSituation bs, ref string act, ref string why)
         {
@@ -128,6 +138,8 @@ namespace Ts3Fixes
             Sim cop;
             PoliceSituation officer = OsOfficerFor(s, out cop);
             if (OsCurfewCall(officer)) { why = "officer on a curfew call"; return; }
+            string stays = OsOfficerStays(cop);
+            if (stays != null) { why = stays; return; }
             if (officer != null) officer.Exit();
             bs.Exit();
             act = "settle"; why = "no household";
@@ -177,6 +189,10 @@ namespace Ts3Fixes
             }
             else if (plan == OsVisitCore.kCancel && ss.Worker == s)
             {
+                Sim cop;
+                OsOfficerFor(s, out cop);           // the fight may be with him
+                string stays = OsOfficerStays(cop);
+                if (stays != null) { why = stays; return; }
                 m.Nudged = true;                    // once: EA sets the next state, a later ask settles
                 if (s.CurrentInteraction != null) s.InteractionQueue.CancelInteraction(s.CurrentInteraction, false);
                 act = "nudge"; why = "cancel fight or theft";
@@ -202,6 +218,8 @@ namespace Ts3Fixes
             Sim cop;
             PoliceSituation officer = OsOfficerFor(s, out cop);
             if (OsCurfewCall(officer)) { why = "officer on a curfew call"; return; }
+            string stays = OsOfficerStays(cop);
+            if (stays != null) { why = stays; return; }
             bool curfew = false; int teenCount = 0;   // refused above
 
             if (m.Verdict == 0)

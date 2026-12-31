@@ -408,3 +408,27 @@ NOT DONE, next in order:
    (build/othersims-port-1231-hx.log) before relying on it.
 4. Seen, not changed: the settle also ends the officer's situation without asking whether the OFFICER is in sight or household.
 5. Other questions still keep memory-only clocks and records (pairs, vehicles, role hours, woohoo): no Sim is changed, not split.
+
+## Officer checks, and the verdict on the other clocks, 2026-12-31 (third round)
+
+Built: `OsOfficerStays(cop)` in CloudedOtherSimsVisitors.cs. It is asked before both settles (`OsVisitExitEmpty`, `OsVisitSettle`) and
+before the cancel of a stuck fight or theft. A household, selected or unknown-scope officer (`CqHousehold`), or one `TownieUnseen` does
+not clear: nothing is done and EA's course goes on for officer AND burglar; the next scan asks again. It asks what the burglar is asked,
+so an officer who sits in the car counts as seen. This closes point 4 of the list above. The tests for it are TEXT PINS only.
+
+NOT DONE: the whole of points 1 and 2 above (behaviour tests with stubs, the three household sites). No harness was started.
+The othersims selftest has NO game stubs: it compiles only the pure cores. The harness has to be written from nothing.
+Real methods to compile: OsAsk, OsAct, OsActOn, OsAskOr, OsAskBody (CloudedOtherSims.cs), OsServiceAsk, all of CloudedOtherSimsVisitors.cs,
+OsVisitCore.cs, OtherSimsCore, VcAsk and VcOnlyLeavers. Stub: CqHousehold, TownieUnseen, DrHeld, RtGate, OsTiedAsk, OsHeldAsk.
+
+Clocks written by a question, read in code:
+- Pairs (`OsPairOf`): harmless. The clock only turns hold into push. Only `OsPairPush` acts on a push, called by `OsPass` (own pass, off),
+  and the visitor clear takes only kLeave. `OsPollPairs` drops the record when the two part.
+- Vehicles (`OsVhRecord`): harmless for the same reason. The records are cleared only by `OsReset`; they are small.
+- WooHoo (`OsSitWooHoo`): leave it in the question. The act (`OsSitActHolds`) comes only after the question says "may go", so a clock
+  started only by the act would never start and the lot would hold for good. The record belongs to one situation object
+  [inferred: EA makes a new one for each WooHoo].
+- Role hours (`OsRhMinutesHere`): OPEN, a small fault, and not one that a pure question alone would cure. A question notes a true
+  time on the lot, but the record stays when the Sim leaves. If he comes back and was not asked on another lot in between, the old time
+  counts and the "role transit" wait is skipped, so his role can be ended early. The scan's own questions do this too. Fix: drop the
+  record when the Sim is no longer on that lot (for example in `OsRhStep`).
