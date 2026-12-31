@@ -509032,10 +509032,10 @@
           "retryOn": {
             "path": "",
             "matches": "found=True",
-            "oneFlip": "staff record check: found turns False once, when the lot is out",
             "maxS": 240
           },
           "everyS": 5,
+          "oneFlip": "staff record check: found turns False once, when the lot is out",
           "maxS": 300,
           "hollow": "the resort did not page out (first)"
         },
@@ -509167,10 +509167,10 @@
           "retryOn": {
             "path": "",
             "matches": "found=True",
-            "oneFlip": "staff record check: found turns False once, when the lot is out",
             "maxS": 240
           },
           "everyS": 5,
+          "oneFlip": "staff record check: found turns False once, when the lot is out",
           "maxS": 300,
           "hollow": "the resort did not page out (second)"
         },
@@ -509280,10 +509280,10 @@
           "retryOn": {
             "path": "",
             "matches": "found=True",
-            "oneFlip": "staff record check: found turns False once, when the lot is out",
             "maxS": 240
           },
           "everyS": 5,
+          "oneFlip": "staff record check: found turns False once, when the lot is out",
           "maxS": 300,
           "hollow": "the resort did not page out (after the load)"
         },
