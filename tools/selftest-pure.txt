@@ -717,6 +717,7 @@ tools/selftest/farsurface/run.ts TIMING
 tools/selftest/festivalcloud/run.ts PURE
 tools/selftest/fo6oracle/run.ts TIMING
 tools/selftest/frozenpageout/run.ts PURE
+tools/selftest/marine/run.ts PURE
 tools/selftest/genericcatchup/run.ts PURE
 tools/selftest/hbsail/run.ts PURE
 tools/selftest/cloudedleftovers/run.ts PURE
