@@ -102,7 +102,7 @@ for (const x of XFAIL) {
 }
 
 // mutants of the real code: [group whose cases must kill it, file, from, to]
-const V = 'CloudedOtherSimsVisitors.cs', G = 'CloudedOtherSims.cs', H = 'CloudedOtherSimsHeld.cs', S = 'CloudedOtherSimsService.cs', VC = 'CloudedVisitorClear.cs', RH = 'CloudedOtherSimsRoleHours.cs';
+const V = 'CloudedOtherSimsVisitors.cs', G = 'CloudedOtherSims.cs', H = 'CloudedOtherSimsHeld.cs', S = 'CloudedOtherSimsService.cs', VC = 'CloudedVisitorClear.cs';
 const MUTANTS: [string, string, string, string][] = [
   // 1: settled once, then the lot can go
   ['1', V, 'if (officer != null) officer.Exit();\n            bs.Exit();', 'if (officer != null) officer.Exit();'],
@@ -171,9 +171,9 @@ const MUTANTS: [string, string, string, string][] = [
   ['5', G, 'OsAnswer a = OsAsk(s, s.LotCurrent, carriers);', 'OsAnswer a = OsAct(s, s.LotCurrent, carriers);'],
   ['5', 'CloudedOtherSimsPairs.cs', 'OsAnswer a = OsAsk(s, lot, carriers);\n            if (a.Act != OtherSimsCore.kPush) return;', 'OsAnswer a = OsAct(s, lot, carriers);\n            if (a.Act != OtherSimsCore.kPush) return;'],
   // 6: the role-hour record (the cases that pass today)
-  ['6', RH, 'if (!sOsRhHere.TryGetValue(id, out h) || h.Lot != lot.LotId)', 'if (!sOsRhHere.TryGetValue(id, out h))'],
-  ['6', RH, 'h.Lot = lot.LotId; h.T0 = OsRhMin();', 'h.Lot = lot.LotId; h.T0 = 0;'],
-  ['6', RH, 'return OsRhMin() - h.T0;', 'return OsRhMin();'],
+  ['6', 'CloudedOtherSimsRoleHoursCore.cs', 'if (!d.TryGetValue(id, out h) || h.Lot != lot)', 'if (!d.TryGetValue(id, out h))'],
+  ['6', 'CloudedOtherSimsRoleHoursCore.cs', 'h.Lot = lot; h.T0 = now;', 'h.Lot = lot; h.T0 = 0;'],
+  ['6', 'CloudedOtherSimsRoleHoursCore.cs', 'return now - h.T0;', 'return now;'],
   ['6', 'CloudedOtherSimsRoleHoursCore.cs', 'if (hasGiver && !giverHere && minutesHere < kTransitMin)', 'if (hasGiver && minutesHere < kTransitMin)'],
   ['6', 'CloudedOtherSimsRoleHoursCore.cs', 'if (hasGiver && !giverHere && minutesHere < kTransitMin)', 'if (hasGiver && !giverHere && minutesHere < 0)'],
 ];
