@@ -1,6 +1,9 @@
 // Offline test of one take of our own lot page writer (mods/ts3fixes/src/CloudedPwTake.cs, docs/handoff/pw-wp5-1231.md).
 //   node tools/selftest/pagewriter/run.ts            every phase with every event and interrupt
 //   node tools/selftest/pagewriter/run.ts --mutate   each mutant must FAIL
+//   --mutate --only 0,5,9                             just these entries of muts (0-based); never the full proof
+// A kill is kept in build/selftest/pagewriter-killed.json and not run again while the source, the test and run.ts are unchanged, so a
+// stopped run goes on where it was. Delete that file to run everything again.
 // A mutant counts as killed only when it compiled, its exe started and the test failed on a check (exit 1 with a FAIL line).
 // A compile error, start error, crash, time limit or stale anchor is "not proven", counted apart; exit 0 only when every mutant is
 // killed or listed in EQUIVALENT with a reason. Before each compile the old exe is removed; a locked exe stops the run and names the file.
@@ -11,6 +14,7 @@ import { spawnSyncTree, alive } from '../../proctree.ts';
 import { mkdirSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { homedir } from 'node:os';
+import { createHash } from 'node:crypto';
 import { once } from '../mutant.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
@@ -176,18 +180,28 @@ if (process.argv.includes('--mutate')) guarded(() => {
   if (ctl.r !== 'pass') { console.log(`FAIL mutation control: ${ctl.r}${ctl.why ? ': ' + ctl.why : ''}`); process.exit(1); }
   const unknown = Object.keys(EQUIVALENT).filter(n => !muts.some(([m]) => m === n));
   if (unknown.length) { console.log('FAIL EQUIVALENT names no mutant: ' + unknown.join(', ')); process.exit(1); }
+  const at = process.argv.indexOf('--only');
+  const only = at < 0 ? null : (process.argv[at + 1] ?? '').split(',').map(x => /^\d+$/.test(x) ? Number(x) : -1);
+  if (only && (only.some(i => !muts[i]) || new Set(only).size !== only.length)) { console.log(`FAIL --only takes different numbers 0..${muts.length - 1}`); process.exit(1); }
+  const todo = only ? only.map(i => muts[i]) : muts;
+  const DONE = join(out, 'pagewriter-killed.json');
+  const key = createHash('sha256').update(src).update(readFileSync(join(import.meta.dirname, 'PwTakeTest.cs'))).update(readFileSync(import.meta.filename)).digest('hex');
+  let done: string[] = [];
+  try { const d = JSON.parse(readFileSync(DONE, 'utf8')); if (d.key === key) done = d.killed; } catch { /* none or half written: run all */ }
   let k = 0, s = 0, np = 0, eq = 0;
-  for (const [name, a, b] of muts) {
+  for (const [name, a, b] of todo) {
     if (EQUIVALENT[name]) { eq++; console.log(`EQUIVALENT ${name}: ${EQUIVALENT[name]}`); continue; }
+    if (done.includes(name)) { k++; console.log(`KILLED ${name} (earlier run)`); continue; }
+    const t0 = Date.now(), sec = () => `(${((Date.now() - t0) / 1000).toFixed(1)} s)`;
     let t: string;
     try { t = once(src, a, b); } catch (e: any) { np++; console.log(`NOT PROVEN ${name}: ${e.message}`); continue; }
     const r = run(t, '-mut');
-    if (r.r === 'killed') { k++; console.log(`KILLED ${name}`); }
-    else if (r.r === 'pass') { s++; console.log(`FAIL mutant survived: ${name}`); }
-    else { np++; console.log(`NOT PROVEN ${name}: ${r.why}`); }
+    if (r.r === 'killed') { k++; console.log(`KILLED ${name} ${sec()}`); done.push(name); writeFileSync(DONE, JSON.stringify({ key, killed: done })); }
+    else if (r.r === 'pass') { s++; console.log(`FAIL mutant survived: ${name} ${sec()}`); }
+    else { np++; console.log(`NOT PROVEN ${name} ${sec()}: ${r.why}`); }
   }
-  console.log(`mutants: ${k} of ${muts.length} killed, ${s} survived, ${np} not proven, ${eq} equivalent`);
-  process.exit(k + eq === muts.length ? 0 : 1);
+  console.log(`${only ? 'mutants (--only, not the full set)' : 'mutants'}: ${k} of ${todo.length} killed, ${s} survived, ${np} not proven, ${eq} equivalent`);
+  process.exit(k + eq === todo.length ? 0 : 1);
 });
 else guarded(() => {
   const r = run(src, '');
