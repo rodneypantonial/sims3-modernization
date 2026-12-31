@@ -10,6 +10,7 @@ export const rules = [
   { id: 'pending-once', n: 104, moments: 'write,start', source: 'chain-audit-1231 item 7' },
   { id: 'same-repro', n: 105, moments: 'write,start', source: 'chain-audit-1231 item 7' },
   { id: 'require-soft', n: 107, moments: 'write,start', source: 'chain-audit-1231 item 10' },
+  { id: 'recloud-refusal', n: 108, moments: 'write,start', source: 'chain-audit-1231 item 16' },
 ];
 
 type Repro = { id: string; steps?: any[] };
@@ -48,12 +49,21 @@ export const requireSteps = (job: any, steps: any[]) => Object.keys(job.logRequi
   hits: steps.flatMap(s => { const res = regexesOf(s).filter(r => sameLine(key, r)); return res.length ? [{ soft: s.soft !== undefined, res }] : []; }) }));
 export const requireSoft = (job: any, steps: any[]): string[] => requireSteps(job, steps).filter(x => x.hits.length && x.hits.every(h => h.soft)).map(x => x.key);
 
+// a re-cloud wait that knows only "recloud out": a refusal runs it to maxS, and a retry answer is never retried
+export const refusalBlind = (steps: any[]): string[] => steps.filter(s => {
+  const u = s.until;
+  return s.soft === undefined && u && JSON.stringify([u.cmd, u.args]).includes('recloud-poll') && !u.retryOn
+    && (u.all ?? []).some((c: any) => /recloud out/.test(c.matches ?? '')) && !/refused/i.test(JSON.stringify([u.all, u.failOn ?? null]));
+}).map(s => String(s.args?.args?.[0] ?? s.cmd));
+
 export function check(queue: string, json: any, repros: Map<string, Repro>): Finding[] {
   const out: Finding[] = [];
   for (const id of new Set(jobsOf(json).flatMap(reproIds))) {
     const steps = stepsOf(repros.get(id)?.steps ?? []);
     const o = olderLines(steps), p = pendingOnce(steps);
     if (o.length) out.push(J('older-lines', queue, `repro ${id}: value_check ${o.join(', ')} after a value_mark log "(?!)" accepts a line from before the event (second load, or the same line already read); mark the same log regex, or use beat`));
+    const r = refusalBlind(steps);
+    if (r.length) out.push(J('recloud-refusal', queue, `repro ${id}: re-cloud wait matches only "recloud out" with no retryOn (${r.slice(0, 3).join(', ')}); add retryOn on "recloud refused ... (retry)"`));
     if (p.length) out.push(J('pending-once', queue, `repro ${id}: "pending 0" read once (${p.join(', ')}): a good build can still be pending; add until or mustMatchRetryS`));
   }
   for (const j of jobsOf(json)) {
@@ -86,5 +96,8 @@ if (process.argv.includes('--self-check') && /lint-wait\.ts$/.test(process.argv[
   assert.equal(lit('^ts3fixes: recloud: out lot=0x[0-9A-F]'), 'recloud: out lot=0x');
   assert.equal(requireSoft(req, [{ ...step, soft: 'ok' }]).length, 1);
   assert.equal(requireSoft(req, [{ ...step, soft: 'ok' }, step]).length, 0, 'a hard step checks it too');
+  const wait = (x: object = {}) => ({ cmd: 'c', until: { cmd: 'reflect_call', args: { args: ['recloud-poll'] }, all: [{ path: '', matches: 'recloud out lot=' }], ...x } });
+  assert.equal(refusalBlind([wait()]).length, 1);
+  assert.equal(refusalBlind([wait({ retryOn: { matches: 'x' } })]).length, 0);
   console.log('lint-wait self-check ok');
 }
