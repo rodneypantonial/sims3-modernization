@@ -721,6 +721,7 @@ namespace Ts3Fixes
         {
             int[] c = PatchCounters();
             List<GameObject> busy = new List<GameObject>();
+            bool cut = ShortcutOn("cloudedrecloudcagedpets");   // Rodney 12-31: cancel, reset, cloud; off: as shipped
             foreach (ulong id in vector)
             {
                 IScriptProxy p = Simulator.GetProxy(new ObjectGuid(id));
@@ -729,6 +730,8 @@ namespace Ts3Fixes
                 foreach (Sim u in FpoUsers(g)) if (IsPlayerSim(u)) { c[kFpo + 22]++; return FrozenPageOutCore.HouseholdUser(g.GetType().Name); }   // household / selected / unknown scope: no reset, no cancel
                 busy.Add(g);
             }
+            // docs/416 sec. 1: a job of the in-play trigger never cancels an NPC user, it gives the lot up
+            if (!cut && RtOurs(lot.LotId)) foreach (GameObject g in busy) foreach (Sim u in FpoUsers(g)) return "a Sim uses " + g.GetType().Name + ": " + RcSimName(u) + " (retry)";
             foreach (GameObject g in busy) foreach (Sim u in FpoUsers(g)) if (RcCancelKept(u) && !TownieUnseen(u, null)) return FpoNoReturnUser(g, u);   // before any cancel: a rerun that still refuses disturbs nobody
             int wait = 0;
             List<GameObject> go = new List<GameObject>();
@@ -765,7 +768,6 @@ namespace Ts3Fixes
             {
                 bool thr = FpoThreaded(g);
                 if (FrozenPageOutCore.ResetExcluded(FpoTypeNames(g), thr)) { c[kFpo + 22]++; if (thr) c[kFpoGap2 + 3]++; return FrozenPageOutCore.ExcludedObj(g.GetType().Name); }
-                if (g.ActorsUsingMe.Count > 0 && FrozenPageOutCore.ResetLoses(FpoTypeNames(g))) return FrozenPageOutCore.Loses(g.GetType().Name);
                 todo.Add(g);
             }
             return null;
@@ -782,7 +784,7 @@ namespace Ts3Fixes
             catch (Exception x) { refuse = "frozen: reset scan threw " + x.GetType().Name + " (unknown scope)"; }
             yield return true;
             // our cancels need one step to take: scan again once, and whoever still holds an object is reset with it
-            if (FrozenPageOutCore.IsUsersWait(refuse))
+            if (ShortcutOn("cloudedrecloudcagedpets") && FrozenPageOutCore.IsUsersWait(refuse))
             {
                 todo.Clear();
                 try { refuse = FpoResetScan(lot, vector, todo, true); }

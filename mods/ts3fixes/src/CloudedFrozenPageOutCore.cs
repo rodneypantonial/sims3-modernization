@@ -307,14 +307,6 @@ namespace Ts3Fixes
             return false;
         }
 
-        // still used by a Sim one step after its cancel, and a reset would lose a trip, a load or a meal: the lot goes out later
-        static readonly string[] kResetLoses = { "Vehicle", "Stove", "WashingMachine", "Dryer" };
-        public static bool ResetLoses(IEnumerable<string> typeAndBaseNames)
-        {
-            foreach (string n in typeAndBaseNames) if (Array.IndexOf(kResetLoses, n) >= 0) return true;
-            return false;
-        }
-
         // after the reset the lot may hold no more objects than before (a reset never creates, a destroying one lowers the count)
         public static bool PostCount(int before, int after) { return after <= before; }
 
@@ -323,7 +315,6 @@ namespace Ts3Fixes
         public static bool IsUsersWait(string why) { return why != null && why.EndsWith(" user Sims in flight (retry)"); }
         public static string HouseholdUser(string cls) { return "frozen: household user on " + cls; }
         public static string ExcludedObj(string cls) { return "frozen: reset excluded " + cls + " (in use)"; }
-        public static string Loses(string cls) { return "frozen: reset would lose progress on " + cls + " (retry)"; }
         public static string StillBusy(string cls) { return "frozen: reset left " + cls + " in use"; }
         public static string Grew(int before, int after) { return "frozen: reset grew the lot " + before + " -> " + after; }
 

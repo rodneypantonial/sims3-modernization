@@ -64,3 +64,20 @@ lot, or using the object: nothing is touched.
   `--mutate`, recloud suite. New refusal lines need the inventory / docs; PLAN, docs, gate open.
 - Game test: NPC sitting at an object on a far lot, trigger page-out: `frozen user-cancel`, lot out in the same job, no "walk stale";
   NPC driving on the lot: `reset would lose progress`; household Sim using an object: lot stays, not cancelled.
+
+## Fourth pass 2026-12-31 (WIP, context cap)
+- The 3 "removed" pins were only in a scratch copy. Fail since 293ac1f2fb (detach moved to `RcSliceDetach`): pins outdated, updated.
+  Real fault behind them (switch `cloudedrecloudgapdetach`, off) [verified by reading]: the Global hold was released at the commit, one
+  sim step before `AcCapture`. Fixed: rehold at the commit, release again in the detach. feature/recloud-detach-1231 needs the same.
+- a9e93673ac changed freeze-reset behaviour with no switch: now behind `cloudedrecloudcagedpets` (off = as shipped).
+- "reset would lose progress" removed. IL EA 1.69 [verified, base classes only; subclass DoReset NOT swept]: `Vehicle.DoReset` =
+  lights and effects; `WashingMachine.DoReset` = EA's own `StopWashCycle` (finishes the cycle for the owner); Dryer has no
+  `DoReset`; `Stove.DoReset` destroys the food being cooked in its containment slots (an NPC's, not player-owned).
+- Old "trigger never cancels an NPC" rule (docs/416 sec. 1, f8346537fe): do not disturb NPCs on an unprompted job. Rodney 12-31
+  supersedes it for object users, BUT `RtNpcHold` (pre-check, commit, `RtGameOp` line ~2033) still holds a triggered lot with a Sim
+  on it, using it or heading there. So the planned game test "NPC at an object, lot out in same job" cannot pass with the trigger.
+  Open, needs a change in `RtNpcHold`.
+- Still refusing, NOT re-analysed: CowPlant, BabyDragon, MarineLifeBase, MinorPet, threaded. No class named `CowPlant` or
+  `BabyDragon` was found in the EA 1.69 GameplayObjects/Systems IL: the exclusion may match nothing. Check before the game test.
+- NOT done: recloud suite, recloudtrigger, householdexempt entries, default-ref edition and both compiles (`build-fixes.ts` reads
+  `game-copy/assemblies` or `TS3_REF_DIR`; `assemblies-ea169` also exists), selftest-all, repro, queue, test-audit.

@@ -1970,7 +1970,7 @@ namespace Ts3Fixes
                 // F step 6 (docs/399 S3, between the census and the facts): transient objects are reset (users cancelled first, one yield per object)
                 string[] rw = new string[1]; int[] rn = new int[1];
                 sRcStageCur = "reset";   // docs/1056 step 1: step label only, no line
-                if (sw != null)
+                if (sw != null && ShortcutOn("cloudedrecloudcagedpets"))
                 {
                     // others' changes up to here are still noticed; the stamp is then taken again without what the reset step touches
                     string st0 = RcStale(id, vector, swGen);
@@ -2269,7 +2269,7 @@ namespace Ts3Fixes
                 RcLap("record");
                 sl.Drop = rkDrop; sl.Stepped = stepped;
                 // cloudedrecloudgapdetach: a sliced drop detaches in the first slice's step; every flush runs it first (RcSliceTick)
-                if (sliced && ShortcutOn("cloudedrecloudgapdetach")) { sl.GapKept = RcLayout(kept); sl.GapIds = RcLotIds(id); }
+                if (sliced && ShortcutOn("cloudedrecloudgapdetach")) { sl.GapKept = RcLayout(kept); sl.GapIds = RcLotIds(id); if (stepped) FpoGlobalRehold(id); }   // the Global timers do not run in the gap
                 else RcSliceDetach(sl);
             }
             catch (Exception x)
@@ -2321,6 +2321,7 @@ namespace Ts3Fixes
             RcStage("detach");
             List<Inventory> empty = new List<Inventory>();
             s.Detached = RcDetach(s.Kept, empty);
+            FpoGlobalRelease(s.Id, true);   // held over a gap only (else already released: no-op)
             AcCapture(lot, s.Id, s.Drop);   // §217.6: a kept object keeps its alarms live   // docs/clouded-mutations-objtime.md §4: persisted alarms of the paged objects, before the drop clears them
             CphNote(lot, s.Id, s.Drop);   // §4.4: the home's babies and toddlers without a body, checked at the page-in
             if (s.Stepped) FpoGlobalRehold(s.Id);   // S3: the Global timers of the lot objects wait again until the drop ends (a flush or the last slice)
