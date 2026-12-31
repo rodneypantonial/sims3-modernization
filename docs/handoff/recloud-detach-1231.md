@@ -20,7 +20,8 @@ page row and the slice record; `RcSliceDetach` runs as the first drop step. Off:
 ## Tests
 - tools/selftest/recloud: `GapDiff` cases and 3 mutations; source checks for the save, arrival, flush and detach-first wiring
   (text checks, not a run of the flush).
-- tools/setup/build-fixes.ts compiles.
+- tools/selftest/recloud/run.ts rc=0, 262 of 262 mutations caught. tools/setup/build-fixes.ts compiles.
+- Queue dry-run: parses; 4 pin FAILs only (the `<build>` placeholders).
 
 ## Game run (not started)
 Queue tools/harness/queues/recloud-gap-detach-1231-ea.json (about 15 min), repro recloud-gap-detach-sv. Replace `<build>` in the
