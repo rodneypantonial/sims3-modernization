@@ -1,5 +1,5 @@
 {
- "note": "A pair-2 ts3fixes package on the older quit-reload-join-1229 asi: mod off with its notice, two saves under one name both written.",
+ "note": "A pair-2 ts3fixes package on the older quit-reload-join-1229 asi: mod off with its notice, two saves under one name both written. NEVER repin asi or iniBase (older pair-1 native is the point; final-repin-1231.js skips them). A matching pair FAILs on the MOD OFF mustMatch, never PASSes. Says nothing about the normal release pair.",
  "gateBranch": "merge/clouding-final-1231",
  "edition": "ea",
  "agentPackage": "game-copy/ts3agent.package.clfinal1231d-ea169",

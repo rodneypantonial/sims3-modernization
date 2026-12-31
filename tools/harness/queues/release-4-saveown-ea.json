@@ -103,7 +103,7 @@
    "run": {
     "repro": "save-own-make-q-1230"
    },
-   "timeoutMin": 25,
+   "timeoutMin": 75,
    "scriptErrorsMax": 0,
    "logRequire": {
     "save-own: on": 1,

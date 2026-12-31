@@ -1,5 +1,5 @@
 {
- "note": "NOT RUN, NOT PINNED (no asi, ini, packages or agent: pin the lane builds first). Needs EA 1.69. docs/1073. trip-wait-stuck is not here: it runs only in release-5-misc-ea (its ts3fixes: log keys come with bugfix/release-tests-fix2-1231).",
+ "note": "NOT RUN, NOT PINNED (no asi, ini, packages or agent: pin the lane builds first). Needs EA 1.69. docs/1073. trip-wait-stuck is not here: it runs only in release-5-misc-ea.",
  "repin": false,
  "repinReason": "not run; belongs to the trip-short-wait lane, only merged here; that lane pins its build before a run.",
  "stopQueueOnFail": false,

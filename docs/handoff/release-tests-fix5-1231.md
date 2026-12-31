@@ -13,11 +13,9 @@ Audit fixes to six test queues. Test files only, no game run.
 
 ## Left
 - test-audit V dialog-window on trip-wait-slow-1228 (dialog_expect 1800, cap 900), and no re-arm before its later loads (steps 12, 21, 26): the repro belongs to the fix2 agent.
-- release-5-misc-ea on this branch still has unprefixed keys: merge fix2 too, or trip-wait-stuck runs in no working queue.
 - test-audit V fix-missing on save-trip-hold-1222 (NOT ARMED, old pins): repin.
 
 Checks: JSON, fix-repro-check, fixes-require, repro-order-check (2 known), `repro-wiring-selftest.ts --self-check` exit 0 (the earlier exit 1 was a wrong file name, no missing module).
 
 Edit helper (scratch, uncommitted): C:\ts3wt\release-tests-fix5-1231-scratch\ed.js (ins/step/save/q).
 
-**Owed after the fold into merge/clouding-final-1231 (2026-12-31):** bugfix/release-tests-fix2-1231 is not merged yet. fix5 removed the duplicate trip-wait-stuck job in favour of the one in release-5-misc-ea (present here with the `ts3fixes:` keys from fix4; fix2 carries its version too, compare them when merging). No release queue may run before fix2 is merged.
