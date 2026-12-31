@@ -251,6 +251,7 @@
 // At the end the Bin ts3native.asi and ts3native.ini found at the start are put back as a pair (copies in probe-out/queue/bin-before/;
 // until 2026-10-24 the asi came from native/ts3native/out/, which left an old build next to a job ini in Bin). The restored asi is
 // named from docs/data/builds.json; a WARN line says when it is not a release build. Windows-only by nature (TS3W.exe, taskkill).
+import { recloudAutoFor } from './recloud-auto.ts';
 import { diskGate, sweepSaves } from './cleanup.ts';
 import { backupGate } from './backup-docs.ts';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
@@ -556,7 +557,7 @@ function tuningPinMiss(j: { fixesPackage?: string; logRequire?: Record<string, n
 }
 
 // every top-level job key queue.ts reads (Job type plus the optional extras); anything else is a typo or a profile key at the wrong level
-const JOB_KEYS = new Set(['id', 'recloudAuto', 'foldGroup', 'soloRepro', 'needs', 'lotTypePair', 'memAtLoad', 'sweepRewind', 'sweepResumeOf', 'atlasRequires', 'preflightGone', 'preflightExternal', 'clearUserDirs', 'atlasSet', 'dogfood', 'quitsGame', 'note', 'expectHang', 'asi', 'ini', 'defaultIni', 'optionsIni', 's3ppIni', 's3ssToml', 'apexProfiler', 'apexToml', 'dxvkConf', 'd3d9Dll', 'gameArgs', 'launch', 'fixes', 'fixesBuild', 'fixesPackage', 'iniBase', 'scriptErrorsAllow', 'fixesRequire', 'save', 'content', 'ccSet', 'ccLots', 'modSet', 'callSites', 'run', 'saveMatrix', 'pin', 'pinReason', 'rerunOf', 'shadowCheck', 'timeoutMin', 'minCounters', 'nativeRequire', 'logRequire', 'logForbid', 'logReport', 'neverLogControl', 'apexLogRequire', 'apexLogForbid', 'regexCases', 'noiseCheck', 'earlyGates', 'report', 'routingFailFast', 'scriptErrorsMax', 'scriptErrorsReport', 'scriptErrorsReportBefore', 'stopQueueOnFail', 'crashHunt', 'reuseSession', 'rewind', 'releaseDefaults', 'skipIfMissing', 'ourMods', 'agentArm', 'recordGif', 'rewindRequire', 'rewindAt', 'checkAt', 'expectFail', 'expectFailSeen', 'expectCrash', 'agentPackage', 'extraAsi', 'probeTestSqueeze', 'neverLogAllow', 'pairMismatch']);
+const JOB_KEYS = new Set(['id', 'recloudAuto', 'offOnPurpose', 'foldGroup', 'soloRepro', 'needs', 'lotTypePair', 'memAtLoad', 'sweepRewind', 'sweepResumeOf', 'atlasRequires', 'preflightGone', 'preflightExternal', 'clearUserDirs', 'atlasSet', 'dogfood', 'quitsGame', 'note', 'expectHang', 'asi', 'ini', 'defaultIni', 'optionsIni', 's3ppIni', 's3ssToml', 'apexProfiler', 'apexToml', 'dxvkConf', 'd3d9Dll', 'gameArgs', 'launch', 'fixes', 'fixesBuild', 'fixesPackage', 'iniBase', 'scriptErrorsAllow', 'fixesRequire', 'save', 'content', 'ccSet', 'ccLots', 'modSet', 'callSites', 'run', 'saveMatrix', 'pin', 'pinReason', 'rerunOf', 'shadowCheck', 'timeoutMin', 'minCounters', 'nativeRequire', 'logRequire', 'logForbid', 'logReport', 'neverLogControl', 'apexLogRequire', 'apexLogForbid', 'regexCases', 'noiseCheck', 'earlyGates', 'report', 'routingFailFast', 'scriptErrorsMax', 'scriptErrorsReport', 'scriptErrorsReportBefore', 'stopQueueOnFail', 'crashHunt', 'reuseSession', 'rewind', 'releaseDefaults', 'skipIfMissing', 'ourMods', 'agentArm', 'recordGif', 'rewindRequire', 'rewindAt', 'checkAt', 'expectFail', 'expectFailSeen', 'expectCrash', 'agentPackage', 'extraAsi', 'probeTestSqueeze', 'neverLogAllow', 'pairMismatch']);
 // ---- vanilla mode (docs/236): what a job may not ask for without ts3native/ts3fixes, and the checks the row names as N/A
 // results md cell: at most `max` chars, cut at an item boundary (", " / "; " / "<br>") and marked, never inside a number
 // (docs/277 §1: the cut at 400 turned aut_l0_pairn_hh 397 / 3163 into "3" / "316"; full values stay in the jsonl row)
@@ -566,12 +567,7 @@ export const mdCell = (x: string, max = 400) => {
   const head = t.slice(0, max), at = Math.max(head.lastIndexOf(', '), head.lastIndexOf('; '), head.lastIndexOf('<br>'));
   return `${at > 0 ? head.slice(0, at) : head} [cut: full row in the jsonl]`;
 };
-// docs/416: the in-play re-cloud trigger re-clouds lots on its own; a job that does not test it runs with it off (job key
-// recloudAuto: true or a "recloud-auto:" harness step anywhere in the job's run turns it on). null = no ts3fixes in the job
-export function recloudAutoFor(j: { recloudAuto?: true; run?: unknown }, noOurs: boolean): boolean | null {
-  if (noOurs) return null;
-  return j.recloudAuto === true || JSON.stringify(j.run ?? {}).includes('recloud-auto:');
-}
+export { recloudAutoFor };
 
 export const VANILLA_NA = ['asi build check', 'ts3fixes build check', 'ts3native.log version gate', 'ts3native.ini features', 'hook FAIL lines and route hook state', 'counter gate and /native counters', 'ts3fixes activity'];
 // "ourMods": false: a plain profile window or one repro (queue repros run --no-load, so no restart; its steps must not need ts3fixes); anything

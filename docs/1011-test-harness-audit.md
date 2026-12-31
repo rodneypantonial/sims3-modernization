@@ -411,3 +411,5 @@ fails. The crash had another cause: the saved output shows it next time. A new u
 **Static review.** Checked: the guarded call sites in `queue.ts`, the error codes, the gate row text; self-checks of
 `live-read.ts`, `gate-check.ts` and `queue.ts`. Not run: selftest-all, a gate, mutants, the game. No reproduction of the
 v037final4 crash.
+
+Rule 481 `dead-switch` (2026-12-31, `tools/harness/audit/dead-switch.ts`): a job that runs a shipped-ON ts3fixes switch OFF and so kills other shipped-ON ones is a violation; `"offOnPurpose": { "<switch>": "<reason>" }` (job or queue) excuses it unless the job or queue claims to prove a killed switch. Dependencies come from one-line `static bool XOn()` gates only.
