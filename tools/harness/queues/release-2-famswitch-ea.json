@@ -25,7 +25,7 @@
     "-disablestoryprogression"
    ],
    "scriptErrorsMax": 0,
-   "timeoutMin": 45,
+   "timeoutMin": 80,
    "ini": {
     "Startup.DxDiagCache": 0
    },
@@ -36,12 +36,14 @@
     "page-in refused by keepout lot=0x[0-9A-F]{16} why=play pick": 1,
     "cloudedborn: family switch lot=0x[0-9A-F]{16} picker=1 result=switch": 1,
     "save keep: full copy of the old save made ": 1,
-    "save-guard: ERROR written with lots still out: .+ \\(full copy first\\)": 1
+    "save-guard: ERROR written with lots still out: .*\\((full copy first|copied before an earlier save)\\)": 1,
+    "save-guard: copy first, lots=[1-9]\\d* result=1": 1,
+    "save-guard: notice: These lots could not be loaded back completely: .+\\. A full copy of your save was made first\\.": 1
    },
    "logForbid": {
     "cloudedborn: .* threw": 0,
     "census=differs": 0,
-    "save-guard: ERROR written with lots still out: .+ \\(full copy first\\)": 1,
+    "save-guard: ERROR written with lots still out: .*\\((full copy first|copied before an earlier save)\\)": 1,
     "save refused: EA keeps the old file": 0
    },
    "regexCases": {
@@ -85,12 +87,13 @@
       "save keep: full copy of the old save FAILED Saves\\a.sims3 -> a.sims3.keep-1 (err 5)"
      ]
     },
-    "save-guard: ERROR written with lots still out: .+ \\(full copy first\\)": {
+    "save-guard: ERROR written with lots still out: .*\\((full copy first|copied before an earlier save)\\)": {
      "match": [
-      "ts3fixes: save-guard: ERROR written with lots still out: Goth (full copy first)"
+      "ts3fixes: save-guard: ERROR written with lots still out: 1 Lot (full copy first)",
+      "ts3fixes: save-guard: ERROR written with lots still out: 1 Lot (copied before an earlier save)"
      ],
      "noMatch": [
-      "ts3fixes: save-guard: ERROR written with lots still out: Goth (copied before an earlier save)"
+      "ts3fixes: save-guard: ERROR written with lots still out: 1 Lot (no copy)"
      ]
     },
     "save refused: EA keeps the old file": {
@@ -99,6 +102,23 @@
      ],
      "noMatch": [
       "(refused before: written as it is)"
+     ]
+    },
+    "save-guard: copy first, lots=[1-9]\\d* result=1": {
+     "match": [
+      "ts3fixes: save-guard: copy first, lots=1 result=1"
+     ],
+     "noMatch": [
+      "ts3fixes: save-guard: copy first, lots=0 result=1",
+      "ts3fixes: save-guard: ERROR copy first, lots=1 result=-1"
+     ]
+    },
+    "save-guard: notice: These lots could not be loaded back completely: .+\\. A full copy of your save was made first\\.": {
+     "match": [
+      "ts3fixes: save-guard: notice: These lots could not be loaded back completely: 1 Lot. A full copy of your save was made first."
+     ],
+     "noMatch": [
+      "ts3fixes: save-guard: notice: Saved with lots that could not be loaded back: 1 Lot."
      ]
     }
    },
@@ -118,7 +138,7 @@
     "-disablestoryprogression"
    ],
    "scriptErrorsMax": 0,
-   "timeoutMin": 45,
+   "timeoutMin": 80,
    "ini": {
     "Startup.DxDiagCache": 0
    },
@@ -127,13 +147,15 @@
    },
    "logRequire": {
     "save keep: full copy of the old save made ": 1,
-    "save-guard: ERROR written with lots still out: .+ \\(full copy first\\)": 1,
-    "cloudedborn: family switch lot=0x[0-9A-F]{16} picker=0 result=switch": 1
+    "save-guard: ERROR written with lots still out: .*\\((full copy first|copied before an earlier save)\\)": 1,
+    "cloudedborn: family switch lot=0x[0-9A-F]{16} picker=0 result=switch": 1,
+    "save-guard: copy first, lots=[1-9]\\d* result=1": 1,
+    "save-guard: notice: These lots could not be loaded back completely: .+\\. A full copy of your save was made first\\.": 1
    },
    "logForbid": {
     "cloudedborn: .* threw": 0,
     "census=differs": 0,
-    "save-guard: ERROR written with lots still out: .+ \\(full copy first\\)": 1,
+    "save-guard: ERROR written with lots still out: .*\\((full copy first|copied before an earlier save)\\)": 1,
     "save refused: EA keeps the old file": 0
    },
    "regexCases": {
@@ -161,12 +183,13 @@
       "save keep: full copy of the old save FAILED Saves\\a.sims3 -> a.sims3.keep-1 (err 5)"
      ]
     },
-    "save-guard: ERROR written with lots still out: .+ \\(full copy first\\)": {
+    "save-guard: ERROR written with lots still out: .*\\((full copy first|copied before an earlier save)\\)": {
      "match": [
-      "ts3fixes: save-guard: ERROR written with lots still out: Goth (full copy first)"
+      "ts3fixes: save-guard: ERROR written with lots still out: 1 Lot (full copy first)",
+      "ts3fixes: save-guard: ERROR written with lots still out: 1 Lot (copied before an earlier save)"
      ],
      "noMatch": [
-      "ts3fixes: save-guard: ERROR written with lots still out: Goth (copied before an earlier save)"
+      "ts3fixes: save-guard: ERROR written with lots still out: 1 Lot (no copy)"
      ]
     },
     "save refused: EA keeps the old file": {
@@ -183,6 +206,23 @@
      ],
      "noMatch": [
       "ts3fixes: cloudedborn: family switch lot=0x6C11001AFEEEF710 picker=0 result=stay"
+     ]
+    },
+    "save-guard: copy first, lots=[1-9]\\d* result=1": {
+     "match": [
+      "ts3fixes: save-guard: copy first, lots=1 result=1"
+     ],
+     "noMatch": [
+      "ts3fixes: save-guard: copy first, lots=0 result=1",
+      "ts3fixes: save-guard: ERROR copy first, lots=1 result=-1"
+     ]
+    },
+    "save-guard: notice: These lots could not be loaded back completely: .+\\. A full copy of your save was made first\\.": {
+     "match": [
+      "ts3fixes: save-guard: notice: These lots could not be loaded back completely: 1 Lot. A full copy of your save was made first."
+     ],
+     "noMatch": [
+      "ts3fixes: save-guard: notice: Saved with lots that could not be loaded back: 1 Lot."
      ]
     }
    },

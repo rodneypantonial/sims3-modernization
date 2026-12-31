@@ -438225,7 +438225,18 @@
           "name": "Repro-family-switch-1227-picker"
         },
         "waitS": 10,
-        "note": "house still in: makes the old file the later save has to copy (a new game has none)"
+        "note": "house still in: makes the old file the later save has to copy (a new game has none)",
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        }
       },
       {
         "cmd": "respond_dialog",
@@ -438422,7 +438433,18 @@
           "name": "Repro-family-switch-1227-picker"
         },
         "waitS": 10,
-        "note": "the save with the accepted house out goes through: full copy of the old save first, one warning"
+        "note": "the save with the accepted house out goes through: full copy of the old save first, one warning",
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        }
       },
       {
         "cmd": "respond_dialog",
@@ -439221,7 +439243,18 @@
           "name": "Repro-family-switch-1227-et"
         },
         "waitS": 10,
-        "note": "house still in: makes the old file the later save has to copy (a new game has none)"
+        "note": "house still in: makes the old file the later save has to copy (a new game has none)",
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        }
       },
       {
         "cmd": "respond_dialog",
@@ -439490,7 +439523,18 @@
           "name": "Repro-family-switch-1227-et"
         },
         "waitS": 10,
-        "note": "first save with the accepted house out: full copy first, one warning"
+        "note": "first save with the accepted house out: full copy first, one warning",
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        }
       },
       {
         "cmd": "respond_dialog",
