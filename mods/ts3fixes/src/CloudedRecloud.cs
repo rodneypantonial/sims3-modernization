@@ -3192,6 +3192,7 @@ namespace Ts3Fixes
             if (op == "recloud-quithold") { sRcQuitHold = true; return "recloud: quithold on"; }
             if (op == "recloud-quitstate") { RcSlice q = sRcSlice; return "recloud: quitstate lot=0x" + (q != null ? q.Id : 0UL).ToString("X16") + " at=" + (q != null ? q.Next : 0) + " hold=" + (sRcQuitHold ? 1 : 0); }
             if (op == "recloud-askhold") { sRcAskHold = true; sRcAskState = "none"; return "recloud: askhold on"; }
+            if (op == "recloud-askrelease") { if (sRcAskState == "holding") sRcAskState = "released"; return "recloud: askrelease state=" + sRcAskState; }
             if (op == "recloud-askstate") return "recloud: askstate armed=" + (sRcAskHold ? 1 : 0) + " state=" + sRcAskState;
             if (op.StartsWith("recloud-would:"))   // gap2-rerun4: read only, would the NPC home pick take this lot (agent choose asks per home)
             {
