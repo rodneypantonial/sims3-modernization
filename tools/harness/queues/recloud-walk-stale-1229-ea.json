@@ -1,5 +1,5 @@
 {
-  "note": "docs/handoff/recloud-walk-stale-1229: re-clouds after a save, cloudedrecloudfarroute on against off. Count per arm: \"walk stale\" and \"walk ids stale\" lines, \"recloud: stale lot=... changed:\" (names the part), the finish line re-clouded and refused, and whether status reaches queued=0 running=0 within 900 s. Not a timing run. Not run.",
+  "note": "SUPERSEDED by recloud-walk-stale-forced-1231-ea, do not run. docs/handoff/recloud-walk-stale-1229: re-clouds after a save, cloudedrecloudfarroute on against off. Count per arm: \"walk stale\" and \"walk ids stale\" lines, \"recloud: stale lot=... changed:\" (names the part), the finish line re-clouded and refused, and whether status reaches queued=0 running=0 within 900 s. Not a timing run. Not run.",
   "stopQueueOnFail": false,
   "edition": "ea",
   "gateBranch": "bugfix/recloud-walk-stale-1229",
