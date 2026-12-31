@@ -223,3 +223,14 @@ Left:
 - Before the run: mutation test done, build and register the set, replace `<build>` in the pins.
 - Audit: exit 0, one time-limit proposal (timeoutMin 35, all allowed waits 71 min). Dry-run `--no-preflight`: exit 0, pins missing.
 - Unverified: the 12 lot ids page out without the far-sim switches (at least 5 of 13 with the venue lot must).
+
+## Round 16: test gaps and queue edits (stopped at the context limit)
+
+Done: adapter shadow-throw and seal-once mutants (70 of 70, C:\ts3wt\_selftest-logs\pwjoin16-adapter-mutate.log), port of 3fbc5be5d4, repro pw-shadow-sv, both pw-shadow smoke queues.
+
+Open:
+- Checks not run after these edits: ts3fixes and ts3agent 1.67 and 1.69, recloudtrigger, recloud, test-audit.ts, queue dry-run of both files.
+- pwnative harness does not compile: clouded-pw-pack.inl 320-321 needs g_clSet, g_clSetN, ClFind. Add a test-settable row to tools/selftest/pwnative/pwnative-test.cpp (cover the shadow open with and without a row), then plain, then --mutate (timeout 3600, log pwjoin16-pwnative-mutate.log).
+- pwnatbodies harness does not compile: tools/selftest/pwnatbodies/pwrow-test.cpp needs PwMeta::ea, g_pwEa.eaPage and PwPairDir (clouded-pw-row.inl line 11). Fakes are at lines 11 and 15.
+- 6625b5c19d not taken: it conflicts, the born second pass requeue it extends (from df1aa7102c on) is not in this branch.
+- PwShadow.Tick also swallows a ResetException (its catch has no pass-through). Not changed.
