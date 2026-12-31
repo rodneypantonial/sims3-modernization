@@ -41,4 +41,4 @@ Fixed in this round: 5, 9, 8, 7, 13, 2, 3, 10 (one commit each).
 ## Tests (this round)
 - `node tools/selftest/pagewriter/run.ts`: ok, 306703 checks.
 - ts3fixes built with `/define:TS3_PAGEWRITER` (temporary edit, reverted) against `game-copy/assemblies-ea169` and `game-copy/assemblies` (taken as Steam 1.67 [inferred]): both rc 0.
-- Mutants of the changed parts: `--only` 35 entries, result in `C:/ts3wt/pw-take-scratch/pw-take-mut.log`. No full run of all 102.
+- Mutants of the changed parts (`--only`): all 16 new ones and the other touched ones killed; one stale anchor ("an interrupt inside a step is lost") corrected and killed alone. No full run of the list.

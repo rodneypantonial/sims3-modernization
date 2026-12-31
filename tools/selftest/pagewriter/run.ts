@@ -137,7 +137,7 @@ const muts: [string, string, string][] = [
   ['the booking goes to the next world', 'mHalf.Clear(); mOwed', 'mOwed'],
   ['a clock that throws is waited for', 'bool over = true;', 'bool over = false;'],
   ['a quit leaves a booking', '{ s.Held &= PwState.Row; return PwPhase.End; }', 'return PwPhase.End;'],
-  ['an interrupt inside a step is lost', 'if (mPend == PwEvent.More || why', 'if (why'],
+  ['an interrupt inside a step is lost', 'if (mPend == PwEvent.More || Rank', 'if (Rank'],
   ['an interrupt inside a step acts at once', 'if (mIn)\n            {', 'if (false)\n            {'],
   ['another lot stops the take', 'if (lot != 0 && lot != mLot) return;', ''],
   ['the poll is not asked', 'e = G.Poll(mLot);', ''],
