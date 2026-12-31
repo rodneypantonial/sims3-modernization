@@ -93,8 +93,19 @@ static const wchar_t* PwPairDir() {
     if (_snwprintf_s(g_pwPairDir, MAX_PATH, _TRUNCATE, L"%s\\pwpairs", p) < 0 || (!CreateDirectoryW(g_pwPairDir, NULL) && GetLastError() != ERROR_ALREADY_EXISTS)) g_pwPairDir[0] = 0;
     return g_pwPairDir[0] ? g_pwPairDir : NULL;
 }
+static DWORD g_pwStamp;  // this process's part of a pair name; the selftest sets another session's
+static DWORD PwStamp() {  // seconds since 1601 at the first pair, low 32 bits. Sim thread
+    if (!g_pwStamp) {
+        FILETIME t;
+        GetSystemTimeAsFileTime(&t);
+        g_pwStamp = (DWORD)((((ULONGLONG)t.dwHighDateTime << 32) | t.dwLowDateTime) / 10000000ull);
+    }
+    return g_pwStamp;
+}
+// mutant: ["a later session takes the same names", "dir, id, gen, PwStamp(),", "dir, id, gen, 0ul,"]
 static bool PwPairName(wchar_t* out, const wchar_t* dir, ClU64 id, DWORD gen, const wchar_t* side) {
-    return _snwprintf_s(out, MAX_PATH - 8, _TRUNCATE, L"%s\\pair.%016I64x.%08lx.%s.%s.pwpage", dir, id, gen, TS3A_PICK(L"steam167", L"ea169", L"retail167"), side) >= 0;  // 8: ".temp"
+    return _snwprintf_s(out, MAX_PATH - 8, _TRUNCATE, L"%s\\pair.%016I64x.%08lx.%08lx.%s.%s.pwpage", dir, id, gen, PwStamp(),
+                        TS3A_PICK(L"steam167", L"ea169", L"retail167"), side) >= 0;  // 8: ".temp"
 }
 static PwSlot* PwFind(uint32_t take) {  // under g_pwLock; a cancelled take is gone for its caller
     for (PwSlot& s : g_pw)

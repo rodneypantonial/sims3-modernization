@@ -332,6 +332,21 @@ static void TestPwShadow() {
     TpwShadowEnd(76);
     DeleteFileW(g_tpwOwn), DeleteFileW(g_tpwCopy);
 
+    wchar_t first[2][MAX_PATH];  // the same lot and gen in two sessions: two pairs
+    const DWORD stamp0 = g_pwStamp;
+    g_pwPairs = 0;
+    for (int session = 0; session < 2; session++) {
+        g_pwStamp = 1 + session;
+        TpwShadowPost(79), TpwRun();
+        assert(TpwPoll(79) == 1);
+        TpwShadowEnd(79);
+        if (!session) wcscpy_s(first[0], g_tpwOwn), wcscpy_s(first[1], g_tpwCopy);
+    }
+    assert(g_pwPairs == 2 && TcoHas(first[0]) && TcoHas(first[1]) && TcoHas(g_tpwOwn) && TcoHas(g_tpwCopy));
+    assert(_wcsicmp(first[0], g_tpwOwn) && _wcsicmp(first[1], g_tpwCopy));
+    DeleteFileW(first[0]), DeleteFileW(first[1]), DeleteFileW(g_tpwOwn), DeleteFileW(g_tpwCopy);
+    g_pwStamp = stamp0;
+
     for (int forget = 0; forget < 2; forget++) {  // abort and forget: the session's own clean-up
         TpwShadow();
         g_pwSess = {};
