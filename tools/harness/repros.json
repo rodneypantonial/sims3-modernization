@@ -554297,6 +554297,9 @@
     "note": "NOT RUN (2026-12-31). RabbitHoleCloud=1: snap, cloud, page in, compare; cloud again, save with the lot out, compare; compare again after reload.",
     "expect": "recloud out for City Hall, rh-keep kept>=1, census=equal, counts objects=N/N classes=same lost=0 after each page-in and after reload",
     "regexCases": {
+      "cloudedborn: status left [0-9]+ marks [1-9]": {"match":["cloudedborn: status left 0 marks 1 ok 0 failed 0","cloudedborn: status left 1 marks 1 ok 0 failed 0"],"noMatch":["cloudedborn: status left 1 marks 0 ok 0 failed 0"]},
+      "done=True": {"match":["secondpass done=True"],"noMatch":["secondpass done=False"]},
+      "^recloud-auto: on$": {"match":["recloud-auto: on"],"noMatch":["recloud-auto: off"]},
       "ts3fixes: recloud rh-keep lot={{hex16:LOT}} kept=[1-9][0-9]* ": {
         "match": [
           "ts3fixes: recloud rh-keep lot={{hex16:LOT}} kept=3 inside-npc=0"
@@ -555181,6 +555184,8 @@
     "note": "NOT RUN (2026-12-31). Control, RabbitHoleCloud=0: same lot and steps, the page-out is refused by the rabbit hole rule, no page-in step.",
     "expect": "refused by the rabbit hole rule, no rh-keep, counts N/N twice",
     "regexCases": {
+      "cloudedborn: status left [0-9]+ marks [1-9]": {"match":["cloudedborn: status left 0 marks 1 ok 0 failed 0","cloudedborn: status left 1 marks 1 ok 0 failed 0"],"noMatch":["cloudedborn: status left 1 marks 0 ok 0 failed 0"]},
+      "done=True": {"match":["secondpass done=True"],"noMatch":["secondpass done=False"]},
       "^recloud-auto: off$": {
         "match": [
           "recloud-auto: off"
@@ -557396,6 +557401,11 @@
     "note": "NOT RUN (2026-12-31). RabbitHoleCloud=1, Monday 10:00: take-out with NPCs inside (inside-npc>=1, else HOLLOW), ids checked after page-in and after save and reload.",
     "expect": "rhids n>=1; rhwho desc=n live=n twice=0 both times",
     "regexCases": {
+      "done=True": {"match":["secondpass done=True"],"noMatch":["secondpass done=False"]},
+      "^recloud: recloud (out|refused) lot=0x[0-9A-F]{16}": {"match":["recloud: recloud refused lot=0x0908001F397A8970: occupied"],"noMatch":["recloud: running"]},
+      "clouded-savecomplete: status on=1 out=0 lots=[1-9][0-9]* ": {"match":["clouded-savecomplete: status on=1 out=0 lots=1 queued=1 running=0 reclouded=0 refused=0 hold=1 recloud-pending=0"],"noMatch":["clouded-savecomplete: status on=1 out=1 lots=1 queued=0 running=0 reclouded=0 refused=0 hold=1 recloud-pending=0","clouded-savecomplete: status on=1 out=0 lots=0 queued=0 running=0 reclouded=0 refused=0 hold=1 recloud-pending=0","clouded-savecomplete: status on=0 out=0 lots=1 queued=0 running=0 reclouded=0 refused=0 hold=1 recloud-pending=0"]},
+      " queued=0 running=0 ": {"match":["clouded-savecomplete: status on=1 out=0 lots=1 queued=0 running=0 reclouded=0 refused=0 hold=1 recloud-pending=0"],"noMatch":["clouded-savecomplete: status on=1 out=0 lots=1 queued=1 running=0 reclouded=0 refused=0 hold=1 recloud-pending=0","clouded-savecomplete: status on=1 out=0 lots=1 queued=0 running=1 reclouded=0 refused=0 hold=1 recloud-pending=0"]},
+      "^recloud-auto: on$": {"match":["recloud-auto: on"],"noMatch":["recloud-auto: off"]},
       "cloudedborn: status left [0-9]+ marks [1-9]": {
         "match": [
           "cloudedborn: status left 0 marks 1 ok 0 failed 0",
@@ -558235,6 +558245,9 @@
     "note": "NOT RUN (2026-12-31). RabbitHoleCloud=1: take-out held (recloud-askhold), one kept NPC sent out by EA interaction cancel, hold released.",
     "expect": "NPC outside once; lot refused or out; every inside id still there once",
     "regexCases": {
+      "done=True": {"match":["secondpass done=True"],"noMatch":["secondpass done=False"]},
+      "state=holding$": {"match":["recloud: askstate armed=0 state=holding"],"noMatch":["recloud: askstate armed=1 state=none"]},
+      "outside=1$": {"match":["recloud: rhout id=0x00000000000001A2 sims=1 outside=1"],"noMatch":["recloud: rhout id=0x00000000000001A2 sims=1 outside=0"]},
       "cloudedborn: status left [0-9]+ marks [1-9]": {
         "match": [
           "cloudedborn: status left 0 marks 1 ok 0 failed 0",
