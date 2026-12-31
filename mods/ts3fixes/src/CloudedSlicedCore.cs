@@ -14,7 +14,8 @@ namespace Ts3Fixes
         public const double kMinMs = 2, kMaxMs = 8;   // during play: 2 wanted, 8 at most, also for a waiting household Sim (was 35, past its cap 50)
         // the last check before a take-out reads every Sim in one step: a slice could miss a Sim that moved or set off behind it
         public const double kWholeMaxMs = 50;
-        public static double CommitMs(bool whole) { return whole ? kWholeMaxMs : kMaxMs; }
+        // late = checks of this lot that ran out of time: kMaxMs for the first two tries, then 16, 32, kWholeMaxMs ms
+        public static double CommitMs(bool whole, int late) { return !whole || late < 2 ? kMaxMs : Math.Min(kWholeMaxMs, kMaxMs * (1 << Math.Min(late - 1, 3))); }
         public const double kPreloadSpanMs = 7500;   // a preload takes 2 ms a frame, more only if its work would not fit in this time
         public const double kEdgeCapMs = 5000;       // Rodney 12-07: a household Sim waits at most 5 s, game running
         public const double kHardCapMs = 30000;      // past the cap the Sim keeps waiting while loading at kMaxMs; this long ends it with a flush

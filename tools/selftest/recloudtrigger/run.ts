@@ -66,8 +66,9 @@ function shapes(S: Record<string, string>): [string, boolean][] { const { rt, nc
   ['route cross: a far NPC is answered before its route is read', rt.includes('bool far = r == null && RtFar(x, m.Box);') && rt.includes('if (r == null && !far && RtRouteTo(x, lot, until)) r = "route";')],
   ['route cross: a parked vehicle is not skipped before the far rule, the last check asks the fresh scan', rt.includes('if (box == null || !x.Routing && x.V == null || RecloudTriggerCore.BlindHolds(') && rt.includes('return x == null ? RtHeld("not in the last check") : !RtFar(x, sRtFresh.Box) && RtCrosses(x, sRtFresh.Box);')],
   ['scan time: RtScan time goes into the step max line', rt.includes('sRtScanUs += CbNowUs() - t0;') && rt.includes('" scan-us=" + sRtScanUs')],
-  ['last check: fresh scan, one step, at most RtCommitUs, over it refused', rt.includes('sRtFresh = RtScan(Sims3.Gameplay.Queries.GetObjects<Sim>());') && rt.includes('return RtCheckWhole("commit", lot, sRtFresh, t0);') && rt.includes('CloudedSlicedCore.CommitMs(ShortcutOn("cloudedwholecheck")) * 1000')],
-  ['sim check: the check an act follows stops only at RtCommitUs', rt.includes('string hold = RtNpcHold(lot, m, t0 + (long)RtCommitUs(), "the Sim check ran out of time (retry)");') && rt.includes('if (over != null && !first && CbNowUs() >= until) return over;') && nc.includes('RtCheckWhole("npc-cancel", lot, m, t0);')],
+  ['last check: fresh scan, one step, over RtCommitUs refused and counted per lot', rt.includes('sRtFresh = RtScan(Sims3.Gameplay.Queries.GetObjects<Sim>());') && rt.includes('return RtCheckWhole("commit", lot, sRtFresh, t0);') && nc.includes('RtCheckWhole("npc-cancel", lot, m, t0);') && rt.includes('long limit = (long)RtCommitUs(lot.LotId);') && rt.includes('sRtSlow[lot.LotId] = late + 1;') && rt.includes('CloudedSlicedCore.CommitMs(play && ShortcutOn("cloudedwholecheck"), late) * 1000')],
+  ['sim check: the check an act follows stops only at RtCommitUs, a route walk out of time counts', rt.includes('string hold = RtNpcHold(lot, m, t0 + limit, kRtLate);') && rt.includes('if (over != null && !first && CbNowUs() >= until) return over;') && rt.includes('bool timeout = hold == kRtLate || hold != null && sRtWalkLate;') && rt.includes('if (walked == -1) sRtWalkLate = true;')],
+  ['last check: more time only per lot, forgotten when it goes out or the world loads, not while paused or out of live play', rt.includes('sRtCoolUntil.Remove(id); sRtSlow.Remove(id);') && rt.includes('sRtSlow.Clear();') && rt.includes('!GameStates.IsEditTownState && !RcPaused();')],
   ['pre-check: sliced, the same lot goes on', /if \(why == kRtMore\) return;[^\n]*\n\s*p\.Next\+\+;/.test(rt) && rt.includes('CloudedSlicedCore.kMinMs * 1000), kRtMore)')],
   ['a far NPC that arrives on a lot that is out pages it in: lot hook, CaArrive, CbFirst; CaStep retries', /CaArrive\(\(Sim\)\(object\)this, lot,/.test(ven) && /CbFirst\(lot, "arrive " \+ why\);/.test(arr) && /CbFirst\(w\.L, "arrive deferred"\);/.test(arr)],
   ['route cross: the hold (pre-check, facts, commit) asks every routing Sim', /bool crosses = r == null && !far && \(RtCrossOn\(\) \|\| x\.Hh\) && RtCrosses\(x, m\.Box\);[^\n]*\n\s*if \(r == null && !crosses\) \{ RtNcFree\(s, lot\.LotId\); continue; \}\s*int vcWhy;\s*if \(!x\.Hh && r == "on the lot" && m\.Clear && VcAsk\([^\n]*\{ m\.Vc\.Add\(s\); continue; \}\s*if \(!x\.Hh && r != "on the lot" && m\.Cancel\)\s*\{\s*RtNc c = RtNcAsk\(s, r, lot\.LotId\);\s*if \(c != null\) \{ m\.Nc\.Add\(c\); continue; \}\s*\}\s*if \(crosses\) return "a planned route crosses the lot: /.test(rt)],
@@ -245,7 +246,10 @@ if (process.argv.includes('--mutate')) {
   });
   // wiring mutants (docs/416 §5 slicing + stale abort): each must break a source-shape check
   const wire: [string, string, string, string][] = [
-    ['rt', 'last check back on the slice limit', 't0 + (long)RtCommitUs(), "the Sim check', 't0 + (long)(CloudedSlicedCore.kMaxMs * 1000), "the Sim check'],
+    ['rt', 'last check reuses the pre-check scan: a Sim that set off since is missed', 'sRtFresh = RtScan(Sims3.Gameplay.Queries.GetObjects<Sim>());', 'sRtFresh = sRtRound.Movers;'],
+    ['rt', 'last check never gets more time', 'sRtSlow[lot.LotId] = late + 1;', ''],
+    ['rt', 'more time kept after the lot went out', ' sRtSlow.Remove(id);', ''],
+    ['rt', 'more time while paused', ' && !RcPaused();', ';'],
     ['rt', 'route cross dies with the trigger', 'return RecloudOn() && ShortcutOn("cloudedrecloudroutecross")', 'return RtOn() && ShortcutOn("cloudedrecloudroutecross")'],
     ['rt', 'pre-check skips the Sim hold', 'if (hold != null) return hold;', ''],
     ['rt', 'hold ignores a Sim on the lot', 's.LotCurrent == lot ? "on the lot" : RcSimUses(s, lot);', 'RcSimUses(s, lot);'],

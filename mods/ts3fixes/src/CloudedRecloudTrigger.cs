@@ -94,7 +94,7 @@ namespace Ts3Fixes
         static string RtDistText() { return " out-m=" + (int)RtOutM() + " cam-m=" + (int)RtCamM(); }
 
         // RcWorldLoaded: a new world forgets every clock (a re-entered lot starts idle from its first scan)
-        static void RtReset() { VcReset(); sRtSum.Clear(); sRtSkip.Clear(); sRtSumAt = 0; sRtBusyAt.Clear(); sRtCoolUntil.Clear(); sRtPhTries.Clear(); sRtLots.Clear(); sRtDist[0] = sRtDist[1] = 0; sRtPending = 0; sRtFresh = null; sRtNextScan = 0; sRtNow = false; sRtLast = "none"; sRtRound = null; RvReset(); }
+        static void RtReset() { VcReset(); sRtSum.Clear(); sRtSkip.Clear(); sRtSumAt = 0; sRtBusyAt.Clear(); sRtCoolUntil.Clear(); sRtPhTries.Clear(); sRtLots.Clear(); sRtSlow.Clear(); sRtDist[0] = sRtDist[1] = 0; sRtPending = 0; sRtFresh = null; sRtNextScan = 0; sRtNow = false; sRtLast = "none"; sRtRound = null; RvReset(); }
 
         static void RtMax(int slot, long us)
         {
@@ -424,9 +424,17 @@ namespace Ts3Fixes
         const string kRtMore = "more";
         static RtMovers sRtFresh;   // the scan of the last check before a take-out; RcRouteClear asks it in the same step
 
-        static double RtCommitUs() { return CloudedSlicedCore.CommitMs(ShortcutOn("cloudedwholecheck")) * 1000; }
+        const string kRtLate = "the Sim check ran out of time (retry)";
+        static readonly Dictionary<ulong, int> sRtSlow = new Dictionary<ulong, int>();   // lot -> last checks out of time; cleared when it goes out
+        static bool sRtWalkLate;   // a route walk of the last check ran out of time (RtRouteTo answers "heads there")
+        static double RtCommitUs(ulong lot)
+        {
+            int late; sRtSlow.TryGetValue(lot, out late);
+            bool play = GameStates.IsLiveState && !GameStates.IsCasState && !GameStates.IsBuildBuyLikeState && !GameStates.IsEditTownState && !RcPaused();
+            return CloudedSlicedCore.CommitMs(play && ShortcutOn("cloudedwholecheck"), late) * 1000;
+        }
 
-        // the job's checks: fresh positions, whole, at most RtCommitUs (over it: refused, asked again). Ask only: RtMovers.Cancel stays false
+        // the job's checks: fresh positions, whole, at most RtCommitUs (over it: refused, asked again, later with more time). Ask only: RtMovers.Cancel stays false
         static string RtNpcHold(Lot lot)
         {
             long t0 = CbNowUs();
@@ -446,17 +454,20 @@ namespace Ts3Fixes
         }
 
         // docs/416 sec. 10: the check an act follows looks at every Sim and reads every route in this step. Every caller passes a fresh
-        // scan, so nothing is carried; past RtCommitUs (cloudedwholecheck) it refuses and the lot is asked again.
+        // scan, so nothing is carried; past RtCommitUs (cloudedwholecheck) it refuses and the lot is asked again, with more time.
         static long sRtReadUs, sRtCheckWorstUs;
         static string RtCheckWhole(string caller, Lot lot, RtMovers m, long t0)
         {
             long t1 = CbNowUs();
-            sRtReadUs = 0;
-            string hold = RtNpcHold(lot, m, t0 + (long)RtCommitUs(), "the Sim check ran out of time (retry)");
+            sRtReadUs = 0; sRtWalkLate = false;
+            long limit = (long)RtCommitUs(lot.LotId);
+            string hold = RtNpcHold(lot, m, t0 + limit, kRtLate);
+            bool timeout = hold == kRtLate || hold != null && sRtWalkLate;
+            if (timeout) { int late; sRtSlow.TryGetValue(lot.LotId, out late); sRtSlow[lot.LotId] = late + 1; }
             long t2 = CbNowUs();
             sRtCheckWorstUs = Math.Max(sRtCheckWorstUs, t2 - t0);
             DiagLine("recloud sim-check caller=" + caller + " lot=0x" + lot.LotId.ToString("X16") + " held=" + (hold == null ? 0 : 1) + " list-ms=" + (t1 - t0) / 1000.0
-                + " check-ms=" + (t2 - t1 - sRtReadUs) / 1000.0 + " route-ms=" + sRtReadUs / 1000.0 + " total-ms=" + (t2 - t0) / 1000.0 + " worst-ms=" + sRtCheckWorstUs / 1000.0 + " sims=" + m.At + "/" + m.L.Count);
+                + " check-ms=" + (t2 - t1 - sRtReadUs) / 1000.0 + " route-ms=" + sRtReadUs / 1000.0 + " total-ms=" + (t2 - t0) / 1000.0 + " worst-ms=" + sRtCheckWorstUs / 1000.0 + " sims=" + m.At + "/" + m.L.Count + " limit-us=" + limit + (timeout ? " timeout" : ""));
             return hold;
         }
 
@@ -717,7 +728,9 @@ namespace Ts3Fixes
             List<object> roots = new List<object>(); roots.Add(rc); if (x.S.InteractionQueue != null) roots.Add(x.S.InteractionQueue);
             Dictionary<object, bool> lots = new Dictionary<object, bool>(new RcByRef());
             long t0 = CbNowUs();
-            bool read = new RcReacher(roots, 5, 5000, true, lots).Step(Math.Max(until, t0 + 1000)) == 1;
+            int walked = new RcReacher(roots, 5, 5000, true, lots).Step(Math.Max(until, t0 + 1000));
+            if (walked == -1) sRtWalkLate = true;
+            bool read = walked == 1;
             sRtWalkUs += CbNowUs() - t0;
             return !read || lots.ContainsKey(lot);
         }
@@ -734,7 +747,7 @@ namespace Ts3Fixes
             string outs = "";
             if (a == 0)
             {
-                c[kRt + 2]++; sRtBusyAt.Remove(id); sRtCoolUntil.Remove(id);
+                c[kRt + 2]++; sRtBusyAt.Remove(id); sRtCoolUntil.Remove(id); sRtSlow.Remove(id);
                 RtLot l = RtOf(id); Lot lot = LotManager.GetLot(id);
                 l.Home = lot != null && lot.Household != null; if (l.Home) sRtHomeOuts++;
                 l.N++; l.Out = true; l.OutAt = now; l.Outs.Add(now);
