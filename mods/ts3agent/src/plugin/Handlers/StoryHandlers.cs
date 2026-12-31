@@ -36,6 +36,8 @@ namespace Ts3Agent
             Dispatcher.Register("make_celebrity", MakeCelebrity);
             Dispatcher.Register("throw_party", ThrowParty);
             Dispatcher.Register("npc_visit", NpcVisit);
+            Dispatcher.Register("os_visitor", OsVisitor);
+            Dispatcher.Register("service_order", ServiceOrder);
             Dispatcher.Register("move_household", MoveHousehold);
             Dispatcher.Register("vacate_home", VacateHome);
             Dispatcher.Register("story_days", StoryDays);
@@ -222,6 +224,8 @@ namespace Ts3Agent
         // (Phone.CallThrowParty.HaveParty): new HouseParty(home lot, host, guests, Everyday, now + hours) and its
         // PartyEvent (event 57). Guests: up to count random living human townies, teen or older, of any other household
         // except the active one (the party brings in ones not in the world). Returns host, lot and guest count.
+        // {include: <NPC>} or {host: "household"}: the household's party instead (host: the selected Sim if adult, else another adult
+        // member; home lot), with include first on the invite list. Refuses a household or selectable Sim as include.
         // social {sim, target, name (an EA social: Chat, Insult, Fight!, Tell Joke, Flirt...)}: queues EA's SocialInteractionA
         // on the actor, the way GoToCommunityLot pushes Chat. For townie pairs the pie menu (list_interactions) offers no
         // socials at all (al337-al339: 0 enabled), so the stress drip names them. Townies only: never the active household.
@@ -314,21 +318,32 @@ namespace Ts3Agent
             const Sims3.SimIFace.CAS.CASAgeGenderFlags adult = Sims3.SimIFace.CAS.CASAgeGenderFlags.YoungAdult | Sims3.SimIFace.CAS.CASAgeGenderFlags.Adult | Sims3.SimIFace.CAS.CASAgeGenderFlags.Elder;
             const Sims3.SimIFace.CAS.CASAgeGenderFlags teenUp = adult | Sims3.SimIFace.CAS.CASAgeGenderFlags.Teen;
             Random rnd = new Random();
+            SimDescription include = null;
+            if (a.Has("include"))
+            {
+                include = Util.FindSimDescription(a, "include");
+                if (act == null || include.Household == null || include.Household == act || include.IsDead || !include.IsHuman || (include.Age & teenUp) == 0
+                    || (include.CreatedSim != null && include.CreatedSim.IsSelectable)) throw new McpException("throw_party: include must be a living NPC, teen or older");
+            }
+            bool household = include != null || a.Str("host", null) == "household";
+            if (household && (act == null || act.LotHome == null)) throw new McpException("throw_party: no active household with a home lot");
             List<Sim> hosts = new List<Sim>();
             foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
             {
                 SimDescription sd = s.SimDescription;
                 if (sd == null || !sd.IsHuman || (sd.Age & adult) == 0 || s.HasBeenDestroyed) continue;
-                if (s.Household == null || s.Household == act || s.Household.LotHome == null) continue;
+                if (s.Household == null || (s.Household == act) != household || s.Household.LotHome == null) continue;
                 hosts.Add(s);
             }
-            if (hosts.Count == 0) throw new McpException("no townie host in the world whose household has a home lot");
+            if (hosts.Count == 0) throw new McpException(household ? "throw_party: no adult household member in the world" : "no townie host in the world whose household has a home lot");
             Sim host = hosts[rnd.Next(hosts.Count)];
+            if (household && Sim.ActiveActor != null && hosts.Contains(Sim.ActiveActor)) host = Sim.ActiveActor;
             List<SimDescription> pool = new List<SimDescription>();
             foreach (SimDescription sd in Household.EveryHumanSimDescription())
-                if (sd != host.SimDescription && !sd.IsDead && (sd.Age & teenUp) != 0 && sd.Household != null && sd.Household != act && sd.Household != host.Household)
+                if (sd != host.SimDescription && !sd.IsDead && (sd.Age & teenUp) != 0 && sd.Household != null && sd.Household != act && sd.Household != host.Household && sd != include)
                     pool.Add(sd);
             List<SimDescription> guests = new List<SimDescription>();
+            if (include != null) guests.Add(include);
             while (guests.Count < count && pool.Count > 0)
             {
                 int i = rnd.Next(pool.Count);
@@ -343,6 +358,7 @@ namespace Ts3Agent
             r["host"] = host.FullName;
             r["lot"] = lot.Name;
             r["guests"] = guests.Count;
+            if (include != null) { r["included"] = include.FullName; r["includedId"] = Util.Id(include.SimDescriptionId).ToString(); }
             return r;
         }
 

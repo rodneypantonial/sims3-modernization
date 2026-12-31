@@ -26,12 +26,12 @@ Branch `feature/npc-trip-resume-0101` (from `7b290a108c`). Extends `docs/handoff
 - A capture that throws cancels nothing. A cancel that throws forgets the trip. A Sim already on the destination is dropped (`reason=already-there`). No expiry push at a lot a job is clouding. Trips are stepped once a second.
 - The resume follows `cloudedrecloud`, not `cloudedrecloudnpccancel`: the re-cloud's own route cancel and the keeper cancel (`CloudedRecloud.cs`) are captured too, so turning the NPC cancel off does not turn the resume off.
 
-## Left for a new agent: ts3agent repro actions (not started)
+## ts3agent repro actions (test-only, no game run)
 
-Test-only code in `mods/ts3agent/src/plugin/Handlers`; `throw_party` is in `StoryHandlers.cs` (`ThrowParty`, registered in `RegisterStory()` with `Dispatcher.Register`; errors are `McpException`; guests are a `List<SimDescription>`).
+`Handlers/NpcTripHandlers.cs` and `ThrowParty` in `StoryHandlers.cs`. Managed fx and agent build for 167 and 169.
 
-- `throw_party {include:<sim name>}`: that NPC on the household party's invite list. Draft call: `{"include":"Jamie Jolina","hours":6}`. Note the current action makes a townie host's party, not a household one.
-- `os_visitor {do:spawn|state, kind:burglar|police|repo}`: draft calls `spawn` (keeps `id`, `lot`) and `state {id}` (matches `"situation":true|false`).
-- `service_order {do:place|order|state, kind}`: drafts use kinds `Maid`, `Repairman`, `PizzaDelivery` (accept `pizza` too); `place {kind, lot:<hex>}` keeps `id`; `state {kind}` returns `on_home_lot`.
-- Check EA names against the 1.67 and 1.69 script DLLs in game-copy. Drafts: `C:/ts3wt/_selftest-logs/npc-game-tests-0101/`.
-- Then build fx and agent for 167 and 169 and run `householdexempt`; no managed build was run for the second pass.
+- `throw_party {include:<NPC>}` or `{host:"household"}`: household party (selected Sim or another adult member hosts, home lot), include first on the list. Returns `host, lot, guests, included, includedId`. Calls without these args are unchanged.
+- `os_visitor {do:spawn, kind:burglar|police|repo, lot?}` returns `id, name, lot, sim_lot, situation, type`; `{do:state, id}` returns `situation, type, lot, body, sim_lot`.
+- `service_order {do:place, kind:maid|repairman|pizza|PizzaDelivery, lot?}` returns the spawn fields; `{do:order|state, kind}` returns `lot, requested, workers[], on_home_lot`.
+- EA entry: `Service.MakeServiceRequest(lot, true, ..)`, plus `Service.Simulate()` for spawn and place. Burglar's class is private, taken from `Services.AllServices`.
+- [inferred] EA assigns a worker in that one `Simulate`; if not, the action fails. `order` takes whichever pool NPC EA picks, not necessarily the one `place` made.
