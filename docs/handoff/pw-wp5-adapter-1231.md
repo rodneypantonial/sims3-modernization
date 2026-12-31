@@ -242,3 +242,43 @@ Open, in this order:
 5. Native side: the split seal (rc 1 = more); -22 object count after commit, before rename. Then `kSealCounted = true` (CloudedPwAdapter.cs). Until then a seal call that runs EA's session (both statics null after) is refused. `PwNatSeal` today does, so no take passes.
 
 Coverage [inferred, read from pw-wp1-1231]: open, start, script chunks, finish/commit/rename = trap. NatSlice = our own writer (PwRec.Run). Session step = EA's Begin replaces the trap, so only the -22 count sees what was queued before EndSaveObjects; after it, only native handle table and patches run. `PersistWriter.Begin` leaving `mObjectsInOrder` empty is also inferred; if not, every call is refused.
+
+## Eleventh session: name map compare, edit list only (no code changed)
+
+Stopped at the context limit after reading. Nothing below is built or tested. Every line was read at 07bd14e258. Apply it without reading again.
+
+State at 07bd14e258 [verified, run]: `recloudwriteslice/run.ts` ok, `pwcheck/run.ts` native ok and managed 240/240.
+**`pagewriter/adapter.ts` does not compile**: `Port` in `PwAdapterTest.cs` lacks `IPwWorld.Children` and `IPwWorld.LotObject`. `pagewriter/run.ts`, the mutants and both compiles were not run.
+
+**Blocker outside the name map [verified]:** `PwCheckCore.Check` wants `s.Held == s.PageIds.Length`, and nothing in `CloudedPw*.cs` calls `PwCheckCore.Hold`. So `Final` always answers "not-held" and no page can pass; the adapter test's "written" cases cannot go green until the adapter calls it.
+Hold must run after `PwCheckCore.Seal` in `PwAdapter.Open` and before `NatStart` reads the objects. Smallest form: one call there, `Hold(mWorld, mSnap, 0, ids.Length)`, refusal "children". It is one unsliced step (time in `UsHold`); a big lot needs slices.
+
+### Edits (mods/ts3fixes/src)
+
+1. `CloudedRecloud.cs` `RcBuildStatics`: new `static int sRcStaticsBad;` beside `sRcStatics` (:118). Set 0 at the start, `++` in both `catch (Exception)` of `GetValue`, `++` when `dict == null`.
+2. `RecloudWriteSliceRecords.cs` `SameStatics` returns int: 0 when a map is null or `Count == 0`, -1 for another count, a missing object or another name, else 1. `recloudwriteslice/AdapterTest.cs` :141 and :152 use it as bool: compare with `!= 1`.
+3. `CloudedPwRecGame.cs`: field `Dictionary<object, RcToken> named`. `Seed`, after `RcSeed`: `named = sRcStaticsBad == 0 ? sRcStatics : null;`. `Free` sets `named = null` (`PwPort.WorldGone` reaches it through `mRec.Close()`; when nothing is open, an earlier `Free` has cleared it).
+   `public int NamedStatics()` replaces `Stale`: 0 when `named == null`; keep `sRcStatics`, `sRcStaticsUs` and `sRcScanUs`, call `RcBuildStatics()`, answer 0 when `sRcStaticsBad != 0`, else `SameStatics(named, sRcStatics, name)`; 0 on a throw; put the three back in `finally` (the two times belong to the next recloud-seed line).
+   Name: `Kind|Type|Field|Key` of the `RcToken`. `RcBuildStatics` makes a new dictionary on each call, so `named` is not changed by another lot's seed.
+4. `CloudedPwRecords.cs`: `IPwRecGame.Stale` becomes `int NamedStatics();`. `PwRec.Seal` passes `delegate { return false; }`. New `public int Stale() { return ours == null ? 0 : game.NamedStatics(); }`.
+5. `CloudedPwAdapterCore.cs`: `int RecStale(ulong lot);` in `IPwPort` (1 same, -1 changed, 0 unknown). In `PwPhase.Seal`, after `mSealed = P.RecCount();` return `PwEvent.More`. Next step, while `mSnap.UsNamed < 0`: time `P.RecStale(lot)` with `P.NowUs()`; -1 is `Differs` "statics", any other value but 1 is `Refused` "statics-unknown"; 1 stores the time in `mSnap.UsNamed` and returns `More`. `Clear` drops `mSnap`, so it resets this flag too.
+6. `CloudedPwAdapter.cs`: `RecStale` = `mRec == null ? 0 : mRec.Stale()`; `World` sets `w.Named = delegate { return RecStale(lot); }`; `Ready` answers "task-states-not-known" (`PwGameWorld.States` is still null). `RecStale` must stand between `NatSlice` and `RecClose`: `recloudwriteslice/run.ts` cuts that part out, and `IPortSlice` in `GameTest.cs` needs the member.
+7. `CloudedPwCheckCore.cs`: `int NamedStatics();` replaces `Statics` and `StaticsDiffer`; `PwSnapshot` loses `Slots` and `Statics` and gets `public long UsNamed = -1;`.
+   `Seal` drops its statics part: the adapter calls it in `Open`, before `RecOpen` seeds, so no name map exists yet. The baseline is the one of `PwRecGame.Seed`.
+   `Check`: `UsNamed < 0` answers Unknown "not-named"; `UsExpected` adds `UsNamed`; below 0 is Changed "statics", any other value but 1 is Unknown "statics".
+8. `CloudedPwCheck.cs`: drop the `Statics` icall, the `PwStatics` delegate, `StaticSlots`, `Statics` and `StaticsDiffer`; add `public PwCount Named;` with null = 0. The native side (`clouded.cpp`:5115, `ClIcPwStatics`) stays: `pwcheck-test.cpp`:161 tests it.
+
+Constant false in `PwRec.Seal` [read, not tested]: `PwRec.Page` has no reader in `CloudedPw*.cs`. With edits 5 and 7 `NatSeal` is reached only after the compare answered 1, and `Check` refuses a snapshot with `UsNamed` -1. So a stale seal cannot pass unseen.
+
+### Step cost
+
+Not measured. No timing of `RcBuildStatics` alone was found in docs/. The compare is not sliced in this design: it is measured, once as its own step and once in the final check, where `UsNamed` counts against `kLastUs` (200 ms). Whether it meets the 5 ms target needs a game run (`statics=` in the recloud-seed line).
+A static field that always throws, or a missing plant dictionary, refuses every page: safe, but the reason "statics-unknown" must be looked for in the first run.
+
+### Tests
+
+- `GameTest.cs`: give the fake `RcToken` Kind, Type, Field and Key. Cut the real `RcBuildStatics` out of `CloudedRecloud.cs` in `run.ts` as is done for `PwPort`, with fakes for `RcStaticFields`, `RcStaticType`, `RcParamFields`, `RcFindType`, `RcByRef` and `sRcScan.Types`; a class whose static constructor throws is the unreadable field. Cases: same, changed, added name, missing name, unreadable field, missing dictionary, empty map. :72 and :155 change.
+- `PwTest.cs`:36 and :69: `Stale`/`Old` and the "changed" row go through `PwRec.Stale` now.
+- `PwCheckTest.cs`: :12, :15, :18, :32, :35, :146-147, :203; :305-306 go away (Seal has no statics). `Sealed` sets `UsNamed`; :169-172 add it to the budget.
+- `PwAdapterTest.cs` `Port`: add `Children`, `LotObject`, `RecStale`, `NamedStatics`; the compare step comes between "recseal" and "natseal".
+- Mutants: `recloudwriteslice/run.ts` `write.Seal(game.Stale,`, `public bool Stale() { return true; }`, and the `SameStatics` rows near :175; `pwcheck/run.ts` "statics not compared", "statics no answer passes", "empty statics sealed"; `pagewriter/adapter.ts` new ones for a skipped compare and for 0 read as same.
