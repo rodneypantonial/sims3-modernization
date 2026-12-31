@@ -174,13 +174,13 @@ for (const gone of ['HiddenNow(', 'CarriedHidden(', 'HiddenLeft(', 'sCbSaveHidde
   console.log('§220.4 MovieSet pairing wired, ' + msMut.length + ' mutants killed');
   // two loads: a save load does not mark again, so the second page-in still needs the parents of the first mark
   const twoLoadOk = (b: string) => {
-    const quit = b.slice(b.indexOf('static void CbWorldQuit('), b.indexOf('static void CbMark()'));
-    const mark = b.slice(b.indexOf('static void CbMark()'));
-    return quit.length > 0 && !quit.includes('sCbMsPar.Clear()') && !quit.includes('sCbMarkClasses.Clear()')
-      && /sCbMarkClasses\.Clear\(\);.*sCbMsPar\.Clear\(\);/.test(mark);
+    const quit = b.slice(b.indexOf('static void CbWorldQuit('), b.indexOf('static ulong sCbMarkGuid'));
+    const at = b.indexOf('static void CbMark()'), mark = b.slice(at, b.indexOf('\n        }', at));
+    return quit.length > 0 && !/sCbMsPar\.Clear\(\)|sCbMarkClasses\.Clear\(\)|CbMarkDataClear\(\)/.test(quit)
+      && /static void CbMarkDataClear\(\) \{.*sCbMarkClasses\.Clear\(\);.*sCbMsPar\.Clear\(\);/.test(b) && mark.includes('CbMarkDataClear();');
   };
   if (!twoLoadOk(born)) { console.log('FAIL §220.4: movie-set parents do not live with the mark tables across two loads'); process.exit(1); }
-  const tlMut = [born.replace('Cb2Reset(); sTsHeld.Clear();   // docs/405', 'Cb2Reset(); sTsHeld.Clear(); sCbMsPar.Clear();   // docs/405'), born.replace('FpClear(); sCbMsPar.Clear();', 'FpClear();')];
+  const tlMut = [born.replace('Cb2Reset(); sTsHeld.Clear();   // docs/405', 'Cb2Reset(); sTsHeld.Clear(); sCbMsPar.Clear();   // docs/405'), born.replace(' CiMarkClear(); sCbMsPar.Clear(); }', ' CiMarkClear(); }'), born.replace('sCbKeepLive.Clear(); CbMarkDataClear();', 'sCbKeepLive.Clear();')];
   if (tlMut.some(twoLoadOk)) { console.log('FAIL §220.4 two-load mutant survived'); process.exit(1); }
   console.log('§220.4 movie-set parents keep across two loads, ' + tlMut.length + ' mutants killed');
 }
@@ -677,7 +677,7 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
     ['tomb back to Invoke', 'tomb', '((CbVoidFn)Bind(typeof(CbVoidFn), mgr, typeof(TombRoomManager).GetMethod("FogAppropriateRooms", kCbAny)))();', 'typeof(TombRoomManager).GetMethod("FogAppropriateRooms", kCbAny).Invoke(mgr, null);'],
     ['step rethrows', 'replay', 'fail++;', 'fail++; throw;'],
     ['step does not count', 'replay', '                fail++;\r\n', ''],
-    ['one try around the replay', 'replay', '            int fail = 0;\r\n            CbReplayStep(', '            int fail = 0;\r\n            try { } catch (Exception) { }\r\n            CbReplayStep('],
+    ['one try around the replay', 'replay', '            int fail = 0;\r\n            CrsEnter(lot);', '            int fail = 0;\r\n            try { CrsEnter(lot); } catch (Exception) { }'],
     ['special sub-steps share one step', 'special', '            CbReplayStep(id, "adventure keys", ref fail, delegate { CbAdvKeysReplay(lot); });\r\n', ''],
     ['census ignores a failed step', 'born', 'bool ok = k.ReplayFail == 0 && (refill ||', 'bool ok = (refill ||'],
     ['re-cloud census ignores a failed step', 'rc', 'bool equal = k.ReplayFail == 0 && RecloudCore.SameLines(', 'bool equal = RecloudCore.SameLines('],
