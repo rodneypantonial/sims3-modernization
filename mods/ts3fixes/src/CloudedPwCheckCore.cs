@@ -52,6 +52,7 @@ namespace Ts3Fixes
         public int CreateRead, DestroyRead;   // the rings are read up to here (Drain)
         public List<ulong> Made = new List<ulong>();   // creates since Seal, judged at Check
         public Dictionary<ulong, int> Gone = new Dictionary<ulong, int>();   // destroys since Seal: an older one is not of an object made since
+        public long UsSeal, UsHold, UsStamp;   // work time of the passes the last compare repeats, in this process
         public string Lost; public PwResult LostAs;   // set once by Drain: every later Check answers this
     }
 
@@ -60,11 +61,11 @@ namespace Ts3Fixes
         public PwResult Answer = PwResult.Unknown;
         public string Reason = "?", ClassName = "-";
         public int Record = -1, Offset = -1, Threads, MadeGone;   // MadeGone: objects made and destroyed during the take, not a difference
-        public long UsGate, UsFacts, UsValues, UsHash;
+        public long UsGate, UsFacts, UsValues, UsHash, UsExpected;
         public override string ToString()
         {
             return "result=" + Answer + " reason=" + Reason + " record=" + Record + " offset=" + Offset + " class=" + ClassName + " made-gone=" + MadeGone + " threads=" + Threads
-                + " us gate=" + UsGate + " facts=" + UsFacts + " values=" + UsValues + " hash=" + UsHash;
+                + " us gate=" + UsGate + " facts=" + UsFacts + " values=" + UsValues + " hash=" + UsHash + " expect=" + UsExpected;
         }
     }
 
@@ -74,6 +75,7 @@ namespace Ts3Fixes
         public const int kPwCap = 0x50574331;    // ClPwCap (clouded-pw-check.inl): the PwCheckNative icalls are in this build
         public const int kPending = 256;    // a destroy is written at the request, the object dies at a later ScriptTick (as RecloudCore.RingStart)
         const int kHolders = 8;
+        public const int kLastUs = 200000;   // the longest step in play
         public const int kKids = 4096, kKidsAll = 65536;   // children of one object, of the whole page; more refuses
 
         public static bool Usable(IPwWorld w) { try { return w != null && w.IcVersion() >= kIcVersion && w.PwCap() == kPwCap; } catch (Exception) { return false; } }
@@ -84,6 +86,7 @@ namespace Ts3Fixes
             if (!Usable(w)) { v.Reason = "ic-version"; return null; }
             try
             {
+                long t0 = w.NowUs();
                 if (records == null || records.Length == 0 || fmts == null || fmts.Length != records.Length || pageIds == null || pageIds.Length == 0
                     || Array.IndexOf(records, null) >= 0) { v.Reason = "input"; return null; }
                 if (!Gate(w, pageIds, v)) return null;
@@ -116,6 +119,7 @@ namespace Ts3Fixes
                     if (!s.Known.ContainsKey(id)) { v.Reason = "not-in-page id=" + id.ToString("X"); return null; }
                 int c, d;
                 if (!Objects(w, s, v, out c, out d)) return null;   // a page object whose destroy is pending
+                s.UsSeal = w.NowUs() - t0;
                 v.Answer = PwResult.Same; v.Reason = "sealed";
                 return s;
             }
@@ -164,8 +168,9 @@ namespace Ts3Fixes
             if (!Drain(w, s)) return false;
             try
             {
+                long t = w.NowUs();
                 if (!s.Bad && from == s.Stamped && n > 0 && n <= s.Records.Length - from && w.Stamp(s.Records, s.Fmts, s.Was, s.Loc, from, n) == 0)
-                { s.Stamped += n; return true; }
+                { s.Stamped += n; s.UsStamp += w.NowUs() - t; return true; }
             }
             catch (Exception) { }
             s.Bad = true;
@@ -182,13 +187,14 @@ namespace Ts3Fixes
                 if (!s.Bad && from == s.Held && n > 0 && n <= s.PageIds.Length - from)
                 {
                     int i = from;
+                    long t = w.NowUs();
                     for (; i < from + n; i++)
                     {
                         ulong[] k = Sorted(w.Children(s.PageIds[i]));
                         if (k == null || k.Length > kKids || (s.KidTotal += k.Length) > kKidsAll || !Array.TrueForAll(k, s.Known.ContainsKey)) break;
                         s.Kids[i] = k;
                     }
-                    if (i == from + n) { s.Held = i; return true; }
+                    if (i == from + n) { s.Held = i; s.UsHold += w.NowUs() - t; return true; }
                 }
             }
             catch (Exception) { }
@@ -222,6 +228,9 @@ namespace Ts3Fixes
                 if (s.Lost != null) return Say(v, s.LostAs, s.Lost);
                 if (s.Bad || s.Stamped != s.Records.Length) return Say(v, PwResult.Unknown, "not-stamped");
                 if (s.Held != s.PageIds.Length) return Say(v, PwResult.Unknown, "not-held");
+                // The compare cannot be sliced (a write between two slices goes unseen), so a page too big for one step is not taken.
+                v.UsExpected = s.UsSeal + s.UsHold + s.UsStamp;
+                if (v.UsExpected > kLastUs) return Say(v, PwResult.Unknown, "over-budget");
 
                 int count = w.RecordCount();
                 if (count <= 0) return Say(v, PwResult.Unknown, "record-count");
@@ -349,9 +358,8 @@ namespace Ts3Fixes
             if (t == typeof(int) || t == typeof(uint) || t == typeof(long) || t == typeof(ulong) || t == typeof(short) || t == typeof(ushort)
                 || t == typeof(byte) || t == typeof(sbyte) || t == typeof(char) || t == typeof(bool) || t == typeof(string) || t == typeof(IntPtr))
                 return a.Equals(b);
-            if (t.IsEnum) return a.Equals(b);
             if (!t.IsValueType || t.IsPrimitive) return false;
-            // a struct (ObjectGuid): field by field under these rules. An array in it is shared with the snapshot, so it cannot show a change
+            // a struct (ObjectGuid) or an enum: field by field under these rules. An array in it is shared with the snapshot, so it cannot show a change
             foreach (FieldInfo f in t.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
             {
                 object x = f.GetValue(a);

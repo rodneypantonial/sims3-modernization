@@ -82,8 +82,9 @@ namespace Ts3Fixes
         // the final check of one take, with its log line
         public static PwResult PwFinalCheck(PwGameWorld w, PwSnapshot s)
         {
+            long t = CbNowUs();
             PwVerdict v = PwCheckCore.Check(w, s, 8);
-            DiagLine("clouded: pw-check lot=0x" + (w == null ? 0 : w.Lot).ToString("X") + " " + v);
+            DiagLine("clouded: pw-check last-us=" + (CbNowUs() - t) + " lot=0x" + (w == null ? 0 : w.Lot).ToString("X") + " " + v);
             return v.Answer;
         }
     }

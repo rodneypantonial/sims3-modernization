@@ -167,10 +167,14 @@ static double Ms() {
     QueryPerformanceCounter(&c);
     return c.QuadPart * 1000.0 / f.QuadPart;
 }
-// 40k records: 70% objects of 24-120 bytes, 15% strings of 8-40 chars, 15% objects with a list array (4-64 references)
-static void Bench() {
-    const unsigned n = 40000;
-    static u8* objs[n]; static u8 fmts[n]; static uint64_t was[n], loc[n];
+// n records: 70% objects of 24-120 bytes, 15% strings of 8-40 chars, 15% objects with a list array (4-64 references)
+static void Bench(unsigned n) {
+    const unsigned kMax = 40000;
+    static u8* objs[kMax]; static u8 fmts[kMax]; static uint64_t was[kMax], loc[kMax];
+    static u8* cold;  // walked before each run: a page's records are not in the cache after play
+    const size_t kCold = 64u << 20;
+    if (!cold) cold = (u8*)VirtualAlloc(NULL, kCold, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    if (n > kMax) return;
     static u8* vts[24];
     for (unsigned i = 0; i < 24; i++) vts[i] = Class(24 + 4 * i, 0, 0x12);
     srand(1);
@@ -197,18 +201,20 @@ static void Bench() {
     }
     CHECK(PwCheckStamp((void**)objs, fmts, was, loc, n, 1) == 0);
     printf("BENCH records=%u bytes=%.1f MB cores=%u (made-up heap, warm cache, not a game measurement)\n", n, bytes / 1048576.0, (unsigned)GetActiveProcessorCount(ALL_PROCESSOR_GROUPS));
-    static double t[4][31];
-    for (int r = 0; r < 31; r++)
+    static double t[4][15];
+    for (int r = 0; r < 15; r++)
         for (int k = 0; k < 4; k++) {  // interleaved, so a busy moment does not hit one thread count only
             uint32_t first;
+            for (size_t at = 0; at < kCold; at += 64) cold[at]++;
             const double t0 = Ms();
             const int rc = PwCheckHash((void**)objs, fmts, was, n, 1u << k, &first);
             t[k][r] = Ms() - t0;
             CHECK(rc == 0);
         }
     for (int k = 0; k < 4; k++) {
-        qsort(t[k], 31, 8, [](const void* x, const void* y) { return *(const double*)x < *(const double*)y ? -1 : *(const double*)x > *(const double*)y; });
-        printf("BENCH threads=%d ms min=%.2f median=%.2f max=%.2f\n", 1 << k, t[k][0], t[k][15], t[k][30]);
+        qsort(t[k], 15, 8, [](const void* x, const void* y) { return *(const double*)x < *(const double*)y ? -1 : *(const double*)x > *(const double*)y; });
+        if (n == 9400 && k == 3) CHECK(t[k][0] < 50);  // the step target, at the 8 threads the check uses
+        printf("BENCH records=%u threads=%d ms min=%.2f median=%.2f max=%.2f\n", n, 1 << k, t[k][0], t[k][7], t[k][14]);
     }
 }
 int main(int argc, char** argv) {
@@ -218,7 +224,8 @@ int main(int argc, char** argv) {
     g_blockOf = (u8*)calloc(g_heapSize / 16, 1);
     vtA = Class(40, 0, 0x12), vtB = Class(40, 0, 0x12), vtRefs = Class(0, 4, 0x1D), vtBytes = Class(0, 1, 0x1D), vtLongs = Class(0, 8, 0x1D), vtStr = Class(14, 0, 0x0E);
     Tests();
-    if (argc > 1 && !strcmp(argv[1], "--bench")) Bench();
+    if (argc > 1 && !strcmp(argv[1], "--bench"))
+        { const unsigned sizes[] = {3200, 9400, 19200, 40000}; for (int i = 0; i < 4; i++) Bench(sizes[i]); }
     printf(g_bad ? "pwcheck native: %d FAILED\n" : "pwcheck native: ok\n", g_bad);
     return g_bad ? 1 : 0;
 }

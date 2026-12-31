@@ -20,8 +20,10 @@ class World : IPwWorld
     public List<string> Calls = new List<string>();
     public int IcVersion() { if (ThrowVersion) throw new Exception(); return Version; }
     public int Cap = 0x50574331;
-    public int PwCap() { if (Version < 7) throw new InvalidOperationException("icall 0"); return Cap; }
-    public long NowUs() { return 0; }
+    public bool CapAsked;
+    public int PwCap() { CapAsked = true; if (Version < 7) Calls.Add("icall 0"); return Cap; }
+    public long Now, Tick;
+    public long NowUs() { return Now += Tick; }
     public string ExecuteType(ulong id) { Calls.Add("type"); if (ThrowType) throw new Exception(); return id == 12 ? Type : "None"; }
     public int TaskContexts(ulong[] ids) { Calls.Add("ctx"); return Contexts; }
     public int RecordCount() { Calls.Add("count"); return Count; }
@@ -158,6 +160,18 @@ static class Test
             PwVerdict v = PwCheckCore.Check(w, s, 4);
             Need(v.Record == 1 && v.Offset == 12 && v.ClassName == "System.String" && v.Threads == 4 && w.Threads == 4, "hit is named, threads passed: " + v);
             Need(PwCheckCore.Check(w, s, 99).Threads == 8 && PwCheckCore.Check(w, s, 0).Threads == 1, "threads 1..8");
+        }
+
+        // the last compare cannot be sliced: a page whose passes took too long is not compared at all
+        {
+            World w = new World(); w.Tick = 1000;
+            PwSnapshot s = Sealed(w);
+            Need(s.UsSeal > 0 && s.UsHold > 0 && s.UsStamp > 0, "passes are timed");
+            w.Tick = 0; s.UsHold = PwCheckCore.kLastUs - s.UsSeal - s.UsStamp;
+            Need(PwCheckCore.Check(w, s, 4).Answer == PwResult.Same, "at the budget");
+            s.UsHold++; w.Calls.Clear();
+            PwVerdict v = PwCheckCore.Check(w, s, 4);
+            Need(v.Answer == PwResult.Unknown && v.Reason == "over-budget" && !w.Calls.Contains("hash"), "over the budget: " + v);
         }
 
         // objects made, destroyed or moved: the lot's list
@@ -309,6 +323,8 @@ static class Test
             Need(v.Answer == PwResult.Unknown && v.Reason == "ic-version" && w.Calls.Count == 0, "old ts3native: check " + v);
             Need(!PwCheckCore.Stamp(w, s, 0, 2) && w.Calls.Count == 0, "old ts3native: stamp");
             NoSeal("old ts3native", x => x.Version = 6, "ic-version");
+            World old = new World(); old.Version = 6;
+            Need(!PwCheckCore.Usable(old) && !old.CapAsked, "old ts3native: the icall is not called");
             NoSeal("asi without the check icalls", x => x.Cap = -1, "ic-version");
         NoSeal("version throws", x => x.ThrowVersion = true, "ic-version");
         }
