@@ -1,0 +1,323 @@
+#if TS3_PAGEWRITER
+// Adapter between the take of our own lot page (CloudedPwTake.cs) and the game: order and rules, no game type.
+// Test: tools/selftest/pagewriter/adapter.ts. Game side: CloudedPwAdapter.cs.
+using System;
+using System.Collections.Generic;
+using System.Runtime.CompilerServices;
+
+namespace Ts3Fixes
+{
+    public sealed class PwScript { public ulong Id; public string Class = "?", Assembly = "?", Base = "?", Script = "?", Reason = "?"; public bool Ea; }
+
+    // What the adapter needs from the game. A string answer is the reason of a refusal, null = go on.
+    public interface IPwPort
+    {
+        long LiveMs(); long NowUs();
+        bool Exempt(ulong lot); bool Gone(ulong lot); bool Dirty(ulong lot);
+        string Ready(ulong lot);                    // everything a take needs is built and here; asked first, reads no object
+        IPwWorld World(ulong lot, PwCount count);   // of the final check; its RecordCount must answer count()
+        object BaseRecord(ulong lot);               // any object of the page: Seal wants one record
+        ulong[] PageIds(ulong lot);
+        PwScript[] Scripts(ulong lot);              // objects of the page with a script task or context; null = unknown
+        int Doors(ulong lot, byte[] into);          // 24 bytes of 07CD07EC: 1 taken, 0 none, below 0 unknown
+        int NatOpen(ulong lot, ulong[] ids); int NatSlice(); int NatSeal(); void NatClose();
+        string RecOpen(ulong lot, RwsHasher hash);  // the hasher is called in the slice that wrote the records
+        bool RecStep(out string refused);           // true: no record left
+        string RecSeal(ulong lot); int RecCount(); void RecClose();
+        void FreeBuffers();
+        bool PackPost(int take, ulong lot, byte[] doors); int PackPoll(int take, out int bytes); void PackCancel(int take);
+        string Gates(ulong lot);                    // the re-cloud's own gates before anything is released
+        string Release(ulong lot); string ConfirmGate(ulong lot);
+        bool Swap(int take, ulong lot);             // our row is in and the drop record of the lot is built
+        int Detach(ulong lot);                      // 1 done, 0 the lot changed since its page, below 0 failed
+        int Drop(ulong lot, bool now);              // 1 done, 0 more, below 0 failed
+        bool HalfOut(ulong lot);
+        PwEvent Compare(int take, out string cause);
+        PwFacts Facts(ulong lot); void Tasks(ulong lot, out int ctx, out int ended);
+        void Reattach(ulong lot); int IdsHeld(ulong lot); long IdsLost(); bool LotOut(ulong lot);
+        void Log(string line);
+    }
+
+    public sealed class PwAdapter : IPwGame
+    {
+        readonly IPwPort P;
+        readonly Dictionary<string, bool> mSaid = new Dictionary<string, bool>();   // refusals already logged: lot and object
+        PwSnapshot mSnap;
+        Dictionary<object, int> mIndex;
+        IPwWorld mWorld;
+        byte[] mDoors;
+        ulong mLot;
+        int mSealed = -1;           // record count of the writer at its seal
+        bool mDetached, mChanged;
+        public string Reason;       // first thing that went wrong in this take
+        public long Bytes;
+
+        public PwAdapter(IPwPort p) { P = p; }
+
+        sealed class ByRef : IEqualityComparer<object>
+        {
+            bool IEqualityComparer<object>.Equals(object a, object b) { return ReferenceEquals(a, b); }
+            int IEqualityComparer<object>.GetHashCode(object o) { return RuntimeHelpers.GetHashCode(o); }
+        }
+
+        // Which script objects our page may hold: EA BirdCage, EA MinorPet inside a cage or terrarium.
+        // shortcut: nobody yet, until feature/recloud-tasklots-1231 is merged and its list answers here
+        public static bool ScriptAllowed(PwScript s) { return false; }
+
+        PwEvent No(PwEvent e, string why) { if (Reason == null) Reason = why; return e; }
+
+        // Unknown counts as a script: no page.
+        bool ScriptHit(ulong lot)
+        {
+            PwScript[] all = P.Scripts(lot);
+            if (all == null) { No(PwEvent.TaskCtx, "script-unknown"); return true; }
+            bool hit = false;
+            foreach (PwScript s in all)
+            {
+                if (ScriptAllowed(s)) continue;
+                hit = true;
+                No(PwEvent.TaskCtx, "script class=" + s.Class);
+                string key = lot + "/" + s.Id;
+                if (mSaid.ContainsKey(key)) continue;
+                mSaid[key] = true;
+                P.Log("recloud-script-refusal lot=0x" + lot.ToString("X16") + " reason=" + s.Reason + " object=0x" + s.Id.ToString("X16") + " class=" + s.Class
+                    + " assembly=" + s.Assembly + " origin=" + (s.Ea ? "EA" : "mod") + " base=" + s.Base + " script=" + s.Script);
+            }
+            return hit;
+        }
+
+        public void WorldGone() { mSaid.Clear(); Clear(0); }
+
+        void Clear(ulong lot)
+        {
+            mSnap = null; mIndex = null; mWorld = null; mDoors = null; mLot = lot; mSealed = -1; mDetached = mChanged = false; Reason = null; Bytes = 0;
+        }
+
+        // Seal of the check takes one stand-in record. Hashed records replace it; a writer that took more since its seal does not count the same.
+        int SnapCount() { return mSnap == null ? 1 : mSealed < 0 ? -1 : mSnap.Records.Length + P.RecCount() - mSealed; }
+
+        PwEvent Open(ulong lot)
+        {
+            Clear(lot);
+            string no = P.Ready(lot);
+            if (no != null) return No(PwEvent.Refused, no);
+            if (ScriptHit(lot)) return PwEvent.TaskCtx;
+            // the baseline of the final check comes before the first read of the page
+            ulong[] ids = P.PageIds(lot);
+            mWorld = P.World(lot, SnapCount);
+            PwVerdict v = new PwVerdict();
+            PwSnapshot s = PwCheckCore.Seal(mWorld, new object[] { P.BaseRecord(lot) }, new byte[1], ids, v);
+            if (s == null) return No(v.Answer == PwResult.TaskHit ? PwEvent.TaskCtx : PwEvent.Refused, "baseline " + v.Reason);
+            s.Records = new object[0]; s.Fmts = new byte[0]; s.Was = new ulong[0]; s.Loc = new ulong[0];
+            mSnap = s;
+            mIndex = new Dictionary<object, int>(new ByRef());
+            byte[] doors = new byte[24];
+            int d = P.Doors(lot, doors);
+            if (d < 0) return No(PwEvent.Refused, "doors-unknown");
+            mDoors = d == 0 ? null : doors;
+            int rc = P.NatOpen(lot, ids);
+            return rc == 0 ? PwEvent.Done : No(PwEvent.Refused, "native-open " + rc);
+        }
+
+        static T[] Grow<T>(T[] a, int n) { T[] b = new T[a.Length + n]; a.CopyTo(b, 0); return b; }
+
+        // Hasher of the record writer, called in the slice that wrote the records: new ones are stamped into the snapshot, known ones hashed again.
+        int Hash(object[] objs, int[] fmts, long[] hashes, int[] status, int[] bytes, int[] arrlen, int from, int to, int threads)
+        {
+            int n = to - from;
+            if (mSnap == null || n <= 0) return -1;
+            int at;
+            if (mIndex.TryGetValue(objs[from], out at))
+            {
+                object[] o = new object[n]; byte[] f = new byte[n]; ulong[] was = new ulong[n], loc = new ulong[n];
+                for (int i = 0; i < n; i++) { o[i] = objs[from + i]; f[i] = (byte)fmts[from + i]; if (!mIndex.ContainsKey(o[i])) return -2; }
+                if (mWorld.Stamp(o, f, was, loc, 0, n) != 0) return -3;
+                for (int i = 0; i < n; i++) { hashes[from + i] = (long)was[i]; status[from + i] = 0; }
+                // one alone: a PersistPreSave record written a second time. Was it only read again, the writer's own compare still sees the change.
+                if (n == 1) { mSnap.Was[at] = was[0]; mSnap.Loc[at] = loc[0]; }
+                return 0;
+            }
+            int first = mSnap.Records.Length;
+            mSnap.Records = Grow(mSnap.Records, n); mSnap.Fmts = Grow(mSnap.Fmts, n); mSnap.Was = Grow(mSnap.Was, n); mSnap.Loc = Grow(mSnap.Loc, n);
+            for (int i = 0; i < n; i++)
+            {
+                object o = objs[from + i];
+                if (mIndex.ContainsKey(o)) return -2;
+                mIndex[o] = first + i;
+                mSnap.Records[first + i] = o; mSnap.Fmts[first + i] = (byte)fmts[from + i];
+            }
+            if (!PwCheckCore.Stamp(mWorld, mSnap, first, n)) return -3;
+            for (int i = 0; i < n; i++) { hashes[from + i] = (long)mSnap.Was[first + i]; status[from + i] = 0; }
+            return 0;
+        }
+
+        public PwEvent Slice(PwPhase p, ulong lot)
+        {
+            if (p == PwPhase.Open) return Open(lot);
+            if (lot != mLot || mSnap == null) return No(PwEvent.Unknown, "no-take");
+            string no;
+            int rc;
+            switch (p)
+            {
+                case PwPhase.Seed:
+                    no = P.RecOpen(lot, Hash);
+                    return no == null ? PwEvent.Done : No(PwEvent.Refused, no);
+                case PwPhase.Native:
+                    rc = P.NatSlice();
+                    return rc == 1 ? PwEvent.Done : rc == 0 ? PwEvent.More : No(PwEvent.Fail, "native-slice " + rc);
+                case PwPhase.Managed:
+                    bool all = P.RecStep(out no);
+                    return no != null ? No(PwEvent.Refused, no) : all ? PwEvent.Done : PwEvent.More;
+                case PwPhase.Seal:
+                    if (ScriptHit(lot)) return PwEvent.TaskCtx;
+                    if ((no = P.RecSeal(lot)) != null) return No(no == "changed" ? PwEvent.Differs : no == "task-body" ? PwEvent.TaskCtx : PwEvent.Refused, no);
+                    mSealed = P.RecCount();
+                    rc = P.NatSeal();
+                    return rc == 0 ? PwEvent.Done : No(PwEvent.Fail, "native-seal " + rc);
+                default: return No(PwEvent.Unknown, "phase " + p);
+            }
+        }
+
+        public bool PackPost(int take) { if (P.PackPost(take, mLot, mDoors)) return true; No(PwEvent.Refused, "pack-post"); return false; }
+
+        public PwEvent PackPoll(int take)
+        {
+            int bytes, rc = P.PackPoll(take, out bytes);
+            if (rc == 0) return PwEvent.More;
+            if (rc != 1) return No(PwEvent.Fail, "pack " + rc);
+            Bytes = bytes;
+            return PwEvent.Done;
+        }
+
+        // An unknown answer counts as changed.
+        PwEvent Final(ulong lot)
+        {
+            if (lot != mLot || mSnap == null || mSealed < 0) return No(PwEvent.Differs, "check no-snapshot");
+            PwVerdict v = PwCheckCore.Check(mWorld, mSnap, 8);
+            P.Log("clouded: pw-check lot=0x" + lot.ToString("X") + " " + v);
+            return v.Answer == PwResult.Same ? PwEvent.Done : No(v.Answer == PwResult.TaskHit ? PwEvent.TaskCtx : PwEvent.Differs, "check " + v.Reason);
+        }
+
+        public PwEvent Check(ulong lot)
+        {
+            string no = P.Gates(lot);
+            if (no != null) return No(PwEvent.Refused, no);
+            return Final(lot);   // last: the gates run game code
+        }
+
+        public PwEvent Release(ulong lot) { string no = P.Release(lot); return no == null ? PwEvent.Done : No(PwEvent.Refused, no); }
+
+        public PwEvent Confirm(ulong lot)
+        {
+            string no = P.ConfirmGate(lot);
+            return no != null ? No(PwEvent.Refused, no) : Final(lot);
+        }
+
+        public PwEvent Swap(int take, ulong lot) { return P.Swap(take, lot) ? PwEvent.Done : No(PwEvent.Fail, "swap"); }
+
+        public PwEvent Detach(ulong lot, bool now)
+        {
+            if (mChanged) return PwEvent.Differs;   // the re-cloud forgets its list before it compares: a second call would skip it
+            if (mDetached) return PwEvent.Done;
+            int rc = P.Detach(lot);
+            if (rc == 0) { mChanged = true; return No(PwEvent.Differs, "changed-before-detach"); }
+            if (rc != 1) return No(PwEvent.Fail, "detach " + rc);
+            mDetached = true;
+            return PwEvent.Done;
+        }
+
+        public PwEvent Drop(ulong lot, bool now)
+        {
+            if (mChanged) return PwEvent.Differs;
+            if (!mDetached) return No(PwEvent.Fail, "drop-before-detach");
+            int rc = P.Drop(lot, now);
+            return rc == 1 ? PwEvent.Done : rc == 0 ? PwEvent.More : No(PwEvent.Fail, "drop " + rc);
+        }
+
+        public PwEvent Poll(ulong lot)
+        {
+            return P.Gone(lot) ? PwEvent.LotGone : P.Exempt(lot) ? PwEvent.Household : P.Dirty(lot) ? PwEvent.EditTown : PwEvent.More;
+        }
+
+        public long LiveMs() { return P.LiveMs(); }
+        public bool Exempt(ulong lot) { return P.Exempt(lot); }
+        public bool HalfOut(ulong lot) { return P.HalfOut(lot); }
+        public PwEvent Compare(int take, out string cause) { return P.Compare(take, out cause); }
+        public PwFacts Facts(ulong lot) { return P.Facts(lot); }
+        public void Tasks(ulong lot, out int ctx, out int ended) { P.Tasks(lot, out ctx, out ended); }
+        public void Reattach(ulong lot) { P.Reattach(lot); }
+        public int IdsHeld(ulong lot) { return P.IdsHeld(lot); }
+        public long IdsLost() { return P.IdsLost(); }
+        public bool LotOut(ulong lot) { return P.LotOut(lot); }
+        public void CloseRecords() { P.RecClose(); }
+        public void CloseNative() { P.NatClose(); }
+        public void FreeBuffers() { P.FreeBuffers(); }
+        public void PackCancel(int take) { P.PackCancel(take); }
+        public void Log(string line) { P.Log(line); }
+    }
+
+    // One take in play. Where the take asks for EA's writer the lot stays loaded instead and is tried again after a pause.
+    public sealed class PwPlay
+    {
+        struct Hold { public int N; public long Until; }
+        public const int kPauseMs = 40000, kPauseMaxMs = 640000;
+        readonly IPwPort P;
+        readonly PwAdapter A;
+        public readonly PwTakeRun Run;
+        readonly Dictionary<ulong, Hold> mHold = new Dictionary<ulong, Hold>();
+        ulong mLot;                 // 0 = no take of ours is open
+        long mT0, mLongest;
+        bool mToEa;
+        public string Result = "-";     // of the last take: written, half, stays
+
+        public PwPlay(IPwPort p) { P = p; A = new PwAdapter(p); Run = new PwTakeRun(A, new PwCounts()); }
+
+        public bool Open { get { return mLot != 0; } }
+
+        // null: the take runs. Else why not; the lot stays loaded.
+        public string Begin(ulong lot)
+        {
+            Hold h;
+            if (mLot != 0) return "busy";
+            if (mHold.TryGetValue(lot, out h) && P.LiveMs() < h.Until) return "pause";
+            if (!Run.Begin(lot, false)) return Run.Why;
+            mLot = lot; mT0 = P.NowUs(); mLongest = 0; mToEa = false;
+            return null;
+        }
+
+        public void Step() { long t = P.NowUs(); Run.Step(); After(t); }
+
+        public void Abort(ulong lot, PwEvent why, string name)
+        {
+            long t = P.NowUs();
+            if (mLot != 0 && (lot == 0 || lot == mLot) && A.Reason == null) A.Reason = name;
+            Run.Abort(lot, why);
+            if (why == PwEvent.Load) mHold.Clear();
+            After(t);
+            if (why == PwEvent.Load) A.WorldGone();
+        }
+
+        void After(long t)
+        {
+            if (mLot == 0) return;
+            if (Run.Phase == PwPhase.EaWrite) { mToEa = true; Run.EaDone(mLot, false); }
+            long now = P.NowUs();
+            if (now - t > mLongest) mLongest = now - t;
+            if (Run.Phase != PwPhase.Idle) return;
+            PwEnd end = Run.LastEnd;
+            Result = end == PwEnd.Kept ? "written" : end == PwEnd.Half ? "half" : "stays";
+            if (end == PwEnd.Kept || end == PwEnd.Half) mHold.Remove(mLot);
+            else if (mToEa)
+            {
+                Hold h;
+                mHold.TryGetValue(mLot, out h);
+                h.Until = P.LiveMs() + Math.Min(kPauseMaxMs, (long)kPauseMs << Math.Min(h.N, 4)); h.N++;
+                mHold[mLot] = h;
+            }
+            P.Log("pw-own lot=0x" + mLot.ToString("X16") + " result=" + Result + " reason=" + (A.Reason ?? (end == PwEnd.Kept ? "-" : end.ToString()))
+                + " longest=" + (mLongest / 1000.0).ToString("F1") + " total=" + ((now - mT0) / 1000.0).ToString("F1") + " bytes=" + A.Bytes);
+            mLot = 0;
+        }
+    }
+}
+#endif
