@@ -62,6 +62,7 @@ namespace Ts3Fixes
             bool caught = p != null && p.Teens != null && p.Teens.Contains(s);   // a caught teen belongs to the call and is asked too
             if ((sit.Worker != s && !caught) || sit.Lot != lot) return "worker or lot differs";
             string state = sit.Child == null ? null : sit.Child.GetType().Name;
+            if (OsCarUsed(p)) return "a Sim is in the police car";   // asked again later, the lot stays
             if (kind == HeldSimsCore.kResort)
             {
                 bool ready = false;
@@ -154,6 +155,16 @@ namespace Ts3Fixes
         }
         const BuffNames kOsCaughtBuff = unchecked((BuffNames)0xdf1f0019dfdf1210UL);
         const Origin kOsCaughtOrigin = unchecked((Origin)0x8bfc002118898633UL);
+
+        // Exit of a police call runs CleanUp, which destroys the car; GameObject.Destroy takes the objects in its slots with it
+        static bool OsCarUsed(PoliceSituation p)
+        {
+            if (p == null || p.PoliceCar == null) return false;
+            object car = p.PoliceCar;
+            foreach (Sim x in Sims3.Gameplay.Queries.GetObjects<Sim>())
+                if (x != null && !x.HasBeenDestroyed && OsSliceCore.InCar(car, x.Parent, x.Posture == null ? null : x.Posture.Container)) return true;
+            return false;
+        }
 
         static bool OsDeathOn(Lot lot)
         {

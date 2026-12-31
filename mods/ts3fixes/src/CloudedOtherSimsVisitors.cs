@@ -25,7 +25,7 @@ namespace Ts3Fixes
         static readonly Dictionary<string, MemberInfo> sOsVisitHandles = new Dictionary<string, MemberInfo>();
         static string sOsVisitMissing; static bool sOsVisitResolved;
         // memory only: a new visit or state object, or a clock that went back (other save), starts the limit again
-        class OsVisitSeen { public ServiceSituation Visit; public Type State; public float Since; public bool Nudged; public int Verdict; }
+        class OsVisitSeen { public ServiceSituation Visit; public Type State; public float Since; public bool Nudged; public int Verdict, Thefts; }
         static readonly Dictionary<ulong, OsVisitSeen> sOsVisitSeen = new Dictionary<ulong, OsVisitSeen>();
 
         // all handles once; the first one missing = null is never returned again, the whole package holds
@@ -140,6 +140,7 @@ namespace Ts3Fixes
             if (OsCurfewCall(officer)) { why = "officer on a curfew call"; return; }
             string stays = OsOfficerStays(cop);
             if (stays != null) { why = stays; return; }
+            if (OsCarUsed(officer)) { why = "a Sim is in the police car"; return; }
             if (officer != null) officer.Exit();
             bs.Exit();
             act = "settle"; why = "no household";
@@ -157,7 +158,8 @@ namespace Ts3Fixes
             if (!sOsVisitSeen.TryGetValue(id, out m) || m.Visit != ss || m.State != child.GetType() || now < m.Since)
             {
                 int verdict = m != null && m.Visit == ss && now >= m.Since ? m.Verdict : 0;     // no second roll in one visit
-                m = new OsVisitSeen(); m.Visit = ss; m.State = child.GetType(); m.Since = now; m.Verdict = verdict;
+                int thefts = m != null && m.Visit == ss ? m.Thefts : 0;
+                m = new OsVisitSeen(); m.Visit = ss; m.State = child.GetType(); m.Since = now; m.Verdict = verdict; m.Thefts = thefts;
                 if (may) sOsVisitSeen[id] = m;
             }
             OsVisitCore.Visit v = new OsVisitCore.Visit();
@@ -220,6 +222,7 @@ namespace Ts3Fixes
             if (OsCurfewCall(officer)) { why = "officer on a curfew call"; return; }
             string stays = OsOfficerStays(cop);
             if (stays != null) { why = stays; return; }
+            if (OsCarUsed(officer)) { why = "a Sim is in the police car"; return; }
             bool curfew = false; int teenCount = 0;   // refused above
 
             if (m.Verdict == 0)
@@ -246,18 +249,21 @@ namespace Ts3Fixes
             if (m.Verdict == OsVisitCore.kTheftThenKeeps)
             {
                 // the rest of EA's theft: its own pick and Stealing.Steal's effects, without the walk
-                if (child.GetType() != (Type)OsVisitHandle(typeof(BurglarSituation), "Stealing")) { m.Verdict = 0; why = "theft not started"; return; }   // ask again next pass
+                if (child.GetType() != (Type)OsVisitHandle(typeof(BurglarSituation), "Stealing")) { why = "theft not started"; if (m.Thefts > 0) m.Verdict = OsVisitCore.kKeeps; else m.Verdict = 0; return; }   // ask again next pass
                 MethodInfo next = (MethodInfo)OsVisitHandle(child.GetType(), "FindNextObjectToSteal");
-                for (int n = 0; n < 100; n++)
+                // a few per tick: the rest in later calls, m keeps the count; a taken object is on StolenObjects, never taken twice
+                bool done = OsSliceCore.Walk(100, ref m.Thefts, OsSliceCore.kLimitUs, CbNowUs, delegate(int n)
                 {
                     GameObject o = (GameObject)next.Invoke(child, null);
-                    if (o == null || bs.StolenObjects.Contains(o)) break;
+                    if (o == null || bs.StolenObjects.Contains(o)) return false;
                     o.UnParent();
                     o.RemoveFromWorld();
                     bs.StolenObjects.Add(o);
                     bs.CurrentValue += o.Value;
                     TraitFunctions.ItemStolenCallback(home, (Origin)0x8bfc002118898641UL);
-                }
+                    return true;
+                });
+                if (!done) { why = "theft going on"; return; }
                 m.Verdict = OsVisitCore.kKeeps;
             }
 
