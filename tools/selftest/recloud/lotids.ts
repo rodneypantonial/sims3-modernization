@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const cut = (s: string, head: string) => { const a = s.indexOf(head); if (a < 0) throw new Error('lotids: not found: ' + head); return s.slice(a, s.indexOf('\n        }\n', a) + 11); };
-const READERS = ['static string RcTaskWalk(ulong id,', 'static string RcTaskPre(ulong id)', 'static List<string> RcCensus(ulong id, List<ulong> ids)',
+const READERS = ['static List<ulong> RcTaskIds(ulong id,', 'static string RcTaskPre(ulong id)', 'static List<string> RcCensus(ulong id, List<ulong> ids)',
   'static List<string> RcPose(ulong id, Dictionary<ulong, bool> skip)', 'static long RcGen(ulong id)', 'static string RcStale(ulong id, List<ulong> census, long gen, out long g)', 'static IEnumerator<bool> RcOutIter('];
 
 export function lotIds(src: string, out: string): boolean {
@@ -51,7 +51,8 @@ ${cut(r, 'static List<ulong> RcLotIds(ulong id)')}
   if (runs(swap('if (ShortcutOn("cloudedrecloudlotids")) return', 'return'), 'M2')) bad.push('switch ignored: always one call');
   if (runs(swap('for (int i = 0; i < n; i++) r.Add(CloudedIc.LotObject(Lo(id), Hi(id), i));', 'for (int i = 1; i < n; i++) r.Add(CloudedIc.LotObject(Lo(id), Hi(id), i));'), 'M3')) bad.push('old arm loses the first id');
   if (wired(swap('                List<ulong> now = RcLotIds(id);', '                List<ulong> now = new List<ulong>(); now.Add(CloudedIc.LotObject(Lo(id), Hi(id), 0));'))) bad.push('commit check asks per object');
+  if (wired(swap('ids.AddRange(RcLotIds(id));', 'ids.Add(CloudedIc.LotObject(Lo(id), Hi(id), 0));'))) bad.push('task walk asks per object');
   if (bad.length) { console.error('FAIL recloud lotids mutants survived: ' + bad.join('; ')); return false; }
-  console.log('PASS recloud lotids: same ids in one call, 7 readers wired, 4 mutants killed');
+  console.log('PASS recloud lotids: same ids in one call, 7 readers wired, 5 mutants killed');
   return true;
 }
