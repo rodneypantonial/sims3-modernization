@@ -543515,8 +543515,6 @@
           "clouddesimreturn": true,
           "clouddesimkeep": false,
           "unloaddesimfar": false,
-          "cloudedrecloudauto": false,
-          "cloudedrecloudhomes": false,
           "cloudedvisit": false
         },
         "waitS": 1,
@@ -543938,8 +543936,6 @@
           "clouddesimreturn": true,
           "clouddesimkeep": false,
           "unloaddesimfar": false,
-          "cloudedrecloudauto": false,
-          "cloudedrecloudhomes": false,
           "cloudedvisit": true
         },
         "waitS": 1,
