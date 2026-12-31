@@ -56,3 +56,19 @@ Exact next step:
    - logRequire `^ts3fixes: recloud marine lot=0x[0-9A-F]{16} time us=`; logForbid
      `recloud marine .* time us=([2-9][0-9]{5}|[0-9]{7,}) `.
    - gameplay-preconditions.csv row, repro above `sweep-*`, dry run, test-audit.ts.
+
+## Part 3 (stopped at the context cap, 2026-12-31)
+Done:
+- Mutants at c1015359a3: rc=0, 15, no FAIL (the c1015359a3 message and Part 2 calling it unfinished are out of date). m7 loops
+  forever; its exe was killed by hand, which counted as caught. run.ts now has a 60 s timeout per exe (base rerun OK).
+- Old-core check: MarineTest.cs against the 68590575fd core fails (4+ FAIL lines).
+- ts3agent compiles EA 1.69 and Steam 1.67 (rc=0): game-copy/ts3agent.package.tasklots-marine-1231-{ea169,steam167}.
+- Repro `recloud-tasklots-marine`, preconditions rows, queue tools/harness/queues/recloud-tasklots-marine-1231-ea.json.
+
+Open, in order:
+1. `node tools/setup/build-fixes.ts --on kCloudedRecloudMarine,kCloudedRecloudAuto=False`, once with TS3_REF_DIR=game-copy/assemblies
+   (Steam; did not finish within 20 min on the loaded PC, run in the background) and once with game-copy/assemblies-ea169;
+   copy build/ts3fixes.package to game-copy/ts3fixes.package.tasklots-marine-1231-{steam167,ea169}.
+2. `native/ts3native/build.cmd <out>` (the queue needs game-copy/ts3native.asi.tasklots-marine-1231-ea169; no registered build matches).
+3. Register asi, fixes, agent in builds.json (builds.ts; lineage).
+4. Queue dry run, test-audit.ts, selftest-all, gate-check, PLAN.md / docs status. Do not start the queue while another runs.

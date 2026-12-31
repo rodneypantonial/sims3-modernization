@@ -1,0 +1,165 @@
+{
+ "note": "cloudedrecloudmarine game test (docs/handoff/tasklots-marine-1231.md). One new IslaParadiso game, saves Tasklots-Marine-Dive-1231 (new name; delete or rename before a rerun).",
+ "agentPackage": "game-copy/ts3agent.package.tasklots-marine-1231-ea169",
+ "gateBranch": "feature/tasklots-marine-1231",
+ "edition": "ea",
+ "rewind": "off",
+ "stopQueueOnFail": false,
+ "regexCases": {
+  "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": {
+   "match": [
+    "ts3fixes: settings on: kCloudedA, kCloudedRecloud, kCloudedZ",
+    "ts3fixes: settings on: kCloudedRecloud",
+    "ts3fixes: settings on: kCloudedBorn, kCloudedRecloud, kCloudedVacant"
+   ],
+   "noMatch": [
+    "ts3fixes: settings on: kCloudedRecloudX, kCloudedZ",
+    "ts3fixes: settings on: kCloudedBornUrns",
+    "ts3fixes: settings on: kCloudedRecloudAuto"
+   ]
+  },
+  "clouded: native fault": {
+   "match": [
+    "clouded: native fault 0xC0000005 at 0x00000000, step 'x'.",
+    "clouded: native fault at 0x1"
+   ],
+   "noMatch": [
+    "clouded: born list x lots=1",
+    "clouded: native ok"
+   ]
+  },
+  "cloudedborn: .* threw": {
+   "match": [
+    "cloudedborn: save flush threw NullReferenceException",
+    "cloudedborn: mark lot 0x7D6F001A00D62480 threw NullReferenceException (stays loaded)"
+   ],
+   "noMatch": [
+    "cloudedborn: rhleave hooked type=Sims3.Gameplay.Careers.LawEnforcement method=LeaveJobNow slot=RhSLjn01 ea"
+   ]
+  },
+  "clouded: fault in": {
+   "match": [
+    "clouded: fault in teardown (0x00AB5130)"
+   ],
+   "noMatch": [
+    "clouded: born list x lots=1"
+   ]
+  },
+  "[/]Users[/][^<]": {
+   "match": [
+    "path C:/Users/someone/x",
+    "path C:/Users/someone/Documents",
+    "C:/Users/someone/x"
+   ],
+   "noMatch": [
+    "no path here",
+    "path <user>/Documents",
+    "C:/Users/<user>/x"
+   ]
+  },
+  "^ts3fixes: settings on: (.*, )?kCloudedRecloudMarine(, |$)": {
+   "match": [
+    "ts3fixes: settings on: kCloudedRecloud, kCloudedRecloudMarine"
+   ],
+   "noMatch": [
+    "ts3fixes: settings on: kCloudedRecloud"
+   ]
+  },
+  "^ts3fixes: recloud marine lot=0x[0-9A-F]{16} time us=": {
+   "match": [
+    "ts3fixes: recloud marine lot=0x0123456789ABCDEF time us=1200 total-us=1200 steps=1"
+   ],
+   "noMatch": [
+    "ts3fixes: recloud marine lot=0x0123456789ABCDEF spawner-entry dropped"
+   ]
+  },
+  "recloud marine .* time us=([2-9][0-9]{5}|[0-9]{7,}) ": {
+   "match": [
+    "ts3fixes: recloud marine lot=0x0123456789ABCDEF time us=200000 total-us=1 steps=1",
+    "ts3fixes: recloud marine lot=0x0123456789ABCDEF time us=1500000 total-us=1 steps=1"
+   ],
+   "noMatch": [
+    "ts3fixes: recloud marine lot=0x0123456789ABCDEF time us=199999 total-us=900000 steps=20"
+   ]
+  },
+  "cloudedborn: status left [0-9]+ marks ": {
+   "match": [
+    "cloudedborn: status left 0 marks 0"
+   ],
+   "noMatch": [
+    "cloudedborn: status"
+   ]
+  },
+  "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)": {
+   "match": [
+    "recloud: recloud out lot=0x0123456789ABCDEF",
+    "recloud: recloud refused lot=0x0123456789ABCDEF: household"
+   ],
+   "noMatch": [
+    "recloud: pending"
+   ]
+  },
+  "^recloud: recloud out lot=0x[0-9A-F]{16}": {
+   "match": [
+    "recloud: recloud out lot=0x0123456789ABCDEF"
+   ],
+   "noMatch": [
+    "recloud: recloud refused lot=0x0123456789ABCDEF: household"
+   ]
+  },
+  "^recloud: recloud refused lot=0x[0-9A-F]{16}": {
+   "match": [
+    "recloud: recloud refused lot=0x0123456789ABCDEF: household"
+   ],
+   "noMatch": [
+    "recloud: recloud out lot=0x0123456789ABCDEF"
+   ]
+  }
+ },
+ "jobs": [
+  {
+   "id": "recloud-tasklots-marine",
+   "asi": "game-copy/ts3native.asi.tasklots-marine-1231-ea169",
+   "iniBase": "game-copy/ts3native.ini.copyfirst1227-ea169-eacrash",
+   "fixesPackage": "game-copy/ts3fixes.package.tasklots-marine-1231-ea169",
+   "pinReason": "this branch; fixes package built with build-fixes.ts --on kCloudedRecloudMarine,kCloudedRecloudAuto=False",
+   "releaseDefaults": true,
+   "noiseCheck": false,
+   "save": "menu",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "scriptErrorsMax": 0,
+   "timeoutMin": 90,
+   "ini": {
+    "Clouded.Born": 1,
+    "Startup.DxDiagCache": 1,
+    "Clouded.Verbose": 0,
+    "Clouded.KeepScriptState": 1,
+    "UserDiag.LinesPerPrefix": 8000,
+    "Clouded.SaveLoad": 1
+   },
+   "run": {
+    "repro": "recloud-tasklots-marine"
+   },
+   "logRequire": {
+    "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedRecloudMarine(, |$)": 1,
+    "^ts3fixes: recloud marine lot=0x[0-9A-F]{16} time us=": 1
+   },
+   "logForbid": {
+    "clouded: native fault": 0,
+    "cloudedborn: .* threw": 0,
+    "clouded: fault in": 0,
+    "[/]Users[/][^<]": 0,
+    "recloud marine .* time us=([2-9][0-9]{5}|[0-9]{7,}) ": 0
+   },
+   "clearUserDirs": [
+    "ts3native/lw/clouded/skip"
+   ],
+   "offOnPurpose": {
+    "cloudedrecloudauto": "the repro re-clouds the dive lot with an op; the automatic trigger could take it first"
+   }
+  }
+ ]
+}
