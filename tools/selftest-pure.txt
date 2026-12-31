@@ -200,6 +200,7 @@ tools/selftest/perfjobmissedlistener/run.ts
 tools/selftest/petarrivepoint/run.ts
 tools/selftest/petlonghome/run.ts
 tools/selftest/petrelax/run.ts
+tools/selftest/petsettle/run.ts
 tools/selftest/petstartleskip/run.ts
 tools/selftest/traitweights/run.ts
 tools/selftest/photosession/run.ts

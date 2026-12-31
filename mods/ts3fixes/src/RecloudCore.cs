@@ -1306,9 +1306,14 @@ namespace Ts3Fixes
             return why.Replace(" in flight", "").Replace("(retry)", "(stays)");
         }
 
+        // cloudedrecloudtiedcancel (free): only heading to the household home or a situation on it holds; off: every tie but romance does
+        public static bool NpcTieHolds(bool free, bool visiting, bool pregnant, bool guest, bool phone, bool opportunity)
+        {
+            return visiting || !free && (pregnant || guest || phone || opportunity);
+        }
+
         // cloudedrecloudnpccancel (docs/handoff/recloud-cancel-npc-1224.md): who the trigger may send EA's cancel to. null = may.
-        // visiting = heading to the household home or in a situation on it. Pregnant, phone-tied, not-yet-arriving party guest
-        // and romance do not block (Rodney: only household, selected, unknown scope keep a far lot); labour is a protected act.
+        // visiting = NpcTieHolds; romance does not block; labour is a protected act.
         public static string NpcCancelBlock(bool unknownOrPlayer, bool seen, bool roleOrService, bool visiting, bool withHousehold, bool protectedAct, bool otherSituation)
         {
             if (unknownOrPlayer) return "household or unknown scope";

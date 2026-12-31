@@ -52,15 +52,17 @@ namespace Ts3Fixes
                 if (unknown) block = RecloudCore.NpcCancelBlock(true, false, false, false, false, false, false);
                 else
                 {
-                    bool guest = TieGuest(s, d, hh) || TiePhone(hh) || (OppFixOn() && FqOppTie(hh, s)), pregnant = OsPregHolds(d);
-                    tied = pregnant || guest || TieRomance(d);
+                    bool visiting = TieVisiting(s, hh), guest = TieGuest(s, d, hh), phone = TiePhone(hh), opp = OppFixOn() && FqOppTie(hh, s), pregnant = OsPregHolds(d);
+                    tied = pregnant || guest || phone || opp || TieRomance(d);
+                    bool free = ShortcutOn("cloudedrecloudtiedcancel");
                     bool with = false, act = false, other = false;
                     List<Sim> players = new List<Sim>(hh.AllActors);
                     VcActs(s, players, ref with, ref act);
                     RtNcSituations(s, players, ref situation, ref with, ref other);
                     if (RtNcShares(s, players)) with = true;
                     bool role = d.AssignedRole != null || d.IsGenie || d.IsImaginaryFriend || d.CreatedByService != null || s.Parent != null;
-                    block = RecloudCore.NpcCancelBlock(false, !TownieUnseen(s, null), role, TieVisiting(s, hh), with, act, other);
+                    block = RecloudCore.NpcCancelBlock(false, !TownieUnseen(s, null), role, RecloudCore.NpcTieHolds(free, visiting, pregnant, guest, phone, opp), with, act, other);
+                    if (!free && block == "visiting the household") block = "pregnant or household guest / phone tie";
                 }
             }
             catch (Exception) { block = "unreadable"; }

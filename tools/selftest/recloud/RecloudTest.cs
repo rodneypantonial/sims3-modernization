@@ -823,6 +823,13 @@ static class RecloudTest
         Chk(RecloudCore.NpcCancelBlock(false, false, false, false, false, false, false) == null, "npc cancel: an unseen free NPC may be cancelled");
         for (int i = 0; i < 7; i++)
             Chk(RecloudCore.NpcCancelBlock(i == 0, i == 1, i == 2, i == 3, i == 4, i == 5, i == 6) != null, "npc cancel: each guard alone blocks " + i);
+        for (int i = 0; i < 4; i++)   // pregnant, invited, phone, opportunity
+        {
+            Chk(RecloudCore.NpcTieHolds(false, false, i == 0, i == 1, i == 2, i == 3), "npc cancel: tied switch off, the tie holds " + i);
+            Chk(!RecloudCore.NpcTieHolds(true, false, i == 0, i == 1, i == 2, i == 3), "npc cancel: tied switch on, the tie does not hold " + i);
+        }
+        Chk(RecloudCore.NpcTieHolds(true, true, false, false, false, false) && RecloudCore.NpcTieHolds(false, true, false, false, false, false), "npc cancel: visiting holds with the tied switch on and off");
+        Chk(!RecloudCore.NpcTieHolds(false, false, false, false, false, false), "npc cancel: no tie holds nothing");
         Chk(RecloudCore.NpcCancelBlock(true, true, true, true, true, true, true) == "household or unknown scope", "npc cancel: household is named first");
         foreach (string t in new[] { "Die", "DeathReaction", "KillSim", "GrimReaper", "ReapSoul", "GiveBirth", "GoIntoLabor", "FeedBaby", "Marry", "WeddingToast", "ProposeSim",
             "Funeral", "MournAtStone", "PartyToast", "ArrestSim", "PutOutFire", "ExtinguishSim", "Burglarize", "RepairSink", "RepoObject", "DeliverPizza", "CleanCounter", "WorkInRabbitHole", "JobTask", "PerformSong" })

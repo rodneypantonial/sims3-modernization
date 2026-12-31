@@ -492,6 +492,8 @@ console.log(`recloud wiring: ${WIRING.length} call sites ok, ${WIRING.length} mu
 {
   const src = (f: string) => readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', f), 'utf8');
   const W2: [string, string, string, string][] = [
+    ['tied cancel: the switch off keeps the ties', 'RecloudCore.cs', 'visiting || !free && (', 'visiting || false && ('],
+    ['tied cancel: the switch on frees the ties', 'RecloudCore.cs', 'visiting || !free && (', 'visiting || ('],
     ['route cancel: off by switch', 'CloudedRecloudRouteCancel.cs', 'if (!ShortcutOn("cloudedrecloudroutecancel")) return false;', ''],
     ['route cancel: household, selected and unknown refused', 'CloudedRecloudRouteCancel.cs', 'if (UdPlayer(s) || s.SimDescription == null ||', 'if ('],
     ['route cancel: NPC guards (on screen, unknown scope) refuse', 'CloudedRecloudRouteCancel.cs', 'if (RtNcAsk(s, "route", lot.LotId) == null) return false;', ''],
