@@ -67,7 +67,7 @@ const mutants: [string, string, string][] = [
   ['check ended twice', 'k != null && sCbChecks.Remove(k)', 'k != null && (sCbChecks.Remove(k) || true)'],
   ['page rows stay out', '!RecloudCore.SavePageIn(st) && ', ''],
   ['kill list ignored', ' && !FpoKillPending(id)', ''],
-  ['mods not told', 'if (s.Ends) MpQueue(k.Id, lot); ', ''],
+  ['mods not told', 'if (s.Ends) { MpQueue(k.Id, lot); ', 'if (s.Ends) { '],
   ['lot gone from the world waited for', 's.Lot == null || ', ''],
   ['effects waited for', 'Simulator.GetProxyPreInit(g) == null) nat--;', 'Simulator.GetProxyPreInit(g) == null) { }'],
   ['queued start-up taken for an effect', ' && Simulator.GetProxyPreInit(g) == null', ''],
