@@ -5,3 +5,12 @@
 - Not the shipping setup: the save is made with Born=0 and both born0 lookups run Born=0 (the variable under test).
 - Lookup jobs declare `noRoutes` (queue.ts): paused loads plan no route; RouteAsync stays on.
 - Open: PLAN.md and save-matrix doc not updated; gate stamp is for dc713d8a61, not for this docs commit; `verdict.ts` from the main checkout reads VOID (no rows there), rows are in the lane worktree.
+
+## Born=1 save proof (queue jig-born1-save-1231.json, not run)
+
+- make with born1 saves only while the mop interaction runs; lookup born1 strict FAILs unless the saved Jig is there (same id, class, lot, level, within 0.5). The id held over a load in the 5/5 run of jig-reload-ab-1231.
+- No agentArm sim_gone_load in the new queue: its delegates on household Sims would be written into the save.
+- Settings: the pinned ini equals master's shipped ini, and the pinned fixes tuning lacks nothing the v037into release package has on. The v0.3.7 tag ini itself ships Born=0, RecordSkip=0, KeepScriptState=0 (all on here).
+- A PASS proves one mop Jig on one lot and save, loaded paused, is there at 0 s and 10 s. It does not prove the Sim resumes mopping, unpaused play, other Jig kinds, or a clouded lot (the Jig is on the active lot).
+- Untried in game: the look read of the running mop's name (English /mop/i).
+- LEFT: ts3-rule-reviewer on 40bcb0a135..HEAD (stopped at the context cap); gate-check and selftest-all (held by another agent).
