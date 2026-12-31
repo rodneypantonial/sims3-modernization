@@ -19,7 +19,9 @@ const log = (m: string) => console.log(`${new Date().toISOString().slice(11, 19)
 
 /** Born value of the last start line in ts3native.log, undefined without one. */
 export function bornOf(text: string): string | undefined {
-  return [...text.matchAll(/clouded: born version \d+ Born=(\d+) /g)].at(-1)?.[1];
+  // Born=1 counts only on the OK line (a failed hook prints it as SKIP); Born=0 always prints as SKIP.
+  const m = [...text.matchAll(/(OK|SKIP) +clouded: born version \d+ Born=(\d+) /g)].at(-1);
+  return m && (m[1] === 'OK' || m[2] === '0') ? m[2] : undefined;
 }
 /** yes / no, or a throw when the answer is not about the object (timeout, game gone, wrong object). */
 export function present(r: { ok?: boolean; result?: { type?: string }; error?: unknown }): 'yes' | 'no' {
@@ -144,7 +146,9 @@ function failed(e: Error): void { console.log(`FAIL: jig-reload: ${e.message}`);
 
 if (process.argv[2] === '--self-check') {
   assert.ok(readFileSync(join(import.meta.dirname, 'cycle.ts'), 'utf8').includes(`default: '${PORT}'`), 'PORT must be the probe port cycle.ts uses');
-  assert.equal(bornOf('x clouded: born version 1 Born=0 SaveLoad=1 '), '0');
+  assert.equal(bornOf('x SKIP clouded: born version 1 Born=0 SaveLoad=0 '), '0');
+  assert.equal(bornOf('x OK   clouded: born version 1 Born=1 SaveLoad=1 '), '1');
+  assert.equal(bornOf('x SKIP clouded: born version 1 Born=1 SaveLoad=0 '), undefined);
   assert.equal(bornOf('nothing'), undefined);
   assert.equal(present({ ok: true, result: { type: 'Sims3.Gameplay.Objects.Jig' } }), 'yes');
   assert.equal(present({ ok: false, error: 'McpException: no object with id 5' }), 'no');

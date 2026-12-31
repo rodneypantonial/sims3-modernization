@@ -3144,3 +3144,5 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-12-31 | 18:30 | 5h -, 7d 4% | G | lookup-born1-1-jig-1231 | |
 | 2026-12-31 | 18:30 | 5h -, 7d 4% | G | lookup-born0-2-jig-1231 | |
 | 2026-12-31 | 18:30 | 5h -, 7d 4% | G | lookup-born1-2-jig-1231 | |
+| 2026-12-31 | 19:51 | 5h -, 7d 7% | G | make-jig-born1-save-1231 | |
+| 2026-12-31 | 19:52 | 5h -, 7d 7% | G | lookup-jig-born1-strict-1231 | |

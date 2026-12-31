@@ -6,7 +6,9 @@
 - Lookup jobs declare `noRoutes` (queue.ts): paused loads plan no route; RouteAsync stays on.
 - Open: PLAN.md and save-matrix doc not updated; gate stamp is for dc713d8a61, not for this docs commit; `verdict.ts` from the main checkout reads VOID (no rows there), rows are in the lane worktree.
 
-## Born=1 save proof (queue jig-born1-save-1231.json, not run)
+## Born=1 save proof (queue jig-born1-save-1231.json, 2/2 PASS at 6ca6b5fc31)
+
+- Results: [2026-12-31-queue-jig-born1-save-1231](../data/results/2026-12-31-queue-jig-born1-save-1231.md). The `OK` form of the born line is required since the review after that run.
 
 - make with born1 saves only while the mop interaction runs; lookup born1 strict FAILs unless the saved Jig is there (same id, class, lot, level, within 0.5). The id held over a load in the 5/5 run of jig-reload-ab-1231.
 - No agentArm sim_gone_load in the new queue: its delegates on household Sims would be written into the save.
