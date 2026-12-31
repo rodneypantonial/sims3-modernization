@@ -262,7 +262,7 @@ namespace Ts3Fixes
         readonly Dictionary<ulong, long> mOwed = new Dictionary<ulong, long>();   // lot, live time of the next try
         readonly Dictionary<ulong, long> mGap = new Dictionary<ulong, long>();    // lot, pause after its last failed try
         readonly List<ulong> mHalf = new List<ulong>();   // half out and not booked yet
-        readonly List<ulong> mLost = new List<ulong>();   // an undo lost a ref: only a page-in makes these whole
+        readonly List<ulong> mLost = new List<ulong>();   // an undo lost a ref: a page-in makes these whole, or a save or trip with no id held
         static int sTake;   // over all runners of the process: the worker slots outlive a runner
         PwPhase mP;
         PwState mS;
@@ -277,6 +277,7 @@ namespace Ts3Fixes
         string mWhy;                      // why the last Begin said no, and for which lot
         ulong mWhyLot;
         public int CloseErrors;
+        public int LostRefs;   // lots a save or trip mended with a ref lost: the adapter warns and copies
 
         public PwTakeRun(IPwGame g, PwCounts counts) { G = g; Counts = counts; }
 
@@ -359,7 +360,7 @@ namespace Ts3Fixes
             if (why != PwEvent.Load && why != PwEvent.Quit)
             {
                 PayHalf();   // a save must find the booking
-                PayAll(true);   // and every id that can be taken back
+                PayAll(true, why == PwEvent.Save || why == PwEvent.Travel);   // and every id that can be taken back
             }
             if (why == PwEvent.Load) Forget();
         }
@@ -509,12 +510,18 @@ namespace Ts3Fixes
         }
 
         // true: whole again. Only a failed undo owes ids.
-        bool PayOwed(ulong lot)
+        bool PayOwed(ulong lot, bool saving)
         {
             bool paid = false;
             try
             {
                 paid = Reattach(lot) == PwEvent.Done && !mLost.Contains(lot);
+                // a lost ref cannot be attached again: with no id held the save writes the lot rather than leave its page old
+                if (!paid && saving && mLost.Contains(lot) && G.IdsHeld(lot) == 0)
+                {
+                    paid = true; mLost.Remove(lot); LostRefs++;
+                    Say("pw-lost-ref lot=0x" + lot.ToString("X16"));
+                }
             }
             catch (Exception ex) { paid = false; Threw(ex); }
             if (paid) { mOwed.Remove(lot); mGap.Remove(lot); }
@@ -564,12 +571,12 @@ namespace Ts3Fixes
         {
             bool paid;
             mIn = true;
-            try { paid = PayOwed(lot); }
+            try { paid = PayOwed(lot, false); }
             finally { mIn = false; }
             return !Pended() && paid;
         }
 
-        void PayAll(bool all)
+        void PayAll(bool all, bool saving = false)
         {
             mIn = true;
             try
@@ -577,7 +584,7 @@ namespace Ts3Fixes
                 long now = G.LiveMs();
                 foreach (ulong lot in new List<ulong>(mOwed.Keys))
                 {
-                    if (all || now >= mOwed[lot]) PayOwed(lot);
+                    if (all || now >= mOwed[lot]) PayOwed(lot, saving);
                     if (WorldGoes()) break;
                 }
             }

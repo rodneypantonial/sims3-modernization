@@ -79,8 +79,8 @@ class World : IPwGame
         if (Row) Bad.Add("reattach after the swap");
         if (Dead) Bad.Add("reattach in a new world");
         if (UndoMode == 3) throw new InvalidOperationException("undo");
-        if (UndoMode == 2 && Released) Lost++;
-        if (UndoMode != 1) Released = false;
+        if ((UndoMode == 2 || UndoMode == 4) && Released) Lost++;   // 4: a ref lost and ids still held
+        if (UndoMode != 1 && UndoMode != 4) Released = false;
     }
     public int IdsHeld(ulong lot) { return Released ? 3 : 0; }
     public long IdsLost() { return Lost; }
@@ -200,15 +200,23 @@ static class PwTakeTest
             int un = w.Undos;
             for (int s = 0; s < 600; s++) { w.Now += 1000; w.T.Step(); }
             Ok(w.Undos - un >= 8 && w.Undos - un <= 20, n + ": asked " + (w.Undos - un) + " times in 600 s");
-            w.T.Abort(0, PwEvent.Save); Ok(w.T.Broken(L), n + ": a save makes it whole by itself");
+            Ok(w.T.Broken(L) && w.T.LostRefs == 0, n + ": whole in play");
+            w.T.Abort(0, PwEvent.Save);
+            Ok(w.T.Broken(L) == (mode != 2) && w.T.LostRefs == (mode == 2 ? 1 : 0), n + ": at a save only a lot with a ref lost and no id held is whole");
             w.UndoMode = 0; w.Now += 60000; w.T.Step();
-            if (mode == 2)   // a ref was lost: only a page-in mends that
-            {
-                Ok(w.T.Broken(L) && !w.T.Begin(L, false), n + ": whole with a ref lost");
-                w.T.Whole(L); w.T.Step();
-            }
             Ok(!w.T.Broken(L) && w.T.Owed == 0, n + ": still broken"); w.Say.Clear(); Ok(w.T.Begin(L, false), n + ": no take when whole");
         }
+        // a lost ref: a trip ends it like a save, a page-in too, nothing else; never while ids are held
+        foreach (PwEvent e in Ints)
+        {
+            World l = New(); l.UndoMode = 2; l.Say[PwPhase.Confirm] = PwEvent.Refused; RunPlay(l, false);
+            if (e == PwEvent.Load || e == PwEvent.Quit) continue;
+            l.T.Abort(0, e); Ok(l.T.Broken(L) == (e != PwEvent.Save && e != PwEvent.Travel), "lost ref at " + e);
+        }
+        World p = New(); p.UndoMode = 2; p.Say[PwPhase.Confirm] = PwEvent.Refused; RunPlay(p, false); p.Now += 60000; p.T.Step();
+        Ok(p.T.Broken(L), "a lost ref is whole in play"); p.T.Whole(L); p.T.Step(); Ok(!p.T.Broken(L) && p.T.LostRefs == 0, "a page-in mends a lost ref");
+        p = New(); p.UndoMode = 4; p.Say[PwPhase.Confirm] = PwEvent.Refused; RunPlay(p, false); p.T.Abort(0, PwEvent.Save);
+        Ok(p.T.Broken(L) && p.T.LostRefs == 0, "a lost ref is whole with ids held");
         // whole again at once: the pause still holds
         World a = New(); a.UndoMode = 1; a.Say[PwPhase.Confirm] = PwEvent.Refused; RunPlay(a, false); a.UndoMode = 0; a.Say.Clear(); a.Now += 1000; a.T.Step();
         Ok(!a.T.Broken(L) && !a.T.Begin(L, false) && a.T.Why == "pause", "a failed undo is followed by a pause");
