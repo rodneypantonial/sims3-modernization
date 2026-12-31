@@ -7,11 +7,12 @@ const argv=process.argv.slice(2),flags=argv.filter(a=>a.startsWith('--')),[root,
 const self=flags.includes('--self-check'),dry=self||flags.includes('--dry-run'),tag=self?'selfcheck-ea169':argTag;
 if(!root||!tag||!tag.endsWith('-ea169')||flags.some(f=>f!=='--dry-run'&&f!=='--self-check'))throw'usage: <repo root> <tag ending -ea169> [--dry-run] | <repo root> --self-check';
 const GATE='fold/clouding-final-1231'; // edit if the gate runs on another branch
-const Q=['spawnclear-proof-merged1-1230-ea','pair-mismatch-1230-ea','release-1-matrix-ea','release-2-famswitch-ea','release-3-lotrepair-ea','release-4-saveown-ea','release-5-misc-ea','release-resortstaff-ea','release-0-trip-smoke-rerun4-1230-ea','clouding-on-proof-1230-ea','grave-save-1231-ea','reload-world-1229-ea','lot-page-copy-1228-ea169','lot-repair-page-1228-ea169','recloud-walk-stale-forced-1231-ea','epvenue-second-newgame-1231-ea','proof-errortrap-1231-ea','proof-firedamp-1231-ea','proof-fireparty-1231-ea','proof-npccancel-1231-ea','proof-shopstock-1231-ea','proof-j3-1231-ea','proof-j4-clouding-1231-ea','proof-j5-1231-ea','proof-j6-1231-ea','homewake-force-1231-ea169','homewake-matrix-1231-ea','homes-at-load-1231-ea','farwake-1231-ea','rabbithole-cloud-1231-ea','rabbithole-resort-1231-ea','proof-j2-1231-ea','release-route-sample-1231-ea','release-proof-three-1231-ea'];
+const Q=['spawnclear-proof-merged1-1230-ea','pair-mismatch-1230-ea','release-1-matrix-ea','release-2-famswitch-ea','release-3-lotrepair-ea','release-4-saveown-ea','release-5-misc-ea','release-resortstaff-ea','release-0-trip-smoke-rerun4-1230-ea','clouding-on-proof-1230-ea','grave-save-1231-ea','reload-world-1229-ea','lot-page-copy-1228-ea169','lot-repair-page-1228-ea169','recloud-walk-stale-forced-1231-ea','epvenue-second-newgame-1231-ea','proof-errortrap-1231-ea','proof-firedamp-1231-ea','proof-fireparty-1231-ea','proof-npccancel-1231-ea','proof-shopstock-1231-ea','proof-j3-1231-ea','proof-j4-clouding-1231-ea','proof-j5-1231-ea','proof-j6-1231-ea','homewake-force-1231-ea169','homewake-matrix-1231-ea','homes-at-load-1231-ea','farwake-1231-ea','rabbithole-cloud-1231-ea','rabbithole-resort-1231-ea','proof-j2-1231-ea','release-route-sample-1231-ea','release-proof-three-1231-ea','slcancel-leftover-1230-ea','resort-guests-1231-ea','visit-home-rerun1-1231-ea','clouding-off-l1-rerun1-1231-ea'];
+// "repin": false stops repin.ts and build registration; these are repinned here on purpose (their branches are in the final build).
+const REPIN_ANYWAY=['slcancel-leftover-1230-ea'];
 const KEEP_QUEUES={'release-4b-saveown-control-ea':'control on old pins, never repin'};
 const keepPin=(queue,key,value)=>
-  queue.startsWith('pair-mismatch')&&(key==='asi'||key==='iniBase')?'mixed pair on purpose':
-  key==='fixesPackage'&&value.includes('proof-npccancel')?'own package until its tuning is compared with set 1 (runbook row 4)':null;
+  queue.startsWith('pair-mismatch')&&(key==='asi'||key==='iniBase')?'mixed pair on purpose':null;
 // Version read-backs of earlier builds that the listed queues require. noMatch versions (copyfirst1227, rc1219m/n, int1212e) stay.
 const OLD=['0.36.381-clfinal1231b','0.36.379-clrel1228','0.36.379-rcm1230','0.36.376-lotrepair1228','OPEN'];
 const KINDS={asi:'ts3native.asi',iniBase:'ts3native.ini',fixesPackage:'ts3fixes.package',agentPackage:'ts3agent.package'};
@@ -39,14 +40,15 @@ const plan={};
 for(const n of Q){
   if(!fs.existsSync(root+'/'+qfile(n))){notReady('missing queue file '+n);continue}
   const before=read(qfile(n));
-  let t=before.replace(/("(asi|iniBase|fixesPackage|agentPackage)"\s*:\s*")(game-copy\/(ts3(?:native\.asi|native\.ini|fixes\.package|agent\.package))\.[^"]+)"/g,
-    (m,head,key,value,kind)=>keepPin(n,key,value)?m:head+'game-copy/'+kind+'.'+(n.startsWith('homewake-matrix')&&key==='fixesPackage'?homewake:tag)+'"');
+  let t=before.replace(/("(asi|iniBase|fixesPackage|agentPackage)"\s*:\s*")(OPEN|game-copy\/ts3(?:native\.asi|native\.ini|fixes\.package|agent\.package)\.[^"]+)"/g,
+    (m,head,key,value)=>keepPin(n,key,value)?m:head+'game-copy/'+KINDS[key]+'.'+(n.startsWith('homewake-matrix')&&key==='fixesPackage'?homewake:tag)+'"');
   t=t.replace(/("pinReason"\s*:\s*)("(?:[^"\\]|\\.)*")/g,(m,head,s)=>/OPEN|placeholder|repin before the run/.test(s)?head+JSON.stringify('final set '+tag+(n.startsWith('homewake-matrix')?' (fixes '+homewake+', kUnloadDesimHomeWake on)':'')):m);
   if(!n.startsWith('pair-mismatch')) // its version line is the old asi's
     t=t.split(/("noMatch"\s*:\s*\[(?:[^\]"]|"(?:[^"\\]|\\.)*")*\])/).map((part,i)=>i%2?part: // odd parts: noMatch lists, kept
       OLD.reduce((s,old)=>s.split('ts3native '+old+' ').join('ts3native '+ver+' ').split('ts3native '+esc(old)+' ').join('ts3native '+esc(ver)+' '),part)).join('');
   t=t.replace(/("gateBranch"\s*:\s*")[^"]+"/g,'$1'+GATE+'"');
   const j=JSON.parse(t);
+  if(j.repin===false&&!REPIN_ANYWAY.includes(n))errors.push(n+': "repin": false, not listed in REPIN_ANYWAY');
   for(const [re,c] of Object.entries(j.regexCases||{})){
     for(const s of c.match||[])if(!new RegExp(re).test(s))errors.push(n+': regexCases '+re+' no longer matches '+s);
     for(const s of c.noMatch||[])if(new RegExp(re).test(s))errors.push(n+': regexCases '+re+' now matches noMatch '+s);
@@ -67,7 +69,7 @@ if(self){
       const p=plan[n],job=p&&holders(p.after).find(h=>h[0]===id)?.[1];
       if(!job){errors.push(n+' '+id+': neither repinned nor in the keep list');continue}
       for(const key in KINDS){const v=job[key]??p.after[key];
-        if(v?.startsWith('game-copy/')&&!v.endsWith('.'+tag)&&!v.endsWith('.'+homewake)&&!keepPin(n,key,v))errors.push(n+' '+id+': '+key+' not repinned: '+v)}
+        if((v==='OPEN'||v?.startsWith('game-copy/'))&&!v.endsWith('.'+tag)&&!v.endsWith('.'+homewake)&&!keepPin(n,key,v))errors.push(n+' '+id+': '+key+' not repinned: '+v)}
     }
   }
   if(!jobs)errors.push('no jobs read from the release table');
