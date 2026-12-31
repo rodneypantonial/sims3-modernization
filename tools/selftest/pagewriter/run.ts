@@ -66,6 +66,24 @@ function run(text: string, tag: string): { r: Result; why?: string } {
 const EQUIVALENT: Record<string, string> = {};
 
 const muts: [string, string, string][] = [
+  ['the wait skips the pause', 'ms = Math.Max(ms, w.Until - now);', 'ms = 0;'],
+  ['the wait pauses a shadow take', 'if (!shadow && mWait.TryGetValue', 'if (mWait.TryGetValue'],
+  ['the wait skips owed ids', 'if (mOwed.TryGetValue(lot, out at)) ms', 'if (false) ms'],
+  ['the wait skips a half-out lot', 'if (mHalf.TryGetValue(lot, out at)) ms', 'if (false) ms'],
+  ['the wait skips an open closer', 'if (mUnclosed != 0) ms = Math.Max(ms, mCloseAt - now);', ''],
+  ['the wait throws without a clock', 'return kOwedMs; }', 'return 0; }'],
+  ['a stop has no pause', 'bool stopped = mS.Ending == PwEnd.Stopped', 'bool stopped = false && mS.Ending == PwEnd.Stopped'],
+  ['a save stop pauses', 's.Free |= e == PwEvent.Save ||', 's.Free |= false ||'],
+  ['a shadow stop pauses', '&& !mS.Shadow && !mS.Free', '&& !mS.Free'],
+  ['a stop cuts a longer pause', 'Math.Max(w.Until, now + PwCore.PauseMs(1))', 'now + PwCore.PauseMs(1)'],
+  ['a refused booking is asked every step', '(all || G.LiveMs() >= mHalf[lot])', 'true'],
+  ['a save waits for the next booking try', '(all || G.LiveMs()', '(G.LiveMs()'],
+  ['a failed booking sets no next try', 'if (!done) mHalf[lot] = G.LiveMs() + Gap(lot);', ''],
+  ['a closer is retried every step', 'if (now < mCloseAt) return;', ''],
+  ['the close pause stays', 'Math.Min(mCloseGap * 2, kOwedMaxMs)', 'kOwedMs'],
+  ['the close pause is kept after success', 'mCloseAt = mCloseGap = 0; return;', 'return;'],
+  ['a save inside a step pays nothing', 'else if (save) { PayHalf(true); PayAll(true, true); }', ''],
+  ['an undo goes to the writer back in play', 'PwEnd.Retry || !s.EaOk ?', 'PwEnd.Retry ?'],
   // in play EA's writer is never asked, and a failed undo leaves the lot half out
   ['in play a task at the start goes to EA', '(s.Shadow || s.EaOk)) e = PwEvent.Refused;', 'true) e = PwEvent.Refused;'],
   ['in play a refused step goes to EA', 'if (Drops(e) || !s.Shadow && !s.EaOk) return Drop(ref s);', 'if (Drops(e)) return Drop(ref s);'],
@@ -75,18 +93,22 @@ const muts: [string, string, string][] = [
   ['the pause grows past 360 s', 'int n = Math.Min(drops, kCount);', 'int n = drops;'],
   ['a state that throws is outside play', 'catch (Exception ex) { Threw(ex); }\n            mP = PwCore.Next', 'catch (Exception ex) { mS.EaOk = true; Threw(ex); }\n            mP = PwCore.Next'],
   ['outside play is never seen', 'mS.EaOk = G.OutOfPlay();', 'G.OutOfPlay();'],
-  ['a failed undo is not half out', 's.Held |= PwState.Live; s.Ending = PwEnd.Half;\n                        return PwPhase.Half;', 's.Ending = PwEnd.Ea;\n                        return PwPhase.EaWrite;'],
-  ['a failed booking of an undo is forgotten', 's.Held |= PwState.Live; s.Ending', 's.Ending'],
+  ['a failed undo is not half out', 's.Ending = PwEnd.Half;\n                        return PwPhase.End;', 's.Ending = PwEnd.Ea;\n                        return PwPhase.EaWrite;'],
+  ['a failed undo books the lot', 's.Ending = PwEnd.Half;\n                        return PwPhase.End;', 's.Held |= PwState.Live; s.Ending = PwEnd.Half;\n                        return PwPhase.Half;'],
+  ['a lot that is in again is booked', '!G.LotOut(lot) || G.HalfOut(lot)', 'G.HalfOut(lot)'],
   ['a stopped undo that fails is not booked', 'if (e != PwEvent.Done)\n                    {', 'if (e != PwEvent.Done && s.Ending != PwEnd.Stopped)\n                    {'],
-  ['a failed undo has no pause', 'if (s.Drops < kCount) s.Drops++;\n                        s.Held', 's.Held'],
-  ['a quit in the booking forgets the ids', ': PwState.Row | PwState.Ids; return', ': PwState.Row; return'],
+  ['a failed undo has no pause', 'if (s.Drops < kCount) s.Drops++;\n                        s.Ending', 's.Ending'],
   ['a booked lot counts as whole', 'paid = Reattach(lot) == PwEvent.Done', 'paid = G.LotOut(lot) || Reattach(lot) == PwEvent.Done'],
   ['a lost ref counts as whole', ' && !mLost.Contains(lot);', ';'],
-  ['the booking is never taken back', 'if (paid) G.Mended(lot);', ''],
-  ['a page-in mends nothing', 'mOwed.Remove(lot); mGap.Remove(lot); mLost.Remove(lot); mHalf.Remove(lot); }', '}'],
-  ['nobody sees a broken lot', 'return mOwed.ContainsKey(lot) || mHalf.Contains(lot) || mP', 'return mP'],
-  ['a lot with ids out is not booked', '!mOwed.ContainsKey(lot) && !G.LotOut(lot)', '!G.LotOut(lot)'],
-  ['a mended lot keeps its booking owed', 'mGap.Remove(lot); mHalf.Remove(lot); }\n            else', 'mGap.Remove(lot); }\n            else'],
+  ['a page-in mends nothing', 'mLost.Remove(lot); mHalf.Remove(lot); if', 'if'],
+  ['a save keeps a lost ref broken', 'paid = true; mLost.Remove(lot); LostRefs++;', ''],
+  ['any interrupt mends a lost ref', 'why == PwEvent.Save || why == PwEvent.Travel);', 'true);'],
+  ['a trip keeps a lost ref broken', 'why == PwEvent.Save || why == PwEvent.Travel);', 'why == PwEvent.Save);'],
+  ['a lost ref mends with ids held', ' && G.IdsHeld(lot) == 0)', ')'],
+  ['a mended lost ref is not counted', 'mLost.Remove(lot); LostRefs++;', 'mLost.Remove(lot);'],
+  ['a page-in forgets owed ids', 'if (mOwed.ContainsKey(lot)) mOwed[lot] = 0;', 'mOwed.Remove(lot);'],
+  ['a page-in does not make owed ids due', 'if (mOwed.ContainsKey(lot)) mOwed[lot] = 0;', ''],
+  ['nobody sees a broken lot', 'return mOwed.ContainsKey(lot) || mHalf.ContainsKey(lot) || mP', 'return mP'],
   // nothing held at End, and each closer
   ['a failed slice keeps its things', 's.Held = 0;\n            s.TaskHit', 's.TaskHit'],
   ['an interrupt keeps its things', 's.Held &= PwState.Ids;\n            s.Ending = PwEnd.Stopped;', 's.Ending = PwEnd.Stopped;'],
@@ -114,7 +136,7 @@ const muts: [string, string, string][] = [
   ['dropped refs count as undone', 'heldAfter == 0 && lostAfter == lostBefore', 'heldAfter == 0'],
   ['a release that never ran is undone', 'mP == PwPhase.Release) mS.Held &= ~PwState.Ids;', 'false) mS.Held &= ~PwState.Ids;'],
   ['a failed close is forgotten', 'CloseErrors++; mUnclosed |= what;', 'CloseErrors++;'],
-  ['a failed close is not tried by a step', 'CloseAgain();\n            PayHalf();', 'PayHalf();'],
+  ['a failed close is not tried by a step', 'CloseAgain();\n            PayHalf(false);', 'PayHalf(false);'],
   ['a take over what did not close', 'if (mUnclosed != 0) no = "unclosed";\n                    else if', 'if'],
   ['a quit replaces a save', 'e == PwEvent.Quit ? 1 : 0', 'e == PwEvent.Quit ? 3 : 0'],
   ['EA\'s page inside a step is lost', 'mPend = PwEvent.LotGone;', ';'],
@@ -147,15 +169,15 @@ const muts: [string, string, string][] = [
   ['a changed lot is asked again', 'if (e != PwEvent.Differs && ++s.Tries', 'if (++s.Tries'],
   ['the booking may rest', '|| p == PwPhase.Half\n                ||', '\n                ||'],
   ['a failed booking counts as done', 'if (e == PwEvent.Done) s.Held &= ~PwState.Live;', 's.Held &= ~PwState.Live;'],
-  ['a failed booking is forgotten', 'mHalf.Contains(mLot)) mHalf.Add(mLot);', 'mHalf.Contains(mLot)) { }'],
-  ['a step does not try the booking', 'PayHalf();\n            if (mOwed', 'if (mOwed'],
-  ['a save does not try the booking', 'PayHalf();   // a save', '{ }   // a save'],
+  ['a failed booking is forgotten', 'mHalf.ContainsKey(mLot)) mHalf.Add(mLot, now + Gap(mLot));', 'mHalf.ContainsKey(mLot)) { }'],
+  ['a step does not try the booking', 'PayHalf(false);\n            if (mOwed', 'if (mOwed'],
+  ['a save does not try the booking', 'PayHalf(true);   // a save', '{ }   // a save'],
   ['a quit books', 'why != PwEvent.Load && why != PwEvent.Quit)\n            {\n                PayHalf', 'why != PwEvent.Load)\n            {\n                PayHalf'],
   ['a lot that is in is booked', '!G.LotOut(lot) || G.HalfOut(lot)', 'G.HalfOut(lot)'],
-  ['a take of a lot not booked yet', 'else if (mHalf.Contains(lot)) no = "half-out";', ''],
+  ['a take of a lot not booked yet', 'else if (mHalf.ContainsKey(lot)) no = "half-out";', ''],
   ['the booking goes to the next world', 'mHalf.Clear(); mOwed', 'mOwed'],
   ['a clock that throws is waited for', 'bool over = true;', 'bool over = false;'],
-  ['a quit leaves a booking', '{ s.Held &= e == PwEvent.Load ? PwState.Row : PwState.Row | PwState.Ids; return PwPhase.End; }', 'return PwPhase.End;'],
+  ['a quit leaves a booking', '{ s.Held &= PwState.Row; return PwPhase.End; }', 'return PwPhase.End;'],
   ['an interrupt inside a step is lost', 'if (mPend == PwEvent.More || Rank', 'if (Rank'],
   ['an interrupt inside a step acts at once', 'if (mIn)\n            {', 'if (false)\n            {'],
   ['another lot stops the take', 'if (lot != 0 && lot != mLot) return;', ''],
@@ -179,6 +201,10 @@ const muts: [string, string, string][] = [
   ['a task counts as a drop', 'if (!s.Shadow && s.TaskHit)', 'if (false)'],
   ['a task found after the release counts as a drop', 's.TaskHit = e == PwEvent.TaskCtx;\n            s.Ending', 's.Ending'],
   ['the task pause does not grow', 'if (s.TaskHits < kCount) s.TaskHits++;', 's.TaskHits = 1;'],
+  ['a running take has no wait', 'ms = Math.Max(ms, 1);   // busy', 'ms = Math.Max(ms, 0);   // busy'],
+  ['task hits never reach EA', 'if (s.TaskHits < kDropsToEa || !s.EaOk)', 'if (true)'],
+  ['task hits reach EA in play', 'if (s.TaskHits < kDropsToEa || !s.EaOk)', 'if (s.TaskHits < kDropsToEa)'],
+  ['the first task hit goes to EA', 'if (s.TaskHits < kDropsToEa || !s.EaOk)', 'if (!s.EaOk)'],
   ['a shadow context is excused', 'taskCtx != 0 || taskEnded != 0', 'taskEnded != 0'],
   ['an ended task is excused', 'taskCtx != 0 || taskEnded != 0', 'taskCtx != 0'],
   ['an endless drop', 'if (over) mS.Finish = true;', 'if (over) { }'],
@@ -256,6 +282,11 @@ if (process.argv.includes('--mutate')) guarded(() => {
   process.exit(k + eq === todo.length ? 0 : 1);
 });
 else guarded(() => {
+  // the save asks the page writer outside SbPass's sFpoIt test, and warns with the previous save kept
+  const sb = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedSaveBarrier.cs'), 'utf8');
+  if (!/^ {12}int owed = 0; PwSavePass\(travel, ref owed\);/m.test(sb)
+    || !/PwSavePass\(travel, ref broken\); if \(broken > 0\) SgNotice\(kPwBrokenNotice \+ SbCopyText\(SbCopyOld\(travel\)\)\)/.test(sb))
+    { console.log('FAIL pagewriter: the save hook is not in CloudedSaveBarrier.cs'); process.exit(1); }
   const r = run(src, '');
   if (r.r !== 'pass') { if (r.why) console.log(`FAIL pagewriter test not run: ${r.why}`); process.exit(1); }
 });

@@ -1,48 +1,24 @@
-# Page writer join (branch merge/pagewriter-join-1231, 2026-12-31)
+# Page writer join: take fixes merged, wiring NOT done (context limit, 2026-12-31)
 
-Base `feature/pw-wp5-adapter-1231` @ 87caaae7c8 (its worktree then had uncommitted edits, not taken).
-Merged: adapter d32280fc0b, `bugfix/pw-take-review-1231` cbf288d750, `feature/pw-wp1-1231` 65882cbac0.
-Only conflict: `LOCAL_ONLY` in `tools/selftest-all.ts`, both lines kept.
-Not merged: later commits of the adapter and take branches, pw-check-review, save-pagefree, recloud-tasklots.
+## State
+- `merge/pagewriter-join-1231`: merged `bugfix/pw-take-review-1231` a2063a624b into 8e4c7e00e5, no conflicts. Nothing compiled or tested on the merge. No source wiring yet.
 
-`tools/setup/build-fixes.ts` already compiles with `/define:TS3_PAGEWRITER` in the base: no temporary edit is needed.
-`PwNat`, `PwPackNat` and `PwDoorsNat` still refuse in C#: WP1 added native code only, no icalls, so `kIcVersion` is unchanged.
-`PwNatOpen` returning -2 reaches the runner as a refusal (`native-open -2`): the lot stays loaded, pause as for any refusal.
+## Wiring to do (contract: docs/handoff/pw-take-review-1231.md)
+1. `CloudedPwAdapterCore.cs`, class `PwPlay` (~line 297): `public long WaitMs(ulong lot) { Hold h; long ms = Run.WaitMs(lot, false); if (mHold.TryGetValue(lot, out h)) ms = Math.Max(ms, h.Until - P.LiveMs()); return ms; }`
+   and `int mLostSeen; public int TakeLost() { int n = Run.LostRefs - mLostSeen; mLostSeen = Run.LostRefs; return n; }`.
+   Remove `Mended` from `IPwPort` (line 39), `PwAdapter` (264), `PwPort` (`CloudedPwAdapter.cs:105`) and the test `Port` (`PwAdapterTest.cs:46`).
+2. `CloudedPwAdapter.cs`: `static long PwWaitMs(ulong id) { return sPwPlay != null && PwOn() ? sPwPlay.WaitMs(id) : 0; }` (`sPwPlay` first: with the switch never on, no `pw-own switch` log line appears from `RcOut`).
+3. `CloudedFrozenPageOut.cs:345`, first line of `RcOut(id, sliced)`, before `CxDrain`: `if (PwWaitMs(id) > 0) return "recloud: REFUSED own page pause lot=0x" + id.ToString("X16");`
+4. The save part is not implemented at all: `static partial void PwSavePass` (`CloudedSaveBarrier.cs:903`) has no body, so a save or trip pays nothing today. In `CloudedPwAdapter.cs`:
+   `static partial void PwSavePass(bool travel, ref int broken) { if (sPwPlay == null) return; PwLeave(0, travel ? "travel" : "save"); broken = sPwPlay.Run.Owed + sPwPlay.Run.HalfOwed; }`
+   (`PwLeave` already does the `Abort` and the owed log line.)
+5. Lost refs: do not count them in `PwSavePass` (the settle passes at `CloudedSaveBarrier.cs:921` drop the number). Add `static partial void PwSaveLost(ref int lost)` (body `if (sPwPlay != null) lost = sPwPlay.TakeLost();`), call it only from `PwSaveWarn` (:907), and on `broken > 0 || lost > 0` call `SgNotice(text + SbCopyText(SbCopyOld(travel)))` once, with a lost-link text when only `lost > 0`.
+6. Tests: `PwAdapterTest.cs` for `WaitMs` (in play: `GateNo` set gives a pause of 10000; hold: make `Port.OutOfPlay` settable, refusal at open gives 40000) and `TakeLost` (make `Port.IdsLost` count in `Reattach`; two save aborts then `TakeLost() == 1`, then 0). `adapter.ts` wiring rows and mutants for switch 0: `RcOut` refuses only through `PwWaitMs`; `PwWaitMs`, `PwSavePass`, `PwSaveLost` do nothing while `sPwPlay == null`; `PwBegin` has one call site, under `PwOn()` (`CloudedRecloud.cs:1953`).
 
-## Adapter duties (pw-take-review-1231.md)
-| Duty | State |
-|---|---|
-| `OutOfPlay` | Returns false: no known state is wired, so EA's writer is never taken |
-| Ask `OutOfPlay` again before `EaWrite` | Done in `PwPlay.After`: back in play calls `Step()` |
-| `Mended` | OPEN: logs `pw-own mended`, the half-out booking stays (a page-in brings only what is missing) |
-| `Whole` | Done for a page-in with rc 0 (`SgPageInEnd`) |
-| `Broken` | Done for the re-cloud (`half-out` refusal). OPEN: save hook and other cloud writers |
-| `HalfOut` on an unswapped lot | Done: uses the take's drop record (`L.Slice`); no record = false, asked again |
+## Answers from code
+- Q3, FINDING (not changed): in play the pause is `10 s * n^2`, capped at 360 s (`CloudedPwTake.cs:68`, `:530`), and repeats without end. EA's writer is never used: `CloudedPwTake.cs:165`, `:194`; `OutOfPlay()` is hard-wired false (`CloudedPwAdapter.cs`, `PwPort`); `CloudedRecloud.cs:1953-1968` has no fallback. So a lot whose take always fails is never clouded while the switch is on. The 40-640 s `PwPlay` hold needs `EaWrite` and so does not happen with `OutOfPlay()` false. Proposal (Rodney decides, against "EA never asked in play"): after 3 failed takes of a lot, leave our writer off for that lot and let the normal re-cloud path (EA's writer) take it, at the next loading screen or save if the in-play freeze is not acceptable.
+- Q4: job and school case is covered for the take's own reattach: `CiAttach` fails when `CareerLoc` is set or has no match (`CloudedIdentity.cs:852`), the ref is dangling (`Core.Reattach`), `sCiDangling` rises (`CloudedIdentity.cs:828`), `mLost` gets the lot and a save or trip counts `LostRefs` (`CloudedPwTake.cs:559`). An object id not back yet stays held and is warned about as owed.
+  NOT covered: (a) urn refs: `PwPort.IdsLost` returns only `sCiDangling`, not `sCiUrnDangling` (`CloudedIdentityUrn.cs:314`); likely fix `return sCiDangling + sCiUrnDangling;`. (b) refs lost at a later page-in of an own-written page (`CloudedIdentity.cs:152`, `:160`) do not pass through the take (same as for EA-written pages).
 
-None of this has run in the game, and no take gets past `Ready` (`native-writer-missing`), so no lot can be half out today.
-The new lines in `CloudedPwAdapter.cs`, `CloudedRecloud.cs` and `CloudedSaveGuard.cs` have no test of their own.
-
-## Open
-Contract items 1 (half-out lot in the save matrix) and 5 to 8 were not re-checked against the adapter.
-pwnative and take mutant lists were not run. No gate, no game run.
-
-## Final check joined (second session, 2026-12-31)
-Merged `bugfix/pw-check-review-1231` 63d1a6dcdd, no conflicts. Connecting lines, all in CloudedPwAdapterCore.cs:
-`Hold` for every page object right after the baseline `Seal` in Open (refuses the take), `Drain` at every slice and every pack poll.
-CloudedPwCheck.cs lacked `using Sims3.Gameplay.Core` (the merged tree did not compile). The fake game in PwAdapterTest.cs
-follows the new contract (`StaticsDiffer` answers n, the hash writes `info[0]`, `PwCap`, `LotObject`, `Children`).
-
-Contract answers (from the code):
-- Seal runs before RecOpen: `PwAdapter.Open` calls `PwCheckCore.Seal` in phase Open; `P.RecOpen` is in phase Seed, a later slice.
-- The record writer's Free (`PwRec.Close`) does not run before the final check: the take drops `PwState.Records` only when it
-  swapped, gave up or undid (all after Check; Again runs in Confirm, before the swap). Shadow: closed after Check answered.
-  A failed `PwRec.Open` frees at once, and that take never reaches Check.
-
-Results: pwcheck 240/240 managed + native ok, adapter 169 ok, pagewriter run.ts ok (473609), recloudwriteslice ok, pwnative 0 failed,
-build-fixes rc 0 for EA 1.69 and Steam 1.67 (0 unresolved; TS3_BUILD_DIR must be absolute).
-Adapter mutants 29/30: `no pause` survives, and did so on a1c1a55f4d too (25/26). `PwPlay`'s own pause needs the EaWrite phase,
-which `OutOfPlay() == false` never reaches: not looked into further.
-
-Open: `Hold` is one unsliced call over all page objects (not measured; counted by the 200 ms budget, over = no swap).
-`PwGameWorld.StaticSlots` and `States` are still not filled, so a real Seal refuses with `statics`. No gate, no game run,
-no asi compile (native files are as merged), pwcheck and take mutants not rerun.
+## Then
+pagewriter (`run.ts`, `adapter.ts`) with the full mutant list, savebarrier, savecomplete, recloud, ts3fixes compile for EA 1.69 and Steam 1.67 (absolute `TS3_REF_DIR`). One heavy job at a time, 30 min limit, rc 124 = no verdict. No asi build, selftest-all, gate or game run.
