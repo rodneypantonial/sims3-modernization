@@ -69,6 +69,7 @@ namespace Ts3Fixes
                 if (mRec != null) mRec.Run(delegate { rc = PwNat.Slice(RecloudCore.kSliceBudgetUs); });
                 return rc;
             }
+            public int EaQueued() { return PwRecGame.EaQueued(); }
             public int NatSeal() { return PwNat.Seal(); }
             public void NatClose() { PwNat.Abort(); }
             readonly PwRecGame mRecGame = new PwRecGame();

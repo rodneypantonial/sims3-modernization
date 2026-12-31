@@ -26,6 +26,7 @@ sealed class Port : IPwPort, IPwWorld
     public int NatSlice() { C("natslice"); Ms += 3; return NatLeft-- > 0 ? 1 : 0; }
     // the temp page: complete after a good seal, gone after a close, the page after the swap
     public int StartRc, NatLeft = 1, SealRc, Lost; public bool Temp;
+    public int Queued; public int EaQueued() { return Queued; }
     public int NatSeal() { C("natseal"); Temp = SealRc == 0; return SealRc; }
     public void NatClose() { C("natclose"); if (Temp && !Out) Lost++; Temp = false; }
     public string RecOpen(ulong l, RwsHasher h) { C("recopen"); mHash = h; mRec = 0; mOpen = true; return RecNo; }
@@ -97,6 +98,11 @@ static class T
         p = new Port(); p.NatRc = -2; Stays(p, "native-open -2", "not now"); Ok(!p.Calls.Contains("natstart"), "not now: no native work");
         p = new Port(); p.StartRc = -1; Stays(p, "native-start -1", "start");
         p = new Port(); p.SealRc = -20; Stays(p, "native-seal -20", "native seal"); Ok(p.Calls.Contains("natclose"), "closed after a failed seal");
+        foreach (int left in new int[] { 1, -1 })
+        {
+            p = new Port(); p.Queued = left; Stays(p, left > 0 ? "ea-writer-used" : "ea-writer-unknown", "EA writer " + left);
+            Ok(!p.Calls.Contains("natseal"), "no seal with EA's writer " + left);
+        }
         p = new Port(); p.RecNo = "seed"; Stays(p, "seed", "records"); Ok(p.Calls.Contains("natclose"), "native closed");
         p = new Port(); p.StampRc = 1; Stays(p, "stamp", "failed stamp");
         p = new Port(); p.SealNo = "changed"; Stays(p, "changed", "changed at the seal");

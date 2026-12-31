@@ -87,6 +87,23 @@ namespace Ts3Fixes
                 return count != null && (int)count.GetValue(list) == 0 ? new int[0] : null;
             }
 
+            // objects and stacks waiting in EA's own session writer; -1: not known (also no session open)
+            public static int EaQueued()
+            {
+                try
+                {
+                    object w = Get(1), t = Get(2);
+                    return w == null || t == null ? -1 : Queued(w, "mObjectsInOrder") + Queued(t, "mTasks");
+                }
+                catch (Exception) { return -1; }
+            }
+            static int Queued(object o, string field)
+            {
+                const BindingFlags kAny = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+                object list = o.GetType().GetField(field, kAny).GetValue(o);
+                return (int)list.GetType().GetField("Count", kAny).GetValue(list);
+            }
+
             public byte[] Bytes(object[] ours) { return stream.ToArray(); }
 
             public void Free(object[] ours)

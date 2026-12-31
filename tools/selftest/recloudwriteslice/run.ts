@@ -197,6 +197,9 @@ for (const [a, b] of pwMutants) {
 // the game side: PwRecGame, then PwPort's members
 const gameMutants: [string, string][] = [
   ['writer.Begin();', ''],
+  ['Queued(w, "mObjectsInOrder") + ', ''],
+  [' + Queued(t, "mTasks")', ''],
+  ['w == null || t == null ? -1 :', 'w == null || t == null ? 0 :'],
   ['if (native == 0) throw new InvalidOperationException("no native writer");', ''],
   ['records.Checked = true;', ''],
   ['records.OwnToken = typeof(RcToken);', ''],

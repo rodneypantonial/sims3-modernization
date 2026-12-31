@@ -53,6 +53,8 @@ if (process.argv.includes('--mutate') && !bad) {
     ['drop without detach', 'if (!mDetached) return No(PwEvent.Fail, "drop-before-detach");', ''],
     ['dirty ignored', 'P.Dirty(lot) ? PwEvent.EditTown : PwEvent.More', 'PwEvent.More'],
     ['no pause', 'mHold[mLot] = h;', ''],
+    ['EA writer not asked', 'if (rc != 0) return No(PwEvent.Refused, rc < 0', 'if (false) return No(PwEvent.Refused, rc < 0'],
+    ['unknown EA writer passes', 'if (rc != 0) return No(PwEvent.Refused', 'if (rc > 0) return No(PwEvent.Refused'],
     ['closed after a good seal', 'rc = P.NatSeal();', 'rc = P.NatSeal(); P.NatClose();'],
     ['closed when posted', 'if (P.PackPost(take, mLot, mDoors)) return true;', 'if (P.PackPost(take, mLot, mDoors)) { P.FreeBuffers(); return true; }'],
     ['more read as done', 'return rc == 0 ? PwEvent.Done : rc == 1 ? PwEvent.More : No(PwEvent.Fail, "native-slice', 'return rc >= 0 ? PwEvent.Done : No(PwEvent.Fail, "native-slice'],

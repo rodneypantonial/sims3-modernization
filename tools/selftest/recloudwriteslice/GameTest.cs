@@ -71,6 +71,15 @@ static partial class SliceTest
                 && Calls.Contains("idle") && Calls.Exists(c => c.StartsWith("diag pw-own records free ")));
         }
 
+        for (int i = 0; i < 3; i++) Fixes.SetStatic(i, null);
+        Check("game: EA queued, no session", Fixes.EaQueued() == -1);
+        ScriptCore.PersistWriter ea = new ScriptCore.PersistWriter(); ScriptCore.TaskStateCollection eaTasks = new ScriptCore.TaskStateCollection();
+        Fixes.SetStatic(1, ea); Fixes.SetStatic(2, eaTasks); eaTasks.Set(Count(0));
+        Check("game: EA queued nothing", Fixes.EaQueued() == 0);
+        ea.AddObject(new object()); eaTasks.Set(Count(2));
+        Check("game: EA queued objects and tasks", Fixes.EaQueued() == 3);
+        eaTasks.Set("x");
+        Check("game: EA queued, no count", Fixes.EaQueued() == -1);
         GameReset(); g = Fixes.NewRecGame(7, null); o = g.Make(FakeHash, out r);
         Check("game: no page set", Threw(() => g.Seed(o)) == "no page set" && Calls.Count == 0);
         GameReset(); ScriptCore.LoadSaveManager.Next = 0;
@@ -205,6 +214,7 @@ namespace Ts3Fixes
         public static IPwRecGame NewRecGame(ulong lot, Dictionary<ulong, int> kinds) { return new PwRecGame { Lot = lot, Kinds = kinds }; }
         public static object GetStatic(int i) { return PwRecGame.Get(i); }
         public static void SetStatic(int i, object v) { PwRecGame.Set(i, v); }
+        public static int EaQueued() { return PwRecGame.EaQueued(); }
         public static IPortSlice NewPort(Dictionary<ulong, int> kinds) { PortSlice p = new PortSlice(); p.L.Kinds = kinds; return p; }
         class PortLot { public Dictionary<ulong, int> Kinds; }
     }

@@ -24,6 +24,7 @@ namespace Ts3Fixes
         int Doors(ulong lot, byte[] into);          // 24 bytes of 07CD07EC: 1 taken, 0 none, below 0 unknown
         int NatOpen(ulong lot); int NatStart(ulong[] ids);   // 0 = done; the seed runs between them
         int NatSlice();                             // 1 more, 0 done, below 0 ended
+        int EaQueued();                             // objects and tasks in EA's own writer; -1: not known
         int NatSeal();                              // 0: the temp page is complete and stands until the swap
         void NatClose();                            // throws an unswapped page away
         string RecOpen(ulong lot, RwsHasher hash);  // the hasher is called in the slice that wrote the records
@@ -185,6 +186,8 @@ namespace Ts3Fixes
                     if (ScriptHit(lot)) return PwEvent.TaskCtx;
                     if ((no = P.RecSeal(lot)) != null) return No(no == "changed" ? PwEvent.Differs : no == "task-body" ? PwEvent.TaskCtx : PwEvent.Refused, no);
                     mSealed = P.RecCount();
+                    rc = P.EaQueued();      // queued outside our calls: the page would lack it
+                    if (rc != 0) return No(PwEvent.Refused, rc < 0 ? "ea-writer-unknown" : "ea-writer-used");
                     rc = P.NatSeal();
                     return rc == 0 ? PwEvent.Done : No(PwEvent.Fail, "native-seal " + rc);
                 default: return No(PwEvent.Unknown, "phase " + p);
