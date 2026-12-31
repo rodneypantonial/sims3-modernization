@@ -907,3 +907,4 @@ tools/selftest/bornreview/run.ts SLOW
 tools/spawnclear-order-selftest.ts
 tools/harness/alarmcarry-check.ts PURE
 tools/harness/audit/dead-switch.ts PURE
+tools/harness/recloud-auto.ts PURE
