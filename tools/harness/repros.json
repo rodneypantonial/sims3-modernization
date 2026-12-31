@@ -550861,19 +550861,19 @@
           "ts3fixes: recloud-auto: rt-sample cost us=310 routes=2 holds=1 max-us=900\nts3fixes: recloud-auto: pre-refused lot=0x0908001F397A8970 a planned route crosses the lot: {{simName}} held=longer-than-segments sample=cap segs=9 len=210 lot=0x0908001F397A8970 desc=123456789 (retry)"
         ]
       },
-      "(?<![\\s\\S])(?:(?=[\\s\\S]*recloud-auto: rt-sample released sim={{simId}} )|(?![\\s\\S]*planned route crosses the lot: {{simName}} held=[^\\n]*longer-than-segments sample=(?!(?:cap|too-long|spiral|loop)\\b)))[^\\n]*": {
+      "(?<![\\s\\S])(?:(?=[\\s\\S]*recloud-auto: rt-sample released sim={{simId}} )|(?![\\s\\S]*planned route crosses the lot: {{simName}} held=[^\\n]*longer-than-segments sample=(?!(?:cap|too-long|spiral|loop|action)\\b)))[^\\n]*": {
         "match": [
           "ts3fixes: recloud-auto: rt-sample cost us=310 routes=2 holds=1 max-us=900",
           "ts3fixes: recloud-auto: pre-refused lot=0x0908001F397A8970 a planned route crosses the lot: {{simName}} held=longer-than-segments sample=cap segs=9 len=210 lot=0x0908001F397A8970 desc=123456789 (retry)",
           "ts3fixes: recloud-auto: pre-refused lot=0x0908001F397A8970 a planned route crosses the lot: {{simName}} held=longer-than-segments sample=too-long segs=9 len=210 lot=0x0908001F397A8970 desc=123456789 (retry)",
           "ts3fixes: recloud-auto: pre-refused lot=0x0908001F397A8970 a planned route crosses the lot: {{simName}} held=longer-than-segments sample=spiral segs=9 len=210 lot=0x0908001F397A8970 desc=123456789 (retry)",
           "ts3fixes: recloud-auto: pre-refused lot=0x0908001F397A8970 a planned route crosses the lot: {{simName}} held=longer-than-segments sample=loop segs=9 len=210 lot=0x0908001F397A8970 desc=123456789 (retry)",
+          "ts3fixes: recloud-auto: pre-refused lot=0x0908001F397A8970 a planned route crosses the lot: {{simName}} held=longer-than-segments sample=action segs=9 len=210 lot=0x0908001F397A8970 desc=123456789 (retry)",
           "ts3fixes: recloud-auto: pre-refused lot=0x0908001F397A8970 a planned route crosses the lot: {{simName}} held=sampled segs=9 len=210 lot=0x0908001F397A8970 desc=123456789 (retry)",
-          "ts3fixes: recloud-auto: rt-sample released sim={{simId}} len=210 samples=43 lot=0x0908001F397A8970 desc=123456789\nts3fixes: recloud-auto: pre-refused lot=0x0908001F397A8970 a planned route crosses the lot: {{simName}} held=longer-than-segments sample=action segs=9 len=210 lot=0x0908001F397A8970 desc=123456789 (retry)",
-          "ts3fixes: recloud-auto: pre-refused lot=0x0908001F397A8970 a planned route crosses the lot: {{simName}} held=longer-than-segments sample=action segs=9 len=210 lot=0x0908001F397A8970 desc=123456789 (retry)\nts3fixes: recloud-auto: rt-sample released sim={{simId}} len=210 samples=43 lot=0x0908001F397A8970 desc=123456789"
+          "ts3fixes: recloud-auto: rt-sample released sim={{simId}} len=210 samples=43 lot=0x0908001F397A8970 desc=123456789\nts3fixes: recloud-auto: pre-refused lot=0x0908001F397A8970 a planned route crosses the lot: {{simName}} held=longer-than-segments sample=plan segs=9 len=210 lot=0x0908001F397A8970 desc=123456789 (retry)",
+          "ts3fixes: recloud-auto: pre-refused lot=0x0908001F397A8970 a planned route crosses the lot: {{simName}} held=longer-than-segments sample=plan segs=9 len=210 lot=0x0908001F397A8970 desc=123456789 (retry)\nts3fixes: recloud-auto: rt-sample released sim={{simId}} len=210 samples=43 lot=0x0908001F397A8970 desc=123456789"
         ],
         "noMatch": [
-          "ts3fixes: recloud-auto: pre-refused lot=0x0908001F397A8970 a planned route crosses the lot: {{simName}} held=longer-than-segments sample=action segs=9 len=210 lot=0x0908001F397A8970 desc=123456789 (retry)",
           "ts3fixes: recloud-auto: pre-refused lot=0x0908001F397A8970 a planned route crosses the lot: {{simName}} held=longer-than-segments sample=plan segs=9 len=210 lot=0x0908001F397A8970 desc=123456789 (retry)",
           "ts3fixes: recloud-auto: pre-refused lot=0x0908001F397A8970 a planned route crosses the lot: {{simName}} held=longer-than-segments sample=leg-end segs=9 len=210 lot=0x0908001F397A8970 desc=123456789 (retry)",
           "ts3fixes: recloud-auto: pre-refused lot=0x0908001F397A8970 a planned route crosses the lot: {{simName}} held=longer-than-segments sample=threw segs=9 len=210 lot=0x0908001F397A8970 desc=123456789 (retry)",
@@ -550929,14 +550929,6 @@
           "ts3fixes: recloud-auto: rt-sample cost us=310 routes=2 holds=1 max-us=900\nts3fixes: recloud-auto: pre-refused lot=0x0908001F397A8970 a planned route crosses the lot: {{simName}} held=longer-than-segments sample=loop segs=9 len=210 lot=0x0908001F397A8970 desc=123456789 (retry)"
         ]
       },
-      "cloudedborn: born-second-pass feed done": {
-        "match": [
-          "ts3fixes: cloudedborn: born-second-pass feed done"
-        ],
-        "noMatch": [
-          "ts3fixes: cloudedborn: born-second-pass feed"
-        ]
-      },
       "recloud-auto: rt-sample released sim={{simId}} len=[0-9]+ ": {
         "match": [
           "ts3fixes: recloud-auto: rt-sample released sim={{simId}} len=210 samples=43 lot=0x0908001F397A8970 desc=123456789"
@@ -550969,6 +550961,27 @@
           "ts3fixes: recloud-auto: rt-sample released sim={{simId}} len=210 samples=43 lot=0x0908001F397A8970 desc=123456789\nts3fixes: recloud-commit: lot=0x0908001F397A8971 ms freeze=1",
           "ts3fixes: recloud-auto: rt-sample released sim={{simId}} len=210 samples=43 lot=0x0908001F397A8970 desc=123456789\nts3fixes: recloud: out lot=0x0908001F397A8970 FAIL drop X: y\nts3fixes: recloud-commit: lot=0x0908001F397A8970 ms freeze=1",
           "ts3fixes: recloud-commit: lot=0x0908001F397A8970 ms freeze=1"
+        ]
+      },
+      "^secondpass .* done=True$": {
+        "match": [
+          "secondpass pending=False feed=0 running=0x0000000000000000 done=True"
+        ],
+        "noMatch": [
+          "secondpass pending=False feed=3 running=0x6C11001CBF267060 done=False",
+          "secondpass pending=True feed=0 running=0x0000000000000000 done=False"
+        ]
+      },
+      "(?<![\\s\\S])(?:(?=[\\s\\S]*recloud-auto: rt-sample released sim={{simId}} )|(?![\\s\\S]*planned route crosses the lot: {{simName}} held=[^\\n]*longer-than-segments sample=action\\b))[^\\n]*": {
+        "match": [
+          "ts3fixes: recloud-auto: rt-sample cost us=310 routes=2 holds=1 max-us=900",
+          "ts3fixes: recloud-auto: pre-refused lot=0x0908001F397A8970 a planned route crosses the lot: {{simName}} held=longer-than-segments sample=plan segs=9 len=210 lot=0x0908001F397A8970 desc=123456789 (retry)",
+          "ts3fixes: recloud-auto: rt-sample released sim={{simId}} len=210 samples=43 lot=0x0908001F397A8970 desc=123456789\nts3fixes: recloud-auto: pre-refused lot=0x0908001F397A8970 a planned route crosses the lot: {{simName}} held=longer-than-segments sample=action segs=9 len=210 lot=0x0908001F397A8970 desc=123456789 (retry)",
+          "ts3fixes: recloud-auto: pre-refused lot=0x0908001F397A8970 a planned route crosses the lot: {{simName}} held=longer-than-segments sample=action segs=9 len=210 lot=0x0908001F397A8970 desc=123456789 (retry)\nts3fixes: recloud-auto: rt-sample released sim={{simId}} len=210 samples=43 lot=0x0908001F397A8970 desc=123456789"
+        ],
+        "noMatch": [
+          "ts3fixes: recloud-auto: pre-refused lot=0x0908001F397A8970 a planned route crosses the lot: {{simName}} held=longer-than-segments sample=action segs=9 len=210 lot=0x0908001F397A8970 desc=123456789 (retry)",
+          "ts3fixes: recloud-auto: rt-sample cost us=310 routes=2 holds=1 max-us=900\nts3fixes: recloud-auto: pre-refused lot=0x0908001F397A8970 a planned route crosses the lot: {{simName}} held=longer-than-segments sample=action segs=9 len=210 lot=0x0908001F397A8970 desc=123456789 (retry)"
         ]
       }
     },
@@ -551098,33 +551111,34 @@
         "waitS": 2
       },
       {
-        "cmd": "log_match",
+        "cmd": "reflect_call",
         "args": {
-          "match": "cloudedborn: born-second-pass feed done"
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "secondpass"
+          ]
         },
+        "waitS": 2,
         "until": {
-          "cmd": "log_match",
+          "cmd": "reflect_call",
           "args": {
-            "match": "cloudedborn: born-second-pass feed done"
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "secondpass"
+            ]
           },
           "all": [
             {
               "path": "",
-              "matches": "^log_match: (ts3fixes: )?cloudedborn: born-second-pass feed done"
+              "matches": "^secondpass .* done=True$"
             }
           ],
-          "everyS": 5,
+          "everyS": 10,
           "maxS": 900,
-          "hollow": "the born second pass never finished: its re-cloud jobs keep the re-cloud trigger busy",
-          "progress": {
-            "cmd": "native_log",
-            "args": {
-              "match": "born-second-pass recloud lot=0x[0-9A-F]{16}"
-            },
-            "maxS": 240
-          }
+          "sameMaxS": 300,
+          "hollow": "the born second pass never finished: its re-cloud jobs keep the re-cloud trigger busy"
         },
-        "note": "the load's born second pass feeds one re-cloud job after another; while a job runs the trigger makes no round (rd-owncar 12-22)"
+        "note": "the load's born second pass uses the same single job slot, so the trigger makes no round while it runs: let it finish"
       },
       {
         "cmd": "sim_census",
@@ -551320,7 +551334,7 @@
       {
         "cmd": "log_match",
         "args": {
-          "match": "(?<![\\s\\S])(?:(?=[\\s\\S]*recloud-auto: rt-sample released sim={{simId}} )|(?![\\s\\S]*planned route crosses the lot: {{simName}} held=[^\\n]*longer-than-segments sample=(?!(?:cap|too-long|spiral|loop)\\b)))[^\\n]*"
+          "match": "(?<![\\s\\S])(?:(?=[\\s\\S]*recloud-auto: rt-sample released sim={{simId}} )|(?![\\s\\S]*planned route crosses the lot: {{simName}} held=[^\\n]*longer-than-segments sample=(?!(?:cap|too-long|spiral|loop|action)\\b)))[^\\n]*"
         },
         "mustMatch": "^log_match: (?!none$)",
         "note": "no release although a route was not sampled for a reason other than the known limits (cap, too-long, spiral, loop): broken sampling, FAIL"
@@ -551360,6 +551374,14 @@
       {
         "cmd": "log_match",
         "args": {
+          "match": "(?<![\\s\\S])(?:(?=[\\s\\S]*recloud-auto: rt-sample released sim={{simId}} )|(?![\\s\\S]*planned route crosses the lot: {{simName}} held=[^\\n]*longer-than-segments sample=action\\b))[^\\n]*"
+        },
+        "mustMatch": "^log_match: (?!none$)",
+        "hollow": "sampling limit sample=action held a lot and the Sim was never released"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
           "match": "sample=cap"
         },
         "optional": true,
@@ -551385,6 +551407,15 @@
         },
         "mustMatch": " rt-sample-released=[1-9]",
         "note": "counter 9842 above 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@obj:{{simId}}.HasBeenDestroyed.ToString",
+          "args": []
+        },
+        "mustMatch": "^False$",
+        "note": "the Sim is not lost (a destroyed Sim is a FAIL, not the HOLLOW of the steps below)"
       },
       {
         "cmd": "reflect_call",
@@ -553010,14 +553041,6 @@
           "ts3fixes: recloud-auto: rt-sample cost us=310 routes=2 holds=1 max-us=900\nts3fixes: recloud npc-cancel cancelled reason=route lot=0x0908001F397A8970 sim={{npcName}} tracked=1"
         ]
       },
-      "cloudedborn: born-second-pass feed done": {
-        "match": [
-          "ts3fixes: cloudedborn: born-second-pass feed done"
-        ],
-        "noMatch": [
-          "ts3fixes: cloudedborn: born-second-pass feed"
-        ]
-      },
       "recloud-auto: rt-sample released sim={{simId}} len=[0-9]+ ": {
         "match": [
           "ts3fixes: recloud-auto: rt-sample released sim={{simId}} len=210 samples=43 lot=0x0908001F397A8970 desc=123456789"
@@ -553072,6 +553095,15 @@
         "noMatch": [
           "ts3fixes: recloud-auto: pre-refused lot=0x0908001F397A8970 a planned route crosses the lot: {{npcName}} held=longer-than-segments sample=cap segs=9 len=210 lot=0x0908001F397A8970 desc=123456789 (retry)",
           "ts3fixes: recloud-auto: rt-sample cost us=310 routes=2 holds=1 max-us=900\nts3fixes: recloud-auto: pre-refused lot=0x0908001F397A8970 a planned route crosses the lot: {{npcName}} held=longer-than-segments sample=cap segs=9 len=210 lot=0x0908001F397A8970 desc=123456789 (retry)"
+        ]
+      },
+      "^secondpass .* done=True$": {
+        "match": [
+          "secondpass pending=False feed=0 running=0x0000000000000000 done=True"
+        ],
+        "noMatch": [
+          "secondpass pending=False feed=3 running=0x6C11001CBF267060 done=False",
+          "secondpass pending=True feed=0 running=0x0000000000000000 done=False"
         ]
       }
     },
@@ -553192,33 +553224,34 @@
         "waitS": 2
       },
       {
-        "cmd": "log_match",
+        "cmd": "reflect_call",
         "args": {
-          "match": "cloudedborn: born-second-pass feed done"
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "secondpass"
+          ]
         },
+        "waitS": 2,
         "until": {
-          "cmd": "log_match",
+          "cmd": "reflect_call",
           "args": {
-            "match": "cloudedborn: born-second-pass feed done"
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "secondpass"
+            ]
           },
           "all": [
             {
               "path": "",
-              "matches": "^log_match: (ts3fixes: )?cloudedborn: born-second-pass feed done"
+              "matches": "^secondpass .* done=True$"
             }
           ],
-          "everyS": 5,
+          "everyS": 10,
           "maxS": 900,
-          "hollow": "the born second pass never finished: its re-cloud jobs keep the re-cloud trigger busy",
-          "progress": {
-            "cmd": "native_log",
-            "args": {
-              "match": "born-second-pass recloud lot=0x[0-9A-F]{16}"
-            },
-            "maxS": 240
-          }
+          "sameMaxS": 300,
+          "hollow": "the born second pass never finished: its re-cloud jobs keep the re-cloud trigger busy"
         },
-        "note": "the load's born second pass feeds one re-cloud job after another; while a job runs the trigger makes no round (rd-owncar 12-22)"
+        "note": "the load's born second pass uses the same single job slot, so the trigger makes no round while it runs: let it finish"
       },
       {
         "cmd": "sim_census",
@@ -553411,6 +553444,15 @@
         "soft": "ok"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@obj:{{simId}}.HasBeenDestroyed.ToString",
+          "args": []
+        },
+        "mustMatch": "^False$",
+        "note": "the Sim is not lost (a destroyed Sim is a FAIL, not the HOLLOW of the steps below)"
+      },
+      {
         "cmd": "log_match",
         "args": {
           "match": "(?<![\\s\\S])(?:(?=[\\s\\S]*recloud-auto: rt-sample released sim={{simId}} )|(?![\\s\\S]*planned route crosses the lot: {{npcName}} held=[^\\n]*longer-than-segments sample=(?!(?:cap|too-long|spiral|loop|action)\\b)))[^\\n]*"
@@ -553529,6 +553571,15 @@
         },
         "note": "the forced round may take a lot the length rule never held, so ask again during the trip; the pair regex also refuses a lot whose drop failed (CloudedRecloud prints recloud-commit before that return)",
         "soft": "ok"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@obj:{{simId}}.HasBeenDestroyed.ToString",
+          "args": []
+        },
+        "mustMatch": "^False$",
+        "note": "the Sim is not lost (a destroyed Sim is a FAIL, not the HOLLOW of the steps below)"
       },
       {
         "cmd": "log_match",
