@@ -603,7 +603,7 @@ export async function visitorFirst(io: FreeIO, maxS = 1500): Promise<string> {
 }
 // --reload-check applies --script-on on the ON load only: the OFF load is the comparison
 // mutant: ["the ON reload runs with the switch off", "off ? [] : names", "[]"]
-export const reloadSwitches = (off: boolean, names: string[]) => off ? [] : names;
+export const reloadScriptOn = (off: boolean, names: string[]) => off ? [] : names;
 // mutant: ["a switch that stayed off passes","names.filter(n => p?.[n] !== true && p?.unlisted?.[n] !== true)","names.filter(n => false)"]
 // mutant: ["an unlisted switch read as off"," && p?.unlisted?.[n] !== true",""]
 export function fixSet(shipped: boolean): readonly Fix[] { return shipped ? ROUTE_FIXES : SAVE_FIXES; }
@@ -1606,7 +1606,7 @@ if (values['self-check']) {
   assert.equal(await visitorCheck({ ag: async () => ({ result: 'visitorclear check: OK marks=1' }) as any }), null);
   assert.match((await visitorCheck({ ag: async () => ({ result: 'visitorclear check: FAIL marks=1' }) as any }))!, /FAIL/);
   assert.match((await visitorCheck({ ag: async () => ({}) as any }))!, /no answer/);
-  assert.deepEqual(reloadSwitches(false, ['a']), ['a']); assert.deepEqual(reloadSwitches(true, ['a']), []);
+  assert.deepEqual(reloadScriptOn(false, ['a']), ['a']); assert.deepEqual(reloadScriptOn(true, ['a']), []);
   assert.deepEqual(scriptNotOn(['a', 'b', 'c'], { a: true, b: false }), ['b', 'c']); assert.deepEqual(scriptNotOn(['a'], undefined), ['a']); assert.deepEqual(scriptNotOn(['a'], { a: true }), []);
   assert.deepEqual(scriptNotOn(['a', 'b'], { unlisted: { a: true, b: false } }), ['b'], 'a switch under unlisted');
   { // keepSaves copies the folder where save-diff.ts looks under TS3_USER; a missing save is skipped
@@ -2936,7 +2936,7 @@ if (values['reload-check']) {
   { const c = (await ag('save_census')).result; // right after the load, before the 60 s play
     if (at.census?.sim) checks.push(...censusChecks(at.census, await censusAfter(at.census), c), simCheck(at.census, await simHome(ag, at.census.sim)));
     else if (at.census) checks.push(...censusChecks(at.census, await takeCensus(ag, at.census.lot), c)); else checks.push({ name: 'reload census', status: 'fail', why: 'pending file has no census (saved by an older tool): run case reload again' }); }
-  const reloadOn = reloadSwitches(side === 'off', SCRIPT_ON);
+  const reloadOn = reloadScriptOn(side === 'off', SCRIPT_ON);
   await scriptOn('at start', true, reloadOn);
   const loadIo = { ag, sleep, now: Date.now, out: (l: string) => log(l), log: () => logFrom(0) }; // the log starts anew with this game
   const cloud = values.off ? p.off?.cloud : p.cloud;

@@ -20,3 +20,18 @@ No game run, gate, push or selftest-all. WIP: the imported selftests have no rec
    householdexempt/sites.json (PR adds about 114 lines; needed for householdexempt), MoverTest.cs, othersims-mover/run.ts,
    OtherTest.cs, othersims/run.ts, recloudtrigger/run.ts.
 3. JSON parse, repro-loop selftest and fix-repro-check passed (rc 0). Then: save-matrix and verdict self-tests (save-matrix.ts had 4 conflicts, resolved by union; not run yet).
+
+## Second pass (2026-12-31, stopped on context)
+Run 1: 21 of 29 selftests recorded (cloudedheldkinds .. othersimsdeath); 18 rc=0, 3 red (genie, opportunity, service), all three
+fixed in the tests (ported code gates genie and opportunity changes on the switches; OsLeave has a second caller, VcClearNow,
+in the same CbTask) and rc=0 now. recloud never returned (no rc line, stopped by hand).
+PR additions merged (commit 646152708f); othersims-mover, cloudscope rc=0 after merge. householdexempt/sites.json unchanged:
+the PR's two new keys are older texts of sites already listed; adding them fails the exact count.
+Red left: othersims "visitors ship on" (kCloudedOsVisitors false: mods/ts3fixes/src/Instantiator.cs:1481,
+tools/setup/build-fixes.ts:618; also false in the othersims-port lane). Ships-off vs ships-on is the lane owner's call.
+save-matrix.ts: union had declared reloadSwitches twice (SyntaxError); PR's one renamed reloadScriptOn; --self-check rc=0.
+
+Left:
+1. Run recloud (find why it does not return), recloudtrigger, reprostep, savebarrier, savekept, simrows, unloaddesim, waitinglocals.
+2. verdict.ts self-test (tools/harness/verify-verdicts.ts over fixtures/verdict): not run.
+3. --mutate modes and selftest-all: not run. Queue pins not repinned (waits for the final build).
