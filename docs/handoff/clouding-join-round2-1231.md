@@ -29,3 +29,13 @@ Worktree C:\ts3wt\clouding-join-1231, branch merge/clouding-join-1231.
    CloudedRecloud.cs auto-merged (check page-all and page-set slicing still both hold).
 4. Suites from the task list; cloudedsliced and savebarrier too. Count recloud checks/mutants against d5f4f52a4c.
 5. native/ts3native/join-pagein-out/: not yet inspected or deleted.
+
+## Suite status (2027-01-01, fourth agent)
+- 98 suites (the "Left" list, every selftest dir that reads a file changed in 914c329a77..c33131d017, interaction-sweep,
+  queue and repro wiring): all PASS. Logs: `C:\ts3wt\_selftest-logs\join-c33131d\` (`results.txt` is the first pass at
+  c33131d017; its 9 FAILs were fixed or rerun: `*.rerun.log` or direct reruns).
+- Fixed on the way: stale pins in bornreview, cloudedmodplaced, cloudedmodevents, cloudedtwinslot, farevents, unloaddesim;
+  repros.json (sweep-* block last again, two string-method key paths in clouded-spiresult-sv).
+- cloudeds2 and cloudedtimestatue PASS here (77b9bd2df5 has their regex fix).
+- Not run: mutant lanes (`--mutate`, gate-check --run-mutants, recloud mutant count against d5f4f52a4c), selftest-all,
+  gate-check, game builds (no mod source changed since c33131d017), any game run.
