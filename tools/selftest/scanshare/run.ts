@@ -26,6 +26,12 @@ const SHAPES: [string, string][] = [
   // A: one carrier map per RtNpcHold call, local so a later call reads again
   ['CloudedRecloudTrigger.cs', 'ScanOnce<Dictionary<Sim, bool>> car = new ScanOnce<Dictionary<Sim, bool>>();\n                if (!ShortcutOn("cloudedscanfull")) car.Open();'],
   ['CloudedRecloudTrigger.cs', 'VcAsk(s, lot, car.Get(delegate { return VcCarriers(Sims3.Gameplay.Queries.GetObjects<Sim>()); }), out vcWhy)'],
+  // B: one read a scan slice, closed in a finally; the removal still reads fresh
+  ['CloudedRecloudTrigger.cs', 'if (!ShortcutOn("cloudedscanfull")) { sSliceSims.Open(); sSliceCar.Open(); sSliceRk.Open(); }'],
+  ['CloudedRecloudTrigger.cs', 'try { RtScanSliceBody(p, now, until); }\n            finally { sSliceSims.Close(); sSliceCar.Close(); sSliceRk.Close(); }'],
+  ['CloudedRecloudTrigger.cs', 'try { sRkScan = sSliceRk.Get(RkScanMap); return sRkScan == null || RkSimsOn(lot, RtSliceSims()); } finally { sRkScan = null; }'],
+  ['CloudedVisitorClear.cs', 'Sim[] all = RtSliceSims();   // one read a scan slice\n                Dictionary<Sim, bool> carriers = sSliceCar.Get('],
+  ['CloudedVisitorClear.cs', 'Sim[] all = Sims3.Gameplay.Queries.GetObjects<Sim>();\n            RtMovers m = RtScan(all);'],
 ];
 const shapes = (files: (f: string) => string) => SHAPES.filter(([f, t]) => !files(f).includes(t));
 

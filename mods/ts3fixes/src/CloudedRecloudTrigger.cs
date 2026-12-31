@@ -310,7 +310,21 @@ namespace Ts3Fixes
         static void RtEnd(string why) { sRtRound = null; sRtLast = why; DiagLine("recloud-auto: " + why); }
 
         // the lot scan, kSliceUs per step; at its end the ready lots are ranked and the household walks are set up
+        // one read of the Sims, the carriers and the rabbit holes a slice: nothing in a slice yields or moves a Sim, so every lot of
+        // it gets the answer a read of its own would give, and the next slice reads again. The commit reads fresh (RtNpcHold, VcClearNow).
+        static readonly ScanOnce<Sim[]> sSliceSims = new ScanOnce<Sim[]>();
+        static readonly ScanOnce<Dictionary<Sim, bool>> sSliceCar = new ScanOnce<Dictionary<Sim, bool>>();
+        static readonly ScanOnce<Dictionary<Sim, ulong>> sSliceRk = new ScanOnce<Dictionary<Sim, ulong>>();
+        static Sim[] RtSliceSims() { return sSliceSims.Get(delegate { return Sims3.Gameplay.Queries.GetObjects<Sim>(); }); }
+
         static void RtScanSlice(RtRound p, long now, long until)
+        {
+            if (!ShortcutOn("cloudedscanfull")) { sSliceSims.Open(); sSliceCar.Open(); sSliceRk.Open(); }
+            try { RtScanSliceBody(p, now, until); }
+            finally { sSliceSims.Close(); sSliceCar.Close(); sSliceRk.Close(); }
+        }
+
+        static void RtScanSliceBody(RtRound p, long now, long until)
         {
             int[] c = PatchCounters();
             Household ah = Household.ActiveHousehold;
@@ -607,8 +621,8 @@ namespace Ts3Fixes
         // EA counts a Sim on the lot: is it one that counts? (docs/1003: workers hidden inside a rabbit hole do not)
         static bool RtOccupied(Lot lot)
         {
-            RkScanBegin();
-            try { return sRkScan == null || RkSimsOn(lot, Sims3.Gameplay.Queries.GetObjects<Sim>()); } finally { sRkScan = null; }   // null: switch off or unreadable
+            sRkScan = null;
+            try { sRkScan = sSliceRk.Get(RkScanMap); return sRkScan == null || RkSimsOn(lot, RtSliceSims()); } finally { sRkScan = null; }   // null: switch off or unreadable
         }
 
         // docs/416 sec. 8: lots taken and refused per reason, one line per 10 minutes at most, none when nothing was asked

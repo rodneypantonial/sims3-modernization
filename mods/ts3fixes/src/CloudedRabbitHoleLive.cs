@@ -374,10 +374,12 @@ namespace Ts3Fixes
         // docs/1003: NPCs hidden inside live rabbit holes and the lot they are on. Set only around one scan's CldSimRefs / CldFacts
         // calls (CbScan, RcFacts); null everywhere else and with the switch off, so every other caller counts each Sim as before.
         static Dictionary<Sim, ulong> sRkScan;
-        static void RkScanBegin()
+        static void RkScanBegin() { sRkScan = null; sRkScan = RkScanMap(); }
+
+        // the hidden-in-a-rabbit-hole map, null when the switch is off or a hole is unreadable (then every Sim counts)
+        static Dictionary<Sim, ulong> RkScanMap()
         {
-            sRkScan = null;
-            if (!CloudedIc.RhCloudOn()) return;
+            if (!CloudedIc.RhCloudOn()) return null;
             Dictionary<Sim, ulong> d = new Dictionary<Sim, ulong>();
             try
             {
@@ -388,8 +390,8 @@ namespace Ts3Fixes
                         if (s != null && s.LotCurrent == h.LotCurrent && RkHidden(true, h, s)) d[s] = h.LotCurrent.LotId;
                 }
             }
-            catch (Exception) { PatchCounters()[kRkErrors]++; return; }   // unreadable: every Sim counts
-            sRkScan = d;
+            catch (Exception) { PatchCounters()[kRkErrors]++; return null; }   // unreadable: every Sim counts
+            return d;
         }
         static bool RkHiddenOn(Sim s, Lot lot) { ulong id; return sRkScan != null && s != null && lot != null && sRkScan.TryGetValue(s, out id) && id == lot.LotId; }
         // a Sim that counts is on the lot (called only when EA's own count is not 0)
