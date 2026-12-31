@@ -46,6 +46,7 @@
         "clouded: born list x lots=1"
       ]
     },
+    "(reload-)?in lot=0x[0-9A-F]{16} [^\\n]*census=differs": {"match":["recloud in lot=0x1111111111111111 x census=differs","recloud reload-in lot=0x1111111111111111 x census=differs"],"noMatch":["recloud reload-in lot=0x1111111111111111 x census=equal"]},
     "cloudedborn: .* threw": {
       "match": [
         "cloudedborn: step threw NullReferenceException: x"
@@ -58,8 +59,8 @@
   "jobs": [
     {
       "id": "epvenue-second-newgame",
-      "offOnPurpose": { "cloudedrecloudauto": "the trigger could take Central Park before the venue queue does" },
-      "note": "Do not run before the repin: the pinned set lacks this fix. The repro sets cloudedrecloudauto false on purpose, so the trigger does not take Central Park first (no recloudAuto here).",
+      "offOnPurpose": { "cloudedrecloudauto": "the trigger could take a venue before the venue queue does" },
+      "note": "Do not run before the repin: the pinned set lacks this fix. The repro sets cloudedrecloudauto false on purpose, so the trigger does not take a venue first (no recloudAuto here). Steps: wait for the first EP venue out (not 0x6C11001ADE9027C0; unlisted refusal FAIL, none out HOLLOW) and keep it; save while clouded with one test-added entry waiting; reload without its page files; census=equal on the re-cloud in; save_lot equals the saved file.",
       "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
       "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
       "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
@@ -91,6 +92,7 @@
         "clouded: native fault": 0,
         "clouded: fault in": 0,
         "cloudedborn: .* threw": 0,
+        "(reload-)?in lot=0x[0-9A-F]{16} [^\\n]*census=differs": 0,
         "clouded: ERROR slot-lost": 0
       },
       "regexCases": {
@@ -134,6 +136,7 @@
             "clouded: born list x lots=1"
           ]
         },
+        "(reload-)?in lot=0x[0-9A-F]{16} [^\\n]*census=differs": {"match":["recloud in lot=0x1111111111111111 x census=differs","recloud reload-in lot=0x1111111111111111 x census=differs"],"noMatch":["recloud reload-in lot=0x1111111111111111 x census=equal"]},
         "cloudedborn: .* threw": {
           "match": [
             "cloudedborn: step threw NullReferenceException: x"

@@ -527540,8 +527540,8 @@
     "bug": "docs/405 sec. 10: a second new game on one world has a born list on disk, so no mark ran and the venues EA places were never queued",
     "fix": "ts3fixes CloudedReentryCore.EpUnmarked (CloudedBorn.cs CbEpVenues) and the page-in busy retry",
     "save": "menu",
-    "note": "NOT RUN (2026-12-31). Two new games on Sunset Valley in one game process. Game 2: Central Park clouded, then saved while clouded with one entry waiting, reloaded without page files.",
-    "expect": "game 2 queues venues; Central Park out; save goes through; waiting entry answered; reload keeps every object of Central Park",
+    "note": "NOT RUN (2026-12-31). Two new games on Sunset Valley in one game process. Game 2: the first EP venue that goes out is kept, saved while clouded with one entry waiting, reloaded without page files.",
+    "expect": "game 2 queues venues; at least one goes out; unlisted refusal fails; save goes through; waiting entry answered; reload keeps every object of that venue",
     "regexCases": {
       "cloudedborn: ep-venue recloud queued=[1-9]": {
         "match": [
@@ -527559,40 +527559,57 @@
           "cloudedborn: ep-venue unmarked new game targets=12\nclouded: born list Sunset_Valley.world.txt lots=26"
         ]
       },
-      "cloudedborn: ep-venue unmarked new game targets=[1-9][\\s\\S]*?cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 (out|stays in: recloud: recloud refused lot=0x7D6F001A00D62480: festival (window|kick pending|notice pending|active job))": {
-        "match": [
-          "cloudedborn: ep-venue unmarked new game targets=2\ncloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 out",
-          "cloudedborn: ep-venue unmarked new game targets=2\ncloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 stays in: recloud: recloud refused lot=0x7D6F001A00D62480: festival window"
-        ],
-        "noMatch": [
-          "cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 out",
-          "cloudedborn: ep-venue unmarked new game targets=2\ncloudedborn: ep-venue recloud lot=0x6C11001ADE9027C0 out",
-          "cloudedborn: ep-venue unmarked new game targets=2\ncloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 stays in: recloud: recloud refused lot=0x7D6F001A00D62480: native begin -7 (lot untouched) (page-in busy) (retry)",
-          "cloudedborn: ep-venue unmarked new game targets=2\ncloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 stays in: recloud: recloud refused lot=0x7D6F001A00D62480: festival check threw (unknown)"
-        ]
-      },
-      "cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 out": {
-        "match": [
-          "cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 out"
-        ],
-        "noMatch": [
-          "cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 stays in: recloud: recloud refused lot=0x7D6F001A00D62480: festival window"
-        ]
-      },
-      "0x7D6F001A00D62480 out[\\s\\S]*?cloudedborn: ep-venue recloud lot=0x6C11001ADE9027C0 (out|stays in: )": {
-        "match": [
-          "0x7D6F001A00D62480 out\ncloudedborn: ep-venue recloud lot=0x6C11001ADE9027C0 stays in: household"
-        ],
-        "noMatch": [
-          "cloudedborn: ep-venue recloud lot=0x6C11001ADE9027C0 out\n0x7D6F001A00D62480 out"
-        ]
-      },
       "recloud refused lot=(0x[0-9A-F]{16}): native begin -7[^\\n]*\\(page-in busy\\) \\(retry\\)[\\s\\S]*?ep-venue recloud lot=\\1 out": {
         "match": [
           "recloud refused lot=0x6C11001ADE9027C0: native begin -7 (lot untouched) (page-in busy) (retry)\ncloudedborn: ep-venue recloud lot=0x6C11001ADE9027C0 out"
         ],
         "noMatch": [
           "recloud refused lot=0x6C11001ADE9027C0: native begin -7 (lot untouched) (page-in busy) (retry)\ncloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 out"
+        ]
+      },
+      "cloudedborn: ep-venue recloud lot=(?!0x6C11001ADE9027C0)0x[0-9A-F]{16} out|cloudedborn: ep-venue recloud lot=0x[0-9A-F]{16} stays in: (?![^\\n]*(near a household Sim|near the camera|a Sim is on the lot|a planned route crosses the lot|routes to the lot:|a removed resident waits to return|festival (window|kick pending|notice pending|active job)|page-in busy\\)))[^\\n]*": {
+        "match": [
+          "cloudedborn: ep-venue recloud lot=0x1111111111111111 out",
+          "cloudedborn: ep-venue recloud lot=0x1111111111111111 stays in: recloud: recloud refused lot=0x1111111111111111: festival check threw (unknown)"
+        ],
+        "noMatch": [
+          "cloudedborn: ep-venue recloud lot=0x6C11001ADE9027C0 out",
+          "cloudedborn: ep-venue recloud lot=0x1111111111111111 stays in: recloud: recloud refused lot=0x1111111111111111: festival window"
+        ]
+      },
+      "(?<![\\s\\S])(?![\\s\\S]*ep-venue recloud lot=0x[0-9A-F]{16} stays in: (?![^\\n]*(near a household Sim|near the camera|a Sim is on the lot|a planned route crosses the lot|routes to the lot:|a removed resident waits to return|festival (window|kick pending|notice pending|active job)|page-in busy\\))))[^\\n]*": {
+        "match": [
+          "cloudedborn: ep-venue recloud lot=0x1111111111111111 out",
+          "cloudedborn: ep-venue recloud lot=0x1111111111111111 stays in: recloud: recloud refused lot=0x1111111111111111: a Sim is on the lot or heads there: A B (stays)"
+        ],
+        "noMatch": [
+          "cloudedborn: ep-venue recloud lot=0x1111111111111111 stays in: recloud: recloud refused lot=0x1111111111111111: the Sim check ran out of time"
+        ]
+      },
+      "cloudedborn: ep-venue recloud lot=(?!0x6C11001ADE9027C0)0x[0-9A-F]{16} out": {
+        "match": [
+          "cloudedborn: ep-venue recloud lot=0x1111111111111111 out"
+        ],
+        "noMatch": [
+          "cloudedborn: ep-venue recloud lot=0x6C11001ADE9027C0 out",
+          "cloudedborn: ep-venue recloud lot=0x1111111111111111 stays in: recloud: recloud refused lot=0x1111111111111111: near the camera"
+        ]
+      },
+      "{{venue}} out[\\s\\S]*?cloudedborn: ep-venue recloud lot=0x6C11001ADE9027C0 (out|stays in: )": {
+        "match": [
+          "0x1111111111111111 out\ncloudedborn: ep-venue recloud lot=0x6C11001ADE9027C0 stays in: household"
+        ],
+        "noMatch": [
+          "cloudedborn: ep-venue recloud lot=0x6C11001ADE9027C0 out\n0x1111111111111111 out"
+        ]
+      },
+      "ep-venue recloud lot={{venue}} out[\\s\\S]*?recloud (reload-)?in lot={{venue}} [^\\n]*census=equal": {
+        "match": [
+          "cloudedborn: ep-venue recloud lot=0x1111111111111111 out\nrecloud reload-in lot=0x1111111111111111 x census=equal",
+          "cloudedborn: ep-venue recloud lot=0x1111111111111111 out\nrecloud in lot=0x1111111111111111 x census=equal"
+        ],
+        "noMatch": [
+          "cloudedborn: ep-venue recloud lot=0x1111111111111111 out\nrecloud in lot=0x1111111111111111 x census=differs"
         ]
       }
     },
@@ -527778,7 +527795,7 @@
           ],
           "everyS": 5,
           "maxS": 120,
-          "sameMaxS": 120
+          "oneFlip": "waits for one log line pair: the venues are queued once, at placement"
         },
         "note": "game 2: list on disk, venues queued at placement (the fix)"
       },
@@ -527810,53 +527827,6 @@
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
       },
       {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.RcIsOut",
-          "args": [
-            "9038443088839058560"
-          ]
-        },
-        "mustMatch": "^false$"
-      },
-      {
-        "cmd": "lot_census",
-        "args": {
-          "lot": "0x7D6F001A00D62480",
-          "label": "venue",
-          "show": "^HarvestPlant"
-        },
-        "note": "live count per object name before the save"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.sEvrQueue.Contains",
-          "args": [
-            "9038443088839058560"
-          ]
-        },
-        "mustMatch": "^true$",
-        "note": "the fix queued Central Park"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.sEvrQueue.Clear",
-          "args": []
-        }
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.sEvrQueue.Add",
-          "args": [
-            "9038443088839058560"
-          ]
-        },
-        "note": "the festival park alone, not behind the other venues"
-      },
-      {
         "cmd": "reflect_set",
         "args": {
           "path": "Ts3Fixes.Fixes.sEvrDue",
@@ -527881,7 +527851,7 @@
         "until": {
           "cmd": "log_match",
           "args": {
-            "match": "cloudedborn: ep-venue unmarked new game targets=[1-9][\\s\\S]*?cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 (out|stays in: recloud: recloud refused lot=0x7D6F001A00D62480: festival (window|kick pending|notice pending|active job))"
+            "match": "cloudedborn: ep-venue recloud lot=(?!0x6C11001ADE9027C0)0x[0-9A-F]{16} out|cloudedborn: ep-venue recloud lot=0x[0-9A-F]{16} stays in: (?![^\\n]*(near a household Sim|near the camera|a Sim is on the lot|a planned route crosses the lot|routes to the lot:|a removed resident waits to return|festival (window|kick pending|notice pending|active job)|page-in busy\\)))[^\\n]*"
           },
           "all": [
             {
@@ -527889,31 +527859,32 @@
               "matches": "^log_match: (?!none)"
             }
           ],
-          "everyS": 5,
+          "everyS": 2,
           "maxS": 600,
-          "sameMaxS": 600
+          "oneFlip": "waits for the first venue out (or an unlisted refusal); nothing counts up before it",
+          "hollow": "no EP venue went out (all refused for listed reasons or none tried)"
         },
-        "note": "Central Park answered in game 2 (out, or a legitimate festival refusal: next step)"
+        "note": "at least one venue must go out; an unlisted refusal ends the wait and fails at the next step"
       },
       {
-        "cmd": "game_state",
-        "args": {},
-        "until": {
-          "cmd": "log_match",
-          "args": {
-            "match": "cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 out"
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "^log_match: (?!none)"
-            }
-          ],
-          "everyS": 1,
-          "maxS": 5,
-          "hollow": "Central Park (festival lot) stays in for a festival reason"
+        "cmd": "log_match",
+        "args": {
+          "match": "(?<![\\s\\S])(?![\\s\\S]*ep-venue recloud lot=0x[0-9A-F]{16} stays in: (?![^\\n]*(near a household Sim|near the camera|a Sim is on the lot|a planned route crosses the lot|routes to the lot:|a removed resident waits to return|festival (window|kick pending|notice pending|active job)|page-in busy\\))))[^\\n]*"
         },
-        "note": "reached only with out or a festival refusal logged"
+        "mustMatch": "^log_match: (?!none$)",
+        "note": "a venue refused for a reason not on the list: FAIL"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "cloudedborn: ep-venue recloud lot=(?!0x6C11001ADE9027C0)0x[0-9A-F]{16} out"
+        },
+        "keep": {
+          "venue": "/lot=(?!0x6C11001ADE9027C0)(0x[0-9A-F]{16}) out/",
+          "venueDec": "/lot=(?!0x6C11001ADE9027C0)(0x[0-9A-F]{16}) out/#dec"
+        },
+        "mustMatch": "^log_match: (?!none$)",
+        "note": "the venue that went out (not the test-added lot)"
       },
       {
         "cmd": "set_speed",
@@ -527965,7 +527936,7 @@
         "args": {
           "path": "Ts3Fixes.Fixes.RcIsOut",
           "args": [
-            "9038443088839058560"
+            "{{venueDec}}"
           ]
         },
         "mustMatch": "^true$"
@@ -527994,11 +527965,10 @@
         "args": {
           "name": "Repro-EpVenue2ng1231",
           "world": "Sunset Valley",
-          "lot": "0x7D6F001A00D62480",
-          "label": "venue-file",
-          "show": "HarvestPlant"
+          "lot": "{{venue}}",
+          "label": "venue-file"
         },
-        "note": "the saved file holds objects of the lot (an empty lot fails)"
+        "note": "the saved file of the venue that went out (an empty lot fails)"
       },
       {
         "cmd": "value_check",
@@ -528034,7 +528004,7 @@
         "until": {
           "cmd": "log_match",
           "args": {
-            "match": "0x7D6F001A00D62480 out[\\s\\S]*?cloudedborn: ep-venue recloud lot=0x6C11001ADE9027C0 (out|stays in: )"
+            "match": "{{venue}} out[\\s\\S]*?cloudedborn: ep-venue recloud lot=0x6C11001ADE9027C0 (out|stays in: )"
           },
           "all": [
             {
@@ -528044,7 +528014,7 @@
           ],
           "everyS": 5,
           "maxS": 600,
-          "sameMaxS": 600
+          "oneFlip": "waits for the one answer line of the waiting entry"
         },
         "note": "the waiting entry is answered after the save"
       },
@@ -528067,7 +528037,7 @@
         "args": {
           "op": "mark",
           "world": "SunsetValley",
-          "lot": "0x7D6F001A00D62480"
+          "lot": "{{venue}}"
         },
         "note": "our page folder of this game, for the reload without it; taken after the venue lot was re-clouded (its page exists then; rerun3 took it 1 s after going live, paused: 0 game folders hold a page, want 1)"
       },
@@ -528136,28 +528106,41 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
-            "recloud-in:0x7D6F001A00D62480"
+            "recloud-in:{{venue}}"
           ]
         },
         "waitS": 2,
         "note": "a save load may leave the lot deferred (its objects come from the save file): ask for it now"
       },
       {
-        "cmd": "lot_census",
-        "soft": "ok",
+        "cmd": "log_match",
         "args": {
-          "lot": "0x7D6F001A00D62480",
-          "same": "venue",
-          "maxS": 60
+          "match": "ep-venue recloud lot={{venue}} out[\\s\\S]*?recloud (reload-)?in lot={{venue}} [^\\n]*census=equal"
         },
-        "note": "rerun11, diagnostic only: strict, so the names that fell and the names that grew are both printed (rerun10: HarvestPlant 6->0, HarvestPlantFrostable 14->0 at an equal total)"
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "ep-venue recloud lot={{venue}} out[\\s\\S]*?recloud (reload-)?in lot={{venue}} [^\\n]*census=equal"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "oneFlip": "waits for the one census line of the re-cloud in"
+        },
+        "mustMatch": "^log_match: (?!none$)",
+        "note": "object check: the venue came back complete against the census taken at its take-out (hard)"
       },
       {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.RcIsOut",
           "args": [
-            "9038443088839058560"
+            "{{venueDec}}"
           ]
         },
         "mustMatch": "^false$",
@@ -528193,20 +528176,10 @@
         "args": {
           "name": "Repro-EpVenue2ng1231B",
           "world": "Sunset Valley",
-          "lot": "0x7D6F001A00D62480",
+          "lot": "{{venue}}",
           "same": "venue-file"
         },
         "note": "the decider, strict, no fold: script classes, not the live catalog names. Equal = the live names were only renamed at the load; fewer = objects really changed or went"
-      },
-      {
-        "cmd": "lot_census",
-        "args": {
-          "lot": "0x7D6F001A00D62480",
-          "same": "venue",
-          "fold": "^(HarvestPlant|HarvestPlantFrostable|Big Ol' Tree|Ground Vines)$",
-          "maxS": 120
-        },
-        "note": "live names, the four plant names as one (as 0b92a2797): the plant sum and every other name must not shrink"
       },
       {
         "cmd": "main_menu",
