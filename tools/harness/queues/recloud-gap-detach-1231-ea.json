@@ -1,8 +1,8 @@
 {
-  "note": "cloudedrecloudgapdetach game check, EA 1.69: re-cloud, save inside the detach gap, page-in, counts and ids equal; recloud-commit / recloud-detach laps in the log. Pins are placeholders: set them to the final build before the first run. NOT run. About 15 min. Job 2 (fix 6): an object destroyed in the gap; needs an agent package with recloud_gap.",
-  "gateBranch": "feature/recloud-detach-1231",
+  "note": "cloudedrecloudgapdetach game check, EA 1.69. NOT run. About 30 min. Job 1: re-cloud, save inside the detach gap, page-in, counts and ids equal; recloud-commit / recloud-detach laps in the log. Job 2: an object destroyed in the gap cancels the re-cloud; the lot's Global timers must still be there at the next take-out (global= above 0; 0 = the cancelled gap removed them). A miss of the global=[1-9] line alone = the lot had no Global timer and nothing was compared.",
+  "gateBranch": "feature/recloud-stampwalk-1231",
   "edition": "ea",
-  "agentPackage": "game-copy/ts3agent.package.<build>",
+  "agentPackage": "game-copy/ts3agent.package.recloud-gap-detach-1231-ea169",
   "rewind": "off",
   "stopQueueOnFail": true,
   "regexCases": {
@@ -69,15 +69,32 @@
       "noMatch": [
         "ts3fixes: recloud-gapcheck: lot=0x7D6F001A00D62480 PASS dead=0"
       ]
+    },
+    "^ts3fixes: clouded-alarmcarry: out lot=0x7D6F001A00D62480 timers=[0-9]+ captured=[0-9]+ global=[1-9]": {
+      "match": [
+        "ts3fixes: clouded-alarmcarry: out lot=0x7D6F001A00D62480 timers=900 captured=12 global=3 stale-removed=2 left=0"
+      ],
+      "noMatch": [
+        "ts3fixes: clouded-alarmcarry: out lot=0x7D6F001A00D62480 timers=900 captured=12 global=0 stale-removed=2 left=0"
+      ]
+    },
+    "^ts3fixes: clouded-alarmcarry: out lot=0x7D6F001A00D62480 timers=[0-9]+ captured=[0-9]+ global=0 ": {
+      "match": [
+        "ts3fixes: clouded-alarmcarry: out lot=0x7D6F001A00D62480 timers=900 captured=12 global=0 stale-removed=2 left=0"
+      ],
+      "noMatch": [
+        "ts3fixes: clouded-alarmcarry: out lot=0x7D6F001A00D62480 timers=900 captured=12 global=3 stale-removed=2 left=0",
+        "ts3fixes: clouded-alarmcarry: out lot=0x7D6F001A00D62480 timers=900 captured=12 global=10 stale-removed=2 left=0"
+      ]
     }
   },
   "jobs": [
     {
       "id": "recloud-gap-detach-sv-ea-1231",
       "note": "[est 15 min]",
-      "asi": "game-copy/ts3native.asi.<build>",
-      "iniBase": "game-copy/ts3native.ini.<build>",
-      "fixesPackage": "game-copy/ts3fixes.package.<build>",
+      "asi": "game-copy/ts3native.asi.recloud-gap-detach-1231-ea169",
+      "iniBase": "game-copy/ts3native.ini.recloud-gap-detach-1231-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.recloud-gap-detach-1231-ea169",
       "releaseDefaults": true,
       "gameArgs": [
         "-disablestoryprogression"
@@ -102,7 +119,7 @@
         "repro": "recloud-gap-detach-sv"
       },
       "save": "menu",
-      "pinReason": "placeholder: the final build of feature/recloud-detach-1231",
+      "pinReason": "feature/recloud-stampwalk-1231",
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ]
@@ -110,9 +127,9 @@
     {
       "id": "recloud-gap-destroy-sv-ea-1231",
       "note": "[est 15 min]",
-      "asi": "game-copy/ts3native.asi.<build>",
-      "iniBase": "game-copy/ts3native.ini.<build>",
-      "fixesPackage": "game-copy/ts3fixes.package.<build>",
+      "asi": "game-copy/ts3native.asi.recloud-gap-detach-1231-ea169",
+      "iniBase": "game-copy/ts3native.ini.recloud-gap-detach-1231-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.recloud-gap-detach-1231-ea169",
       "releaseDefaults": true,
       "gameArgs": [
         "-disablestoryprogression"
@@ -129,19 +146,21 @@
         "^ts3fixes: recloud-gapkill: destroyed id=0x[0-9A-F]+ type=": 1,
         "recloud refused lot=0x[0-9A-F]+: changed before detach, added=0 gone=[1-9]": 1,
         "^ts3fixes: recloud-detach: lot=0x[0-9A-F]+ gap=1 us=[0-9]+": 1,
-        "^ts3fixes: recloud-gapcheck: lot=0x[0-9A-F]+ PASS": 1
+        "^ts3fixes: recloud-gapcheck: lot=0x[0-9A-F]+ PASS": 1,
+        "^ts3fixes: clouded-alarmcarry: out lot=0x7D6F001A00D62480 timers=[0-9]+ captured=[0-9]+ global=[1-9]": 1
       },
       "logForbid": {
         "^ts3fixes: recloud in lot=0x[0-9A-F]+ census=differs": 0,
         "recloud: (FAIL|out lot=0x[0-9A-F]+ FAIL)": 0,
-        "^ts3fixes: recloud-gapcheck: lot=0x[0-9A-F]+ FAIL": 0
+        "^ts3fixes: recloud-gapcheck: lot=0x[0-9A-F]+ FAIL": 0,
+        "^ts3fixes: clouded-alarmcarry: out lot=0x7D6F001A00D62480 timers=[0-9]+ captured=[0-9]+ global=0 ": 0
       },
       "timeoutMin": 55,
       "run": {
         "repro": "recloud-gap-destroy-sv"
       },
       "save": "menu",
-      "pinReason": "placeholder: the final build of feature/recloud-detach-1231",
+      "pinReason": "feature/recloud-stampwalk-1231",
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ]

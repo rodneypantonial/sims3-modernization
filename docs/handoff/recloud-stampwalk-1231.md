@@ -203,3 +203,9 @@ then gate via detach.ts (rules: memory lanes/main-session-rules.md; also needs P
 - Build: `bash C:/ts3wt/_selftest-logs/stampwalk-build.sh` (now: EA asi, inis, ts3fixes, ts3agent; Steam asi line removed, EA step path fixed). Not started.
 - Left after it: builds.json rows, queue pins + `gateBranch` + `pinReason`, dry run, test-audit.ts, PLAN.md, fix ledger, pre-mortem,
   gameplay-preconditions row for recloud_gap, gate via detach.ts.
+
+## Paper stop (2026-12-31, context cap)
+- Reruns: recloudstampwalk rc 0, keepkinds rc 0; householdexempt and the build were still running: `C:\ts3wt\_selftest-logs\sw-householdexempt.log`, `stampwalk-build.log` (the background shell prints both rc).
+- Done: queue pins set to `recloud-gap-detach-1231-ea169` (files may not exist until the build ends), gateBranch, pinReason, agentPackage; job 2 now requires `global=[1-9]` and forbids `global=0` on the take-out after the cancel (a before/after count compare would need an agent change under mods/, not made). Fix ledger, PLAN row, pre-mortem and static review (docs/12391), gameplay-preconditions row.
+- The build script does not copy the agent: `cp build/ea169/ts3agent.package game-copy/ts3agent.package.recloud-gap-detach-1231-ea169` (same for steam167; check the output name in `recloud-gap-detach-1231-*-agent.log`).
+- Left: that copy, builds.json rows (`node tools/builds.ts add <file> --name <kind>.recloud-gap-detach-1231-ea169|steam167 --commit 21300558ad --lineage <l>`; Steam asi exists), `node tools/harness/queue.ts` dry run of the queue, `node tools/harness/test-audit.ts`, then `node tools/harness/detach.ts --out C:/ts3wt/_selftest-logs/sw-gate.log -- node C:/Users/RPantonial/IdeaProjects/sims-3-modernization/tools/harness/gate-check.ts --branch feature/recloud-stampwalk-1231 --json`.
