@@ -66,6 +66,7 @@ function run(text: string, tag: string): { r: Result; why?: string } {
 const EQUIVALENT: Record<string, string> = {};
 
 const muts: [string, string, string][] = [
+  ['an undo goes to the writer back in play', 'PwEnd.Retry || !s.EaOk ?', 'PwEnd.Retry ?'],
   // in play EA's writer is never asked, and a failed undo leaves the lot half out
   ['in play a task at the start goes to EA', '(s.Shadow || s.EaOk)) e = PwEvent.Refused;', 'true) e = PwEvent.Refused;'],
   ['in play a refused step goes to EA', 'if (Drops(e) || !s.Shadow && !s.EaOk) return Drop(ref s);', 'if (Drops(e)) return Drop(ref s);'],

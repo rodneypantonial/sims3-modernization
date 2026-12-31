@@ -120,7 +120,7 @@ namespace Ts3Fixes
                         return PwPhase.End;
                     }
                     if (s.Ending == PwEnd.Stopped) return PwPhase.End;
-                    return s.Ending == PwEnd.Retry ? Drop(ref s) : PwPhase.EaWrite;
+                    return s.Ending == PwEnd.Retry || !s.EaOk ? Drop(ref s) : PwPhase.EaWrite;   // back in play since the undo began
                 // The row is in: nothing goes back from here. No drop without the detach: it would destroy the kept objects too.
                 case PwPhase.Detach:
                 case PwPhase.Drop:

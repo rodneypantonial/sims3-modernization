@@ -12,6 +12,7 @@ class World : IPwGame
     public PwEvent Inside2; public bool EaIn;   // a second one; or EA's writer reports the lot from inside that step
     public bool Rec, Nat, Bufs, Job, Released, Row, OldPage = true, Out, Ex, PostNo, CloseThrow, Slow, Posted, PollThrow, LiveThrow, Live, DetachOk, Down;   // Live: out with objects still standing; Down: quit or load
     public int UndoMode;             // 0 whole, 1 stays held, 2 dropped, 3 throws
+    public bool BackInPlay;          // play comes back while the reattach runs
     public PwEvent InPay;            // interrupt from inside a reattach or a booking
     void Pay() { if (InPay != PwEvent.More) { PwEvent i = InPay; InPay = PwEvent.More; T.Abort(0, i); } }
     public long Now, Lost; public int Polls, Calls, Undos, Detached, Dropped; public int LastTake, JobTake;
@@ -76,6 +77,7 @@ class World : IPwGame
     public void Reattach(ulong lot)
     {
         Undos++; Pay();
+        if (BackInPlay) Away = false;
         if (Row) Bad.Add("reattach after the swap");
         if (Dead) Bad.Add("reattach in a new world");
         if (UndoMode == 3) throw new InvalidOperationException("undo");
@@ -180,6 +182,9 @@ static class PwTakeTest
         Ok(m.Lines[m.Lines.Count - 1].Contains(" drops=0 "), "a task at the start counted as a drop");
         // not known = play
         m = New(); m.Away = true; m.AwayThrow = true; m.Say[PwPhase.Open] = PwEvent.Refused; Ok(!RunPlay(m, false) && m.T.LastEnd == PwEnd.Retry, "a state that throws counts as play");
+        // play came back between the refusal and the end of the undo
+        m = New(); m.BackInPlay = true; m.Say[PwPhase.Confirm] = PwEvent.Refused;
+        Ok(!RunPlay(m, false) && m.T.LastEnd == PwEnd.Retry, "back in play during the undo: EA's writer");
         // outside play EA's writer does it, and a shadow take is as before
         m = New(); m.Away = true; m.Say[PwPhase.Open] = PwEvent.Refused; Ok(RunPlay(m, false), "outside play: EA's writer");
         m = New(); m.Away = false; m.Say[PwPhase.Open] = PwEvent.Refused; Ok(RunPlay(m, true), "shadow in play keeps EA's page");
