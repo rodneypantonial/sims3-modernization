@@ -25,7 +25,32 @@ class World : IPwWorld
     public object[] TaskStates() { Calls.Add("tasks"); return NoTasks ? null : Tasks; }
     public int Stamp(object[] r, byte[] f, ulong[] was, ulong[] loc, int from, int n) { Calls.Add("stamp"); return StampRc; }
     public int StaticsDiffer(IntPtr[] slots, IntPtr[] was) { Calls.Add("statics"); return StaticsRc; }
-    public int Hash(object[] r, byte[] f, ulong[] was, ulong[] loc, int threads, int[] info) { Calls.Add("hash"); Threads = threads; Array.Copy(Info, info, 5); return HashRc; }
+    public int Hash(object[] r, byte[] f, ulong[] was, ulong[] loc, int threads, int[] info) { Calls.Add("hash"); Threads = threads; Array.Copy(Info, info, 5); if (InHash != null) InHash(); return HashRc; }
+
+    // objects: ids 11 and 12 are the page, 12 is held by 11 and not in the lot's list
+    public const ulong Ours = 0x77, Other = 0x88;
+    public ulong OwnLot = Ours;
+    public int Armed = 1, Creates0 = 1000, Destroys0 = 1000, Capacity = 4096;
+    public bool CreatesOff, DestroysOff;
+    public Action InHash;
+    public ulong[] OnLot = { 11 };
+    public List<ulong> Made = new List<ulong>(), Destroyed = new List<ulong>();   // ring records from Creates0 / Destroys0 on
+    public Dictionary<ulong, ulong> Holders = new Dictionary<ulong, ulong>(), Lots = new Dictionary<ulong, ulong>();
+    static ulong Ring(List<ulong> r, int from, int seq, int capacity)
+    {
+        int head = from + r.Count;
+        return seq < 0 || seq >= head || seq < head - capacity ? 0 : seq < from ? 5000 + (ulong)seq : r[seq - from];
+    }
+    static ulong Of(Dictionary<ulong, ulong> d, ulong id) { ulong x; return d.TryGetValue(id, out x) ? x : 0; }
+    public ulong LotId() { return OwnLot; }
+    public ulong[] LotIds() { Calls.Add("lot"); return OnLot; }
+    public int ArmCreates() { return Armed; }
+    public int CreateHead() { return CreatesOff ? -1 : Creates0 + Made.Count; }
+    public int DestroyHead() { return DestroysOff ? -1 : Destroys0 + Destroyed.Count; }
+    public ulong CreatedId(int seq) { return Ring(Made, Creates0, seq, Capacity); }
+    public ulong DestroyedId(int seq) { return Ring(Destroyed, Destroys0, seq, Capacity); }
+    public ulong Holder(ulong id) { return Of(Holders, id); }
+    public ulong LotOf(ulong id) { return Of(Lots, id); }
 }
 
 static class Test

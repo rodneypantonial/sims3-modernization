@@ -1,7 +1,7 @@
 // Own page writer, work package 4: the final check before a page is swapped in, without the game (tools/selftest/pwcheck).
 // Any doubt, missing data or unknown answers TaskHit, Changed or Unknown, never Same. Sim thread only.
 using System;
-
+using System.Collections.Generic;
 
 namespace Ts3Fixes
 {
@@ -23,6 +23,15 @@ namespace Ts3Fixes
         int StaticsDiffer(IntPtr[] slots, IntPtr[] was);   // 0 = every slot holds the same pointer
         // 0 = equal, > 0 records changed, < 0 no answer; info: why, status, field, first record, changed records
         int Hash(object[] records, byte[] fmts, ulong[] was, ulong[] loc, int threads, int[] info);
+        ulong LotId();
+        ulong[] LotIds();                       // the lot's object list now; null = unknown
+        int ArmCreates();                       // 1 = the game's object-created events are written to the create ring
+        int CreateHead();                       // next number of the ring; < 0 = unknown
+        int DestroyHead();
+        ulong CreatedId(int seq);               // 0 = not written yet or overwritten
+        ulong DestroyedId(int seq);
+        ulong Holder(ulong id);                 // slot parent or inventory owner, 0 = none
+        ulong LotOf(ulong id);                  // 0 = no live object, or its lot is unknown
     }
 
     // Taken by Seal. Records holds the objects themselves: a pointer list in native would keep none of them alive.
@@ -32,17 +41,19 @@ namespace Ts3Fixes
         public IntPtr[] Slots, Statics; public object[] Tasks;
         public long SimStamp, RecloudGen;
         public int Stamped; public bool Bad;
+        public ulong[] LotIds; public Dictionary<ulong, bool> Known;   // Known: PageIds as a set
+        public int CreateFrom, DestroyFrom, DestroyAt;   // DestroyAt: the destroy ring's head at Seal, DestroyFrom: kPending before it
     }
 
     public sealed class PwVerdict
     {
         public PwResult Answer = PwResult.Unknown;
         public string Reason = "?", ClassName = "-";
-        public int Record = -1, Offset = -1, Threads;
+        public int Record = -1, Offset = -1, Threads, MadeGone;   // MadeGone: objects made and destroyed during the take, not a difference
         public long UsGate, UsFacts, UsValues, UsHash;
         public override string ToString()
         {
-            return "result=" + Answer + " reason=" + Reason + " record=" + Record + " offset=" + Offset + " class=" + ClassName + " threads=" + Threads
+            return "result=" + Answer + " reason=" + Reason + " record=" + Record + " offset=" + Offset + " class=" + ClassName + " made-gone=" + MadeGone + " threads=" + Threads
                 + " us gate=" + UsGate + " facts=" + UsFacts + " values=" + UsValues + " hash=" + UsHash;
         }
     }
@@ -50,6 +61,8 @@ namespace Ts3Fixes
     public static class PwCheckCore
     {
         public const int kIcVersion = 23;   // clouded.cpp CL_IC_VERSION with the PwCheckNative icalls; a missing one jumps to address 0
+        public const int kPending = 256;    // a destroy is written at the request, the object dies at a later ScriptTick (as RecloudCore.RingStart)
+        const int kHolders = 8;
 
         public static bool Usable(IPwWorld w) { try { return w != null && w.IcVersion() >= kIcVersion; } catch (Exception) { return false; } }
 
@@ -75,6 +88,18 @@ namespace Ts3Fixes
                 s.Slots = (IntPtr[])slots.Clone(); s.Statics = (IntPtr[])values.Clone();
                 s.Tasks = Copy(w.TaskStates());
                 if (s.Tasks == null) { v.Reason = "task-states"; return null; }
+                if (w.LotId() == 0 || w.ArmCreates() != 1) { v.Reason = "create-ring"; return null; }
+                s.CreateFrom = w.CreateHead(); s.DestroyAt = w.DestroyHead();   // before the lot list: nothing falls between the two
+                if (s.CreateFrom < 0 || s.DestroyAt < 0) { v.Reason = "ring-head"; return null; }
+                s.DestroyFrom = Math.Max(0, s.DestroyAt - kPending);
+                s.Known = new Dictionary<ulong, bool>();
+                foreach (ulong id in s.PageIds) s.Known[id] = true;
+                s.LotIds = w.LotIds();
+                if (s.LotIds == null) { v.Reason = "lot-ids"; return null; }
+                foreach (ulong id in s.LotIds)
+                    if (!s.Known.ContainsKey(id)) { v.Reason = "not-in-page id=" + id.ToString("X"); return null; }
+                int c, d;
+                if (!Objects(w, s, v, out c, out d)) return null;   // a page object whose destroy is pending
                 v.Answer = PwResult.Same; v.Reason = "sealed";
                 return s;
             }
@@ -116,6 +141,8 @@ namespace Ts3Fixes
                 long gen = w.RecloudGen();
                 if (gen == 0 || gen == -1) return Say(v, PwResult.Unknown, "recloud-gen");
                 if (gen != s.RecloudGen) return Say(v, PwResult.Changed, "recloud-gen");
+                int creates, destroys;
+                if (!Objects(w, s, v, out creates, out destroys)) return v;
                 v.UsFacts = Us(w, ref t);
 
                 int slot = w.StaticsDiffer(s.Slots, s.Statics);
@@ -132,6 +159,7 @@ namespace Ts3Fixes
                 int rc = w.Hash(s.Records, s.Fmts, s.Was, s.Loc, v.Threads, info);
                 v.UsHash = Us(w, ref t);
                 if (rc < 0) return Say(v, PwResult.Unknown, "hash why=" + info[0]);
+                if (w.CreateHead() != creates || w.DestroyHead() != destroys) return Say(v, PwResult.Changed, "ring-moved");   // other threads write it too
                 if (rc == 0 && info[0] == 0) return Say(v, PwResult.Same, "equal");
                 v.Offset = info[2]; v.Record = info[3];
                 if (v.Record >= 0 && v.Record < s.Records.Length) v.ClassName = s.Records[v.Record].GetType().FullName;
@@ -139,6 +167,54 @@ namespace Ts3Fixes
             }
             catch (Exception x) { return Say(v, PwResult.Unknown, "threw " + x.GetType().Name); }
         }
+
+        // Objects made, destroyed or moved since Seal, by the net result. The rings are read from their oldest needed record on, so an
+        // overwritten record (overflow) answers 0 at once. Both rings stand still while the clouding world gate is closed (ClDrQuit):
+        // a take must not outlive its world, the rings cannot tell.
+        static bool Objects(IPwWorld w, PwSnapshot s, PwVerdict v, out int creates, out int destroys)
+        {
+            creates = w.CreateHead(); destroys = w.DestroyHead(); v.MadeGone = 0;
+            if (creates < s.CreateFrom || destroys < s.DestroyAt) return No(v, PwResult.Unknown, "ring-head");
+            ulong[] now = w.LotIds();
+            if (now == null) return No(v, PwResult.Unknown, "lot-ids");
+            if (now.Length != s.LotIds.Length) return No(v, PwResult.Changed, "lot-ids");
+            for (int i = 0; i < now.Length; i++)
+                if (now[i] != s.LotIds[i]) return No(v, PwResult.Changed, "lot-ids");
+
+            Dictionary<ulong, int> gone = new Dictionary<ulong, int>();   // destroys since Seal: an older one is not of an object made since
+            for (int q = s.DestroyFrom; q < destroys; q++)
+            {
+                ulong id = w.DestroyedId(q);
+                if (id == 0) return No(v, PwResult.Unknown, "destroy-ring");
+                if (s.Known.ContainsKey(id)) return No(v, PwResult.Changed, "destroyed id=" + id.ToString("X"));   // also when the id lives again
+                int n;
+                if (q >= s.DestroyAt) { gone.TryGetValue(id, out n); gone[id] = n + 1; }
+            }
+            for (int q = s.CreateFrom; q < creates; q++)
+            {
+                ulong id = w.CreatedId(q);
+                if (id == 0) return No(v, PwResult.Unknown, "create-ring");
+                if (s.Known.ContainsKey(id)) return No(v, PwResult.Changed, "id-reused id=" + id.ToString("X"));
+                ulong at = id, up;
+                int steps = 0;
+                while ((up = w.Holder(at)) != 0)
+                {
+                    if (s.Known.ContainsKey(up)) return No(v, PwResult.Changed, "made id=" + id.ToString("X"));   // held here, so not in the lot's list
+                    if (++steps > kHolders) return No(v, PwResult.Unknown, "holders id=" + id.ToString("X"));
+                    at = up;
+                }
+                ulong lot = w.LotOf(at);
+                if (lot == w.LotId()) return No(v, PwResult.Changed, "made id=" + id.ToString("X"));
+                if (lot != 0) continue;
+                int left;
+                // each destroy accounts for one create: the same id made once more is alive
+                if (at != id || !gone.TryGetValue(id, out left) || left == 0) return No(v, PwResult.Unknown, "made-where id=" + id.ToString("X"));
+                gone[id] = left - 1; v.MadeGone++;
+            }
+            return true;
+        }
+
+        static bool No(PwVerdict v, PwResult a, string reason) { Say(v, a, reason); return false; }
 
         // addendum sec. 3: no page object has a script task, by type and by the native context count
         static bool Gate(IPwWorld w, ulong[] ids, PwVerdict v)

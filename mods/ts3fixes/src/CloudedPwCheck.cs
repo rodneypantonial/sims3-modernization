@@ -42,6 +42,15 @@ namespace Ts3Fixes
             public int Stamp(object[] records, byte[] fmts, ulong[] was, ulong[] loc, int from, int n) { return PwCheckNative.Stamp(records, fmts, was, loc, from, n); }
             public int StaticsDiffer(IntPtr[] slots, IntPtr[] was) { return PwCheckNative.Statics(slots, was, was.Length); }
             public int Hash(object[] records, byte[] fmts, ulong[] was, ulong[] loc, int threads, int[] info) { return PwCheckNative.Hash(records, fmts, was, loc, records.Length, threads, info); }
+            public ulong LotId() { return Lot; }
+            public ulong[] LotIds() { int n; ulong[] a = CbLotIds(Lot, out n); return n < 0 ? null : a; }
+            public int ArmCreates() { return CloudedIc.LotJournal(1, 0); }
+            public int CreateHead() { return CloudedIc.LotJournal(0, 0); }
+            public int DestroyHead() { return CloudedIc.DestroyRec(0, 0); }
+            public ulong CreatedId(int seq) { return CloudedIc.LotJournalId(seq); }
+            public ulong DestroyedId(int seq) { return CloudedIc.DestroyRecId(seq); }
+            public ulong Holder(ulong id) { return RkParent(id); }
+            public ulong LotOf(ulong id) { GameObject g = RcObj(id); return g == null || g.LotCurrent == null ? 0 : g.LotCurrent.LotId; }
         }
 
         // the final check of one take, with its log line
