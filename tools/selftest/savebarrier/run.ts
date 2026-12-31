@@ -109,11 +109,12 @@ shape.push(['SaveRun hands frames a number, no struct', !/\bstruct\b/.test(rd('C
 // sThNow: HomeHook sets it before it reads it, nothing yields in between, ThReset clears it. sThFareNo: only counts up, never reset,
 // so a sleeping or loaded Sim frame's number never meets a later trip's fare.
 // sSbNoteSeen: per world, not per save; SbReset clears it (the note file is read once in each world).
+// sSbTripText: the last trip notice, taken by the world quit of that trip (SbOweDrop).
 // sSgMoveRedo: the task whose write is MoveRedo's; sSgRedone: the task whose save had its redo; both read only against the current task.
 // sSbRelisted: the task whose unwritten save is listed again, same current-task read; overwritten by a second failing save = told or
 // written once more, never less.
 // sSgNoPageIn: the test arm (saveguard-nopagein), set between saves; the save that takes it keeps its own copy in SaveRun.NoPageIn.
-const PROCESS_WIDE = 'sThEdit sCnAttempt sCnKill sCnKillAsked sCnAsked sSbTravel sSbWhy sSbPassN sSbIdle sSbIdleAt sSbSwept sSbUpload sSbNoteSeen sSbDead sSbWrote sSgMoveRedo sSgRedone sSbRelisted sSgOff sSgFailIn sSgThrow sSgNoPageIn sSgHalf sSgAskShort sSgAskNoScript sSgAskUrn sSgAskThrew sSgRefused sSgTripTold sSgNoRun sThLast sSgLastTry sThIn sThBusy sThOk sThTask sThHome sThOut sThBack sThWhy sThNow sThFareNo sThHomeHolding sThTrGap sThTrDone sThAsked sThBoarded sThBoardAt sThFall sRpTest sRpTestId sRpTestSkips sRpNoRepair sRpNoCopy sRpOldTold sLsTravel sLsMoving sLsEpoch sLsTest sSgFailed sSgFailedAt'.split(' ');
+const PROCESS_WIDE = 'sThEdit sCnAttempt sCnKill sCnKillAsked sCnAsked sSbTravel sSbWhy sSbPassN sSbIdle sSbIdleAt sSbSwept sSbUpload sSbNoteSeen sSbTripText sSbDead sSbWrote sSgMoveRedo sSgRedone sSbRelisted sSgOff sSgFailIn sSgThrow sSgNoPageIn sSgHalf sSgAskShort sSgAskNoScript sSgAskUrn sSgAskThrew sSgRefused sSgTripTold sSgNoRun sThLast sSgLastTry sThIn sThBusy sThOk sThTask sThHome sThOut sThBack sThWhy sThNow sThFareNo sThHomeHolding sThTrGap sThTrDone sThAsked sThBoarded sThBoardAt sThFall sRpTest sRpTestId sRpTestSkips sRpNoRepair sRpNoCopy sRpOldTold sLsTravel sLsMoving sLsEpoch sLsTest sSgFailed sSgFailedAt'.split(' ');
 const statics = [...(saveText + '\n' + rd('LostSim.cs')).matchAll(/^\s*(?:(?:internal|public|private) )?static (?!readonly|const)[^=(\n{]*?\bs(?:Sg|Cn|Sb|Hhb|Rp|Th|Ls)[A-Z][^(\n{]*;/gm)]
   .flatMap(m => [...m[0].replace(/=[^,;]*/g, '').matchAll(/\b(s(?:Sg|Cn|Sb|Hhb|Rp|Th|Ls)[A-Z]\w*)\s*[,;]/g)].map(x => x[1]));
 const fresh = statics.filter(n => !PROCESS_WIDE.includes(n));
@@ -198,8 +199,12 @@ over.push(
   ['a hold with a lost Sim gives a notice', 'sb', 'if (kind != CloudedSaveGuardCore.kHold) DsRefuse(noSim);', 'DsRefuse(noSim);'],
   ['a trip that loses a Sim is not told and not copied', 'sb', 'if (travel) warn = noSim; else if', 'if'],
   ['a trip is stopped by a failed copy', 'sb', 'copied == -1 && !travel && CbLive()', 'copied == -1 && CbLive()'],
-  ['a trip drops the first lost names for a late one', 'sb', 'travel && warn != null ? warn + ", " + unmade : unmade', 'unmade'],
+  ['the first lost names are dropped for a late one', 'sb', 'warn != null ? warn + ", " + unmade : unmade', 'unmade'],
   ['a trip without a loss is told', 'sb', 'if (travel) { if (warn != null && kind', 'if (travel) { if (kind'],
+  ['a trip after a told check fault is silent', 'sb', 'if (travel) noSim = "?";', ''],
+  ['a trip whose write step throws is not told', 'sb', 'if (travel) DsTripLost(warn, SbWho(warn), SbCopyText(copied), copied, r);\n                    else if', 'if'],
+  ['a game save whose write step throws is not told', 'sb', 'else if (wrote0) SgNotice', 'else if (false) SgNotice'],
+  ['a late trip says no copy could be made', 'sb', 'if (travel) copied = 3;', ''],
 );
 let okOver = 0;
 for (const [name, where, from, to] of over) {
@@ -240,7 +245,7 @@ const sites: [string, string, RegExp][] = [
   ['travel and move wait for the owner', sbAll, /if \(SbBusy\(\) \|\| SbLent\(\)\)\s*\{\s*if \(mustWrite\) SbWait/],
   ['reset gives the name back', sbAll, /static void SbReset\(\) \{ SbRestore\(\); sSbGone\.Clear\(\);/],
   ['a late Save As keeps the file it would delete', sepAll, /SbWait\("save as"[^\n]*\n\s*if \(SbLate\(\)\) \{ SbTellLate\(\); return true; \}/],
-  ['a late owner is refused at the write', sbAll, /if \(SbLate\(\)\) \{ if \(CloudedSaveGuardCore\.Ignored\(travel, kind\) \|\| kind == CloudedSaveGuardCore\.kHold\) \{ SbTellLate\(kSbNotMade\); \} return 11; \}[^\n]*\n\s*return write\(\);/],
+  ['a late owner is refused at the write', sbAll, /if \(SbLate\(\)\) \{ if \(CloudedSaveGuardCore\.Ignored\(travel, kind\) \|\| kind == CloudedSaveGuardCore\.kHold\) \{ SbTellLate\(kSbNotMade\); \} if \(travel\) copied = 3; return 11; \}[^\n]*\n\s*return write\(\);/],
   ['options save puts no name back once late', dsAll, /finally\s*\{\s*SbBack\(Sims3\.UI\.Responder\.Instance\.OptionsModel, back\);/],
 ];
 const badSites = sites.filter(([, text, re]) => !re.test(text));
@@ -426,6 +431,7 @@ static partial class Fixes {
     GameStates.IsTravelling = false; refused = true; SbOweStep(); Simulator.Run(); ok &= order == "" && Owed(); refused = false;
     SbOweStep(); Simulator.Run(); ok &= order == "s" && s.Wrote == "asked.sims3";
     SbAdd("asked.sims3", false, true); sSbOwnLoad = true; SbOweDrop(); ok &= Owed(); sSbOwnLoad = false;
+    { int n = said.Count; SbTripNotice("trip"); GameStates.IsTravelling = true; SbOweDrop(); ok &= sSgUnshown.Contains("trip"); sSgUnshown.Remove("trip"); SbOweDrop(); ok &= !sSgUnshown.Contains("trip"); GameStates.IsTravelling = false; said.RemoveRange(n, said.Count - n); }
     said.Clear(); CloudedIc.File = ""; sSbNoteSeen = false; SbOweDrop(); ok &= !Owed() && said.Count == 0 && !sSbLost && CloudedIc.File == "asked.sims3\\n";
     SbOweStep(); ok &= said.Count == 0;   // the closing world does not take its own note
     sSbNoteSeen = false; SbOweStep(); ok &= said.Count == 1 && said[0].Contains("\\"asked\\"") && CloudedIc.File == "";   // told in the next world

@@ -1187,7 +1187,7 @@ namespace Ts3Fixes
             bool hhThrew = false;   // then who is lost is not known: refused once for that (DsCheckThrew), then as if nobody of the household was
             try { hhLost = DsHouseholdSave(true, ref names); }   // F-D: after the drain
             catch (Sims3.SimIFace.ResetException) { throw; }
-            catch (Exception x) { if (DsCheckThrew("switched-to save pass", x, true)) { names = "?"; hhThrew = true; } }
+            catch (Exception x) { if (DsCheckThrew("switched-to save pass", x, true)) { names = "?"; hhThrew = true; } else if (travel) names = "?"; }
             if (sUdStash.Loose > 0) try { sUdStash.Settle(sUdStashOps, true); } catch (Exception) { }   // no item outside an inventory in the file
             try { HeldSaveScan(); }   // before DvBeforeSave: a giver or father needs its body in the file
             catch (Exception x) { if (!DsStepGoesOn("HeldSaveScan", x)) throw; }
@@ -1331,7 +1331,7 @@ namespace Ts3Fixes
             string l = "desimsave: TRAVEL save written with no Sim for " + names + " copy=" + copied + " r=" + r;
             ShortcutLog(l); DiagLine(l);
             string w = sLsFault.WrittenNotice();
-            SgNotice((w == null ? "" : w + " ") + UD.HbWarnText(who) + copyText);
+            SbTripNotice((w == null ? "" : w + " ") + UD.HbWarnText(who) + copyText);
         }
 
         // EA ignores the result of this save (town move, hold; a trip: DsTripLost), so nothing is refused: notices only
