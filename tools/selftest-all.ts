@@ -380,6 +380,8 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/othersimsbehave/run.ts': CSC,
   'tools/selftest/visitorclear/run.ts': CSC,
   'tools/selftest/othersims-mover/run.ts': CSC,
+  'tools/selftest/othersims-core/run.ts': CSC,
+  'tools/selftest/simrows/run.ts': CSC,
   'tools/selftest/frozenpageout/run.ts': CSC,
   'tools/selftest/cloudedlotjournal/run.ts': CSC,
   'tools/selftest/cloudedindex/run.ts': CSC,
