@@ -158,8 +158,8 @@ static void Tests() {
     *(int*)(sl + 8) = *(int*)(sw + 8) = 3;
     slots[1] = &stat[1];
     memcpy(sl + 16, slots, 12), memcpy(sw + 16, was, 12);
-    CHECK(ClIcPwStatics(sl, sw, 3) == 0 && ClIcPwStatics(sl, sw, 4) == -1 && ClIcPwStatics(NULL, sw, 3) == -1);
-    stat[0] = s; CHECK(ClIcPwStatics(sl, sw, 3) == 1);
+    CHECK(ClIcPwStatics(sl, sw, 3) == 3 && ClIcPwStatics(sl, sw, 4) == -1 && ClIcPwStatics(NULL, sw, 3) == -1);
+    stat[0] = s; CHECK(ClIcPwStatics(sl, sw, 3) == -1);
 }
 static double Ms() {
     static LARGE_INTEGER f; LARGE_INTEGER c;

@@ -6,11 +6,12 @@ using Ts3Fixes;
 
 class World : IPwWorld
 {
-    public int Version = 23, Contexts, Count = 2, StampRc, StaticsRc, HashRc, Threads;
+    public int Version = 23, Contexts, Count = 2, StampRc, StaticsRc = 1, HashRc, Threads;
     public long Sim = 5, Gen = 7;
     public string Type = "None";
     public bool ThrowType, ThrowSim, ThrowVersion, NoStatics, NoTasks;
     public int[] Info = new int[5];
+    public bool HashStub;
     public IntPtr[] Slots = { (IntPtr)100 }, Values = { (IntPtr)200 };
     public object[] Tasks = { 1, "x", new byte[] { 1, 2 } };
     public List<string> Calls = new List<string>();
@@ -25,7 +26,7 @@ class World : IPwWorld
     public object[] TaskStates() { Calls.Add("tasks"); return NoTasks ? null : Tasks; }
     public int Stamp(object[] r, byte[] f, ulong[] was, ulong[] loc, int from, int n) { Calls.Add("stamp"); return StampRc; }
     public int StaticsDiffer(IntPtr[] slots, IntPtr[] was) { Calls.Add("statics"); return StaticsRc; }
-    public int Hash(object[] r, byte[] f, ulong[] was, ulong[] loc, int threads, int[] info) { Calls.Add("hash"); Threads = threads; Array.Copy(Info, info, 5); if (InHash != null) InHash(); return HashRc; }
+    public int Hash(object[] r, byte[] f, ulong[] was, ulong[] loc, int threads, int[] info) { Calls.Add("hash"); Threads = threads; if (HashStub) return 0; Array.Copy(Info, info, 5); if (InHash != null) InHash(); return HashRc; }
 
     // objects: ids 11 and 12 are the page, 12 is held by 11 and not in the lot's list
     public const ulong Ours = 0x77, Other = 0x88;
@@ -133,8 +134,8 @@ static class Test
         After("recloud gen", w => w.Gen = 8, PwResult.Changed, "recloud-gen");
         After("recloud gen 0", w => w.Gen = 0, PwResult.Unknown, "recloud-gen");
         After("recloud gen -1", w => w.Gen = -1, PwResult.Unknown, "recloud-gen");
-        After("static slot", w => w.StaticsRc = 1, PwResult.Changed, "statics");
-        After("statics no answer", w => w.StaticsRc = -1, PwResult.Unknown, "statics");
+        After("static slot", w => w.StaticsRc = -1, PwResult.Changed, "statics");
+        After("statics no answer", w => w.StaticsRc = 2, PwResult.Unknown, "statics");
         After("task value", w => w.Tasks = new object[] { 2, "x", new byte[] { 1, 2 } }, PwResult.Changed, "task-states");
         After("last task value", w => w.Tasks = new object[] { 1, "x", new byte[] { 1, 3 } }, PwResult.Changed, "task-states");
         After("task bytes written in place", w => ((byte[])w.Tasks[2])[0] = 9, PwResult.Changed, "task-states");
@@ -175,6 +176,17 @@ static class Test
             PwSnapshot s = PwCheckCore.Seal(w, new object[] { "a" }, new byte[1], new ulong[] { 11, 12 }, new PwVerdict());
             w.Kids[11] = kids;
             Need(!PwCheckCore.Hold(w, s, 0, 2) && s.Bad, "hold refuses " + (kids == null ? "unknown" : kids.Length == 1 ? "a child outside the page" : "too many children"));
+        }
+        Need(default(PwResult) == PwResult.Unknown && new PwVerdict().Answer == PwResult.Unknown, "the zero value is not Same");
+        After("hash stub that answers 0", w => w.HashStub = true, PwResult.Unknown, "hash");
+        After("statics stub that answers 0", w => w.StaticsRc = 0, PwResult.Unknown, "statics");
+        After("same count, other child", w => w.Kids[11] = new ulong[] { 30 }, PwResult.Changed, "children id=B");
+        {
+            World w = new World();
+            w.Kids[11] = new ulong[] { 12, 11 };
+            PwSnapshot s = Sealed(w);
+            w.Kids[11] = new ulong[] { 11, 12 };
+            Need(PwCheckCore.Check(w, s, 4).Answer == PwResult.Same, "two children in another order");
         }
         // the destroy ring
         After("page object destroyed", w => w.Destroyed.Add(12), PwResult.Changed, "destroyed id=C");

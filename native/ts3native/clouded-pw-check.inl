@@ -128,5 +128,6 @@ static int __cdecl ClIcPwHash(const u8* objs, const u8* fmts, const u8* was, con
 }
 static int __cdecl ClIcPwStatics(const u8* slots, const u8* was, int n) {
     if (!ClPwHolds(slots, n) || !ClPwHolds(was, n)) return -1;
-    return PwCheckStatics((void***)(slots + 16), (void**)(was + 16), (uint32_t)n);
+    const int r = PwCheckStatics((void***)(slots + 16), (void**)(was + 16), (uint32_t)n);
+    return r == 0 ? n : r > 0 ? -r : 0;  // n = all equal, -(1 + slot) = changed, 0 = no answer (as a stub)
 }

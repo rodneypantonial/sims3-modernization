@@ -5,7 +5,7 @@ using System.Collections.Generic;
 
 namespace Ts3Fixes
 {
-    public enum PwResult { Same, TaskHit, Changed, Unknown }
+    public enum PwResult { Unknown, TaskHit, Changed, Same }   // 0 is never a pass
 
     // What the writer and the game answer. A throw or a "no answer" value never passes.
     public interface IPwWorld
@@ -20,7 +20,7 @@ namespace Ts3Fixes
         IntPtr[] Statics(out IntPtr[] slots);   // value of each static slot, null = unknown
         object[] TaskStates();                  // null = unknown
         int Stamp(object[] records, byte[] fmts, ulong[] was, ulong[] loc, int from, int n);   // 0 = all read
-        int StaticsDiffer(IntPtr[] slots, IntPtr[] was);   // 0 = every slot holds the same pointer
+        int StaticsDiffer(IntPtr[] slots, IntPtr[] was);   // slots.Length = all the same pointer, -(1 + slot) = changed, else no answer
         // 0 = equal, > 0 records changed, < 0 no answer; info: why, status, field, first record, changed records
         int Hash(object[] records, byte[] fmts, ulong[] was, ulong[] loc, int threads, int[] info);
         ulong LotId();
@@ -190,9 +190,9 @@ namespace Ts3Fixes
                 }
                 v.UsFacts = Us(w, ref t);
 
-                int slot = w.StaticsDiffer(s.Slots, s.Statics);
-                if (slot < 0) return Say(v, PwResult.Unknown, "statics");
-                if (slot > 0) { v.Record = slot - 1; return Say(v, PwResult.Changed, "statics"); }
+                int eq = w.StaticsDiffer(s.Slots, s.Statics);
+                if (eq < 0) { v.Record = -eq - 1; return Say(v, PwResult.Changed, "statics"); }
+                if (eq != s.Slots.Length) return Say(v, PwResult.Unknown, "statics");
                 object[] now = w.TaskStates();
                 if (now == null) return Say(v, PwResult.Unknown, "task-states");
                 if (now.Length != s.Tasks.Length) return Say(v, PwResult.Changed, "task-states");
@@ -200,10 +200,10 @@ namespace Ts3Fixes
                     if (!SameValue(s.Tasks[i], now[i])) { v.Record = i; return Say(v, PwResult.Changed, "task-states"); }
                 v.UsValues = Us(w, ref t);
 
-                int[] info = new int[5];
+                int[] info = new int[] { -1, 0, 0, 0, 0 };   // the native side overwrites it: a stub leaves -1
                 int rc = w.Hash(s.Records, s.Fmts, s.Was, s.Loc, v.Threads, info);
                 v.UsHash = Us(w, ref t);
-                if (rc < 0) return Say(v, PwResult.Unknown, "hash why=" + info[0]);
+                if (rc < 0 || info[0] < 0) return Say(v, PwResult.Unknown, "hash why=" + info[0]);
                 if (w.CreateHead() != creates || w.DestroyHead() != destroys) return Say(v, PwResult.Changed, "ring-moved");   // other threads write it too
                 if (rc == 0 && info[0] == 0) return Say(v, PwResult.Same, "equal");
                 v.Offset = info[2]; v.Record = info[3];
