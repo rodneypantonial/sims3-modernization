@@ -14,6 +14,8 @@ using Sims3.Gameplay.Core;
 using Sims3.Gameplay.Interactions;
 using Sims3.Gameplay.Interfaces;
 using Sims3.Gameplay.Objects.Electronics;
+using Sims3.Gameplay.Objects.Decorations;
+using Sims3.Gameplay.Objects.MinorPets;
 using Sims3.SimIFace;
 
 namespace Ts3Fixes
@@ -156,6 +158,7 @@ namespace Ts3Fixes
             sRcDamaged = sRcNativeFault;   // per world; after the slice cancel above
             sRcQuitHold = false; sRcGapHold = false; sRcAskHold = false; sRcAskState = "none"; sRcHeldSince = 0;   // docs/405 §10.1: a hold that began in this world gives no time back in the next
             CiUrnsWorldQuit();
+            sRcTcDone = sRcFailAfter = false; sRcTcLots = null;
             sFpoDirty.Clear(); sRcLots.Clear(); sRcStereoOff.Clear(); sRcBorn.Clear(); RkWorldReset(); sRcMoved.Clear(); RcDropTokens(); sRcStatics = null; sRcJob = sRcJobAnswer = null; sRcAnswers.Clear();
             RcUnitWorldQuit();
             AcWorldReset(); MrpWorldReset(); FlWorldReset(); sFlBornMarker.Clear();
@@ -226,6 +229,101 @@ namespace Ts3Fixes
                 return g != null && !(g is Sim) && g.GetScriptExecuteType() == ScriptExecuteType.Threaded;
             }, RcInside);
         }
+
+        // the cause bit of one object's script task (RecloudCore.TkNames), -1 = no task the lot save ends
+        static int RcTaskKindOf(GameObject g)
+        {
+            if (g == null || g is Sim) return -1;
+            ScriptExecuteType x = g.GetScriptExecuteType();
+            bool once = x == ScriptExecuteType.Task || x == ScriptExecuteType.OneShot;
+            if (!once && x != ScriptExecuteType.Threaded) return -1;
+            Assembly a = g.GetType().Assembly;
+            bool ea = a == typeof(MinorPet).Assembly || a == typeof(BirdCage).Assembly;
+            int parent = g.Parent is BirdCage ? 1 : g.Parent is MinorPetTerrarium ? 2 : 0;
+            return RecloudCore.TaskKind(once, ea, g.GetType() == typeof(BirdCage), g is MinorPet, g is MarineLifeBase, parent);
+        }
+
+        // step A census, read only: once per world load (RtStep, 2 ms a step) and "recloud-tasks?". Counts LOTS per cause over every
+        // loaded lot that is not clouded; the other re-cloud refusals are not evaluated.
+        static List<ulong> sRcTcLots;
+        static int sRcTcAt, sRcTcAny, sRcTcCagedOnly, sRcTcFail;
+        static readonly int[] sRcTcBy = new int[RecloudCore.TkNames.Length];
+        static bool sRcTcDone;
+
+        static void RcTcBegin()
+        {
+            sRcTcLots = new List<ulong>();
+            foreach (Lot l in LotManager.AllLots) if (l != null && CbIndex(l.LotId) < 0) sRcTcLots.Add(l.LotId);
+            sRcTcAt = sRcTcAny = sRcTcCagedOnly = sRcTcFail = 0;
+            Array.Clear(sRcTcBy, 0, sRcTcBy.Length);
+        }
+
+        static void RcTcLot(ulong id, StringBuilder objects)
+        {
+            int mask = 0;
+            List<ulong> ids = new List<ulong>();
+            int n = CloudedIc.LotCount(Lo(id), Hi(id));
+            for (int i = 0; i < n; i++) ids.Add(CloudedIc.LotObject(Lo(id), Hi(id), i));
+            if (RecloudCore.TaskRefusal(ids, o =>
+            {
+                GameObject g = RcObj(o);
+                int k = RcTaskKindOf(g);
+                if (k < 0) return false;
+                mask |= 1 << k;
+                if (objects != null) objects.Append("\nrecloud-task lot=0x").Append(id.ToString("X16")).Append(" object=0x").Append(o.ToString("X16"))
+                    .Append(" class=").Append(g.GetType().Name).Append(" cause=").Append(RecloudCore.TkNames[k]).Append(" parent=0x")
+                    .Append((g.Parent == null ? 0UL : g.Parent.ObjectId.Value).ToString("X16")).Append(" proxy=").Append(Simulator.GetProxy(g.ObjectId) != null ? 1 : 0)
+                    .Append(RcCageTick(g));
+                return false;
+            }, RcInside) != null) sRcTcFail++;
+            if (mask == 0) return;
+            sRcTcAny++;
+            if ((mask & ~(1 << RecloudCore.kTkCage | 1 << RecloudCore.kTkTerrarium)) == 0) sRcTcCagedOnly++;
+            for (int k = 0; k < sRcTcBy.Length; k++) if ((mask & 1 << k) != 0) sRcTcBy[k]++;
+        }
+
+        // the bird cage loop writes mLastUpdateTime every 30 ticks: two reads apart show its script running
+        static string RcCageTick(GameObject g)
+        {
+            FieldInfo f = g is BirdCage ? typeof(BirdCage).GetField("mLastUpdateTime", BindingFlags.Instance | BindingFlags.NonPublic) : null;
+            return f == null ? "" : " tick=" + f.GetValue(g);
+        }
+
+        static string RcTcLine()
+        {
+            string l = "recloud-tasks: lots=" + sRcTcLots.Count + " refused=" + sRcTcAny + " caged-only=" + sRcTcCagedOnly;
+            for (int k = 0; k < sRcTcBy.Length; k++) l += " " + RecloudCore.TkNames[k] + "=" + sRcTcBy[k];
+            return l + " probe-failed=" + sRcTcFail;
+        }
+
+        static void RcTcStep()
+        {
+            if (sRcTcDone || !GameStates.IsLiveState) return;
+            try
+            {
+                if (sRcTcLots == null) RcTcBegin();
+                long until = CbNowUs() + 2000;
+                while (sRcTcAt < sRcTcLots.Count && CbNowUs() < until) RcTcLot(sRcTcLots[sRcTcAt++], null);
+                if (sRcTcAt < sRcTcLots.Count) return;
+                DiagLine(RcTcLine());
+            }
+            catch (Exception x) { DiagLine("recloud-tasks: census threw " + x.GetType().Name); }
+            sRcTcDone = true;
+        }
+
+        static string RcTcNow()
+        {
+            StringBuilder objects = new StringBuilder();
+            RcTcBegin();
+            while (sRcTcAt < sRcTcLots.Count) RcTcLot(sRcTcLots[sRcTcAt++], objects);
+            sRcTcDone = true;
+            string l = RcTcLine() + objects;
+            foreach (string s in l.Split('\n')) DiagLine(s);
+            return l;
+        }
+
+        // test only: the next page-out fails in native after EA's record call (OutWrite bit 4), so the lot stays loaded
+        static bool sRcFailAfter;
 
         // inventory items and slot children of one object (a Sim's are not lot content)
         static IEnumerable<ulong> RcInside(ulong id)
@@ -2064,7 +2162,9 @@ namespace Ts3Fixes
             RcLap("seed");
             RcStage("write");
             long tw0 = CbNowUs();
-            rc = CloudedIc.OutWrite(before.Count, census, CloudedCore.RecloudOutSame(same, rkKept != null));
+            int failBit = sRcFailAfter ? 4 : 0;
+            sRcFailAfter = false;
+            rc = CloudedIc.OutWrite(before.Count, census, CloudedCore.RecloudOutSame(same, rkKept != null) | failBit);
             if (rc != 0 && rkKept != null) CloudedIc.RcKeep(1, lo, hi, 0, 0);
             RcLap("nativewrite");
             // docs/399 §18.3: one light line per seed (always on, no per-object logging): sliceable = cycle-free share, open = AddObject replay
@@ -3225,6 +3325,14 @@ namespace Ts3Fixes
                 return a;
             }
             if (op == "recloud-status") return RcStatus();
+            if (op == "recloud-tasks?") return RcTcNow();
+            if (op == "recloud-failafter")
+            {
+                if (CloudedSaveGuardCore.SaveNotRepro(Sims3.Gameplay.GameStates.LoadFileName)) return "recloud: failafter REFUSED the loaded save is not a test save";
+                sRcFailAfter = true;
+                DiagLine("recloud: failafter armed");
+                return "recloud: failafter armed";
+            }
             if (op.StartsWith("recloud-auto:")) return RtHarness(op.Substring(13));   // docs/416 in-play trigger (test only)
             if (op == "recloud-spawn") return RcSpawn();
             if (op == "recloud-move") return RcMove();

@@ -560,6 +560,18 @@ namespace Ts3Fixes
             }
             return null;
         }
+        // docs/370 task lots: why one object's script task refuses its lot (step A census, step B gate). parent: 1 bird cage, 2 other
+        // EA pet terrarium, 0 none. once = Task or OneShot execute type; ea = the runtime type is from EA's gameplay assemblies.
+        public const int kTkCage = 0, kTkTerrarium = 1, kTkLoose = 2, kTkMarine = 3, kTkMod = 4, kTkOnce = 5, kTkOther = 6;
+        public static readonly string[] TkNames = { "bird-cage", "terrarium", "loose-pet", "marine", "mod-class", "task-oneshot", "other" };
+        public static int TaskKind(bool once, bool ea, bool cage, bool pet, bool marine, int parent)
+        {
+            if (once) return kTkOnce;
+            if (!ea) return kTkMod;
+            if (cage) return kTkCage;
+            if (pet) return parent == 1 ? kTkCage : parent == 2 ? kTkTerrarium : kTkLoose;
+            return marine ? kTkMarine : kTkOther;
+        }
         public static int FxFate(bool ownerValid, bool ownerOnLot) { return !ownerValid ? kFxOrphanDrop : ownerOnLot ? kFxOwned : kFxOwnerOffLot; }
 
         // docs/370 §217.7: a native-only effect slotted to a parent at the page-out (Egypt tomb doors, effect D1E6729E) can come back

@@ -226,6 +226,7 @@ namespace Ts3Fixes
         static void RtStep()
         {
             TkpTick();   // docs/370 §242: one capped token / seen-set prune step (cloudedtokenprune; off: one bool)
+            RcTcStep();   // task-lot census, once per world
             long t0 = CbNowUs();
             sRtPhase = RtPhase();
             try { RtStepBody(t0); }

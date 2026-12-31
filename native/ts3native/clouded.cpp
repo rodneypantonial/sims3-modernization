@@ -3035,6 +3035,7 @@ static int ClOutWriteImpl(int count, DWORD census, int same) {
         Log("clouded: recloud keep refused lot=0x%016I64X gate %d ids %d kept %d (lot untouched)", id, g_clRckOn ? 1 : 0, ClRckCount(id), ClRckKept(id));
         return ClOutAbortImpl(), -26;
     }
+    const bool testFail = (same & 4) != 0;  // test only (recloud-failafter): refuse behind EA's record call
     same &= 1;
     const int listed = ClOmitCount(id);
     if (listed && (!keeps || !g_clOmitOn)) {
@@ -3083,6 +3084,11 @@ static int ClOutWriteImpl(int count, DWORD census, int same) {
     if (!ClOmitOk(listed, g_clOmitOn, inVector, g_clOmitted)) {  // a kept hull or gangway record is in the file: never used
         DeleteFileW(g_clOut.temp);
         return -28;
+    }
+    if (testFail) {
+        Log("clouded: recloud out-fail lot=0x%016I64X test failure after the record call", id);
+        DeleteFileW(g_clOut.temp);
+        return -29;
     }
     DWORD len = 0, objs = 0, script = 0, err = 0;
     u8* p = ClReadAll(g_clOut.temp, &len, &err);
