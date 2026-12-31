@@ -31,3 +31,8 @@ Run 1 of clouded-frozen-requeue-contract-r2-1230 did not start the game: queue.t
 - Save matrix queue `tools/harness/queues/clouding-savematrix-frozen-requeue-quiet-town-1231.json`: the 1229 matrix (smoke reload case, then all cases + `--travel`, BP) on the r5 builds, version read-back 0.36.377-v037into. NOT RUN; run before the fold. About 55 min (10 + 45, estimates, not measured; limits 40 + 120). It forces no frozen timeout. `test-audit --at gate` with this queue: exit 0, `P flake` only (a proposal, does not block). Open: a save matrix of another set crashed in Build mode; this branch's save-matrix.ts also lacks the stricter census checks added on other lanes on 12-31.
 
 - 2027-01-01: queues r2, r3, r4 moved to `tools/harness/queues/archive/` (superseded by r5; the lane gate failed on them with `V superseded`). `tools/selftest/frozenrequeue/run.ts` now reads r5.
+
+## r6 (01-01): branch head after bfed180859
+
+- r5 job ended HOLLOW at the quiet-town step: Matilda Smart, Odine Perry and a LightweightTaxi still had routes after 300 s [verified: probe log]; that they are one stuck taxi ride is inferred.
+- `routing_now {reset:true}` resets every router; the repro polls with it. Build `ts3agent.package.frozen-requeue-quiet-town-0101`, queue `clouded-frozen-requeue-contract-r6-0101` (dry run 0). NOT RUN, no gate or selftest-all on this head yet; whether the reset empties the list is not measured.
