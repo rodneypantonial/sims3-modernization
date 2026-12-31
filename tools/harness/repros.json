@@ -531857,6 +531857,15 @@
         "note": "test-only one shot, set at the main menu: the scan comes one sim-minute after the load; also proves the op answers there"
       },
       {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
         "cmd": "load_save",
         "args": {
           "file": "CloudedET-sv.sims3"
