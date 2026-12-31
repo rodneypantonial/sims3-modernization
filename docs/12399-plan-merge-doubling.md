@@ -46,10 +46,11 @@ On the joined branch:
 Way back: before the commit, `git checkout HEAD -- PLAN.md`; after it, `git revert <dedupe sha>`.
 
 Master:
-- Do not dedupe master as well. Master is an ancestor of the joined branch, so merging the deduped joined branch into
-  master needs no second dedupe. Deduping both sides gives conflicts in `PLAN.md` and `docs/index.md`.
-- Merge the fix branch normally, do not cherry-pick it: `tools/agent-merge.cjs finish` probably refuses a cherry-picked
-  branch as "not merged" (inferred). The branch does not touch `PLAN.md`.
+- Do not merge the fix branch to master on its own, and do not dedupe master separately. Master gets the fix and the deduped
+  `PLAN.md` together when the joined branch, which carries both, is merged into it.
+- Whoever does that merge checks that `finish` accepts it: not yet tried on the real repo. The branch
+  `bugfix/plan-merge-doubling-1231` itself will count as "not merged" after the cherry-pick (inferred); do not run `finish`
+  for it.
 
 Limits:
 - The 1.5 times size check runs only when HEAD is the merge commit. A later commit or a fast-forward skips it (the heading
