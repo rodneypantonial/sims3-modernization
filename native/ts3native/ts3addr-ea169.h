@@ -37,6 +37,11 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x004DAF06, 0x004DAEB6},
     {0x004DAF22, 0x004DAED2},
     {0x004DDAB0, 0x004DDC10},  // ea-addr-rows-1212: docs/51 §993
+    {0x004DDBD0, 0x004DDD50},  // page writer WP1: whole body compared, same code
+    {0x004DDCC0, 0x004DDE40},  // page writer WP1: whole body compared, same code
+    {0x004DDFF0, 0x004DE170},  // page writer WP1: whole body compared, same code
+    {0x004DEA80, 0x004DEC10},  // page writer WP1: whole body compared, same code
+    {0x004DF0C0, 0x004DF270},  // page writer WP1: whole body compared, same code
     {0x004E16F0, 0x004E18E0},
     {0x004E17B0, 0x004E19A0},
     {0x004E1DF0, 0x004E1FE0},
@@ -122,6 +127,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x005AF66D, 0x005AFFDD},
     {0x005AF67E, 0x005AFFEE},
     {0x005B07A0, 0x00601540},
+    {0x005BE5A0, 0x005BF3D0},  // page writer WP1: whole body compared, same code
     {0x005BF1FB, 0x006226AB},
     {0x005BF5E0, 0x005C03D0},
     {0x005BFAB0, 0x005C08A0},
@@ -239,6 +245,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00624F70, 0x009ED0F0},
     {0x006250A0, 0x006265E0},
     {0x00625140, 0x00626680},
+    {0x006258F0, 0x00A7CC30},  // page writer WP1: whole body compared, same code
     {0x00626210, 0x006275F0},
     {0x00626220, 0x00627600},
     {0x00626270, 0x008595C0},
@@ -609,6 +616,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00765240, 0x00766200},
     {0x00765490, 0x00766450},
     {0x00765550, 0x00766510},
+    {0x007692B0, 0x0076A230},  // page writer WP1: whole body compared, same code
     {0x00769993, 0x0076A913},
     {0x0076B1A0, 0x0076C090},
     {0x0076D290, 0x0076E1E0},
@@ -654,9 +662,11 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x007D2DB0, 0x007D2C40},
     {0x007D3C30, 0x007D3AC0},
     {0x007D3C60, 0x007D3AF0},
+    {0x007D3D10, 0x007D3BC0},  // page writer WP1: whole body compared, same code
     {0x007D3EC0, 0x007D3D70},
     {0x007D3F70, 0x007D3E20},
     {0x007D4420, 0x007D42D0},
+    {0x007D44E0, 0x007D43F0},  // page writer WP1: whole body compared, same code
     {0x007D6660, 0x007D65E0},
     {0x007D6710, 0x007D6690},
     {0x007D69B0, 0x007D6930},
@@ -665,7 +675,9 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x007D7580, 0x007D7500},
     {0x007D76F0, 0x007D7670},
     {0x007D7760, 0x007D76E0},
+    {0x007D77C0, 0x007D7740},  // page writer WP1: whole body compared, same code
     {0x007D7840, 0x007D77C0},  // ea-addr-rows-1212: docs/51 §993
+    {0x007D7960, 0x007D78E0},  // page writer WP1: whole body compared, same code
     {0x007D80E0, 0x007D8060},
     {0x007D8240, 0x007D81C0},
     {0x007D8260, 0x007D81E0},
@@ -846,12 +858,18 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x009361D0, 0x00000000},
     {0x00936BC0, 0x00936F90},
     {0x00936CE0, 0x009370B0},
+    {0x00936D40, 0x00937110},  // page writer WP1: whole body compared, same code
     {0x00936DB0, 0x00937180},
+    {0x00936E40, 0x00937210},  // page writer WP1: whole body compared, same code
+    {0x00936E80, 0x00937250},  // page writer WP1: whole body compared, same code
     {0x00936EB0, 0x00937280},
+    {0x00937450, 0x00937820},  // page writer WP1: whole body compared, same code
     {0x009375A0, 0x00937970},
     {0x00937F60, 0x00000000},
+    {0x009389D0, 0x00938D90},  // page writer WP1: whole body compared, same code
     {0x00938B50, 0x00938F10},
     {0x00938D00, 0x009390C0},
+    {0x00939000, 0x009393C0},  // page writer WP1: whole body compared, same code
     {0x00939100, 0x009394C0},
     {0x00939170, 0x00939530},
     {0x00939220, 0x009395E0},
@@ -869,8 +887,12 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x0093A18B, 0x0093A54B},
     {0x0093A21C, 0x00000000},
     {0x0093A23F, 0x00000000},
+    {0x0093BFC0, 0x0093C270},  // page writer WP1: whole body compared, same code
+    {0x0093C130, 0x0093C3E0},  // page writer WP1: whole body compared, same code
+    {0x0093C270, 0x0093C520},  // page writer WP1: whole body compared, same code
     {0x0093E190, 0x0093E730},
     {0x0093E5C0, 0x0093EB80},
+    {0x0093E890, 0x0093EE40},
     {0x0093F90D, 0x0093FEAD},
     {0x009402E3, 0x00940883},
     {0x00940430, 0x009409D0},
@@ -894,6 +916,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00947FA0, 0x00948600},
     {0x00948050, 0x009486B0},
     {0x00948F30, 0x009496B0},
+    {0x0094BBE0, 0x0094C300},
     {0x0094ED90, 0x0094F4B0},
     {0x0094EF80, 0x0094F6A0},
     {0x0094EFD5, 0x0094F6F5},
@@ -910,6 +933,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x009501F0, 0x009508D0},
     {0x00950240, 0x00950920},
     {0x009503F3, 0x00950AD3},
+    {0x00950580, 0x00950C60},
     {0x00951420, 0x00951B50},
     {0x00951890, 0x00951FA0},
     {0x009519C0, 0x009520D0},
@@ -1945,4 +1969,4 @@ constexpr unsigned long ts3addr_pairs[][2] = {
 // unresolved: 0x00C6F170 no-ea-1.69-address native/ts3native/createsplit.cpp ([CreateSplit] ME-7, Steam 1.67 only)
 // unresolved: 0x00D7BADB no-ea-1.69-address native/ts3native/createsplit.cpp ([CreateSplit] ME-7, Steam 1.67 only)
 // unresolved: 0x00D7BB0A no-ea-1.69-address native/ts3native/createsplit.cpp ([CreateSplit] ME-7, Steam 1.67 only)
-constexpr int ts3addr_count = 1868;
+constexpr int ts3addr_count = 1892;
