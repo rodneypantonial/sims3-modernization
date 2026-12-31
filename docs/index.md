@@ -1382,6 +1382,7 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - `docs/handoff/dryrun-crash-guards-1226.md` (2026-12-26): gate dry run keeps the crash output and skips busy live-file reads (`tools/harness/live-read.ts`); crash cause not proven.
 - `handoff/followfold-chain2-1226.md`: owed clouding game queues on build set follow-up-fold-1224: chain 2 table and start command (TS3_PROPAGATE=0, TS3_NO_PUBLISH=1), queues waiting for the far-Sim fix.
 - `docs/handoff/pagein-starve-1231.md` (2026-12-31, NOT RUN): sliced page-in checks no longer starved; a page-in leftover data object destroyed at once (`WalkOrder`, `WbdKillDue`).
+- `docs/handoff/pagein-native-1231.md` (2026-12-31, measurement built, NOT RUN, freeze not fixed): longest single piece of a sliced page-in on its done line (`max-req=`), log evidence, plan to slice the drain `0x94EF80`.
 - `docs/handoff/pagein-hold-1231.md` (2026-12-31, NOT RUN): unbound hold before the replay counted in check-loop calls since the page-in, not visits (`HoldAge`); household lot 600-visit wait open.
 - `docs/handoff/pagein-guard-1231.md` (2026-12-31, NOT RUN): a lot replayed before it was ready gets the bad mark (`SgReplayUnbound`), cleared on a whole verdict only; log `save-guard: replay before ready lot=`
 - `docs/handoff/pagein-hold-1231.md` (2026-12-31, NOT RUN): unbound hold before the replay counted in check-loop calls since the page-in, not visits (`HoldAge`); household lot 600-visit wait open.

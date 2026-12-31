@@ -211,10 +211,23 @@ static DWORD ClUs(LONGLONG ticks) {
     if (!f) { LARGE_INTEGER q; QueryPerformanceFrequency(&q); f = q.QuadPart ? q.QuadPart : 1; }
     return ticks <= 0 ? 0 : (DWORD)(ticks * 1000000 / f);
 }
+static int g_clBsRow;  // docs/370 §64.5 born script state; row: 0 plain born, -2 refill, -3 page file
+static int g_clBeginN;  // script begin calls of this load
+#ifdef TS3A_RETAIL
+static const volatile DWORD* g_clGcNo = NULL;  // no verified retail read: gc=-1
+#else
+static const volatile DWORD* g_clGcNo = (const volatile DWORD*)(uintptr_t)TS3A(0x011F2F90);  // GC_gc_no (docs/66 §6.1)
+#endif
 static DWORD ClCtxBeginRun(void* self, DWORD a, DWORD b) {
+    const DWORD gc = g_clGcNo ? *g_clGcNo : 0;
     const LONGLONG t = ClQpc();
     const DWORD r = ((DWORD(__fastcall*)(void*, void*, DWORD, DWORD))(uintptr_t)g_clEaBegin)(self, 0, a, b);
-    g_clTBegin += ClQpc() - t;  // runs twice per load (first with a null stream): summed
+    const LONGLONG d = ClQpc() - t;
+    g_clTBegin += d;  // runs twice per load (first with a null stream): summed
+    const DWORD us = ClUs(d);
+    ++g_clBeginN;
+    if (us > 50000)
+        Log("clouded: script begin n=%d a=%08lx b=%08lx us=%lu gc=%ld row=%s", g_clBeginN, a, b, us, g_clGcNo ? (long)(*g_clGcNo - gc) : -1L, g_clBsRow == -3 ? "page" : "save");
     return r;
 }
 static DWORD ClCtxEndRun(void* self, DWORD a, DWORD b) {
@@ -272,7 +285,7 @@ static wchar_t g_clSrc[MAX_PATH];
 static ClU64 g_clSrcSize, g_clSrcTime;
 static ClU64 g_clReq, g_clGuid, g_clTicks;  // page-in in flight; game guid + clock ticks pushed by ts3fixes
 static ClU64 g_clInPageIn;  // the lot of the clouded page-in in progress, 0 outside
-static int g_clBsOn, g_clBsN, g_clBsRow;  // docs/370 §64.5 born script state; row: 0 plain born, -2 refill, -3 page file
+static int g_clBsOn, g_clBsN;
 static char g_clWorld[128];
 static LONG g_clWhy[17];  // 15 / 16: a deferred row whose object ids are not in the defer list / do not fit the id reserve (docs/418 §9.1) loads whole now; 14: a deferred keep row (docs/370 §218.1) loads from the save, its manifest row clouds the rest; 12: a lot on the record-skip pick list (§57) is never born whole; 13: rabbit-hole row / keep row without the keep load (§201)
 static const char* const kClWhy[12] = {"skip", "world loaded", "not a plain lot", "active lot", "script-context load flags set",
@@ -2331,7 +2344,7 @@ static bool ClB7First(ClU64 id) {
 // script context vtable copy (PageInCost timers; always for a sliced load: its begin / drain proxies), lot+0xD0 entered, gates set.
 static bool ClLayerPre(ClLayerState& s, bool sliced) {
     g_clBesideN = g_clBesideRows = g_clBesideDropped = 0, g_clTwinLinks = 0, s.before = ClLotObjects(s.lot), s.last = s.before > 0 ? CL_RD(CL_RD(s.lot + 0x14) + (DWORD)s.before * 4 - 4) : 0;
-    g_clTBegin = g_clTEnd = 0;
+    g_clTBegin = g_clTEnd = 0, g_clBeginN = 0;
     s.t0 = ClQpc();
     g_clStep = "stream context", CL_T2(CL_CTX_CTOR, g_clIo.ctx, s.pkg, 1);
     g_clStep = "io set";

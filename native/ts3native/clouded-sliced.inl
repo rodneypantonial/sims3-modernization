@@ -33,6 +33,8 @@ struct ClSlCore {
     bool drained;       // the script drain (CL_SL_END) of this load is served
     bool holdAtDrain;   // harness "quitwant:drain" only (docs/384 §17): budgeted slices stop right after the drain
     DWORD slices, maxUs, busyUs;  // of the current / last sliced load
+    DWORD reqUs, reqAt, reqLo, reqHi, reqVt;  // its longest single piece: us, the slice it ran in, for a create the object id and vtable
+    int reqKind;                              // CL_SL_* of that piece; CL_SL_NONE = EA's code on the fiber before the drain, CL_SL_KINDS = after it (the tail)
     volatile DWORD mainSp, fiberSp;  // sp each side left at its last switch (ClSlSwitch: callee-saved registers below it)
     DWORD mainTop, fiberTop;         // TIB StackBase of each side (exclusive end)
     volatile LONG onFiber;           // 1 while the sim thread runs on the fiber (read by a foreign collector)
@@ -208,9 +210,23 @@ static const char* ClSlStart(ClSlBodyFn body, ClSlServeFn serve) {
     s.mainTop = ClStackBase();
     s.body = body, s.serve = serve, s.req = CL_SL_NONE, s.done = s.faulted = false, s.inSlice = false;
     s.slices = s.maxUs = s.busyUs = 0;
+    s.reqUs = s.reqAt = s.reqLo = s.reqHi = s.reqVt = 0, s.reqKind = CL_SL_NONE;
     s.drained = false;
     s.live = true;
     return NULL;
+}
+// the longest piece of a page-in between two budget tests: one served request, or one run of the fiber
+static const char* ClSlKindName(int kind) {
+    static const char* const n[CL_SL_KINDS + 1] = {"fiber", "begin", "drain", "create", "progress", "destroy", "lot30", "tail"};
+    return kind >= 0 && kind <= CL_SL_KINDS ? n[kind] : "?";
+}
+static void ClSlPiece(int kind, DWORD us) {
+    ClSlCore& s = g_clSlc;
+    if (us <= s.reqUs) return;
+    const bool made = kind == CL_SL_CREATE;
+    s.reqUs = us, s.reqKind = kind, s.reqAt = s.slices + 1;
+    s.reqLo = made ? s.a[3] : 0, s.reqHi = made ? s.a[4] : 0;
+    s.reqVt = made && s.ret && Readable((const void*)(uintptr_t)s.ret, 4) ? *(const DWORD*)(uintptr_t)s.ret : 0;
 }
 // main side: one slice; true when the fiber is done (or faulted). A fault while serving propagates to the caller (it aborts).
 static bool ClSlRun(DWORD budgetUs) {
@@ -225,7 +241,9 @@ static bool ClSlRun(DWORD budgetUs) {
             const int kind = s.req;
             if (ClSlCutBefore(kind, did, budgetUs)) break;
             s.req = CL_SL_NONE;
+            const LONGLONG tReq = ClQpc();
             s.ret = s.serve(kind, s.a);
+            ClSlPiece(kind, ClUs(ClQpc() - tReq));
             did = true;
             if (kind == CL_SL_END) {
                 s.drained = true;
@@ -234,8 +252,10 @@ static bool ClSlRun(DWORD budgetUs) {
             if (ClSlCutAfter(kind, ClUs(ClQpc() - t0), budgetUs)) break;  // the fiber waits for s.ret until the next slice
         }
         s.onFiber = 1;
+        const LONGLONG tFib = ClQpc();
         ClSlSwitch(s.fiber, &s.mainSp);
         s.onFiber = 0;
+        ClSlPiece(s.drained ? CL_SL_KINDS : CL_SL_NONE, ClUs(ClQpc() - tFib));
         if (s.done) break;
     }
     const DWORD us = ClUs(ClQpc() - t0);

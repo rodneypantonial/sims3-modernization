@@ -53,7 +53,7 @@ const shape: [string, boolean][] = [
   ['scan timed around CbScan, cleararea inside the scan only', /long scanT0 = CbNowUs\(\);[^\n]*sCbInScan = true;\s*try \{ CbScan\(\); \} finally \{ sCbInScan = false; CbScanCost\(CbNowUs\(\) - scanT0\); \}/.test(born) && born.includes('sCbNextScan = now + 1000000; CbScanTimed(); SmLateRun(0, "tick"); }') && !/[^d]CbScan\(\); SmLateRun/.test(born) && ud.includes('long t0 = sCbInScan ? CbNowUs() : 0;') && /CxAdd\("scan", [^\n]*\n\s*CxAdd\("cleararea", /.test(born)],
   ['a cost line never throws into the scan', /static void CbScanCost\(long us\)\s*\{\s*try\s*\{[^]*?catch \(Exception\) \{ \}/.test(born)],
   ['ClearArea answer unchanged', ud.includes('bool clear = ClearArea(lot, "born", true, out refs);') && ud.includes('return clear ? CloudedCore.kCloudable : r;')],
-  ['native: max-frame-us last on the done line', sliced.includes('gc-stress=%ld max-frame-us=%lu",') && sliced.includes('ts3native_counters.spGcStress, L.maxFrameUs);')],
+  ['native: max-frame-us, then the longest piece, on the done line', sliced.includes('gc-stress=%ld max-frame-us=%lu "') && sliced.includes('"max-req=%s max-req-us=%lu') && sliced.includes('ts3native_counters.spGcStress, L.maxFrameUs, ClSlKindName(')],
   ['native: every sliced call starts the frame clock', sliced.includes('L.frameT0 = t;') && (sliced.match(/L\.frameT0 = ClQpc\(\);/g) || []).length === 2],
 ];
 let bad = 0;

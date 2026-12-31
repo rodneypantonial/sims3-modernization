@@ -3245,6 +3245,7 @@ namespace Ts3Fixes
             List<string> lines = RcCensus(lotId, onLot);
             Dictionary<string, int> lost = RecloudCore.LostFx(census, lines);
             unchanged = null;
+            if (lost.Count == 0) DiagLine("recloud fx-restore lot=0x" + lotId.ToString("X16") + " lost=0");
             if (lost.Count == 0) { unchanged = lines; return 0; }
             Dictionary<ulong, bool> onSet = new Dictionary<ulong, bool>();   // docs/389 S3: set, not a List scan per effect
             foreach (ulong v in onLot) onSet[v] = true;

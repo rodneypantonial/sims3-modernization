@@ -4,6 +4,7 @@
 static int g_tslOrder[64], g_tslN;
 static int g_tslBody;  // 0 normal, 1 fault
 static DWORD g_tslSpinUs;
+static int g_tslSlowKind;  // this request kind takes 20 ms; CL_SL_KINDS = the fiber itself after the drain
 static DWORD g_tslGot[16];
 static int g_tslGotN;
 static void TslSpin(DWORD us) {
@@ -14,6 +15,7 @@ static DWORD TslServe(int kind, const DWORD* a) {
     if (g_tslN < 64) g_tslOrder[g_tslN++] = kind;
     assert(!ClSlOnFiber() && GetCurrentFiber() == g_clSlc.main);  // served on the main fiber, never on ours
     if (kind == CL_SL_CREATE || kind == CL_SL_BEGIN || kind == CL_SL_END) TslSpin(g_tslSpinUs);
+    if (kind == g_tslSlowKind && (kind != CL_SL_CREATE || a[3] == 2)) TslSpin(20000);
     return kind == CL_SL_CREATE ? a[3] + 100 : kind * 10;  // create: id lo + 100
 }
 static const int kTslCreates = 4, kTslDestroys = 2;
@@ -28,6 +30,7 @@ static void TslBody() {  // as EA's 0xC70320: begin, (create, progress) x N, dra
         ClSlCall(CL_SL_PROGRESS, NULL, 0);
     }
     g_tslGot[g_tslGotN++] = ClSlCall(CL_SL_END, v, 3);
+    if (g_tslSlowKind == CL_SL_KINDS) TslSpin(20000);
     for (int i = 0; i < kTslDestroys; i++) ClSlCall(CL_SL_DESTROY, v, 3);
 }
 static int TslRunAll(DWORD budgetUs) {  // slices until done
@@ -137,6 +140,15 @@ static void TestClSliced() {
     const int rest = TslRunAll(100);
     assert(2 + rest == kTslCreates + 4 && g_tslN == kAll && g_tslGotN == kTslCreates + 2 && g_tslGot[2] == 101);  // slices = N creates + begin + drain + tail + start
     assert(g_clSlc.slices == (DWORD)(kTslCreates + 4) && g_clSlc.maxUs >= 300);
+    // the longest single piece is named: a slow create (with its id), the drain, the tail on the fiber
+    for (const int slow : {(int)CL_SL_CREATE, (int)CL_SL_END, (int)CL_SL_DESTROY, (int)CL_SL_KINDS}) {
+        g_tslN = g_tslGotN = 0, g_tslSpinUs = 0, g_tslSlowKind = slow;
+        assert(ClSlStart(TslBody, TslServe) == NULL && g_clSlc.reqUs == 0 && TslRunAll(0) == 1);
+        assert(g_clSlc.reqKind == slow && g_clSlc.reqUs >= 20000 && g_clSlc.reqUs <= g_clSlc.maxUs && g_clSlc.reqAt == 1);
+        assert(g_clSlc.reqLo == (slow == CL_SL_CREATE ? 2u : 0u) && g_clSlc.reqVt == 0);
+    }
+    g_tslSlowKind = 0, g_tslSpinUs = 300;
+    assert(!strcmp(ClSlKindName(CL_SL_END), "drain") && !strcmp(ClSlKindName(CL_SL_KINDS), "tail") && !strcmp(ClSlKindName(CL_SL_KINDS + 1), "?"));
     // a flush in the middle finishes it in one more slice
     g_tslN = g_tslGotN = 0;
     assert(ClSlStart(TslBody, TslServe) == NULL && !ClSlRun(100) && !ClSlRun(100));

@@ -1698,6 +1698,14 @@ namespace Ts3Fixes
                 if (tw == null || tw.HasBeenDestroyed || (tw.ActorsUsingMe != null && tw.ActorsUsingMe.Count > 0)) continue;
                 // the spot rule is loose: a copy that is held or holds things stays (a double at worst, never a lost object)
                 if (tw.InInventory || (tw.Inventory != null && !tw.Inventory.IsEmpty)) continue;
+                // the kept stone's effect is lost on a lot coming back: which of the two ids it hangs on just before the twin dies
+                try
+                {
+                    string kept = "FX" + w[i].ObjectId.Value.ToString("X16"), twin = "FX" + pair[i].ToString("X16");
+                    List<string> fx = RcCensus(id, null).FindAll(s => s.StartsWith(kept, StringComparison.Ordinal) || s.StartsWith(twin, StringComparison.Ordinal));
+                    CbDiag("cloudedborn: keep-twin fx lot=0x" + id.ToString("X16") + " kept=" + kept + " twin=" + twin + " [" + string.Join(",", fx.ToArray()) + "]");
+                }
+                catch (Exception x) { CbDiag("cloudedborn: keep-twin fx threw " + x.GetType().Name); }
                 try { CbDestroyGated(tw); } catch (Exception) { continue; }
                 sCiTwinDropped[pair[i]] = true;   // CiResPageIn: holders keep the original, never the destroyed copy
                 dropped.Add(tw.ObjectId); sCbKeepTwinDrops++;
