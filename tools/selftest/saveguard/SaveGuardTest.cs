@@ -221,8 +221,10 @@ namespace Ts3Fixes
         static bool RkHouseholdLot(Lot lot, Household hh) { return HhLot; }
         static bool SimOn, SimHome; static bool RkExemptSimOn(Lot lot, bool homeOnly = false) { return SimHome || !homeOnly && SimOn; }
         static bool SaveInProgress() { return Saving; }
-        static bool CiUrnsHeld(ulong id) { return Graves.Contains(id); }
-        static bool CiUrnsLost(ulong id) { return Graves.Contains(id) && Stuck.Contains(id); }
+        // CiUrnsHeld and CiUrnsLost are the real lines of CloudedIdentityUrn.cs (run.ts), over this view of Graves and Stuck
+        class CiUrn { public ulong UrnId; }
+        static Dictionary<ulong, List<CiUrn>> sCiUrns { get { Dictionary<ulong, List<CiUrn>> d = new Dictionary<ulong, List<CiUrn>>(); foreach (ulong id in Graves) d[id] = new List<CiUrn> { new CiUrn { UrnId = id } }; return d; } }
+        static object CiUrnLive(ulong id) { return Stuck.Contains(id) ? null : (object)id; }
         static void CiUrnsBack(ulong id, bool isIn) { if (GraveThrows) { GraveThrows = false; throw new InvalidOperationException(); } Back.Add(isIn ? id : id + 1000); if (!Stuck.Contains(id)) Graves.Remove(id); }
         static string GravesAt(bool travel, string kind) { Back.Clear(); Log.Clear(); SgRefuse(travel, kind); Back.Sort(); return string.Join(",", Back.ConvertAll(v => v.ToString()).ToArray()); }
         static long CbNowUs() { return DateTime.UtcNow.Ticks / 10; }
@@ -362,6 +364,9 @@ namespace Ts3Fixes
             CloudedSaveGuardCore.MoveCancels = true; Ok(GravesAt(false, CloudedSaveGuardCore.kMove) == "", "graves: a move save that is refused"); CloudedSaveGuardCore.MoveCancels = false;
             Stuck.Add(10); Ok(GravesAt(true, "travel save") == "1010" && Logged("ERROR graves lot=0x000000000000000A") && Logged("in no save"), "graves: a Sim without a live grave is named"); Stuck.Clear();
             Graves.Clear(); Graves.AddRange(Us(10, 20)); GraveThrows = true; Ok(GravesAt(true, "travel save") == "20" && Logged("graves threw"), "graves: a throw does not stop the next lot");
+            // the give-back throws before the urns are reattached: their objects are live, the write must still count the lot as short
+            Graves.Clear(); Back.Clear(); Reset(); SgShortReset(); Graves.Add(10); GraveThrows = true; SaveRun.Cur.sSgWrite = true; GravesAt(true, "travel save"); SaveRun.Cur.sSgWrite = false;
+            Ok(sSgShort.Count == 1 && sSgShort[0].Id == 10, "graves: a throw with live urns keeps the lot short at the write");
             // a re-clouded lot is judged before its dead Sims go back (RcFinish)
             Graves.Clear(); Back.Clear(); Reset(); CloudedIc.Marks.Clear(); Graves.Add(10); Live = Ls(L(1, "A"));
             SgJudge(K(10, 1), Ls(L(1, "A")), null, 0); Ok(sSgShort.Count == 0 && string.Join(",", CloudedIc.Marks.ToArray()) == "-10", "graves: a whole lot whose Sims are still to go back is not short");

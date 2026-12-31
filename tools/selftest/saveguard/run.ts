@@ -16,8 +16,10 @@ const fn = (f: string, name: string) => { const m = readFileSync(join(SRC, f), '
 // the two calls into the guard from CloudedBorn.cs (not compiled here)
 const ceilBorn = readFileSync(join(SRC, 'CloudedBorn.cs'), 'utf8');
 for (const call of ['SgReplayUnbound(lot, id);', 'if (ready) SgCeilingLate(id);']) if (!ceilBorn.includes(call)) throw new Error('CloudedBorn.cs no longer calls ' + call);
+const urnLines = readFileSync(join(SRC, 'CloudedIdentityUrn.cs'), 'utf8').match(/^ *static bool CiUrns(Held|Lost)\(ulong lot\) \{[^\r\n]*\}/gm);
+if (urnLines?.length !== 2) throw new Error('saveguard: CiUrnsHeld / CiUrnsLost not found');
 const judge = join(out, 'saveguard-judge.cs');
-writeFileSync(judge, `using System; using System.Collections.Generic; namespace Ts3Fixes { public static partial class Fixes {\nstatic bool BuSaveRefuse(bool travel, string kind) { return false; }\nstatic void SaveSleep(uint ticks) { Sims3.SimIFace.Simulator.Sleep(ticks); }\n${fn('CloudedSaveBarrier.cs', 'SgWriteJudge')}\n${fn('CloudedSaveLoad.cs', 'CslSaveRefuse')}\n} }\n`);
+writeFileSync(judge, `using System; using System.Collections.Generic; namespace Ts3Fixes { public static partial class Fixes {\nstatic bool BuSaveRefuse(bool travel, string kind) { return false; }\n${urnLines.join('\n')}\nstatic void SaveSleep(uint ticks) { Sims3.SimIFace.Simulator.Sleep(ticks); }\n${fn('CloudedSaveBarrier.cs', 'SgWriteJudge')}\n${fn('CloudedSaveLoad.cs', 'CslSaveRefuse')}\n} }\n`);
 execFileSync(CSC, ['/nologo', '/nowarn:0649,0169,0414', '/platform:x86', '/langversion:5', '/define:SAVEALL_TEST', `/out:${exe}`, join(import.meta.dirname, 'SaveGuardTest.cs'), judge, ...files.map(f => join(SRC, f))], { stdio: 'inherit' });
 execFileSync(exe, [], { stdio: 'inherit', timeout: 300000 });
 

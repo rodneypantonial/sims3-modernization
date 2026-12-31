@@ -110,7 +110,8 @@ using Sims3.SimIFace;
 // mutant: ["travel refused", "Refuses(bad, ignored, hh,", "Refuses(bad, false, hh,"]
 // mutant: ["last lot decides alone", "refuse |= r;", "refuse = r;"]
 // mutant: ["healed lot stays refused", "if (!bad) { sSgShort.RemoveAt(i); sSgAsked.Remove(e.Id); SgCeilingClear(e); continue; }", "if (!bad) { }"]
-// mutant: ["a grave lot is short until its dead Sims are back", "CiUrnsLost(e.Id)) { e.What", "CiUrnsHeld(e.Id)) { e.What"]
+// mutant: ["a grave lot is short until its dead Sims are back", ": CiUrnsLost(e.Id))) { e.What", ": CiUrnsHeld(e.Id))) { e.What"]
+// mutant: ["a failed give-back with live urns is dropped from a write", "SaveRun.Cur.sSgWrite ? CiUrnsHeld(e.Id)", "SaveRun.Cur.sSgWrite ? CiUrnsLost(e.Id)"]
 // mutant: ["guard off still refuses", "if (sSgOff) return false;", ""]
 // mutant: ["mark of another source used", "CloudedCore.ClassCensus(cls) == k.C", "true"]
 // mutant: ["mark never used", "CloudedCore.ClassCensus(cls) == k.C", "false"]
@@ -1223,7 +1224,8 @@ namespace Ts3Fixes
 
         static bool SgIsShort(SgEntry e, CbLotState st, int paired)
         {
-            if (CbIndex(e.Id) < 0 && CiUrnsLost(e.Id)) { e.What = "a dead Sim's urn did not come back"; return true; }
+            // at a write SgGraves has run: an urn still held was not given back, live or not
+            if (CbIndex(e.Id) < 0 && (SaveRun.Cur.sSgWrite ? CiUrnsHeld(e.Id) : CiUrnsLost(e.Id))) { e.What = "a dead Sim's urn did not come back"; return true; }
             if (e.K == null) return false;   // an urn-only entry, the urn is back
             if (e.Older) return true;
             bool bad = SgPageShort(e, st, paired);
