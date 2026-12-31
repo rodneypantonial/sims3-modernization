@@ -134,7 +134,8 @@ namespace Ts3Fixes
             f.Witch = s.OccultManager != null && s.OccultManager.HasOccultType((OccultTypes)0x200);
             f.Vampire = d.IsVampire; f.Alien = d.IsAlien;
             f.Graduated = f.Human && School.HasGraduated(d);
-            f.AxeService = (s.Service != null && (long)s.Service.ServiceType == 0x800) || ((long)d.ServiceHistory & 0x800) != 0;
+            ulong jobs = (ulong)d.ServiceHistory | (s.Service == null ? 0UL : (ulong)s.Service.ServiceType);   // past and present
+            f.AxeService = (jobs & 0x800) != 0;   // firefighter
             f.ComputerTrait = s.HasTrait((TraitNames)0xb82d0015b9294690UL);
             f.StereoTrait = s.HasTrait((TraitNames)0xb82d0015b9294550UL);
             f.OutdoorTrait = s.HasTrait((TraitNames)0x04c800171bd46aa0UL);
