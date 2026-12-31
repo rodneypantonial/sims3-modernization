@@ -5,6 +5,8 @@ using Ts3Fixes;
 
 namespace Ts3Fixes { public delegate int RwsHasher(object[] objs, int[] fmts, long[] hashes, int[] status, int[] bytes, int[] arrlen, int from, int to, int threads); }   // as in RecloudWriteSliceRecords.cs, which needs the game
 
+sealed class ResetException : Exception { }   // the game's, known by its name
+
 sealed class Port : IPwPort, IPwWorld
 {
     public List<string> Calls = new List<string>(), Lines = new List<string>();
@@ -15,7 +17,14 @@ sealed class Port : IPwPort, IPwWorld
     RwsHasher mHash; PwSnapCount mCount; int mRec; bool mOpen;
     readonly object[] mObjs = { "a", "b", "c" };
     public string ThrowAt; public bool Still;
-    public void C(string s) { Calls.Add(s); if (s == ThrowAt) throw new InvalidOperationException(s); }
+    public bool Reset; public string ThrowLog; int mFacts;
+    public void C(string s)
+    {
+        Calls.Add(s);
+        // a take that never ends: the fake clock stands still there, so no time bound of the product stops it
+        if (Calls.Count > 200000) { Console.WriteLine("FAIL endless take at " + s); Environment.Exit(1); }
+        if (s == ThrowAt) throw Reset ? (Exception)new ResetException() : new InvalidOperationException(s);
+    }
     public void Run1() { PwPlay y = new PwPlay(this); y.Begin(1); y.Step(); y.Step(); }
     public long LiveMs() { return Still ? 0 : Ms; } public long NowUs() { return Ms * 1000; }
     public bool Exempt(ulong l) { return House; } public bool Gone(ulong l) { return false; } public bool Dirty(ulong l) { return IsDirty; }
@@ -40,7 +49,7 @@ sealed class Port : IPwPort, IPwWorld
     public int RecCount() { return mRec + 1 + Extra; } public void RecClose() { if (mOpen) C("recclose"); mOpen = false; }
     public void FreeBuffers() { C("free"); NatClose(); }   // as in the game: both are PwNatAbort
     public bool PackPost(int t) { C("packpost"); return true; }
-    public int PackPoll(int t, out int b) { b = 1234; if (PackWait-- > 0) { Creates += Ring; return 0; } return PackRc; } public void PackCancel(int t) { C("packcancel"); }
+    public int PackPoll(int t, out int b) { b = 1234; C("packpoll"); if (PackWait-- > 0) { Creates += Ring; return 0; } return PackRc; } public void PackCancel(int t) { C("packcancel"); }
     public string Gates(ulong l) { C("gates"); if (InGates != null) InGates(); return GateNo; }
     public string Release(ulong l) { C("release"); Ids = 2; if (InRelease != null) InRelease(); return ReleaseNo; } public string ConfirmGate(ulong l) { return null; }
     public bool Swap(int t, ulong l, PwSnapshot s) { C("swap"); Out = Temp; return Temp; }
@@ -49,9 +58,9 @@ sealed class Port : IPwPort, IPwWorld
     public bool HalfNo; public bool HalfOut(ulong l) { Halves++; return !HalfNo; }
     public bool Play = true; public bool OutOfPlay() { return !Play; }
     public PwEvent Compare(int t, out string c) { c = null; return PwEvent.Unknown; }
-    public PwFacts Facts(ulong l) { return new PwFacts(); } public void Tasks(ulong l, out int a, out int b) { a = b = -1; }
+    public PwFacts Facts(ulong l) { if (++mFacts == 2) C("facts"); return new PwFacts(); } /* 1: the begin of the take, 2: the shadow driver */ public void Tasks(ulong l, out int a, out int b) { a = b = -1; }
     public void Reattach(ulong l) { C("reattach"); Ids = 0; Dangle += ReattachLoses; } public int IdsHeld(ulong l) { return Ids; } public long Dangle; public int ReattachLoses; public long IdsLost() { return Dangle; } public bool LotOut(ulong l) { return Out; }
-    public void Log(string s) { Lines.Add(s); }
+    public void Log(string s) { if (ThrowLog != null && s.Contains(ThrowLog)) throw new InvalidOperationException("log"); Lines.Add(s); }
     // the world of the final check
     public ulong[] LastWas = new ulong[0];   // no check yet: a named check fails, not a null reference
     public int Ring, PackWait, HashRc; public bool SlowKids;
@@ -76,6 +85,37 @@ static class T
     static string Last(Port p) { return p.Lines.FindLast(delegate(string s) { return s.StartsWith("pw-own "); }) ?? ""; }
     static string Sh(Port p) { return p.Lines.FindLast(delegate(string s) { return s.StartsWith("pw-shadow lot="); }) ?? ""; }
     static PwShadow ShRun(Port p) { PwShadow s = new PwShadow(p); s.Run(1, false); Ok(!s.Play.Open, "shadow take ends in the one step"); return s; }
+    // EA's path: nothing of the loaded lot was released, swapped or taken out
+    static bool Untouched(Port p) { return !p.Out && p.Ids == 0 && !p.Calls.Exists(delegate(string c) { return c == "release" || c == "swap" || c == "detach" || c == "drop" || c == "reattach"; }); }
+    static void Guarded(PwAct a, Port p, string what)
+    {
+        try { a(); } catch (Exception x) { Ok(false, what + " reached the caller: " + x.GetType().Name); }
+        Ok(Untouched(p), what + ": EA's lot untouched");
+    }
+
+    // a fault of the driver itself, outside the take's own catches
+    static void ShadowThrows()
+    {
+        Port p = new Port(); p.ThrowAt = "facts"; PwShadow s = new PwShadow(p);
+        Guarded(delegate { s.Run(1, false); }, p, "shadow: throw in the driver");
+        Ok(!s.Play.Open && !s.Pending && Sh(p).Contains("result=threw-InvalidOperationException"), "shadow: throw in the driver is said " + Sh(p));
+        p = new Port(); p.ThrowLog = "result=partial-lot"; s = new PwShadow(p);
+        Guarded(delegate { s.Run(1, true); }, p, "shadow: throwing skip line");
+        p = new Port(); p.Queued = 1; p.ThrowLog = "result=ea-writer-used"; s = new PwShadow(p);
+        Guarded(delegate { s.Run(1, false); }, p, "shadow: throwing report");
+        Ok(!s.Play.Open && !s.Pending, "shadow: ended after a throwing report");
+        foreach (string log in new string[] { null, "pw-shadow " })
+        {
+            p = new Port(); p.PackWait = 1; s = ShRun(p); p.ThrowAt = "packpoll"; p.ThrowLog = log;
+            Guarded(delegate { s.Tick(); }, p, "shadow: throw in the late collection");
+            Ok(!s.Pending && (log != null || Sh(p).Contains("result=threw-InvalidOperationException")), "shadow: late throw ends the job " + Sh(p));
+        }
+        p = new Port(); p.ThrowAt = "facts"; p.Reset = true; s = new PwShadow(p);
+        bool passed = false;
+        try { s.Run(1, false); } catch (ResetException) { passed = true; }
+        Ok(passed && !s.Play.Open && !s.Pending && Count(p, "natclose") > 0 && Untouched(p), "shadow: a reset passes through, the take closed");
+    }
+
     static void Shadows()
     {
         Port p = new Port(); p.PackWait = 1; PwShadow s = ShRun(p);
@@ -85,7 +125,7 @@ static class T
         s.Tick(); Ok(!s.Pending && Sh(p).Contains("result=ok records=") && Count(p, "packcancel") == 1 && Count(p, "natclose") == 1, "shadow: collected on a later tick " + Sh(p));
         p = new Port(); p.PackWait = 1000; s = ShRun(p); p.Ms += 20001; s.Tick(); Ok(!s.Pending && Sh(p).Contains("result=timeout") && Count(p, "packcancel") == 1, "shadow: the worker never answers");
         p = new Port(); p.PackWait = 1000; s = ShRun(p); s.WorldLoad(); Ok(!s.Pending && Sh(p).Contains("result=world-load") && Count(p, "packcancel") == 1, "shadow: a world load drops the job");
-        foreach (string at in new string[] { "natopen", "recopen", "natstart", "natslice", "read", "recseal", "hand", "natseal", "packpost" })
+        foreach (string at in new string[] { "natopen", "recopen", "natstart", "natslice", "read", "recseal", "recstale", "hand", "natseal", "packpost" })
         {
             p = new Port(); p.ThrowAt = at; s = null;
             try { s = ShRun(p); } catch (Exception) { }
@@ -157,6 +197,7 @@ static class T
 
         KeepLists();
         Shadows();
+        ShadowThrows();
 
         int held = p.Calls.IndexOf("children"), named = p.Calls.IndexOf("recstale");
         Ok(held >= 0 && held < p.Calls.IndexOf("natopen"), "children held before the native open");

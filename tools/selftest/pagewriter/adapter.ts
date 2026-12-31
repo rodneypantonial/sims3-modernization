@@ -124,6 +124,7 @@ if (process.argv.includes('--mutate') && !bad) {
     ['shadow job cancelled unanswered', 'if (!(Shadow && Posted)) P.PackCancel(take);', 'P.PackCancel(take);'],
     ['shadow writer closed unanswered', 'if (!(Shadow && Posted)) P.NatClose();', 'P.NatClose();'],
     ['shadow throw reaches EA', 'Quiet(delegate { P.Log(Line(lot, "threw-"', 'throw; Quiet(delegate { P.Log(Line(lot, "threw-"'],
+    ['shadow swallows a reset', 'if (x.GetType().Name == "ResetException") throw;', ''],
     ['shadow without a time bound', 'else if (P.NowUs() - mT0 > kBoundUs)', 'else if (false)'],
     ['partial lot taken by the shadow', 'if (partial || mTake != 0)', 'if (mTake != 0)'],
     ['records sealed on every seal step', 'if (mSealed < 0)        //', 'if (true)        //'],
