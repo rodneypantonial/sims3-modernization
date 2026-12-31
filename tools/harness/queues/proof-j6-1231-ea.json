@@ -76,13 +76,14 @@
     "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=none dt=96.0h fires=0 cost=off"
    ]
   },
-  "(?:clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=|ts3fixes: \\+ )[^\\n]*slices=([2-9]|[1-9][0-9])( parked=[1-9][0-9]*)? cache=": {
+  "(?:clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=|ts3fixes: \\+ )[^\\n]*slices=([2-9]|[1-9][0-9])( parked=[1-9][0-9]*)? cache=hit:": {
    "match": [
     "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=none dt=96.0h fires=0 slices=2 cache=hit:4,read:9,evict:0,size:3/3 cache-leak=0",
     "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=none dt=96.0h fires=0 slices=12 parked=3 cache=hit:4,read:9",
     "ts3fixes: + moved=3 slices=3 cache=hit:1,read:9,evict:0,size:3/3 cache-leak=0"
    ],
    "noMatch": [
+    "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=none dt=96.0h fires=0 slices=3 cache=off",
     "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=none dt=96.0h fires=0 slices=3 parked=0 cache=hit:4,read:9",
     "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=none dt=96.0h fires=0 slices=1 cache=hit:4,read:9,evict:0,size:3/3 cache-leak=0",
     "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=none dt=96.0h fires=0 cost=off"
@@ -169,7 +170,7 @@
     "cloudedborn: wildflower skip lot=0x[0-9A-F]{16} n=[1-9]": 1,
     "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=\\S*FishTank\\.OnIncreaseDirtiness:[1-9]": 1,
     "(?:clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=|ts3fixes: \\+ )[^\\n]*cache=hit:[1-9]": 1,
-    "(?:clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=|ts3fixes: \\+ )[^\\n]*slices=([2-9]|[1-9][0-9])( parked=[1-9][0-9]*)? cache=": 1,
+    "(?:clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=|ts3fixes: \\+ )[^\\n]*slices=([2-9]|[1-9][0-9])( parked=[1-9][0-9]*)? cache=hit:": 1,
     "cloudedborn: holidaylights in lot=0x[0-9A-F]{16} engine=0 recorded=1 reapplied=1": 1
    },
    "run": {
