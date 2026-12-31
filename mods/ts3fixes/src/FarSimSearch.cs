@@ -325,6 +325,9 @@ namespace Ts3Fixes
         // FsExcl's tie rule (FarSimShadow.cs) and the stub's (UdOdd, UnloadDesim.cs), whatever the switch says: an accepted
         // opportunity of the household names this Sim. EA suspends one whose Sim is gone; TargetSimDescription still names it then.
         // A member without a body (boarding school, a trip) has no manager: SimDescription.OpportunityHistory keeps the current ones.
+        // off = the base's answers: the opportunity changes of the other-Sims port act only with one of their switches on
+        static bool OppFixOn() { return Instantiator.kCloudedOtherSims || ShortcutOn("clouddesimopp"); }
+
         static bool FqOppTie(Household act, Sim s)
         {
             if (act == null) return true;   // unknown scope
@@ -332,6 +335,11 @@ namespace Ts3Fixes
             {
                 if (h == null) continue;
                 Sim hs = h.CreatedSim;
+                if (!OppFixOn())
+                {
+                    if (hs != null && hs.OpportunityManager != null) foreach (Opportunity o in hs.OpportunityManager.List) if (o != null && (o.TargetSimDescription == s.SimDescription || FS.Named(true, o.TargetObject, o.SourceObject, s))) return true;
+                    continue;
+                }
                 try
                 {
                     if (hs != null && hs.OpportunityManager != null && hs.OpportunityManager.List != null)
@@ -457,7 +465,7 @@ namespace Ts3Fixes
         {
             try
             {
-                if (d == null || IsPlayerDesc(d) || OppSuspended(d).Count == 0) return false;
+                if (!OppFixOn() || d == null || IsPlayerDesc(d) || OppSuspended(d).Count == 0) return false;
                 // narrowed: hot only. "Home loaded" would bring back a Sim a mover just took, again and again; the tag click wakes him
                 return !OppNarrow() || OppHot(d.SimDescriptionId);
             }
@@ -468,7 +476,7 @@ namespace Ts3Fixes
         // the description itself and does not sleep [inferred]. A throw leaves the opportunity as it was.
         static void OppResume(SimDescription d, Sim s)
         {
-            if (s == null) return;
+            if (s == null || !OppFixOn()) return;
             try
             {
                 foreach (Opportunity o in OppSuspended(d))

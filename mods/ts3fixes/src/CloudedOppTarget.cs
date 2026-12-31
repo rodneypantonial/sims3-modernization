@@ -44,7 +44,7 @@ namespace Ts3Fixes
         {
             try
             {
-                if (!sOppHooks || o == null || o.TargetObject != null) return null;
+                if (!sOppHooks || !OppNarrow() || o == null || o.TargetObject != null) return null;
                 SimDescription d = o.TargetSimDescription;
                 return d == null ? String.Empty : d.FullName;
             }

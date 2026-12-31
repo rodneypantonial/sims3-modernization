@@ -52,7 +52,7 @@ namespace Ts3Fixes
                 if (unknown) block = RecloudCore.NpcCancelBlock(true, false, false, false, false, false, false);
                 else
                 {
-                    bool guest = TieGuest(s, d, hh) || TiePhone(hh) || FqOppTie(hh, s), pregnant = OsPregHolds(d);
+                    bool guest = TieGuest(s, d, hh) || TiePhone(hh) || (OppFixOn() && FqOppTie(hh, s)), pregnant = OsPregHolds(d);
                     tied = pregnant || guest || TieRomance(d);
                     bool with = false, act = false, other = false;
                     List<Sim> players = new List<Sim>(hh.AllActors);

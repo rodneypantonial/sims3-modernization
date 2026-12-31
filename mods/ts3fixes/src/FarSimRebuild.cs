@@ -141,6 +141,7 @@ namespace Ts3Fixes
         // every caller takes a body or clouds: the opportunity tie holds whatever clouddesimtied says
         static bool UdTied(Sim s)
         {
+            if (!OppFixOn()) return UdTieWhy(s) != 0;
             try { return FqOppTie(Household.ActiveHousehold, s) || UdTieWhy(s) != 0; }
             catch (Exception) { return true; }
         }
