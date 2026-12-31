@@ -171,3 +171,4 @@ For the native seal (S4): before `NatSeal`, both EA's writer count and EA's `sTa
 - Join check: WP1 now opens and ends the script session only at the seal (d49c0022cf). `EaQueued` answers -1 with no EA session, so every take would be refused unless the session is open when `EaQueued` is asked before `NatSeal`.
 - To run: read `build/_m_ad.txt` (adapter mutants) and `build/_m_rw.txt` (slice mutants); ts3fixes compiles for EA 1.69 and Steam 1.67; `pagewriter/run.ts`. Not done: name map compare and Outsider check.
 - Adapter mutants: 30 of 32. Open: `page-in does nothing` does not compile (in adapter.ts replace the call with `;`, not with nothing). `page-in without a take` survived: it needs a test with a half-out lot owed and no take open (`PageIn` must not pay it), or a note that it is equivalent.
+- Slice mutants (`recloudwriteslice/run.ts --mutate`, head bd23a7aa79): 167 killed, 0 not proven, 0 survived. Only the adapter mutants above are open.
