@@ -9,7 +9,7 @@ import { join, resolve } from 'node:path';
 import { stallGuard } from './game-alive.ts';
 import { BIN } from './game-exe.ts';
 
-const SAVE = process.argv[3] ?? '', PORT = 8765;
+const SAVE = process.argv[3] ?? '', PORT = 47891;
 const OUT = join(resolve(import.meta.dirname, '..', '..'), 'probe-out', 'jig-reload');
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 const log = (m: string) => console.log(`${new Date().toISOString().slice(11, 19)} ${m}`);
@@ -97,6 +97,7 @@ async function lookup(arm: string): Promise<void> {
 }
 
 if (process.argv[2] === '--self-check') {
+  assert.ok(readFileSync(join(import.meta.dirname, 'cycle.ts'), 'utf8').includes(`default: '${PORT}'`), 'PORT must be the probe port cycle.ts uses');
   assert.equal(bornOf('x clouded: born version 1 Born=0 SaveLoad=1 '), '0');
   assert.equal(bornOf('nothing'), undefined);
   assert.equal(present({ ok: true, result: { type: 'Sims3.Gameplay.Objects.Jig' } }), 'yes');
