@@ -22,7 +22,7 @@ Branch `bugfix/trip-short-wait-1228`, base 64c7d9324. Working notes: `docs/hando
 - A queue run where the whole page-in takes under 1.1 s proves nothing about slow lots: it reads HOLLOW.
 
 ## Queue `trip-short-wait-1228` (written, not pinned, not run)
-- `trip-wait-stuck`: page-ins refused, trip, save away, return, named lot whole. STUCK within 10 s.
+- `trip-wait-stuck` (moved: runs only in `release-5-misc-ea`): page-ins refused, trip, save away, return, named lot whole. STUCK within 10 s.
 - `trip-wait-slow`: page-ins work, lots clouded at departure, hold ends `go` after more than 1.1 s, named lot in the home save and whole after the return. There is no slow-load test aid, so the slowness is the game's own.
 - HOLLOW if no lot is clouded at departure. Pin asi, ini, fixes and agent packages before a run.
 
