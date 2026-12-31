@@ -3074,6 +3074,7 @@ namespace Ts3Fixes
                 case "cloudedrecloudroutecross": return Instantiator.kCloudedRecloudRouteCross;  // docs/416 sec. 8
                 case "cloudedrecloudroutesample": return Instantiator.kCloudedRecloudRouteSample;  // docs/416 sec. 9
                 case "cloudedrecloudnpccancel": return Instantiator.kCloudedRecloudNpcCancel;
+                case "cloudedrecloudmarine": return Instantiator.kCloudedRecloudMarine;
                 case "cloudedwholecheck": return Instantiator.kCloudedWholeCheck;
                 case "cloudedrecloud": return Instantiator.kCloudedRecloud;  // CloudedRecloud.cs: re-cloud on demand (docs/370 21), harness ops only in RC1
                 case "cloudedtokenprune": return Instantiator.kCloudedTokenPrune;  // TokenPrune.cs: epoch prune of dead re-cloud tokens, seen-set prune, world-quit clears (docs/370 §242)

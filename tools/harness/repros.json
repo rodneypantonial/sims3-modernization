@@ -558219,6 +558219,691 @@
     ]
   },
   {
+    "id": "recloud-tasklots-marine",
+    "bug": "cloudedrecloudmarine: a dive lot with sharks / dolphins must go out; a shark attacking an NPC lets go (NPC keeps scuba posture); a household Sim on the lot keeps it loaded and untouched",
+    "fix": "ts3fixes CloudedMarine.cs / CloudedMarineCore.cs, switches kCloudedRecloud + kCloudedRecloudMarine",
+    "save": "menu",
+    "note": "NOT RUN. IslaParadiso new game. HOLLOW when no shark was there; the queue requires the us= line.",
+    "expect": "refused with household; out with NPC attacked and with shark at rest; new sharks after page-in and after reload; no throw",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "IslaParadiso.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "IslaParadiso.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30,
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "scuba_dive",
+        "args": {},
+        "waitS": 5,
+        "until": {
+          "cmd": "scuba_state",
+          "args": {},
+          "all": [
+            {
+              "path": "at_dive_lot",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 300,
+          "hollow": "the household Sim never reached the dive lot in 300 s"
+        },
+        "note": "arm household: go to the dive lot"
+      },
+      {
+        "cmd": "scuba_dive",
+        "args": {},
+        "waitS": 5,
+        "until": {
+          "cmd": "scuba_state",
+          "args": {},
+          "all": [
+            {
+              "path": "seen",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 300,
+          "hollow": "the household Sim never dived in 300 s"
+        },
+        "note": "arm household: dive"
+      },
+      {
+        "cmd": "marine_spawn",
+        "args": {},
+        "note": "one shark at once if the lot has none"
+      },
+      {
+        "cmd": "marine_state",
+        "args": {},
+        "until": {
+          "cmd": "marine_state",
+          "args": {},
+          "all": [
+            {
+              "path": "sharks",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 10,
+          "maxS": 120,
+          "hollow": "no shark on the dive lot: nothing was tested"
+        },
+        "note": "shark at rest there"
+      },
+      {
+        "cmd": "marine_recloud",
+        "args": {},
+        "waitS": 2,
+        "note": "household on the lot: refused"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-poll"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        },
+        "mustMatch": "^recloud: recloud refused lot=0x[0-9A-F]{16}",
+        "note": "household on the lot: refused: result"
+      },
+      {
+        "cmd": "marine_state",
+        "args": {},
+        "until": {
+          "cmd": "marine_state",
+          "args": {},
+          "all": [
+            {
+              "path": "sharks",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 10,
+          "maxS": 10
+        },
+        "note": "household arm: the shark is untouched"
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "lot": "home",
+          "how": "goto",
+          "autonomous": false
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "scuba_state",
+          "args": {},
+          "all": [
+            {
+              "path": "at_dive_lot",
+              "equals": false
+            }
+          ],
+          "everyS": 10,
+          "maxS": 300,
+          "hollow": "the household Sim never left the dive lot in 300 s"
+        },
+        "note": "household leaves"
+      },
+      {
+        "cmd": "marine_diver",
+        "args": {},
+        "waitS": 5,
+        "until": {
+          "cmd": "marine_diver",
+          "args": {},
+          "all": [
+            {
+              "path": "phase",
+              "equals": "queued"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 400,
+          "hollow": "no NPC reached the dive lot in 400 s"
+        },
+        "note": "NPC diver: go to the dive lot"
+      },
+      {
+        "cmd": "marine_state",
+        "args": {},
+        "until": {
+          "cmd": "marine_state",
+          "args": {},
+          "all": [
+            {
+              "path": "npc_on_lot",
+              "equals": true
+            },
+            {
+              "path": "npc_scuba",
+              "equals": true
+            },
+            {
+              "path": "sharks",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 10,
+          "maxS": 300,
+          "hollow": "NPC never in scuba posture next to a shark"
+        },
+        "note": "NPC is diving"
+      },
+      {
+        "cmd": "marine_attack",
+        "args": {},
+        "note": "a shark attacks the NPC"
+      },
+      {
+        "cmd": "marine_state",
+        "args": {},
+        "until": {
+          "cmd": "marine_state",
+          "args": {},
+          "all": [
+            {
+              "path": "npc_on_shark",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 10,
+          "maxS": 60,
+          "hollow": "the shark never took the NPC"
+        },
+        "note": "attack is on the NPC"
+      },
+      {
+        "cmd": "marine_recloud",
+        "args": {},
+        "waitS": 2,
+        "note": "NPC attacked: lot goes out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-poll"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        },
+        "mustMatch": "^recloud: recloud out lot=0x[0-9A-F]{16}",
+        "note": "NPC attacked: lot goes out: result"
+      },
+      {
+        "cmd": "marine_state",
+        "args": {},
+        "until": {
+          "cmd": "marine_state",
+          "args": {},
+          "all": [
+            {
+              "path": "count",
+              "equals": 0
+            },
+            {
+              "path": "npc_on_shark",
+              "equals": 0
+            },
+            {
+              "path": "npc_scuba",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 60
+        },
+        "note": "NPC let go, keeps the scuba posture, animals gone"
+      },
+      {
+        "cmd": "scuba_dive",
+        "args": {},
+        "waitS": 5,
+        "until": {
+          "cmd": "scuba_state",
+          "args": {},
+          "all": [
+            {
+              "path": "at_dive_lot",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 300,
+          "hollow": "the household Sim never reached the dive lot in 300 s"
+        },
+        "note": "page-in: go to the dive lot"
+      },
+      {
+        "cmd": "scuba_dive",
+        "args": {},
+        "waitS": 5,
+        "until": {
+          "cmd": "scuba_state",
+          "args": {},
+          "all": [
+            {
+              "path": "seen",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 300,
+          "hollow": "the household Sim never dived in 300 s"
+        },
+        "note": "page-in: dive"
+      },
+      {
+        "cmd": "marine_state",
+        "args": {
+          "no_npc": true
+        },
+        "until": {
+          "cmd": "marine_state",
+          "args": {
+            "no_npc": true
+          },
+          "all": [
+            {
+              "path": "sharks",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new shark after page-in"
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "lot": "home",
+          "how": "goto",
+          "autonomous": false
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "scuba_state",
+          "args": {},
+          "all": [
+            {
+              "path": "at_dive_lot",
+              "equals": false
+            }
+          ],
+          "everyS": 10,
+          "maxS": 300,
+          "hollow": "the household Sim never left the dive lot in 300 s"
+        },
+        "note": "household leaves, shark at rest"
+      },
+      {
+        "cmd": "marine_recloud",
+        "args": {},
+        "waitS": 2,
+        "note": "shark at rest: lot goes out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-poll"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        },
+        "mustMatch": "^recloud: recloud out lot=0x[0-9A-F]{16}",
+        "note": "shark at rest: lot goes out: result"
+      },
+      {
+        "cmd": "marine_state",
+        "args": {
+          "no_npc": true
+        },
+        "until": {
+          "cmd": "marine_state",
+          "args": {
+            "no_npc": true
+          },
+          "all": [
+            {
+              "path": "count",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 30
+        },
+        "note": "animals gone"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Tasklots-Marine-Dive-1231"
+        },
+        "waitS": 30,
+        "note": "save with the dive lot out"
+      },
+      {
+        "cmd": "main_menu",
+        "args": {},
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "args": {},
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the menu"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Tasklots-Marine-Dive-1231.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "args": {},
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "reload"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30,
+        "note": "run after reload"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left [0-9]+ marks ",
+        "note": "status after reload"
+      },
+      {
+        "cmd": "scuba_dive",
+        "args": {},
+        "waitS": 5,
+        "until": {
+          "cmd": "scuba_state",
+          "args": {},
+          "all": [
+            {
+              "path": "at_dive_lot",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 300,
+          "hollow": "the household Sim never reached the dive lot in 300 s"
+        },
+        "note": "page-in after reload: go to the dive lot"
+      },
+      {
+        "cmd": "scuba_dive",
+        "args": {},
+        "waitS": 5,
+        "until": {
+          "cmd": "scuba_state",
+          "args": {},
+          "all": [
+            {
+              "path": "seen",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 300,
+          "hollow": "the household Sim never dived in 300 s"
+        },
+        "note": "page-in after reload: dive"
+      },
+      {
+        "cmd": "marine_state",
+        "args": {
+          "no_npc": true
+        },
+        "until": {
+          "cmd": "marine_state",
+          "args": {
+            "no_npc": true
+          },
+          "all": [
+            {
+              "path": "sharks",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "sharks again after reload"
+      }
+    ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",

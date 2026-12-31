@@ -425,7 +425,7 @@ namespace Ts3Fixes
                     for (int i = 0; i < n; i++) vector.Add(CloudedIc.LotObject(Lo(id), Hi(id), i));
                     if (HsKeepPlan(id, vector, out omit) != null) return null;
                 }
-                return RcTaskRefusal(id, null, omit);
+                return RcTaskRefusal(id, null, McOmit(id, omit));
             }
             catch (Exception x) { return "script task check threw " + x.GetType().Name + " (unknown scope)"; }
         }
@@ -1973,6 +1973,14 @@ namespace Ts3Fixes
                     sWsHold = false;
                 }
                 yield return false;   // the census and the pre-decide start a fresh step
+            }
+            if (McOn())   // before the census, so the removed animals are in no list
+            {
+                string[] mc = new string[1];
+                McWorld mw = new McWorld(); mw.L = lot;
+                IEnumerator<bool> mr = CloudedMarineCore.Run(mw, mc);
+                while (mr.MoveNext()) yield return false;
+                if (mc[0] != null) { c[kRcTask]++; c[kRcRefused]++; string ml = "recloud refused lot=0x" + id.ToString("X16") + ": " + mc[0]; DiagLine(ml); ans[0] = "recloud: " + ml; yield break; }
             }
             RcStage("census lot=0x" + id.ToString("X16"));
             try { TlLightsOut(lot); } catch (Exception) { }   // docs/404 rank 2: log-only check of the holiday lights at page-out

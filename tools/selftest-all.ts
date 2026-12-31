@@ -379,6 +379,7 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/cloudscope/run.ts': CSC,
   'tools/selftest/othersims/run.ts': CSC,
   'tools/selftest/frozenpageout/run.ts': CSC,
+  'tools/selftest/marine/run.ts': CSC,
   'tools/selftest/cloudedlotjournal/run.ts': CSC,
   'tools/selftest/cloudedindex/run.ts': CSC,
   'tools/selftest/cloudeds2/run.ts': CSC,
