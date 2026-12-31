@@ -263,7 +263,7 @@ console.log('round trip names differing classes ok');
 // the same way the round trip does: a merged tree whose twin is alive counts as its twin, against the mark's ids (sCbMarkIds, set at
 // both marks, cleared with the mark classes)
 {
-  const fin = born.slice(born.indexOf('static bool CbFinish('), born.indexOf('static bool CbFinish(') + 6000);
+  const fin = born.slice(born.indexOf('static bool CbFinish('), born.indexOf('static bool CbFinish(') + 9000);
   const pim = born.slice(born.indexOf('static int CbPageInTreeMerged('), born.indexOf('static int CbPageInTreeMerged(') + 1200);
   const hbs = fs2('CloudedHouseboats.cs');
   if (!/CwtPassAdjust\([^\n]*\n\s*CbPageInTreeMerged\(id, st\);/.test(fin)) { console.log('FAIL CbFinish: CbPageInTreeMerged must run right after CwtPassAdjust'); process.exit(1); }

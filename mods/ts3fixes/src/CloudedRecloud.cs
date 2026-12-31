@@ -1732,14 +1732,22 @@ namespace Ts3Fixes
             UhRefused(id, ans[0], false);
         }
 
+        // the gates every page-out try passes first; RcOut also asks them before its far-object apply
+        static string RcEntryRefusal()
+        {
+            if (sRcDamaged) return "recloud: REFUSED an earlier step left the world in an unknown state";
+            if (!RecloudOn()) return "recloud: REFUSED switch cloudedrecloud off";
+            if (!RcNative()) return "recloud: REFUSED native re-cloud calls not live";
+            if (SaveInProgress()) return "recloud: REFUSED a save is in progress";
+            if (!GameStates.IsLiveState) return "recloud: REFUSED not in live mode";
+            return null;
+        }
+
         static IEnumerator<bool> RcOutIter(ulong id, bool sliced, string[] ans, bool stepped)
         {
             int[] c = PatchCounters();
-            if (sRcDamaged) { ans[0] = "recloud: REFUSED an earlier step left the world in an unknown state"; yield break; }
-            if (!RecloudOn()) { ans[0] = "recloud: REFUSED switch cloudedrecloud off"; yield break; }
-            if (!RcNative()) { ans[0] = "recloud: REFUSED native re-cloud calls not live"; yield break; }
-            if (SaveInProgress()) { ans[0] = "recloud: REFUSED a save is in progress"; yield break; }
-            if (!GameStates.IsLiveState) { ans[0] = "recloud: REFUSED not in live mode"; yield break; }
+            string entry = RcEntryRefusal();
+            if (entry != null) { ans[0] = entry; yield break; }
             Lot lot = LotManager.GetLot(id);
             if (lot == null) { ans[0] = "recloud: REFUSED lot 0x" + id.ToString("X16") + " not found"; yield break; }
             if (CbIndex(id) >= 0) { ans[0] = "recloud: REFUSED lot 0x" + id.ToString("X16") + " is clouded already"; yield break; }
@@ -2466,6 +2474,7 @@ namespace Ts3Fixes
                     + (leftLines.Count > 0 ? " [" + string.Join(", ", leftLines.GetRange(0, Math.Min(8, leftLines.Count)).ToArray()) + "]" : ""));
                 return "recloud: FAIL drop " + line;
             }
+            LeQueue(id, false);   // docs/2014 cloudedlotevents: CloudedLots.LotPagedOut on the next tick (clean drops only)
             return "recloud: " + line;
         }
 
@@ -3149,7 +3158,7 @@ namespace Ts3Fixes
                 }
                 finally { k.Replaying = false; sCdOwn--; }
             }
-            if (k != null && sCbChecks.Remove(k)) { try { CbFinish(k, lot); } catch (Exception x) { SgFinishThrew(k, x); } if (s.Ends) MpQueue(k.Id, lot); SmLateRun(k.Id, "finish"); MuDue(); }   // the task may have finished this check in the yield
+            if (k != null && sCbChecks.Remove(k)) { CmbNote(k.Id); try { CbFinish(k, lot); } catch (Exception x) { SgFinishThrew(k, x); } if (s.Ends) { MpQueue(k.Id, lot); CmbQueue(k.Id, lot); if (lot != null) LeQueue(k.Id, true); } SmLateRun(k.Id, "finish"); MuDue(); }   // the task may have finished this check in the yield
             int n = CloudedIc.LotCount(Lo(id), Hi(id));
             sRcSaved[id] = RcCensus(id, null);
             if (RecloudCore.SavePageIn(CloudedIc.PagedState(Lo(id), Hi(id))))   // §86: refused (objects beside): saved as its page

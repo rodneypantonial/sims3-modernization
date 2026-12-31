@@ -345,6 +345,10 @@ namespace Ts3Fixes
         static string RcOut(ulong id, bool sliced)
         {
             CxDrain(id, "recloud");   // docs/370 §54.10: an open catch-up run ends before the page-out reads the alarms
+            // the apply only behind RcOutIter's entry gates (no sim-state write in a refused op); its refusal ends like every other
+            string early = RcEntryRefusal();
+            if (early == null && !FarEndParkForPageOut(id)) early = "recloud: REFUSED lot 0x" + id.ToString("X16") + " far-object apply did not finish (retry)";
+            if (early != null) { CiOutEnd(id); UhRefused(id, early, false); return early; }
             bool frozen = FpoBegin(id);
             if (frozen && sliced)   // S2: RcOutIter drives in RcStep slices; null = F goes on or the drop was started (as RcOutBody's sliced answer)
             {

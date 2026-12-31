@@ -32,7 +32,7 @@ const shape: [string, boolean][] = [
   ['gate: cloudedborn + (kCloudedSaveComplete or kCloudedNoEmptyLot)', sa.includes('static bool ScOn() { return SaveAllCore.On(ShortcutOn("cloudedborn"), Instantiator.kCloudedSaveComplete, Instantiator.kCloudedNoEmptyLot); }')],
   ['page-in asks the gate', sa.includes('if (!ScOn() || CbCount() <= 0) return 0;')],
   ['game save: barrier settle pages in (ScPageInAll) then flushes, re-cloud queue after EA', /work \+= ScPageInAll\(paged\);[^]{0,300}work \+= CbSaveFlush\(travel, sSbPassN == 1\);/.test(sb) && /SaveGameOrig\(info, bIsTravelling\);[^]{0,800}return r;\s*\}\);/.test(born) && /try \{ ScAfterSave\(paged, travel, r, ms\); \}/.test(sb)],
-  ['travel save: same barrier, no re-cloud', /SaveTravelHook\(\)\s*\{\s*return SbRun\(true, "travel save"/.test(born) && /travel \|\| !RecloudOn\(\)/.test(sa)],
+  ['travel save: same barrier, no re-cloud', /SaveTravelHook\(\)\s*\{\s*try \{ FarSaveFlush\(\); \} catch \(Exception\) \{ \}[^\n]*\s*return SbRun\(true, "travel save"/.test(born) && /travel \|\| !RecloudOn\(\)/.test(sa)],
   ['no page-out in the save window (one barrier flag)', /static void SaveFreeze\(string why\)[^\n]*sSaveBarrier = true;/.test(sb) && /static void SbReset\(\) \{ SbRestore\(\); sSbGone\.Clear\(\); sFsDeferred = false; SbOweDrop\(\); sSbNoteSeen = false; sSaveBarrier = false;/.test(sb) && /static void ScReset\(\) \{ SbReset\(\);/.test(sa)],
   ['re-cloud waits for saves, checks and the hold', /if \(sScQueue\.Count == 0 \|\| sScHold \|\| sRcJob != null \|\| sSaveBarrier \|\| SaveInProgress\(\)\) return;/.test(sa) && /if \(pending\) return;/.test(sa)],
   // household / selected / unknown scope: the re-cloud runs through RcOut (RecloudDecide + ClearArea), never its own page-out

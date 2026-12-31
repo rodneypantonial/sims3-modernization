@@ -417,7 +417,7 @@ const WIRING: [string, (b: string, r: string) => boolean, (b: string, r: string)
     (b, r) => [b, r.replace('RecloudCore.NoteFlush(sRcFlushedAt, id, CbNowUs());   // every drop end', '// every drop end')]],
   ['§205 world quit cancels a sliced drop (no flush at quit), a save flushes it first', (_b, r) => r.includes('RcSliceQuitCancel();   //') && !r.includes('RcSliceFlushAny("quit")') && _b.includes('RcSliceFlushAny(travel ? "travel" : "save");'),
     (b, r) => [b, r.replace('RcSliceQuitCancel();   //', 'RcSliceFlushAny("quit");   //')]],
-  ['§205 travel save (SaveTravel skips DisposeSaveHook) goes through the barrier: flushes the drop, frozen until World.OnWorldQuit', (b, _r) => /SaveTravelHook\(\)\s*\{\s*return SbRun\(true, "travel save"/.test(b) && b.includes('if (travel) sSbTravel = true;') && b.includes('static void SaveThaw() { if (!sSbTravel && !SaveGate.Shared()) sSaveBarrier = false; }'),
+  ['§205 travel save (SaveTravel skips DisposeSaveHook) goes through the barrier: flushes the drop, frozen until World.OnWorldQuit', (b, _r) => /SaveTravelHook\(\)\s*\{\s*try \{ FarSaveFlush\(\); \} catch \(Exception\) \{ \}[^\n]*\s*return SbRun\(true, "travel save"/.test(b) && b.includes('if (travel) sSbTravel = true;') && b.includes('static void SaveThaw() { if (!sSbTravel && !SaveGate.Shared()) sSaveBarrier = false; }'),
     (b, r) => [b.replace('SbRun(true, "travel save"', 'SbRun(false, "travel save"'), r]],
   ['GC-7 state captured before the page is written', (_b, r) => inOrder(r, ['Dictionary<string, string> rsState = RsStateOut(vector);', 'int rc = CloudedIc.OutBegin(lo, hi);']),
     (b, r) => [b, r.replace('Dictionary<string, string> rsState = RsStateOut(vector);', 'Dictionary<string, string> rsState = null;')]],

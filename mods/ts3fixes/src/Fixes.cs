@@ -3063,6 +3063,8 @@ namespace Ts3Fixes
                 case "cloudedcreatedetect": return Instantiator.kCloudedCreateDetect;  // CloudedCreate.cs: root creation detector for clouded lots (docs/370 §49), off
                 case "cloudedleftovers": return Instantiator.kCloudedLeftovers;  // CloudedLeftovers.cs (docs/2016 part 3, Rodney 2026-12-24)
                 case "cloudedownedhold": return Instantiator.kCloudedOwnedHold;  // CloudedOwnedHold.cs (docs/2016): household-owned objects keep their lot in
+                case "cloudedlotevents": return Instantiator.kCloudedLotEvents;  // CloudedLotEvents.cs (docs/2014): public page-in / page-out events for other mods
+                case "cloudedmodbought": return Instantiator.kCloudedModBought;  // CloudedModBought.cs (docs/2015): page-in objects to mods' kBoughtObject listeners
                 case "cloudedborn": return Instantiator.kCloudedBorn;  // CloudedBorn.cs: born-paged mark and fill (docs/370 P2)
                 case "cloudedcatchup": return Instantiator.kCloudedCatchUp;  // CloudedCatchUp.cs: page-in catch-up of per-object sim time (docs/370 sec. 54)
                 case "cloudedrecloudauto": return Instantiator.kCloudedRecloudAuto;  // docs/416 in-play trigger

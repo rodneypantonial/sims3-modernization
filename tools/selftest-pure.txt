@@ -265,6 +265,7 @@ tools/selftest/standwaitsocial/run.ts
 tools/selftest/strandlog/run.ts
 tools/selftest/strayleave/run.ts
 tools/selftest/stuttersweep/run.ts
+tools/selftest/arraylistkeys/run.ts
 tools/selftest/swapinvoke/run.ts
 tools/selftest/switchcache/run.ts
 tools/selftest/termlenguard/run.ts

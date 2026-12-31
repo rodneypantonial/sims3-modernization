@@ -852,5 +852,6 @@
  {"file": "CloudedOtherSimsVisitors.cs", "text": "if (CqHousehold(s, out why)) why = \"household:\" + why;", "cls": "exempt", "test": "household: reason set (othersims port review 12-31, read at source; no covering case)"},
  {"file": "FarSimRebuild.cs", "text": "try { return FqOppTie(Household.ActiveHousehold, s) || UdTieWhy(s) != 0; }", "cls": "exempt", "test": "opportunity tie, unknown scope or a throw holds (othersims port review 12-31, read at source; no covering case)"},
  {"file": "FarSimSearch.cs", "text": "&& !IsPlayerDesc(d) && !OppHot(d.SimDescriptionId);", "cls": "exempt", "test": "player-scope target may not leave (othersims port review 12-31, read at source; no covering case)"},
- {"file": "FarSimSearch.cs", "text": "if (!OppFixOn() || d == null || IsPlayerDesc(d) || OppSuspended(d).Count == 0) return false;", "cls": "exempt", "test": "player-scope target never waits early (othersims port review 12-31, read at source; no covering case)"}
+ {"file": "FarSimSearch.cs", "text": "if (!OppFixOn() || d == null || IsPlayerDesc(d) || OppSuspended(d).Count == 0) return false;", "cls": "exempt", "test": "player-scope target never waits early (othersims port review 12-31, read at source; no covering case)"},
+ { "file": "CloudedModBought.cs", "text": "Sim actor = Sim.ActiveActor;", "cls": "read", "test": "cloudedmodevents (CmbStep wiring): actor of the listener call only; no teleport, fake or save change" }
 ]

@@ -84,6 +84,8 @@ namespace Ts3Fixes
             return FM.XReaderNeedsSim;
         }
         static int LgTakeExcl(Sim s, SimDescription d) { int x = FsExcl(s); return x != FM.XNone ? x : LgClubExcl(d); }
+        // the same answer without the refusal count, for readers that are not the take (teleport gate)
+        static int LgTakeExclPeek(Sim s, SimDescription d) { int x = FsExcl(s); return x != FM.XNone || d == null || !ShortcutOn("clubkeep") || !sLg.ClubKeep(d.SimDescriptionId) ? x : FM.XReaderNeedsSim; }
 
         static bool sLgClubLogged;
         static void LgFrame(long now)

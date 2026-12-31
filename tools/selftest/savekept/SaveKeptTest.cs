@@ -76,6 +76,9 @@ namespace Ts3Fixes
         static List<string> RcCensus(ulong id, List<ulong> v) { return new List<string> { "live" }; }
         static void SmLateRun(ulong id, string why) { }
         static void MpQueue(ulong id, Lot lot) { W[id].ModsTold++; }
+        static void CmbNote(ulong id) { }   // cloudedmodevents covers these
+        static void CmbQueue(ulong id, Lot lot) { }
+        static void LeQueue(ulong id, bool pagedIn) { }
         static void SgFinishThrew(CbCheck k, Exception x) { Threw++; }
         static int CbStillOnLot(Lot lot, List<ObjectGuid> ids) { return ids == null ? 0 : W[lot.Id].Twins; }
         static bool CbPageIn(ulong id, string why)
