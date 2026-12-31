@@ -4,18 +4,26 @@ using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using Ts3Fixes;
 
+struct Guid1 { ulong id; public Guid1(ulong v) { id = v; } }
+struct Wrap { public float F; public object O; }
+
 class World : IPwWorld
 {
-    public int Version = 23, Contexts, Count = 2, StampRc, StaticsRc, HashRc, Threads;
+    public int Version = 22, Contexts, Count = 2, StampRc, StaticsRc = 1, HashRc, Threads;
     public long Sim = 5, Gen = 7;
     public string Type = "None";
     public bool ThrowType, ThrowSim, ThrowVersion, NoStatics, NoTasks;
     public int[] Info = new int[5];
+    public bool HashStub;
     public IntPtr[] Slots = { (IntPtr)100 }, Values = { (IntPtr)200 };
     public object[] Tasks = { 1, "x", new byte[] { 1, 2 } };
     public List<string> Calls = new List<string>();
     public int IcVersion() { if (ThrowVersion) throw new Exception(); return Version; }
-    public long NowUs() { return 0; }
+    public int Cap = 0x50574331;
+    public bool CapAsked;
+    public int PwCap() { CapAsked = true; if (Version < 7) Calls.Add("icall 0"); return Cap; }
+    public long Now, Tick;
+    public long NowUs() { return Now += Tick; }
     public string ExecuteType(ulong id) { Calls.Add("type"); if (ThrowType) throw new Exception(); return id == 12 ? Type : "None"; }
     public int TaskContexts(ulong[] ids) { Calls.Add("ctx"); return Contexts; }
     public int RecordCount() { Calls.Add("count"); return Count; }
@@ -25,11 +33,13 @@ class World : IPwWorld
     public object[] TaskStates() { Calls.Add("tasks"); return NoTasks ? null : Tasks; }
     public int Stamp(object[] r, byte[] f, ulong[] was, ulong[] loc, int from, int n) { Calls.Add("stamp"); return StampRc; }
     public int StaticsDiffer(IntPtr[] slots, IntPtr[] was) { Calls.Add("statics"); return StaticsRc; }
-    public int Hash(object[] r, byte[] f, ulong[] was, ulong[] loc, int threads, int[] info) { Calls.Add("hash"); Threads = threads; Array.Copy(Info, info, 5); if (InHash != null) InHash(); return HashRc; }
+    public int Hash(object[] r, byte[] f, ulong[] was, ulong[] loc, int threads, int[] info) { Calls.Add("hash"); Threads = threads; if (HashStub) return 0; Array.Copy(Info, info, 5); if (InHash != null) InHash(); return HashRc; }
 
     // objects: ids 11 and 12 are the page, 12 is held by 11 and not in the lot's list
     public const ulong Ours = 0x77, Other = 0x88;
     public ulong OwnLot = Ours;
+    public Dictionary<ulong, ulong[]> Kids = new Dictionary<ulong, ulong[]> { { 11, new ulong[] { 12 } } };
+    public ulong[] Children(ulong id) { ulong[] k; return !Kids.TryGetValue(id, out k) ? new ulong[0] : k == null ? null : (ulong[])k.Clone(); }
     public int Armed = 1, Creates0 = 1000, Destroys0 = 1000, Capacity = 4096;
     public bool CreatesOff, DestroysOff;
     public Action InHash;
@@ -43,6 +53,8 @@ class World : IPwWorld
     }
     static ulong Of(Dictionary<ulong, ulong> d, ulong id) { ulong x; return d.TryGetValue(id, out x) ? x : 0; }
     public ulong LotId() { return OwnLot; }
+    public object Live = new object();
+    public object LotObject() { return Live; }
     public ulong[] LotIds() { Calls.Add("lot"); return OnLot; }
     public int ArmCreates() { return Armed; }
     public int CreateHead() { return CreatesOff ? -1 : Creates0 + Made.Count; }
@@ -62,7 +74,7 @@ static class Test
     {
         PwVerdict v = new PwVerdict();
         PwSnapshot s = PwCheckCore.Seal(w, new object[] { new int[] { 1 }, "a" }, new byte[] { 0, 1 }, new ulong[] { 11, 12 }, v);
-        if (s != null) PwCheckCore.Stamp(w, s, 0, 2);
+        if (s != null) { PwCheckCore.Hold(w, s, 0, 2); PwCheckCore.Stamp(w, s, 0, 2); }
         return s;
     }
 
@@ -87,6 +99,8 @@ static class Test
     }
 
     static void Value(object a, object b, bool same, string what) { Need(PwCheckCore.SameValue(a, b) == same, "value " + what); }
+
+    static ulong[] Many(int n) { ulong[] a = new ulong[n]; for (int i = 0; i < n; i++) a[i] = 12; return a; }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     static PwSnapshot Held(World w, out WeakReference r)
@@ -129,8 +143,8 @@ static class Test
         After("recloud gen", w => w.Gen = 8, PwResult.Changed, "recloud-gen");
         After("recloud gen 0", w => w.Gen = 0, PwResult.Unknown, "recloud-gen");
         After("recloud gen -1", w => w.Gen = -1, PwResult.Unknown, "recloud-gen");
-        After("static slot", w => w.StaticsRc = 1, PwResult.Changed, "statics");
-        After("statics no answer", w => w.StaticsRc = -1, PwResult.Unknown, "statics");
+        After("static slot", w => w.StaticsRc = -1, PwResult.Changed, "statics");
+        After("statics no answer", w => w.StaticsRc = 2, PwResult.Unknown, "statics");
         After("task value", w => w.Tasks = new object[] { 2, "x", new byte[] { 1, 2 } }, PwResult.Changed, "task-states");
         After("last task value", w => w.Tasks = new object[] { 1, "x", new byte[] { 1, 3 } }, PwResult.Changed, "task-states");
         After("task bytes written in place", w => ((byte[])w.Tasks[2])[0] = 9, PwResult.Changed, "task-states");
@@ -148,11 +162,53 @@ static class Test
             Need(PwCheckCore.Check(w, s, 99).Threads == 8 && PwCheckCore.Check(w, s, 0).Threads == 1, "threads 1..8");
         }
 
+        // the last compare cannot be sliced: a page whose passes took too long is not compared at all
+        {
+            World w = new World(); w.Tick = 1000;
+            PwSnapshot s = Sealed(w);
+            Need(s.UsSeal > 0 && s.UsHold > 0 && s.UsStamp > 0, "passes are timed");
+            w.Tick = 0; s.UsHold = PwCheckCore.kLastUs - s.UsSeal - s.UsStamp;
+            Need(PwCheckCore.Check(w, s, 4).Answer == PwResult.Same, "at the budget");
+            s.UsHold++; w.Calls.Clear();
+            PwVerdict v = PwCheckCore.Check(w, s, 4);
+            Need(v.Answer == PwResult.Unknown && v.Reason == "over-budget" && !w.Calls.Contains("hash"), "over the budget: " + v);
+        }
+
         // objects made, destroyed or moved: the lot's list
         After("object added to the lot", w => w.OnLot = new ulong[] { 11, 20 }, PwResult.Changed, "lot-ids");
         After("object left the lot", w => w.OnLot = new ulong[0], PwResult.Changed, "lot-ids");
         After("object swapped", w => w.OnLot = new ulong[] { 12 }, PwResult.Changed, "lot-ids");
         After("lot list unknown", w => w.OnLot = null, PwResult.Unknown, "lot-ids");
+        // inventory and slot children (no ring record, the lot's list is the same)
+        After("existing object moved into a page object", w => w.Kids[12] = new ulong[] { 30 }, PwResult.Changed, "children id=C");
+        After("page object moved out of its holder", w => w.Kids[11] = new ulong[0], PwResult.Changed, "children id=B");
+        After("children in another order", w => { w.Kids[11] = new ulong[] { 12 }; }, PwResult.Same, "equal");
+        After("children unknown", w => w.Kids[11] = null, PwResult.Unknown, "children");
+        {
+            World w = new World { Count = 1 };
+            PwSnapshot s = PwCheckCore.Seal(w, new object[] { "a" }, new byte[1], new ulong[] { 11, 12 }, new PwVerdict());
+            PwCheckCore.Stamp(w, s, 0, 1);
+            Need(PwCheckCore.Hold(w, s, 0, 1) && PwCheckCore.Check(w, s, 4).Reason == "not-held", "half held is unknown");
+            Need(!PwCheckCore.Hold(w, s, 0, 1) && !PwCheckCore.Hold(w, s, 1, 1) && s.Bad, "a hold gap or repeat is sticky");
+        }
+        foreach (ulong[] kids in new ulong[][] { null, new ulong[] { 30 }, Many(PwCheckCore.kKids + 1) })
+        {
+            World w = new World { Count = 1 };
+            PwSnapshot s = PwCheckCore.Seal(w, new object[] { "a" }, new byte[1], new ulong[] { 11, 12 }, new PwVerdict());
+            w.Kids[11] = kids;
+            Need(!PwCheckCore.Hold(w, s, 0, 2) && s.Bad, "hold refuses " + (kids == null ? "unknown" : kids.Length == 1 ? "a child outside the page" : "too many children"));
+        }
+        Need(default(PwResult) == PwResult.Unknown && new PwVerdict().Answer == PwResult.Unknown, "the zero value is not Same");
+        After("hash stub that answers 0", w => w.HashStub = true, PwResult.Unknown, "hash");
+        After("statics stub that answers 0", w => w.StaticsRc = 0, PwResult.Unknown, "statics");
+        After("same count, other child", w => w.Kids[11] = new ulong[] { 30 }, PwResult.Changed, "children id=B");
+        {
+            World w = new World();
+            w.Kids[11] = new ulong[] { 12, 11 };
+            PwSnapshot s = Sealed(w);
+            w.Kids[11] = new ulong[] { 11, 12 };
+            Need(PwCheckCore.Check(w, s, 4).Answer == PwResult.Same, "two children in another order");
+        }
         // the destroy ring
         After("page object destroyed", w => w.Destroyed.Add(12), PwResult.Changed, "destroyed id=C");
         After("page object destroyed, id lives again", w => { w.Destroyed.Add(12); w.Made.Add(12); w.Lots[12] = World.Ours; }, PwResult.Changed, "destroyed id=C");
@@ -184,8 +240,8 @@ static class Test
         }
         // the rings themselves
         After("create ring overflow", w => { w.Capacity = 300; for (int i = 0; i < 301; i++) { w.Made.Add(20); w.Lots[20] = World.Other; } }, PwResult.Unknown, "create-ring");
-        After("destroy ring overflow", w => { w.Capacity = 300; for (int i = 0; i < 45; i++) w.Destroyed.Add(20); }, PwResult.Unknown, "destroy-ring");
-        After("destroy ring just holds", w => { w.Capacity = 300; for (int i = 0; i < 44; i++) w.Destroyed.Add(20); }, PwResult.Same, "equal");
+        After("destroy ring overflow", w => { w.Capacity = 300; for (int i = 0; i < 301; i++) w.Destroyed.Add(20); }, PwResult.Unknown, "destroy-ring");
+        After("destroy ring just holds", w => { w.Capacity = 300; for (int i = 0; i < 300; i++) w.Destroyed.Add(20); }, PwResult.Same, "equal");
         After("create ring gone", w => w.CreatesOff = true, PwResult.Unknown, "ring-head");
         After("destroy ring gone", w => w.DestroysOff = true, PwResult.Unknown, "ring-head");
         After("create ring went back", w => w.Creates0 = 999, PwResult.Unknown, "ring-head");
@@ -195,8 +251,35 @@ static class Test
         // at the seal
         NoSeal("lot object not in the page", w => w.OnLot = new ulong[] { 11, 13 }, "not-in-page id=D");
         NoSeal("unreadable lot entry", w => w.OnLot = new ulong[] { 0 }, "not-in-page id=0");
+        // 600 destroys through a ring of 300, read in three slices
+        {
+        World w = new World { Capacity = 300 };
+        PwSnapshot s = Sealed(w);
+        for (int k = 0; k < 3; k++) { for (int i = 0; i < 200; i++) w.Destroyed.Add(30); Need(PwCheckCore.Drain(w, s), "slice " + k + " drains"); }
+        Need(PwCheckCore.Check(w, s, 1).Answer == PwResult.Same, "rings read in slices do not overflow");
+        }
+        // a destroy seen by a slice stays seen when the ring has moved past it
+        {
+        World w = new World { Capacity = 300 };
+        PwSnapshot s = Sealed(w);
+        w.Destroyed.Add(11); Need(!PwCheckCore.Drain(w, s), "slice with a destroyed page object");
+        for (int i = 0; i < 400; i++) w.Destroyed.Add(30);
+        Need(PwCheckCore.Check(w, s, 1).Answer == PwResult.Changed, "a destroy read in a slice is kept");
+        }
+        // an overflow between two slices: Unknown, also after a later slice reads fine
+        {
+        World w = new World { Capacity = 300 };
+        PwSnapshot s = Sealed(w);
+        for (int i = 0; i < 301; i++) w.Destroyed.Add(30);
+        Need(!PwCheckCore.Drain(w, s) && !PwCheckCore.Drain(w, s), "overflowed slice");
+        w.Capacity = 4096;
+        Need(PwCheckCore.Check(w, s, 1).Answer == PwResult.Unknown, "an overflowed ring never answers Same");
+        }
         NoSeal("no lot list", w => w.OnLot = null, "lot-ids");
-        NoSeal("no lot", w => w.OwnLot = 0, "create-ring");
+        NoSeal("no lot", w => w.OwnLot = 0, "lot");
+        NoSeal("no lot object", w => w.Live = null, "lot");
+        After("another lot", w => w.OwnLot = World.Other, PwResult.Unknown, "other-lot");
+        After("another world", w => w.Live = new object(), PwResult.Unknown, "other-world");
         NoSeal("create events refused", w => w.Armed = 0, "create-ring");
         NoSeal("create events off", w => w.Armed = -1, "create-ring");
         NoSeal("no create ring", w => w.CreatesOff = true, "ring-head");
@@ -235,19 +318,22 @@ static class Test
         {
             World w = new World();
             PwSnapshot s = Sealed(w);
-            w.Version = 22; w.Calls.Clear();
+            w.Version = 6; w.Calls.Clear();
             PwVerdict v = PwCheckCore.Check(w, s, 4);
             Need(v.Answer == PwResult.Unknown && v.Reason == "ic-version" && w.Calls.Count == 0, "old ts3native: check " + v);
             Need(!PwCheckCore.Stamp(w, s, 0, 2) && w.Calls.Count == 0, "old ts3native: stamp");
-            NoSeal("old ts3native", x => x.Version = 22, "ic-version");
-            NoSeal("version throws", x => x.ThrowVersion = true, "ic-version");
+            NoSeal("old ts3native", x => x.Version = 6, "ic-version");
+            World old = new World(); old.Version = 6;
+            Need(!PwCheckCore.Usable(old) && !old.CapAsked, "old ts3native: the icall is not called");
+            NoSeal("asi without the check icalls", x => x.Cap = -1, "ic-version");
+        NoSeal("version throws", x => x.ThrowVersion = true, "ic-version");
         }
 
         // stamping in slices
         {
             World w = new World();
             PwVerdict v = new PwVerdict();
-            PwSnapshot s = PwCheckCore.Seal(w, new object[] { "a", "b" }, new byte[] { 1, 1 }, new ulong[] { 11 }, v);
+            PwSnapshot s = PwCheckCore.Seal(w, new object[] { "a", "b" }, new byte[] { 1, 1 }, new ulong[] { 11 }, v); w.Kids.Clear(); PwCheckCore.Hold(w, s, 0, 1);
             Need(PwCheckCore.Stamp(w, s, 0, 1) && PwCheckCore.Check(w, s, 4).Reason == "not-stamped", "half stamped");
             Need(PwCheckCore.Stamp(w, s, 1, 1) && PwCheckCore.Check(w, s, 4).Answer == PwResult.Same, "two slices");
             s = PwCheckCore.Seal(w, new object[] { "a", "b" }, new byte[] { 1, 1 }, new ulong[] { 11 }, v);
@@ -288,7 +374,14 @@ static class Test
         Value(1, 1L, false, "other type");
         Value(new byte[] { 1 }, new sbyte[] { 1 }, false, "other array type");
         Value(o, o, false, "unlisted type");
-        Value(1.0m, 1.0m, false, "decimal unlisted");
+        Value(DayOfWeek.Monday, DayOfWeek.Monday, true, "enum equal");
+        Value(DayOfWeek.Monday, DayOfWeek.Friday, false, "enum differs");
+        Value(new Guid1(7), new Guid1(7), true, "struct equal");
+        Value(new Guid1(7), new Guid1(8), false, "struct differs");
+        Value(new Wrap { F = 0f }, new Wrap { F = -0f }, false, "struct float by bits");
+        Value(new Wrap { O = o }, new Wrap { O = o }, false, "struct with an unlisted field");
+        byte[] shared = { 1 };
+        Value(new Wrap { O = shared }, new Wrap { O = shared }, false, "struct with an array");
         Value(null, null, true, "null");
         Value(null, 1, false, "null against value");
         Value(1, null, false, "value against null");
