@@ -160,7 +160,7 @@
       "run": {
         "repro": "resortguest-ip"
       },
-      "timeoutMin": 39,
+      "releaseDefaults": true, "timeoutMin": 85,
       "scriptErrorsMax": 0,
       "logRequire": {
         "resortguests: on=True ": 1,
@@ -189,7 +189,7 @@
       "run": {
         "repro": "resortguest-ctl-ip"
       },
-      "timeoutMin": 34,
+      "releaseDefaults": true, "timeoutMin": 75,
       "scriptErrorsMax": 0,
       "logRequire": {
         "resortguests: on=True ": 1

@@ -524138,7 +524138,7 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 600
         },
         "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
       },
@@ -524229,7 +524229,7 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 600
         },
         "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
       },
@@ -524580,7 +524580,7 @@
             }
           ],
           "everyS": 5,
-          "maxS": 900,
+          "maxS": 600,
           "sameMaxS": 900
         }
       },
@@ -524688,7 +524688,7 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 600
         },
         "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
       },
@@ -524779,7 +524779,7 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 600
         },
         "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
       },
@@ -524996,7 +524996,7 @@
             }
           ],
           "everyS": 5,
-          "maxS": 900,
+          "maxS": 600,
           "sameMaxS": 900
         }
       },
