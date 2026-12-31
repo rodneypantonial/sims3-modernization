@@ -892,6 +892,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x0093C270, 0x0093C520},  // page writer WP1: whole body compared, same code
     {0x0093E190, 0x0093E730},
     {0x0093E5C0, 0x0093EB80},
+    {0x0093E890, 0x0093EE40},
     {0x0093F90D, 0x0093FEAD},
     {0x009402E3, 0x00940883},
     {0x00940430, 0x009409D0},
@@ -915,6 +916,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00947FA0, 0x00948600},
     {0x00948050, 0x009486B0},
     {0x00948F30, 0x009496B0},
+    {0x0094BBE0, 0x0094C300},
     {0x0094ED90, 0x0094F4B0},
     {0x0094EF80, 0x0094F6A0},
     {0x0094EFD5, 0x0094F6F5},
@@ -931,6 +933,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x009501F0, 0x009508D0},
     {0x00950240, 0x00950920},
     {0x009503F3, 0x00950AD3},
+    {0x00950580, 0x00950C60},
     {0x00951420, 0x00951B50},
     {0x00951890, 0x00951FA0},
     {0x009519C0, 0x009520D0},
@@ -1966,4 +1969,4 @@ constexpr unsigned long ts3addr_pairs[][2] = {
 // unresolved: 0x00C6F170 no-ea-1.69-address native/ts3native/createsplit.cpp ([CreateSplit] ME-7, Steam 1.67 only)
 // unresolved: 0x00D7BADB no-ea-1.69-address native/ts3native/createsplit.cpp ([CreateSplit] ME-7, Steam 1.67 only)
 // unresolved: 0x00D7BB0A no-ea-1.69-address native/ts3native/createsplit.cpp ([CreateSplit] ME-7, Steam 1.67 only)
-constexpr int ts3addr_count = 1889;
+constexpr int ts3addr_count = 1892;

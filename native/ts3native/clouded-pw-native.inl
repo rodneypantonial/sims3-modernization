@@ -15,8 +15,38 @@ struct PwNatOps {
     bool (*handles)(void* g);  // 0x7D44E0 / 0x7D43F0
     void (*skipTask)(void* g, bool on);  // private script context +0x42: 1 = the record call does not end the object's task
     uint32_t (*us)(void* g);
+    uint32_t (*guard)(void* g, void* obj);  // PwNatGuard bits: not 0 = the record call would change live state
 };
-enum { kPwNatMore = 1, kPwNatDone = 0, kPwNatState = -1, kPwNatLot = -2, kPwNatGone = -3, kPwNatStream = -4, kPwNatTail = -5, kPwNatPersist = -6 };
+enum { kPwNatMore = 1, kPwNatDone = 0, kPwNatState = -1, kPwNatLot = -2, kPwNatGone = -3, kPwNatStream = -4, kPwNatTail = -5, kPwNatPersist = -6, kPwNatGuard = -7, kPwNatDropped = -8, kPwNatThread = -9 };
+// The take belongs to the thread that opened it (0 = none). Drop: it was aborted, nothing more runs until the next open.
+static DWORD g_pwNatTid;
+static volatile bool g_pwNatDrop, g_pwNatIn;  // in: EA's code runs on our context, an abort must not close it now
+static bool PwNatMine() { return !g_pwNatTid || g_pwNatTid == GetCurrentThreadId(); }
+// Why an object refuses the take, asked before its record call (design: pw-wp0-guards-re 3, 4a, 4b). fn = the save functions of
+// Sim, Model, Animation (component vtable +0xC). Reads only; a fault refuses.
+enum { kPwWhySim = 1, kPwWhyModel = 2, kPwWhyAnim = 4, kPwWhyNoRead = 8 };
+static uint32_t PwNatGuard(const void* obj, uint32_t simBit, const uint32_t fn[3]) {
+    __try {
+        const uint8_t* o = (const uint8_t*)obj;
+        const uint32_t mask = *(const uint32_t*)(o + 0x2C);
+        uint32_t why = mask & simBit ? kPwWhySim : 0, rank = 0;
+        for (uint32_t b = 0; b < 32; b++) {
+            if (!(mask >> b & 1)) continue;
+            const uint8_t* c = *(const uint8_t* const*)(o + 0x34 + rank++ * 4);
+            if (!c) return why | kPwWhyNoRead;
+            const uint32_t save = (*(const uint32_t* const*)c)[3];
+            if (save == fn[0]) why |= kPwWhySim;  // adds to a live count
+            else if (save == fn[1]) {  // a material without a key gets a random one
+                const uint8_t* m = *(const uint8_t* const*)(c + 0x48);
+                if (m && !*(const uint32_t*)(m + 0x10)) why |= kPwWhyModel;
+            } else if (save == fn[2]) {  // a clock not 0 rebases the live task times; -0.0f counts as 0
+                const uint8_t* l = *(const uint8_t* const*)(c + 0x28);
+                if (l && (*(const uint32_t*)(l + 0x30) << 1)) why |= kPwWhyAnim;
+            }
+        }
+        return why;
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return kPwWhyNoRead; }
+}
 struct PwNat {
     PwNatOps o;
     const uint64_t* ids;  // lot vector order, the caller keeps it alive
@@ -34,8 +64,10 @@ static bool PwNatPatch(PwNat* t, uint32_t at, uint32_t v) {
     return end != 0xFFFFFFFF && t->o.seek(t->o.g, at) && t->o.write(t->o.g, &v, 4) && t->o.seek(t->o.g, end);
 }
 static int PwNatStart(PwNat* t, const PwNatOps* o, const uint64_t* ids, uint32_t n) {
+    if (!PwNatMine()) return kPwNatThread;  // t untouched
     memset(t, 0, sizeof *t);
     t->o = *o, t->ids = ids, t->n = n;
+    if (g_pwNatDrop) return PwNatEnd(t, kPwNatDropped);
     if (!n || o->lotCount(o->g) != n) return PwNatEnd(t, kPwNatLot);
     // group index -1: a page is written with lot+0x75 = 0, so there is no script group record
     if (!o->header(o->g) || !PwNatU32(t, 0, &t->atHandles) || !PwNatU32(t, 0, &t->atSize)) return PwNatEnd(t, kPwNatStream);
@@ -47,6 +79,7 @@ static int PwNatOne(PwNat* t) {
     const uint64_t id = t->ids[t->next];
     void* obj = t->o.find(t->o.g, id);
     if (!obj) return kPwNatGone;
+    if (t->o.guard(t->o.g, obj)) return kPwNatGuard;  // before the record call, which is what changes it
     const uint32_t at = t->o.tell(t->o.g);
     if (at == 0xFFFFFFFF || !t->o.write(t->o.g, &id, 8)) return kPwNatStream;
     const bool r = t->o.record(t->o.g, obj);
@@ -58,6 +91,8 @@ static int PwNatOne(PwNat* t) {
 }
 // 1 more, 0 objects done, < 0 ended. At least one object per call.
 static int PwNatStep(PwNat* t, uint32_t budgetUs) {
+    if (!PwNatMine()) return kPwNatThread;
+    if (g_pwNatDrop && t->phase > 0) return PwNatEnd(t, kPwNatDropped);
     if (t->phase == 2) return kPwNatDone;
     if (t->phase != 1) return t->phase < 0 ? t->phase : kPwNatState;
     if (t->o.lotCount(t->o.g) != t->n) return PwNatEnd(t, kPwNatLot);
@@ -65,17 +100,22 @@ static int PwNatStep(PwNat* t, uint32_t budgetUs) {
     int rc = kPwNatMore;
     t->o.skipTask(t->o.g, true);
     __try {
+        g_pwNatIn = true;
         do rc = PwNatOne(t);
-        while (rc == kPwNatMore && t->next < t->n && t->o.us(t->o.g) - t0 < budgetUs);
+        while (rc == kPwNatMore && !g_pwNatDrop && t->next < t->n && t->o.us(t->o.g) - t0 < budgetUs);
     } __finally {
+        g_pwNatIn = false;
         t->o.skipTask(t->o.g, false);  // EA's begin and end wrappers read the byte, also after a fault
     }
+    if (g_pwNatDrop) rc = kPwNatDropped;
     if (rc < 0) return PwNatEnd(t, rc);
     if (t->next < t->n) return kPwNatMore;
     t->phase = 2;
     return kPwNatDone;
 }
 static int PwNatFinish(PwNat* t) {  // sections, native handle table, patches; 0 = the lot resource is complete
+    if (!PwNatMine()) return kPwNatThread;
+    if (g_pwNatDrop && t->phase > 0) return PwNatEnd(t, kPwNatDropped);
     if (t->phase != 2) return t->phase < 0 ? t->phase : kPwNatState;
     PwNatOps& o = t->o;
     if (o.lotCount(o.g) != t->n) return PwNatEnd(t, kPwNatLot);
@@ -134,22 +174,40 @@ struct PwNatEa {
         void (*close)(void* g);
     } step[kPwSteps];
     bool (*scriptOpen)(void* g);  // our script context +0x41
+    void (*scriptBegin)(void* g);  // 0x94ED90, only at the seal: the session is never open across slices
+    bool (*scriptLeft)(void* g);  // the handle at +0x3C outlived the end: released here, true = there was one
     void (*scriptEnd)(void* g);  // 0x94F3D0: all managed data in one call
     bool (*finish)(void* g);  // close the lot resource, save the resource table
     bool (*commit)(void* g);  // close the private package with commit
-    uint32_t (*scriptBytes)(void* g);  // stored size of the script resource in the closed package, 0 = not there
-    void (*note)(void* g, uint32_t us, uint32_t bytes);
+    bool (*objectsOk)(void* g);  // the closed temp queued no object into EA's script writer; unknown = false
+    void (*note)(void* g, uint32_t us);
+    void (*discard)(void* g);  // deletes the temp file of the last good seal; this writer made it
+    // the pack job (clouded-pw-seal.inl). post: the script buffer (malloc, NULL = there is none) is its own from here on. 1 = posted, < 0 = refused
+    int (*post)(void* g, uint32_t take, uint8_t* script, uint32_t len);
+    int (*poll)(void* g, uint32_t take);  // 1 = still running, 0 = the page is in place, < 0 = failed or lost
+    void (*cancel)(void* g, uint32_t take);  // from every state of the take; a running job frees its own buffers
 };
 // Open: -10 no address row, -11 busy, -(12 + step) that step failed. Open and Seal: -19 fault. Seal: -20 script session did not end.
-enum { kPwNatRow = -10, kPwNatBusy = -11, kPwNatOpenBase = -12, kPwNatFault = -19, kPwNatScript = -20 };
+enum { kPwNatRow = -10, kPwNatBusy = -11, kPwNatOpenBase = -12, kPwNatFault = -19, kPwNatScript = -20, kPwNatOff = -21, kPwNatCount = -22,
+       kPwNatTemp = -23, kPwNatLotRes = -24, kPwNatKeys = -25, kPwNatMeta = -26, kPwNatNoScript = -27, kPwNatPack = -28 };  // the third seal step
 struct PwNatSess {
     PwNatEa ea;
     int depth;  // steps that are open
     PwNat* sealing;
     bool (*sections)(void*);
     uint32_t endUs;
-    bool ended;
+    bool ended, off;  // off: a session did not end cleanly, no more takes until restart
+    bool sealed;  // the last take's temp file is there and nothing has asked for it to go
+    uint8_t* script;  // our packed script resource, collected chunk by chunk
+    uint32_t total, got, take;
+    int stage;  // seal steps done: 1 = script session over, 2 = temp complete, 3 = pack job posted
 };
+static const int PW_SCRIPT_CHUNK = 1 << 18;  // largest chunk the managed side sends
+static const int PW_SCRIPT_MAX = 0x1000000;  // as PW_PAGE_MAX: ClReadAll reads below this only
+static void PwNatFree(PwNatSess* s) {
+    free(s->script);
+    s->script = NULL, s->total = s->got = s->take = 0;
+}
 // Safe from every state and when called twice. Each step is taken off before its call, so a fault cannot free it again.
 static void PwNatPop(PwNatSess* s, int keep) {
     while (s->depth > keep) {
@@ -159,25 +217,69 @@ static void PwNatPop(PwNatSess* s, int keep) {
         } __except (EXCEPTION_EXECUTE_HANDLER) {}
     }
 }
-static void PwNatClose(PwNatSess* s) { PwNatPop(s, 0); }  // without commit: the package is thrown away; the PwNat of this session is dead
+static void PwNatClose(PwNatSess* s) {
+    PwNatPop(s, 0);
+    if (s->take && s->ea.cancel) s->ea.cancel(s->ea.g, s->take);  // its PwPackMeta or its job
+    PwNatFree(s), s->stage = 0;
+}  // without commit: the package is thrown away; the PwNat of this session is dead
+static void PwNatDiscard(PwNatSess* s) {
+    PwNatFree(s);
+    if (!s->sealed) return;
+    s->sealed = false;
+    s->ea.discard(s->ea.g);
+}
+// Abort, from any state: a world load, a page-in, a save, quit, or the page is not wanted. From another thread or from inside EA's
+// code on our context it only marks the take; the owner's next call returns kPwNatDropped and its abort then closes.
+static void PwNatDrop(PwNatSess* s) {
+    g_pwNatDrop = true;
+    if (g_pwNatIn || !PwNatMine()) return;
+    PwNatClose(s);
+    PwNatDiscard(s);
+    g_pwNatTid = 0;
+}
 static int PwNatOpen(PwNatSess* s, const PwNatEa* ea, uint32_t lot, uint64_t id) {
-    if (s->depth) return kPwNatBusy;
+    if (s->off) return kPwNatOff;
+    if (s->depth || s->stage) return kPwNatBusy;
     for (uint32_t i = 0; i < ea->nRows; i++)
         if (!ea->rows[i]) return kPwNatRow;
     if (ea->busy(ea->g)) return kPwNatBusy;
-    s->ea = *ea;
+    s->ea = *ea, s->sealed = false;
+    PwNatFree(s);  // a sealed take nobody collected
+    g_pwNatTid = 0, g_pwNatDrop = false;
     for (int i = 0; i < kPwSteps; i++) {
         int rc = 0;
         __try {
             if (!s->ea.step[i].open(s->ea.g, lot, id)) rc = kPwNatOpenBase - i;
         } __except (EXCEPTION_EXECUTE_HANDLER) { rc = kPwNatFault; }
-        if (!rc || i == kPwOpenScript) s->depth = i + 1;  // a begun script session is ended even when its step failed
+        if (!rc) s->depth = i + 1;
         if (rc) {
             PwNatClose(s);
             return rc;
         }
     }
+    g_pwNatTid = GetCurrentThreadId();
     return 0;
+}
+// One chunk of the packed script resource, in order. The first one fixes take and total. A refusal (false) ends the take.
+static bool PwPackScript(PwNatSess* s, uint32_t take, const uint8_t* p, int n, int total) {
+    if (!PwNatMine()) return false;
+    if (s->depth == kPwSteps && !s->stage && p && n > 0 && n <= PW_SCRIPT_CHUNK && total > 0 && total < PW_SCRIPT_MAX) {
+        if (!s->script && (s->script = (uint8_t*)malloc(total))) s->take = take, s->total = total;
+        if (s->script && s->take == take && s->total == (uint32_t)total && (uint32_t)n <= s->total - s->got) {
+            memcpy(s->script + s->got, p, n), s->got += n;
+            return true;
+        }
+    }
+    PwNatDrop(s);
+    return false;
+}
+// The complete buffer of a sealed take, once: the caller frees it (it becomes a PwJob.res[]). NULL = none.
+static uint8_t* PwNatTakeScript(PwNatSess* s, uint32_t* len) {
+    if (!s->sealed || !s->script || s->got != s->total) return NULL;
+    uint8_t* p = s->script;
+    *len = s->total, s->script = NULL;
+    PwNatFree(s);
+    return p;
 }
 static PwNatSess* g_pwSealing;
 static bool PwNatSections(void* g) {  // EA's section writer ends the script session itself while +0x42 is 0: time it there
@@ -188,31 +290,110 @@ static bool PwNatSections(void* g) {  // EA's section writer ends the script ses
     if (was && !s->ea.scriptOpen(s->ea.g)) s->endUs = s->sealing->o.us(g) - t0, s->ended = true;  // upper bound: includes the other sections
     return r;
 }
-// After PwNatStep returned 0. 0 = the private package is complete, committed and closed; < 0 = everything is closed and thrown away
-// (-1 = wrong phase, nothing touched).
-// shortcut: EA writes all managed data in one call, replace it when the logged time goes over 200 ms
-static int PwNatSeal(PwNatSess* s, PwNat* t) {
-    if (s->depth != kPwSteps || t->phase != 2) return kPwNatState;
-    int rc = 0;
-    s->sealing = t, s->sections = t->o.sections, s->ended = false, s->endUs = 0;
-    g_pwSealing = s, t->o.sections = PwNatSections;
+static int PwNatPackStep(PwNatSess* s, PwNat* t) {
+    const uint32_t take = s->take;
+    int rc = kPwNatFault;
+    g_pwNatIn = true;
     __try {
-        rc = PwNatFinish(t);
-        if (!rc && s->ea.scriptOpen(s->ea.g)) {  // the section writer did not end it
-            const uint32_t t0 = t->o.us(t->o.g);
-            s->ea.scriptEnd(s->ea.g);
-            s->endUs = t->o.us(t->o.g) - t0, s->ended = true;
-        }
-        if (!rc && s->ea.scriptOpen(s->ea.g)) rc = kPwNatScript;
-        if (!rc && !s->ea.finish(s->ea.g)) rc = kPwNatStream;
-        if (!rc) {
-            PwNatPop(s, kPwOpenPkg + 1);
-            if (!s->ea.commit(s->ea.g)) rc = kPwNatStream;
+        if (s->stage == 3) rc = s->ea.poll(s->ea.g, take);
+        else {
+            uint32_t len = 0;
+            uint8_t* p = PwNatTakeScript(s, &len);
+            s->take = take, s->stage = 3;  // PwNatTakeScript forgot the take, the cancel needs it
+            rc = s->ea.post ? s->ea.post(s->ea.g, take, p, len) : (free(p), kPwNatPack);
         }
     } __except (EXCEPTION_EXECUTE_HANDLER) { rc = kPwNatFault; }
-    t->o.sections = s->sections;
-    if (s->ended) s->ea.note(s->ea.g, s->endUs, rc ? 0 : s->ea.scriptBytes(s->ea.g));
-    if (rc) PwNatClose(s), t->phase = rc;
-    else s->depth = 0;  // the commit closed the package
+    g_pwNatIn = false;
+    if (rc >= 0 && g_pwNatDrop) rc = kPwNatDropped;
+    if (rc > 0) return kPwNatMore;
+    if (rc < 0) PwNatClose(s), t->phase = rc;
+    else s->stage = 0;
+    PwNatDiscard(s);  // forgets the take too: a finished page is not ours to cancel any more
     return rc;
+}
+// EA's own script resource in the closed temp: NULL = EA's script writer held nothing but its own record, else why not. *n: -1 = not read.
+// N == 1 for an empty session (the task collection itself) comes from reading EA's code, not yet measured in game.
+static const char* PwObjectsWhy(const u8* p, DWORD len, long* n) {
+    DWORD h[7], first, keys;  // version, magic, classes, N, class table, record table, key table
+    if (len < sizeof h) return "shorter than its header";
+    memcpy(h, p, sizeof h);
+    if (h[0] != 1280) return "another version";
+    if (h[1] != 0x534A424F) return "another magic";
+    *n = (long)h[3];
+    if (h[3] != 1) return "not exactly one record";
+    if (h[5] < sizeof h || h[5] > len - 4) return "record table outside the resource";
+    if (h[4] != h[5] + 4 * h[3]) return "class table not behind the record table";
+    memcpy(&first, p + h[5], 4);
+    if (first != sizeof h) return "first record not behind the header";
+    if (h[6] < sizeof h || h[6] > len - 4) return "key table outside the resource";
+    memcpy(&keys, p + h[6], 4);
+    return h[6] + 4 + 16ull * keys != len ? "key table does not end the resource" : NULL;
+}
+// PwNatEa.objectsOk: everything but a whole resource with one record refuses
+static bool PwObjectsOk(const wchar_t* temp, ClU64 id) {
+    DWORD len = 0, err = 0, size = 0, loc[3] = {0, 0, 0};
+    long n = -1;
+    const char* why;
+    u8 *p = ClReadAll(temp, &len, &err), *out = NULL;
+    if (!p) why = "temp not readable";
+    else if (ClDbpf(p, len, CL_T_SCRIPT, 1, &size, loc) <= 0) why = "no package or an empty one";
+    else if (!size) why = "script resource missing or empty";
+    else if (!loc[1] || loc[1] >= (DWORD)PW_SCRIPT_MAX) why = "bad memory size";
+    else if (!loc[2]) why = size != loc[1] ? "stored and memory size differ" : PwObjectsWhy(p + loc[0], size, &n);
+    else if (loc[2] != 0xFFFF) why = "unknown compression word";
+    else if ((out = (u8*)malloc(loc[1])) == NULL) why = "no memory";
+    else why = RefpackFast(out, loc[1], p + loc[0], size) != (int)loc[1] ? "bad packing" : PwObjectsWhy(out, loc[1], &n);
+    free(out), free(p);
+    Log("clouded: pwnat script objects=%ld lot=0x%016I64X size=%lu mem=%lu comp=%04lX error=%lu: %s", n, id, size, loc[1], loc[2], err, why ? why : "ok");
+    return !why;
+}
+// After PwNatStep returned 0, one step per call: kPwNatMore = call again. 1: script session begin to end and the sections,
+// 2: resource table and commit. The temp file is then complete, NOT a page: it holds EA's own script resource, so it never gets
+// the page name; only the pack job makes a page. 3: temp and our script go to the pack job, the calls after it only ask for its
+// end. 0 = the page is in place and the temp is gone: PwPackRow or PwPackCancel is the caller's. < 0 = everything is closed and
+// thrown away (-1 = wrong phase, nothing touched). A take without a script chunk has no number here: its PwPackMeta is the caller's
+// to cancel.
+// shortcut: EA writes all managed data in one call, replace it when the logged time goes over 200 ms
+static int PwNatSeal(PwNatSess* s, PwNat* t) {
+    if (!PwNatMine()) return kPwNatThread;
+    if (g_pwNatDrop && t->phase > 0) return PwNatClose(s), PwNatDiscard(s), t->phase = kPwNatDropped;
+    if (!s->stage ? s->depth != kPwSteps || t->phase != 2 || s->got != s->total : t->phase != 3) return kPwNatState;
+    if (s->stage >= 2) return PwNatPackStep(s, t);
+    int rc = 0;
+    if (!s->stage) {
+        s->sealing = t, s->sections = t->o.sections, s->ended = false, s->endUs = 0;
+        g_pwSealing = s, t->o.sections = PwNatSections;
+    }
+    __try {
+        g_pwNatIn = true;
+        if (!s->stage) {
+            s->ea.scriptBegin(s->ea.g);
+            rc = s->ea.scriptOpen(s->ea.g) ? PwNatFinish(t) : kPwNatScript;
+            if (!rc && s->ea.scriptOpen(s->ea.g)) {  // the section writer did not end it
+                const uint32_t t0 = t->o.us(t->o.g);
+                s->ea.scriptEnd(s->ea.g);
+                s->endUs = t->o.us(t->o.g) - t0, s->ended = true;
+            }
+            if (!rc && s->ea.scriptOpen(s->ea.g)) rc = kPwNatScript;
+            if (!rc && s->ea.scriptLeft(s->ea.g)) rc = kPwNatScript;
+        } else {
+            if (!s->ea.finish(s->ea.g)) rc = kPwNatStream;
+            if (!rc) {
+                PwNatPop(s, kPwOpenPkg + 1);
+                if (!s->ea.commit(s->ea.g)) rc = kPwNatStream;
+                else if (!s->ea.objectsOk(s->ea.g)) rc = kPwNatCount;
+            }
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) { rc = kPwNatFault; }
+    g_pwNatIn = false;
+    if (!rc && g_pwNatDrop) rc = kPwNatDropped;  // the pkg step is still counted, its close deletes the file
+    if (!s->stage) {
+        t->o.sections = s->sections;
+        if (s->ended) s->ea.note(s->ea.g, s->endUs);
+    }
+    if (rc == kPwNatScript || rc == kPwNatFault) s->off = true;
+    if (rc) return PwNatClose(s), t->phase = rc;
+    if (s->stage == 1) s->depth = 0, s->sealed = true;  // the commit closed the package
+    s->stage++;
+    return kPwNatMore;
 }

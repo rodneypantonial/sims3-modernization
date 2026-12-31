@@ -822,6 +822,7 @@ tools/ci/sandbox-run.ts PURE-TRAP
 tools/selftest/farsimsearch/run.ts PURE
 tools/selftest/pagewriter/adapter.ts PURE
 tools/selftest/pagewriter/run.ts PURE
+tools/selftest/pwnatbodies/run.ts PURE
 tools/selftest/pwnative/run.ts PURE
 tools/selftest/recloudtrigger/run.ts PURE
 tools/selftest/visitorclear/run.ts PURE

@@ -96,6 +96,18 @@ namespace Ts3Fixes
         // file worker ([Clouded] Offload). 1 posted, 0 not a paged row / one in flight, -1 off
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int Prefetch(uint lo, uint hi);
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int RcKeep(int op, uint lo, uint hi, uint objLo, uint objHi);   // docs/370 §217.6 (ic version 12)
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int PwTaskCtx(ulong[] ids);   // PwNat (ic version 25)
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int PwOpen(uint lo, uint hi);
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int PwStart(ulong[] ids);
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int PwSlice(long budgetUs);
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern void PwAbort();
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int PwHand(int take, byte[] script, byte[] doors, int count, uint census);
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int PwSeal(int take);
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int PwPost(int take);
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int PwPoll(int take, out int bytes);
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int PwRow(int take, uint lo, uint hi);
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern void PwCancel(int take);
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int PwDoors(uint lo, uint hi, byte[] into);
     }
 
     // docs/370 §113: the only callers of CloudedNative besides Fixes.CbLive. ts3native registers the icalls only when [Clouded]
@@ -172,6 +184,18 @@ namespace Ts3Fixes
         public static int CallerFrames(char[] buf) { return Fixes.CbLive() && buf != null && CloudedNative.Version() >= 10 ? CloudedNative.CallerFrames(buf) : -1; }   // docs/370 §159.3: -1 = no answer, read StackTrace
         // docs/370 §217.6: 0 probe (1 = keep re-cloud live), 1 clear, 2 add a dropped id, 3 count, 4 kept count; -1 = off or older ts3native
         public static int RcKeep(int op, uint lo, uint hi, uint objLo, uint objHi) { return Fixes.CbLive() && CloudedNative.Version() >= 12 ? CloudedNative.RcKeep(op, lo, hi, objLo, objHi) : -1; }
+        public static int PwTaskCtx(ulong[] ids) { return Fixes.CbLive() && CloudedNative.Version() >= 25 ? CloudedNative.PwTaskCtx(ids) : -1; }
+        public static int PwOpen(uint lo, uint hi) { return Fixes.CbLive() && CloudedNative.Version() >= 25 ? CloudedNative.PwOpen(lo, hi) : -1; }
+        public static int PwStart(ulong[] ids) { return Fixes.CbLive() && CloudedNative.Version() >= 25 ? CloudedNative.PwStart(ids) : -1; }
+        public static int PwSlice(long budgetUs) { return Fixes.CbLive() && CloudedNative.Version() >= 25 ? CloudedNative.PwSlice(budgetUs) : -1; }
+        public static void PwAbort() { if (Fixes.CbLive() && CloudedNative.Version() >= 25) CloudedNative.PwAbort(); }
+        public static bool PwHand(int take, byte[] script, byte[] doors, int count, uint census) { return Fixes.CbLive() && CloudedNative.Version() >= 25 && CloudedNative.PwHand(take, script, doors, count, census) == 1; }
+        public static int PwSeal(int take) { return Fixes.CbLive() && CloudedNative.Version() >= 25 ? CloudedNative.PwSeal(take) : -1; }
+        public static bool PwPost(int take) { return Fixes.CbLive() && CloudedNative.Version() >= 25 && CloudedNative.PwPost(take) == 1; }
+        public static int PwPoll(int take, out int bytes) { bytes = 0; return Fixes.CbLive() && CloudedNative.Version() >= 25 ? CloudedNative.PwPoll(take, out bytes) : -1; }
+        public static bool PwRow(int take, uint lo, uint hi) { return Fixes.CbLive() && CloudedNative.Version() >= 25 && CloudedNative.PwRow(take, lo, hi) == 1; }
+        public static void PwCancel(int take) { if (Fixes.CbLive() && CloudedNative.Version() >= 25) CloudedNative.PwCancel(take); }
+        public static int PwDoors(uint lo, uint hi, byte[] into) { return Fixes.CbLive() && CloudedNative.Version() >= 25 ? CloudedNative.PwDoors(lo, hi, into) : -1; }
         public static int Prefetch(uint lo, uint hi) { return Fixes.CbLive() && CloudedNative.Version() >= 11 ? CloudedNative.Prefetch(lo, hi) : -1; }   // docs/395: -1 = off or older ts3native
         public static int LodDist() { return Fixes.CbLive() && CloudedNative.Version() >= 16 ? CloudedNative.LodDist() : 0; }   // docs/1007: 0 = none, off or older ts3native
         public static ulong TakeRequest() { return Fixes.CbLive() && CloudedNative.Version() >= 16 ? CloudedNative.TakeRequest() : 0; }   // docs/1008: 0 = none, off or older ts3native

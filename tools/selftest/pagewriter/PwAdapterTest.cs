@@ -22,13 +22,14 @@ sealed class Port : IPwPort, IPwWorld
     public IPwWorld World(ulong l, PwSnapCount c) { mCount = c; return this; }
     public object BaseRecord(ulong l) { return this; } public ulong[] PageIds(ulong l) { return new ulong[] { 11 }; }
     public PwScript[] Scripts(ulong l) { C("scripts"); return NoScripts ? null : Script; }
-    public int Doors(ulong l, byte[] b) { C("doors"); b[0] = 5; return DoorsRc; }
+    public int Doors(ulong l, byte[] b) { C("doors"); b[0] = 5; BitConverter.GetBytes(DoorA).CopyTo(b, 8); BitConverter.GetBytes(DoorB).CopyTo(b, 16); return DoorsRc; }
+    public ulong DoorA, DoorB; public bool Door = true; public bool IsDoor(ulong i) { return Door; }
     public int NatOpen(ulong l) { C("natopen"); return NatRc; } public int NatStart(ulong[] i) { C(i.Length == 1 && i[0] == 11 ? "natstart" : "natstart-ids"); return StartRc; }
     public int NatSlice() { C("natslice"); Ms += 3; Creates += Ring; return SliceNo != 0 ? SliceNo : NatLeft-- > 0 ? 1 : 0; }
     // the temp page: complete after a good seal, gone after a close, the page after the swap
     public int SliceNo, StartRc, NatLeft = 1, SealRc, Lost; public bool Temp;
     public int Queued; public int EaQueued() { return Queued; }
-    public int[] Seals; int sealAt; public int NatSeal() { C("natseal"); int rc = Seals != null ? Seals[sealAt++] : SealRc; Temp = rc == 0; return rc; }
+    public int[] Seals; int sealAt; public bool NatHand(int t, ulong l, byte[] d) { C("hand"); Packed = d; return true; } public int NatSeal(int t) { C("natseal"); int rc = Seals != null ? Seals[sealAt++] : SealRc; Temp = rc == 0; return rc; }
     public void NatClose() { C("natclose"); if (Temp && !Out) Lost++; Temp = false; }
     public string RecOpen(ulong l, RwsHasher h) { C("recopen"); mHash = h; mRec = 0; mOpen = true; return RecNo; }
     public int H(object o) { int[] st = new int[1]; long[] hs = new long[1]; return mHash(new object[] { o }, new int[1], hs, st, null, null, 0, 1, 1); }
@@ -36,7 +37,7 @@ sealed class Port : IPwPort, IPwWorld
     public string RecSeal(ulong l) { C("recseal"); if (SeedTwice) { HashOf = 8; H(mObjs[1]); } return SealNo; }
     public int RecCount() { return mRec + 1 + Extra; } public void RecClose() { if (mOpen) C("recclose"); mOpen = false; }
     public void FreeBuffers() { C("free"); NatClose(); }   // as in the game: both are PwNatAbort
-    public bool PackPost(int t, ulong l, byte[] d) { Packed = d; return true; }
+    public bool PackPost(int t) { return true; }
     public int PackPoll(int t, out int b) { b = 1234; if (PackWait-- > 0) { Creates += Ring; return 0; } return PackRc; } public void PackCancel(int t) { C("packcancel"); }
     public string Gates(ulong l) { C("gates"); if (InGates != null) InGates(); return GateNo; }
     public string Release(ulong l) { C("release"); Ids = 2; if (InRelease != null) InRelease(); return ReleaseNo; } public string ConfirmGate(ulong l) { return null; }
@@ -118,6 +119,13 @@ static class T
         c.Slice(PwPhase.Seal, 1); Ok(c.Check(1) == PwEvent.Differs, "the next take compares again");
 
         p = new Port(); p.DoorsRc = 0; Run(p); Ok(p.Packed == null, "no doors, no resource");
+        foreach (bool second in new bool[] { false, true })
+        {
+            p = new Port(); if (second) p.DoorB = 11; else p.DoorA = 11; Run(p); Ok(p.Packed != null && p.Packed[second ? 16 : 8] == 11, "a door of the page is packed");
+            p = new Port(); p.Door = false; if (second) p.DoorB = 11; else p.DoorA = 11; Stays(p, "doors-not-a-door", "an id that is no door"); Ok(p.Packed == null, "nothing packed");
+            p = new Port(); if (second) p.DoorB = 12; else p.DoorA = 12; Stays(p, "doors-not-a-door", "a door outside the page"); Ok(!p.Calls.Contains("natopen"), "refused before the writer");
+        }
+        p = new Port(); p.DoorA = p.DoorB = 11; Run(p); Ok(p.Packed != null && p.Packed[8] == 11 && p.Packed[16] == 11, "both doors");
         p = new Port(); p.DoorsRc = -1; Stays(p, "doors-unknown", "doors"); Ok(!p.Calls.Contains("natopen"), "doors refuse before the writer");
         p = new Port(); p.NotReady = "x"; Stays(p, "x", "not ready"); Ok(!p.Calls.Contains("base"), "ready first");
         p = new Port(); p.NatRc = -1; Stays(p, "native-open -1", "native");

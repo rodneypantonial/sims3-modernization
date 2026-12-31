@@ -1,6 +1,7 @@
 // Page writer WP1: the EA calls behind PwNatOpen / Seal / Close (recipe: docs/handoff/pw-wp1-1231.md). No caller yet.
 // Everything is written into a private package (a temp page file), never into EA's save package.
 static const DWORD PW_RES_OPEN = TS3A(0x007D8290), PW_RES_CLOSE = TS3A(0x007D7840);
+static const DWORD PW_HOST = TS3A(0x007692B0);
 static PwNatSess g_pwSess;
 
 static bool PwEaBusy(void*) { return g_clOut.pkg != 0; }
@@ -34,17 +35,29 @@ static bool PwEaCtx(void*, uint32_t, uint64_t) { return CL_T2(CL_CTX_CTOR, g_pwE
 static void PwEaCtxClose(void*) { ClQuiet(CL_CTX_DTOR, g_pwEa.ctx); }
 static bool PwEaTable(void*, uint32_t, uint64_t) { return CL_T1(CL_TAB_CTOR, g_pwEa.table_, 0), true; }
 static void PwEaTableClose(void*) { ClQuiet(CL_TAB_DTOR, g_pwEa.table_); }
-static bool PwEaScript(void*, uint32_t, uint64_t) {
+static bool PwEaScript(void*, uint32_t, uint64_t) {  // no session yet: only claims the context
     const DWORD sc = ClScriptCtx(g_pwEa.set);
     if (!sc || CL_RB(sc + 0x42) || CL_RB(sc + 0x41) || CL_RB(sc + 0x40)) return false;  // in use: not ours to end
     g_pwEa.script = sc;
-    CL_T0(CL_SCRIPT_SAVE, sc);
-    return CL_RB(sc + 0x41) != 0;
+    return true;
 }
+static void PwEaScriptBegin(void*) { CL_T0(CL_SCRIPT_SAVE, g_pwEa.script); }
 static bool PwEaScriptOpen(void*) { return g_pwEa.script && CL_RB(g_pwEa.script + 0x41); }
 static void PwEaScriptEnd(void*) { CL_T1(CL_SCRIPT_END, g_pwEa.script, g_pwEa.ctx); }
+// Field is cleared before the release: 0x94ED90 makes a new handle only when it is 0, so a faulted release leaks and is never reused.
+static bool PwEaScriptLeft(void*) {
+    const DWORD h = g_pwEa.script ? CL_RD(g_pwEa.script + 0x3C) : 0;
+    if (!h) return false;
+    *(DWORD*)(uintptr_t)(g_pwEa.script + 0x3C) = 0;
+    __try {
+        const DWORD host = ((DWORD(__cdecl*)())(uintptr_t)PW_HOST)();
+        if (host) CL_T1(CL_VT(host, 0xD8), host, h);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    return true;
+}
 static void PwEaScriptClose(void* g) {
     if (PwEaScriptOpen(g)) PwEaScriptEnd(g);
+    PwEaScriptLeft(g);
     g_pwEa.script = 0;
 }
 static bool PwEaRes(void*, uint32_t, uint64_t id) {
@@ -61,21 +74,27 @@ static bool PwEaFinish(void*) {
 static bool PwEaCommit(void*) {
     const DWORD pkg = g_pwEa.pkg;
     g_pwEa.pkg = 0;
-    ClClose(pkg, true);  // logs its own fault; the caller checks the file (PwEaScriptBytes, then WP5's page check)
+    ClClose(pkg, true);  // logs its own fault; the caller checks the file (WP5's page check)
     return GetFileAttributesW(g_pwEa.temp) != INVALID_FILE_ATTRIBUTES;
 }
-static uint32_t PwEaScriptBytes(void*) {
-    DWORD len = 0, size = 0;
-    u8* p = ClReadAll(g_pwEa.temp, &len);
-    if (p && ClDbpf(p, len, CL_T_SCRIPT, 1, &size) < 0) size = 0;
-    free(p);
-    return size;
+static bool PwEaObjectsOk(void*) { return PwObjectsOk(g_pwEa.temp, g_pwEa.id); }
+static void PwEaNote(void*, uint32_t us) { Log("clouded: pwnat script-end lot=0x%016I64X us=%u", g_pwEa.id, us); }
+static void PwEaDiscard(void*) { DeleteFileW(g_pwEa.temp); }  // our own name
+#ifdef PW_PACK_BUILT  // set where clouded.cpp includes clouded-pw-pack.inl; without it the third seal step refuses (kPwNatPack)
+#include "clouded-pw-seal.inl"
+static int PwEaPost(void*, uint32_t take, uint8_t* script, uint32_t len) { return PwSealPost(g_pwEa.temp, g_pwEa.id, g_pwEa.gen, take, script, len); }
+static int PwEaPoll(void*, uint32_t take) { return PwSealPoll(take); }
+static void PwEaCancel(void*, uint32_t take) { PwPackCancel(take); }
+#endif
+static bool PwPackScript(uint32_t take, const uint8_t* p, int n, int total) { return PwPackScript(&g_pwSess, take, p, n, total); }
+static bool PwNatOpenNow() { return g_pwSess.depth != 0 || g_pwSess.stage != 0; }
+static void PwNatAbort() { PwNatDrop(&g_pwSess); }
+// The lot writer of clouded.cpp is about to make files for this lot: it may get our temp name, so ours goes first.
+static void PwNatForget(ClU64 id) {
+    if (g_pwEa.id != id) return;
+    if (g_pwSess.stage >= 2) PwNatDrop(&g_pwSess);  // its pack job would make a page of the same name
+    else PwNatDiscard(&g_pwSess);
 }
-static void PwEaNote(void*, uint32_t us, uint32_t bytes) {
-    Log("clouded: pwnat script-end lot=0x%016I64X us=%u bytes=%u", g_pwEa.id, us, bytes);
-}
-static bool PwNatOpenNow() { return g_pwSess.depth != 0; }
-static void PwNatAbort() { PwNatClose(&g_pwSess); }
 // 0 = open: run the managed seed, then PwNatStart(t, &g_pwOps, ids, n). Sim thread.
 // -2 = no world, EA is writing a save, or the lot is not there or has no objects: nothing was opened.
 static int PwNatOpen(ClU64 id) {
@@ -84,15 +103,23 @@ static int PwNatOpen(ClU64 id) {
                                     CL_SCRIPT_SAVE, CL_SCRIPT_END, PW_RES_OPEN, PW_RES_CLOSE, PW_HT_RESET, PW_SET_VER,  PW_SET_TAB,
                                     PW_SET_LOT,    PW_REG,       PW_KEYS,     PW_KEY_IDX,  PW_KT_CTOR,   PW_KT_ADD,     PW_KT_WRITE,
                                     PW_KT_CLEAR,   PW_EA_FREE,      PW_ROWS12,   PW_FLOAT,    PW_TELL,      PW_RECORD,     PW_SECTIONS,
-                                    PW_HANDLES};
+                                    PW_HANDLES,    PW_HOST,       PW_SAVE_FN[0], PW_SAVE_FN[1], PW_SAVE_FN[2], PW_SIM_BIT, PW_SIM_TID};
     static const PwNatEa ea = {NULL, rows, sizeof rows / sizeof *rows, PwEaBusy,
                                {{PwEaPkg, PwEaPkgClose}, {PwEaSet, PwEaSetClose}, {PwEaCtx, PwEaCtxClose}, {PwEaTable, PwEaTableClose},
                                 {PwEaScript, PwEaScriptClose}, {PwEaRes, PwEaNone}},
-                               PwEaScriptOpen, PwEaScriptEnd, PwEaFinish, PwEaCommit, PwEaScriptBytes, PwEaNote};
+                               PwEaScriptOpen, PwEaScriptBegin, PwEaScriptLeft, PwEaScriptEnd, PwEaFinish, PwEaCommit, PwEaObjectsOk, PwEaNote,
+                               PwEaDiscard,
+#ifdef PW_PACK_BUILT
+                               PwEaPost, PwEaPoll, PwEaCancel
+#endif
+    };
+    for (int i = 0; i < 3; i++)  // a wrong row would let a Sim, Model or Animation object through
+        if (!PW_SAVE_FN[i] || !Matches((const u8*)(uintptr_t)PW_SAVE_FN[i], PW_SAVE_SIG[i], 7)) return kPwNatRow;
+    if (!PW_SIM_TID || *(const DWORD*)(uintptr_t)PW_SIM_TID != GetCurrentThreadId()) return kPwNatThread;
     const DWORD wm = ClWorld();  // the same checks as ClOutBeginImpl
     if (!wm || !Readable((const void*)(uintptr_t)wm, 0xB4) || !CL_RB(wm + 0x41) || CL_RB(wm + 0x45)) return kPwNatLot;
     const DWORD lot = ClFindLotWalk(id);
     if (!lot || !CL_RD(lot + 0x2D0) || ClLotObjects(lot) <= 0) return kPwNatLot;
     return PwNatOpen(&g_pwSess, &ea, lot, id);
 }
-static int PwNatSeal(PwNat* t) { return PwNatSeal(&g_pwSess, t); }  // on 0 the page is g_pwEa.temp, not yet moved to g_pwEa.page
+static int PwNatSeal(PwNat* t) { return PwNatSeal(&g_pwSess, t); }  // 1 = again next slice; 0 = the pack job's page is in place, then PwPackRow or PwPackCancel

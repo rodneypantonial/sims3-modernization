@@ -81,6 +81,7 @@ typedef void* ClP;
 // 17 = DeferRow what 4 (saved objects on the lot now, docs/370 sec. 233), bugfix/born-double-mailbox-1213; 18 is feature/dive-lots-cloud-1213
 // 19 = DeferRow what 5 (how many objects the save's list names for the lot), bugfix/born-gaps-1213
 // 20 = RecordSkip: a save with records missing gets a full copy from native too; pick list key "k 2" (Pick 11 takes the managed version)
+// 25 = page writer (ts3fixes PwNat): door ids and take numbers; a 24 build may have neither, so ts3fixes asks for 25
 // docs/370 sec. 233 (tools/harness/gate-check.ts --run-mutants native/ts3native/clouded.cpp --check "node tools/selftest/bornensure/native-check.ts"):
 // mutant: ["a list of another save defers", "listMark != fileMark ?", "false ?"]
 // mutant: ["the mark is not asked", "const char* bad = g_clDefListN ? ClDeferMarkBad(mark, mark ? ClFileMark(src) : 0) : NULL", "const char* bad = NULL"]
@@ -128,7 +129,7 @@ typedef void* ClP;
 // mutant: ["the ext word of a row is not told", "if (what == 5) return k < 0", "if (what == 99) return k < 0"]
 // mutant: ["a failed save leaves its rows staged", "if (result) g_clStageN = -1;", ""]
 // mutant: ["a good save drops its rows", "if (result) g_clStageN = -1;", "g_clStageN = -1;"]
-static const int CL_VERSION = 1, CL_IC_VERSION = 23, CL_MAX = 512, CL_KEEP = 5;  // docs/370 §53 S2: manifests are never pruned; CL_KEEP only sizes the page-prune scan
+static const int CL_VERSION = 1, CL_IC_VERSION = 25, CL_MAX = 512, CL_KEEP = 5;  // docs/370 §53 S2: manifests are never pruned; CL_KEEP only sizes the page-prune scan
 // Skip-list row layout: ONE table, docs/370 §55 (managed twin: CloudedCore kFlag* / kExt*). Two 32-bit words per row.
 // flags: 0 FOREIGN, 1 VACANT, 2 REFILL, 3 WBDATA (native), 4 KEEPS, 5 PROXY, 6-22 reader-proxy record (§52, written by
 //        managed CloudedReaderProxyCore: kinds 6-8, window start 9-15, window end 16-22), 23 PAGED (re-cloud page row), 24-31 stored venue type (§60 B3)
@@ -2574,6 +2575,7 @@ static bool ClIdsAdd(const wchar_t* page, ClU64 id, DWORD gen) {
     return q != NULL;
 }
 #include "clouded-pw-pack.inl"  // own page writer: the packer (docs/handoff/pw-wp2-1231.md); needs ClIdsHdr
+#define PW_PACK_BUILT  // clouded-pw-ea.inl then takes the seal and pack step (clouded-pw-seal.inl)
 static int ClIdCmp(const void* a, const void* b) {
     const ClU64 x = *(const ClU64*)a, y = *(const ClU64*)b;
     return x < y ? -1 : x > y;
@@ -2630,7 +2632,11 @@ static const DWORD CL_HANDLE_WAIT_MS = 5000;  // then one ERROR line; the lot st
 static ClU64 g_clHandleLot;
 static DWORD g_clHandleT0;  // 0 = told
 // -8: the worker still holds the lot's file after a drain that timed out. Nothing is loaded, the row stays, ts3fixes asks again.
+static bool PwNatOpenNow();  // clouded-pw-ea.inl: the page writer's session
+static void PwNatAbort();
+static void PwNatForget(ClU64 id);
 static int ClPageInPrep(ClU64 id, ClPrep& p) {
+    PwNatAbort();  // a load changes what an open take reads; EA's page stays the one kept
     const DWORD pre = g_clPreId == id ? g_clPreN : 0;  // one page-in only
     g_clPreId = 0, g_clPreN = 0;
     // mutant: ["the switch outlives its load", "g_clSwap = ClSrcSwap{};  // taken", ""]
@@ -2960,11 +2966,10 @@ static int ClOutAbortImpl() {
     return 1;
 }
 // 0 ok; -1..-8 refused, the lot untouched; <= -9 failed (nothing written)
-static bool PwNatOpenNow();  // clouded-pw-ea.inl: the page writer's session
-static void PwNatAbort();
 static int ClOutBeginImpl(ClU64 id) {
     ClRhArmBegin();  // docs/1003: an arm belongs to one cycle
     if (!g_clLive || g_clOut.pkg || PwNatOpenNow()) return -1;  // one managed script session
+    PwNatForget(id);  // we may both get the same temp name: ours goes first
     if (g_clOwed) return -2;  // no list is written now: a lot clouded here would be in none
     if (g_clCopyPending) return -8;  // PageCopy: a late renewal must not meet a new page of its lot; ts3fixes asks again
     const DWORD wm = ClWorld();
@@ -3028,6 +3033,20 @@ static int ClOutReadRc(const u8* p, DWORD err, const wchar_t* path) {
     return !p && err && ClStat(path, &sz, &t) && sz < 0x1000000 ? -29 : 0;
 }
 // 0 ok; -1 no page-out open; -20 EA's script save cycle did not end; -99 fault; other < 0 failed (page file deleted, row untouched)
+// The row g_clSet[g_clSetN] is filled: flush, check and copy of its page, then it counts. EA's writer and the page writer (PwRow).
+static void ClRowPublish(const wchar_t* page, const ClPageHdr& h) {
+    ClLot& row = g_clSet[g_clSetN];
+    const ClU64 id = h.lotId;
+    if (CoFlushOn()) g_coPageFor = page, g_coPageId = id, CoPostFlush(page, NULL, 0), g_coPageFor = NULL;  // docs/395: the page's flush
+    CoPostCheck(id, h.generation, false);  // docs/395: its check before its page-in (FIFO: after the flush)
+    ClCopyNewPage(ClCopyOf(page, id, h.generation, g_clGuid, ClWorldHash(), ClStamp(), h.headerCrc));  // [Clouded] PageCopy
+    row.defer = 0;
+    g_clSetN++, g_clGen++;
+    ClLqPub(g_clSet, g_clSetN);
+    ClHistAdd(id, h.generation, h.pkgCrc);
+    InterlockedIncrement(&g_clPagesW);
+}
+
 static int ClOutWriteImpl(int count, DWORD census, int same) {
     const bool rhKeeps = ClRhArmTake(g_clOut.id);  // docs/1003: armed for this lot (op 16); taken before any return
     if (g_clOut.stage != 1) return -1;
@@ -3127,20 +3146,13 @@ static int ClOutWriteImpl(int count, DWORD census, int same) {
     const int onLot = ClLotObjectsInto(lot, (ClU64*)(g_clIdsBuf + sizeof(ClIdsHdr)), CL_IDS_MAX);
     if (!ClIdsWrite(g_clOut.page, id, g_clOut.gen, crc, onLot))
         Log("clouded: recloud lot=0x%016I64X object list not written (%d objects, %lu)", id, onLot, GetLastError());
-    if (CoFlushOn()) g_coPageFor = g_clOut.page, g_coPageId = id, CoPostFlush(g_clOut.page, NULL, 0), g_coPageFor = NULL;  // docs/395: the page's flush
-    CoPostCheck(id, g_clOut.gen, false);  // docs/395: its check before its page-in (FIFO: after the flush)
-    ClCopyNewPage(ClCopyOf(g_clOut.page, id, g_clOut.gen, g_clGuid, ClWorldHash(), ClStamp(), h.headerCrc));  // [Clouded] PageCopy
     // docs/370 §75.10 (RC1c, exactness): every re-clouded lot is a page row; same=1 is never honoured, even from an older managed
     // build, because the id:class census behind it cannot see a moved or state-changed object (the world file would refill it).
     // shortcut: CL_SAME plumbing stays (rows, ClSaveRow, selftest), unused; delete it if no exact page == world-file compare comes.
     const bool sameOk = false;
     if (same) Log("clouded: recloud same ignored lot=0x%016I64X: every re-clouded lot is a page row (exact rule)", id);
-    row.defer = sameOk ? CL_SAME : 0;
-    g_clSetN++, g_clGen++;
-    ClLqPub(g_clSet, g_clSetN);
-    ClHistAdd(id, g_clOut.gen, crc);
+    ClRowPublish(g_clOut.page, h);
     if (rckKeeps) Log("clouded: recloud keep row lot=0x%016I64X dropped=%d kept=%d (session only)", id, ClRckCount(id), ClRckKept(id));
-    InterlockedIncrement(&g_clPagesW);
     Log("clouded: recloud page-written lot=0x%016I64X gen=%lu objects=%d census=%08lx bytes=%lu crc=%08lx%s page files written %ld read %ld left=%d", id, g_clOut.gen, count, census, len, crc,
         sameOk ? " same" : "", (long)g_clPagesW, (long)g_clPagesR, g_clSetN);
     Log("clouded: recloud-write lot=0x%016I64X us lotsave=%lu tablesave=%lu teardown=%lu readcrc=%lu publish=%lu rest=%lu", id, ClUs(tq[1] - tq[0]), ClUs(tq[2] - tq[1]),
@@ -5039,6 +5051,9 @@ static DWORD __cdecl ClIcCensus(int op, DWORD lo, DWORD hi, DWORD count, DWORD c
 #include "clouded-pw-native.inl"  // page writer WP1: the frame of a lot save in slices; no caller yet
 #include "clouded-pw-ops.inl"  // page writer WP1: the real PwNatOps
 #include "clouded-pw-ea.inl"  // page writer WP1: EA calls behind open, seal, close
+#include "clouded-pw-row.inl"  // page writer: meta and row for its icalls
+#include "clouded-pw-ic.inl"  // page writer: ts3fixes' PwNat (ic version 25)
+#include "clouded-pw-doors.inl"  // page writer: the door ids of the live lot entry
 // Bytes from p to the end of its Boehm block (same header lookup as monojit GcSize / GC_base 0x00E4DC30, uncapped); 0 = none.
 static unsigned ClRwhGcRoom(const void* p) {
     __try {
@@ -5117,6 +5132,13 @@ static const struct { const char* name; const void* fn; } kClIcs[] = {  // file 
         {"Ts3Fixes.CloudedNative::CallerFrames", (const void*)ClIcCallerFrames},  // docs/370 §159.3 (ic version >= 10)
         {"Ts3Fixes.CloudedNative::Prefetch", (const void*)ClIcPrefetch},  // docs/395 (ic version 11)
         {"Ts3Fixes.CloudedNative::RcKeep", (const void*)ClIcRcKeep},  // docs/370 §217.6 (ic version 12)
+        {"Ts3Fixes.CloudedNative::PwTaskCtx", (const void*)ClIcPwTaskCtx}, {"Ts3Fixes.CloudedNative::PwOpen", (const void*)ClIcPwOpen},  // ic version 25
+        {"Ts3Fixes.CloudedNative::PwStart", (const void*)ClIcPwStart},     {"Ts3Fixes.CloudedNative::PwSlice", (const void*)ClIcPwSlice},
+        {"Ts3Fixes.CloudedNative::PwAbort", (const void*)ClIcPwAbort},
+        {"Ts3Fixes.CloudedNative::PwHand", (const void*)ClIcPwHand},       {"Ts3Fixes.CloudedNative::PwSeal", (const void*)ClIcPwSeal},
+        {"Ts3Fixes.CloudedNative::PwPost", (const void*)ClIcPwPost},       {"Ts3Fixes.CloudedNative::PwPoll", (const void*)ClIcPwPoll},
+        {"Ts3Fixes.CloudedNative::PwRow", (const void*)ClIcPwRow},         {"Ts3Fixes.CloudedNative::PwCancel", (const void*)ClIcPwCancel},
+        {"Ts3Fixes.CloudedNative::PwDoors", (const void*)ClIcPwDoors},
         {"Ts3Fixes.PwCheckNative::Stamp", (const void*)ClIcPwStamp},  // own page writer, final check
         {"Ts3Fixes.PwCheckNative::Hash", (const void*)ClIcPwHash},
         {"Ts3Fixes.PwCheckNative::Statics", (const void*)ClIcPwStatics},

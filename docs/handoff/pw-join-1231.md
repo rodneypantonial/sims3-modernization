@@ -40,3 +40,27 @@
 - NOT started: merge of feature/pw-natbodies-0101 @ 2b37c313ad, its compiles and suites. `git merge-tree` shows
   conflicts in native/ts3native/clouded-pw-ea.inl, tools/selftest-all.ts, tools/selftest/pagewriter/PwAdapterTest.cs
   and tools/selftest/pagewriter/adapter.ts.
+
+## Round 5 (pwjoin5): natbodies merged (cfce53549a)
+- Internal-call version is 25 (`CL_IC_VERSION`, `PwNat.kIc`). With an older native, ts3fixes refuses with
+  `native-writer-old-ic-need-25`, and the `pw-own switch` log line shows `ic=` and `need=`. There is no reservation kind
+  for this number; the comment above `CL_IC_VERSION` in clouded.cpp records it. An older ts3fixes cannot be told
+  apart by the new native, but its `PwNat.Ready` is false.
+
+## What still stops the writer from running in game, in order
+1. `PwNat.Ready` and `PwPackNat.Ready` are false: CloudedPwNat.cs:10 and :28. Set last.
+2. WP0 game probe: does the record call work outside the save pass (pw-wp1-1231.md:38). `g_pwOps` has no offline test;
+   the first proof is a byte compare in the game.
+3. `kSealCounted` false (CloudedPwAdapter.cs:85): measure the native object count in the game first (offline gave 0 for
+   an empty root list and 3 for 3 tokens, not 1).
+4. Shadow compare unwired: `Compare` answers Unknown (CloudedPwAdapter.cs:171), no caller begins a shadow take
+   (CloudedPwAdapter.cs:198, CloudedPwAdapterCore.cs:348 passes false).
+5. Keep list: `KeepReady` is one total of 500 takes / 150 lots and `QuietReady` 2000 (CloudedPwTake.cs:690-691), and
+   neither has a caller in the adapter. Replace by a per-type list built from the compare tables.
+6. Lots with kept or omitted objects are refused: clouded-pw-row.inl:20-21, and partial or hull lots `partial-lot`
+   (CloudedRecloud.cs:1961, :1964).
+7. Door ids: never run in game; retail 1.67 answers unknown (refused). That `+0x8D` means "edit under way" is inferred.
+
+### Test fixes in round 5
+- recloudwriteslice: stand-ins for what `NatHand` calls (the port extract did not compile after the merge).
+- recloudtrigger: two source checks followed the `RcIdsStale` helper; both already failed in the round 3 log (pwjoin3).

@@ -40,6 +40,7 @@ class World : IPwGame
     public bool Away, AwayThrow;     // outside play
     public bool OutOfPlay() { if (AwayThrow) throw new InvalidOperationException("away"); return Away; }
     public PwEvent Poll(ulong lot) { Polls++; if (PollThrow) throw new InvalidOperationException("poll"); return Happened; }
+    public void Named(int take) { }
     public PwEvent Slice(PwPhase p, ulong lot)
     {
         if (p == PwPhase.Open) { Rec = Nat = true; Posted = false; }

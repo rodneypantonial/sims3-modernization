@@ -33,6 +33,7 @@ namespace Ts3Fixes
             public string Ready(ulong lot)
             {
                 if (L == null || L.Lot == null || L.Lot.LotId != lot) return "no-lot";
+                if (CloudedIc.Version() < PwNat.kIc) return PwNat.kOld;
                 if (!PwNat.Ready()) return PwNat.kMissing;
                 if (!PwPackNat.Ready()) return "pack-icalls-missing";
                 return L.Record == null || L.Rows == null ? "no-drop-record" : null;
@@ -63,6 +64,7 @@ namespace Ts3Fixes
             }
 
             public int Doors(ulong lot, byte[] into) { return PwDoorsNat.Take(lot, into); }
+            public bool IsDoor(ulong id) { return RcObj(id) is Sims3.Gameplay.Abstracts.Door; }
             public int NatOpen(ulong lot) { return Rec().Trapped(delegate { return PwNat.Open(lot); }, false); }
             public int NatStart(ulong[] ids) { return Rec().Trapped(delegate { return PwNat.Start(ids); }, false); }
             public int NatSlice()
@@ -71,7 +73,13 @@ namespace Ts3Fixes
                 return mRec != null && mRec.Run(delegate { rc = PwNat.Slice(RecloudCore.kSliceBudgetUs); }) ? rc : -100;   // a refused write names the native step
             }
             public int EaQueued() { return PwRecGame.EaQueued(); }
-            public int NatSeal() { return Rec().Trapped(delegate { return PwNat.Seal(); }, kSealCounted); }
+            public bool NatHand(int take, ulong lot, byte[] doors)
+            {
+                if (mRec == null || mRec.Page == null) return false;
+                List<string> census = RcCensus(lot, L.Vector);
+                return PwNat.Hand(take, mRec.Page, doors, census.Count, RecloudCore.Hash(census));
+            }
+            public int NatSeal(int take) { return Rec().Trapped(delegate { return PwNat.Seal(take); }, kSealCounted); }
             public void NatClose() { PwNat.Abort(); }
             // the native seal counts no objects yet (pw-wp1-1231, -22): its session step stays unchecked, so it is refused
             const bool kSealCounted = false;
@@ -89,7 +97,7 @@ namespace Ts3Fixes
             public int RecCount() { return mRec == null ? -1 : mRec.Count; }
             public void RecClose() { if (mRec != null) mRec.Close(); }
             public void FreeBuffers() { PwNat.Abort(); }   // asked only for a sealed page that was not posted: it is given up
-            public bool PackPost(int take, ulong lot, byte[] doors) { return PwPackNat.Post(take, lot, doors); }
+            public bool PackPost(int take) { return PwPackNat.Post(take); }
             public int PackPoll(int take, out int bytes) { return PwPackNat.Poll(take, out bytes); }
             public void PackCancel(int take) { PwPackNat.Cancel(take); }
             public string Gates(ulong lot) { return L.Gates(); }
@@ -177,7 +185,7 @@ namespace Ts3Fixes
         static bool PwOn()
         {
             bool on = ShortcutOn("cloudedownpage");
-            if (!sPwSaid) { sPwSaid = true; DiagLine("pw-own switch cloudedownpage=" + (on ? 1 : 0) + " native=" + (PwNat.Ready() ? 1 : 0) + " pack=" + (PwPackNat.Ready() ? 1 : 0)); }
+            if (!sPwSaid) { sPwSaid = true; DiagLine("pw-own switch cloudedownpage=" + (on ? 1 : 0) + " native=" + (PwNat.Ready() ? 1 : 0) + " pack=" + (PwPackNat.Ready() ? 1 : 0) + " ic=" + CloudedIc.Version() + " need=" + PwNat.kIc); }
             return on;
         }
 

@@ -288,12 +288,13 @@ namespace ScriptCore
 namespace Ts3Fixes
 {
     public class RcToken { public int Kind; public string Type, Field, Key; }
-    static class RecloudCore { public const long kSliceBudgetUs = 1000000; }
+    static class RecloudCore { public const long kSliceBudgetUs = 1000000; public static uint Hash(List<string> census) { return 0; } }
     static class PwNat
     {
         public static Func<int> OnSlice;
         public static int Slice(long budgetUs) { return OnSlice(); }
-        public static int Seal() { return 0; }
+        public static int Seal(int take) { return 0; }
+        public static bool Hand(int take, byte[] script, byte[] doors, int count, uint census) { return true; }
         public static void Abort() { }
     }
     public interface IPortSlice { int NatSlice(); string RecOpen(ulong lot, RwsHasher hash); bool RecStep(out string refused); string RecSeal(ulong lot); string RecStale(ulong lot); int RecCount(); void RecClose(); }
@@ -331,6 +332,7 @@ namespace Ts3Fixes
         public static void SetStatic(int i, object v) { PwRecGame.Set(i, v); }
         public static int EaQueued() { return PwRecGame.EaQueued(); }
         public static IPortSlice NewPort(Dictionary<ulong, int> kinds) { PortSlice p = new PortSlice(); p.L.Kinds = kinds; return p; }
-        class PortLot { public Dictionary<ulong, int> Kinds; }
+        class PortLot { public Dictionary<ulong, int> Kinds; public object Vector = null; }
+        static List<string> RcCensus(ulong lot, object vector) { return new List<string>(); }
     }
 }
