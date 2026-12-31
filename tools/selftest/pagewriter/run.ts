@@ -146,7 +146,7 @@ const muts: [string, string, string][] = [
   ['the task pause does not grow', 'if (s.TaskHits < 6) s.TaskHits++;', 's.TaskHits = 1;'],
   ['a shadow context is excused', 'taskCtx != 0 || taskEnded != 0', 'taskEnded != 0'],
   ['an ended task is excused', 'taskCtx != 0 || taskEnded != 0', 'taskCtx != 0'],
-  ['an endless drop', '> kTakeMs + kDropMs) mS.Finish = true;', '> kTakeMs + kDropMs) { }'],
+  ['an endless drop', 'if (over) mS.Finish = true;', 'if (over) { }'],
   // second take, household
   ['a second take starts', 'if (mIn || mP != PwPhase.Idle) no = "busy";', 'if (mIn) no = "busy";'],
   ['a household lot is taken', 'if (G.Exempt(lot)) no = "household";', 'if (false) no = "household";'],
