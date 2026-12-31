@@ -265,4 +265,4 @@ PLAN.md, push, one PR #3 answer (first line "## From the Lenovo, for Duet (re 82
 - Not measured: the cost in play of the two stamps (each about one capture walk over the Global timers; `recloud-detach ... us=` shows the second), and how often a timer cancels a gap.
 - Left: docs/12391 pre-mortem, fix ledger, PLAN.md, PR #3 answer, new build rows, queue pins, new gate. The registered `recloud-gap-detach-1231-*` builds are out of date.
 - Suites after the fixes: cloudedalarmcarry PASS; recloud: gap part ok, 39/39 mutants, the whole suite hit the 600 s limit (no FAIL verdict, NOT rerun yet: rerun it alone with more time);
-  frozenpageout and householdexempt after their pins were moved to the new lines: NOT both passing, see the run. EA 1.69 and Steam 1.67 compile.
+  frozenpageout and householdexempt after their pins were moved to the new lines: both PASS. EA 1.69 and Steam 1.67 compile.
