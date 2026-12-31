@@ -65,6 +65,8 @@ if (process.argv.includes('--mutate') && !bad) {
     ['unknown EA writer passes', 'if (rc != 0) return No(PwEvent.Refused', 'if (rc > 0) return No(PwEvent.Refused'],
     ['closed after a good seal', 'rc = P.NatSeal();', 'rc = P.NatSeal(); P.NatClose();'],
     ['closed when posted', 'if (P.PackPost(take, mLot, mDoors)) return true;', 'if (P.PackPost(take, mLot, mDoors)) { P.FreeBuffers(); return true; }'],
+    ['records sealed on every seal step', 'if (mSealed < 0)        //', 'if (true)        //'],
+    ['more seal steps read as done', 'return rc == 0 ? PwEvent.Done : rc == 1 ? PwEvent.More : No(PwEvent.Fail, "native-seal', 'return rc >= 0 ? PwEvent.Done : No(PwEvent.Fail, "native-seal'],
     ['more read as done', 'return rc == 0 ? PwEvent.Done : rc == 1 ? PwEvent.More : No(PwEvent.Fail, "native-slice', 'return rc >= 0 ? PwEvent.Done : No(PwEvent.Fail, "native-slice'],
     ['start not checked', 'if (rc != 0) return No(PwEvent.Fail, "native-start', 'if (rc > 0) return No(PwEvent.Fail, "native-start'],
     ['bytes lost', 'Bytes = bytes;', ''],

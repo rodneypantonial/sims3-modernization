@@ -27,12 +27,12 @@ sealed class Port : IPwPort, IPwWorld
     // the temp page: complete after a good seal, gone after a close, the page after the swap
     public int SliceNo, StartRc, NatLeft = 1, SealRc, Lost; public bool Temp;
     public int Queued; public int EaQueued() { return Queued; }
-    public int NatSeal() { C("natseal"); Temp = SealRc == 0; return SealRc; }
+    public int[] Seals; int sealAt; public int NatSeal() { C("natseal"); int rc = Seals != null ? Seals[sealAt++] : SealRc; Temp = rc == 0; return rc; }
     public void NatClose() { C("natclose"); if (Temp && !Out) Lost++; Temp = false; }
     public string RecOpen(ulong l, RwsHasher h) { C("recopen"); mHash = h; mRec = 0; mOpen = true; return RecNo; }
     public int H(object o) { int[] st = new int[1]; long[] hs = new long[1]; return mHash(new object[] { o }, new int[1], hs, st, null, null, 0, 1, 1); }
     public bool RecStep(out string no) { C("read"); no = H(mObjs[mRec]) == 0 ? null : "stamp"; mRec++; if (InRec != null) InRec(); return mRec == mObjs.Length; }
-    public string RecSeal(ulong l) { if (SeedTwice) { HashOf = 8; H(mObjs[1]); } return SealNo; }
+    public string RecSeal(ulong l) { C("recseal"); if (SeedTwice) { HashOf = 8; H(mObjs[1]); } return SealNo; }
     public int RecCount() { return mRec + 1 + Extra; } public void RecClose() { if (mOpen) C("recclose"); mOpen = false; }
     public void FreeBuffers() { C("free"); NatClose(); }   // as in the game: both are PwNatAbort
     public bool PackPost(int t, ulong l, byte[] d) { Packed = d; return true; }
@@ -65,6 +65,7 @@ static class T
     static int sBad, sN;
     static void Ok(bool b, string what) { sN++; if (!b) { sBad++; Console.WriteLine("FAIL " + what); } }
     static PwPlay Run(Port p) { PwPlay y = new PwPlay(p); Ok(y.Begin(1) == null, "begin"); for (int i = 0; i < 60 && y.Open; i++) { p.Ms += 10; p.C("step"); y.Step(); } Ok(!y.Open, "ends"); return y; }
+    static int Count(Port p, string c) { return p.Calls.FindAll(delegate(string s) { return s == c; }).Count; }
     static string Last(Port p) { return p.Lines.FindLast(delegate(string s) { return s.StartsWith("pw-own "); }) ?? ""; }
     static void Stays(Port p, string reason, string what)
     {
@@ -108,6 +109,19 @@ static class T
             p = new Port(); p.NatRc = code; Stays(p, "native-open " + code, "trap at open");
             p = new Port(); p.StartRc = code; Stays(p, "native-start " + code, "trap at start");
             p = new Port(); p.SealRc = code; Stays(p, "native-seal " + code, "trap at the seal"); Ok(p.Calls.Contains("natclose") && !p.Calls.Contains("swap"), "closed after a trapped seal");
+        }
+        // rc 1 = the seal has more steps: called again, the records sealed once
+        p = new Port(); p.Seals = new int[] { 1, 1, 0 }; y = Run(p);
+        Ok(y.Result == "written", "seal in three steps: " + Last(p));
+        Ok(Count(p, "natseal") == 3 && Count(p, "recseal") == 1, "three seal steps, one record seal");
+        p = new Port(); p.Seals = new int[] { 1, -20 }; Stays(p, "native-seal -20", "a refused second step"); Ok(p.Calls.Contains("natclose"), "closed after the refusal");
+        foreach (bool load in new bool[] { false, true })
+        {
+            p = new Port(); p.Seals = new int[] { 1, 0 }; y = new PwPlay(p); y.Begin(1);
+            for (int i = 0; i < 60 && y.Open && Count(p, "natseal") == 0; i++) { p.Ms += 10; y.Step(); }
+            Ok(y.Open, "open between two seal steps");
+            if (load) y.Abort(0, PwEvent.Load, "load"); else y.PageIn();
+            Ok(!y.Open && p.Calls.Contains("natclose") && p.Calls.Contains("recclose") && !p.Calls.Contains("swap") && Count(p, "natseal") == 1, (load ? "load" : "page-in") + " between seal steps ends the take");
         }
         p = new Port(); p.SliceNo = -100; Stays(p, "native-slice -100", "a refused slice"); Ok(!p.Calls.Contains("natseal"), "no seal after a refused slice");
         p = new Port(); p.RecNo = "seed"; Stays(p, "seed", "records"); Ok(p.Calls.Contains("natclose"), "native closed");
