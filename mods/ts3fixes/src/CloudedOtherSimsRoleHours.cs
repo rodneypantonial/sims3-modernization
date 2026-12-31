@@ -17,8 +17,7 @@ namespace Ts3Fixes
 {
     public static partial class Fixes
     {
-        sealed class OsRhHere { public ulong Lot; public double T0; }
-        static readonly Dictionary<ulong, OsRhHere> sOsRhHere = new Dictionary<ulong, OsRhHere>();   // Sim: the lot it is asked on, since when
+        static readonly Dictionary<ulong, OtherSimsRoleHoursCore.Stay> sOsRhHere = new Dictionary<ulong, OtherSimsRoleHoursCore.Stay>();   // Sim: the lot it is asked on, since when
         static readonly Dictionary<Role, double> sOsRhLeft = new Dictionary<Role, double>();         // role: when we last ended it
         static readonly Dictionary<Role, Sim> sOsRhEnding = new Dictionary<Role, Sim>();             // EA's end asked for, body not faded yet
         static readonly Dictionary<Role, bool> sOsRhOwnPost = new Dictionary<Role, bool>();       // left from the lot of its own post, that lot not out yet
@@ -106,14 +105,11 @@ namespace Ts3Fixes
         static double OsRhMinutesHere(Sim s, Lot lot)
         {
             ulong id = s.SimDescription.SimDescriptionId;
-            OsRhHere h;
-            if (!sOsRhHere.TryGetValue(id, out h) || h.Lot != lot.LotId)
-            {
-                if (sOsRhHere.Count >= kCqMemoMax) sOsRhHere.Clear();
-                sOsRhHere[id] = h = new OsRhHere(); h.Lot = lot.LotId; h.T0 = OsRhMin();
-            }
-            return OsRhMin() - h.T0;
+            if (sOsRhHere.Count >= kCqMemoMax && !sOsRhHere.ContainsKey(id)) sOsRhHere.Clear();
+            return OtherSimsRoleHoursCore.MinutesHere(sOsRhHere, id, s, lot.LotId, OsRhMin());
         }
+
+        static ulong OsRhLotOf(object who) { Sim s = (Sim)who; return s.HasBeenDestroyed || s.LotCurrent == null ? 0 : s.LotCurrent.LotId; }
 
         internal static bool OsRhLeave(Sim s, Lot lot, int type)
         {
@@ -131,9 +127,11 @@ namespace Ts3Fixes
         // the join: first line of OsStep, before its switch test (the switch turned off gives the roles back)
         static void OsRhStep()
         {
+            if (!Instantiator.kCloudedOtherSims) sOsRhHere.Clear();
             if (sOsRhEnding.Count == 0 && sOsRhLeft.Count == 0 && !Instantiator.kCloudedOtherSims) return;
             try
             {
+                OtherSimsRoleHoursCore.DropLeft(sOsRhHere, OsRhLotOf);   // every step: a round is long enough at high speed to leave and be back
                 OsRhFinish();
                 long now = CbNowUs();
                 if (now < sOsRhNext) return;

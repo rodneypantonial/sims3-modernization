@@ -46,6 +46,16 @@ static class HeldTest
         Eq("leaving", HeldSimsCore.Police(false, null, false, "Leave", 119, 120), "leaving by itself");
         Eq("leaving past the limit", HeldSimsCore.Police(false, null, false, "Leave", 120, 120), null);
         Eq("leaving past the limit, household teen", HeldSimsCore.Police(true, "household teen", false, "Leave", 120, 120), "household teen");
+        // role hours: a Sim who leaves the lot and comes back starts again
+        var stays = new System.Collections.Generic.Dictionary<ulong, OtherSimsRoleHoursCore.Stay>();
+        ulong at = 5;
+        OtherSimsRoleHoursCore.LotOf lotOf = delegate(object who) { return at; };
+        Eq("first ask", OtherSimsRoleHoursCore.MinutesHere(stays, 1, "s", 5, 10), 0.0);
+        OtherSimsRoleHoursCore.DropLeft(stays, lotOf);
+        Eq("still there", OtherSimsRoleHoursCore.MinutesHere(stays, 1, "s", 5, 30), 20.0);
+        at = 0; OtherSimsRoleHoursCore.DropLeft(stays, lotOf); at = 5;
+        Eq("left and back", OtherSimsRoleHoursCore.MinutesHere(stays, 1, "s", 5, 200), 0.0);
+        Eq("another lot", OtherSimsRoleHoursCore.MinutesHere(stays, 1, "s", 6, 300), 0.0);
         return bad == 0 ? 0 : 1;
     }
 }

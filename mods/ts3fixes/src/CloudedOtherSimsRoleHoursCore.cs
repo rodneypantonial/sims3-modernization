@@ -1,4 +1,6 @@
 // Clouded lots, role Sims in role hours (package RH): pure rules, game side in CloudedOtherSimsRoleHours.cs.
+using System.Collections.Generic;
+
 namespace Ts3Fixes
 {
     public static class OtherSimsRoleHoursCore
@@ -6,6 +8,24 @@ namespace Ts3Fixes
         // shortcut: constants, not tunables; move them to Instantiator when a game run asks for another value
         public const double kTransitMin = 90, kRestMin = 240;
         public const string kHours = "rolehours", kTourist = "tourist", kBartender = "bartender", kTravel = "roletravel";
+
+        // since when a role Sim is asked on a lot. The record goes once he is off it, or a later visit counts the old time
+        public sealed class Stay { public ulong Lot; public double T0; public object Who; }
+        public delegate ulong LotOf(object who);
+        public static double MinutesHere(Dictionary<ulong, Stay> d, ulong id, object who, ulong lot, double now)
+        {
+            Stay h;
+            if (!d.TryGetValue(id, out h) || h.Lot != lot) { d[id] = h = new Stay(); h.Lot = lot; h.T0 = now; }
+            h.Who = who;
+            return now - h.T0;
+        }
+        public static void DropLeft(Dictionary<ulong, Stay> d, LotOf lotOf)
+        {
+            List<ulong> gone = null;
+            foreach (KeyValuePair<ulong, Stay> e in d)
+                if (lotOf(e.Value.Who) != e.Value.Lot) (gone ?? (gone = new List<ulong>())).Add(e.Key);
+            if (gone != null) foreach (ulong id in gone) d.Remove(id);
+        }
 
         public static string Name(bool tourist, bool travel, bool bartender)
         {

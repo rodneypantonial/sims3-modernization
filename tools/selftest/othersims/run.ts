@@ -69,12 +69,13 @@ const pins: [string, string, string, string][] = [
   ['a household Sim on the lot: nobody touched', g, 'if (player || on.Count == 0) return;', 'if (on.Count == 0) return;'],
   ['the trigger scan acts', rd('CloudedRecloudTrigger.cs'), 'occupied = true; if (VcOn()) OsActOn(lot); }', 'occupied = true; }'],
   ['officer: household, selected or unknown scope stays', vis, 'if (CqHousehold(cop, out hh)) return "officer is household:" + hh;', ''],
+  ['a role Sim who left loses his clock', rd('CloudedOtherSimsRoleHours.cs'), 'OtherSimsRoleHoursCore.DropLeft(sOsRhHere, OsRhLotOf);', ''],
   ['officer in sight stays', vis, 'return TownieUnseen(cop, null) ? null : "officer in sight";', 'return null;'],
   ['travel null guard', vis, 'return t != null && h == t;', 'return h == t;'],
 ];
 for (const [n, text, pin] of pins) check(n, text.includes(pin));
 // the held-Sim and burglar rules (pure cores), each mutation must fail them
-const heldCores: Record<string, string> = { 'CloudedOtherSimsHeldCore.cs': rd('CloudedOtherSimsHeldCore.cs'), 'OsVisitCore.cs': rd('OsVisitCore.cs') };
+const heldCores: Record<string, string> = { 'CloudedOtherSimsHeldCore.cs': rd('CloudedOtherSimsHeldCore.cs'), 'OsVisitCore.cs': rd('OsVisitCore.cs'), 'CloudedOtherSimsRoleHoursCore.cs': rd('CloudedOtherSimsRoleHoursCore.cs'), 'CloudedOtherSimsCore.cs': core };
 const heldRules = (cores: Record<string, string>, tag: string): boolean => {
   const exe = join(out, `othersims-held${tag}.exe`), stdio = tag ? 'ignore' : 'inherit';
   const files = Object.entries(cores).map(([n, t]) => { const p = join(out, n.replace('.cs', `${tag}.cs`)); writeFileSync(p, t); return p; });
@@ -93,6 +94,8 @@ const heldMutants: [string, string, string][] = [
   ['CloudedOtherSimsHeldCore.cs', 'return burglar ? "burglar" : null;', 'return null;'],
   ['CloudedOtherSimsHeldCore.cs', 'state == "Leave" && leaveMinutes < limit', 'state == "Leave"'],
   ['OsVisitCore.cs', 'return burglarThere && inBurglary;', 'return burglarThere;'],
+  ['CloudedOtherSimsRoleHoursCore.cs', 'if (gone != null) foreach (ulong id in gone) d.Remove(id);', ''],
+  ['CloudedOtherSimsRoleHoursCore.cs', 'lotOf(e.Value.Who) != e.Value.Lot', 'false'],
 ];
 if (process.argv.includes('--mutate')) {
   for (const [f, a, b] of heldMutants) check('SURVIVED held ' + a + ' -> ' + b, heldCores[f].includes(a) && !heldRules({ ...heldCores, [f]: heldCores[f].replace(a, b) }, '-m'));
