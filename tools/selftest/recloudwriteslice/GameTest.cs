@@ -41,7 +41,7 @@ static partial class SliceTest
         Check("game: unknown staleness", g.Stale());
         Check("game: bytes are the stream's", BitConverter.ToString(g.Bytes(o)) == want.Bytes());
 
-        w.AddObject(new VisualEffect()); w.AddObject(new PersistableStopWatch());
+        w.AddObject(new ScriptCore.VisualEffect()); w.AddObject(new Sims3.Gameplay.Core.PersistableStopWatch());
         int[] pre = g.PreSave(o);
         Check("game: the two presave types", pre != null && pre.Length == 2 && pre[0] == 2 && pre[1] == 3);
         w.AddObject(new Pre());
@@ -91,6 +91,13 @@ static partial class SliceTest
 
         GameReset();
         for (int i = 0; i < 3; i++) Fixes.SetStatic(i, "s" + i);
+        foreach (object foreign in new object[] { new VisualEffect(), new PersistableStopWatch() })     // a mod type of the same short name
+        {
+            GameReset(); IPwRecGame f = Fixes.NewRecGame(7, new Dictionary<ulong, int>()); IRwsRecords fr; object[] fo = f.Make(FakeHash, out fr);
+            ScriptCore.PersistWriter.Made.AddObject(foreign);
+            Check("game: same short name, " + foreign.GetType().Name, f.PreSave(fo) == null);
+            f.Free(fo);
+        }
         Check("game: the three statics", ScriptCore.LoadSaveManager.Now() == "s0 s1 s2" && (string)Fixes.GetStatic(0) == "s0" && (string)Fixes.GetStatic(1) == "s1" && (string)Fixes.GetStatic(2) == "s2");
         Port();
     }
@@ -146,8 +153,14 @@ namespace Sims3.SimIFace
     }
 }
 
+namespace Sims3.Gameplay.Core
+{
+    class PersistableStopWatch : Sims3.SimIFace.IPersistPreSave { public void PersistPreSave() { } }
+}
+
 namespace ScriptCore
 {
+    class VisualEffect : Sims3.SimIFace.IPersistPreSave { public void PersistPreSave() { } }
     class PersistWriter : IDisposable
     {
         public struct ObjectEntry { public object mObjectToSerialize, mObjectGroup; public int mReference; public object mGroupMarshaler; }

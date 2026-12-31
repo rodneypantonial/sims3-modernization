@@ -73,7 +73,7 @@ namespace Ts3Fixes
 
             public int[] PreSave(object[] ours)
             {
-                return records.PreSaveRecords(delegate(Type t) { return t.Name == "VisualEffect" || t.Name == "PersistableStopWatch"; });
+                return records.PreSaveRecords(delegate(Type t) { return t == typeof(ScriptCore.VisualEffect) || t == typeof(Sims3.Gameplay.Core.PersistableStopWatch); });   // exact: a mod type may carry the same name
             }
 
             // Only no task at all. An entry means a stack: EA's Write drops a failed one in silence, and without live frames
