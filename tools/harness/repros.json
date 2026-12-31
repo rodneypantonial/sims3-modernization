@@ -540313,8 +540313,8 @@
             }
           ],
           "everyS": 20,
-          "maxS": 900,
-          "sameMaxS": 900
+          "oneFlip": "the hbsail status changes only when a trip starts and ends; EA's boat route under the running trip has no ceiling in our code",
+          "maxS": 900
         }
       },
       {
