@@ -2649,7 +2649,7 @@ namespace Ts3Fixes
             long pf1 = CbNowUs();
             // a lot re-clouded this session: checked against its census at re-cloud, not the world-file mark (CloudedRecloud.cs)
             sCbJudgeLate.Remove(id);   // a newer check of this lot judges for itself
-            if (RcIsOut(id)) { sCbKept.Remove(id); TsAfter(id); RcFinish(k, lot); long pfr = CbNowUs(); PcFinish(k, pf0, pf1, pfr, pfr); if (lot != null) Ft4Orphans(lot, "page-in"); return true; }   // re-cloud check = reattach + census, then the §54.3 catch-up from the page-out clock (RcFinish)
+            if (RcIsOut(id)) { sCbKept.Remove(id); TsAfter(id); sPcRcCensusAt = 0; RcFinish(k, lot); long pfr = CbNowUs(); PcFinish(k, pf0, pf1, sPcRcCensusAt > 0 ? sPcRcCensusAt : pfr, pfr); if (lot != null) Ft4Orphans(lot, "page-in"); return true; }   // re-cloud check = reattach + census, then the §54.3 catch-up from the page-out clock (RcFinish)
             // rc1219 C2: a lot EA's ensure still holds (its objects' scripts not started at the check ceiling) is judged by CbEnsureLate
             // once ready (or after kJudgeLateLooks looks, or at a save); judged now its census misses what the start-up creates
             if (!CloudedCore.JudgeDue(lot == null || !sCbEnsureHeld.ContainsKey(id), sSaveBarrier, 0))
@@ -3098,7 +3098,7 @@ namespace Ts3Fixes
             PcFrame(tickMs);   // docs/384 §7: frame times for the f0 window and the 10 frames after a finished page-in
             FevStageStep();   // FarEvent.cs: one guest body a frame while a lot is staged
             SpiRevealAtUnpause();   // docs/384 §13.2: lots loaded in a pause come back in the first unpaused frame
-            if (sCbChecks.Count > 0 && !sCbFreezeChecks) { sCdOwn++; try { CbRunChecks(); } finally { sCdOwn--; } }   // also after the last born lot is in; replays are our own ops (§49)
+            if (sCbChecks.Count > 0 && !sCbFreezeChecks) { CrsBegin(); sCdOwn++; try { CbRunChecks(); } finally { sCdOwn--; CrsEnd(); } }   // also after the last born lot is in; replays are our own ops (§49)
             FevShownStep();   // FarEvent.cs: Resume in the frame of the reveal
             if (sCbEnsureHeld.Count > 0) { sCdOwn++; try { CbEnsureLate("step", false); } finally { sCdOwn--; } }   // sec. 233: held lots asked again (objects it makes are ours)
             long mt0 = CbNowUs();

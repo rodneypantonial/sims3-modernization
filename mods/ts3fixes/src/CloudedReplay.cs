@@ -94,6 +94,7 @@ namespace Ts3Fixes
             ulong id = lot.LotId;
             long t0 = CbNowUs();   // docs/389 R2: one cost line per replay (row 15 stays world queries, docs/390 §2)
             int fail = 0;
+            CrsEnter(lot);
             CbReplayStep(id, "CleanupObjectsNotOnLot", ref fail, delegate
             {
                 CbOowCleanup(lot);
@@ -101,7 +102,7 @@ namespace Ts3Fixes
             // Bed.PostLoadFixup: an end table held in a bed's containment slot is unparented and set at the slot
             CbReplayStep(id, "Bed", ref fail, delegate
             {
-                foreach (TableEnd t in Queries.GetObjects<TableEnd>())
+                foreach (TableEnd t in CrsObjects<TableEnd>())
                 {
                     Bed bed = t == null || t.LotCurrent != lot ? null : t.Parent as Bed;
                     if (bed == null) continue;
@@ -117,7 +118,7 @@ namespace Ts3Fixes
             // Counter.PostWorldLoadFixup: a sink in the food-prep slot moves to the sink slot
             CbReplayStep(id, "Counter", ref fail, delegate
             {
-                foreach (Counter c in Queries.GetObjects<Counter>())
+                foreach (Counter c in CrsObjects<Counter>())
                     if (c != null && c.LotCurrent == lot)
                     {
                         Sink sink = c.GetContainedObject(c.MapSlot(Cabinetry.kContainmentSlotFoodPrepBase)) as Sink;
@@ -128,7 +129,7 @@ namespace Ts3Fixes
             CbReplayStep(id, "ParkingSpace", ref fail, delegate
             {
                 FieldInfo psRes = typeof(ParkingSpace).GetField("mReservedVehicle", kCbAny);
-                foreach (ParkingSpace ps in Queries.GetObjects<ParkingSpace>())
+                foreach (ParkingSpace ps in CrsObjects<ParkingSpace>())
                     if (ps != null && ps.LotCurrent == lot)
                     {
                         IUsesParkingSpace v = ps.GetParkedVehicle();
@@ -141,7 +142,7 @@ namespace Ts3Fixes
                 FieldInfo mpRes = typeof(MooringPost).GetField("mReservedVehicle", kCbAny);
                 MethodInfo tether = typeof(MooringPost).GetMethod("StartTetherEffect", kCbAny), fpOn = typeof(MooringPost).GetMethod("EnableWaterFootprint", kCbAny),
                     fpOff = typeof(MooringPost).GetMethod("DisableWaterFootprint", kCbAny);
-                foreach (MooringPost mp in Queries.GetObjects<MooringPost>())
+                foreach (MooringPost mp in CrsObjects<MooringPost>())
                 {
                     if (mp == null || mp.LotCurrent != lot) continue;
                     Boat b = mp.GetParkedBoat();
@@ -184,7 +185,7 @@ namespace Ts3Fixes
             // Potion.CheckVfxState: a potion held in a chemistry lab's slot 0 stops its visual effect
             CbReplayStep(id, "Potion", ref fail, delegate
             {
-                foreach (ChemistryLab cl in Queries.GetObjects<ChemistryLab>())
+                foreach (ChemistryLab cl in CrsObjects<ChemistryLab>())
                     if (cl != null && cl.LotCurrent == lot) { Potion po = cl.GetContainedObject(Slot.ContainmentSlot_0) as Potion; if (po != null) po.StopVisualFX(); }
             });
             // SculptingStation.StartUpInits: the sculpture on the station (slot 0, or a Sim sculpture's target) and the one in
@@ -192,7 +193,7 @@ namespace Ts3Fixes
             CbReplayStep(id, "SculptingStation", ref fail, delegate
             {
                 MethodInfo curSc = typeof(SculptingStation).GetMethod("GetCurrentSculpture", kCbAny), onAdded = typeof(SculptingStation).GetMethod("OnAddedToStation", kCbAny);
-                foreach (SculptingStation ss in Queries.GetObjects<SculptingStation>())
+                foreach (SculptingStation ss in CrsObjects<SculptingStation>())
                 {
                     if (ss == null || ss.LotCurrent != lot) continue;
                     GameObject s0 = curSc.Invoke(ss, null) as GameObject, s1 = ss.GetContainedObject(Slot.ContainmentSlot_1) as GameObject;
@@ -205,7 +206,7 @@ namespace Ts3Fixes
             // fade time it sets (1 s) is set again by every fog-marker writer before use (bookcase, TombRoomManager) [verified].
             CbReplayStep(id, "SlidingBookcase", ref fail, delegate
             {
-                foreach (SlidingBookcase sb in Queries.GetObjects<SlidingBookcase>())
+                foreach (SlidingBookcase sb in CrsObjects<SlidingBookcase>())
                     if (sb != null && sb.LotCurrent == lot) sb.FogIfUnexplored();
             });
             CbReplayStep(id, "world builder data", ref fail, delegate
@@ -225,7 +226,7 @@ namespace Ts3Fixes
                     FieldInfo chan = typeof(TV).GetField("mPlayingChannel", kCbAny);
                     MethodInfo play = typeof(TV).GetMethod("PlayGivenChannel", kCbAny, null, new Type[] { typeof(string) }, null);
                     const string kHome = "Gameplay/Excel/TV/TVChannel:HomeMovie";
-                    foreach (TV tv in Queries.GetObjects<TV>())
+                    foreach (TV tv in CrsObjects<TV>())
                         if (tv != null && tv.LotCurrent == lot && tv.IsTurnedOn() && (chan.GetValue(tv) as string) == kHome) play.Invoke(tv, new object[] { kHome });
                 }
             });
@@ -264,6 +265,7 @@ namespace Ts3Fixes
             CbOwnablesReplay(lot, ref fail);
             CbSpecialReplay(lot, flags, ref fail);   // docs/370 sec. 70
             CiCost("replay", lot, 0, 0, CbNowUs() - t0);
+            CrsCost(id, t0);
             return fail;
         }
 
@@ -549,7 +551,7 @@ namespace Ts3Fixes
             MethodInfo fog = typeof(Vehicle).GetMethod("OnStartupFogSnow", kCbAny), hover = typeof(Vehicle).GetMethod("CreateHoverEffectHelper", kCbAny);
             FieldInfo hoverHelper = typeof(Vehicle).GetField("mHoverEffectHelper", kCbAny);   // docs/990 §3.3: a kept vehicle already has its helper
             bool ep8 = GameUtils.IsInstalled(ProductVersion.EP8), ep11 = GameUtils.IsInstalled(ProductVersion.EP11);
-            foreach (Vehicle v in Queries.GetObjects<Vehicle>())
+            foreach (Vehicle v in CrsObjects<Vehicle>())
             {
                 if (v == null || v.LotCurrent != lot) continue;
                 foreach (Sims3.Gameplay.Actors.Sim sim in v.Occupants)
@@ -570,7 +572,7 @@ namespace Ts3Fixes
             CbReplayStep(id, "BikeRack", ref fail, delegate
             {
             FieldInfo bikes = typeof(BikeRack).GetField("mReservedBikes", kCbAny), slots = typeof(BikeRack).GetField("kBikeSlots", kCbAny);
-            foreach (BikeRack r in Queries.GetObjects<BikeRack>())
+            foreach (BikeRack r in CrsObjects<BikeRack>())
             {
                 if (r == null || r.LotCurrent != lot) continue;
                 Bicycle[] res = (Bicycle[])bikes.GetValue(r);
@@ -583,7 +585,7 @@ namespace Ts3Fixes
             {
             FieldInfo held = typeof(Crib).GetField("mContainedStuffedAnimal", kCbAny);
             MethodInfo parent = typeof(Crib).GetMethod("ParentStuffedAnimal", kCbAny);
-            foreach (Crib c in Queries.GetObjects<Crib>())
+            foreach (Crib c in CrsObjects<Crib>())
             {
                 if (c == null || c.LotCurrent != lot) continue;
                 ObjectGuid g = (ObjectGuid)held.GetValue(c);
@@ -606,7 +608,7 @@ namespace Ts3Fixes
             // the world-builder data objects of this lot; any other one left in the world would join EA's data-keyed readers
             List<WorldBuilderData.WorldBuilderDataObject> mine = new List<WorldBuilderData.WorldBuilderDataObject>();
             int others = 0, adopted = 0;
-            foreach (WorldBuilderData.WorldBuilderDataObject o in Queries.GetObjects<WorldBuilderData.WorldBuilderDataObject>())
+            foreach (WorldBuilderData.WorldBuilderDataObject o in CrsObjects<WorldBuilderData.WorldBuilderDataObject>())
             {
                 if (o == null || o.HasBeenDestroyed) continue;
                 if (o.LotCurrent == lot) { mine.Add(o); continue; }
@@ -623,14 +625,14 @@ namespace Ts3Fixes
             // EA's replacement creates the new data object at LotCurrent: an adopted one off any lot is left as it is (logged)
             int oldInst = 0, replaced = 0;
             Dictionary<ObjectGuid, bool> pre = new Dictionary<ObjectGuid, bool>();
-            foreach (WorldBuilderData.WorldBuilderDataObject o in Queries.GetObjects<WorldBuilderData.WorldBuilderDataObject>()) if (o != null) pre[o.ObjectId] = true;
+            foreach (WorldBuilderData.WorldBuilderDataObject o in CrsObjects<WorldBuilderData.WorldBuilderDataObject>()) if (o != null) pre[o.ObjectId] = true;
             foreach (WorldBuilderData.WorldBuilderDataObject o in left)
                 if (o.LotCurrent == lot) o.ReplaceWithCorrectInstanceIfNecessary(); else if (o.GetResourceKey() != CbWbdKey) oldInst++;
             left.RemoveAll(o => o == null || o.HasBeenDestroyed);
             // EA's replacement (new object at the lot's position, the data moved to it) gets its LotCurrent in a later pass: neither the
             // readers' lot lookup nor the destroy below saw it, so it settled on the lot after the replay (bp c1205c10: one per lot,
             // 11 lots wbd-pending rc=-21). It is this lot's data object from here on.
-            foreach (WorldBuilderData.WorldBuilderDataObject o in Queries.GetObjects<WorldBuilderData.WorldBuilderDataObject>())
+            foreach (WorldBuilderData.WorldBuilderDataObject o in CrsObjects<WorldBuilderData.WorldBuilderDataObject>())
                 if (o != null && !o.HasBeenDestroyed && !pre.ContainsKey(o.ObjectId)) { left.Add(o); mine.Add(o); replaced++; }
             if (adopted > 0 || oldInst > 0 || replaced > 0) DiagLine("cloudedborn: replay lot=0x" + lot.LotId.ToString("X16") + " wbd-adopted=" + adopted + " old-instance=" + oldInst + " replaced=" + replaced + " others=" + others);
             if (hasData)
@@ -665,7 +667,7 @@ namespace Ts3Fixes
                             adv.SetValue(g.AdventureComponent, WorldBuilderData.Get("AdventureComponent", g.ObjectId, "AdventureKey", string.Empty));
                     // StartupComplete: LoadWorldBuilderData on every IHasWorldBuilderData object (this lot's), remap cleared after each
                     WorldBuilderData.ClearKeyRemap();
-                    foreach (IHasWorldBuilderData h in Queries.GetObjects<IHasWorldBuilderData>())
+                    foreach (IHasWorldBuilderData h in CrsObjects<IHasWorldBuilderData>())
                     {
                         GameObject g = h as GameObject;
                         if (g == null || g.LotCurrent != lot) continue;
@@ -686,7 +688,7 @@ namespace Ts3Fixes
                         try { d.Method.Invoke(d.Target, new object[0]); } catch (Exception) { }
             }
             // StartupComplete destroys every data object (with or without data); the mark never saw them
-            foreach (WorldBuilderData.WorldBuilderDataObject o in Queries.GetObjects<WorldBuilderData.WorldBuilderDataObject>())
+            foreach (WorldBuilderData.WorldBuilderDataObject o in CrsObjects<WorldBuilderData.WorldBuilderDataObject>())
                 if (o != null && !o.HasBeenDestroyed && (o.LotCurrent == lot || mine.Contains(o))) o.Destroy();
         }
 
@@ -696,7 +698,7 @@ namespace Ts3Fixes
         static void CbWbdKeepPaged(Lot lot)
         {
             int kept = 0;
-            foreach (WorldBuilderData.WorldBuilderDataObject o in Queries.GetObjects<WorldBuilderData.WorldBuilderDataObject>())
+            foreach (WorldBuilderData.WorldBuilderDataObject o in CrsObjects<WorldBuilderData.WorldBuilderDataObject>())
             {
                 if (o == null || o.HasBeenDestroyed) continue;
                 if (o.LotCurrent != lot && !((o.LotCurrent == null || o.LotCurrent.IsWorldLot) && LotManager.GetLotAtPoint(o.Position) == lot)) continue;

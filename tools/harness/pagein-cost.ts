@@ -12,7 +12,7 @@ import { join } from 'node:path';
 
 export type CostLine = Record<string, number> & { lot: string; path: string };
 const NUM_KEYS = ['objects', 'open', 'script-read', 'create', 'drain', 'init-frames', 'init-ms', 'checks', 'finish', 'census', 'catchup', 'tail',
-  'frame-max', 'over16', 'total', 'f0', 'init-work', 'names-scene', 'checks-max', 'passes', 'pagein', 'act', 'act-n'] as const;
+  'frame-max', 'over16', 'total', 'f0', 'init-work', 'names-scene', 'checks-max', 'passes', 'pagein', 'restore', 'act', 'act-n'] as const;
 const LINE_RE = /pagein-cost lot=(0x[0-9A-F]{16}) (.*)$/;
 
 export function parseLine(s: string): CostLine | null {

@@ -2674,6 +2674,7 @@ namespace Ts3Fixes
             try { idl = FpRcIn(lot, k.Id, !equal || grown.Count > 0); } catch (Exception x) { DiagLine("cloudedborn: objdiff lot=0x" + k.Id.ToString("X16") + " via=recloud identity threw " + x.GetType().Name); }
             if (!string.IsNullOrEmpty(idl)) CbDiag(idl);
             else if (!equal && idl == null) RcDiffRows(k.Id, was, now);
+            sPcRcCensusAt = CbNowUs();   // kCloudedPageInCost: catch-up from here
             // docs/370 §54.3: after the census and identity diff, the objects' own missed alarms from the page-out clock (spawners too,
             // under kCloudedSpawnerCatchUp); a throw fails this page-in's check
             if (lot != null) { string dg = CbDestroyEnter(); try { FpoKillAfterPageIn(k.Id); } finally { CbDestroyLeave(dg); } }   // docs/405 §9   // docs/399 sec. 10.3 O3-b: the game's destroys during the drop, applied again
