@@ -148,6 +148,72 @@ static class Test
             Need(PwCheckCore.Check(w, s, 99).Threads == 8 && PwCheckCore.Check(w, s, 0).Threads == 1, "threads 1..8");
         }
 
+        // objects made, destroyed or moved: the lot's list
+        After("object added to the lot", w => w.OnLot = new ulong[] { 11, 20 }, PwResult.Changed, "lot-ids");
+        After("object left the lot", w => w.OnLot = new ulong[0], PwResult.Changed, "lot-ids");
+        After("object swapped", w => w.OnLot = new ulong[] { 12 }, PwResult.Changed, "lot-ids");
+        After("lot list unknown", w => w.OnLot = null, PwResult.Unknown, "lot-ids");
+        // the destroy ring
+        After("page object destroyed", w => w.Destroyed.Add(12), PwResult.Changed, "destroyed id=C");
+        After("page object destroyed, id lives again", w => { w.Destroyed.Add(12); w.Made.Add(12); w.Lots[12] = World.Ours; }, PwResult.Changed, "destroyed id=C");
+        After("page id made, no destroy seen", w => { w.Made.Add(12); w.Lots[12] = World.Other; }, PwResult.Changed, "id-reused id=C");
+        After("last destroy record counts", w => { w.Destroyed.Add(20); w.Destroyed.Add(11); }, PwResult.Changed, "destroyed id=B");
+        After("object of another lot destroyed", w => w.Destroyed.Add(20), PwResult.Same, "equal");
+        // the create ring, net result
+        After("made on another lot", w => { w.Made.Add(20); w.Lots[20] = World.Other; }, PwResult.Same, "equal");
+        After("made on this lot, not in its list", w => { w.Made.Add(20); w.Lots[20] = World.Ours; }, PwResult.Changed, "made id=14");
+        After("last create record counts", w => { w.Made.Add(20); w.Lots[20] = World.Other; w.Made.Add(21); w.Lots[21] = World.Ours; }, PwResult.Changed, "made id=15");
+        After("made into a page object", w => { w.Made.Add(20); w.Holders[20] = 12; w.Lots[20] = World.Other; }, PwResult.Changed, "made id=14");
+        After("made into a holder in a page object", w => { w.Made.Add(20); w.Holders[20] = 30; w.Holders[30] = 12; }, PwResult.Changed, "made id=14");
+        After("made into a holder on another lot", w => { w.Made.Add(20); w.Holders[20] = 30; w.Lots[30] = World.Other; }, PwResult.Same, "equal");
+        After("holders in a ring", w => { w.Made.Add(20); w.Holders[20] = 30; w.Holders[30] = 20; }, PwResult.Unknown, "holders id=14");
+        After("made, cannot be found, not destroyed", w => w.Made.Add(20), PwResult.Unknown, "made-where id=14");
+        After("destroy asked, still in a page object", w => { w.Made.Add(20); w.Destroyed.Add(20); w.Holders[20] = 12; }, PwResult.Changed, "made id=14");
+        After("destroy asked, still on this lot", w => { w.Made.Add(20); w.Destroyed.Add(20); w.Lots[20] = World.Ours; }, PwResult.Changed, "made id=14");
+        After("destroy asked, still in an object nobody can place", w => { w.Made.Add(20); w.Destroyed.Add(20); w.Holders[20] = 30; }, PwResult.Unknown, "made-where id=14");
+        After("made, destroyed and made again", w => { w.Made.Add(20); w.Destroyed.Add(20); w.Made.Add(20); }, PwResult.Unknown, "made-where id=14");
+        {
+            World w = new World();
+            PwSnapshot s = Sealed(w);
+            for (ulong id = 20; id < 23; id++) { w.Made.Add(id); w.Destroyed.Add(id); }
+            w.Made.Add(20); w.Destroyed.Add(20);   // one id twice
+            PwVerdict v = PwCheckCore.Check(w, s, 4);
+            Need(v.Answer == PwResult.Same && v.MadeGone == 4 && v.ToString().Contains(" made-gone=4 "), "made and destroyed is no difference, counted: " + v);
+            w.HashRc = 1; w.Info = new int[] { 1, 0, 12, 1, 1 };
+            Need(PwCheckCore.Check(w, s, 4).Answer == PwResult.Changed, "made and destroyed, but it wrote a page object: the hash sees it");
+        }
+        // the rings themselves
+        After("create ring overflow", w => { w.Capacity = 300; for (int i = 0; i < 301; i++) { w.Made.Add(20); w.Lots[20] = World.Other; } }, PwResult.Unknown, "create-ring");
+        After("destroy ring overflow", w => { w.Capacity = 300; for (int i = 0; i < 45; i++) w.Destroyed.Add(20); }, PwResult.Unknown, "destroy-ring");
+        After("destroy ring just holds", w => { w.Capacity = 300; for (int i = 0; i < 44; i++) w.Destroyed.Add(20); }, PwResult.Same, "equal");
+        After("create ring gone", w => w.CreatesOff = true, PwResult.Unknown, "ring-head");
+        After("destroy ring gone", w => w.DestroysOff = true, PwResult.Unknown, "ring-head");
+        After("create ring went back", w => w.Creates0 = 999, PwResult.Unknown, "ring-head");
+        After("destroy ring went back", w => w.Destroys0 = 999, PwResult.Unknown, "ring-head");
+        After("made during the hash", w => w.InHash = () => w.Made.Add(20), PwResult.Changed, "ring-moved");
+        After("destroyed during the hash", w => w.InHash = () => w.Destroyed.Add(20), PwResult.Changed, "ring-moved");
+        // at the seal
+        NoSeal("lot object not in the page", w => w.OnLot = new ulong[] { 11, 13 }, "not-in-page id=D");
+        NoSeal("unreadable lot entry", w => w.OnLot = new ulong[] { 0 }, "not-in-page id=0");
+        NoSeal("no lot list", w => w.OnLot = null, "lot-ids");
+        NoSeal("no lot", w => w.OwnLot = 0, "create-ring");
+        NoSeal("create events refused", w => w.Armed = 0, "create-ring");
+        NoSeal("create events off", w => w.Armed = -1, "create-ring");
+        NoSeal("no create ring", w => w.CreatesOff = true, "ring-head");
+        NoSeal("no destroy ring", w => w.DestroysOff = true, "ring-head");
+        NoSeal("page object with a pending destroy", w => { w.Destroys0 = 0; w.Destroyed.Add(12); }, "destroyed id=C");
+        NoSeal("the oldest pending destroy", w => { w.Destroyed.Add(12); for (int i = 1; i < 256; i++) w.Destroyed.Add(20); }, "destroyed id=C");
+        {
+            World w = new World();
+            w.Destroyed.Add(12);
+            for (int i = 0; i < 256; i++) w.Destroyed.Add(20);
+            PwSnapshot s = Sealed(w);
+            Need(s != null, "an old destroy of a used id does not refuse");
+            w.Made.Add(20);
+            PwVerdict v = PwCheckCore.Check(w, s, 4);
+            Need(v.Answer == PwResult.Unknown && v.Reason.StartsWith("made-where"), "a destroy before the seal is not of an object made since: " + v);
+        }
+
         // nothing to compare with
         NoSeal("sim stamp throws", w => w.ThrowSim = true, "threw");
         NoSeal("no record count", w => w.Count = 0, "record-count");
@@ -158,9 +224,9 @@ static class Test
         NoSeal("no tasks", w => w.NoTasks = true, "task-states");
         {
             World w = new World();
-            Need(PwCheckCore.Seal(w, null, new byte[1], new ulong[1], new PwVerdict()) == null, "no records");
-            Need(PwCheckCore.Seal(w, new object[] { "a", null }, new byte[2], new ulong[1], new PwVerdict()) == null, "a null record");
-            Need(PwCheckCore.Seal(w, new object[] { "a", "b" }, new byte[1], new ulong[1], new PwVerdict()) == null, "formats short");
+            Need(PwCheckCore.Seal(w, null, new byte[1], new ulong[] { 11 }, new PwVerdict()) == null, "no records");
+            Need(PwCheckCore.Seal(w, new object[] { "a", null }, new byte[2], new ulong[] { 11 }, new PwVerdict()) == null, "a null record");
+            Need(PwCheckCore.Seal(w, new object[] { "a", "b" }, new byte[1], new ulong[] { 11 }, new PwVerdict()) == null, "formats short");
             Need(PwCheckCore.Seal(w, new object[] { "a", "b" }, new byte[2], new ulong[0], new PwVerdict()) == null, "no page ids");
             Need(PwCheckCore.Check(w, null, 4).Answer == PwResult.Unknown, "no snapshot");
         }
