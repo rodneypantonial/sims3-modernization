@@ -103,7 +103,7 @@ if (!vn.includes('if (VgInsert(entry, vl)) return false; RcSliceFlushLot(vl, "qu
 if (!between(src('BlockedUse.cs'), 'public bool RouteHook(Route r)', 'public bool RouteOrig(').includes('SpiRouteHook(OwnerSim, r);')) fail('DoRoute hook: SpiRouteHook before the walk');
 if (!between(src('CloudedRecloud.cs'), 'static string RcOut(ulong id)', 'RcStage("census').includes('SpiRecloudRefusal(id)')) fail('RcOut: sliced refusal');
 // P4 interface (docs/384 §12.2)
-for (const sig of ['public static void SpiRequest(ulong id, int prio, double etaMs, float distM, string why)', 'public static bool SpiCancel(ulong id)', 'public static int SpiState(ulong id)', 'public static long SpiLoadedAtUs(ulong id)'])
+for (const sig of ['public static string SpiRequest(ulong id, int prio, double etaMs, float distM, string why)', 'public static bool SpiCancel(ulong id)', 'public static int SpiState(ulong id)', 'public static long SpiLoadedAtUs(ulong id)'])
   if (!sl.includes(sig)) fail('interface: ' + sig);
 
 // stale queued entry (docs/370, 1208t hbdock): the readers go through SpiPipeline, whole page-ins cancel, the purge runs before CbStep's early return
@@ -197,7 +197,9 @@ for (const [re, l, want] of cases) if (re.test(l) !== want) fail(`regex ${re} on
 // AW34 wiring: SpiWantLot's test is WantNo; the harness names a left-out lot instead of counting it; a settle wait marks sCbLagId and
 // logs once per run; both sliced starts requeue a lag; the state op is read only
 {
-  if (!sl.includes('if (id == 0 || CbIndex(id) < 0 || sSpiLoading.ContainsKey(id) || SpiWantNo(id) != null) return;')) fail('SpiWantLot: WantNo decides what is left out');
+  for (const t of ['if (id == 0 || CbIndex(id) < 0) return "not-clouded";', 'if (sSpiLoading.ContainsKey(id)) return "already-loading";',
+  'string no = SpiWantNo(id);\n            if (no != null) return no;', 'if (!SpiOn()) return "switch-off";\n            return SpiWantLot('])
+  if (!sl.includes(t)) fail('SpiRequest answer needs ' + t);
   if (!sl.includes('static string SpiWantNo(ulong id) { return CloudedSlicedCore.WantNo(SgHold(id), SgWait(id), RcDropStuck(id), CslDeferred(id)); }')) fail('SpiWantNo: hold, wait, stuck drop, deferred row');
   const rin = between(src('CloudedRecloud.cs'), 'if (op == "recloud-in" || op.StartsWith("recloud-in:"))', 'if (op == "recloud-poll")');
   if (!rin.includes('string no = SpiOn() && !CslDeferred(id) ? SpiWantNo(id) : null;') || !rin.includes('if (no != null) { string nl = CloudedSlicedCore.NotQueuedLine(id, no); DiagLine(nl); notQ += " " + nl.Substring(9); continue; }')

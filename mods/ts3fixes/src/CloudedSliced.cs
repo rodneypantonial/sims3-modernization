@@ -150,14 +150,19 @@ namespace Ts3Fixes
         }
 
         // queue a lot (no-op when it is not clouded or already ahead); a better priority / earlier deadline wins
-        static void SpiWantLot(ulong id, int prio, long deadlineUs, float dist, bool preload, string why)
+        static string SpiWantLot(ulong id, int prio, long deadlineUs, float dist, bool preload, string why)
         {
-            if (id == 0 || CbIndex(id) < 0 || sSpiLoading.ContainsKey(id) || SpiWantNo(id) != null) return;   // docs/370 §10.2: a save-load deferred row binds against the held reader in the one-call page-in
-            if (sSpiFlight == id) { if (prio < sSpiFlightWant.Prio) { sSpiFlightWant.Prio = prio; sSpiFlightWant.Preload = false; } sSpiFlightWant.DeadlineUs = Math.Min(sSpiFlightWant.DeadlineUs, deadlineUs); return; }
+            // the answer is SpiRequest's: null = accepted
+            if (id == 0 || CbIndex(id) < 0) return "not-clouded";
+            if (sSpiLoading.ContainsKey(id)) return "already-loading";
+            string no = SpiWantNo(id);
+            if (no != null) return no;   // docs/370 §10.2: a save-load deferred row binds against the held reader in the one-call page-in
+            if (sSpiFlight == id) { if (prio < sSpiFlightWant.Prio) { sSpiFlightWant.Prio = prio; sSpiFlightWant.Preload = false; } sSpiFlightWant.DeadlineUs = Math.Min(sSpiFlightWant.DeadlineUs, deadlineUs); return null; }
             SpiWant w = sSpiQueue.Find(x => x.Id == id);
-            if (w == null) { w = new SpiWant(); w.Id = id; w.Prio = prio; w.DeadlineUs = deadlineUs; w.Dist = dist; w.Preload = preload; w.Why = why; sSpiQueue.Add(w); return; }
+            if (w == null) { w = new SpiWant(); w.Id = id; w.Prio = prio; w.DeadlineUs = deadlineUs; w.Dist = dist; w.Preload = preload; w.Why = why; sSpiQueue.Add(w); return null; }
             if (prio < w.Prio) { w.Prio = prio; w.Preload = preload; w.Why = why; }
             w.DeadlineUs = Math.Min(w.DeadlineUs, deadlineUs); w.Dist = Math.Min(w.Dist, dist);
+            return null;
         }
 
         // AW34: why SpiWantLot leaves this clouded lot out (null = queued, loading or in flight); the harness recloud-in names it
@@ -506,10 +511,11 @@ namespace Ts3Fixes
         // request: queue a clouded lot (no-op if not clouded or already Loading); prio CloudedSlicedCore.kPrio*, etaMs < 0 = no deadline
         // (preload: budget from slack only); a better prio / earlier deadline replaces the queued one. cancel: drop a lot still queued
         // (never one in flight or Loading: those finish). SpiState: 0 none, 1 queued, 2 in flight, 3 Loading (frozen), 4 Loaded.
-        public static void SpiRequest(ulong id, int prio, double etaMs, float distM, string why)
+        // returns null when the request is taken, else why not (switch-off, not-clouded, already-loading, SpiWantNo's reasons)
+        public static string SpiRequest(ulong id, int prio, double etaMs, float distM, string why)
         {
-            if (!SpiOn()) return;
-            SpiWantLot(id, prio, etaMs < 0 ? long.MaxValue : CbNowUs() + (long)(etaMs * 1000), distM, etaMs < 0, why);
+            if (!SpiOn()) return "switch-off";
+            return SpiWantLot(id, prio, etaMs < 0 ? long.MaxValue : CbNowUs() + (long)(etaMs * 1000), distM, etaMs < 0, why);
         }
         public static bool SpiCancel(ulong id) { return CloudedSlicedCore.Cancel(sSpiQueue, sSpiWantId, id) > 0; }
         public static int SpiState(ulong id)
