@@ -48,6 +48,17 @@ class ClearTest
         Is("nohh ownership record stays", S.Household(S.Decide(false, true, false, false, false, true, false, false, false, false, true)));
         Is("services", C.Allowed("Maid") && C.Allowed("Firefighter") && !C.Allowed("Butler") && !C.Allowed("GrimReaper"));
         Is("block ends", C.Again(true, 3599) && !C.Again(true, 3600) && !C.Again(false, 0));
+        var t = new System.Collections.Generic.Dictionary<ulong, long>();
+        C.Stamp(t, 7, 1000000);   // a clear that did not take the lot out
+        Is("lot blocked", C.Blocked(t, 7, 1000000) && C.Blocked(t, 7, 3600999999) && !C.Blocked(t, 8, 1000000));
+        Is("lot expiry", !C.Blocked(t, 7, 3601000000));
+        t.Remove(7);   // lot out
+        Is("lot out frees", !C.Blocked(t, 7, 1000000));
+        C.Stamp(t, 7, 1); t.Clear();   // load
+        Is("load frees", !C.Blocked(t, 7, 2));
+        for (int i = 1; i <= C.kKeep; i++) C.Stamp(t, (ulong)i, i == 100 ? 0 : 1000 - i);   // the oldest is neither first nor last
+        Is("known key drops nothing", C.Stamp(t, 1, 2000) == 0 && t.Count == C.kKeep);
+        Is("full drops the oldest only", C.Stamp(t, 9999, 3000) == 100 && t.Count == C.kKeep && t.ContainsKey(2) && t.ContainsKey(9999));
         int[] two = { C.kMay, C.kMay }, mixed = { C.kMay, C.kTied, C.kMay };
         Is("all", C.All(two, 2) && !C.All(mixed, 3) && !C.All(two, 0));
         Is("cap", C.All(new int[20], 20) && !C.All(new int[21], 21));

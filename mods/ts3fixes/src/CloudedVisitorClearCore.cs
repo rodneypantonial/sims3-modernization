@@ -1,5 +1,6 @@
 // docs/12387: pure rules of kCloudedVisitorClear (CloudedVisitorClear.cs). Offline check: tools/selftest/visitorclear/run.ts
 using System;
+using System.Collections.Generic;
 
 namespace Ts3Fixes
 {
@@ -49,6 +50,25 @@ namespace Ts3Fixes
         public static bool Allowed(string service) { return Array.IndexOf(sServices, service) >= 0; }
 
         public static bool Again(bool cleared, double sinceS) { return cleared && sinceS < kAgainS; }
+
+        // when each lot or Sim was last acted on; a full table drops its oldest entry only (returned, 0 = none)
+        public const int kKeep = 256;
+        public static ulong Stamp(Dictionary<ulong, long> t, ulong key, long nowUs)
+        {
+            ulong old = 0; long at = long.MaxValue;
+            if (t.Count >= kKeep && !t.ContainsKey(key))
+            {
+                foreach (KeyValuePair<ulong, long> e in t) if (e.Value < at) { old = e.Key; at = e.Value; }
+                t.Remove(old);
+            }
+            t[key] = nowUs;
+            return old;
+        }
+        public static bool Blocked(Dictionary<ulong, long> t, ulong key, long nowUs)
+        {
+            long at; bool had = t.TryGetValue(key, out at);
+            return Again(had, (nowUs - at) / 1e6);
+        }
 
         // all or nobody: every answer must be kMay and the lot holds at most kMaxSims of them
         public static bool All(int[] whys, int n)
