@@ -135,7 +135,7 @@ export function keepVars(keep: Record<string, string>, result: unknown, vars: Re
     const re = /^\/(.*)\/(#dec)?$/.exec(path); // #dec: a 0x lot id from a reflect answer, as the decimal id lot_info takes
     let v: any = re ? new RegExp(re[1]).exec(String(result))?.[1] : path ? at(result, path) : result;
     if (re?.[2] && v !== undefined) v = BigInt(v).toString();
-    if (v === undefined || v === null || typeof v === 'object') throw new Error(`keep ${name}: no value at ${path || '(answer)'}`);
+    if (v === undefined || v === null || (re && v === '') || typeof v === 'object') throw new Error(`keep ${name}: no value at ${path || '(answer)'}`);
     vars[name] = String(v);
     got.push(`${name}=${vars[name]}`);
   }
@@ -263,6 +263,7 @@ async function selfCheck() {
     assert.throws(() => keepVars({ x: 'o' }, { o: { a: 1 } }, vars), /no value at o/);
     assert.equal(keepVars({ n: '/ urns (\\d+) /' }, 'lost 0 urns 12 ghost 12', vars), 'n=12');
     assert.throws(() => keepVars({ n: '/ urns (\\d+) /' }, 'lost 0', vars), /keep n: no value/);
+    assert.throws(() => keepVars({ v: '/lot=([0-9A-F]*) out/' }, 'lot= out', {}), /keep v: no value/, 'an empty capture is no value');
     const st = { cmd: 'make', note: 'keeps {{nope}}', args: { a: '{{lot}}' }, until: { all: [{ equals: '{{lot}}' }] }, mustMatch: '{{lot}}' };
     assert.deepEqual(fillStep(st, vars), { cmd: 'make', note: 'keeps {{nope}}', args: { a: '123456789012345678' }, until: { all: [{ equals: '123456789012345678' }] }, mustMatch: '123456789012345678' }, 'the note stays as written');
     assert.deepEqual(fillStep({ cmd: 'x', cameraFarFrom: { x: '{{a}}', z: 0, minM: 1 } }, { a: '9' }).cameraFarFrom, { x: '9', z: 0, minM: 1 });
