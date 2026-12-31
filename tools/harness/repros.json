@@ -532217,9 +532217,9 @@
           "recloud-auto: on"
         ]
       },
-      "^recloud: (recloud (refused )?lot=0x6C11001AFEEEF710|REFUSED )": {
+      "^recloud: (recloud (out|refused) lot=0x6C11001AFEEEF710|REFUSED |FAIL)": {
         "match": [
-          "recloud: recloud lot=0x6C11001AFEEEF710",
+          "recloud: recloud out lot=0x6C11001AFEEEF710",
           "recloud: recloud refused lot=0x6C11001AFEEEF710: x",
           "recloud: REFUSED native re-cloud calls not live",
           "recloud: REFUSED an earlier step left the world in an unknown state"
@@ -532228,9 +532228,9 @@
           "recloud: running recloud:0x6C11001AFEEEF710"
         ]
       },
-      "^recloud: recloud lot=0x6C11001AFEEEF710": {
+      "^recloud: recloud out lot=0x6C11001AFEEEF710": {
         "match": [
-          "recloud: recloud lot=0x6C11001AFEEEF710"
+          "recloud: recloud out lot=0x6C11001AFEEEF710"
         ],
         "noMatch": [
           "recloud: recloud refused lot=0x6C11001AFEEEF710: x"
@@ -532645,7 +532645,7 @@
           "all": [
             {
               "path": "",
-              "matches": "^recloud: (recloud (refused )?lot=0x6C11001AFEEEF710|REFUSED )"
+              "matches": "^recloud: (recloud (out|refused) lot=0x6C11001AFEEEF710|REFUSED |FAIL)"
             }
           ],
           "everyS": 5,
@@ -532653,7 +532653,7 @@
           "sameMaxS": 170,
           "hollow": "the lot never went out"
         },
-        "mustMatch": "^recloud: recloud lot=0x6C11001AFEEEF710",
+        "mustMatch": "^recloud: recloud out lot=0x6C11001AFEEEF710",
         "hollow": "re-cloud refused (reason in this answer)"
       },
       {
