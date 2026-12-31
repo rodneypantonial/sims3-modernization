@@ -77,6 +77,7 @@ const muts: [string, string, string][] = [
   ['outside play is never seen', 'mS.EaOk = G.OutOfPlay();', 'G.OutOfPlay();'],
   ['a failed undo is not half out', 's.Ending = PwEnd.Half;\n                        return PwPhase.End;', 's.Ending = PwEnd.Ea;\n                        return PwPhase.EaWrite;'],
   ['a failed undo books the lot', 's.Ending = PwEnd.Half;\n                        return PwPhase.End;', 's.Held |= PwState.Live; s.Ending = PwEnd.Half;\n                        return PwPhase.Half;'],
+  ['a lot that is in again is booked', '!G.LotOut(lot) || G.HalfOut(lot)', 'G.HalfOut(lot)'],
   ['a stopped undo that fails is not booked', 'if (e != PwEvent.Done)\n                    {', 'if (e != PwEvent.Done && s.Ending != PwEnd.Stopped)\n                    {'],
   ['a failed undo has no pause', 'if (s.Drops < kCount) s.Drops++;\n                        s.Ending', 's.Ending'],
   ['a booked lot counts as whole', 'paid = Reattach(lot) == PwEvent.Done', 'paid = G.LotOut(lot) || Reattach(lot) == PwEvent.Done'],
