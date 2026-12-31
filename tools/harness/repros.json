@@ -524087,9 +524087,9 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
         "note": "the autopilot accepts new-game dialogs"
       },
@@ -524285,7 +524285,7 @@
         "args": {
           "op": "read"
         },
-        "mustMatch": "^lot=0x[0-9A-F]{16} guest=[1-9][0-9]* checkedin=yes days=7 .*room=[1-9][0-9]* holder=[1-9][0-9]* doors=[0-9]+:VIPRoom:",
+        "mustMatch": "^\\{\"result\":\"lot=0x[0-9A-F]{16} guest=([1-9][0-9]*) checkedin=yes days=7 .*room=[1-9][0-9]* holder=\\1 doors=[0-9]+:VIPRoom:\\1,",
         "note": "checked in with a VIP room and door"
       },
       {
@@ -524301,7 +524301,7 @@
         "args": {
           "op": "same"
         },
-        "mustMatch": "^same=yes ",
+        "mustMatch": "^\\{\"result\":\"same=yes ",
         "note": "sanity"
       },
       {
@@ -524464,7 +524464,7 @@
         "args": {
           "op": "same"
         },
-        "mustMatch": "^same=yes guest=[1-9][0-9]* checkedin=yes days=7 ",
+        "mustMatch": "^\\{\"result\":\"same=yes guest=[1-9][0-9]* checkedin=yes days=7 ",
         "note": "after page-in"
       },
       {
@@ -524595,7 +524595,7 @@
         "args": {
           "op": "same"
         },
-        "mustMatch": "^same=yes guest=[1-9][0-9]* checkedin=yes days=7 ",
+        "mustMatch": "^\\{\"result\":\"same=yes guest=[1-9][0-9]* checkedin=yes days=7 ",
         "note": "after save and reload"
       }
     ]
@@ -524637,9 +524637,9 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
         "note": "the autopilot accepts new-game dialogs"
       },
@@ -524835,7 +524835,7 @@
         "args": {
           "op": "read"
         },
-        "mustMatch": "^lot=0x[0-9A-F]{16} guest=[1-9][0-9]* checkedin=yes days=7 .*room=[1-9][0-9]* holder=[1-9][0-9]* doors=[0-9]+:VIPRoom:",
+        "mustMatch": "^\\{\"result\":\"lot=0x[0-9A-F]{16} guest=([1-9][0-9]*) checkedin=yes days=7 .*room=[1-9][0-9]* holder=\\1 doors=[0-9]+:VIPRoom:\\1,",
         "note": "checked in with a VIP room and door"
       },
       {
@@ -524851,7 +524851,7 @@
         "args": {
           "op": "same"
         },
-        "mustMatch": "^same=yes ",
+        "mustMatch": "^\\{\"result\":\"same=yes ",
         "note": "sanity"
       },
       {
@@ -524913,7 +524913,7 @@
         "args": {
           "op": "same"
         },
-        "mustMatch": "^same=yes guest=[1-9][0-9]* checkedin=yes days=7 ",
+        "mustMatch": "^\\{\"result\":\"same=yes guest=[1-9][0-9]* checkedin=yes days=7 ",
         "note": "control: after the days"
       },
       {
@@ -525011,7 +525011,7 @@
         "args": {
           "op": "same"
         },
-        "mustMatch": "^same=yes guest=[1-9][0-9]* checkedin=yes days=7 ",
+        "mustMatch": "^\\{\"result\":\"same=yes guest=[1-9][0-9]* checkedin=yes days=7 ",
         "note": "control: after save and reload"
       }
     ]
