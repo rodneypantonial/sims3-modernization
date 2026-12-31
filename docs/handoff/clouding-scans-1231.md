@@ -83,3 +83,11 @@ All paths are under mods/ts3fixes/src. "Read" = read in the code; the rest is a 
 
 ## Merge
 - Edited bodies lose their row in native/ts3native/monojit-cloudwarm.h (matched by IL hash): refresh the hashes after the fold.
+
+## Open after review
+
+- Not done: queue, game run, EA 1.69 compile, ts3agent compile, builds.json row. Needed before the fold.
+- Merge with merge/othersims-port-1231: after `OsActOn(lot)` in the scan slice the merger must reopen the three shared-read holders when `cloudedscanfull` is off, so no read from before that call is used after it. The review saw no Sim destroyed or moved by `OsActOn` (inferred).
+- With `farwakeslice` on, `sUhHomeOut`, `VisitorOut` and the `kUhWakeHomeNoOut` count (FarSimT4.cs:298) are sampled 1 frame in 8: a shorter home out-and-in is missed and the count reads about 8 times lower (inferred).
+- `WakeSlice.Due` (ScanOnce.cs) keeps household Sims out of the slicing (`player ||`). Whether that exemption stays is a question for Rodney; the switch stays off until then.
+- The game run must show: the same lot verdicts in both `cloudedscanfull` arms; no household or occupied lot clouded; no script errors; visitors with carried Sims handled.

@@ -23,6 +23,7 @@ namespace Ts3Fixes
     {
         public static bool Due(bool player, bool known, int distCm, int wakeCm, ulong id, int frame)
         {
+            // open decision: the household exemption (player), docs/handoff/clouding-scans-1231.md "Open after review"
             if (player || !known || distCm <= 2L * wakeCm) return true;
             return ((((int)(id ^ (id >> 32))) + frame) & 7) == 0;
         }
