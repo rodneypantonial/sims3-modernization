@@ -292,6 +292,20 @@ static class PwTakeTest
         Ok(w.OldPage && w.JobTake != kept, "take number used again");
     }
 
+    // finding 5: a lot that owes ids is asked less and less often, not by every take attempt, and a save always asks
+    static void OwedLimit()
+    {
+        World w = New(); w.UndoMode = 1; w.T.Begin(L, false); w.At = PwPhase.Release; w.Inside = PwEvent.Save; To(w, PwPhase.Idle);
+        Ok(w.T.Owed == 1 && w.Undos == 1, "owed");
+        for (int i = 0; i < 100; i++) w.T.Begin(L, false);
+        Ok(w.Undos <= 2, "every take attempt asks for owed ids");
+        for (int s = 0; s < 600; s++) { w.Now += 1000; w.T.Step(); }
+        Ok(w.Undos >= 8 && w.Undos <= 20, "owed ids asked " + w.Undos + " times in 600 s");
+        int n = w.Undos; w.T.Abort(0, PwEvent.Save); Ok(w.Undos == n + 1, "a save asks for owed ids");
+        w.T.Abort(0, PwEvent.Quit); Ok(w.Undos == n + 1, "a quit asks for nothing");
+        w.UndoMode = 0; w.Now += 60000; w.T.Step(); Ok(w.T.Owed == 0, "owed ids paid at last");
+    }
+
     static void Special()
     {
         // way of a kept page
@@ -439,7 +453,7 @@ static class PwTakeTest
     {
         Watchdog();
         Ok(Enum.GetValues(typeof(PwPhase)).Length == 18 && Steps.Length + Ints.Length == Enum.GetValues(typeof(PwEvent)).Length && Ints.Length == 11, "phase and event lists");
-        Core(); Closers(); AfterSwap(); TakeNumbers(); Drive(); Special(); Count();
+        Core(); Closers(); AfterSwap(); TakeNumbers(); OwedLimit(); Drive(); Special(); Count();
         Console.WriteLine(sFail == 0 ? "pagewriter ok (" + sChecks + " checks)" : "FAIL pagewriter: " + sFail + " of " + sChecks);
         return sFail == 0 ? 0 : 1;
     }

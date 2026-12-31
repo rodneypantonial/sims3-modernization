@@ -240,13 +240,14 @@ namespace Ts3Fixes
     // Single take driver, sim thread only.
     public sealed class PwTakeRun
     {
-        public const int kTakeMs = 60000, kDropMs = 15000, kOwedMs = 1000;
+        public const int kTakeMs = 60000, kDropMs = 15000, kOwedMs = 1000, kOwedMaxMs = 60000;
         struct Wait { public int Drops, Hits; public long Until; }
 
         readonly IPwGame G;
         public readonly PwCounts Counts;
         readonly Dictionary<ulong, Wait> mWait = new Dictionary<ulong, Wait>();
         readonly Dictionary<ulong, long> mOwed = new Dictionary<ulong, long>();   // lot, live time of the next try
+        readonly Dictionary<ulong, long> mGap = new Dictionary<ulong, long>();    // lot, pause after its last failed try
         readonly List<ulong> mHalf = new List<ulong>();   // half out and not booked yet
         static int sTake;   // over all runners of the process: the worker slots outlive a runner
         PwPhase mP;
@@ -285,7 +286,7 @@ namespace Ts3Fixes
                 {
                     if (G.Exempt(lot)) no = "household";
                     else if (mHalf.Contains(lot)) no = "half-out";
-                    else if (mOwed.ContainsKey(lot) && !PayOwed(lot)) no = "ids-owed";
+                    else if (mOwed.ContainsKey(lot) && (G.LiveMs() < mOwed[lot] || !PayOwed(lot))) no = "ids-owed";
                     else if (!shadow && G.LiveMs() < w.Until) no = "pause";
                     else { mFacts = G.Facts(lot); mStart = G.LiveMs(); }
                 }
@@ -309,7 +310,7 @@ namespace Ts3Fixes
         {
             if (mIn) return;
             PayHalf();
-            if (mOwed.Count != 0) PayAll();
+            if (mOwed.Count != 0) PayAll(false);
             if (mP == PwPhase.Idle) return;
             PwEvent e = PwEvent.More;
             mIn = true;
@@ -332,7 +333,11 @@ namespace Ts3Fixes
                 return;
             }
             if (mP != PwPhase.Idle) Drive(why);
-            if (why != PwEvent.Load && why != PwEvent.Quit) PayHalf();   // a save must find the booking
+            if (why != PwEvent.Load && why != PwEvent.Quit)
+            {
+                PayHalf();   // a save must find the booking
+                PayAll(true);   // and every id that can be taken back
+            }
             if (why == PwEvent.Load) Forget();
         }
 
@@ -462,8 +467,15 @@ namespace Ts3Fixes
             bool paid = false;
             try { paid = G.LotOut(lot) || Reattach(lot) == PwEvent.Done; }
             catch (Exception ex) { Threw(ex); }
-            if (paid) mOwed.Remove(lot);
-            else mOwed[lot] = G.LiveMs() + kOwedMs;
+            if (paid) { mOwed.Remove(lot); mGap.Remove(lot); }
+            else
+            {
+                // no give up and never EA's writer: the lot stays in and is asked less often
+                long gap;
+                mGap.TryGetValue(lot, out gap);
+                mGap[lot] = gap = Math.Max(kOwedMs, Math.Min(gap * 2, kOwedMaxMs));
+                mOwed[lot] = G.LiveMs() + gap;
+            }
             return paid;
         }
 
@@ -481,19 +493,19 @@ namespace Ts3Fixes
             finally { mIn = false; }
         }
 
-        void PayAll()
+        void PayAll(bool all)
         {
             mIn = true;
             try
             {
                 long now = G.LiveMs();
-                foreach (ulong lot in new List<ulong>(mOwed.Keys)) if (now >= mOwed[lot]) PayOwed(lot);
+                foreach (ulong lot in new List<ulong>(mOwed.Keys)) if (all || now >= mOwed[lot]) PayOwed(lot);
             }
             catch (Exception ex) { Threw(ex); }
             finally { mIn = false; }
         }
 
-        void Forget() { mHalf.Clear(); mOwed.Clear(); mWait.Clear(); mWhy = null; mWhyLot = 0; }
+        void Forget() { mHalf.Clear(); mOwed.Clear(); mGap.Clear(); mWait.Clear(); mWhy = null; mWhyLot = 0; }
 
         void Say(string line) { try { G.Log(line); } catch { } }
     }
