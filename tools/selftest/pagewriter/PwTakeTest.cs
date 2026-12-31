@@ -209,6 +209,12 @@ static class PwTakeTest
             else Ok(w.Mends == 1, n + ": booking not taken back");
             Ok(!w.T.Broken(L) && w.T.Owed == 0, n + ": still broken"); w.Say.Clear(); Ok(w.T.Begin(L, false), n + ": no take when whole");
         }
+        // whole again at once: the pause still holds
+        World a = New(); a.UndoMode = 1; a.Say[PwPhase.Confirm] = PwEvent.Refused; RunPlay(a, false); a.UndoMode = 0; a.Say.Clear(); a.Now += 1000; a.T.Step();
+        Ok(!a.T.Broken(L) && !a.T.Begin(L, false) && a.T.Why == "pause", "a failed undo is followed by a pause");
+        // the ids come back before the booking took: no booking of a whole lot
+        a = New(); a.UndoMode = 1; a.HalfMode = 1; a.Say[PwPhase.Confirm] = PwEvent.Refused; RunPlay(a, false); a.UndoMode = 0; a.Out = true; a.Now += 1000; a.T.Step();
+        Ok(!a.T.Broken(L) && a.T.HalfOwed == 0, "booking of a lot that is whole again");
         // the booking itself fails: still broken, asked again
         World h = New(); h.Away = false; h.UndoMode = 1; h.HalfMode = 1; h.Say[PwPhase.Confirm] = PwEvent.Refused; RunPlay(h, false);
         Ok(h.T.HalfOwed == 1 && h.T.Broken(L), "booking owed");
