@@ -160,3 +160,12 @@ builds.json: drop rows not built from our tree (finding 7).
 ## Native selftest, 2026-12-31
 Run to the end: rc 1, assertion !has("bedbit 0") at native/ts3native/played-test.h:363. Not fixed, not compared with the base.
 Compiles (EA 1.69) and TS selftests were run at 41f6755ded, before the later commits on this branch.
+
+## Review fixes A to I, 2026-12-31
+Done: A (household queues read in OsTiedAsk, before the ride answers; it also feeds the visitor clear's tie test, so that holds more with the lane off), B (kCloudedOtherSimsDeathTest, off), C, D, E (comment reworded; EA's source not opened), F, G, H.
+
+I not done (read only): OsSitNpcParty / OsSitGoHere run inside DhKeeps -> OsSitMayGo, and DhKeeps serves both asks (OsInSituation, visitor clear, identity and urn checks) and acting paths (FarTake, FarSimT4, frozen page-out, re-cloud), with a memo. Splitting needs an "acting" argument through those callers: NpcParty would remove the guest and GoHere would write mFailureHandledSims only when it is set, while asks still answer "may go" (or hold) without writing. Only reached with kCloudedOsSituations on (off).
+
+Checks after the fixes (EA 1.69): ts3fixes and ts3agent build; othersims, othersims-mover, othersims-off, visitorclear, visitorcount pass; householdexempt fails, see below.
+- householdexempt: 88 FAIL "unlisted or changed scope site" (sites.json was not updated by the port). New lines from these fixes among them: CloudedOtherSimsTied.cs (2), CloudedOtherSimsDeath.cs OsUrnOrphan home test (1). Base count not measured. To do: review the sites and list them.
+- No mutant lines added for the new code; run-mutants and selftest-all not run.
