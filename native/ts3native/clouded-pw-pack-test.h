@@ -245,6 +245,13 @@ static void TestPwShadow() {
     wchar_t page[MAX_PATH], temp[MAX_PATH], hdr[MAX_PATH];
     TpwName(page, 4, L""), TpwName(temp, 4, L".temp");
     TcoPut(page, "EA's page", 9), TcoPut(temp, "EA's temp", 9);
+    wchar_t eaHdr[MAX_PATH];  // EA's header and the row that names it
+    TpwName(eaHdr, 4, L".hdr");
+    ClPageHdr eh = {};
+    eh.lotId = TPW_ID, eh.generation = 4, eh.pkgLength = 9, eh.pkgCrc = ClCrc32((const u8*)"EA's page", 9);
+    ClHdrSeal(&eh);
+    TcoPut(eaHdr, &eh, sizeof eh);
+    g_clSet[0].seal = eh.headerCrc;
 
     TpwShadowPost(70), TpwRun();  // success
     uint32_t crc = 0, bytes = 0;
@@ -281,10 +288,37 @@ static void TestPwShadow() {
     TpwShadowEnd(73);
     HANDLE h = CreateFileW(page, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);  // failed copy: EA's page is held
     assert(h != INVALID_HANDLE_VALUE);
+    g_heldSpent = 0;
     TpwShadowPost(74), TpwRun();
     CloseHandle(h);
-    assert(TpwPoll(74) == PW_E_WRITE && TpwNoPair());
+    assert(TpwPoll(74) == PW_E_OPEN && TpwNoPair());
     TpwShadowEnd(74);
+    g_heldSpent = 0;
+    // a writer that has EA's page open does not stop the copy
+    h = CreateFileW(page, GENERIC_WRITE | DELETE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, 0, NULL);
+    assert(h != INVALID_HANDLE_VALUE);
+    TpwShadowPost(77), TpwRun();
+    CloseHandle(h);
+    assert(TpwPoll(77) == 1 && TpwIs(g_tpwCopy, "EA's page"));
+    TpwShadowEnd(77);
+    DeleteFileW(g_tpwOwn), DeleteFileW(g_tpwCopy);
+    // mismatch with EA's row: other bytes, shorter, longer, another row. Neither file of the pair is left
+    const char* const bad[] = {"EA's pagX", "EA's pag", "EA's page!", "EA's page"};
+    for (int i = 0; i < 4; i++) {
+        TpwShadow();  // only to have the names; the page changes after it
+        PwEaPkgClose(NULL);
+        TcoPut(page, bad[i], (DWORD)strlen(bad[i]));
+        if (i == 3) g_clSet[0].seal = eh.headerCrc + 1;
+        TpwShadow();
+        PwJob j = TpwJob(78, 4);
+        PwMeta m = TpwMeta();
+        m.dir = g_pwPairDir, m.ea = g_pwEa.eaPage, g_tpwTake = 78;
+        assert(PwPackMeta(&j, &m) && PwPackPost(&j));
+        TpwRun();
+        assert(TpwPoll(78) == PW_E_DIFF && TpwNoPair());
+        TcoPut(page, "EA's page", 9), g_clSet[0].seal = eh.headerCrc;
+        TpwShadowEnd(78);
+    }
     TpwShadow(), TcoPut(g_tpwCopy, "old pair", 8);  // failed rename: an old copy is never replaced
     g_heldSpent = 0;
     TpwShadowPost(75), TpwRun();
@@ -320,7 +354,7 @@ static void TestPwShadow() {
     assert(!_wcsicmp(g_pwEa.page, page) && !_wcsicmp(g_pwEa.temp, temp) && !g_pwEa.eaPage[0]);
 
     memset(&g_pwEa, 0, sizeof g_pwEa);
-    DeleteFileW(page), DeleteFileW(temp);
+    DeleteFileW(page), DeleteFileW(temp), DeleteFileW(eaHdr);
     RemoveDirectoryW(g_pwPairDir), g_pwPairDir[0] = 0;
     g_pwFree = PwDiskFree, g_pwPairs = 0, g_pwAt = TpwAt, g_clSet[0] = set0, g_clSetN = setN, g_heldSpent = 0;
 }

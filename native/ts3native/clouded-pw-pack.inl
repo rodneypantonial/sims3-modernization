@@ -10,7 +10,11 @@
 // Calls of one take: PwPackMeta, PwPackPost, PwPackPoll until it is not 0, then PwPackRow (swap) or PwPackCancel. A failed take
 // has deleted its files already; PwPackCancel after PwPackRow does nothing.
 // Shadow (armed by Mark op 28, one take): EA's page is the one the game uses, ours is only compared offline. Both the take's
-// package and its temp live in <ts3native log folder>\pwpairs, never under EA's names; the job copies EA's page beside ours.
+// package and its temp live in <ts3native log folder>\pwpairs, never under EA's names; the job copies EA's page beside ours. The
+// copy must have the length and CRC of the header EA's row names, else neither file is kept.
+// mutant: ["a changed EA page passes", " || ~c != h.pkgCrc", ""]
+// mutant: ["the row's seal is not checked", " && h->headerCrc == s->eaSeal", ""]
+// mutant: ["a writer of EA's page locks the copy out", "path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,", "path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE,"]
 // mutant: ["PwPackRow accepts a shadow slot", "if (s && s->eaTo[0]) s = NULL;", ""]
 // mutant: ["made is not cleared", "s->made = 0;  // the pair is complete", ";  // the pair is complete"]
 // mutant: ["changed bytes pass the read-back", "if (got != n || memcmp(g_pwBuf, (const BYTE*)part[i].p + o, n))", "if (got != n)"]
@@ -54,6 +58,7 @@ struct PwSlot {
     LONG prunes;    // PW_SWAPPED: prune jobs posted before the swap and not run yet; their row list does not name this page
     int made;       // bit 0 .pkg, 1 .ids, 2 .hdr: renamed into place by this take
     wchar_t eaSrc[MAX_PATH], eaTo[MAX_PATH];  // shadow only (eaTo[0]): EA's page and our copy of it
+    DWORD eaSeal;                              // shadow only: the .hdr CRC in EA's row, read on the sim thread
 };
 struct PwPart { const void* p; DWORD n; };
 static const wchar_t* const kPwExt[3] = {L"", L".ids", L".hdr"};
@@ -136,19 +141,6 @@ static void PwState(PwSlot* s, int state) {
     ReleaseSRWLockExclusive(&g_pwLock);
 }
 static int PwFail(PwSlot* s, int rc) { return s->err = GetLastError(), rc; }
-// The worker's last shadow step. The pair is whole or absent: a failure or a cancel before the rename leaves made set, so
-// PwUnlink deletes our page too.
-static int PwPairCopy(PwSlot* s) {
-    if (s->cancel) return PW_E_CANCEL;
-    if (_snwprintf_s(s->tmp, MAX_PATH, _TRUNCATE, L"%s.tmp", s->eaTo) < 0) return s->tmp[0] = 0, PW_E_OPEN;
-    if (!CopyFileW(s->eaSrc, s->tmp, TRUE)) return PwFail(s, PW_E_WRITE);
-    if (g_pwAt) g_pwAt(4);
-    if (s->cancel) return PW_E_CANCEL;
-    if (!MoveHeld(s->tmp, s->eaTo, MOVEFILE_WRITE_THROUGH)) return PwFail(s, PW_E_RENAME);
-    s->tmp[0] = 0;
-    s->made = 0;  // the pair is complete: no cancel deletes it
-    return 1;
-}
 static void PwPairLog(const PwSlot* s, int rc) {  // one line per posted pair
     ClU64 own = 0, ea = 0, t = 0;
     ClStat(s->page, &own, &t), ClStat(rc > 0 ? s->eaTo : s->eaSrc, &ea, &t);
@@ -164,6 +156,60 @@ static bool PwOpen(PwSlot* s, DWORD access, DWORD share, DWORD how) {
     return s->file != NULL;
 }
 static void PwClose(PwSlot* s) { CloseHandle(s->file), s->file = NULL; }
+// EA's page is the one the game uses: whoever writes, renames or deletes it meanwhile must not be refused because of us
+static HANDLE PwEaOpen(const wchar_t* path, const volatile LONG* cancel) {
+    int held = 0;
+    HANDLE h;
+    do h = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, NULL);
+    while (h == INVALID_HANDLE_VALUE && !*cancel && HeldWait(&held));
+    return h;
+}
+// EA's header, which must be the one its row names: the length and CRC the copy has to have
+static int PwEaHeader(PwSlot* s, ClPageHdr* h) {
+    wchar_t path[MAX_PATH];
+    if (_snwprintf_s(path, MAX_PATH, _TRUNCATE, L"%s.hdr", s->eaSrc) < 0) return PW_E_OPEN;
+    const HANDLE in = PwEaOpen(path, &s->cancel);
+    if (in == INVALID_HANDLE_VALUE) return PwFail(s, PW_E_OPEN);
+    DWORD got = 0;
+    const int rc = ReadFile(in, h, sizeof *h, &got, NULL) ? 1 : PwFail(s, PW_E_READ);
+    CloseHandle(in);
+    if (rc < 0) return rc;
+    return got == sizeof *h && h->headerCrc == ClCrc32((const u8*)h, 60) && h->headerCrc == s->eaSeal ? 1 : PW_E_DIFF;
+}
+static int PwEaStream(PwSlot* s, HANDLE in, const ClPageHdr& h) {  // EA's page into s->file
+    DWORD c = 0xFFFFFFFF, all = 0, got = 0, put = 0;
+    for (;;) {
+        if (s->cancel) return PW_E_CANCEL;
+        if (!ReadFile(in, g_pwBuf, PW_CHUNK, &got, NULL)) return PwFail(s, PW_E_READ);
+        if (!got) break;
+        if (got > h.pkgLength - all) return PW_E_DIFF;
+        if (!g_pwWrite(s->file, g_pwBuf, got, &put, NULL) || put != got) return PwFail(s, PW_E_WRITE);
+        c = CoCrcStep(c, g_pwBuf, got), all += got;
+    }
+    if (all != h.pkgLength || ~c != h.pkgCrc) return PW_E_DIFF;
+    return FlushFileBuffers(s->file) ? 1 : PwFail(s, PW_E_WRITE);
+}
+// The worker's last shadow step. The pair is whole or absent: a failure, a mismatch or a cancel before the rename leaves made
+// set, so PwUnlink deletes our page too.
+static int PwPairCopy(PwSlot* s) {
+    if (s->cancel) return PW_E_CANCEL;
+    if (_snwprintf_s(s->tmp, MAX_PATH, _TRUNCATE, L"%s.tmp", s->eaTo) < 0) return s->tmp[0] = 0, PW_E_OPEN;
+    ClPageHdr h;
+    int rc = PwEaHeader(s, &h);
+    if (rc < 0) return s->tmp[0] = 0, rc;
+    const HANDLE in = PwEaOpen(s->eaSrc, &s->cancel);
+    if (in == INVALID_HANDLE_VALUE) return s->tmp[0] = 0, PwFail(s, PW_E_OPEN);
+    rc = PwOpen(s, GENERIC_WRITE, FILE_SHARE_READ, CREATE_ALWAYS) ? PwEaStream(s, in, h) : PwFail(s, PW_E_OPEN);
+    CloseHandle(in);
+    if (rc < 0) return rc;  // PwUnlink closes and deletes the .tmp
+    PwClose(s);
+    if (g_pwAt) g_pwAt(4);
+    if (s->cancel) return PW_E_CANCEL;
+    if (!MoveHeld(s->tmp, s->eaTo, MOVEFILE_WRITE_THROUGH)) return PwFail(s, PW_E_RENAME);
+    s->tmp[0] = 0;
+    s->made = 0;  // the pair is complete: no cancel deletes it
+    return 1;
+}
 // one file of the page; *crc and *bytes are those of the bytes read back
 static int PwFile(PwSlot* s, int f, const PwPart* part, int parts, DWORD* crc, DWORD* bytes) {
     wchar_t to[MAX_PATH];
@@ -260,6 +306,8 @@ static bool PwPackMeta(const PwJob* j, const PwMeta* m) {
     if (!j->take || !j->gen || !m->dir || !m->dir[0] || m->idsN > CL_IDS_MAX || (m->idsN && !m->ids)) return false;
     wchar_t eaTo[MAX_PATH] = L"";
     ClPageName(name, 40, j->lotId, j->gen);
+    const int row = m->ea ? ClFind(g_clSet, g_clSetN, j->lotId) : -1;  // sim thread
+    const DWORD eaSeal = row >= 0 && g_clSet[row].gen == j->gen ? g_clSet[row].seal : 0;  // 0 matches no header
     if (m->ea) {
         if (!PwPairName(page, m->dir, j->lotId, j->gen, L"own") || !PwPairName(eaTo, m->dir, j->lotId, j->gen, L"ea") || wcslen(m->ea) >= MAX_PATH) return false;
     } else if (_snwprintf_s(page, MAX_PATH - 8, _TRUNCATE, L"%s\\%s", m->dir, name) < 0) return false;  // 8: ".ids.tmp"
@@ -276,7 +324,7 @@ static bool PwPackMeta(const PwJob* j, const PwMeta* m) {
     if (ok && s) {
         memset(s, 0, sizeof *s);
         s->state = PW_META, s->job.take = j->take, s->job.lotId = j->lotId, s->job.gen = j->gen, s->ids = ids, s->idsN = m->idsN;
-        wcscpy_s(s->page, page), wcscpy_s(s->eaTo, eaTo), wcscpy_s(s->eaSrc, m->ea ? m->ea : L"");
+        wcscpy_s(s->page, page), wcscpy_s(s->eaTo, eaTo), wcscpy_s(s->eaSrc, m->ea ? m->ea : L""), s->eaSeal = eaSeal;
         s->hdr.lotId = j->lotId, s->hdr.generation = j->gen, s->hdr.worldHash = m->world, s->hdr.gameGuid = m->guid, s->hdr.simTicks = m->ticks;
         s->hdr.linkStamp = m->stamp, s->hdr.objectCount = m->count, s->hdr.censusHash = m->census;
     }
