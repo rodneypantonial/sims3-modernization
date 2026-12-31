@@ -822,6 +822,7 @@ tools/ci/sandbox-run.ts PURE-TRAP
 tools/selftest/farsimsearch/run.ts PURE
 tools/selftest/recloudtrigger/run.ts PURE
 tools/selftest/visitorclear/run.ts PURE
+tools/selftest/recloudwriteslice/run.ts PURE
 tools/selftest/visitorcount/run.ts PURE
 tools/selftest/cloudscope/run.ts PURE
 tools/selftest/othersims/run.ts PURE

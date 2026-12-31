@@ -26616,6 +26616,8 @@ Gate papers 12-29: docs/12394-save-join.md and a fix-ledger row. Still not run i
 
 ## Clouding release build (2026-12-28): merged, built, not run in game
 
+- 2026-12-29 (branch `feature/recloud-slicewrite-1229`, offline only, NOT connected): sliced re-cloud write, driver core plus a per-record change check (`docs/handoff/recloud-slicewrite-1229.md`). RUN FIRST `recloud-write-hash-1228-ea` (r3 branch) and the `recloud-commit:` laps before connecting it.
+
 `merge/clouding-release-1228` joins the reviewed clouding lanes (routes, trip hold, lot repair, save keep-old, sliced re-cloud walks, commit-step timers). Set `clouding-release-1228` (asi 0.36.379-clrel1228; ts3fixes for Steam 1.67 and EA 1.69). Handoff: `docs/handoff/clouding-merge-1228.md`. The sliced walks and timers never ran in game. No release without Rodney.
 
 ## Clouding release: review fix lanes (2026-12-29): merged, not built as a set, not run in game
