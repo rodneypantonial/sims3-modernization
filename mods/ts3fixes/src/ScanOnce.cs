@@ -16,6 +16,18 @@ namespace Ts3Fixes
         public void Give(System.Collections.Generic.List<ulong> l) { l.Clear(); mSpare = l; }
     }
 
+    // farwakeslice: which held Sims get the full wake check this frame. Household or unknown scope, no known position and anything
+    // within twice the wake radius: every frame. The rest: one frame in 8, by id (a list position shifts when a Sim leaves), so
+    // their wake, of any cause, is at most 7 frames late.
+    public static class WakeSlice
+    {
+        public static bool Due(bool player, bool known, int distCm, int wakeCm, ulong id, int frame)
+        {
+            if (player || !known || distCm <= 2L * wakeCm) return true;
+            return ((((int)(id ^ (id >> 32))) + frame) & 7) == 0;
+        }
+    }
+
     public delegate T ScanMake<T>();
 
     public class ScanOnce<T> where T : class

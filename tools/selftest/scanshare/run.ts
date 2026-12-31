@@ -33,11 +33,17 @@ const SHAPES: [string, string][] = [
   ['CloudedVisitorClear.cs', 'Sim[] all = RtSliceSims();   // one read a scan slice\n                Dictionary<Sim, bool> carriers = sSliceCar.Get('],
   ['CloudedVisitorClear.cs', 'Sim[] all = Sims3.Gameplay.Queries.GetObjects<Sim>();\n            RtMovers m = RtScan(all);'],
   // C: switches once a frame, one reused id list
-  ['FarSimT4.cs', 'bool farWake = ShortcutOn("unloaddesimfarwake"), homeWake = ShortcutOn("unloaddesimhomewake"), release = ShortcutOn("recloudrefusalrelease");'],
+  ['FarSimT4.cs', 'bool farWake = ShortcutOn("unloaddesimfarwake"), homeWake = ShortcutOn("unloaddesimhomewake"), release = ShortcutOn("recloudrefusalrelease")'],
   ['FarSimT4.cs', 'List<ulong> ids = sFt4IdBuf.Take(ShortcutOn("cloudedscanfull"));\n                foreach (ulong id in sFt4.Ids(ids))'],
   ['FarSimT4.cs', 'sFt4IdBuf.Give(ids);\n                if (sFpCore == null) return;\n                ids = sFt4IdBuf.Take(ShortcutOn("cloudedscanfull"));\n                foreach (ulong id in Fp.Ids(ids))'],
   ['FarSimT4Core.cs', 'into.Clear(); into.AddRange(mPh.Keys); return into;'],
   ['FarSimParkCore.cs', 'into.Clear(); into.AddRange(mPark.Keys); into.Sort(); return into;'],
+  // D: default off; the slice test uses the same place and radius as the full check
+  ['Instantiator.cs', 'kFarWakeSlice = false;'],
+  ['Fixes.cs', 'case "farwakeslice": return Instantiator.kFarWakeSlice;'],
+  ['FarSimT4.cs', 'if (slice && !WakeSlice.Due(IsPlayerDesc(d), live || sFt4Pos.ContainsKey(id), FsDistCm(at), wakeCm, id, sFt4FrameNo)) continue;'],
+  ['FarSimT4.cs', 'FsDistCm(at), wakeCm);'],
+  ['FarSimT4.cs', 'sFt4FrameNo++;\n'],
 ];
 const shapes = (files: (f: string) => string) => SHAPES.filter(([f, t]) => !files(f).includes(t));
 
@@ -53,6 +59,11 @@ const MUTANTS: [string, string, string][] = [
   ['always shares', 'if (!mOpen) return make();', ''],
   ['a given list keeps its ids', 'l.Clear(); mSpare = l;', 'mSpare = l;'],
   ['two callers get one list', 'if (!fresh) mSpare = null;', ''],
+  ['household waits its turn', 'if (player || !known', 'if (!known'],
+  ['unknown place waits its turn', 'if (player || !known ||', 'if (player ||'],
+  ['near only inside the radius', '2L * wakeCm', 'wakeCm'],
+  ['far never checked', '& 7) == 0;', '& 7) == 8;'],
+  ['slice ignores the id', '(((int)(id ^ (id >> 32))) + frame)', '(frame)'],
   ['old path reuses', 'List<ulong> l = fresh ? null : mSpare;', 'List<ulong> l = mSpare;'],
 ];
 for (const [n, a, b] of MUTANTS) {

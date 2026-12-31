@@ -3047,6 +3047,7 @@ namespace Ts3Fixes
                 case "recloudrefusalrelease": return Instantiator.kRecloudRefusalRelease;  // FarTake.cs UhRefused: a final re-cloud refusal gives the lot's far takes back
                 case "unloaddesimhomewake": return Instantiator.kUnloadDesimHomeWake;  // FarSimT4.cs Ft4Frame: a held clouding take whose home is in wakes (gap2-rerun4, docs/405 §23), off
                 case "cloudedscanfull": return Instantiator.kCloudedScanFull;  // ScanOnce.cs: A/B only, on = the old full reads in the visitor, recloud and far-wake scans
+                case "farwakeslice": return Instantiator.kFarWakeSlice;  // FarSimT4.cs Ft4Frame: far held Sims checked one frame in 8
                 case "unloaddesimfarwake": return Instantiator.kUnloadDesimFarWake;  // FarSimT4.cs Ft4Frame + FarTake.cs: clouding takes wake on the clouding radius (docs/410 S3)
                 case "unloaddesimfarblock": return Instantiator.kUnloadDesimFarBlock;  // FarTake.cs UhTick: taken visitors held at home (docs/410 S4); OFF: S4 needs a liveness check (docs/1002 G4)
                 case "householdtargets": return Instantiator.kHouseholdTargets;  // CloudedRecloud.cs HwIdLot, CloudedSaveLoad.cs CslStage, CareerLogic.cs

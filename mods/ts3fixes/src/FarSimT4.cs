@@ -258,6 +258,8 @@ namespace Ts3Fixes
         // One sim frame on the shadow task, after FS-7's restores (FarSimShadow.cs).
         static readonly IdBuffer sFt4IdBuf = new IdBuffer();
 
+        static int sFt4FrameNo;
+
         static void Ft4Frame(long now)
         {
             bool on = Ft4On();
@@ -272,7 +274,8 @@ namespace Ts3Fixes
                 // K4 rest (docs/handoff/cand-review-1213.md): no approach wake for a household the player evicted; once a real second
                 if (T4.NearMay(us, sFt4LostUs)) { sFt4LostUs = us; Ft4DropHomeLost(); UhStale(us); }
                 // the switches once a frame and one reused id list: both were read and made again per held Sim
-                bool farWake = ShortcutOn("unloaddesimfarwake"), homeWake = ShortcutOn("unloaddesimhomewake"), release = ShortcutOn("recloudrefusalrelease");
+                bool farWake = ShortcutOn("unloaddesimfarwake"), homeWake = ShortcutOn("unloaddesimhomewake"), release = ShortcutOn("recloudrefusalrelease"), slice = ShortcutOn("farwakeslice");
+                sFt4FrameNo++;
                 List<ulong> ids = sFt4IdBuf.Take(ShortcutOn("cloudedscanfull"));
                 foreach (ulong id in sFt4.Ids(ids))
                 {
@@ -291,8 +294,10 @@ namespace Ts3Fixes
                         Vector3 at = live ? p.Position : sFt4Pos.ContainsKey(id) ? sFt4Pos[id] : Vector3.Zero;
                         // [Steam docs/410 S3, for Dalexlol's review] a clouding take (no placeholder) wakes on the clouding radius, not R_far
                         bool cld = sUhNoPh.ContainsKey(id) && farWake;
+                        int wakeCm = UnloadDesimCore.WakeCm(sUhNoPh.ContainsKey(id), cld, sFs.C.FarRadiusCm, kUhCldCm);
+                        if (slice && !WakeSlice.Due(IsPlayerDesc(d), live || sFt4Pos.ContainsKey(id), FsDistCm(at), wakeCm, id, sFt4FrameNo)) continue;   // docs/handoff/clouding-scans-1231.md D
                         int k = T4.MustWake(d != null && d.IsValidDescription, IsPlayerDesc(d), Ft4AgeOk(d),   // IsPlayerDesc: null, no household and no active household count as household (12-08 fix)
-                            live && World.IsObjectOnScreen(p.ObjectId), FsDistCm(at), UnloadDesimCore.WakeCm(sUhNoPh.ContainsKey(id), cld, sFs.C.FarRadiusCm, kUhCldCm));
+                            live && World.IsObjectOnScreen(p.ObjectId), FsDistCm(at), wakeCm);
                         bool hw = false, atHold = false;   // gap2-rerun4 (unloaddesimhomewake): a held clouding take whose home is in wakes like an approach
                         if (k < 0 && d != null && sUhNoPh.ContainsKey(id) && homeWake)
                         {

@@ -59,6 +59,24 @@ static class ScanTest
         List<ulong> again = buf.Take(false);
         Check(ReferenceEquals(a, again) && again.Count == 0, "the given list comes back empty");
 
+        // farwakeslice: who is checked every frame, and how late anyone else can be
+        int[] perFrame = new int[8];
+        for (ulong id = 0xABCDEF0000000000UL; id < 0xABCDEF0000000040UL; id++)
+        {
+            int last = -1, worst = 0;
+            for (int f = 0; f < 64; f++)
+            {
+                Check(WakeSlice.Due(true, true, 999999, 100, id, f), "household or unknown scope every frame");
+                Check(WakeSlice.Due(false, false, 999999, 100, id, f), "unknown place every frame");
+                Check(WakeSlice.Due(false, true, 200, 100, id, f), "twice the radius every frame");
+                if (!WakeSlice.Due(false, true, 201, 100, id, f)) continue;
+                worst = Math.Max(worst, f - last - 1); last = f; perFrame[f & 7]++;
+            }
+            Check(last >= 0 && Math.Max(worst, 63 - last) == 7, "a far Sim waits 7 frames at most, got " + worst);
+            if (sBad != 0) break;
+        }
+        foreach (int n in perFrame) Check(n == 64, "far Sims are spread over the frames, got " + n);
+
         Console.WriteLine(sBad == 0 ? "scanshare rules ok" : "scanshare rules FAIL " + sBad);
         return sBad == 0 ? 0 : 1;
     }
