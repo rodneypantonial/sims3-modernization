@@ -39,9 +39,9 @@ const pins: Pin[] = [
   ['Global hold off for the alarm capture', (_, p) => p.includes('FpoGlobalRelease(s.Id, true); RcSliceTimers(s);'), 'FpoGlobalRelease(s.Id, true); ', '', 'p'],
   ['row in, record threw: booked out', (_, p) => /sRcDamaged = true; L\.Slice = null; mOut\.Remove\(lot\);[^}]*RcDropThrew\(s, x\);/.test(p), 'RcDropThrew(s, x);', '', 'p'],
   ['cancelled detach: no half out', (_, p) => /if \(RcSliceDetach\(L\.Slice\)\) return 1;\n\s*mOut\.Remove\(lot\);/.test(p), 'mOut.Remove(lot);   // cancelled', '// cancelled', 'p'],
-  ['shadow: driver behind the switch only', r => r.split('PwShadowRun(').length === 2 && /\n {12}if \(PwShadowOn\(\)\)[^\n]*\n {12}\{\n[^\n]*\n {16}try \{ PwShadowRun\(/.test(r), 'if (PwShadowOn())', 'if (true)', 'r'],
-  ['shadow: no result for EA\'s path', r => { const i = r.indexOf('if (PwShadowOn())'), b = r.slice(i, r.indexOf('RcLap("shadow");', i)); return i > 0 && !/ans\[|\brc\b|yield/.test(b); }, 'through = true; }', 'through = true; ans[0] = "x"; }', 'r'],
-  ['shadow: off means off', (_, p) => p.includes('return on && !ShortcutOn("cloudedownpage");'), 'return on && !ShortcutOn("cloudedownpage");', 'return true;', 'p'],
+  ['shadow: driver behind the switch only', r => r.split('PwShadowRun(').length === 2 && /\n {16}try \{ if \(PwShadowOn\(\)\) \{ PwShadowRun\(/.test(r), 'if (PwShadowOn())', 'if (true)', 'r'],
+  ['shadow: no result for EA\'s path', r => { const i = r.indexOf('if (PwShadowOn())'), b = r.slice(i, r.indexOf('finally', i)); return i > 0 && !/ans\[|\brc\b|yield/.test(b); }, 'through = true; }', 'through = true; ans[0] = "x"; }', 'r'],
+  ['shadow: off means off', (_, p) => p.includes('if (!ShortcutOn("cloudedownpageshadow")) return false;') && p.includes('return !ShortcutOn("cloudedownpage");'), 'return !ShortcutOn("cloudedownpage");', 'return true;', 'p'],
   ['counted seal for the shadow port only', (_, p) => p.includes('return PwNat.Seal(take); }, Shadow || kSealCounted);') && p.includes('const bool kSealCounted = false;') && p.split('.Shadow = true').length === 2, 'const bool kSealCounted = false;', 'const bool kSealCounted = true;', 'p'],
   ['record threw: refused', (_, p) => p.includes('return "drop-record-threw";'), 'return "drop-record-threw";', 'return null;', 'p'],
 ];

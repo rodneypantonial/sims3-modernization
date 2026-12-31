@@ -2097,6 +2097,7 @@ namespace Ts3Fixes
                 try { if (PwShadowOn()) { PwShadowRun(lot, vector, kinds, rkKept != null || RkOn(id) || rkDrop.Exists(RcIsHull)); RcLap("shadow"); } through = true; }
                 finally { if (!through) { RcDropRecord(sl, rkDrop, rkKept, rkKinds, seeded); RcDropDue(sl); RcDropThrew(sl, new InvalidOperationException("pw-shadow: reset")); } }   // only a ResetException: book the lot before it goes on
             }
+#endif
             RcDropRecord(sl, rkDrop, rkKept, rkKinds, seeded);
             RcDropDue(sl);
             string dropFail = null;
