@@ -19,7 +19,12 @@ namespace Ts3Fixes
         {
             OsAnswer a;
             string tie;
-            try { if (OsRideHold(s, lot, out a)) return a; tie = OsTie(s); }
+            try
+            {
+                // before the ride answers: they can let the Sim go
+                if (OsQueuedByHousehold(s)) tie = OtherSimsMoverCore.Tie(false, false, false, false, false, true, false, false);
+                else { if (OsRideHold(s, lot, out a)) return a; tie = OsTie(s); }
+            }
             catch (Exception) { tie = OtherSimsMoverCore.Tie(true, false, false, false, false, false, false, false); }
             if (tie != null) return OsHold(OtherSimsCore.kTied, tie);
             a = new OsAnswer(); a.Type = OtherSimsCore.kNotMine; a.Act = OtherSimsCore.kPass; a.Why = "no tie";
@@ -43,6 +48,24 @@ namespace Ts3Fixes
             foreach (Situation x in s.Autonomy.SituationComponent.Situations)
                 if (x != null && OtherSimsMoverCore.SituationHolds(x == job, x is GroupInteractionSituation)) return true;
             return job == null && DhKeeps(s);   // a situation that names the Sim without listing it
+        }
+
+        // a household Sim (CqHousehold, unknown scope included) has something queued on this Sim.
+        // One pass over the queues; the scope test only on a hit, so nothing is built per Sim
+        static bool OsQueuedByHousehold(Sim s)
+        {
+            foreach (Sim h in LotManager.Actors)
+            {
+                if (h == null || h == s || h.InteractionQueue == null) continue;
+                foreach (InteractionInstance i in h.InteractionQueue.InteractionList)
+                {
+                    if (i == null || (i.Target as Sim) != s) continue;
+                    string why;
+                    if (CqHousehold(h, out why)) return true;
+                    break;
+                }
+            }
+            return false;
         }
 
         static bool OsQueuedOnHousehold(Sim s)

@@ -28,10 +28,13 @@ const inMover: Row[] = [
   ['riding posture', 's.IsInRidingPosture'], ['on a horse', 'on.SimDescription.IsHorse'], ['carried', 'rides, on != null, out type'],
 ];
 const inTied: Row[] = [
-  ['ride first', 'if (OsRideHold(s, out a)) return a;'], ['a throw holds', 'catch (Exception) { tie = OtherSimsMoverCore.Tie(true,'],
+  ['ride first', 'if (OsRideHold(s, lot, out a)) return a;'],
+  ['household queue before the ride', 'if (OsQueuedByHousehold(s)) tie = OtherSimsMoverCore.Tie(false, false, false, false, false, true,'],
+  ['household queue: all actors', 'foreach (Sim h in LotManager.Actors)'], ['household queue: target is the Sim', '(i.Target as Sim) != s) continue;'],
+  ['household queue: scope test', 'if (CqHousehold(h, out why)) return true;'], ['a throw holds', 'catch (Exception) { tie = OtherSimsMoverCore.Tie(true,'],
   ['no household holds', 'if (d == null || hh == null) return OtherSimsMoverCore.Tie(true,'], ['a tie holds', 'if (tie != null) return OsHold('],
   ['linked', 'HhLinkedNpc(s, s.CurrentInteraction), OsInSituation(s), TieGuest(s, d, hh), TiePhone(hh)'],
-  ['queued, opportunity, pregnant', 'OsQueuedOnHousehold(s), FqOppTie(hh, s), d.IsPregnant)'],
+  ['queued, opportunity, pregnant', 'OsQueuedOnHousehold(s), FqOppTie(hh, s), OsPregHolds(d))'],
   ['own service job', 'SituationHolds(x == job, x is GroupInteractionSituation)) return true;'], ['naming situation', 'return job == null && DhKeeps(s);'], ['queue target', 't != s && IsPlayerSim(t)) return true;'],
 ];
 const source = (m: string, t: string): string[] => [
