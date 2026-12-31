@@ -565,6 +565,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedSaveMergeMeasure value="False" />
     <kCloudedLeftovers value="True" />
     <kCloudedOwnedHold value="True" />
+    <kCloudedLotEvents value="True" />
     <kCloudedModPlaced value="True" />
     <kCloudedSlicedPageIn value="True" />
     <kCloudedPageInEta value="True" />
