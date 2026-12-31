@@ -133,6 +133,8 @@ export async function nativeWindowStep(s: { cmd: string; args?: any }, native: (
 // such line yet); beat: first wait up to untilS s for a NEW log line matching it, written right before the value's line, so a
 // once-a-minute counter line is read after the window and not before it. agent {cmd, args} + path: a number from an agent answer.
 // value_check: value - mark must meet atLeast / atMost; polled every 1 s up to untilS s. A never-fired case says "hollow": "<text>".
+// value_mark {name, clock: true} keeps the wall time; value_check {since: <that name>, untilS} counts untilS and tookS from it and fails
+// when the value is met later than untilS (ts3native.log lines carry no time).
 // mutant: ["upper bound ignored", "&& v - m <= (a.atMost ?? Infinity)", ""]
 // mutant: ["lower bound ignored", "v - m >= (a.atLeast ?? -Infinity) &&", ""]
 // mutant: ["beat not waited for", "if (a.beat) {", "if (false) {"]
@@ -140,7 +142,7 @@ export async function nativeWindowStep(s: { cmd: string; args?: any }, native: (
 // mutant: ["check without a mark passes", "s.cmd === 'value_check' && !marks.has(name)", "false"]
 export async function valueWindowStep(s: { cmd: string; args?: any; hollow?: string }, io: { log: () => string; ag: (cmd: string, args?: any) => Promise<any> },
   marks: Map<string, number>, pollMs = 1000): Promise<{ ok: boolean; result?: unknown; error?: string }> {
-  const a = s.args ?? {}, name = String(a.name ?? ''), t0 = Date.now(), until = Number(a.untilS ?? 0) * 1000;
+  const a = s.args ?? {}, name = String(a.name ?? ''), t0 = a.since ? marks.get(a.since)! : Date.now(), until = Number(a.untilS ?? 0) * 1000;
   const wait = () => new Promise(r => setTimeout(r, pollMs)), left = () => Date.now() - t0 < until;
   const read = async (): Promise<number> => {
     if (a.log) { const m = [...io.log().matchAll(new RegExp(a.log, 'gm'))].at(-1); return m ? Number(m[1]) : 0; }
@@ -148,6 +150,8 @@ export async function valueWindowStep(s: { cmd: string; args?: any; hollow?: str
     return r?.ok && typeof v === 'number' ? v : NaN;
   };
   if (s.cmd === 'value_check' && !marks.has(name)) return { ok: false, error: `value_check: no value_mark "${name}" before it` };
+  if (a.since && t0 === undefined) return { ok: false, error: `value_check ${name}: no value_mark "${a.since}" before it` };
+  if (s.cmd === 'value_mark' && a.clock) { marks.set(name, Date.now()); return { ok: true, result: { mark: name } }; }
   if (a.beat) {
     const count = () => [...io.log().matchAll(new RegExp(a.beat, 'gm'))].length, n0 = count();
     while (count() <= n0) { if (!left()) return { ok: false, error: `${s.cmd} ${name}: no new log line /${a.beat}/ in ${a.untilS ?? 0} s` }; await wait(); }
@@ -157,6 +161,7 @@ export async function valueWindowStep(s: { cmd: string; args?: any; hollow?: str
   if (s.cmd === 'value_mark') { if (Number.isNaN(v)) return { ok: false, error: `value_mark ${name}: no number` }; marks.set(name, v); return { ok: true, result: { mark: name, value: v } }; }
   const m = marks.get(name)!, good = () => v - m >= (a.atLeast ?? -Infinity) && v - m <= (a.atMost ?? Infinity);
   while (!good() && left()) { await wait(); v = await read(); }
+  if (good() && a.since && Date.now() - t0 > until) return { ok: false, error: `value_check ${name}: met ${Math.round((Date.now() - t0) / 1000)} s after ${a.since}, limit ${a.untilS} s` };
   return good() ? { ok: true, result: { name, value: v, change: v - m, tookS: Math.round((Date.now() - t0) / 1000) } }
     : { ok: false, error: `${s.hollow ? `hollow repro: ${s.hollow}; ` : ''}value_check ${name}: change ${v - m} (${m} -> ${v}), want ${a.atLeast !== undefined ? `>= ${a.atLeast}` : ''}${a.atMost !== undefined ? ` <= ${a.atMost}` : ''}` };
 }
@@ -326,6 +331,13 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
   vn = 36;
   assert.equal((await valueWindowStep({ cmd: 'value_check', args: { name: 't', agent: { cmd: 'time' }, path: 'm.t', atLeast: 31 } }, vio, vm, 1)).ok, true);
   assert.equal((await valueWindowStep({ cmd: 'value_mark', args: { name: 'x', agent: { cmd: 'time' }, path: 'm.q' } }, vio, vm, 1)).ok, false);
+  // since a kept clock mark: tookS and the limit count from it, a value met too late fails
+  await valueWindowStep({ cmd: 'value_mark', args: { name: 'live', clock: true } }, vio, vm, 1);
+  vm.set('live', Date.now() - 30000);
+  const since = { ...own, atLeast: 1, since: 'live' };
+  assert.equal(((await valueWindowStep({ cmd: 'value_check', args: { ...since, untilS: 60 } }, vio, vm, 1)).result as any).tookS, 30);
+  assert.match((await valueWindowStep({ cmd: 'value_check', args: { ...since, untilS: 20 } }, vio, vm, 1)).error ?? '', /limit 20 s/);
+  assert.match((await valueWindowStep({ cmd: 'value_check', args: { ...since, since: 'nope' } }, vio, vm, 1)).error ?? '', /no value_mark "nope"/);
   // every repros.json regex compiles and its regexCases hold; the 2026-11-24 unescaped key is caught
   assert.deepEqual(reproRegexErrors(JSON.parse(readFileSync(new URL('./repros.json', import.meta.url), 'utf8'))), []);
   { // epvenue second new game: only the reload's own census line passes, not an earlier in-session re-cloud in

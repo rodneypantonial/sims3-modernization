@@ -441489,9 +441489,33 @@
               "path": "household"
             }
           ],
-          "everyS": 10,
+          "everyS": 2,
           "maxS": 900
         }
+      },
+      {
+        "cmd": "picker_state",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            }
+          ],
+          "everyS": 1,
+          "maxS": 300
+        },
+        "note": "home world live (LiveModeState and household)"
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "home-live",
+          "clock": true
+        },
+        "note": "start of the 60 s: the loading screen before this is not counted"
       },
       {
         "cmd": "clock_state",
@@ -441534,9 +441558,10 @@
           "name": "filled",
           "log": "born pagein-native [^\\n]*vanilla=([0-9]+) [^\\n]*left=0\\b",
           "atLeast": 1,
-          "untilS": 60
+          "untilS": 60,
+          "since": "home-live"
         },
-        "note": "the background fill brings every out lot back (no forced page-in); 3-7 s expected after the trip, 60 s is the limit, the result shows the real time (tookS)"
+        "note": "the background fill brings every out lot back (no forced page-in); 60 s from the home world being live is the limit (loading screen left out), later = FAIL; tookS shows the real time (seen at the first poll, so an upper bound)"
       },
       {
         "cmd": "reflect_call",
