@@ -903,10 +903,18 @@ namespace Ts3Fixes
         static partial void PwSavePass(bool travel, ref int broken);
         const string kPwBrokenNotice = "Some things in a lot could not be put back before saving, so this save may not have them.";
 
-        // never stops the save: what is still owed right before the write is warned about once, with the previous save kept
+        static partial void PwSaveLost(ref int lost);
+        const string kPwLostNotice = "Some links to things in a lot could not be restored, so this save may not have them.";
+
+        // never stops the save: what is still owed or lost right before the write is warned about once, with the previous save kept
         static void PwSaveWarn(bool travel)
         {
-            int broken = 0; try { PwSavePass(travel, ref broken); if (broken > 0) SgNotice(kPwBrokenNotice + SbCopyText(SbCopyOld(travel))); }
+            int broken = 0, lost = 0;
+            try
+            {
+                PwSavePass(travel, ref broken); PwSaveLost(ref lost);   // the pass first: it can lose a ref
+                if (broken > 0 || lost > 0) SgNotice((broken > 0 ? kPwBrokenNotice : kPwLostNotice) + SbCopyText(SbCopyOld(travel)));
+            }
             catch (Exception x) { ShortcutLog("save-barrier: page writer owed threw " + x.GetType().Name); }
         }
 

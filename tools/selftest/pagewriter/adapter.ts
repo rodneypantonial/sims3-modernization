@@ -21,11 +21,17 @@ function run(text: string, tag: string, take = join(SRC, 'CloudedPwTake.cs')): s
 }
 
 // wiring: the switch ships 0, every end of the frozen steps closes the take, no way on to EA's writer behind the switch
-const R = read('CloudedRecloud.cs'), F = read('CloudedFrozenPageOut.cs');
+const R = read('CloudedRecloud.cs'), F = read('CloudedFrozenPageOut.cs'), G = read('CloudedPwAdapter.cs'), B = read('CloudedSaveBarrier.cs');
 const wires: [string, boolean][] = [
   ['ships 0', /bool kCloudedOwnPage = false;/.test(read('Instantiator.cs')) && readFileSync(join(ROOT, 'tools/setup/build-fixes.ts'), 'utf8').includes('<kCloudedOwnPage value="False" />')],
   ['clear closes the take', F.includes('static void FpoFClear() { PwLeave(')], ['cancel names its reason', F.includes('PwLeave(id, w); FpoFClear();')],
   ['world load', F.includes('static void FpoReset() { PwWorldLoad();')],
+  ['save pays what is owed', /static partial void PwSavePass\(bool travel, ref int broken\)\s*\{\s*if \(sPwPlay == null\) return;\s*PwLeave\(0, travel \? "travel" : "save"\);\s*broken = sPwPlay\.Run\.Owed \+ sPwPlay\.Run\.HalfOwed;/.test(G)],
+  ['lost refs read', G.includes('static partial void PwSaveLost(ref int lost) { if (sPwPlay != null) lost = sPwPlay.TakeLost(); }')],
+  ['lost refs read only by the warning', B.split('PwSaveLost(ref lost);').length === 2 && /static void PwSaveWarn[^]{0,200}PwSaveLost\(ref lost\);/.test(B)],
+  ['warns once, never stops', /if \(broken > 0 \|\| lost > 0\) SgNotice\([^\n]*SbCopyText\(SbCopyOld\(travel\)\)\);/.test(B) && /static void PwSaveWarn/.test(B) && /catch \(Exception x\) \{ ShortcutLog\("save-barrier: page writer owed threw/.test(B)],
+  ['switch 0 makes no adapter', R.split('PwBegin(').length === 2 && /why == null && PwOn\(\)[^]{0,900}PwBegin\(/.test(R) && /static long PwWaitMs\(ulong id\) \{ return sPwPlay != null && /.test(G)],
+  ['RcOut refuses only through the pause', F.includes('if (PwWaitMs(id) > 0) return "recloud: REFUSED own page pause')],
   ['no fallback to EA', /while \(PwStep\(\)\) yield return true;[^]{0,500}?yield break;\n/.test(R)],
 ];
 let bad = 0;
@@ -62,6 +68,10 @@ if (process.argv.includes('--mutate') && !bad) {
     ['more read as done', 'return rc == 0 ? PwEvent.Done : rc == 1 ? PwEvent.More : No(PwEvent.Fail, "native-slice', 'return rc >= 0 ? PwEvent.Done : No(PwEvent.Fail, "native-slice'],
     ['start not checked', 'if (rc != 0) return No(PwEvent.Fail, "native-start', 'if (rc > 0) return No(PwEvent.Fail, "native-start'],
     ['bytes lost', 'Bytes = bytes;', ''],
+    ['page-in losses not counted', ' + (int)Math.Max(0, d - mDangleSeen)', ''],
+    ['take losses said again', 'mLostSeen = Run.LostRefs; mDangleSeen = d;', 'mDangleSeen = d;'],
+    ['old count kept over a load', 'mHold.Clear(); mDangleSeen = 0; }', 'mHold.Clear(); }'],
+    ['losses from before counted', 'mDangleSeen = p.IdsLost(); }', '}'],
     ['longest step lost', 'if (now - t > mLongest) mLongest = now - t;', ''],
   ];
   let killed = 0;

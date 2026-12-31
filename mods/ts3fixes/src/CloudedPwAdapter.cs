@@ -136,6 +136,16 @@ namespace Ts3Fixes
         static bool PwBroken(ulong lot) { return sPwPlay != null && sPwPlay.Broken(lot); }
         static void PwWhole(ulong lot) { if (sPwPlay != null) sPwPlay.Whole(lot); }
 
+        // a save or trip: every take ends, what is owed is paid, the rest is counted for the warning
+        static partial void PwSavePass(bool travel, ref int broken)
+        {
+            if (sPwPlay == null) return;
+            PwLeave(0, travel ? "travel" : "save");
+            broken = sPwPlay.Run.Owed + sPwPlay.Run.HalfOwed;
+        }
+
+        static partial void PwSaveLost(ref int lost) { if (sPwPlay != null) lost = sPwPlay.TakeLost(); }
+
         static bool PwStep() { sPwPlay.Step(); return sPwPlay.Open; }
 
         // every step in which the game runs: not paused, no save. Outside a take it pays what an earlier one owes.

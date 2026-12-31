@@ -46,7 +46,7 @@ sealed class Port : IPwPort, IPwWorld
     public bool Play = true; public bool OutOfPlay() { return !Play; }
     public PwEvent Compare(int t, out string c) { c = null; return PwEvent.Unknown; }
     public PwFacts Facts(ulong l) { return new PwFacts(); } public void Tasks(ulong l, out int a, out int b) { a = b = -1; }
-    public void Reattach(ulong l) { C("reattach"); Ids = 0; } public int IdsHeld(ulong l) { return Ids; } public long IdsLost() { return 0; } public bool LotOut(ulong l) { return Out; }
+    public void Reattach(ulong l) { C("reattach"); Ids = 0; Dangle += ReattachLoses; } public int IdsHeld(ulong l) { return Ids; } public long Dangle; public int ReattachLoses; public long IdsLost() { return Dangle; } public bool LotOut(ulong l) { return Out; }
     public void Log(string s) { Lines.Add(s); }
     // the world of the final check
     public ulong[] LastWas = new ulong[0];   // no check yet: a named check fails, not a null reference
@@ -155,6 +155,10 @@ static class T
         p = new Port(); p.GateNo = "festival"; y = Run(p); Ok(y.WaitMs(1) == 10000, "wait: the take's own pause " + y.WaitMs(1));
         p = new Port(); p.Play = false; p.GateNo = "festival"; y = Run(p); Ok(y.WaitMs(1) == 40000, "wait: the pause held here " + y.WaitMs(1));
         Ok(y.WaitMs(2) == 0, "wait: another lot");
+        p = new Port(); p.ReleaseNo = "ids"; p.ReattachLoses = 1; y = Run(p); Ok(y.TakeLost() > 0, "lost: a ref the take could not attach"); Ok(y.TakeLost() == 0, "lost: said once");
+        p = new Port(); p.Dangle = 3; y = new PwPlay(p); Ok(y.TakeLost() == 0, "lost: from before the first take");
+        p.Dangle = 4; Ok(y.TakeLost() == 1, "lost: at a later page-in");
+        y.Abort(0, PwEvent.Load, "load"); p.Dangle = 1; Ok(y.TakeLost() == 1, "lost: the game clears the count at a load");
         Console.WriteLine(sBad == 0 ? "pagewriter adapter ok " + sN : "FAILED " + sBad); return sBad == 0 ? 0 : 1;
     }
 }

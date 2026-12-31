@@ -290,7 +290,17 @@ namespace Ts3Fixes
         bool mToEa;
         public string Result = "-";     // of the last take: written, half, stays
 
-        public PwPlay(IPwPort p) { P = p; A = new PwAdapter(p); Run = new PwTakeRun(A, new PwCounts()); }
+        public PwPlay(IPwPort p) { P = p; A = new PwAdapter(p); Run = new PwTakeRun(A, new PwCounts()); mDangleSeen = p.IdsLost(); }
+
+        int mLostSeen; long mDangleSeen;
+        // refs lost since last asked: by a take that was mended at a save, or at any attach (a later page-in too)
+        public int TakeLost()
+        {
+            long d = P.IdsLost();
+            int n = Run.LostRefs - mLostSeen + (int)Math.Max(0, d - mDangleSeen);
+            mLostSeen = Run.LostRefs; mDangleSeen = d;
+            return n;
+        }
 
         public bool Open { get { return mLot != 0; } }
 
@@ -324,7 +334,7 @@ namespace Ts3Fixes
             long t = P.NowUs();
             if (mLot != 0 && (lot == 0 || lot == mLot) && A.Reason == null) A.Reason = name;
             Run.Abort(lot, why);
-            if (why == PwEvent.Load) mHold.Clear();
+            if (why == PwEvent.Load) { mHold.Clear(); mDangleSeen = 0; }   // the game clears its count at a load
             After(t);
             if (why == PwEvent.Load) A.WorldGone();
         }
