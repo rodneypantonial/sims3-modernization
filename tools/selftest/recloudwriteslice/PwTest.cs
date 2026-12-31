@@ -189,7 +189,7 @@ static partial class SliceTest
         }
         f = new Fake(); p = Pw(f, 10, out d); while (!p.Step(30)) { }
         int asked = 0;
-        Check("pw: stale only after the seal's own code", !p.Seal(() => ++asked == 2, null, none) && asked == 2);
+        Check("pw: staleness asked once, after the seal's own code", p.Seal(() => { asked++; return false; }, null, none) && asked == 1);
         f = new Fake(); p = Pw(f, 10, out d); while (!p.Step(30)) { }
         Check("pw: unknown staleness refuses", !p.Seal(null, null, none) && p.Refused == "changed");
         f = new Fake(); p = Pw(f, 99, out d); while (!p.Step(30)) { }

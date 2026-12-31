@@ -131,7 +131,7 @@ namespace Ts3Fixes
         bool Seal(RwsStale stale, int[] again)
         {
             state = kAborted;                   // until complete
-            if (stale == null || stale() || blind || Late >= r.Count) return false;
+            if (stale == null || blind || Late >= r.Count) return false;
             Rest();
             foreach (int i in again)
             {

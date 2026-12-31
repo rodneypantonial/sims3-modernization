@@ -65,7 +65,7 @@ const coreMutants: [string, string][] = [
   ['now = hashed;', ''],
   ['if (next == Late) {', 'if (false) {'],
   ['if (Strict) throw; ', ''],
-  ['stale == null || stale() || blind || Late', 'stale() || blind || Late'],
+  ['stale == null || blind || Late', 'blind || Late'],
   [' || Late >= r.Count', ''],
   ['i < 0 || i >= written.Count', 'i < 0'],
   ['i < 0 || ', ''],
