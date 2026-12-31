@@ -45,45 +45,59 @@ Minutes: history median of the job, else of its run kind and save, else (marked 
 
 ## Chains (at most 240 min each, release blockers first), total 462 min
 
-### Chain 1: 232 min
-- pair-mismatch-1230-ea
-- release-1-matrix-ea `?--only=release-matrix-bp-smoke-ea`
-- release-5-misc-ea `?--only=trip-wait-stuck`
-- reload-world-1229-ea
-- spawnclear-proof-merged1-1230-ea
-- release-1-matrix-ea `?--only=release-matrix-bp-trip-ea,release-matrix-alarmcarry-ea,release-matrix-damaged-ea,release-matrix-pageinfirst-ea`
-- release-2-famswitch-ea
-- release-3-lotrepair-ea
-- release-4-saveown-ea
-- release-5-misc-ea `?--only=recloud-marker-last-sv,hhcleanup-keep-recorded-ea,hhcleanup-keep-unrecorded-ea`
-- release-4b-saveown-control-ea
-- release-0-trip-smoke-rerun4-1230-ea
-- release-resortstaff-ea
-- clouding-on-proof-1230-ea
-- grave-save-1231-ea
-- lot-page-copy-1228-ea169
-- lot-repair-page-1228-ea169
-- recloud-walk-stale-forced-1231-ea
-- epvenue-second-newgame-1231-ea
-- proof-errortrap-1231-ea
-- proof-firedamp-1231-ea
-- proof-fireparty-1231-ea
-- proof-npccancel-1231-ea
+Run times (replaces the minutes in the table above): total 1246 min, 76 jobs. Per job: median of earlier PASS runs of the
+same job ("measured"), else the job note's estimate; * = neither, history median of all jobs of its run kind and save
+(that lump of unrelated repros is where the table's 4 came from). Route sample: the queue note's 45 min over 3 jobs.
 
-### Chain 2: 230 min
-- proof-shopstock-1231-ea
-- proof-j3-1231-ea
-- proof-j4-clouding-1231-ea
-- proof-j5-1231-ea
-- proof-j6-1231-ea
-- homewake-force-1231-ea169
-- proof-j2-1231-ea
-- homes-at-load-1231-ea
-- farwake-1231-ea
-- homewake-matrix-1231-ea
-- rabbithole-cloud-1231-ea
-- rabbithole-resort-1231-ea
-- release-route-sample-1231-ea
+### Chain 1: 240 min (release blockers)
+- pair-mismatch-1230-ea: 8
+- release-1-matrix-ea `?--only=release-matrix-bp-smoke-ea`: 25
+- release-5-misc-ea `?--only=trip-wait-stuck`: 4*
+- reload-world-1229-ea: 27, 12, 14
+- spawnclear-proof-merged1-1230-ea: 28
+- release-1-matrix-ea `?--only=release-matrix-bp-trip-ea,release-matrix-alarmcarry-ea,release-matrix-damaged-ea,release-matrix-pageinfirst-ea`: 50, 4*, 4*, 12
+- release-2-famswitch-ea: 4*, 4*
+- release-3-lotrepair-ea: 4*, 4*, 4*
+- release-4-saveown-ea: 10, 12, 6, 6
+
+### Chain 2: 221 min (release blockers; proofs of features ON as shipped)
+- release-5-misc-ea `?--only=recloud-marker-last-sv,hhcleanup-keep-recorded-ea,hhcleanup-keep-unrecorded-ea`: 4*, 12, 12
+- release-4b-saveown-control-ea: 12
+- release-0-trip-smoke-rerun4-1230-ea: 30
+- clouding-on-proof-1230-ea: 4*
+- grave-save-1231-ea: 20
+- lot-page-copy-1228-ea169: 4*, 4*
+- lot-repair-page-1228-ea169: 4*, 4*
+- recloud-walk-stale-forced-1231-ea: 4*, 4*
+- epvenue-second-newgame-1231-ea: 4*
+- proof-errortrap-1231-ea: 12
+- proof-firedamp-1231-ea: 15
+- proof-fireparty-1231-ea: 15, 20
+- proof-npccancel-1231-ea: 25
+- proof-shopstock-1231-ea: 15
+
+### Chain 3: 236 min (proofs of features ON as shipped)
+- proof-j3-1231-ea: 35
+- proof-j4-clouding-1231-ea: 8, 18, 45, 18, 15, 17
+- proof-j5-1231-ea: 14, 8, 10
+- proof-j6-1231-ea: 33
+- homewake-force-1231-ea169: 4*, 4*, 4*
+- proof-j2-1231-ea `?--only=j2-all`: 4*
+
+### Chain 4: 239 min (proofs of features ON as shipped; switches OFF as shipped)
+- proof-j2-1231-ea `?--only=j2-lease,j2-packs,j2-cars`: 45, 35, 24
+- farwake-1231-ea: 14
+- release-route-sample-1231-ea: 15, 15, 15
+- release-resortstaff-ea: 8, 14
+- homes-at-load-1231-ea `?--only=homes-at-load-sv-ea,homes-at-load-china-ea,homes-at-load-france-ea`: 14, 20, 20
+
+### Chain 5: 235 min (switches OFF as shipped)
+- homes-at-load-1231-ea `?--only=homes-at-load-su-ea`: 22
+- homewake-matrix-1231-ea: 22, 46
+- rabbithole-cloud-1231-ea: 40, 35, 35, 35
+
+### Chain 6: 75 min (switches OFF as shipped)
+- rabbithole-resort-1231-ea: 40, 35
 
 ## Not done
 - Sim-check time before a re-clouding (8 to 50 ms in one step?) is now measured by sv-proof-j3-recloud (UserDiag on, line
