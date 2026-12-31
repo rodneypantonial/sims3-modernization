@@ -2,6 +2,7 @@
 // Windows (.NET Framework csc).
 //   node tools/selftest/unloaddesim/run.ts            rules + source shape
 //   node tools/selftest/unloaddesim/run.ts --mutate   each mutation must FAIL (prints which survived)
+//   ... --mutate --range=33-62                       only those mutants, 0-based, both ends included
 import { execFileSync, CSC } from '../csc-shim.ts';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -484,12 +485,17 @@ if (process.argv.includes('--mutate')) {
     ['lift gated by DesimClear', 'venue: page-in on destination\n                if (f.DesimClear == kYes && UnloadDesimCore.Lifts(rule[i])) continue;', 'venue: page-in on destination\n                if (UnloadDesimCore.Lifts(rule[i])) continue;', 'cloud'],   // Decide; RecloudDecide has the same line
     ['re-cloud: lift gated by DesimClear', '{\n                if (f.DesimClear == kYes && UnloadDesimCore.Lifts(rule[i])) continue;', '{\n                if (UnloadDesimCore.Lifts(rule[i])) continue;', 'cloud'],
   ];
+  const arg = process.argv.find(a => a.startsWith('--range'));
+  const [from, to] = arg ? (/^--range=(\d+)-(\d+)$/.exec(arg)?.slice(1).map(Number) ?? [1, 0]) : [0, muts.length - 1];
+  if (from > to || to >= muts.length) { console.log(`FAIL ${arg}: want --range=a-b inside 0-${muts.length - 1}`); process.exit(2); }
   let survived = 0;
   muts.forEach(([n, a, b, where], i) => {
+    if (i < from || i > to) return;
     const ok = isKilled(n, () => where === 'barrier' ? barrier(once(sbar, a, b), `-m${i}`)
       : run(where === 'core' ? once(core, a, b) : core, where === 'cloud' ? once(cloud, a, b) : cloud, `-m${i}`));
     if (ok) console.log(`killed mutation: ${n}`); else survived++;
   });
+  console.log(`mutants ${from}-${to} of ${muts.length}: ${to - from + 1 - survived} killed, ${survived} not killed`);
   process.exit(survived ? 1 : 0);
 }
 
