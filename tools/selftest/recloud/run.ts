@@ -376,8 +376,10 @@ const WIRING: [string, (b: string, r: string) => boolean, (b: string, r: string)
   ['U1 RcStep gives the hold back', (_b, r) => r.includes('if (sRcHeldSince != 0) { sRcNpcT0 = RecloudCore.UnheldT0(sRcNpcT0, sRcHeldSince, CbNowUs()); sRcHeldSince = 0; }') && r.includes('if (sRcJob == null) sRcHeldSince = 0; else if (sRcHeldSince == 0) sRcHeldSince = CbNowUs();'),
     (b, r) => [b, r.replace('sRcNpcT0 = RecloudCore.UnheldT0(sRcNpcT0, sRcHeldSince, CbNowUs());', '')]],
   // docs/389 S3 (r2j): same answers, fewer reads
-  ['sliced ids walk: a stale walk returns before the release and OutBegin', (_b, r) => inOrder(r, ['string cs = RecloudCore.WalkStale(', 'ids walk stale', 'yield break;', 'why = CiOutGate(lot, ci);', 'CloudedIc.OutBegin(lo, hi)']),
-    (b, r) => [b, r.replace('string cs = RecloudCore.WalkStale(', 'string cs = null; (')]],
+  ['sliced ids walk: a stale walk returns before the release and OutBegin', (_b, r) => inOrder(r, ['string cs = RcIdsStale(id, ci, genNow);', 'yield break;', 'why = CiOutGate(lot, ci);', 'CloudedIc.OutBegin(lo, hi)']) && r.includes('string cs = RecloudCore.WalkStale(ci.Gen, genNow, ci.Sims, CiSimStamp());'),
+    (b, r) => [b, r.replace('string cs = RcIdsStale(id, ci, genNow);', 'string cs = null;')]],
+  ['sliced ids walk: our page writer refuses a stale walk before the rabbit hole gate and the release', (_b, r) => r.includes('pl.Release = delegate { return RcIdsStale(id, ci, 0) ?? RhRecloudGate(lot) ?? CiOutGate(lot, ci); };'),
+    (b, r) => [b, r.replace('RcIdsStale(id, ci, 0) ?? ', '')]],
   ['S3 RcObjectsRefusal assembly verdict per type', (_b, r) => r.includes('bool generic = !RcKnownAsm(g.GetType());') && r.includes('sRcKnownAsm[t] = k = Array.IndexOf(kRcGameplay, t.Assembly.GetName().Name) >= 0;'),
     (b, r) => [b, r.replace('bool generic = !RcKnownAsm(g.GetType());', 'bool generic = RcKnownAsm(g.GetType());')]],
   ['S3 effect owner by id set', (_b, r) => r.includes('owner.IsValid && idSet.ContainsKey(owner.Value)) == RecloudCore.kFxOwnerOffLot'),

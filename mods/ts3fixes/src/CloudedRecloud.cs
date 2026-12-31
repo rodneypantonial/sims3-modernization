@@ -1962,7 +1962,7 @@ namespace Ts3Fixes
                     pl.Record = delegate { return RcDropFacts(id, lot, vector, kept, before, pose, fieldRefs); };
                     pl.Rows = delegate (RcSlice s) { s.Same = s.Same && !RecloudCore.SavePageIn(CloudedIc.PagedState(Lo(id), Hi(id))); s.Stepped = stepped; RcDropRecord(s, rkDrop, null, null, "own-page"); s.Drop = rkDrop; RcDropDue(s); RcDropOut(s, rkDrop); };
                     pl.Gates = delegate { if (part) return "partial-lot"; ohSeen.Write = true; int pr = RtGameOp(id) ? RtRingGate(lot, CloudedCore.kCloudable) : CloudedCore.kCloudable; return RcStale(id, vector, swGen) ?? FlRefusal(lot) ?? (pr == CloudedCore.kCloudable ? null : CloudedCore.Name(pr)) ?? OhRefusal(lot, rkDrop, kept, ohSeen) ?? RcTaskRefusal(id, kinds, sHsKeepPort.ContainsKey(id) ? rkKept : null); };
-                    pl.Release = delegate { return RhRecloudGate(lot) ?? CiOutGate(lot, ci); };
+                    pl.Release = delegate { return RcIdsStale(id, ci, 0) ?? RhRecloudGate(lot) ?? CiOutGate(lot, ci); };   // Release, Confirm and Swap are one call: nothing yields between this and the row
                     pl.Confirm = delegate { return AcRunning(lot, vector); };
                     string pw = PwBegin(pl);
                     if (pw == null) { while (PwStep()) yield return true; pw = sPwPlay.Result; }
@@ -1991,18 +1991,13 @@ namespace Ts3Fixes
                     why = RtStay(id, RtNpcHold(lot));   // an NPC that set off during the sliced job: no cancel, the lot is given up for this round
                     RcLap("npchold");
                 }
-                if (ci != null)   // the census is the same (above): then the rest the sliced catalogue walk rests on
+                string cs = RcIdsStale(id, ci, genNow);   // the census is the same (above): then the rest the sliced catalogue walk rests on
+                if (cs != null)
                 {
-                    long ciNow = genNow != 0 ? genNow : RcGen(id);
-                    if (ciNow == 0 || ciNow != ci.Gen) RcStaleLog(id, ci.Gen, ciNow);
-                    string cs = RecloudCore.WalkStale(ci.Gen, ciNow, ci.Sims, CiSimStamp());
-                    if (cs != null)
-                    {
-                        c[kRcRefused]++;
-                        string cl = "recloud refused lot=0x" + id.ToString("X16") + ": ids walk stale, " + cs + " changed since it began (retry)";
-                        DiagLine(cl);
-                        ans[0] = "recloud: " + cl; yield break;
-                    }
+                    c[kRcRefused]++;
+                    string cl = "recloud refused lot=0x" + id.ToString("X16") + ": " + cs;
+                    DiagLine(cl);
+                    ans[0] = "recloud: " + cl; yield break;
                 }
                 RcLap("walkstale");
                 if (why == null) FpoGlobalRelease(id, true);
@@ -2126,6 +2121,16 @@ namespace Ts3Fixes
             try { RcSliceTick(sl, long.MaxValue); ended = RcSliceEnd(sl); }
             catch (Exception x) { RcDropThrew(sl, x); throw; }
             { ans[0] = ended; yield break; }
+        }
+
+        // null = no sliced catalogue walk, or what it read still holds (both writers: a take spans many frames). genNow 0 = read it here
+        static string RcIdsStale(ulong id, CiWalk ci, long genNow)
+        {
+            if (ci == null) return null;
+            if (genNow == 0) genNow = RcGen(id);
+            if (genNow == 0 || genNow != ci.Gen) RcStaleLog(id, ci.Gen, genNow);
+            string cs = RecloudCore.WalkStale(ci.Gen, genNow, ci.Sims, CiSimStamp());
+            return cs == null ? null : "ids walk stale, " + cs + " changed since it began (retry)";
         }
 
         // the drop record, shared by the EA-writer path and our own page writer (CloudedPwAdapter).
