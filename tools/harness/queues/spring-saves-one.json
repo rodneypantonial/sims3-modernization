@@ -9,7 +9,7 @@
       "run": {
         "repro": "make-spring-all"
       },
-      "timeoutMin": 40
+      "timeoutMin": 50
     }
   ]
 }

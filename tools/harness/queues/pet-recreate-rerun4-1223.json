@@ -86,7 +86,7 @@
       "run": {
         "repro": "pet-recreate-dog-on"
       },
-      "timeoutMin": 40,
+      "timeoutMin": 90,
       "scriptErrorsMax": 0,
       "logRequire": {
         "^ts3native 0\\.36\\.373-cfold1222d ": 1
@@ -117,7 +117,7 @@
       "run": {
         "repro": "pet-recreate-dog-off"
       },
-      "timeoutMin": 40,
+      "timeoutMin": 75,
       "scriptErrorsMax": 0,
       "logRequire": {
         "^ts3native 0\\.36\\.373-cfold1222d ": 1

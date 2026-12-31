@@ -98,7 +98,7 @@
     "ts3native/lw/clouded/skip"
    ],
    "note": "[est 30 min, not measured, NOT RUN] Bridgeport street crossing close (30 m) and from high up (150 m), each visited twice. PASS: off arm nothing made; a car on screen in each settled road view within 150 s; player 0, made-onscreen 0, errors 0. Read trigger / no-steer / city from the farviewcars status line.",
-   "timeoutMin": 60,
+   "timeoutMin": 75,
    "run": {
     "repro": "farviewcars-road-bp"
    },

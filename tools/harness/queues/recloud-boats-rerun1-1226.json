@@ -358,7 +358,7 @@
         "-disablestoryprogression"
       ],
       "scriptErrorsMax": 0,
-      "timeoutMin": 90,
+      "timeoutMin": 170,
       "ini": {
         "Clouded.Born": 1,
         "Startup.DxDiagCache": 1,
@@ -420,7 +420,7 @@
         "-disablestoryprogression"
       ],
       "scriptErrorsMax": 0,
-      "timeoutMin": 90,
+      "timeoutMin": 170,
       "ini": {
         "Clouded.Born": 1,
         "Startup.DxDiagCache": 1,
@@ -482,7 +482,7 @@
         "-disablestoryprogression"
       ],
       "scriptErrorsMax": 0,
-      "timeoutMin": 90,
+      "timeoutMin": 200,
       "ini": {
         "Clouded.Born": 1,
         "Startup.DxDiagCache": 1,

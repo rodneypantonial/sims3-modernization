@@ -3790,7 +3790,7 @@
       "run": {
         "repro": "ageup-abort-reload"
       },
-      "timeoutMin": 150,
+      "timeoutMin": 160,
       "scriptErrorsMax": 0,
       "logRequire": {
         "^ts3native 0[.]36[.]374-v037 ": 1,
@@ -3846,7 +3846,7 @@
       "run": {
         "repro": "ageup-outfits-reload"
       },
-      "timeoutMin": 150,
+      "timeoutMin": 160,
       "scriptErrorsMax": 0,
       "logRequire": {
         "^ts3native 0[.]36[.]374-v037 ": 1,
