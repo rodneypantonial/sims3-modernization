@@ -1,7 +1,7 @@
 # Handoff: long native page-in steps (pagein-native-1231)
 
 Branch `feature/pagein-native-1231` from `merge/clouding-join-1231` f1e9048594. Goal: at most 200 ms per step in play, target 50 ms.
-State 2026-12-31: **the freeze is NOT fixed.** Only item 1 (the measurement) is built. Not run in the game, no switch, no queue, no build registered.
+State 2026-12-31: **the freeze is NOT fixed.** Only item 1 (the measurement) is built. Not run in the game, no switch, no queue run. A measurement queue and its build are ready (last section).
 
 ## Built
 The `sliced-pagein: done` line ends with `max-req=<kind> max-req-us= max-req-slice= max-req-obj= max-req-vt=`: the longest single piece
@@ -51,19 +51,16 @@ A cheap first step is one existing page-in queue with this build, only to read `
 - Native selftest: ok on the second run. The first stopped at a timing assert in another test (`tailunlock-test.h:261`) on a busy PC.
 - Not done: mutants, `selftest-all`, gate-check, build registration.
 
-## Measurement queue pagein-maxreq-1231-ea (2026-12-31): prepared, NOT ready to start
-Stopped at the context cap. Written, none of it tested:
-- `tools/harness/queues/pagein-maxreq-1231-ea.json`: smoke `pagein-maxreq-smoke` [est 10 min] and `pagein-maxreq-tour` [est 30 min], `gateWaived` (measures a freeze only). No save_game step, `save: menu`.
-- Repros `pagein-maxreq-smoke-sv` and `pagein-maxreq-tour-sv` in `tools/harness/repros.json` (setup from farwalk-street-sv, camera grid, `recloud_all`, second tour, `recloud-in`).
-- `queue.ts`: job key `pageinMaxReq` prints per kind count, total-ms, max-ms; HOLLOW on no page-in or no `max-req=`. Assert cases added to its selftest.
+## Measurement queue pagein-maxreq-1231-ea (2026-12-31): startable, NOT RUN
+- `queue.ts --self-check` ok. `queue.ts <queue> --dry-run` rc=0, `test-audit.ts --at start <queue>` rc=0 (open P lines: pending ledger rows of other branches, 4 flake candidates).
+- EA 1.69 set `pagein-maxreq-1231-ea169` (asi, rc ini from `ea-ini.ts`, ts3fixes, ts3agent) built from f82b9c5deb, in `game-copy`, registered under its own lineage `pagein-maxreq-ea169` so no other queue is repinned to it. Commit 492feca484.
+- No save_game step; `save: menu`.
+- Steps changed: a new game has no born list, so no lot is born-clouded ([verified] `ClWhy` defers only lots in the skip list, which the job clears). The camera-only smoke could not page anything in. Smoke is now `recloud_all`, `recloud-in`, pending count; tour lost its first camera tour. Both need `recloud_all: out` 10 or more. Timeouts 50 and 65 min.
+- `recloud_all` and lots a Sim needs ([verified] `CloudedCore.RecloudDecide`): household, active, near a household or selected Sim, Sim on it or referring to it, objects in use and unknown facts are refused, so those lots stay loaded. NPC-home rules are lifted only when de-sim clears the Sims.
+- Still unproven: that the new game gives 10 or more eligible lots ([inferred]: the farwalk run of 12-28 re-clouded and paged in about 20); that `recloud-in` finishes in its 180 s wait; run time of either job.
+- docs/384 question (can post-loads be sliced): NOT looked at (context cap).
 
-Left to do, in order:
-1. Run the `queue.ts` selftest.
-2. Build and register the EA 1.69 set with tag `pagein-maxreq-1231-ea169` (asi, ini, ts3fixes.package, ts3agent.package). No `game-copy` link yet: add it by the worktree rules, never `ln -s`; read registry/builds rules (ts3-agent-merge skill). Never copy into the game folder. The queue copied `gameArgs`, ini and regexCases from `farwalk-status-1228-rerun1.json`.
-3. Check the names saved by the job: none expected.
-4. Queue dry run, `test-audit.ts`, ts3-test-auditor if J lines.
-5. docs/384 question (can post-loads be sliced, verified or inferred): not looked at; answer in three sentences here.
-
-Unchecked in the repros: camera grid (x,z 450-1650) is not taken from lot positions; `recloud_all` duration and whether `recloud-in` page-ins run sliced are inferred.
+Start (not done), from `C:\ts3wt\pagein-native-1231`, only when no chain or job runs:
+`node tools/harness/queue.ts tools/harness/queues/pagein-maxreq-1231-ea.json`
 
 Source runs (EA 1.69): `farwalk-status-1228-rerun1` sv-farwalk-street-ea, 19 page-ins, 12 over 200 ms, max 428; job took 22 min. The same ts3native.log is copied under `recloud-biglot-*-1228` and `save-matrix-recloud-big-lot-1228` names (stale copies of failed jobs): do not count them as runs.

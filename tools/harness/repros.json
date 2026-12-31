@@ -578813,7 +578813,7 @@
     "bug": "clouding-freeze-inventory 12-31: one native page-in step blocks up to 890 ms; which piece is it",
     "fix": "measurement only: max-req= on the sliced-pagein done line",
     "save": "menu",
-    "note": "NOT RUN. New game Sunset Valley, camera on four places so camera preloads page lots in. No save written.",
+    "note": "NOT RUN. New game Sunset Valley has no born-clouded lot (no born list): re-cloud every eligible lot, then page it back in. No save written.",
     "expect": "sliced-pagein done lines that carry max-req=",
     "steps": [
       {
@@ -578837,9 +578837,9 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
         "note": "the autopilot accepts new-game dialogs"
       },
@@ -578931,72 +578931,31 @@
         "waitS": 2
       },
       {
-        "cmd": "camera",
+        "cmd": "recloud_all",
         "args": {
-          "pos": {
-            "x": 750,
-            "y": 220,
-            "z": 750
-          },
-          "target": {
-            "x": 750,
-            "y": 60,
-            "z": 780
-          }
+          "max": 400,
+          "lotS": 90
         },
-        "waitS": 60,
-        "note": "camera preload pages the lots here in"
+        "mustMatch": "^recloud_all: out [1-9][0-9]+ lots",
+        "note": "at least 10 lots out, so at least 10 page-ins can follow"
       },
       {
-        "cmd": "camera",
+        "cmd": "reflect_call",
         "args": {
-          "pos": {
-            "x": 750,
-            "y": 220,
-            "z": 1350
-          },
-          "target": {
-            "x": 750,
-            "y": 60,
-            "z": 1380
-          }
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
         },
-        "waitS": 60,
-        "note": "camera preload pages the lots here in"
+        "waitS": 180,
+        "note": "page every remaining re-clouded lot back in"
       },
       {
-        "cmd": "camera",
+        "cmd": "reflect_call",
         "args": {
-          "pos": {
-            "x": 1350,
-            "y": 220,
-            "z": 1350
-          },
-          "target": {
-            "x": 1350,
-            "y": 60,
-            "z": 1380
-          }
+          "path": "Ts3Fixes.Fixes.RecloudPending"
         },
-        "waitS": 60,
-        "note": "camera preload pages the lots here in"
-      },
-      {
-        "cmd": "camera",
-        "args": {
-          "pos": {
-            "x": 1350,
-            "y": 220,
-            "z": 750
-          },
-          "target": {
-            "x": 1350,
-            "y": 60,
-            "z": 780
-          }
-        },
-        "waitS": 60,
-        "note": "camera preload pages the lots here in"
+        "note": "page-ins still pending"
       }
     ]
   },
@@ -579005,7 +578964,7 @@
     "bug": "clouding-freeze-inventory 12-31: one native page-in step blocks up to 890 ms; which piece is it",
     "fix": "measurement only: max-req= on the sliced-pagein done line",
     "save": "menu",
-    "note": "NOT RUN. New game Sunset Valley: camera tour over the town, re-cloud every eligible lot, second tour, then page the rest back in. No save written.",
+    "note": "NOT RUN. New game Sunset Valley (no born-clouded lot): re-cloud every eligible lot, camera tour, then page the rest back in. No save written.",
     "expect": "as many sliced-pagein done lines with max-req= as the town gives",
     "steps": [
       {
@@ -579029,9 +578988,9 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
         "note": "the autopilot accepts new-game dialogs"
       },
@@ -579123,438 +579082,13 @@
         "waitS": 2
       },
       {
-        "cmd": "camera",
-        "args": {
-          "pos": {
-            "x": 450,
-            "y": 220,
-            "z": 450
-          },
-          "target": {
-            "x": 450,
-            "y": 60,
-            "z": 480
-          }
-        },
-        "waitS": 15,
-        "note": "tour 1: born-clouded lots page in"
-      },
-      {
-        "cmd": "camera",
-        "args": {
-          "pos": {
-            "x": 450,
-            "y": 220,
-            "z": 750
-          },
-          "target": {
-            "x": 450,
-            "y": 60,
-            "z": 780
-          }
-        },
-        "waitS": 15,
-        "note": "tour 1: born-clouded lots page in"
-      },
-      {
-        "cmd": "camera",
-        "args": {
-          "pos": {
-            "x": 450,
-            "y": 220,
-            "z": 1050
-          },
-          "target": {
-            "x": 450,
-            "y": 60,
-            "z": 1080
-          }
-        },
-        "waitS": 15,
-        "note": "tour 1: born-clouded lots page in"
-      },
-      {
-        "cmd": "camera",
-        "args": {
-          "pos": {
-            "x": 450,
-            "y": 220,
-            "z": 1350
-          },
-          "target": {
-            "x": 450,
-            "y": 60,
-            "z": 1380
-          }
-        },
-        "waitS": 15,
-        "note": "tour 1: born-clouded lots page in"
-      },
-      {
-        "cmd": "camera",
-        "args": {
-          "pos": {
-            "x": 450,
-            "y": 220,
-            "z": 1650
-          },
-          "target": {
-            "x": 450,
-            "y": 60,
-            "z": 1680
-          }
-        },
-        "waitS": 15,
-        "note": "tour 1: born-clouded lots page in"
-      },
-      {
-        "cmd": "camera",
-        "args": {
-          "pos": {
-            "x": 750,
-            "y": 220,
-            "z": 1650
-          },
-          "target": {
-            "x": 750,
-            "y": 60,
-            "z": 1680
-          }
-        },
-        "waitS": 15,
-        "note": "tour 1: born-clouded lots page in"
-      },
-      {
-        "cmd": "camera",
-        "args": {
-          "pos": {
-            "x": 750,
-            "y": 220,
-            "z": 1350
-          },
-          "target": {
-            "x": 750,
-            "y": 60,
-            "z": 1380
-          }
-        },
-        "waitS": 15,
-        "note": "tour 1: born-clouded lots page in"
-      },
-      {
-        "cmd": "camera",
-        "args": {
-          "pos": {
-            "x": 750,
-            "y": 220,
-            "z": 1050
-          },
-          "target": {
-            "x": 750,
-            "y": 60,
-            "z": 1080
-          }
-        },
-        "waitS": 15,
-        "note": "tour 1: born-clouded lots page in"
-      },
-      {
-        "cmd": "camera",
-        "args": {
-          "pos": {
-            "x": 750,
-            "y": 220,
-            "z": 750
-          },
-          "target": {
-            "x": 750,
-            "y": 60,
-            "z": 780
-          }
-        },
-        "waitS": 15,
-        "note": "tour 1: born-clouded lots page in"
-      },
-      {
-        "cmd": "camera",
-        "args": {
-          "pos": {
-            "x": 750,
-            "y": 220,
-            "z": 450
-          },
-          "target": {
-            "x": 750,
-            "y": 60,
-            "z": 480
-          }
-        },
-        "waitS": 15,
-        "note": "tour 1: born-clouded lots page in"
-      },
-      {
-        "cmd": "camera",
-        "args": {
-          "pos": {
-            "x": 1050,
-            "y": 220,
-            "z": 450
-          },
-          "target": {
-            "x": 1050,
-            "y": 60,
-            "z": 480
-          }
-        },
-        "waitS": 15,
-        "note": "tour 1: born-clouded lots page in"
-      },
-      {
-        "cmd": "camera",
-        "args": {
-          "pos": {
-            "x": 1050,
-            "y": 220,
-            "z": 750
-          },
-          "target": {
-            "x": 1050,
-            "y": 60,
-            "z": 780
-          }
-        },
-        "waitS": 15,
-        "note": "tour 1: born-clouded lots page in"
-      },
-      {
-        "cmd": "camera",
-        "args": {
-          "pos": {
-            "x": 1050,
-            "y": 220,
-            "z": 1050
-          },
-          "target": {
-            "x": 1050,
-            "y": 60,
-            "z": 1080
-          }
-        },
-        "waitS": 15,
-        "note": "tour 1: born-clouded lots page in"
-      },
-      {
-        "cmd": "camera",
-        "args": {
-          "pos": {
-            "x": 1050,
-            "y": 220,
-            "z": 1350
-          },
-          "target": {
-            "x": 1050,
-            "y": 60,
-            "z": 1380
-          }
-        },
-        "waitS": 15,
-        "note": "tour 1: born-clouded lots page in"
-      },
-      {
-        "cmd": "camera",
-        "args": {
-          "pos": {
-            "x": 1050,
-            "y": 220,
-            "z": 1650
-          },
-          "target": {
-            "x": 1050,
-            "y": 60,
-            "z": 1680
-          }
-        },
-        "waitS": 15,
-        "note": "tour 1: born-clouded lots page in"
-      },
-      {
-        "cmd": "camera",
-        "args": {
-          "pos": {
-            "x": 1350,
-            "y": 220,
-            "z": 1650
-          },
-          "target": {
-            "x": 1350,
-            "y": 60,
-            "z": 1680
-          }
-        },
-        "waitS": 15,
-        "note": "tour 1: born-clouded lots page in"
-      },
-      {
-        "cmd": "camera",
-        "args": {
-          "pos": {
-            "x": 1350,
-            "y": 220,
-            "z": 1350
-          },
-          "target": {
-            "x": 1350,
-            "y": 60,
-            "z": 1380
-          }
-        },
-        "waitS": 15,
-        "note": "tour 1: born-clouded lots page in"
-      },
-      {
-        "cmd": "camera",
-        "args": {
-          "pos": {
-            "x": 1350,
-            "y": 220,
-            "z": 1050
-          },
-          "target": {
-            "x": 1350,
-            "y": 60,
-            "z": 1080
-          }
-        },
-        "waitS": 15,
-        "note": "tour 1: born-clouded lots page in"
-      },
-      {
-        "cmd": "camera",
-        "args": {
-          "pos": {
-            "x": 1350,
-            "y": 220,
-            "z": 750
-          },
-          "target": {
-            "x": 1350,
-            "y": 60,
-            "z": 780
-          }
-        },
-        "waitS": 15,
-        "note": "tour 1: born-clouded lots page in"
-      },
-      {
-        "cmd": "camera",
-        "args": {
-          "pos": {
-            "x": 1350,
-            "y": 220,
-            "z": 450
-          },
-          "target": {
-            "x": 1350,
-            "y": 60,
-            "z": 480
-          }
-        },
-        "waitS": 15,
-        "note": "tour 1: born-clouded lots page in"
-      },
-      {
-        "cmd": "camera",
-        "args": {
-          "pos": {
-            "x": 1650,
-            "y": 220,
-            "z": 450
-          },
-          "target": {
-            "x": 1650,
-            "y": 60,
-            "z": 480
-          }
-        },
-        "waitS": 15,
-        "note": "tour 1: born-clouded lots page in"
-      },
-      {
-        "cmd": "camera",
-        "args": {
-          "pos": {
-            "x": 1650,
-            "y": 220,
-            "z": 750
-          },
-          "target": {
-            "x": 1650,
-            "y": 60,
-            "z": 780
-          }
-        },
-        "waitS": 15,
-        "note": "tour 1: born-clouded lots page in"
-      },
-      {
-        "cmd": "camera",
-        "args": {
-          "pos": {
-            "x": 1650,
-            "y": 220,
-            "z": 1050
-          },
-          "target": {
-            "x": 1650,
-            "y": 60,
-            "z": 1080
-          }
-        },
-        "waitS": 15,
-        "note": "tour 1: born-clouded lots page in"
-      },
-      {
-        "cmd": "camera",
-        "args": {
-          "pos": {
-            "x": 1650,
-            "y": 220,
-            "z": 1350
-          },
-          "target": {
-            "x": 1650,
-            "y": 60,
-            "z": 1380
-          }
-        },
-        "waitS": 15,
-        "note": "tour 1: born-clouded lots page in"
-      },
-      {
-        "cmd": "camera",
-        "args": {
-          "pos": {
-            "x": 1650,
-            "y": 220,
-            "z": 1650
-          },
-          "target": {
-            "x": 1650,
-            "y": 60,
-            "z": 1680
-          }
-        },
-        "waitS": 15,
-        "note": "tour 1: born-clouded lots page in"
-      },
-      {
         "cmd": "recloud_all",
         "args": {
           "max": 400,
           "lotS": 90
         },
-        "mustMatch": "^recloud_all: out [1-9][0-9]* lots",
-        "note": "re-cloud every eligible lot so each can page in again"
+        "mustMatch": "^recloud_all: out [1-9][0-9]+ lots",
+        "note": "at least 10 lots out, so at least 10 page-ins can follow"
       },
       {
         "cmd": "camera",
@@ -579571,7 +579105,7 @@
           }
         },
         "waitS": 15,
-        "note": "tour 2: re-clouded lots page in"
+        "note": "camera tour: re-clouded lots page in"
       },
       {
         "cmd": "camera",
@@ -579588,7 +579122,7 @@
           }
         },
         "waitS": 15,
-        "note": "tour 2: re-clouded lots page in"
+        "note": "camera tour: re-clouded lots page in"
       },
       {
         "cmd": "camera",
@@ -579605,7 +579139,7 @@
           }
         },
         "waitS": 15,
-        "note": "tour 2: re-clouded lots page in"
+        "note": "camera tour: re-clouded lots page in"
       },
       {
         "cmd": "camera",
@@ -579622,7 +579156,7 @@
           }
         },
         "waitS": 15,
-        "note": "tour 2: re-clouded lots page in"
+        "note": "camera tour: re-clouded lots page in"
       },
       {
         "cmd": "camera",
@@ -579639,7 +579173,7 @@
           }
         },
         "waitS": 15,
-        "note": "tour 2: re-clouded lots page in"
+        "note": "camera tour: re-clouded lots page in"
       },
       {
         "cmd": "camera",
@@ -579656,7 +579190,7 @@
           }
         },
         "waitS": 15,
-        "note": "tour 2: re-clouded lots page in"
+        "note": "camera tour: re-clouded lots page in"
       },
       {
         "cmd": "camera",
@@ -579673,7 +579207,7 @@
           }
         },
         "waitS": 15,
-        "note": "tour 2: re-clouded lots page in"
+        "note": "camera tour: re-clouded lots page in"
       },
       {
         "cmd": "camera",
@@ -579690,7 +579224,7 @@
           }
         },
         "waitS": 15,
-        "note": "tour 2: re-clouded lots page in"
+        "note": "camera tour: re-clouded lots page in"
       },
       {
         "cmd": "camera",
@@ -579707,7 +579241,7 @@
           }
         },
         "waitS": 15,
-        "note": "tour 2: re-clouded lots page in"
+        "note": "camera tour: re-clouded lots page in"
       },
       {
         "cmd": "camera",
@@ -579724,7 +579258,7 @@
           }
         },
         "waitS": 15,
-        "note": "tour 2: re-clouded lots page in"
+        "note": "camera tour: re-clouded lots page in"
       },
       {
         "cmd": "camera",
@@ -579741,7 +579275,7 @@
           }
         },
         "waitS": 15,
-        "note": "tour 2: re-clouded lots page in"
+        "note": "camera tour: re-clouded lots page in"
       },
       {
         "cmd": "camera",
@@ -579758,7 +579292,7 @@
           }
         },
         "waitS": 15,
-        "note": "tour 2: re-clouded lots page in"
+        "note": "camera tour: re-clouded lots page in"
       },
       {
         "cmd": "camera",
@@ -579775,7 +579309,7 @@
           }
         },
         "waitS": 15,
-        "note": "tour 2: re-clouded lots page in"
+        "note": "camera tour: re-clouded lots page in"
       },
       {
         "cmd": "camera",
@@ -579792,7 +579326,7 @@
           }
         },
         "waitS": 15,
-        "note": "tour 2: re-clouded lots page in"
+        "note": "camera tour: re-clouded lots page in"
       },
       {
         "cmd": "camera",
@@ -579809,7 +579343,7 @@
           }
         },
         "waitS": 15,
-        "note": "tour 2: re-clouded lots page in"
+        "note": "camera tour: re-clouded lots page in"
       },
       {
         "cmd": "camera",
@@ -579826,7 +579360,7 @@
           }
         },
         "waitS": 15,
-        "note": "tour 2: re-clouded lots page in"
+        "note": "camera tour: re-clouded lots page in"
       },
       {
         "cmd": "camera",
@@ -579843,7 +579377,7 @@
           }
         },
         "waitS": 15,
-        "note": "tour 2: re-clouded lots page in"
+        "note": "camera tour: re-clouded lots page in"
       },
       {
         "cmd": "camera",
@@ -579860,7 +579394,7 @@
           }
         },
         "waitS": 15,
-        "note": "tour 2: re-clouded lots page in"
+        "note": "camera tour: re-clouded lots page in"
       },
       {
         "cmd": "camera",
@@ -579877,7 +579411,7 @@
           }
         },
         "waitS": 15,
-        "note": "tour 2: re-clouded lots page in"
+        "note": "camera tour: re-clouded lots page in"
       },
       {
         "cmd": "camera",
@@ -579894,7 +579428,7 @@
           }
         },
         "waitS": 15,
-        "note": "tour 2: re-clouded lots page in"
+        "note": "camera tour: re-clouded lots page in"
       },
       {
         "cmd": "camera",
@@ -579911,7 +579445,7 @@
           }
         },
         "waitS": 15,
-        "note": "tour 2: re-clouded lots page in"
+        "note": "camera tour: re-clouded lots page in"
       },
       {
         "cmd": "camera",
@@ -579928,7 +579462,7 @@
           }
         },
         "waitS": 15,
-        "note": "tour 2: re-clouded lots page in"
+        "note": "camera tour: re-clouded lots page in"
       },
       {
         "cmd": "camera",
@@ -579945,7 +579479,7 @@
           }
         },
         "waitS": 15,
-        "note": "tour 2: re-clouded lots page in"
+        "note": "camera tour: re-clouded lots page in"
       },
       {
         "cmd": "camera",
@@ -579962,7 +579496,7 @@
           }
         },
         "waitS": 15,
-        "note": "tour 2: re-clouded lots page in"
+        "note": "camera tour: re-clouded lots page in"
       },
       {
         "cmd": "camera",
@@ -579979,7 +579513,7 @@
           }
         },
         "waitS": 15,
-        "note": "tour 2: re-clouded lots page in"
+        "note": "camera tour: re-clouded lots page in"
       },
       {
         "cmd": "reflect_call",
