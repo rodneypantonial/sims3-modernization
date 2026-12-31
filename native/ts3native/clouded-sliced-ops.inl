@@ -240,9 +240,10 @@ static void ClSlFinish(bool fault) {  // main fiber: the fiber ended (or faulted
     if ((LONG)maxUs > ts3native_counters.spMaxSliceUs) ts3native_counters.spMaxSliceUs = (LONG)maxUs;
     ClSlFrameNote();  // the finish call, up to here
     if (ClSlLogOk(CL_SLL_DONE))
-        Log("sliced-pagein: done lot=0x%016I64X rc=%d slices=%lu max-slice-us=%lu total-us=%lu objects=%d hidden=%lu restored=%lu gc-main=%ld gc-fiber=%ld gc-stress=%ld max-frame-us=%lu",
+        Log("sliced-pagein: done lot=0x%016I64X rc=%d slices=%lu max-slice-us=%lu total-us=%lu objects=%d hidden=%lu restored=%lu gc-main=%ld gc-fiber=%ld gc-stress=%ld max-frame-us=%lu "
+            "max-req=%s max-req-us=%lu max-req-slice=%lu max-req-obj=0x%08lX%08lX max-req-vt=0x%08lX",
             id, rc, slices, maxUs, ClUs(L.ticks), ClLotObjects(L.ls.lot), hidden, restored, ts3native_counters.spGcPushMain, ts3native_counters.spGcPushFiber,
-            ts3native_counters.spGcStress, L.maxFrameUs);
+            ts3native_counters.spGcStress, L.maxFrameUs, ClSlKindName(g_clSlc.reqKind), g_clSlc.reqUs, g_clSlc.reqAt, g_clSlc.reqHi, g_clSlc.reqLo, g_clSlc.reqVt);
     L.on = false, L.held = false, L.rc = rc, L.rcReady = true;
 }
 // one slice on the main fiber (budget 0: until done); true when the page-in finished (rc in L.rc, L.rcReady)
