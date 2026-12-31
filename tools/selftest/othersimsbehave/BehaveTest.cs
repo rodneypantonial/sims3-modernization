@@ -582,7 +582,7 @@ namespace Ts3Fixes
             {
                 Sim[] all = Queries.GetObjects<Sim>();
                 List<KeyValuePair<Sim, OsAnswer>> go = new List<KeyValuePair<Sim, OsAnswer>>(); List<Sim> push = new List<Sim>();
-                if (OsMayClear(lot, RtScan(all), OsCarriers(all), go, push) && sFail == null) sFail = "the lot may clear";
+                if (OsMayClear(lot, RtScan(all), OsCarriers(all), go, push, new OsMayState(), long.MaxValue) && sFail == null) sFail = "the lot may clear";
                 if (go.Count > 0 && sFail == null) sFail = "a Sim to send off";
             });
             Caller("OtherSimsCheck", (s, lot) => { OtherSimsCheck("lot " + lot.LotId.ToString("X")); OtherSimsCheck("ask " + s.SimDescription.SimDescriptionId.ToString("X")); OtherSimsCheck("services"); });

@@ -158,6 +158,7 @@ namespace Sims3.Gameplay.ActorSystems
     public class Posture
     {
         public Sims3.Gameplay.Interactions.InteractionInstance GetStandingTransition() { return new Sims3.Gameplay.Interactions.InteractionInstance(); }
+        public object Container;
     }
     public class RidingPosture : Posture { public Sim Mount; public bool PushRiderToDismount() { EaLog.Add("dismount"); return true; } }
     public class BeingCarriedPosture : Posture { public Sim Parent; public class PushPutDownOnParent { public static readonly object Singleton = new object(); } }
@@ -341,6 +342,7 @@ namespace Sims3.Gameplay.Services
     {
         private Sim mBurglar;
         private bool mPickingUpPrankster;
+        public object PoliceCar;
         public List<Sim> Teens = new List<Sim>();
         public bool IsCurfewSituation { get; set; }
         public Sim RequestingSim; public bool WasBurglarOnLotWhenCalled;

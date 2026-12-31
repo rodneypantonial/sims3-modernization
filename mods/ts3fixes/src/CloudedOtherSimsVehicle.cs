@@ -75,7 +75,7 @@ namespace Ts3Fixes
                 w.OneByOne = !((v is CarNpcWithNoDriver && !(v is CarService)) || v is FireEngine || v is FoodTruckBase);
                 w.Driver = v.Driver;
                 w.Routing = v.RoutingComponent != null && v.RoutingComponent.IsRouting;
-                foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
+                foreach (Sim s in OsSims())
                 {
                     if (s.HasBeenDestroyed) continue;
                     bool sits = OsVhOf(s) == v;

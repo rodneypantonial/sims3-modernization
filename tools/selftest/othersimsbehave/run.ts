@@ -13,7 +13,7 @@ import { join, resolve } from 'node:path';
 const ROOT = resolve(import.meta.dirname, '..', '..', '..'), SRC = join(ROOT, 'mods', 'ts3fixes', 'src'), OUT = join(ROOT, 'build', 'selftest', 'othersimsbehave');
 const XFAIL: string[] = [];
 const WHOLE = ['CloudedOtherSims.cs', 'CloudedOtherSimsVisitors.cs', 'CloudedOtherSimsHeld.cs', 'CloudedOtherSimsPairs.cs', 'CloudedOtherSimsRoleHours.cs',
-  'CloudedOtherSimsCore.cs', 'OsVisitCore.cs', 'CloudedOtherSimsHeldCore.cs', 'CloudedOtherSimsRoleHoursCore.cs', 'CloudedOtherSimsPairsCore.cs',
+  'CloudedOtherSimsCore.cs', 'CloudedOtherSimsSliceCore.cs', 'OsVisitCore.cs', 'CloudedOtherSimsHeldCore.cs', 'CloudedOtherSimsRoleHoursCore.cs', 'CloudedOtherSimsPairsCore.cs',
   'CloudedOtherSimsServiceCore.cs', 'CloudedScopeCore.cs', 'CloudedVisitorClearCore.cs', 'CloudedRhCloudCore.cs'];
 const SLICED: Record<string, RegExp[]> = {
   'CloudedVisitorClear.cs': [/public abstract class VcMethod\b/, /static readonly List<VcMethod> sVcMethods\b/, /sealed class VcOtherType\b/, /static readonly VcOtherType sVcOs\b/,
@@ -50,6 +50,7 @@ ${parts.join('\n')}
 // ${TRIGGER}, RtScanSlice: an occupied lot that the visitor clear holds; true = the scan waits for it
 internal static bool ScanSlice(Lot lot) { int v = RecloudTriggerCore.kReady; bool occupied = false;
 ${line}
+OsActStep();   // the game acts from OsStep, one slice a step
 return occupied && v == RecloudTriggerCore.kWait; }
 } }\n`;
 }

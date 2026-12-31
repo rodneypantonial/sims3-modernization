@@ -25,6 +25,21 @@ static class SliceTest
         Check(calls == 8, "no step after the end, calls " + calls);
         // a finished walk does nothing more
         Check(OsSliceCore.Walk(100, ref next, OsSliceCore.kLimitUs, delegate { return t; }, delegate(int n) { Check(false, "after end"); return true; }), "finished stays finished");
+        // act pass: 7 Sims, 20 ms each; one tick each asks 3, a Sim that left or came is seen by the next scan
+        OsSliceCore.ActQueue<string, int> q = new OsSliceCore.ActQueue<string, int>();
+        q.Add("a"); q.Add("b"); q.Add("a");
+        Check(q.Lots.Count == 2, "a lot waits once");
+        List<int> asked = new List<int>(), on = new List<int>(new int[] { 1, 2, 3, 4, 5, 6, 7 });
+        OsSliceCore.Act<int> ask = delegate(int s) { Check(!asked.Contains(s), "asked twice " + s); asked.Add(s); t += 20000; };
+        Check(!q.Tick(on, OsSliceCore.kLimitUs, delegate { return t; }, ask) && asked.Count == 3 && q.Lots[0] == "a", "unfinished head stays");
+        on.Remove(1); on.Remove(5); on.Add(8);
+        Check(!q.Tick(on, OsSliceCore.kLimitUs, delegate { return t; }, ask) && asked.Count == 6, "goes on where it stood");
+        Check(q.Tick(on, OsSliceCore.kLimitUs, delegate { return t; }, ask) && asked.Count == 7 && !asked.Contains(5) && asked.Contains(8), "gone not asked, newcomer asked");
+        Check(q.Lots.Count == 1 && q.Lots[0] == "b", "head dropped");
+        asked.Clear();
+        Check(!q.Tick(on, OsSliceCore.kLimitUs, delegate { return t; }, ask) && asked.Count == 3, "next lot starts fresh");
+        q.Clear();
+        Check(q.Lots.Count == 0, "cleared");
         object car = new object(), other = new object();
         Check(OsSliceCore.InCar(car, car, null), "parent");
         Check(OsSliceCore.InCar(car, other, car), "posture container");

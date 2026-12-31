@@ -205,7 +205,7 @@ namespace Ts3Fixes
                     string r = SC.Named(c, ask);
                     if (r != null) return "in-event:" + c.GetType().Name + "." + r;
                 }
-                foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
+                foreach (Sim s in OsSims())
                 {
                     bool read = false, on = false;
                     try

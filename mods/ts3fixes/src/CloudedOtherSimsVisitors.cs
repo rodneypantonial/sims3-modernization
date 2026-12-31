@@ -97,7 +97,7 @@ namespace Ts3Fixes
         static PoliceSituation OsOfficerFor(Sim burglar, out Sim cop)
         {
             cop = null;
-            foreach (Sim x in Sims3.Gameplay.Queries.GetObjects<Sim>())
+            foreach (Sim x in OsSims())
             {
                 PoliceSituation p = ServiceSituation.FindServiceSituationInvolving(x) as PoliceSituation;
                 if (p != null && p.Worker == x && OsVisitValue(typeof(PoliceSituation), "mBurglar", p) == (object)burglar) { cop = x; return p; }

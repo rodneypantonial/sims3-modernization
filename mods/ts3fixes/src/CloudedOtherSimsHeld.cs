@@ -161,21 +161,21 @@ namespace Ts3Fixes
         {
             if (p == null || p.PoliceCar == null) return false;
             object car = p.PoliceCar;
-            foreach (Sim x in Sims3.Gameplay.Queries.GetObjects<Sim>())
+            foreach (Sim x in OsSims())
                 if (x != null && !x.HasBeenDestroyed && OsSliceCore.InCar(car, x.Parent, x.Posture == null ? null : x.Posture.Container)) return true;
             return false;
         }
 
         static bool OsDeathOn(Lot lot)
         {
-            foreach (Sim x in Sims3.Gameplay.Queries.GetObjects<Sim>())
+            foreach (Sim x in OsSims())
                 if (x != null && !x.HasBeenDestroyed && x.LotCurrent == lot && x.InteractionQueue != null && x.InteractionQueue.HasInteractionOfType(Urnstone.KillSim.Singleton)) return true;
             return false;
         }
 
         static bool OsBurglarOn(Lot lot)
         {
-            foreach (Sim x in Sims3.Gameplay.Queries.GetObjects<Sim>())
+            foreach (Sim x in OsSims())
             {
                 if (x == null || x.HasBeenDestroyed) continue;
                 BurglarSituation b = ServiceSituation.FindServiceSituationInvolving(x) as BurglarSituation;

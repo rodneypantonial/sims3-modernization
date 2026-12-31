@@ -21,7 +21,7 @@ const g = rd('CloudedOtherSims.cs'), ins = rd('Instantiator.cs');
 check('household first in OsAsk', /OsAskBody\(Sim s[^\n]*\n\s*\{\n\s*string why;\n\s*if \(CqHousehold\(s, out why\)\) return OsHold/.test(g));
 // every caller of the question, by file: a new one fails here until it is listed as a question
 const askers = Object.fromEntries(readdirSync(SRC).filter(f => f.endsWith('.cs')).map(f => [f, rd(f).split('\n').filter(l => !/^\s*\/\//.test(l)).join('\n').split(/(?<!OsAnswer )\bOsAsk\(/).length - 1]).filter(([, n]) => n));
-check('callers of OsAsk ' + JSON.stringify(askers), JSON.stringify(askers) === '{"CloudedOtherSims.cs":2,"CloudedOtherSimsPairs.cs":1,"CloudedVisitorClear.cs":3}');
+check('callers of OsAsk ' + JSON.stringify(askers), JSON.stringify(askers) === '{"CloudedOtherSims.cs":3,"CloudedOtherSimsPairs.cs":1,"CloudedVisitorClear.cs":3}');
 check('household again in OsLeave', /bool OsLeave\([^\n]*\n\s*\{\n\s*string why;\n\s*if \(CqHousehold\(s, out why\)\) \{[^\n]*household-touched[^\n]*return false; \}/.test(g));
 check('slot rule in OsLeave', g.includes('else if (OsInSlot(s, OsCarriers('));
 check('exit noted before it starts', g.indexOf('sOsLeaving[lot.LotId] = OsNow();') < g.indexOf('OsTiedLeave(s, lot) :'));
@@ -29,7 +29,7 @@ for (const f of [ins, readFileSync(join(ROOT, 'tools', 'setup', 'build-fixes.ts'
 check('both hold tests ask by kind and log the entry', g.split('"held back: " + ').length === 3 && g.split('= OsHeldBy(s, ').length === 3 && !g.includes('OtherSimsCore.HeldBack('));
 check('kind from the running situation', g.includes('sub = ss.Service.ServiceType.ToString();') && g.includes('return OtherSimsCore.HeldBy(type, sub, Instantiator.kCloudedOtherSimsHold);'));
 check('leaving check for the trigger: free = null, reason ends in (retry), a throw refuses', /string OsLeavingHolds\(Lot lot\)\n\s*\{\n\s*try \{ return OsLeavingHolds\(lot\.LotId\) \? "[^"]*\(retry\)" : null; \}\n\s*catch \(Exception x\) \{ return [^\n]* \(retry\)"; \}/.test(g));
-check('household queue pass lives one take-out decision', g.includes('sOsQueuedKeep = true;') && g.includes('finally { sRkScan = null; sOsQueuedKeep = false; sOsQueued = null; }'));
+check('household queue pass lives one take-out decision', g.includes('sOsQueuedKeep = true;') && g.includes('finally { sOsSliceSims = null; sRkScan = null; sOsQueuedKeep = false; sOsQueued = null; }'));
 check('a death holds a carried or carrying Sim', rd('CloudedOtherSimsDeath.cs').includes('i.Special = lot.IsDivingLot || d.IsMermaid || OsInSlot(s, OsCarriers('));
 const urn = rd('CloudedOtherSimsDeath.cs');
 const vc = rd('CloudedVisitorClear.cs'), tiedAt = vc.indexOf('if (os.Type == OtherSimsCore.kTied) { why = Core.kTied; return null; }');
@@ -66,7 +66,7 @@ const pins: [string, string, string, string][] = [
   ['a question starts no Leave clock', held, 'if (!act) return 0.0;', ''],
   ['the exit asks, it does not act', rd('CloudedOtherSimsService.cs'), 'OsVisitorAsk(s, lot, false, out v)) return false;', 'OsVisitorAsk(s, lot, true, out v)) return false;'],
   ['no act in a save, trip or page-in', g, 'DrHeld() || !RtGate(CbNowUs(), true)) return;', 'false) return;'],
-  ['a household Sim on the lot: nobody touched', g, 'if (player || on.Count == 0) return;', 'if (on.Count == 0) return;'],
+  ['a household Sim on the lot: nobody touched', g, 'if (player || on.Count == 0) {', 'if (on.Count == 0) {'],
   ['the trigger scan acts', rd('CloudedRecloudTrigger.cs'), 'occupied = true; if (VcOn()) OsActOn(lot); }', 'occupied = true; }'],
   ['officer: household, selected or unknown scope stays', vis, 'if (CqHousehold(cop, out hh)) return "officer is household:" + hh;', ''],
   ['a role Sim who left loses his clock', rd('CloudedOtherSimsRoleHours.cs'), 'OtherSimsRoleHoursCore.DropLeft(sOsRhHere, OsRhWhere, OsRhHolds, CbNowUs(), kOsRhScanUs, kOsRhScans);', ''],

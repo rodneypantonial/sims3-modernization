@@ -74,7 +74,7 @@ namespace Ts3Fixes
             f.Requested = v.IsServiceRequested(lot);
             f.Workers = v.NumSimsAssignedToLot(lot);
             if (f.Kind == OtherServiceCore.kBabysitter)
-                foreach (Sim c in Sims3.Gameplay.Queries.GetObjects<Sim>())
+                foreach (Sim c in OsSims())
                     if (c != null && !c.HasBeenDestroyed && c.LotCurrent == lot && (c.SimDescription == null || c.SimDescription.ChildOrBelow)) { f.ChildHere = true; break; }
             if (f.Kind == OtherServiceCore.kFirefighter)
             {
