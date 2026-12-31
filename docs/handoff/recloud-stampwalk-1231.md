@@ -290,3 +290,4 @@ No mod source changed: all reds were tests or data tables behind the code.
 - swap-stack-audit.csv and gameplay-preconditions.csv: rows taken from 292cb3b27a. repros.json: 12 entries moved above the sweep-* block
   (join2 at 292cb3b27a still has 2 after it).
 - saved-hook-names, visitorclear: SLOW. No full gate run; it runs on the join2 set.
+- recloud suite rerun alone on 6edf8bbc97: rc 0, 262/262 mutants, 52/52 wiring (replaces the "NOT rerun yet" line).
