@@ -57,26 +57,26 @@
     },
     "cloudedborn: .* threw": {
       "match": [
-        "cloudedborn: x threw"
+        "ts3fixes: cloudedborn: x threw"
       ],
       "noMatch": [
-        "cloudedborn: ok"
+        "ts3fixes: cloudedborn: ok"
       ]
     },
     "recloud-auto: round threw": {
       "match": [
-        "recloud-auto: round threw X"
+        "ts3fixes: recloud-auto: round threw X"
       ],
       "noMatch": [
-        "recloud-auto: round ok"
+        "ts3fixes: recloud-auto: round ok"
       ]
     },
     "clouded-desim: household-touched": {
       "match": [
-        "clouded-desim: household-touched"
+        "ts3fixes: clouded-desim: household-touched"
       ],
       "noMatch": [
-        "clouded-desim: ok"
+        "ts3fixes: clouded-desim: ok"
       ]
     },
     "sample=cap": {
