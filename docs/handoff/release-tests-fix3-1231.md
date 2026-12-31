@@ -18,4 +18,5 @@ Branch `bugfix/release-tests-fix3-1231` from `merge/clouding-final-1231` @ 69f78
 
 ## Left
 - Same `\2` bug in repro `trip-wait-stuck-1228` area (repros.json about line 441060, queues release-5-misc-ea and trip-short-wait-1228): fix2 agent's files.
-- Worst-case sum (until.maxS + waitS + args.maxS) still above timeoutMin: bp-reload-world-1229 43.5/40, inworld 43.5/25, lot-repair older 132/60, trip 157/115, epvenue 118.5/110, page-copy save 97/60 and hdr 85/60.
+- Fixed 12-31: limits raised over the worst-case sum (until.maxS + waitS + args.maxS), no wait shortened: reload-world, inworld, compaction 52 (+3 min save load, REPRO_LOAD_MIN); lot-repair older 138, trip 163; epvenue 124; page-copy save 103, hdr 91. EA and steam167 alike. queue.ts has no upper cap.
+- Not counted: the per-call reply timeout `timeoutS` (load_world 900, travel 300). [inferred] those replies return early; a hung reply on top of a full until wait could still pass the job limit.
