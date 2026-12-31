@@ -10,3 +10,5 @@ Open:
 - `othersims-pregnant --mutate`: 75 of 82 killed, 7 `mutation text not there once` (stale anchors).
 - `recloudtrigger` red: `route-legs.ts` does not compile, its stubs lack `Sim.InteractionQueue` and `Route.RouteHandle` used by `OsRouteSign` (from
   d8ca99b44b). Fix the stubs, then run the suite and `--mutate`.
+
+Join9: review fixes (os-pass round kept on unreadable anchors, route sign by identity, pins); othersims, othersims-slice, othersimsbehave, recloudtrigger (plain and --mutate), householdexempt, costlines green; fx 167/169 built.

@@ -65,7 +65,7 @@ namespace Ts3Fixes
         static void TestReset()
         {
             Queries.All.Clear(); LotManager.AllLots.Clear(); EaLog.Acts.Clear(); EaLog.Rolls = 0; sDiag.Clear(); Simulator.Tasks.Clear();
-            SimClock.Now = 0; sTestUs = 1000000000000L; sTestHeld = sTestGateShut = sTestVcOff = false; sTestFestival = null;
+            SimClock.Now = 0; sTestUs = 1000000000000L; sTestHeld = sTestGateShut = sTestVcOff = sNoAnchors = false; sTestFestival = null;
             Instantiator.kCloudedOtherSims = true; Instantiator.kCloudedOtherSimsOwnPass = false; Instantiator.kCloudedOsVisitors = true; Instantiator.kCloudedScopeLog = false;
             Instantiator.kCloudedOtherSimsHold = ""; Instantiator.kCloudedOtherSimsHeldKinds = "";   // the shipped lists hold these Sims: Shipped has them
             Instantiator.kCloudedOtherSimsPerRound = 4; Instantiator.kCloudedOtherSimsLeaveMin = Shipped.LeaveMin;
@@ -604,6 +604,19 @@ namespace Ts3Fixes
         static string Why(OsAnswer a) { return OtherSimsCore.ActName(a.Act) + " " + a.Why; }
         static void Group6()
         {
+            Case("6", "own pass: unreadable anchors keep the round and are said once", () =>
+            {
+                Instantiator.kCloudedOtherSimsOwnPass = true;
+                At(0); OsStep();
+                object round = sOsRound;
+                Ok(round != null, "a round started");
+                sNoAnchors = true;
+                At(1); OsStep(); Ok(sOsRound == round, "the round is kept");
+                Eq(sDiag.Count, 0, "silent at first");
+                for (int t = 2; t < 12; t++) { At(t); OsStep(); }   // At moves the clock 20 s
+                Eq(sDiag.FindAll(l => l.Contains("anchors unreadable")).Count, 1, "said once");
+                Ok(sOsRound == round, "still the same round");
+            });
             Case("6", "a Sim that stays on the lot: role transit ends after 90 minutes", () =>
             {
                 Sim s = Staff(sLotA, sLotB);

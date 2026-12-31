@@ -128,7 +128,8 @@ namespace Ts3Fixes
             foreach (Sim s in sims) { if (s == null) continue; RtMover x = new RtMover(); x.S = s; string w; x.Hh = CqHousehold(s, out w); m.L.Add(x); }
             return m;
         }
-        static List<Vector3> RtAnchors() { return new List<Vector3>(); }
+        public static bool sNoAnchors;
+        static List<Vector3> RtAnchors() { return sNoAnchors ? null : new List<Vector3>(); }
         static bool PlHeld(ulong id) { return false; }
         public static bool FarLotExempt(Lot lot) { return false; }
         static bool RtSeen(Lot lot) { return false; }

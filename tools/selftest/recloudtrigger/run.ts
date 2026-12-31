@@ -36,6 +36,9 @@ const arr = readFileSync(join(SRC, 'CloudedArrive.cs'), 'utf8').replace(/\r\n/g,
 const ven = readFileSync(join(SRC, 'CloudedVenues.cs'), 'utf8').replace(/\r\n/g, '\n');
 const ud = readFileSync(join(SRC, 'UnloadDesim.cs'), 'utf8').replace(/\r\n/g, '\n');
 function shapes(S: Record<string, string>): [string, boolean][] { const { rt, nc, born, rcl, fpo, fpoc, arr, inst, fx, xml, ud, ven, dr, stn, hbl, sli } = S; return [
+  ['other-Sims route sign: queue by identity, with targets', rt.includes('q = i == null ? q * 31 : (q * 31 + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(i)) * 31 + (i.Target == null ? 0 : System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(i.Target));') && rt.includes('+ "/" + q\n')],
+  ['other-Sims route sign: the driver', rt.includes('(x.Driver == null || x.Driver == x ? "" : "/" + OsRouteSign(x.Driver));')],
+  ['other-Sims route sign: the route handle', rt.includes('return r.RouteHandle + ":" + n + ":" + h;')],
   ['distance settings: defaults 370 / 390 in code and TUNING_XML', /float kCloudedRecloudDistance = 370f;/.test(inst) && /float kCloudedRecloudCamDistance = 390f;/.test(inst) && /<kCloudedRecloudDistance value="370" \/>/.test(xml) && /<kCloudedRecloudCamDistance value="390" \/>/.test(xml)],
   ['distance: household setting with its ring', /RtDistM\(0, Instantiator\.kCloudedRecloudDistance, RecloudTriggerCore\.kOutM, RecloudTriggerCore\.RingM\(kCldFarM\)\)/.test(rt)],
   ['distance: camera setting with the live ring', /RtDistM\(1, Instantiator\.kCloudedRecloudCamDistance, RecloudTriggerCore\.kCamOutM, RecloudTriggerCore\.CamRingM\(kCldFarM, CldCamNearM\(\)\)\)/.test(rt)],
@@ -498,6 +501,12 @@ if (process.argv.includes('--mutate')) {
     ['sli', 'quitwant drain holds after slices', 'if (arg == "drain") sSpiQuitTicks = 0; else ', ''],
     ['rt', 'round cost not counted', 'finally { RtMax(kRt2, CbNowUs() - t0); }', 'finally { }'],
   ];
+  wire.push(
+    ['rt', 'route sign: interaction by its own hash', 'RuntimeHelpers.GetHashCode(i)) * 31', 'RuntimeHelpers.GetHashCode(0)) * 31'],
+    ['rt', 'route sign: target left out', 'System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(i.Target)', '0'],
+    ['rt', 'route sign: queue left out', '+ "/" + q\n', '\n'],
+    ['rt', 'route sign: driver left out', '"/" + OsRouteSign(x.Driver)', '""'],
+    ['rt', 'route sign: route handle left out', 'return r.RouteHandle + ":"', 'return ":"']);
   for (const [f, n, a, b] of wire) {
     const S = { ...files };
     if (!S[f].includes(a)) { console.log(`FAIL wiring mutation anchor missing: ${n}`); survived++; continue; }

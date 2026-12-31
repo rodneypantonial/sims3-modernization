@@ -105,6 +105,8 @@ for (const x of XFAIL) {
 // mutants of the real code: [group whose cases must kill it, file, from, to]
 const V = 'CloudedOtherSimsVisitors.cs', G = 'CloudedOtherSims.cs', H = 'CloudedOtherSimsHeld.cs', S = 'CloudedOtherSimsService.cs', VC = 'CloudedVisitorClear.cs';
 const MUTANTS: [string, string, string, string][] = [
+  ['6', 'CloudedOtherSims.cs', 'if (r.Anchors == null) return;\n            }', 'if (r.Anchors == null) { sOsRound = null; return; }\n            }'],
+  ['6', 'CloudedOtherSims.cs', 'sOsBlindAt = -1; }', '}'],
   // 1: settled once, then the lot can go
   ['1', V, 'if (officer != null) officer.Exit();\n            bs.Exit();', 'if (officer != null) officer.Exit();'],
   ['1', V, 'officer.Exit(); officer = null;', 'officer = null;'],
