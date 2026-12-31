@@ -95,7 +95,7 @@ const muts: [string, string, string][] = [
   ['outside play is never seen', 'mS.EaOk = G.OutOfPlay();', 'G.OutOfPlay();'],
   ['a failed undo is not half out', 's.Ending = PwEnd.Half;\n                        return PwPhase.End;', 's.Ending = PwEnd.Ea;\n                        return PwPhase.EaWrite;'],
   ['a failed undo books the lot', 's.Ending = PwEnd.Half;\n                        return PwPhase.End;', 's.Held |= PwState.Live; s.Ending = PwEnd.Half;\n                        return PwPhase.Half;'],
-  ['a lot that is in again is booked', '!G.LotOut(lot) || G.HalfOut(lot)', 'G.HalfOut(lot)'],
+  ['a lot that is in again is booked', 'bool done = !G.LotOut(lot);', 'bool done = false;'],
   ['a stopped undo that fails is not booked', 'if (e != PwEvent.Done)\n                    {', 'if (e != PwEvent.Done && s.Ending != PwEnd.Stopped)\n                    {'],
   ['a failed undo has no pause', 'if (s.Drops < kCount) s.Drops++;\n                        s.Ending', 's.Ending'],
   ['a booked lot counts as whole', 'paid = Reattach(lot) == PwEvent.Done', 'paid = G.LotOut(lot) || Reattach(lot) == PwEvent.Done'],
@@ -146,7 +146,7 @@ const muts: [string, string, string][] = [
   ['the compare shares the take\'s time', 'try { mStart = G.LiveMs(); } catch', 'try { } catch'],
   ['owed ids are forgotten', 'if ((mS.Held & PwState.Ids) != 0) mOwed[mLot] = now;', ''],
   ['owed ids are never tried again', 'if (mOwed.Count != 0) PayAll(false);', ''],
-  ['owed ids are tried each step', 'if (all || now >= mOwed[lot]) PayOwed(lot)', 'PayOwed(lot)'],
+  ['owed ids are tried each step', 'if (all || now >= mOwed[lot]) PayOwed(lot, saving)', 'PayOwed(lot, saving)'],
   ['refs taken from a lot that is out', 'G.LotOut(mLot) ? PwEvent.Done : Reattach(mLot)', 'Reattach(mLot)'],
   ['a take of a lot that owes ids', 'else if (mOwed.ContainsKey(lot) && (G.LiveMs() < mOwed[lot] || !PayNow(lot))) no = "ids-owed";', ''],
   ['an interrupt inside a pay call waits for the next take', 'mPend = PwEvent.More;\n            Abort(0, e);\n            return true;', 'return true;'],
@@ -154,7 +154,7 @@ const muts: [string, string, string][] = [
   ['a take starts through an interrupt', 'return !Pended() && paid;', 'Pended(); return paid;'],
   ['every take attempt asks for owed ids', 'G.LiveMs() < mOwed[lot] || ', ''],
   ['owed ids stay at one try a second', 'Math.Min(gap * 2, kOwedMaxMs)', 'kOwedMs'],
-  ['a save leaves owed ids', 'PayAll(true);', ''],
+  ['a save leaves owed ids', 'PayAll(true, why == PwEvent.Save || why == PwEvent.Travel);', ''],
   // the player never waits
   ['the release may rest', 'return p == PwPhase.Release || p', 'return p'],
   ['the confirm may rest', '|| p == PwPhase.Confirm ', ''],
@@ -173,7 +173,7 @@ const muts: [string, string, string][] = [
   ['a step does not try the booking', 'PayHalf(false);\n            if (mOwed', 'if (mOwed'],
   ['a save does not try the booking', 'PayHalf(true);   // a save', '{ }   // a save'],
   ['a quit books', 'why != PwEvent.Load && why != PwEvent.Quit)\n            {\n                PayHalf', 'why != PwEvent.Load)\n            {\n                PayHalf'],
-  ['a lot that is in is booked', '!G.LotOut(lot) || G.HalfOut(lot)', 'G.HalfOut(lot)'],
+  ['a lot that is in is booked', 'if (!done && (all || G.LiveMs()', 'if ((all || G.LiveMs()'],
   ['a take of a lot not booked yet', 'else if (mHalf.ContainsKey(lot)) no = "half-out";', ''],
   ['the booking goes to the next world', 'mHalf.Clear(); mOwed', 'mOwed'],
   ['a clock that throws is waited for', 'bool over = true;', 'bool over = false;'],
@@ -285,7 +285,7 @@ else guarded(() => {
   // the save asks the page writer outside SbPass's sFpoIt test, and warns with the previous save kept
   const sb = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedSaveBarrier.cs'), 'utf8');
   if (!/^ {12}int owed = 0; PwSavePass\(travel, ref owed\);/m.test(sb)
-    || !/PwSavePass\(travel, ref broken\); if \(broken > 0\) SgNotice\(kPwBrokenNotice \+ SbCopyText\(SbCopyOld\(travel\)\)\)/.test(sb))
+    || !/PwSavePass\(travel, ref broken\); PwSaveLost\(ref lost\);[^\n]*\n\s*if \(broken > 0 \|\| lost > 0\) SgNotice\(\(broken > 0 \? kPwBrokenNotice : kPwLostNotice\) \+ SbCopyText\(SbCopyOld\(travel\)\)\)/.test(sb))
     { console.log('FAIL pagewriter: the save hook is not in CloudedSaveBarrier.cs'); process.exit(1); }
   const r = run(src, '');
   if (r.r !== 'pass') { if (r.why) console.log(`FAIL pagewriter test not run: ${r.why}`); process.exit(1); }

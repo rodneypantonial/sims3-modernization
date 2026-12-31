@@ -13,6 +13,7 @@ class World : IPwGame
     public bool Rec, Nat, Bufs, Job, Released, Row, OldPage = true, Out, Ex, PostNo, CloseThrow, Slow, Posted, PollThrow, LiveThrow, Live, DetachOk, Down;   // Live: out with objects still standing; Down: quit or load
     public int UndoMode;             // 0 whole, 1 stays held, 2 dropped, 3 throws
     public bool BackInPlay;          // play comes back while the reattach runs
+    public bool AwayInUndo;          // play ends while the reattach runs
     public PwEvent InPay;            // interrupt from inside a reattach or a booking
     void Pay() { if (InPay != PwEvent.More) { PwEvent i = InPay; InPay = PwEvent.More; T.Abort(0, i); } }
     public long Now, Lost; public int Polls, Calls, Undos, Detached, Dropped; public int LastTake, JobTake;
@@ -78,6 +79,7 @@ class World : IPwGame
     {
         Undos++; Pay();
         if (BackInPlay) Away = false;
+        if (AwayInUndo) Away = true;
         if (Row) Bad.Add("reattach after the swap");
         if (Dead) Bad.Add("reattach in a new world");
         if (UndoMode == 3) throw new InvalidOperationException("undo");
@@ -186,6 +188,12 @@ static class PwTakeTest
         // play came back between the refusal and the end of the undo
         m = New(); m.BackInPlay = true; m.Say[PwPhase.Confirm] = PwEvent.Refused;
         Ok(!RunPlay(m, false) && m.T.LastEnd == PwEnd.Retry, "back in play during the undo: EA's writer");
+        // refused in play, and play ends before the undo is done: the refusal still never goes to EA's writer
+        foreach (PwPhase p in new PwPhase[] { PwPhase.Release, PwPhase.Confirm, PwPhase.Swap })
+        {
+            m = New(); m.Away = false; m.AwayInUndo = true; m.Say[p] = PwEvent.Refused;
+            Ok(!RunPlay(m, false) && m.T.LastEnd == PwEnd.Retry && m.Undos > 0 && !m.Out, "refused in play at " + p + ", play ends during the undo: EA's writer");
+        }
         // outside play EA's writer does it, and a shadow take is as before
         m = New(); m.Away = true; m.Say[PwPhase.Open] = PwEvent.Refused; Ok(RunPlay(m, false), "outside play: EA's writer");
         m = New(); m.Away = false; m.Say[PwPhase.Open] = PwEvent.Refused; Ok(RunPlay(m, true), "shadow in play keeps EA's page");
@@ -470,6 +478,13 @@ static class PwTakeTest
         Ok(w.T.WaitMs(L, true) > 1, "owed ids: " + w.T.WaitMs(L, true)); w.Now += 100000; Ok(w.T.WaitMs(L, true) == 1 && w.Undos == undos, "due owed ids are asked by the step, not here");
         w = New(); w.HalfMode = 1; w.Say[PwPhase.Detach] = PwEvent.Differs; w.T.Begin(L, false); Finish(w, false); int halves = w.Halves;
         Ok(w.T.WaitMs(L, true) > 1, "half out"); w.Now += 100000; Ok(w.T.WaitMs(L, true) == 1 && w.Halves == halves, "a due booking is asked by the step, not here");
+        // the lot came in another way: a due booking, or the one a save asks for, is dropped without a try
+        foreach (bool save in new bool[] { false, true })
+        {
+            World b = New(); b.HalfMode = 1; b.Say[PwPhase.Detach] = PwEvent.Differs; b.T.Begin(L, false); Finish(b, false); int tries = b.Halves;
+            b.Out = false; b.Now += 100000; if (save) b.T.Abort(0, PwEvent.Save); else b.T.Step();
+            Ok(b.Halves == tries && b.T.HalfOwed == 0, "a lot that is in is booked, save " + save);
+        }
         w = New(); w.CloseThrow = true; w.Say[PwPhase.Open] = PwEvent.Refused; w.Away = false; RunPlay(w, false); w.T.Step(); int n = w.Closes;
         Ok(w.T.WaitMs(L2, true) == 1000 && w.Closes == n, "unclosed: " + w.T.WaitMs(L2, true));
         w.LiveThrow = true; Ok(w.T.WaitMs(L2, true) == 1000 && w.T.WaitMs(L, false) == 1000, "no clock");
