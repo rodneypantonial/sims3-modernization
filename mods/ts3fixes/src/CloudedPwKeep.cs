@@ -1,5 +1,5 @@
 // Which types our page may carry: the list of the running edition (CloudedPwKeepList.cs). No list, a broken list or a type
-// not in it: EA's page. Array types have no rule here and count as unknown.
+// not in it: EA's page.
 #if TS3_PAGEWRITER
 using System;
 using System.Collections.Generic;
@@ -28,9 +28,10 @@ namespace Ts3Fixes
             return ok;
         }
 
-        // the tables' spelling: Outer+Nested`1<A,B>, no assembly names
+        // the tables' spelling: Outer+Nested`1<A,B>, []<Element> for an array of any rank, no assembly names
         public static string Name(Type t)
         {
+            if (t.IsArray) return "[]<" + Name(t.GetElementType()) + ">";   // as tools/save-objs.ts reads a page's class table
             if (!t.IsGenericType) return t.FullName ?? "?";
             StringBuilder b = new StringBuilder(t.GetGenericTypeDefinition().FullName).Append('<');
             Type[] a = t.GetGenericArguments();

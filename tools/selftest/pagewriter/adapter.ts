@@ -129,6 +129,9 @@ if (process.argv.includes('--mutate') && !bad) {
     ['compare skipped', 'if (!mNamed)\n', 'if (!mNamed && (mNamed = true) && false)\n'],
     ['check without the compare', 'if (!mNamed) return No(PwEvent.Differs, "check statics-not-compared");', ''],
     ['type rule gone', 'if (!P.Proven(o.GetType())) return', 'if (false) return'],
+    ['shadow gated by type', 'if (!Shadow) foreach', 'foreach'],
+    ['no take gated by type', 'if (!Shadow) foreach', 'if (Shadow) foreach'],
+    ['shadow flag kept', 'A.Shadow = shadow;', 'A.Shadow |= shadow;'],
     ['compare kept for the next take', 'mChanged = mNamed = mHanded = false;', 'mChanged = mHanded = false;'],
     ['unknown names pass', 'if (no != "same")', 'if (no == "changed")'],
     ['changed names pass', 'if (no != "same")', 'if (no == "unknown" || no == null)'],
@@ -155,6 +158,7 @@ if (process.argv.includes('--mutate') && !bad) {
     ['cut list still counts', ' || n != l.Length - 1', ''],
     ['other head counts', 'head[0] != "pagewriter-keep" || ', ''],
     ['generic arguments lost', 'b.Append(i == 0 ? "" : ",").Append(Name(a[i]));', ';'],
+    ['array spelled as .NET', 'if (t.IsArray) return', 'if (false) return'],
   ];
   for (const [n, a, b] of keeps) {
     writeFileSync(kf, keep.replace(a, () => b));

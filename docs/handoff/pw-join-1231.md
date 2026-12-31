@@ -86,3 +86,23 @@
 - Sidecar file (never in a save): removed types, written on a difference; a broken file means no list. Add PwKeep.Remove
   with it. PwCounts.Shadow still counts by lot totals, not by type.
 
+
+## Round 7 (pwjoin7): first part of the shadow compare
+- Done: `PwKeep.Name` spells an array `[]<Element>` (as tools/save-objs.ts reads a class table). Delegate names matched
+  already. `PwPlay.Begin(lot, true)` passes the type gate (`PwAdapter.Shadow`). Nothing in the game calls it.
+- Name check limits: neither table lists a System.Type class, and no array type is `equal` (the one array row is labelled
+  `array of []<...>` and not compared). Unchecked: whether a take's record list ever holds an array or a Type object
+  (MonoType). If it does, the gate refuses the lot whatever the spelling.
+- Not built: the switch, the driver, the compare, the sidecar, temp cleanup.
+
+### Design notes for the rest (from reading, nothing run)
+- DANGER: our pack job names the page by lot and generation (PwPackMeta, clouded-pw-pack.inl), the same name EA's write
+  may take. A shadow take needs its own name (suffix), must write no .hdr, and PwPackRow must refuse it. Otherwise
+  PwPackCancel after EA's write can delete EA's page.
+- EA's writer calls PwNatForget, which drops our session at stage >= 2: run it only after PackPoll answered done.
+- Driver: RcOutIter's own-page branch is `PwOn()` only. Shadow: run the take to PwPhase.EaWrite, fall through to EA's
+  path, call `Run.EaDone` in a finally. `PwPlay.After` answers EaWrite with OutOfPlay, so it needs a shadow branch.
+  Ready(): give shadow its own condition; `kSealCounted` also blocks `NatSeal` through `Trapped`.
+- File IO (both pages, sidecar) has to be native (no System.IO in the game): a clouded worker job, with new icalls.
+- Compare: the field parser exists only in TypeScript. A native byte compare by record number can call a record equal only
+  when class table, key table and record count match; anything it cannot follow must answer unknown, not "different".

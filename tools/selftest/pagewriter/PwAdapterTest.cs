@@ -97,6 +97,19 @@ static class T
         Port q = new Port(); q.List = Lst("steam167", "System.Int32");
         Stays(q, "type-unproven", "no type of the lot listed for this edition");
         Ok(!q.Calls.Contains("recseal"), "refused before the seal");
+        Ok(PwKeep.Name(typeof(string[])) == "[]<System.String>" && PwKeep.Name(typeof(int[,])) == "[]<System.Int32>"
+            && PwKeep.Name(typeof(List<Nest[]>[])) == "[]<System.Collections.Generic.List`1<[]<T+Nest>>>", "array names, the page's spelling");
+        Ok(PwKeep.Name(typeof(PwSnapCount)) == "Ts3Fixes.PwSnapCount", "delegate name");
+        // shadow: EA's page is used, so an unlisted type is taken and compared, never released or swapped
+        q = new Port(); q.List = Lst("steam167", "System.Int32");
+        PwPlay sh = new PwPlay(q);
+        Ok(sh.Begin(1, true) == null, "shadow take starts");
+        for (int i = 0; i < 100 && sh.Open; i++) sh.Step();
+        Ok(q.Calls.Contains("recseal") && !q.Calls.Contains("swap") && q.Ids == 0, "shadow passes the type rule, nothing swapped: " + Last(q));
+        Ok(sh.Begin(2) == null, "next take is a real one");
+        int seals = q.Calls.FindAll(c => c == "recseal").Count;
+        for (int i = 0; i < 100 && sh.Open; i++) sh.Step();
+        Ok(q.Calls.FindAll(c => c == "recseal").Count == seals && Last(q).Contains("type-unproven"), "the type rule is back: " + Last(q));
     }
 
     static int Main()

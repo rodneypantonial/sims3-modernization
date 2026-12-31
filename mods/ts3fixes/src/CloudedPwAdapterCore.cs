@@ -62,6 +62,7 @@ namespace Ts3Fixes
         int mTake;                  // the worker slot of the running take
         bool mHanded;               // script, doors and row numbers are with the native side
         public void Named(int take) { mTake = take; }
+        public bool Shadow;         // of the running take: EA's page is the one used, so no type is gated
         bool mStarted, mDetached, mChanged, mNamed;   // mNamed: the statics of the sealed records answered "same"
         ulong[] mIds;
         public string Reason;       // first thing that went wrong in this take
@@ -203,8 +204,8 @@ namespace Ts3Fixes
                     if (ScriptHit(lot)) return PwEvent.TaskCtx;
                     if (mSealed < 0)        // a split native seal comes here again: the records are sealed once
                     {
-                        // a shadow take, once wired, must pass here: it is how a type gets compared
-                        foreach (object o in mSnap.Records) if (!P.Proven(o.GetType())) return No(PwEvent.Refused, "type-unproven " + PwKeep.Name(o.GetType()));
+                        // a shadow take passes: comparing is how a type gets proven
+                        if (!Shadow) foreach (object o in mSnap.Records) if (!P.Proven(o.GetType())) return No(PwEvent.Refused, "type-unproven " + PwKeep.Name(o.GetType()));
                         if ((no = P.RecSeal(lot)) != null) return No(no == "changed" ? PwEvent.Differs : no == "task-body" ? PwEvent.TaskCtx : PwEvent.Refused, no);
                         mSealed = P.RecCount();
                         return PwEvent.More;
@@ -343,12 +344,13 @@ namespace Ts3Fixes
         public bool Open { get { return mLot != 0; } }
 
         // null: the take runs. Else why not; the lot stays loaded.
-        public string Begin(ulong lot)
+        public string Begin(ulong lot, bool shadow = false)
         {
             Hold h;
             if (mLot != 0) return "busy";
             if (mHold.TryGetValue(lot, out h) && P.LiveMs() < h.Until) return "pause";
-            if (!Run.Begin(lot, false)) return Run.Why;
+            A.Shadow = shadow;
+            if (!Run.Begin(lot, shadow)) return Run.Why;
             mLot = lot; mT0 = P.NowUs(); mLongest = 0; mToEa = false;
             return null;
         }
