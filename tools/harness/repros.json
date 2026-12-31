@@ -301201,9 +301201,9 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
         "note": "the autopilot accepts new-game dialogs"
       },
@@ -301278,6 +301278,15 @@
           "maxS": 600
         },
         "note": "quit to the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs"
       },
       {
         "cmd": "load_world",
@@ -558953,9 +558962,9 @@
     {
      "cmd": "dialog_expect",
      "args": {
-      "seconds": 1800,
+      "seconds": 900,
       "accept_all": true,
-      "all_seconds": 1800
+      "all_seconds": 900
      },
      "note": "the autopilot accepts new-game dialogs"
     },
@@ -559072,6 +559081,15 @@
      },
      "mustMatch": "^log_match: .*recloud in lot=0x[0-9A-F]{16} census=equal$",
      "note": "the save paged the vehicle lot that was re-clouded back in, census equal (kCloudedSaveComplete): a lot that never comes back fails here"
+    },
+    {
+     "cmd": "dialog_expect",
+     "args": {
+      "seconds": 900,
+      "accept_all": true,
+      "all_seconds": 900
+     },
+     "note": "the autopilot accepts new-game dialogs"
     },
     {
      "cmd": "load_save",
@@ -559220,9 +559238,9 @@
     {
      "cmd": "dialog_expect",
      "args": {
-      "seconds": 1800,
+      "seconds": 900,
       "accept_all": true,
-      "all_seconds": 1800
+      "all_seconds": 900
      },
      "note": "the autopilot accepts new-game dialogs"
     },
@@ -559381,6 +559399,15 @@
       "sameMaxS": 160
      },
      "note": "until the save is written"
+    },
+    {
+     "cmd": "dialog_expect",
+     "args": {
+      "seconds": 900,
+      "accept_all": true,
+      "all_seconds": 900
+     },
+     "note": "the autopilot accepts new-game dialogs"
     },
     {
      "cmd": "load_save",
