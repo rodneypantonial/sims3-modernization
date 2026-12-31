@@ -34,3 +34,10 @@ ini budgets unchanged.
 ## A game run must log
 `OK   mono jit cloud warm ... 2933 rows`; `jitwarm: ...` compiled well above 524, `load screen 0`, `max` per tick near 912 us,
 `queue full 0`; the count of `refused` / "CloudWarm KB used up" / "method table full (CloudWarm)" says whether to raise the budget.
+
+## Tests
+- `node tools/jit-cloudwarm.ts --self-check` rc 0.
+- `build.cmd` to build/native: ts3native.asi and selftest.exe built, no FAIL line, but its full self-check run hit the 600 s
+  timeout (rc 124), so it is NOT confirmed complete: rerun it.
+- `selftest.exe --monojit` rc 0. No compile-time budget check exists for the warm set beyond the per-tick drain budget (inferred).
+- Not run: selftest-all, gate-check, cloudwarm mutation runner. No build registered in builds.json. docs/396 counts not updated.
