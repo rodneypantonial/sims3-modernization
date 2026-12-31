@@ -87,7 +87,7 @@
   },
   {
    "id": "arrive-hitch-1230",
-   "note": "[est 22 min] measurement only: five forced arrivals on clouded lots",
+   "note": "[est 22 min, worst case 68: five recloud_free of 180 s] measurement only: five forced arrivals on clouded lots",
    "iniBase": "game-copy/ts3native.ini.release-queues-1230-ea169",
    "releaseDefaults": true,
    "save": "menu",
@@ -103,7 +103,7 @@
    "run": {
     "repro": "arrive-hitch-1230"
    },
-   "timeoutMin": 50,
+   "timeoutMin": 80,
    "clearUserDirs": [
     "ts3native/lw/clouded/skip"
    ],
