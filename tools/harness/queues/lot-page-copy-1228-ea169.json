@@ -41,6 +41,7 @@
   },
   {
    "id": "page-copy-hdr-ea169",
+   "note": "stress: damaged files",
    "offOnPurpose": { "cloudedrecloudauto": "damages the page header of lot 0x6C11001CBF267060 and reads the copy made at the next load; the lots out must be the ones the job put out" },
    "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
    "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
@@ -66,6 +67,7 @@
     "clouded: recloud page-copy renewed lot=0x6C11001CBF267060 ": 1
    },
    "logForbid": {
+    "save-guard: notice: These lots could not be loaded back completely": 0,
     "clouded: recloud page-refused lot=0x6C11001CBF267060 ": 0,
     "save-guard: notice: Saved with lots that could not be loaded back": 0,
     "save-guard: ERROR written with lots still out": 0,
@@ -75,6 +77,14 @@
   }
  ],
  "regexCases": {
+  "save-guard: notice: These lots could not be loaded back completely": {
+   "match": [
+    "ts3fixes: save-guard: notice: These lots could not be loaded back completely: 1 Lot. A full copy of your save was made first."
+   ],
+   "noMatch": [
+    "ts3fixes: save-guard: notice: Saved with lots that could not be loaded back: 1 Lot."
+   ]
+  },
   "clouded: page copy PageCopy=1 ": {
    "match": [
     "ts3native: OK   clouded: page copy PageCopy=1 cap=1024MB"

@@ -44,6 +44,7 @@
   },
   {
    "id": "lot-repair-trip-ea169",
+   "note": "stress: damaged files",
    "offOnPurpose": { "cloudedrecloudauto": "the only older page is written and saved before the trip; a trigger take-out before or after the trip could add another one" },
    "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
    "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
@@ -69,8 +70,9 @@
     "clouded: recloud page-refused lot=0x6C11001CBF267060 ": 1,
     "cloudedsaveload: save retry tries=\\d+ left=[1-9]\\d* ms=\\d+": 1,
     "save keep: full copy of the old save made .*Repro-RepairTrip-1": 1,
-    "save-guard: ERROR written with lots still out: .*\\(full copy first\\)": 1,
-    "save-guard: notice: Saved with lots that could not be loaded back": 1,
+    "save-guard: ERROR written with lots still out: .*\\((full copy first|copied before an earlier save)\\)": 1,
+    "save-guard: notice: These lots could not be loaded back completely: .+\\. A full copy of your save was made first\\.": 1,
+    "save-guard: copy first, lots=[1-9]\\d* result=1": 1,
     "save-guard: repaired lot=0x6C11001CBF267060 from an older page": 1,
     "diag: ts3native 0\\.36\\.381-clfinal1231b \\(built": 1,
     "cloudedborn: world load travelling=yes": 1,
@@ -78,12 +80,41 @@
     "clouded: page history carried over the trip pages=[1-9]\\d* ": 1
    },
    "logForbid": {
+    "save-guard: notice: Saved with lots that could not be loaded back": 0,
     "clouded: native fault": 0,
     "clouded: fault in": 0
    }
   }
  ],
  "regexCases": {
+  "save-guard: ERROR written with lots still out: .*\\((full copy first|copied before an earlier save)\\)": {
+   "match": [
+    "ts3fixes: save-guard: ERROR written with lots still out: 1 Lot (full copy first)",
+    "ts3fixes: save-guard: ERROR written with lots still out: House Plan B - 2br, 1ba (copied before an earlier save)",
+    "ts3fixes: save-guard: ERROR written with lots still out: House Plan B - 2br, 1ba (full copy first)",
+    "ts3fixes: save-guard: ERROR written with lots still out: 1 Lot (copied before an earlier save)"
+   ],
+   "noMatch": [
+    "ts3fixes: save-guard: ERROR written with lots still out: 1 Lot (no copy)"
+   ]
+  },
+  "save-guard: notice: These lots could not be loaded back completely: .+\\. A full copy of your save was made first\\.": {
+   "match": [
+    "ts3fixes: save-guard: notice: These lots could not be loaded back completely: 1 Lot. A full copy of your save was made first."
+   ],
+   "noMatch": [
+    "ts3fixes: save-guard: notice: Saved with lots that could not be loaded back: 1 Lot."
+   ]
+  },
+  "save-guard: copy first, lots=[1-9]\\d* result=1": {
+   "match": [
+    "ts3fixes: save-guard: copy first, lots=1 result=1"
+   ],
+   "noMatch": [
+    "ts3fixes: save-guard: copy first, lots=0 result=1",
+    "ts3fixes: save-guard: ERROR copy first, lots=1 result=-1"
+   ]
+  },
   "^ts3fixes: settings on: (.*, )?kCloudedLotRepair(, |$)": {
    "match": [
     "ts3fixes: settings on: kCloudedBorn, kCloudedLotRepair, kCloudedRecloud",
