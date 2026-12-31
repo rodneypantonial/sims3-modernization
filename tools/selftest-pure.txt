@@ -353,6 +353,7 @@ tools/harness/hitch-attr.ts SLOW
 tools/harness/hitch-cause-report.ts SLOW
 tools/harness/hitch-tasks.ts SLOW
 tools/harness/hw-align.ts SLOW
+tools/harness/jig-reload.ts SLOW
 tools/harness/interaction-sweep-report.ts SLOW
 tools/harness/kd-arm-cuts.ts SLOW
 tools/harness/kd-household-ab.ts SLOW
