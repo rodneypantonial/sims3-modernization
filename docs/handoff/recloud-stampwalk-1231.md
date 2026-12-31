@@ -188,3 +188,5 @@ then gate via detach.ts (rules: memory lanes/main-session-rules.md; also needs P
 - Left: builds.json rows; in tools/harness/queues/recloud-gap-detach-1231-ea.json replace the four `<build>` pins per job, set
   `gateBranch` and both `pinReason` to feature/recloud-stampwalk-1231; dry run; test-audit.ts; PLAN.md, fix ledger, pre-mortem,
   gameplay-preconditions row for recloud_gap; gate.
+- Build result: Steam asi built and native selftest ok (1924 passed this time). Script then stopped at the EA step:
+  `cmd //c $N-ea.cmd` is "not recognized" (needs a path, e.g. `cmd //c ".\\$N-ea.cmd"`). EA asi, inis, ts3fixes, ts3agent not built.
