@@ -3,6 +3,21 @@
 Continues "Second half: the adapter" in docs/handoff/pw-wp5-1231.md, which has the design, the switch and the list of what is missing.
 The take's contract is the list "WP5's adapter must" in docs/handoff/pw-take-review-1231.md on bugfix/pw-take-review-1231 (0b6a4ba473, not merged here).
 
+## Start here: eighth session (2026-12-31)
+Context budget ran out after reading: NO source, test, mutant or compile work. Only the docs/51 A3 line (I-pw5-swapcheck-1) was added.
+Design: C:\ts3wt\_selftest-logs\pw-static-slots-design-1231.md. Open: compiles EA 1.69 + Steam 1.67 first, name map compare, Outsider, mutants, compiles again.
+
+Found while reading (verified in the source):
+- Its merge-order item: `pw-check-fix-1231` (dc785c5b62) is NOT an ancestor of this head. It changes `IPwWorld` too.
+- `Stale` calls: `RecloudWriteSliceCore.cs:134` (first in `Seal`) and `:153`. `PwRec.Seal` always takes the `Seal` path (pre is not null),
+  so drop `|| stale()` at :134 (keep `stale == null`): 2 compares per take (:153 and `Check`), in different steps.
+  run.ts coreMutant `stale == null || stale() ||` then matches only :122.
+- :153 shares its step with `Rest`, PreSave and the rest of `Seal`: 35 ms worst compare + that may pass 50 ms. Not measured.
+- `statics-ms` log field: CloudedRecloudWriteProbe.cs:47. `RcSeed` household loop: CloudedRecloud.cs:1690; `sRcStatics` :118, nulled :159.
+- Tests to change: pwcheck/PwCheckTest.cs 24-27, 132-133, 222-223 and pwcheck/run.ts 96-98; pagewriter/PwAdapterTest.cs 53, 55;
+  recloudwriteslice/run.ts gameMutant on `public bool Stale() { return true; }`; GameTest.cs fakes 246-263.
+- `UsExpected` (design item 3): no match in mods/ts3fixes/src at this head; probably from pw-check-fix-1231 [inferred].
+
 ## Start here: trap finished (2026-12-31)
 
 Done:

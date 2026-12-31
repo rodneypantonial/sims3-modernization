@@ -11019,3 +11019,5 @@ The rerun 1 smoke was hollow: the bar hire answered `object not found post=bar` 
 - I-pw5-order-1 [inferred] Page writer WP5: roots enter our writer in EA's order. Basis: EA's lot writer 0xC6F520 writes one record per object through 0x939220 (V-827-2,
   V-827-5) and its script component calls back into managed `SaveObject`/`SaveObjectStack`; WP1 calls the same function per id in lot vector order. Not checked: that
   0xC6F520's loop walks the lot vector front to back, and that nothing else it calls before the loop adds a root. The first byte compare in the game settles it.
+- I-pw5-swapcheck-1 [inferred] Duet's A3 (PR comment 8258055853): the page writer's swap check reads EA's statics only at the end of each call: code that swaps them,
+  queues roots and puts ours back inside one call would pass. EA's own cycle cannot do that, since its End nulls the statics.
