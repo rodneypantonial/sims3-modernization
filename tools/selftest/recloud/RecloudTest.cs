@@ -427,6 +427,20 @@ static class RecloudTest
         Chk(RecloudCore.PlaceholderCap(phW, phN, 6) == phW, "placeholder: the count is per lot");
         Chk(RecloudCore.PlaceholderCap("lot on fire (retry)", phN, 5) == "lot on fire (retry)" && RecloudCore.PlaceholderCap(phW, phN, 5) == phW, "placeholder: another answer resets");
         // script-task objects: the save ends their task (docs/handoff/recloud-scripttask-refuse-1222.md); the contained one is id 2 after its container 1
+        {
+            var sr = new RecloudCore.ScriptRefusals(2);
+            Chk(sr.First(1, 2) && !sr.First(1, 2), "script log: once per lot and object");
+            Chk(sr.First(3, 2) && !sr.First(4, 4), "script log: memory is bounded");
+            sr.Clear();
+            Chk(sr.First(4, 4), "script log: world quit clears");
+            sr.Count("A.B", "other", 1); sr.Count("A.B", "other", 1); sr.Count("A.B", "other", 2);
+            Chk(string.Join("|", sr.CensusLines().ToArray()) == "recloud-script-refusals class=A.B reason=other objects=3 lots=2", "script log: census count");
+            sr.CensusClear();
+            Chk(sr.CensusLines().Count == 0 && !sr.First(4, 4), "script log: new census keeps the once memory");
+            Chk(RecloudCore.Field(delegate { throw new InvalidOperationException(); }) == "?" && RecloudCore.Field(delegate { return null; }) == "?" && RecloudCore.Field(delegate { return "x"; }) == "x", "script log: a failed read is ?");
+            Chk(RecloudCore.ScriptRefusalLine(1, "other", 2, "A.B", "Asm", "mod", "A.C", "Threaded", "none") ==
+                "recloud-script-refusal lot=0x0000000000000001 reason=other object=0x0000000000000002 class=A.B assembly=Asm origin=mod base=A.C script=Threaded holder=none", "script log: line format");
+        }
         Chk(RecloudCore.TaskRefusal(new ulong[] { 7 }, o => o == 7, null) == "object 0000000000000007 (id 7) runs a script task the save would end", "task: a threaded object refuses, not a (retry)");
         Chk(RecloudCore.TaskRefusal(new ulong[] { 1, 2 }, o => o == 2, null) == "object 0000000000000002 (id 2) runs a script task the save would end", "task: a contained threaded object refuses");
         Chk(RecloudCore.TaskRefusal(new ulong[] { 1, 2 }, o => false, null) == null, "task: none threaded passes");

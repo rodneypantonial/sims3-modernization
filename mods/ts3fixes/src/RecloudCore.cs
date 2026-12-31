@@ -580,6 +580,51 @@ namespace Ts3Fixes
             return "recloud tasks-after-fail lot=0x" + lot.ToString("X16") + " allowed=" + allowed + " proxy=" + (allowed - missing) + " missing=" + missing
                 + (missing > 0 ? " FAULT no safe restart (AddObject would change the id), reload the save" : "");
         }
+        // docs/370 task lots: which objects' scripts refuse which lots, so the allow list can be widened from real logs
+        public delegate string Read();
+        public sealed class ScriptRefusals
+        {
+            readonly int mCap;
+            readonly Dictionary<string, bool> mSeen = new Dictionary<string, bool>();
+            readonly Dictionary<string, int> mObjects = new Dictionary<string, int>(), mLots = new Dictionary<string, int>();
+            readonly Dictionary<string, ulong> mLastLot = new Dictionary<string, ulong>();
+            public ScriptRefusals(int cap) { mCap = cap; }
+            // shortcut: a full memory logs no new objects until world quit (the census counts go on); raise the cap if a log shows it full
+            public bool First(ulong lot, ulong obj)
+            {
+                string key = lot.ToString("X16") + obj.ToString("X16");
+                if (mSeen.Count >= mCap || mSeen.ContainsKey(key)) return false;
+                mSeen[key] = true; return true;
+            }
+            public void Clear() { mSeen.Clear(); CensusClear(); }
+            public void CensusClear() { mObjects.Clear(); mLots.Clear(); mLastLot.Clear(); }
+            // one lot's objects arrive together
+            public void Count(string cls, string reason, ulong lot)
+            {
+                string key = "class=" + cls + " reason=" + reason;
+                int n; ulong last;
+                mObjects.TryGetValue(key, out n); mObjects[key] = n + 1;
+                if (mLastLot.TryGetValue(key, out last) && last == lot) return;
+                mLastLot[key] = lot; mLots.TryGetValue(key, out n); mLots[key] = n + 1;
+            }
+            public List<string> CensusLines()
+            {
+                List<string> r = new List<string>();
+                foreach (KeyValuePair<string, int> e in mObjects) r.Add("recloud-script-refusals " + e.Key + " objects=" + e.Value + " lots=" + mLots[e.Key]);
+                return r;
+            }
+        }
+        public static string Field(Read read)
+        {
+            try { string s = read(); return string.IsNullOrEmpty(s) ? "?" : s; }
+            catch (Exception) { return "?"; }
+        }
+        public static string ScriptRefusalLine(ulong lot, string reason, ulong obj, string cls, string assembly, string origin, string parent, string script, string holder)
+        {
+            return "recloud-script-refusal lot=0x" + lot.ToString("X16") + " reason=" + reason + " object=0x" + obj.ToString("X16") + " class=" + cls
+                + " assembly=" + assembly + " origin=" + origin + " base=" + parent + " script=" + script + " holder=" + holder;
+        }
+
         public static int FxFate(bool ownerValid, bool ownerOnLot) { return !ownerValid ? kFxOrphanDrop : ownerOnLot ? kFxOwned : kFxOwnerOffLot; }
 
         // docs/370 §217.7: a native-only effect slotted to a parent at the page-out (Egypt tomb doors, effect D1E6729E) can come back

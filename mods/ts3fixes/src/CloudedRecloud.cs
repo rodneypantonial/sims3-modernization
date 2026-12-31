@@ -158,7 +158,7 @@ namespace Ts3Fixes
             sRcDamaged = sRcNativeFault;   // per world; after the slice cancel above
             sRcQuitHold = false; sRcGapHold = false; sRcAskHold = false; sRcAskState = "none"; sRcHeldSince = 0;   // docs/405 §10.1: a hold that began in this world gives no time back in the next
             CiUrnsWorldQuit();
-            sRcTcDone = sRcFailAfter = false; sRcTcLots = null;
+            sRcTcDone = sRcFailAfter = false; sRcTcLots = null; sRcScripts.Clear();
             sFpoDirty.Clear(); sRcLots.Clear(); sRcStereoOff.Clear(); sRcBorn.Clear(); RkWorldReset(); sRcMoved.Clear(); RcDropTokens(); sRcStatics = null; sRcJob = sRcJobAnswer = null; sRcAnswers.Clear();
             RcUnitWorldQuit();
             AcWorldReset(); MrpWorldReset(); FlWorldReset(); sFlBornMarker.Clear();
@@ -220,8 +220,11 @@ namespace Ts3Fixes
             return RecloudCore.TaskRefusal(RcTaskIds(id, kinds), o =>
             {
                 if (omit != null && omit.ContainsKey(o)) return false;
-                int k = RcTaskKindOf(RcObj(o));
-                return k >= 0 && !RecloudCore.TaskAllowed(k, caged);
+                GameObject g = RcObj(o);
+                int k = RcTaskKindOf(g);
+                if (k < 0 || RecloudCore.TaskAllowed(k, caged)) return false;
+                RcScriptLog(id, o, g, k);
+                return true;
             }, RcInside);
         }
 
@@ -258,6 +261,36 @@ namespace Ts3Fixes
             catch (Exception x) { DiagLine("recloud tasks-after-fail lot=0x" + id.ToString("X16") + " FAULT check threw " + x.GetType().Name); }
         }
 
+        static readonly RecloudCore.ScriptRefusals sRcScripts = new RecloudCore.ScriptRefusals(8192);
+
+        // log only, never changes or throws into the refusal decision
+        static void RcScriptLog(ulong lot, ulong o, GameObject g, int k)
+        {
+            try
+            {
+                if (!sRcScripts.First(lot, o)) return;
+                DiagLine(RecloudCore.ScriptRefusalLine(lot, RecloudCore.TkNames[k], o,
+                    RecloudCore.Field(delegate { return g.GetType().FullName; }),
+                    RecloudCore.Field(delegate { return g.GetType().Assembly.GetName().Name; }),
+                    RecloudCore.Field(delegate { return RcEaType(g) ? "EA" : "mod"; }),
+                    RecloudCore.Field(delegate { return g.GetType().BaseType.FullName; }),
+                    RecloudCore.Field(delegate { return g.GetScriptExecuteType().ToString(); }),
+                    RecloudCore.Field(delegate
+                    {
+                        object h = g.Parent;
+                        if (h == null && g.ItemComp != null && g.ItemComp.InventoryParent != null) h = g.ItemComp.InventoryParent.Owner;
+                        return h == null ? "none" : h.GetType().FullName;
+                    })));
+            }
+            catch (Exception) { }
+        }
+
+        static bool RcEaType(GameObject g)
+        {
+            Assembly a = g.GetType().Assembly;
+            return a == typeof(MinorPet).Assembly || a == typeof(BirdCage).Assembly;
+        }
+
         // the cause bit of one object's script task (RecloudCore.TkNames), -1 = no task the lot save ends
         static int RcTaskKindOf(GameObject g)
         {
@@ -265,8 +298,7 @@ namespace Ts3Fixes
             ScriptExecuteType x = g.GetScriptExecuteType();
             bool once = x == ScriptExecuteType.Task || x == ScriptExecuteType.OneShot;
             if (!once && x != ScriptExecuteType.Threaded) return -1;
-            Assembly a = g.GetType().Assembly;
-            bool ea = a == typeof(MinorPet).Assembly || a == typeof(BirdCage).Assembly;
+            bool ea = RcEaType(g);
             int parent = g.Parent is BirdCage ? 1 : g.Parent is MinorPetTerrarium ? 2 : 0;
             return RecloudCore.TaskKind(once, ea, g.GetType() == typeof(BirdCage), g is MinorPet, g is MarineLifeBase, parent);
         }
@@ -284,11 +316,13 @@ namespace Ts3Fixes
             foreach (Lot l in LotManager.AllLots) if (l != null && CbIndex(l.LotId) < 0) sRcTcLots.Add(l.LotId);
             sRcTcAt = sRcTcAny = sRcTcCagedOnly = sRcTcFail = 0;
             Array.Clear(sRcTcBy, 0, sRcTcBy.Length);
+            sRcScripts.CensusClear();
         }
 
         static void RcTcLot(ulong id, StringBuilder objects)
         {
             int mask = 0;
+            bool caged = ShortcutOn("cloudedrecloudcagedpets");
             List<ulong> ids = new List<ulong>();
             int n = CloudedIc.LotCount(Lo(id), Hi(id));
             for (int i = 0; i < n; i++) ids.Add(CloudedIc.LotObject(Lo(id), Hi(id), i));
@@ -298,6 +332,12 @@ namespace Ts3Fixes
                 int k = RcTaskKindOf(g);
                 if (k < 0) return false;
                 mask |= 1 << k;
+                // shortcut: no houseboat omit list here; drop hull and gangway lines from the data if they show up
+                if (!RecloudCore.TaskAllowed(k, caged))
+                {
+                    RcScriptLog(id, o, g, k);
+                    sRcScripts.Count(RecloudCore.Field(delegate { return g.GetType().FullName; }), RecloudCore.TkNames[k], id);
+                }
                 if (objects != null) objects.Append("\nrecloud-task lot=0x").Append(id.ToString("X16")).Append(" object=0x").Append(o.ToString("X16"))
                     .Append(" class=").Append(g.GetType().Name).Append(" cause=").Append(RecloudCore.TkNames[k]).Append(" parent=0x")
                     .Append((g.Parent == null ? 0UL : g.Parent.ObjectId.Value).ToString("X16")).Append(" proxy=").Append(Simulator.GetProxy(g.ObjectId) != null ? 1 : 0)
@@ -334,6 +374,7 @@ namespace Ts3Fixes
                 while (sRcTcAt < sRcTcLots.Count && CbNowUs() < until) RcTcLot(sRcTcLots[sRcTcAt++], null);
                 if (sRcTcAt < sRcTcLots.Count) return;
                 DiagLine(RcTcLine());
+                foreach (string s in sRcScripts.CensusLines()) DiagLine(s);
             }
             catch (Exception x) { DiagLine("recloud-tasks: census threw " + x.GetType().Name); }
             sRcTcDone = true;
@@ -347,6 +388,7 @@ namespace Ts3Fixes
             sRcTcDone = true;
             string l = RcTcLine() + objects;
             foreach (string s in l.Split('\n')) DiagLine(s);
+            foreach (string s in sRcScripts.CensusLines()) DiagLine(s);
             return l;
         }
 
