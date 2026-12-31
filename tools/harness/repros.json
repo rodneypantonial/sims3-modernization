@@ -434105,9 +434105,9 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
         "note": "the autopilot accepts new-game dialogs"
       },
@@ -434282,6 +434282,15 @@
         "note": "quit to the main menu"
       },
       {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "arm dialogs again"
+      },
+      {
         "cmd": "load_world",
         "timeoutS": 900,
         "args": {
@@ -434325,6 +434334,17 @@
           "maxS": 300
         },
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [0-9]+",
+        "note": "game 2: no background fill, lots stay clouded into the trip (ends with the world)"
       },
       {
         "cmd": "set_speed",
@@ -434404,6 +434424,27 @@
         "note": "record only: household funds (no cancel is staged, so no refund to check)"
       },
       {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "arm dialogs again"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left [1-9]",
+        "hollow": "no lot was still clouded at the trip: nothing for the trip to carry",
+        "note": "born lots still clouded before the trip"
+      },
+      {
         "timeoutS": 300,
         "cmd": "travel_vacation",
         "args": {
@@ -434473,6 +434514,15 @@
         },
         "mustMatch": "cloudedborn: status left 0 ",
         "note": "Egypt after arrival"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "arm dialogs again"
       },
       {
         "cmd": "travel_home",
