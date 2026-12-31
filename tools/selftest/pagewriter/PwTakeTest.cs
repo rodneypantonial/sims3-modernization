@@ -1,0 +1,368 @@
+using System;
+using System.Collections.Generic;
+using Ts3Fixes;
+
+// A small world behind IPwGame: it notes what is open and shouts when the take breaks a rule.
+class World : IPwGame
+{
+    public PwTakeRun T;
+    public Dictionary<PwPhase, PwEvent> Say = new Dictionary<PwPhase, PwEvent>();
+    public PwPhase At = PwPhase.End, ThrowAt = PwPhase.End; public PwEvent Inside;   // interrupt from inside that step
+    public bool Rec, Nat, Bufs, Job, Released, Row, OldPage = true, Out, Ex, PostNo, CloseThrow, Slow, Posted;
+    public int UndoMode;             // 0 whole, 1 stays held, 2 dropped, 3 throws
+    public long Now, Lost; public int Polls, Calls, Undos, Detached, Dropped; public int LastTake, JobTake;
+    public PwEvent Happened = PwEvent.More; public string Cause; public PwFacts F = new PwFacts();
+    public List<string> Lines = new List<string>(), Bad = new List<string>();
+    public bool Dead;                // after Load: no old object may be touched
+    int mMore; PwPhase mLast = PwPhase.End;
+
+    PwEvent Ans(PwPhase p)
+    {
+        Calls++;
+        if (T.Phase != p) Bad.Add("asked " + p + " in " + T.Phase);
+        if (Dead) Bad.Add("old world touched in " + p);
+        if (At == p) { PwEvent i = Inside; At = PwPhase.End; T.Abort(0, i); if (T.Phase != p) Bad.Add("inner abort changed the phase in " + p); }
+        if (ThrowAt == p) throw new InvalidOperationException("planted");
+        if (Slow && mLast != p) { mLast = p; mMore++; return PwEvent.More; }
+        PwEvent e; return Say.TryGetValue(p, out e) ? e : PwEvent.Done;
+    }
+    public long LiveMs() { return Now; }
+    public bool Exempt(ulong lot) { return Ex; }
+    public PwEvent Poll(ulong lot) { Polls++; return Happened; }
+    public PwEvent Slice(PwPhase p, ulong lot)
+    {
+        if (p == PwPhase.Open) { Rec = Nat = true; Posted = false; }
+        if (p == PwPhase.Seal) Bufs = true;
+        return Ans(p);
+    }
+    public bool PackPost(int take)
+    {
+        JobTake = take; if (Job) Bad.Add("posted twice");
+        Job = true; if (PostNo) return false;
+        if (!Bufs) Bad.Add("posted without buffers");
+        Bufs = false; Posted = true; return true;
+    }
+    public PwEvent PackPoll(int take) { return Ans(PwPhase.Pack); }
+    public PwEvent Check(ulong lot) { if (!Rec || !Nat) Bad.Add("check without records"); return Ans(PwPhase.Check); }
+    public PwEvent Release(ulong lot) { Released = true; return Ans(PwPhase.Release); }
+    public PwEvent Confirm(ulong lot) { return Ans(PwPhase.Confirm); }
+    public PwEvent Swap(int take, ulong lot)
+    {
+        PwEvent e = Ans(PwPhase.Swap);
+        if (e == PwEvent.Done) { if (!Released || !Job) Bad.Add("swap without ids or files"); Row = true; Out = true; LastTake = take; }
+        return e;
+    }
+    public PwEvent Detach(ulong lot, bool now) { if (!Row) Bad.Add("detach without row"); Detached++; return Ans(PwPhase.Detach); }
+    public PwEvent Drop(ulong lot, bool now) { if (!Row) Bad.Add("drop without row"); Dropped++; return Ans(PwPhase.Drop); }
+    public PwEvent Compare(int take, out string cause) { cause = Cause; if (!Job) Bad.Add("compare without files"); return Ans(PwPhase.Compare); }
+    public int Ctx, Ended;
+    public void Tasks(ulong lot, out int ctx, out int ended) { ctx = Ctx; ended = Ended; }
+    public PwFacts Facts(ulong lot) { return F; }
+    public void Reattach(ulong lot)
+    {
+        Undos++;
+        if (Row) Bad.Add("reattach after the swap");
+        if (Dead) Bad.Add("reattach in a new world");
+        if (UndoMode == 3) throw new InvalidOperationException("undo");
+        if (UndoMode == 2 && Released) Lost++;
+        if (UndoMode != 1) Released = false;
+    }
+    public int IdsHeld(ulong lot) { return Released ? 3 : 0; }
+    public long IdsLost() { return Lost; }
+    public bool LotOut(ulong lot) { return Out; }
+    public void CloseRecords() { Rec = false; if (CloseThrow) throw new InvalidOperationException("close"); }
+    public void CloseNative() { Nat = false; if (CloseThrow) throw new InvalidOperationException("close"); }
+    public void FreeBuffers() { if (Posted) Bad.Add("freed buffers the worker owns"); Bufs = false; if (CloseThrow) throw new InvalidOperationException("close"); }
+    public void PackCancel(int take)
+    {
+        if (Row && take == LastTake) { OldPage = false; Bad.Add("deleted the page in use"); }
+        if (JobTake != 0 && Job && take != JobTake) Bad.Add("cancelled another take");
+        Job = false; if (CloseThrow) throw new InvalidOperationException("close");
+    }
+    public void Log(string line) { Lines.Add(line); }
+}
+
+static class PwTakeTest
+{
+    static int sFail, sChecks;
+    static void Ok(bool ok, string what) { sChecks++; if (!ok) { if (sFail++ < 12) Console.WriteLine("FAIL " + what); } }
+    static readonly PwEvent[] Steps = { PwEvent.More, PwEvent.Done, PwEvent.Differs, PwEvent.Refused, PwEvent.Fail, PwEvent.Cap, PwEvent.Unknown, PwEvent.TaskCtx };
+    static readonly PwEvent[] Ints = { PwEvent.Save, PwEvent.Load, PwEvent.Travel, PwEvent.Arrive, PwEvent.Enter, PwEvent.PageIn, PwEvent.Family, PwEvent.EditTown, PwEvent.Quit, PwEvent.Household, PwEvent.LotGone };
+    const ulong L = 0x6C11000000000001UL, L2 = 0x6C11000000000002UL;
+
+    static World New() { World w = new World(); w.T = new PwTakeRun(w, new PwCounts()); return w; }
+    static void Clean(World w, string n, bool idsMay, bool worldGone = false)
+    {
+        Ok(w.T.Phase == PwPhase.Idle, n + ": take over, is " + w.T.Phase);
+        Ok(!w.Rec && !w.Nat, n + ": records or native still open");
+        Ok(!w.Bufs, n + ": buffers leaked");
+        Ok(w.Row || !w.Job, n + ": files or worker slot left");
+        Ok(w.OldPage, n + ": last good page deleted");
+        Ok(!w.Released || w.Row || w.Out || worldGone || idsMay && w.T.Owed == 1, n + ": ids left released, owed=" + w.T.Owed);
+        Ok(w.Bad.Count == 0, n + ": " + (w.Bad.Count > 0 ? w.Bad[0] : ""));
+    }
+    // to the start of phase p, false when the take cannot rest there
+    static bool To(World w, PwPhase p)
+    {
+        for (int i = 0; i < 60 && w.T.Phase != p; i++)
+        {
+            if (w.T.Phase == PwPhase.Idle) return false;
+            if (w.T.Phase == PwPhase.EaWrite) w.T.EaDone(L, true); else w.T.Step();
+        }
+        return w.T.Phase == p;
+    }
+    static void Finish(World w, bool ea)
+    {
+        for (int i = 0; i < 80 && w.T.Phase != PwPhase.Idle; i++)
+        {
+            if (w.T.Phase == PwPhase.EaWrite && ea) { w.Out = true; w.T.EaDone(L, true); }
+            else { w.Now += 1500; w.T.Step(); }
+        }
+    }
+
+    // every state that can be reached, with every event
+    static void Core()
+    {
+        Dictionary<string, bool> seen = new Dictionary<string, bool>();
+        Queue<KeyValuePair<PwPhase, PwState>> q = new Queue<KeyValuePair<PwPhase, PwState>>();
+        bool[] phases = new bool[17];
+        for (int sh = 0; sh < 2; sh++) { PwState s = new PwState(); s.Shadow = sh == 1; q.Enqueue(new KeyValuePair<PwPhase, PwState>(PwPhase.Idle, s)); }
+        while (q.Count > 0)
+        {
+            KeyValuePair<PwPhase, PwState> kv = q.Dequeue();
+            PwPhase p = kv.Key; PwState s0 = kv.Value;
+            string key = p + "/" + s0.Held + "/" + s0.Shadow + "/" + s0.Drops + "/" + s0.Answer + "/" + s0.Ending + "/" + s0.Finish + "/" + s0.TaskHits + "/" + s0.TaskHit;
+            if (seen.ContainsKey(key)) continue;
+            seen[key] = true; phases[(int)p] = true;
+            Ok(p != PwPhase.EaWrite || (s0.Held & (PwState.Records | PwState.Native | PwState.Bufs)) == 0, key + ": open things beside EA's writer");
+            Ok(p != PwPhase.Undo || (s0.Held & ~PwState.Ids) == 0, key + ": undo holds more than ids");
+            Ok(s0.Drops < 3 || p == PwPhase.EaWrite || p == PwPhase.End || s0.Drops == 3 || p == PwPhase.Idle, key + ": drops");
+            if (p == PwPhase.End)
+            {
+                // the next take of the lot carries the drops on
+                PwState n = new PwState(); n.Shadow = s0.Shadow; n.Drops = Math.Min(s0.Drops, 3); n.TaskHits = s0.TaskHits;
+                q.Enqueue(new KeyValuePair<PwPhase, PwState>(PwPhase.Idle, n));
+                continue;
+            }
+            foreach (PwEvent e in Enum.GetValues(typeof(PwEvent)))
+            {
+                PwState s = s0; PwPhase to = PwCore.Next(p, e, ref s); string n = key + " + " + e;
+                int gone = s0.Held & ~s.Held;
+                if (to == PwPhase.End)
+                {
+                    Ok((s.Held & ~(PwState.Row | PwState.Ids)) == 0, n + ": held at End " + s.Held);
+                    Ok((s.Held & PwState.Ids) == 0 || p == PwPhase.Undo && e != PwEvent.Done, n + ": ids kept without a failed undo");
+                    Ok(s.Ending != PwEnd.None, n + ": no ending");
+                }
+                if ((gone & PwState.Ids) != 0) Ok(e == PwEvent.Load || e == PwEvent.Done && (p == PwPhase.Undo || p == PwPhase.Swap || p == PwPhase.EaWrite), n + ": ids forgotten");
+                Ok((gone & PwState.Row) == 0, n + ": row lost");
+                Ok((s.Held & PwState.Row) == (s0.Held & PwState.Row) || p == PwPhase.Swap && e == PwEvent.Done, n + ": row from nowhere");
+                if (PwCore.OneCall(p, s0.Finish) && !PwCore.IsInterrupt(e)) Ok(to != p, n + ": stays in a phase that must not rest");
+                if (PwCore.IsInterrupt(e) && p != PwPhase.Idle)
+                {
+                    bool after = p == PwPhase.Detach || p == PwPhase.Drop;
+                    Ok(to == PwPhase.End || PwCore.OneCall(to, s.Finish) && (after ? to == p : to == PwPhase.Undo && s.Ending == PwEnd.Stopped), n + ": does not end in this call, " + to);
+                    Ok(!after || (to == PwPhase.End) == (e == PwEvent.Quit || e == PwEvent.Load), n + ": drop after the swap");
+                    if (e == PwEvent.Load) Ok(to == PwPhase.End && (s.Held & PwState.Ids) == 0, n + ": old world");
+                }
+                if (p == PwPhase.Undo && s0.Ending == PwEnd.Stopped) Ok(to == PwPhase.End || to == p && PwCore.IsInterrupt(e), n + ": stopped undo goes on");
+                q.Enqueue(new KeyValuePair<PwPhase, PwState>(to, s));
+            }
+        }
+        for (int i = 0; i < 17; i++) Ok(phases[i], "phase never reached: " + (PwPhase)i);
+        Console.WriteLine("core states: " + seen.Count);
+    }
+
+    // the driver: each phase with each answer, each interrupt from outside and from inside, each kind of undo
+    static void Drive()
+    {
+        int runs = 0;
+        foreach (PwPhase p in Enum.GetValues(typeof(PwPhase)))
+        {
+            if (p == PwPhase.Idle || p == PwPhase.End || p == PwPhase.Undo) continue;
+            for (int sh = 0; sh < 2; sh++) for (int undo = 0; undo < 4; undo++) for (int mode = 0; mode < 4; mode++)
+            {
+                bool closeThrow = (mode & 1) != 0, slow = (mode & 2) != 0;
+                string b = p + " shadow=" + sh + " undo=" + undo + " mode=" + mode;
+                foreach (PwEvent e in Steps)
+                {
+                    World w = New(); w.UndoMode = undo; w.CloseThrow = closeThrow; w.Slow = slow;
+                    if (e != PwEvent.More) w.Say[p] = e;
+                    w.T.Begin(L, sh == 1); Finish(w, true); runs++;
+                    Clean(w, b + " answer " + e, true);
+                    w = New(); w.UndoMode = undo; w.Say[p] = e;
+                    w.T.Begin(L, sh == 1); Finish(w, false); runs++;   // More for ever, and EaDone never comes
+                    Clean(w, b + " only " + e, true);
+                }
+                foreach (PwEvent i in Ints)
+                {
+                    // from inside, first alone and then with a step that also fails
+                    for (int f = 0; f < 3; f++)
+                    {
+                        World w = New(); w.UndoMode = undo; w.CloseThrow = closeThrow; w.Slow = slow; w.At = p; w.Inside = i;
+                        if (f == 1) w.Say[p] = PwEvent.Refused; if (f == 2) w.ThrowAt = p;
+                        w.T.Begin(L, sh == 1);
+                        while (w.At == p && w.T.Phase != PwPhase.Idle) { if (w.T.Phase == PwPhase.EaWrite) { w.Out = true; w.T.EaDone(L, true); } else w.T.Step(); }
+                        runs++;
+                        string n = b + " inside " + i + "/" + f;
+                        Clean(w, n, i != PwEvent.Load, i == PwEvent.Load);
+                        if (i == PwEvent.Load) Ok(w.T.Owed == 0, n + ": owes ids of the old world");
+                    }
+                    World o = New(); o.UndoMode = undo; o.CloseThrow = closeThrow; o.Slow = slow;
+                    o.T.Begin(L, sh == 1);
+                    if (!To(o, p)) continue;
+                    int calls = o.Calls, polls = o.Polls, det = o.Detached, drops = o.Dropped;
+                    if (i == PwEvent.Load) o.Dead = true;
+                    o.T.Abort(L2, i); Ok(o.T.Phase == p, b + " abort of another lot");
+                    o.T.Abort(L, i); runs++;
+                    string m = b + " outside " + i;
+                    Clean(o, m, i != PwEvent.Load);
+                    bool after = p == PwPhase.Detach || p == PwPhase.Drop, stop = i == PwEvent.Quit || i == PwEvent.Load;
+                    Ok(o.Polls == polls && (after || o.Calls == calls), m + ": waits for a step");
+                    if (after && !stop) Ok(o.Dropped > drops && (p == PwPhase.Drop || o.Detached > det), m + ": drop not finished");
+                    if (after && stop) Ok(o.Dropped == drops && o.Detached == det, m + ": destroys while the world goes down");
+                    // the same interrupt found by the poll
+                    World r = New(); r.UndoMode = undo; r.Slow = slow; r.T.Begin(L, sh == 1);
+                    if (!To(r, p)) continue;
+                    r.Happened = i; if (i == PwEvent.Load) r.Dead = true; r.T.Step(); runs++;
+                    Clean(r, m + " polled", i != PwEvent.Load);
+                }
+            }
+        }
+        Console.WriteLine("driver runs: " + runs);
+    }
+
+    static void Special()
+    {
+        // way of a kept page
+        World w = New(); Ok(w.T.Begin(L, false), "begin"); Finish(w, false);
+        Ok(w.Row && w.T.LastEnd == PwEnd.Kept && w.Detached == 1 && w.Dropped == 1 && w.Undos == 0, "kept page");
+        // refused post: the take frees the buffers and gives the slot back
+        w = New(); w.PostNo = true; w.T.Begin(L, false); To(w, PwPhase.EaWrite);
+        Ok(!w.Bufs && !w.Job && w.T.Phase == PwPhase.EaWrite && w.Bad.Count == 0, "refused post frees the buffers");
+        w.T.EaDone(L, true); Ok(w.Lines.Exists(delegate(string s) { return s.StartsWith("pw-ea") && s.EndsWith("why=Pack-Refused"); }), "reason of the fallback");
+        w.T.EaDone(L2, true); Ok(w.Lines[w.Lines.Count - 1].EndsWith("why=not-asked"), "page nobody asked us for");
+        // third drop to EA once, with growing pauses
+        foreach (PwPhase at in new PwPhase[] { PwPhase.Check, PwPhase.Confirm })
+        {
+            w = New(); w.Say[at] = PwEvent.Differs; int ea = 0; List<long> waits = new List<long>();
+            for (int round = 0; round < 2; round++) for (int i = 1; i <= 3; i++)
+            {
+                long t0 = w.Now; while (!w.T.Begin(L, false)) { Ok(w.T.Why == "pause", "why pause"); w.Now += 1000; }
+                waits.Add(w.Now - t0);
+                Ok(w.T.Begin(L2, false) == false && w.T.Why == "busy", "second take refused");
+                To(w, PwPhase.EaWrite);
+                bool inEa = w.T.Phase == PwPhase.EaWrite; if (inEa) { ea++; w.T.EaDone(L, true); }
+                Ok(inEa == (i == 3), at + " drop " + i + " to EA=" + inEa);
+                Clean(w, at + " drop " + i, false);
+            }
+            Ok(ea == 2 && waits[0] == 0 && waits[1] == 10000 && waits[2] == 40000 && waits[3] == 0, at + " pauses " + waits[1] + " " + waits[2] + " " + waits[3]);
+        }
+        // EA's writer failed after the third drop: the count stands, the next drop goes there again
+        w = New(); w.Say[PwPhase.Check] = PwEvent.Differs;
+        for (int i = 0; i < 3; i++) { w.Now += 100000; w.T.Begin(L, false); To(w, PwPhase.EaWrite); }
+        w.T.EaDone(L, false); Ok(w.T.LastEnd == PwEnd.Stopped, "EA refused");
+        w.Now += 100000; w.T.Begin(L, false); Ok(To(w, PwPhase.EaWrite), "next drop to EA again");
+        // pause belongs to the lot; a new world forgets it
+        w = New(); w.Say[PwPhase.Check] = PwEvent.Fail; w.T.Begin(L, false); Finish(w, true);
+        w.T.Abort(0, PwEvent.Save); Ok(!w.T.Begin(L, false), "save keeps the pause");
+        w.T.Abort(0, PwEvent.Load); Ok(w.T.Begin(L, false), "load forgets the pause");
+        w.Say.Clear(); Finish(w, false);
+        w = New(); w.Say[PwPhase.Check] = PwEvent.Fail; w.T.Begin(L, false); Finish(w, true); Ok(w.T.Begin(L2, false), "pause of one lot only");
+        // second take
+        w = New(); w.T.Begin(L, true); w.T.Step(); PwPhase was = w.T.Phase; int held = w.T.Held;
+        Ok(!w.T.Begin(L2, true) && w.T.Phase == was && w.T.Held == held && w.T.Lot == L, "second take leaves the first alone");
+        w.T.EaDone(L2, true); Ok(w.T.Phase == was && w.Lines[w.Lines.Count - 1].EndsWith("why=busy"), "EA's page of the second lot");
+        w.T.EaDone(L, false); Ok(w.T.Phase == was, "EA refused our lot: the take goes on");
+        w.T.EaDone(L, true); Clean(w, "lot written by another way", false);
+        // household
+        w = New(); w.Ex = true; Ok(!w.T.Begin(L, false) && w.T.Why == "household" && w.Calls == 0 && !w.T.Begin(L, true), "household lot");
+        // undo: what stays and what is dropped
+        Ok(PwCore.UndoResult(0, 5, 5) == PwEvent.Done && PwCore.UndoResult(1, 5, 5) == PwEvent.Fail && PwCore.UndoResult(0, 5, 6) == PwEvent.Fail, "undo result");
+        for (int m = 0; m < 4; m++)
+        {
+            w = New(); w.UndoMode = m; w.Say[PwPhase.Confirm] = PwEvent.Refused; w.T.Begin(L, false); To(w, PwPhase.EaWrite);
+            Ok(w.Undos == 1 && w.T.Phase == PwPhase.EaWrite && ((w.T.Held & PwState.Ids) != 0) == (m != 0), "refused confirm, undo mode " + m);
+            w.Say.Remove(PwPhase.Confirm); w.T.EaDone(L, true); Ok(w.T.Owed == 0 && w.Undos == 1, "ids belong to EA's page, mode " + m);
+            w = New(); w.UndoMode = m; w.Say[PwPhase.Confirm] = PwEvent.Differs; w.T.Begin(L, false); To(w, PwPhase.EaWrite);
+            Ok(m == 0 ? w.T.LastEnd == PwEnd.Retry : w.T.Phase == PwPhase.EaWrite, "differing confirm, undo mode " + m);
+        }
+        // owed ids: tried on the next step, then once a second, no take until paid
+        w = New(); w.UndoMode = 1; w.At = PwPhase.Release; w.Inside = PwEvent.Save; w.T.Begin(L, false); To(w, PwPhase.EaWrite);
+        Ok(w.T.Owed == 1 && w.Undos == 1, "owed after a save inside the release");
+        w.T.Step(); Ok(w.Undos == 2, "next step tries"); w.T.Step(); Ok(w.Undos == 2, "not every step");
+        Ok(!w.T.Begin(L, false) && w.T.Why == "ids-owed", "no take of a lot that owes");
+        w.UndoMode = 0; w.Now += 1000; w.T.Step(); Ok(w.T.Owed == 0 && !w.Released, "paid");
+        w = New(); w.UndoMode = 1; w.At = PwPhase.Release; w.Inside = PwEvent.Save; w.T.Begin(L, false); To(w, PwPhase.EaWrite);
+        w.Out = true; int un = w.Undos; w.T.Step(); Ok(w.T.Owed == 0 && w.Undos == un, "refs of a lot that is out stay with its page");
+        w = New(); w.UndoMode = 1; w.At = PwPhase.Release; w.Inside = PwEvent.Save; w.T.Begin(L, false); To(w, PwPhase.EaWrite);
+        w.T.Abort(0, PwEvent.Load); w.Dead = true; w.T.Step(); Ok(w.T.Owed == 0 && w.Bad.Count == 0, "new world owes nothing");
+        // a pack that never ends
+        w = New(); w.Say[PwPhase.Pack] = PwEvent.More; w.T.Begin(L, false); To(w, PwPhase.Pack); w.T.Step(); w.T.Step(); Ok(w.T.Phase == PwPhase.Pack, "waits for the worker");
+        w.Now += PwTakeRun.kTakeMs; w.T.Step(); Ok(w.T.Phase == PwPhase.Pack, "limit not reached"); w.Now++; w.T.Step(); Clean(w, "pack over its limit", false); Ok(w.T.LastEnd == PwEnd.Retry, "limit is a drop");
+        // Load wins over what was stored before it
+        w = New(); w.T.Begin(L, false); To(w, PwPhase.Check); w.UndoMode = 1; w.ThrowAt = PwPhase.Release;
+        w.At = PwPhase.Release; w.Inside = PwEvent.Load; w.T.Step(); Ok(w.Undos == 0 && w.T.Owed == 0, "load inside the release: no undo");
+        // shadow
+        w = New(); w.T.Begin(L, true); To(w, PwPhase.EaWrite); Ok(w.Job && !w.Rec && !w.Nat && !w.Released && !w.Row, "shadow holds only its files");
+        w.T.EaDone(L, true); w.T.Step(); Clean(w, "shadow", false); Ok(w.T.Counts.Takes == 1 && w.T.Counts.Lots == 1 && !w.Row && w.Undos == 0, "shadow counted");
+        w.Say[PwPhase.Check] = PwEvent.Differs; w.Say[PwPhase.Compare] = PwEvent.Differs; w.T.Begin(L, true); Finish(w, true); Ok(w.T.Counts.Takes == 1 && w.T.Counts.Changed == 1 && w.T.Counts.Resets == 0, "changed lot is no miss");
+        w.Say.Remove(PwPhase.Check); w.Cause = "f3"; w.T.Begin(L, true); Finish(w, true); Ok(w.T.Counts.Takes == 1 && w.T.Counts.Named == 1, "named cause");
+        w.Cause = null; w.T.Begin(L, true); Finish(w, true); Ok(w.T.Counts.Takes == 0 && w.T.Counts.Lots == 0 && w.T.Counts.Resets == 1, "miss sets the count to 0");
+        w.Say.Clear(); w.T.Begin(L, true); To(w, PwPhase.Compare); w.T.Abort(0, PwEvent.Save); Ok(w.T.Counts.Takes == 0 && w.T.LastEnd == PwEnd.Ea, "interrupted compare is not counted");
+        w = New(); w.Say[PwPhase.Native] = PwEvent.Fail;
+        for (int i = 0; i < 4; i++) { Ok(w.T.Begin(L, true) && To(w, PwPhase.EaWrite), "shadow failure keeps no lot in"); w.T.EaDone(L, true); Ok(w.T.Phase == PwPhase.Idle && w.T.Counts.Takes == 0, "nothing to compare"); }
+        // a script task: at the start EA's writer, later a drop outside the count with a growing pause; then EA at the next start
+        w = New(); w.Say[PwPhase.Open] = PwEvent.TaskCtx; w.T.Begin(L, false); Ok(To(w, PwPhase.EaWrite), "task at the start goes to EA"); w.T.EaDone(L, true); Clean(w, "task at the start", false);
+        foreach (PwPhase at in new PwPhase[] { PwPhase.Seal, PwPhase.Check, PwPhase.Confirm })
+        {
+            w = New(); w.Say[at] = PwEvent.TaskCtx; long until = 0;
+            for (int i = 1; i <= 5; i++)
+            {
+                while (!w.T.Begin(L, false)) w.Now += 1000;
+                Ok(w.Now == until, at + " task pause " + i + " at " + w.Now); To(w, PwPhase.EaWrite);
+                Ok(w.T.Phase == PwPhase.Idle && w.T.LastEnd == PwEnd.Retry && !w.Row, at + " task hit " + i + " is a retry"); until = w.Now + 10000 * i * i;
+            }
+            w.Say.Clear(); w.Say[PwPhase.Open] = PwEvent.TaskCtx; w.Now = until; w.T.Begin(L, false); Ok(To(w, PwPhase.EaWrite), at + " next start to EA"); w.T.EaDone(L, true); Ok(w.T.Begin(L, false), "pause gone with the page");
+            w = New(); w.Say[at] = PwEvent.TaskCtx; w.T.Begin(L, true); if (at != PwPhase.Confirm) Ok(To(w, PwPhase.EaWrite) && !w.Job, at + " task in shadow: EA, no compare");
+        }
+        for (int k = 0; k < 4; k++)
+        {
+            w = New(); w.T.Begin(L, true); Finish(w, true); Ok(w.T.Counts.Takes == 1, "before the task");
+            if (k < 2) w.Ctx = k == 0 ? 1 : -1; else w.Ended = 1;
+            w.Cause = "noise"; if (k == 3) w.Say[PwPhase.Check] = PwEvent.Differs; w.T.Begin(L, true); Finish(w, true);
+            Ok(w.T.Counts.Takes == 0 && w.T.Counts.Resets == 1 && w.Lines.Exists(delegate(string s) { return s.Contains("task-ctx=" + w.Ctx + " task-ended=" + w.Ended) && s.Contains("take=2"); }), "task in shadow is never excused " + k);
+        }
+        // closers that throw
+        w = New(); w.CloseThrow = true; w.PostNo = true; w.T.Begin(L, false); To(w, PwPhase.EaWrite); Ok(w.T.CloseErrors == 4 && !w.Rec && !w.Nat && !w.Bufs && !w.Job, "all four closers run");
+    }
+
+    static void Count()
+    {
+        PwFacts f = new PwFacts(); f.Objects = 734; f.Animal = f.Nobj = f.ExtSim = true;
+        PwCounts c = new PwCounts();
+        for (int i = 0; i < 500; i++) { Ok(!c.KeepReady(), "ready too early"); if (i == 10) f.Objects = 699; c.Shadow((ulong)(i % 150) + 0xF000000000000000UL, false, true, null, f, 0, 0); }
+        for (int i = 0; i < 50; i++) { Ok(!c.KeepReady(), "ready without page-ins"); c.Paged(true); }
+        Ok(c.KeepReady() && c.Big == 10 && c.Lots == 150, "ready");
+        string t = c.Save(); PwCounts d = PwCounts.Parse(t);
+        Ok(d.Save() == t && d.KeepReady() && PwCounts.Parse(t.Replace("\n", "\r\n")).Save() == t, "save and parse");
+        string[] cond = { "takes=500|takes=499", "big=10|big=9", "animal=500|animal=0", "nobj=500|nobj=0", "extsim=500|extsim=0", "pagedin=50|pagedin=49" };
+        foreach (string s in cond) { string[] ab = s.Split('|'); PwCounts x = PwCounts.Parse(t.Replace("\n" + ab[0], "\n" + ab[1])); Ok(x.Lots == 150 && !x.KeepReady(), "not ready with " + ab[1]); }
+        int cut = t.IndexOf("lot="); Ok(!PwCounts.Parse(t.Remove(cut, t.IndexOf('\n', cut) + 1 - cut)).KeepReady(), "149 lots");
+        string zero = new PwCounts().Save();
+        for (int i = 0; i < t.Length; i += 7) Ok(PwCounts.Parse(t.Substring(0, i)).Save() == zero, "cut at " + i);
+        Ok(PwCounts.Parse(null).Save() == zero && PwCounts.Parse(t.Replace("counts 1", "counts 2")).Save() == zero && PwCounts.Parse(t.Replace("takes=500", "takes=-5")).Save() == zero
+            && PwCounts.Parse(t.Replace("takes=500", "takes=x")).Save() == zero && PwCounts.Parse(t.Replace("lot=17293822569102704640", "lot=zz")).Save() == zero && PwCounts.Parse(t.Replace("big=", "bog=")).Save() == zero, "damaged text is 0");
+        c.Paged(false); Ok(!c.KeepReady() && c.Takes == 0 && c.Lots == 0 && c.PagedIn == 0 && c.Resets == 1, "bad page-in sets to 0");
+        c = new PwCounts(); f = new PwFacts(); for (int i = 0; i < 1999; i++) c.Shadow(1, false, true, null, f, 0, 0); Ok(!c.QuietReady(), "1999");
+        c.Shadow(1, false, true, null, f, 0, 0); Ok(c.QuietReady(), "2000"); f.QuietMiss = true; c.Shadow(1, true, true, null, f, 0, 0); Ok(!c.QuietReady() && c.Quiet == 0, "native change with a quiet stamp");
+    }
+
+    static int Main()
+    {
+        Ok(Enum.GetValues(typeof(PwPhase)).Length == 17 && Steps.Length + Ints.Length == Enum.GetValues(typeof(PwEvent)).Length && Ints.Length == 11, "phase and event lists");
+        Core(); Drive(); Special(); Count();
+        Console.WriteLine(sFail == 0 ? "pagewriter ok (" + sChecks + " checks)" : "FAIL pagewriter: " + sFail + " of " + sChecks);
+        return sFail == 0 ? 0 : 1;
+    }
+}

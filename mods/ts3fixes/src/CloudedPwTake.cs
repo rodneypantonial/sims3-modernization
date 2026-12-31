@@ -16,7 +16,8 @@ namespace Ts3Fixes
     public enum PwEvent
     {
         // answers of a step; More from Poll means "nothing happened"
-        More, Done, Differs, Refused, Fail, Cap, Unknown,
+        // TaskCtx: an object of the page has a script task. EA's record function would end it, so our writer never writes such a lot.
+        More, Done, Differs, Refused, Fail, Cap, Unknown, TaskCtx,
         // interrupts. Quit: the world still stands. Load: the old world is gone, its objects must not be touched.
         Save, Load, Travel, Arrive, Enter, PageIn, Family, EditTown, Quit, Household, LotGone
     }
@@ -31,6 +32,8 @@ namespace Ts3Fixes
         public int Held;
         public bool Shadow;      // EA's page is kept, ours is only compared
         public int Drops;        // of this lot, over takes; back to 0 with a written page
+        public int TaskHits;     // of this lot: they lengthen the pause but are no drops
+        public bool TaskHit;     // of this take, until its undo is done
         public PwEvent Answer;   // shadow: what the final check said
         public PwEnd Ending;
         public bool Finish;      // interrupted after the swap: detach and drop end in this call
@@ -67,9 +70,11 @@ namespace Ts3Fixes
                 case PwPhase.Idle:
                     if (e != PwEvent.Done) return p;
                     s.Held = PwState.Records | PwState.Native;   // before the step: a failed open can leave half of it
-                    s.Ending = PwEnd.None; s.Answer = PwEvent.More; s.Finish = false;
+                    s.Ending = PwEnd.None; s.Answer = PwEvent.More; s.Finish = s.TaskHit = false;
                     return PwPhase.Open;
-                case PwPhase.Open: return Slice(p, e, PwPhase.Seed, ref s);
+                case PwPhase.Open:
+                    if (e == PwEvent.TaskCtx) e = PwEvent.Refused;   // known at the start: EA's writer does this lot
+                    return Slice(p, e, PwPhase.Seed, ref s);
                 case PwPhase.Seed: return Slice(p, e, PwPhase.Native, ref s);
                 case PwPhase.Native: return Slice(p, e, PwPhase.Managed, ref s);
                 case PwPhase.Managed:
@@ -98,7 +103,7 @@ namespace Ts3Fixes
                 case PwPhase.Swap:
                     if (e != PwEvent.Done) return Undo(e, ref s);
                     s.Held = PwState.Row;   // the files are the page now, and the released ids belong to it
-                    s.Drops = 0; s.Ending = PwEnd.Kept;
+                    s.Drops = s.TaskHits = 0; s.Ending = PwEnd.Kept;
                     return PwPhase.Detach;
                 case PwPhase.Undo:
                     if (e == PwEvent.Done) s.Held &= ~PwState.Ids;
@@ -111,7 +116,7 @@ namespace Ts3Fixes
                 case PwPhase.EaWrite:
                     if (e != PwEvent.Done) return Stop(ref s);
                     s.Held &= ~PwState.Ids;   // they belong to EA's page
-                    s.Drops = 0;
+                    s.Drops = s.TaskHits = 0;
                     if ((s.Held & PwState.Job) != 0) return PwPhase.Compare;
                     return PwPhase.End;
                 default:   // Compare
@@ -130,15 +135,18 @@ namespace Ts3Fixes
         static PwPhase Bad(PwEvent e, ref PwState s)
         {
             s.Held = 0;
+            s.TaskHit = e == PwEvent.TaskCtx;
             if (Drops(e)) return Drop(ref s);
             s.Ending = PwEnd.Ea;
             return PwPhase.EaWrite;
         }
 
-        static bool Drops(PwEvent e) { return e == PwEvent.Differs || e == PwEvent.Fail || e == PwEvent.Cap; }
+        static bool Drops(PwEvent e) { return e == PwEvent.Differs || e == PwEvent.Fail || e == PwEvent.Cap || e == PwEvent.TaskCtx; }
 
         static PwPhase Drop(ref PwState s)
         {
+            // not counted: the next take finds the task at its start and goes to EA's writer
+            if (!s.Shadow && s.TaskHit) { if (s.TaskHits < 6) s.TaskHits++; s.Ending = PwEnd.Retry; return PwPhase.End; }
             if (!s.Shadow && ++s.Drops < kDropsToEa) { s.Ending = PwEnd.Retry; return PwPhase.End; }
             s.Ending = PwEnd.Ea;   // shadow: today's path goes on, our failure must not keep the lot in
             return PwPhase.EaWrite;
@@ -147,6 +155,7 @@ namespace Ts3Fixes
         static PwPhase Undo(PwEvent e, ref PwState s)
         {
             s.Held &= PwState.Ids;
+            s.TaskHit = e == PwEvent.TaskCtx;
             s.Ending = Drops(e) ? PwEnd.Retry : PwEnd.Ea;
             return PwPhase.Undo;
         }
@@ -192,6 +201,7 @@ namespace Ts3Fixes
         PwEvent Drop(ulong lot, bool now);
         PwEvent Compare(int take, out string cause);   // cause: named reason of a difference, else null
         PwFacts Facts(ulong lot);
+        void Tasks(ulong lot, out int ctx, out int ended);   // shadow: script tasks of the page's objects before EA's write, and gone after it; below 0 = not known
         void Reattach(ulong lot);
         int IdsHeld(ulong lot);
         long IdsLost();
@@ -206,8 +216,8 @@ namespace Ts3Fixes
     // Single take driver, sim thread only.
     public sealed class PwTakeRun
     {
-        public const int kTakeMs = 60000, kOwedMs = 1000;
-        struct Wait { public int Drops; public long Until; }
+        public const int kTakeMs = 60000, kDropMs = 15000, kOwedMs = 1000;
+        struct Wait { public int Drops, Hits; public long Until; }
 
         readonly IPwGame G;
         public readonly PwCounts Counts;
@@ -216,12 +226,13 @@ namespace Ts3Fixes
         PwPhase mP;
         PwState mS;
         ulong mLot;
-        int mTake;
+        int mTake, mCtx, mEnded;
         long mStart;
         bool mIn;
         PwEvent mPend;      // interrupt that came from inside a step; More = none
         PwFacts mFacts;
-        string mCause, mWhy;
+        string mCause, mTakeWhy;          // why the running take left its path
+        string mWhy;                      // why the last Begin said no, and for which lot
         ulong mWhyLot;
         public int CloseErrors;
 
@@ -253,14 +264,14 @@ namespace Ts3Fixes
                 catch (Exception ex) { no = "begin-" + ex.GetType().Name; }
                 if (no == null)
                 {
-                    mLot = lot; mTake++; mCause = null;
+                    mLot = lot; mTake++; mCause = null; mTakeWhy = shadow ? "shadow" : null;
                     mS = new PwState();
                     mS.Shadow = shadow;
-                    mS.Drops = w.Drops;
+                    mS.Drops = w.Drops; mS.TaskHits = w.Hits;
                     mP = PwCore.Next(PwPhase.Idle, PwEvent.Done, ref mS);
                 }
             }
-            if (mP == PwPhase.Idle || no == null) { mWhy = no; mWhyLot = lot; }
+            mWhy = no; mWhyLot = lot;
             return no == null;
         }
 
@@ -296,7 +307,7 @@ namespace Ts3Fixes
         public void EaDone(ulong lot, bool ok)
         {
             bool mine = !mIn && mP != PwPhase.Idle && lot == mLot;
-            Say("pw-ea lot=0x" + lot.ToString("X16") + " ok=" + (ok ? 1 : 0) + " why=" + (lot == mWhyLot && mWhy != null ? mWhy : "not-asked"));
+            Say("pw-ea lot=0x" + lot.ToString("X16") + " ok=" + (ok ? 1 : 0) + " why=" + ((mine ? mTakeWhy : lot == mWhyLot ? mWhy : null) ?? "not-asked"));
             if (!mine) return;
             if (mP == PwPhase.EaWrite) Drive(ok ? PwEvent.Done : PwEvent.Fail);
             else if (ok && mP != PwPhase.Compare) Drive(PwEvent.LotGone);   // another way took the lot out under us
@@ -324,6 +335,7 @@ namespace Ts3Fixes
         PwEvent Do()
         {
             if ((mP < PwPhase.Check || mP == PwPhase.Compare) && G.LiveMs() - mStart > kTakeMs) return PwEvent.Cap;
+            if ((mP == PwPhase.Detach || mP == PwPhase.Drop) && G.LiveMs() - mStart > kTakeMs + kDropMs) mS.Finish = true;   // the rest in this call
             PwEvent e;
             switch (mP)
             {
@@ -339,7 +351,7 @@ namespace Ts3Fixes
                 case PwPhase.Detach: e = G.Detach(mLot, mS.Finish); break;
                 case PwPhase.Drop: e = G.Drop(mLot, mS.Finish); break;
                 case PwPhase.EaWrite: e = PwEvent.Fail; break;
-                case PwPhase.Compare: e = G.Compare(mTake, out mCause); break;
+                case PwPhase.Compare: G.Tasks(mLot, out mCtx, out mEnded); e = G.Compare(mTake, out mCause); break;
                 default: e = G.Slice(mP, mLot); break;
             }
             return PwCore.IsInterrupt(e) ? PwEvent.Unknown : e;
@@ -358,9 +370,9 @@ namespace Ts3Fixes
             if ((gone & PwState.Bufs) != 0 && !posted) Close(PwState.Bufs);
             if ((gone & PwState.Native) != 0) Close(PwState.Native);
             if ((gone & PwState.Records) != 0) Close(PwState.Records);
-            if (mP != was && e != PwEvent.Done) { mWhy = was + "-" + e; mWhyLot = mLot; }
+            if (mP != was && e != PwEvent.Done) mTakeWhy = was + "-" + e;
             if (was == PwPhase.Compare && (e == PwEvent.Done || e == PwEvent.Differs))
-                Counts.Shadow(mLot, mS.Answer == PwEvent.Differs, e == PwEvent.Done, mCause, mFacts);
+                Counts.Shadow(mLot, mS.Answer == PwEvent.Differs, e == PwEvent.Done, mCause, mFacts, mCtx, mEnded);
             if (mP == PwPhase.End) Finish(was, e);
         }
 
@@ -382,18 +394,18 @@ namespace Ts3Fixes
             long now = 0;
             try { now = G.LiveMs(); } catch (Exception ex) { Threw(ex); }
             if ((mS.Held & PwState.Ids) != 0) mOwed[mLot] = now;
-            if (mS.Drops == 0) mWait.Remove(mLot);
+            if (mS.Drops + mS.TaskHits == 0) mWait.Remove(mLot);
             else
             {
                 Wait w;
                 mWait.TryGetValue(mLot, out w);
-                if (mS.Ending == PwEnd.Retry) w.Until = now + PwCore.PauseMs(mS.Drops);
-                w.Drops = mS.Drops;
+                if (mS.Ending == PwEnd.Retry) w.Until = now + PwCore.PauseMs(mS.Drops + mS.TaskHits);
+                w.Drops = mS.Drops; w.Hits = mS.TaskHits;
                 mWait[mLot] = w;
             }
             Say("pw-take lot=0x" + mLot.ToString("X16") + " take=" + mTake + " objs=" + mFacts.Objects + " shadow=" + (mS.Shadow ? 1 : 0)
                 + " end=" + mS.Ending + " at=" + was + " by=" + e + " check=" + mS.Answer + " drops=" + mS.Drops + " held=" + mS.Held
-                + (was == PwPhase.Compare ? " equal=" + (e == PwEvent.Done ? "1" : e == PwEvent.Differs ? "0" : "-") + " cause=" + (mCause ?? "-") : ""));
+                + (was == PwPhase.Compare ? " equal=" + (e == PwEvent.Done ? "1" : e == PwEvent.Differs ? "0" : "-") + " cause=" + (mCause ?? "-") + " task-ctx=" + mCtx + " task-ended=" + mEnded : ""));
             mP = PwPhase.Idle;
         }
 
@@ -444,8 +456,9 @@ namespace Ts3Fixes
         public int Lots { get { return mLots.Count; } }
 
         // changed: the final check saw a change, so the page may differ and proves nothing.
-        public void Shadow(ulong lot, bool changed, bool equal, string cause, PwFacts f)
+        public void Shadow(ulong lot, bool changed, bool equal, string cause, PwFacts f, int taskCtx, int taskEnded)
         {
+            if (taskCtx != 0 || taskEnded != 0) { Quiet = 0; Zero(); return; }   // never excused, whatever the pages say
             Quiet = f.QuietMiss ? 0 : Quiet + 1;
             if (changed) { Changed++; return; }
             if (!equal)

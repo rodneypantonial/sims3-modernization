@@ -390,6 +390,7 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/cloudedarrive/run.ts': CSC,
   'tools/selftest/venuegate/run.ts': CSC,
   'tools/selftest/cloudedmodplaced/run.ts': CSC,
+  'tools/selftest/pagewriter/run.ts': CSC,
   'tools/selftest/recloud/run.ts': CSC,
   'tools/selftest/householdexempt/run.ts': CSC,
   'tools/selftest/savecomplete/run.ts': CSC,
