@@ -567,6 +567,8 @@ namespace Ts3Fixes
         {
             try
             {
+                ScanOnce<Dictionary<Sim, bool>> car = new ScanOnce<Dictionary<Sim, bool>>();
+                if (!ShortcutOn("cloudedscanfull")) car.Open();   // one carrier map a call; the removal reads its own (VcClearNow)
                 RkScanBegin();   // read again at each call: an NPC that walked out since counts
                 if (m.LotId != lot.LotId)
                 {
@@ -588,7 +590,7 @@ namespace Ts3Fixes
                     bool crosses = r == null && !far && (RtCrossOn() || x.Hh) && RtCrosses(x, m.Box); sRtReadUs += CbNowUs() - read; RtPfCross(x, r == null && !far && !crosses);   // docs/416 sec. 8
                     if (r == null && !crosses) { RtNcFree(s, lot.LotId); continue; }
                     int vcWhy;
-                    if (!x.Hh && r == "on the lot" && m.Clear && VcAsk(s, lot, VcCarriers(Sims3.Gameplay.Queries.GetObjects<Sim>()), out vcWhy) != null) { m.Vc.Add(s); continue; }
+                    if (!x.Hh && r == "on the lot" && m.Clear && VcAsk(s, lot, car.Get(delegate { return VcCarriers(Sims3.Gameplay.Queries.GetObjects<Sim>()); }), out vcWhy) != null) { m.Vc.Add(s); continue; }
                     if (!x.Hh && r != "on the lot" && m.Cancel)
                     {
                         RtNc c = RtNcAsk(s, r, lot.LotId);
