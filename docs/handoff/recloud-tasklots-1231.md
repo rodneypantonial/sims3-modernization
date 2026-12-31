@@ -80,7 +80,7 @@ Unit cases for the verdict: pass, missing pet, doubled pet, dead script (state 1
   add a number form to `logReport`. Report only, limit 200 ms, target 50 ms.
 - Expected minutes are not known: no run or dry-run of this queue exists.
 
-## Fourth agent (2026-12-31): item 1 done, repro and queue still NOT written
+## Fourth agent (2026-12-31): item 1 done, repro and queue written by the fifth agent below
 Commit 6ce0fa8aa4. The agent and ts3fixes compile against EA 1.69; `cagepets` selftest ok (13 made-up reads: pass, missing, doubled, dead
 script and more). No game run: that the commands work in the game is [inferred].
 
@@ -112,3 +112,33 @@ script and more). No game run: that the commands work in the game is [inferred].
    `saveguard`: its 680 and 1378 checks pass, but the shape pin "the world load keeps a lot given up on out of the background fill" is red.
    It reads `CbWorldLoaded` in `CloudedBorn.cs`, which 6ce0fa8aa4 does not touch; it needs a fix before the gate.
 Build with `TS3_REF_DIR=<main checkout>/game-copy/assemblies-ea169`; this worktree has no game-copy.
+
+## Fifth agent (2026-12-31): repros, queue and never-clouded test written. No game run
+This replaces items 1 to 3 of "Next, in this order" above.
+- Repros `recloud-cagepets-sv` (job A) and `recloud-cagepets-fail-sv` (job B); queue `tools/harness/queues/recloud-tasklots-1231-ea.json`.
+  The switch is read back twice: a repro step reads `Instantiator.kCloudedRecloudCagedPets`, the log needs the `settings on:` line.
+- Job A until: out or refused for an object ends the poll. Never clouded = HOLLOW; refused for the cage = FAIL. `cagepets` selftest checks both.
+- [verified, IL] `BirdCage` and `TerrariumRodent` extend the abstract `MinorPetTerrarium`, so the repro buys `TerrariumRodent` by name. The
+  pet loop sleeps `BehaviorAlarmCallbackFrequency` sim minutes, code default 5 (game tuning can change it); the wait after a ping is 90 s.
+- World quit: `World.OnWorldQuit` is a native callback, so managed code does not show whether it comes after `load_world`. The cage commands
+  and `recloud-failafter` are called only after the new world is live. If the quit clears the mark after `load_world`, waiting does not help:
+  every command answers "test worlds only". [not checked in a game] The first `cagepets_put` of job A shows it.
+- `test-audit.ts`: the only violations left are the three pins, not built or registered yet. Proposals not taken: fold the two jobs (job B
+  needs its own clean lot), and a time limit under the sum of all allowed waits. The dry run (`--no-preflight`) plans both jobs and ends with exit 2 until the pins are registered (its audit step).
+- `saveguard`: the red pin is fixed on the joined branch by 0d0d56aad2 (reads the whole method, not 900 characters); the first lines of
+  `CbWorldLoaded` are the same on both branches. Take that commit, do not write another fix. [not run here with it]
+
+**Next**
+1. Rodney 2026-12-31: log every lot refused for an object script. NOT started (token limit). Own commit, small offline check.
+   - There now: `recloud refused lot=0x..: object .. (id ..) runs a script task the save would end` on every try, first object only, no class.
+     The census (`RcTcStep`, once per world load, 2 ms slices, normal play) logs only counts per cause. `recloud-task lot= object= class= cause=
+     parent= proxy=` is written by `recloud-tasks?` only; its `parent` is the parent object id, not the parent class.
+   - Missing: assembly, parent class, script type, per-object lines in normal play, once per lot and object, a count per class and reason.
+   - Proposed lines (not in code yet; WP5 must use the same):
+     `recloud-script-refusal lot=0x<16 hex> reason=<TkNames cause> object=0x<16 hex> class=<full type name> assembly=<name> origin=<EA|mod> base=<full parent type name> script=<Threaded|Task|OneShot>`
+     `recloud-script-refusals class=<full type name> reason=<cause> objects=<n> lots=<n>`
+   - Where: the census lambda in `RcTcLot` (already sliced) plus both `RcTaskRefusal` calls, for objects that arrive after the census. One seen
+     set of lot + object, cleared at world load. Check that `RcTaskKindOf` still names the cages with the switch on: allowed objects are not
+     refusals and must not be logged as such. Log file only, nothing in the save, allow list unchanged.
+2. Build and register asi, fixes (`--on` for `kCloudedRecloudCagedPets`) and agent as `recloud-tasklots-1231-ea169`; dry-run without `--no-preflight`.
+3. Take 0d0d56aad2, then the checks of item 4 above, selftest-all, gate-check.
