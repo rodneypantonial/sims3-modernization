@@ -687,7 +687,6 @@ namespace Ts3Fixes
 
         void Zero() { Takes = Big = Animal = Nobj = ExtSim = PagedIn = 0; mLots.Clear(); Resets++; }
 
-        public bool KeepReady() { return Takes >= 500 && Lots >= 150 && Big >= 10 && Animal > 0 && Nobj > 0 && ExtSim > 0 && PagedIn >= 50; }
         public bool QuietReady() { return Quiet >= 2000; }
 
         int[] Values() { return new int[] { Takes, Big, Animal, Nobj, ExtSim, PagedIn, Named, Changed, Resets, Quiet }; }

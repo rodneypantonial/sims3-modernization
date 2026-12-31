@@ -26,6 +26,7 @@ namespace Ts3Fixes
         int NatOpen(ulong lot); int NatStart(ulong[] ids);   // 0 = done; the seed runs between them
         int NatSlice();                             // 1 more, 0 done, below 0 ended
         int EaQueued();                             // objects and tasks in EA's own writer; -1: not known
+        bool Proven(Type t);                        // compared equal with EA's writer on this edition (PwKeep)
         bool NatHand(int take, ulong lot, byte[] doors);   // once, before the first NatSeal; doors null = the lot has none
         int NatSeal(int take);                      // 1: more steps; 0: the temp is complete, nothing posted yet
         void NatClose();                            // throws an unswapped page away
@@ -202,6 +203,8 @@ namespace Ts3Fixes
                     if (ScriptHit(lot)) return PwEvent.TaskCtx;
                     if (mSealed < 0)        // a split native seal comes here again: the records are sealed once
                     {
+                        // a shadow take, once wired, must pass here: it is how a type gets compared
+                        foreach (object o in mSnap.Records) if (!P.Proven(o.GetType())) return No(PwEvent.Refused, "type-unproven " + PwKeep.Name(o.GetType()));
                         if ((no = P.RecSeal(lot)) != null) return No(no == "changed" ? PwEvent.Differs : no == "task-body" ? PwEvent.TaskCtx : PwEvent.Refused, no);
                         mSealed = P.RecCount();
                         return PwEvent.More;

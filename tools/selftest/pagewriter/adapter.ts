@@ -8,13 +8,13 @@ mkdirSync(out, { recursive: true });
 const src = readFileSync(join(SRC, 'CloudedPwAdapterCore.cs'), 'utf8').replace(/\r\n/g, '\n');
 const read = (f: string) => readFileSync(join(SRC, f), 'utf8').replace(/\r\n/g, '\n');
 
-function run(text: string, tag: string, take = join(SRC, 'CloudedPwTake.cs')): string {   // 'pass', 'killed', else why nothing is proven
+function run(text: string, tag: string, take = join(SRC, 'CloudedPwTake.cs'), keep = join(SRC, 'CloudedPwKeep.cs')): string {   // 'pass', 'killed', else why nothing is proven
   const c = join(out, `core${tag}.cs`), exe = join(out, `test${tag}.exe`);
   rmSync(exe, { force: true });
   writeFileSync(c, text);
   try {
     execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', '/nowarn:649,169,414', '/define:TS3_PAGEWRITER', `/out:${exe}`, join(import.meta.dirname, 'PwAdapterTest.cs'), c,
-      take, join(SRC, 'CloudedPwCheckCore.cs')], { stdio: 'pipe', timeout: 180_000 });
+      take, join(SRC, 'CloudedPwCheckCore.cs'), keep, join(SRC, 'CloudedPwKeepList.cs')], { stdio: 'pipe', timeout: 180_000 });
   } catch (e: any) { return `compile: ${String(e.stdout ?? e.message).split('\n').filter(l => /error/.test(l)).slice(0, 6).join('\n')}`; }
   try { const o = String(execFileSync(exe, [], { stdio: 'pipe', timeout: 30_000 })); if (!tag) console.log(o.trim()); return 'pass'; }
   catch (e: any) { const o = String(e.stdout ?? ''); if (!tag) console.log(o); return e.status === 1 && /^FAIL /m.test(o) ? 'killed' : `run: status ${e.status}`; }
@@ -42,6 +42,7 @@ const pins: Pin[] = [
   ['record threw: refused', (_, p) => p.includes('return "drop-record-threw";'), 'return "drop-record-threw";', 'return null;', 'p'],
 ];
 const wires: [string, boolean][] = [
+  ['the type list is the running edition\'s', G.includes('new PwKeep(e == 1 ? PwKeepList.Steam167 : e == 2 ? PwKeepList.Ea169 : null)')],
   ...pins.map(([n, ok]): [string, boolean] => [n, ok(R, G)]),
   ['ships 0', /bool kCloudedOwnPage = false;/.test(read('Instantiator.cs')) && readFileSync(join(ROOT, 'tools/setup/build-fixes.ts'), 'utf8').includes('<kCloudedOwnPage value="False" />')],
   ['clear closes the take', F.includes('static void FpoFClear() { PwLeave(')], ['cancel names its reason', F.includes('PwLeave(id, w); FpoFClear();')],
@@ -127,6 +128,7 @@ if (process.argv.includes('--mutate') && !bad) {
     ['hold answer ignored', 'if (!PwCheckCore.Hold(mWorld, s, 0, ids.Length))', 'if (!PwCheckCore.Hold(mWorld, s, 0, ids.Length) && false)'],
     ['compare skipped', 'if (!mNamed)\n', 'if (!mNamed && (mNamed = true) && false)\n'],
     ['check without the compare', 'if (!mNamed) return No(PwEvent.Differs, "check statics-not-compared");', ''],
+    ['type rule gone', 'if (!P.Proven(o.GetType())) return', 'if (false) return'],
     ['compare kept for the next take', 'mChanged = mNamed = mHanded = false;', 'mChanged = mHanded = false;'],
     ['unknown names pass', 'if (no != "same")', 'if (no == "changed")'],
     ['changed names pass', 'if (no != "same")', 'if (no == "unknown" || no == null)'],
@@ -148,6 +150,17 @@ if (process.argv.includes('--mutate') && !bad) {
   const or = take.split(oa).length === 2 ? run(src, '-mut', of) : 'anchor not found once';
   if (or === 'killed') killed++; else { bad++; console.log(`FAIL mutant yields after the check: ${or}`); }
   if (tr === 'killed') killed++; else { bad++; console.log(`FAIL mutant take closes at the seal: ${tr}`); }
-  console.log(`mutants: ${killed} of ${muts.length + 2} killed`);
+  const keep = read('CloudedPwKeep.cs'), kf = join(out, 'keep-mut.cs'), keeps = [
+    ['unknown type passes', 'mNames.ContainsKey(Name(t))', 'true'],
+    ['cut list still counts', ' || n != l.Length - 1', ''],
+    ['other head counts', 'head[0] != "pagewriter-keep" || ', ''],
+    ['generic arguments lost', 'b.Append(i == 0 ? "" : ",").Append(Name(a[i]));', ';'],
+  ];
+  for (const [n, a, b] of keeps) {
+    writeFileSync(kf, keep.replace(a, () => b));
+    const r = keep.split(a).length === 2 ? run(src, '-mut', undefined, kf) : 'anchor not found once';
+    if (r === 'killed') killed++; else { bad++; console.log(`FAIL mutant ${n}: ${r}`); }
+  }
+  console.log(`mutants: ${killed} of ${muts.length + 2 + keeps.length} killed`);
 }
 process.exit(bad ? 1 : 0);

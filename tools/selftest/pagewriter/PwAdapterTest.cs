@@ -29,6 +29,7 @@ sealed class Port : IPwPort, IPwWorld
     // the temp page: complete after a good seal, gone after a close, the page after the swap
     public int SliceNo, StartRc, NatLeft = 1, SealRc, Lost; public bool Temp;
     public int Queued; public int EaQueued() { return Queued; }
+    public string List; PwKeep mKeep; public bool Proven(Type t) { return List == null || (mKeep ?? (mKeep = new PwKeep(List))).Proven(t); }
     public int[] Seals; int sealAt; public bool NatHand(int t, ulong l, byte[] d) { C("hand"); Packed = d; return true; } public int NatSeal(int t) { C("natseal"); int rc = Seals != null ? Seals[sealAt++] : SealRc; Temp = rc == 0; return rc; }
     public void NatClose() { C("natclose"); if (Temp && !Out) Lost++; Temp = false; }
     public string RecOpen(ulong l, RwsHasher h) { C("recopen"); mHash = h; mRec = 0; mOpen = true; return RecNo; }
@@ -79,6 +80,25 @@ static class T
         Ok(!p.Calls.Contains("swap") && p.Ids == 0, what + ": nothing out");
     }
 
+    static string Lst(string ed, params string[] names) { return "pagewriter-keep 1 " + ed + " " + names.Length + "\n" + string.Join("\n", names); }
+    class Nest { }
+
+    // the per-type rule: what the list of this edition does not name stays on EA's page
+    static void KeepLists()
+    {
+        PwKeep k = new PwKeep(Lst("ea169", "System.String", "System.Collections.Generic.Dictionary`2<System.String,System.Collections.Generic.List`1<T+Nest>>"));
+        Ok(k.Proven(typeof(string)) && k.Proven(typeof(Dictionary<string, List<Nest>>)), "listed types, the tables' spelling");
+        Ok(!k.Proven(typeof(Nest)) && !k.Proven(typeof(string[])) && !k.Proven(typeof(Dictionary<string, List<string>>)), "unknown type");
+        string good = Lst("ea169", "System.String", "System.Int32");
+        foreach (string bad in new string[] { null, "", good.Substring(0, good.LastIndexOf('\n')), good.Replace("pagewriter-keep", "keep"), good.Replace(" 1 ea169", " 2 ea169") })
+            Ok(!new PwKeep(bad).Proven(typeof(string)), "missing or broken list: " + bad);
+        foreach (string real in new string[] { PwKeepList.Ea169, PwKeepList.Steam167 })
+            Ok(new PwKeep(real).Proven(typeof(string)) && !new PwKeep(real).Proven(typeof(Nest)), "generated list reads");
+        Port q = new Port(); q.List = Lst("steam167", "System.Int32");
+        Stays(q, "type-unproven", "no type of the lot listed for this edition");
+        Ok(!q.Calls.Contains("recseal"), "refused before the seal");
+    }
+
     static int Main()
     {
         Port p = new Port(); PwPlay y = Run(p);
@@ -96,6 +116,8 @@ static class T
         Ok(p.Calls.IndexOf("recopen") < p.Calls.IndexOf("natstart") && p.Calls.IndexOf("natstart") < p.Calls.IndexOf("natslice"), "started after the seed");
         Ok(p.Calls.FindAll(delegate(string s) { return s == "natslice"; }).Count == 2 && p.Calls.FindAll(delegate(string s) { return s == "natstart"; }).Count == 1, "1 is more, 0 is done, one start");
         Ok(p.Calls.FindAll(delegate(string s) { return s == "detach"; }).Count == 1, "one detach");
+
+        KeepLists();
 
         int held = p.Calls.IndexOf("children"), named = p.Calls.IndexOf("recstale");
         Ok(held >= 0 && held < p.Calls.IndexOf("natopen"), "children held before the native open");

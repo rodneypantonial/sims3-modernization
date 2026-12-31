@@ -694,19 +694,16 @@ static class PwTakeTest
     {
         PwFacts f = new PwFacts(); f.Objects = 734; f.Animal = f.Nobj = f.ExtSim = true;
         PwCounts c = new PwCounts();
-        for (int i = 0; i < 500; i++) { Ok(!c.KeepReady(), "ready too early"); if (i == 10) f.Objects = 699; c.Shadow((ulong)(i % 150) + 0xF000000000000000UL, false, true, null, f, 0, 0); }
-        for (int i = 0; i < 50; i++) { Ok(!c.KeepReady(), "ready without page-ins"); c.Paged(true); }
-        Ok(c.KeepReady() && c.Big == 10 && c.Lots == 150, "ready");
+        for (int i = 0; i < 500; i++) { if (i == 10) f.Objects = 699; c.Shadow((ulong)(i % 150) + 0xF000000000000000UL, false, true, null, f, 0, 0); }
+        for (int i = 0; i < 50; i++) c.Paged(true);
+        Ok(c.Takes == 500 && c.PagedIn == 50 && c.Big == 10 && c.Lots == 150, "counted");
         string t = c.Save(); PwCounts d = PwCounts.Parse(t);
-        Ok(d.Save() == t && d.KeepReady() && PwCounts.Parse(t.Replace("\n", "\r\n")).Save() == t, "save and parse");
-        string[] cond = { "takes=500|takes=499", "big=10|big=9", "animal=500|animal=0", "nobj=500|nobj=0", "extsim=500|extsim=0", "pagedin=50|pagedin=49" };
-        foreach (string s in cond) { string[] ab = s.Split('|'); PwCounts x = PwCounts.Parse(t.Replace("\n" + ab[0], "\n" + ab[1])); Ok(x.Lots == 150 && !x.KeepReady(), "not ready with " + ab[1]); }
-        int cut = t.IndexOf("lot="); Ok(!PwCounts.Parse(t.Remove(cut, t.IndexOf('\n', cut) + 1 - cut)).KeepReady(), "149 lots");
+        Ok(d.Save() == t && PwCounts.Parse(t.Replace("\n", "\r\n")).Save() == t, "save and parse");
         string zero = new PwCounts().Save();
         for (int i = 0; i < t.Length; i += 7) Ok(PwCounts.Parse(t.Substring(0, i)).Save() == zero, "cut at " + i);
         Ok(PwCounts.Parse(null).Save() == zero && PwCounts.Parse(t.Replace("counts 1", "counts 2")).Save() == zero && PwCounts.Parse(t.Replace("takes=500", "takes=-5")).Save() == zero
             && PwCounts.Parse(t.Replace("takes=500", "takes=x")).Save() == zero && PwCounts.Parse(t.Replace("lot=17293822569102704640", "lot=zz")).Save() == zero && PwCounts.Parse(t.Replace("big=", "bog=")).Save() == zero, "damaged text is 0");
-        c.Paged(false); Ok(!c.KeepReady() && c.Takes == 0 && c.Lots == 0 && c.PagedIn == 0 && c.Resets == 1, "bad page-in sets to 0");
+        c.Paged(false); Ok(c.Takes == 0 && c.Lots == 0 && c.PagedIn == 0 && c.Resets == 1, "bad page-in sets to 0");
         c = new PwCounts(); f = new PwFacts(); for (int i = 0; i < 1999; i++) c.Shadow(1, false, true, null, f, 0, 0); Ok(!c.QuietReady(), "1999");
         c.Shadow(1, false, true, null, f, 0, 0); Ok(c.QuietReady(), "2000"); f.QuietMiss = true; c.Shadow(1, true, true, null, f, 0, 0); Ok(!c.QuietReady() && c.Quiet == 0, "native change with a quiet stamp");
     }

@@ -117,6 +117,8 @@ namespace Ts3Fixes
     public static class CloudedIc
     {
         public static int Version() { return Fixes.CbLive() ? CloudedNative.Version() : 0; }
+        // 1 Steam 1.67, 2 EA 1.69; 0 retail, older ts3native or none: an older one answers no magic value for op 27
+        public static int Edition() { int m = Fixes.CbLive() ? CloudedNative.Mark(27, 0, 0, 0, 0, 0, 0) : 0; return m == 0x53540167 ? 1 : m == 0x45410169 ? 2 : 0; }
         public static int Count() { return Fixes.CbLive() ? CloudedNative.Count() : 0; }
         public static ulong Id(int i) { return Fixes.CbLive() ? CloudedNative.Id(i) : 0; }
         public static uint Expect(uint lo, uint hi, int what) { return Fixes.CbLive() ? CloudedNative.Expect(lo, hi, what) : 0; }

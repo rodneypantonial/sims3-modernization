@@ -3966,6 +3966,7 @@ static int ClMarkImpl(int op, ClU64 id, DWORD count, DWORD census, DWORD worth, 
         return 0;
     }
     if (op == 26) return (int)count == CL_ASK_DOUBT ? ClDoubtTake(id) : (int)count == CL_ASK_TRIP ? ClTripLoaded(census != 0) : ClSourceAsk(id, (int)count, census != 0, census == 2);  // docs/1074: count = CL_ASK_*, census 1 = use it for the next page-in
+    if (op == 27) return TS3A_PICK(0x53540167, 0x45410169, 0x52540167);  // the build's game edition, for the page writer's type list
     if (op == 12) return ClKept(id, count | (ClU64)census << 32) ? 1 : 0;  // §56.5: object (count = lo, census = hi) is a kept object of lot id
     if (op == 13) return ClKeptOn(ClFindLot(id), id);  // §56.5: kept objects of lot id live on it now
     if (op == 15) return g_clRhCloud ? 1 : 0;  // docs/1003: [Clouded] RabbitHoleCloud read back (1 only with the keep gate patched)

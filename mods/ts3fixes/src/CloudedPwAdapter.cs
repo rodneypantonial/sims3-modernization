@@ -67,6 +67,12 @@ namespace Ts3Fixes
             public bool IsDoor(ulong id) { return RcObj(id) is Sims3.Gameplay.Abstracts.Door; }
             public int NatOpen(ulong lot) { return Rec().Trapped(delegate { return PwNat.Open(lot); }, false); }
             public int NatStart(ulong[] ids) { return Rec().Trapped(delegate { return PwNat.Start(ids); }, false); }
+            public bool Proven(Type t)
+            {
+                if (mKeep == null) { int e = CloudedIc.Edition(); mKeep = new PwKeep(e == 1 ? PwKeepList.Steam167 : e == 2 ? PwKeepList.Ea169 : null); }   // retail 1.67: no table
+                return mKeep.Proven(t);
+            }
+            PwKeep mKeep;
             public int NatSlice()
             {
                 int rc = -100;   // our writer is gone: no EA writer in play

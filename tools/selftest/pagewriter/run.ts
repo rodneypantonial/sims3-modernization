@@ -222,7 +222,6 @@ const muts: [string, string, string][] = [
   ['a miss is only logged', 'Zero();\n                return;', 'return;'],
   ['a named cause sets to 0', 'if (!string.IsNullOrEmpty(cause)) { Named++; return; }', ''],
   ['a bad page-in is ignored', 'PagedIn++; else Zero();', 'PagedIn++;'],
-  ...['Takes >= 500', 'Lots >= 150', 'Big >= 10', 'Animal > 0', 'Nobj > 0', 'ExtSim > 0', 'PagedIn >= 50'].map((c): [string, string, string] => [`ready without ${c}`, c, 'true']),
   ['a cut text counts', '|| l[l.Length - 2] != "end" ', ''],
   ['another version counts', '|| l[0] != kHead ', ''],
   ['a negative number counts', ' || v[i] < 0', ''],
