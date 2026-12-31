@@ -22,6 +22,7 @@ namespace Ts3Fixes
         ulong[] PageIds(ulong lot);
         PwScript[] Scripts(ulong lot);              // objects of the page with a script task or context; null = unknown
         int Doors(ulong lot, byte[] into);          // 24 bytes of 07CD07EC: 1 taken, 0 none, below 0 unknown
+        bool IsDoor(ulong id);
         int NatOpen(ulong lot); int NatStart(ulong[] ids);   // 0 = done; the seed runs between them
         int NatSlice();                             // 1 more, 0 done, below 0 ended
         int EaQueued();                             // objects and tasks in EA's own writer; -1: not known
@@ -128,6 +129,12 @@ namespace Ts3Fixes
             byte[] doors = new byte[24];
             int d = P.Doors(lot, doors);
             if (d < 0) return No(PwEvent.Refused, "doors-unknown");
+            // a nonzero id must be a door among the page's objects, else the record is not this lot's
+            for (int at = 8; d > 0 && at < 24; at += 8)
+            {
+                ulong door = BitConverter.ToUInt64(doors, at);
+                if (door != 0 && (Array.IndexOf(ids, door) < 0 || !P.IsDoor(door))) return No(PwEvent.Refused, "doors-not-a-door");
+            }
             mDoors = d == 0 ? null : doors;
             mIds = ids;
             int rc = P.NatOpen(lot);

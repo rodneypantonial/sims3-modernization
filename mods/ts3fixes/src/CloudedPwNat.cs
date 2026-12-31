@@ -1,4 +1,4 @@
-// Own page writer's native half as the adapter sees it (clouded-pw-ic.inl). The door ids are NOT BUILT and Ready() stays false,
+// Own page writer's native half as the adapter sees it (clouded-pw-ic.inl, clouded-pw-doors.inl). Ready() stays false,
 // so no take starts. CloudedIc guards an older or unregistered ts3native.
 namespace Ts3Fixes
 {
@@ -32,7 +32,8 @@ namespace Ts3Fixes
 
     public static class PwDoorsNat
     {
-        // resource 07CD07EC: u32 5, u32 2, two u64 door ids. ClDoorsTake is on feature/save-pagefree-1231. 1 = taken, 0 = the lot has none, below 0 = unknown
-        public static int Take(ulong lot, byte[] into) { return -1; }
+        // resource 07CD07EC: u32 5, u32 2, two u64 door ids (0 = none). 1 = taken, below 0 = unknown: retail 1.67, no lot entry
+        // (also the active lot), the routing lock busy, an entry that does not read as expected
+        public static int Take(ulong lot, byte[] into) { return CloudedIc.PwDoors((uint)lot, (uint)(lot >> 32), into); }
     }
 }

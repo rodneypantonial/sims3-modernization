@@ -5052,6 +5052,7 @@ static DWORD __cdecl ClIcCensus(int op, DWORD lo, DWORD hi, DWORD count, DWORD c
 #include "clouded-pw-ea.inl"  // page writer WP1: EA calls behind open, seal, close
 #include "clouded-pw-row.inl"  // page writer: meta and row for its icalls
 #include "clouded-pw-ic.inl"  // page writer: ts3fixes' PwNat (ic version 24)
+#include "clouded-pw-doors.inl"  // page writer: the door ids of the live lot entry
 // Bytes from p to the end of its Boehm block (same header lookup as monojit GcSize / GC_base 0x00E4DC30, uncapped); 0 = none.
 static unsigned ClRwhGcRoom(const void* p) {
     __try {
@@ -5136,6 +5137,7 @@ static const struct { const char* name; const void* fn; } kClIcs[] = {  // file 
         {"Ts3Fixes.CloudedNative::PwHand", (const void*)ClIcPwHand},       {"Ts3Fixes.CloudedNative::PwSeal", (const void*)ClIcPwSeal},
         {"Ts3Fixes.CloudedNative::PwPost", (const void*)ClIcPwPost},       {"Ts3Fixes.CloudedNative::PwPoll", (const void*)ClIcPwPoll},
         {"Ts3Fixes.CloudedNative::PwRow", (const void*)ClIcPwRow},         {"Ts3Fixes.CloudedNative::PwCancel", (const void*)ClIcPwCancel},
+        {"Ts3Fixes.CloudedNative::PwDoors", (const void*)ClIcPwDoors},
         {"Ts3Fixes.PwCheckNative::Stamp", (const void*)ClIcPwStamp},  // own page writer, final check
         {"Ts3Fixes.PwCheckNative::Hash", (const void*)ClIcPwHash},
         {"Ts3Fixes.PwCheckNative::Statics", (const void*)ClIcPwStatics},

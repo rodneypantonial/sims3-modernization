@@ -61,6 +61,7 @@ namespace Ts3Fixes
             }
 
             public int Doors(ulong lot, byte[] into) { return PwDoorsNat.Take(lot, into); }
+            public bool IsDoor(ulong id) { return RcObj(id) is Sims3.Gameplay.Abstracts.Door; }
             public int NatOpen(ulong lot) { return Rec().Trapped(delegate { return PwNat.Open(lot); }, false); }
             public int NatStart(ulong[] ids) { return Rec().Trapped(delegate { return PwNat.Start(ids); }, false); }
             public int NatSlice()

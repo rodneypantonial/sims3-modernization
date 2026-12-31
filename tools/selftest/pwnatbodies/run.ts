@@ -17,6 +17,7 @@ export function switchProblems(src: Map<string, string>, cpp: string): string[] 
   const only = (re: RegExp, file: string) => { for (const [f, s] of src) if (f !== file && re.test(s)) bad.push(`${re.source} used in ${f}`); };
   only(/CloudedIc\.Pw/, 'CloudedPwNat.cs');
   only(/\bPwNat\.(Open|Start|Slice|Abort|TaskCtx|Hand|Seal)\b/, 'CloudedPwAdapter.cs');
+  only(/\bPwDoorsNat\.Take\b/, 'CloudedPwAdapter.cs');
   only(/\bPwPackNat\.(Post|Poll|Row|Cancel)\b/, 'CloudedPwAdapter.cs');
   const all = [...src.values()].join('\n');
   if ([...(src.get('CloudedPwNat.cs') ?? '').matchAll(/bool Ready\(\) \{ return false; \}/g)].length !== 2) bad.push('PwNat.Ready is not a constant refusal: PwOn logs it with the switch at 0');
@@ -107,6 +108,33 @@ const rowMuts: Mut[] = [
   ['cut list accepted', '|| n > (int)CL_IDS_MAX', ''],
   ['no folder accepted', 'if (!ClDir(dir)) return false;', 'ClDir(dir);'],
 ];
+// LtFind and its codes as lotfd.cpp has them
+const LOTFD = lf(join(NAT, 'lotfd.cpp'));
+writeFileSync(join(OUT, 'ltfind.inl'), LOTFD.match(/^enum \{ LT_OK.*$/m)![0] + '\n' + LOTFD.match(/^static int LtFind\([^]*?^\}$/m)![0] + '\n');
+const doorMuts: Mut[] = [
+  ['retail answers', 'TS3A_PICK(true, true, false)', 'TS3A_PICK(false, true, false)'],
+  ['not live', '!g_clLive || ', ''],
+  ['any thread', ' || !PwIcOnSim()) return kPwDoorOff;', ') return kPwDoorOff;'],
+  ['short array', '!= 24) return kPwDoorOff;', '== 0) return kPwDoorOff;'],
+  ['no planner flag', 'rw[0x974] ? ', 'true ? '],
+  ['no entry means no doors', '|| !e) return kPwDoorEntry;', ') return kPwDoorEntry;\n    if (!e) return rec[0] = 5, rec[1] = 2, rec[2] = rec[3] = rec[4] = rec[5] = 0, 1;'],
+  ['version 3 read', '*(const DWORD*)(e + 0x20) || ', ''],
+  ['edit under way read', ' || e[0x8D]', ''],
+  ['ragged vector', '((end - begin) & 3) || ', ''],
+  ['odd vector', '(begin & 3) || ', ''],
+  ['endless vector', 'n > PW_DOOR_PORTALS || ', ''],
+  ['null vector', ' || (n && !begin)', ''],
+  ['odd portal', 'if ((uintptr_t)pt & 3) return kPwDoorShape;', ''],
+  ['index past the end', 'i < n ?', 'i != 0xFFFFFFFF ?'],
+  ['ids swapped', '0x18 + 4 * k', '0x1C - 4 * k'],
+  ['id off', '*(const DWORD*)(pt + 0xC)', '*(const DWORD*)(pt + 0x10)'],
+  ['lock waits', 'now = 0;', 'now = 1;'],
+  ['busy lock ignored', '<= 0) return kPwDoorBusy;', '< -9) return kPwDoorBusy;'],
+  ['lock kept', 'g_pwDoorUnlock(rw + 0x918);', ''],
+  ['fault reads as taken', 'int rc = kPwDoorFault;', 'int rc = 1;'],
+  ['written when unknown', 'if (rc == 1) memcpy', 'memcpy'],
+];
+unit('pwdoors-test.cpp', 'clouded-pw-doors.inl', doorMuts);
 unit('pwic-test.cpp', 'clouded-pw-ic.inl', icMuts);
 unit('pwrow-test.cpp', 'clouded-pw-row.inl', rowMuts);
 if (process.argv.includes('--mutate') && !problems.length) {

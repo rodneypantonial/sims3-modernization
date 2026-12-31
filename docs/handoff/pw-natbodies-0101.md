@@ -12,7 +12,7 @@ Branch `feature/pw-natbodies-0101`: `feature/pw-wp5-adapter-1231` @ 3f272abbb5 +
 | `PwNat.Hand`, `PwNat.Seal(take)` | adapter Seal phase | see order below | `clouded-pw-ic.inl`, `clouded-pw-row.inl` | written, WIP |
 | `PwNat.Ready()` | Ready, PwOn log | false: no take | none | constant false |
 | `PwPackNat.Post/Row/Poll/Cancel` | adapter | Ready still false | same | written, WIP |
-| `PwDoorsNat.Take(lot, into)` | Doors | below 0 unknown | `ClDoorsTake`, only on `feature/save-pagefree-1231` | NOT built: EA 1.69 record layout unread |
+| `PwDoorsNat.Take(lot, into)` | Doors | below 0 unknown | live lot entry, `clouded-pw-doors.inl` | built (retail 1.67: unknown) |
 
 ## Seal and pack order (chosen 2027-01-01)
 Native needs: the script chunks carry the take number and must be complete before the first seal step; `PwPackMeta` before the post.
@@ -42,15 +42,14 @@ The seal step budget is native's: EA's script session and the read-back are one 
 - Run 2027-01-01, all pass offline (logs `C:\ts3wt\_selftest-logs\natbodies-*-0101.log`): ts3fixes compile against `assemblies` and `assemblies-ea169` (0 unresolved refs; `portalplan-test` skipped, no MonoPatcher package); pwnatbodies `--mutate` 44/44; pwnative; pwcheck; pagewriter; adapter `--mutate` 42/42; cloudednativeguard with `--self-test` 12/12, 109 sites, 0 unguarded. Only test files needed fixes.
 - NOT run: `--mutate` of pwnative, pwcheck, pagewriter.
 - Object count, open: the offline host (`feature/pw-offline-0101` @ 97fc6982cf) gave count 0 for an empty root list and 3 with 3 tokens, not the expected 1. It uses stand-ins, so measure the real number in the game before `kSealCounted` may be true.
-- Doors, not built (static RE done):
-  - `PwDoorsNat.Take` still answers -1. Recipe: memory lanes/pw-doors-0101.md. The merger fix (zero ids, no resource in the save) and tests are not started.
-  - Symbol lists are Steam 1.67. `TS3A` rows exist in EA 1.69 and retail for 0x8292D0, 0x4E16F0, 0x4E17B0; LtFind (lotfd.cpp) is shared.
-  - EA 1.69 checked in the exe (game-copy/ea169): copy function 0x633790 reads index A `e+0x18`, B `e+0x1C`, portals `e+0x44`..`e+0x48`, id `+8/+0xC`, version flag `e+0x20`. `e+0x8D`: setter 0x633090 and clear 0x6330E0 (Steam 0x631AF0). So the recipe offsets hold on 1.69.
-  - Retail 1.67: entry offsets and `e+0x8D` NOT checked (no retail exe here): answer unknown, for example `TS3A_PICK(true, true, false)`.
-  - `LtFind` gives a null entry for the active lot too: answer unknown there, not "no doors".
-  - Door-ness of a nonzero id is best checked managed (in the page ids and a door object).
+- Doors, built offline, not run in game:
+  - `PwDoorsNat.Take` reads the live lot entry: routing lock with deadline 0 (one try), `LtFind`, portals `+0x44..+0x48`, indices `+0x18/+0x1C`, id `+8/+0xC`. No entry (also the active lot), `+0x20` or `+0x8D` set, odd vector, fault, busy lock: unknown.
+  - Offsets read in the exe: Steam 1.67 (game-copy/steam167: 0x6321A0 for the vector, indices, id and `+0x20`; 0x631AF0 for `+0x8D`) and EA 1.69 (0x633790, 0x633090, 0x6330E0). That `+0x8D` means "edit under way" is inferred.
+  - Retail 1.67: not read, answers unknown.
+  - The adapter core refuses a nonzero id that is not in the page's ids or is not a `Sims3.Gameplay.Abstracts.Door` (`doors-not-a-door`).
+  - Merger: the door handling of `tools/save-page-merge.ts` is ported from `feature/save-pagefree-1231`, with the fix: a save without 07CD07EC takes a page with zero ids (nothing added) and still refuses a real id. Expect a merge conflict there; keep this version of the `writeSave` hunk.
 - `kSealCounted` false, `PwNat.Ready` false, `PwLot.Slice` drop record unfilled, shadow compare unwired, WP0 game probe of the record call.
 
 ## Tests
-`tools/selftest/pwnatbodies/run.ts [--mutate]`: icalls over fakes, plus a source check that switch 0 reaches no new icall.
+`tools/selftest/pwnatbodies/run.ts [--mutate]`: icalls and door ids (`pwdoors-test.cpp`, with lotfd.cpp's own `LtFind`) over fakes, plus a source check that switch 0 reaches no new icall.
 TaskCtx itself (missing address, faults, mutants) is in `pwnative`.
