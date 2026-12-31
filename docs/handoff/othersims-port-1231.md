@@ -184,3 +184,97 @@ added: `OsRhBeforeSave` in SaveOverlapTest.cs. played.cpp and simrows.cpp did no
   othersims-off, visitorclear, visitorcount, recloudtrigger, recloud, savebarrier exit 0.
 - householdexempt FAILS: 87 unlisted sites (88 before) and 1 pinned site, FarSimSearch.cs
   `Household act = Household.ActiveHousehold;` (the release does not touch that file). sites.json not bulk-edited.
+
+## Unlisted scope sites of householdexempt (sorted, not edited)
+
+List: `node tools/selftest/householdexempt/run.ts --list`, UNLISTED lines. 86 sites: safe: guard present 51, safe: read only 24, safe: applies to all 5, safe: test harness 5, closer look 1, needs an exemption 0.
+A "*" in "read" means the surrounding code was read [verified]; the others are judged from the line itself [inferred]. The selftest stays red until these are listed in sites.json with a covering test.
+
+| Site | Group | Read | Reason |
+|---|---|---|---|
+| CloudedGhostReturn.cs:55 | safe: guard present | * | ghost's grave ownership goes into the scope record that the return decision tests |
+| CloudedOppTarget.cs:33 | safe: guard present | * | OppAway answers null for a player-scope target |
+| CloudedOppTarget.cs:71 | safe: read only | * | player's own panel click, active Sim's opportunities |
+| CloudedOtherSims.cs:271 | safe: guard present |  | household on the lot: pushes dropped, lot stays |
+| CloudedOtherSimsButler.cs:84 | safe: read only | * | reads the three households for the butler test |
+| CloudedOtherSimsButler.cs:85 | safe: guard present | * | unknown or active family counts as household: butler held |
+| CloudedOtherSimsButler.cs:159 | safe: read only | * | compares the butler row's household id |
+| CloudedOtherSimsDeath.cs:37 | safe: read only |  | reflection signature lookup of EA's method |
+| CloudedOtherSimsDeath.cs:60 | safe: guard present |  | household Sim keeps the lot |
+| CloudedOtherSimsDeath.cs:106 | safe: read only | * | fact: is this the played home lot |
+| CloudedOtherSimsDeath.cs:125 | safe: guard present |  | household asked again before the first death step |
+| CloudedOtherSimsDeath.cs:230 | safe: read only | * | home lot test: the grave stays there |
+| CloudedOtherSimsDeath.cs:245 | safe: read only | * | horse test, lot holds |
+| CloudedOtherSimsDeath.cs:253 | safe: guard present | * | no grave watch on the played home lot |
+| CloudedOtherSimsDeath.cs:271 | safe: guard present | * | fade path re-asks household before the urn rule |
+| CloudedOtherSimsDeath.cs:279 | closer look | * | OsGraveRule can destroy an urn; the fade path re-asks CqHouseholdDesc, the orphan path (UrnOrphan, line 233) does not, it relies on the test before the first step |
+| CloudedOtherSimsDeathTest.cs:62 | safe: test harness |  | death test report |
+| CloudedOtherSimsDeathTest.cs:86 | safe: test harness |  | death test picks a lot without a clouded or seen state |
+| CloudedOtherSimsDeathTest.cs:95 | safe: test harness |  | death test skips household parents |
+| CloudedOtherSimsDeathTest.cs:117 | safe: test harness | * | death test refusal |
+| CloudedOtherSimsDeathTest.cs:121 | safe: test harness | * | death test memo, in memory only |
+| CloudedOtherSimsGenie.cs:22 | safe: read only | * | passes IsPlayerDesc into the genie decision |
+| CloudedOtherSimsHeld.cs:59 | safe: read only | * | read for the held-Sim kinds |
+| CloudedOtherSimsHeld.cs:68 | safe: guard present | * | active or unknown household owns the resort: held |
+| CloudedOtherSimsHeld.cs:77 | safe: guard present | * | active or unknown lot owner: social worker held |
+| CloudedOtherSimsHeld.cs:87 | safe: guard present | * | police call: requesting Sim tested |
+| CloudedOtherSimsHeld.cs:91 | safe: guard present | * | any household teen holds the call |
+| CloudedOtherSimsHeld.cs:96 | safe: guard present | * | household or seen: timer reset |
+| CloudedOtherSimsHeld.cs:102 | safe: guard present | * | household passed to the plan |
+| CloudedOtherSimsHeld.cs:174 | safe: guard present |  | household Sim: no |
+| CloudedOtherSimsMummy.cs:140 | safe: guard present | * | household Sim: mummy kept |
+| CloudedOtherSimsMummy.cs:173 | safe: applies to all | * | waits for the guard and the NPC household |
+| CloudedOtherSimsMummy.cs:180 | safe: guard present | * | Sim outside the NPC household is never made or ended |
+| CloudedOtherSimsMummy.cs:238 | safe: applies to all | * | removes only the description from the NPC household |
+| CloudedOtherSimsPairs.cs:50 | safe: guard present |  | either side of the pair in the household: hold |
+| CloudedOtherSimsPregnant.cs:45 | safe: guard present | * | player-scope pregnancy left to EA |
+| CloudedOtherSimsPregnant.cs:50 | safe: guard present | * | player flag passed to Keeps |
+| CloudedOtherSimsPregnant.cs:71 | safe: guard present | * | player flag passed to Count |
+| CloudedOtherSimsPregnant.cs:88 | safe: guard present | * | player-scope is never late |
+| CloudedOtherSimsPregnant.cs:94 | safe: guard present | * | player-scope tries unchanged |
+| CloudedOtherSimsRole.cs:59 | safe: read only |  | role kind filter |
+| CloudedOtherSimsRole.cs:71 | safe: guard present | * | leave answer; OsAsk tests household before the role question |
+| CloudedOtherSimsRole.cs:95 | safe: read only |  | staff start facts for the core |
+| CloudedOtherSimsRole.cs:96 | safe: read only |  | staff start facts for the core |
+| CloudedOtherSimsRole.cs:216 | safe: applies to all |  | counts an inactive NPC animal role back |
+| CloudedOtherSimsRole.cs:225 | safe: guard present | * | restores a staff Sim the mod took out, not one of the played household |
+| CloudedOtherSimsRoleHours.cs:54 | safe: guard present | * | no household or active household counts as household |
+| CloudedOtherSimsRoleHours.cs:55 | safe: guard present | * | household body test |
+| CloudedOtherSimsRoleHours.cs:85 | safe: read only | * | tourist leave facts, asked after OsAsk's household test |
+| CloudedOtherSimsRoleHours.cs:89 | safe: read only |  | role facts for the core |
+| CloudedOtherSimsRoleHours.cs:90 | safe: read only |  | role facts for the core |
+| CloudedOtherSimsRoleHours.cs:154 | safe: guard present | * | household passed to AfterEnd |
+| CloudedOtherSimsRoleHours.cs:188 | safe: applies to all | * | post restart, gives a role its Sim back |
+| CloudedOtherSimsRoleHours.cs:219 | safe: applies to all |  | keep test of the role switch |
+| CloudedOtherSimsService.cs:65 | safe: read only |  | NPC household fact |
+| CloudedOtherSimsService.cs:72 | safe: read only | * | player lot fact for the service decision |
+| CloudedOtherSimsSituationScope.cs:32 | safe: guard present | * | OsSitHousehold holds household events |
+| CloudedOtherSimsSituationScope.cs:56 | safe: read only |  | object kinds that the scan passes over |
+| CloudedOtherSimsSituationScope.cs:98 | safe: guard present |  | household Sim not removed from the party |
+| CloudedOtherSimsSituationScope.cs:147 | safe: guard present |  | household description holds |
+| CloudedOtherSimsSituationScope.cs:204 | safe: guard present |  | household Sim on the list holds |
+| CloudedOtherSimsSituationScope.cs:217 | safe: guard present |  | household Sim holds |
+| CloudedOtherSimsSituationScope.cs:219 | safe: guard present |  | household description holds |
+| CloudedOtherSimsSituationScope.cs:223 | safe: guard present |  | unfound or household description holds |
+| CloudedOtherSimsSituationScope.cs:227 | safe: guard present |  | unfound or household Sim holds |
+| CloudedOtherSimsSituationScope.cs:231 | safe: guard present | * | unknown, active or travelling household holds |
+| CloudedOtherSimsSituationScope.cs:238 | safe: guard present |  | selected object in the household holds |
+| CloudedOtherSimsSituations.cs:194 | safe: read only |  | pure core predicate |
+| CloudedOtherSimsTied.cs:25 | safe: guard present | * | Sim queued by the household is tied |
+| CloudedOtherSimsTied.cs:72 | safe: guard present | * | only a household Sim's queue ties |
+| CloudedOtherSimsVehicle.cs:41 | safe: guard present | * | household or selected Sim is ours |
+| CloudedOtherSimsVehicle.cs:60 | safe: read only |  | scope fact for the vehicle core |
+| CloudedOtherSimsVehicle.cs:97 | safe: read only |  | vehicle owner read |
+| CloudedOtherSimsVehicle.cs:98 | safe: guard present | * | unknown or active owner: not in car, kept |
+| CloudedOtherSimsVisitor.cs:49 | safe: read only | * | lot allowed test, far and unseen |
+| CloudedOtherSimsVisitor.cs:91 | safe: guard present | * | player home and neighbour lots left out |
+| CloudedOtherSimsVisitor.cs:119 | safe: guard present | * | household Sim never a visitor to send off |
+| CloudedOtherSimsVisitor.cs:124 | safe: read only | * | EA removes only NPC household Sims |
+| CloudedOtherSimsVisitors.cs:80 | safe: read only | * | lot scope read |
+| CloudedOtherSimsVisitors.cs:83 | safe: guard present | * | any household Sim on the lot marks it |
+| CloudedOtherSimsVisitors.cs:138 | safe: guard present |  | household or changed scope: stop |
+| CloudedOtherSimsVisitors.cs:234 | safe: guard present |  | household or other scope: stop |
+| CloudedOtherSimsVisitors.cs:267 | safe: guard present |  | household: reason set |
+| FarSimRebuild.cs:145 | safe: guard present | * | opportunity tie, unknown scope or a throw holds |
+| FarSimSearch.cs:403 | safe: guard present | * | player-scope target may not leave |
+| FarSimSearch.cs:468 | safe: guard present | * | player-scope target never waits early |
