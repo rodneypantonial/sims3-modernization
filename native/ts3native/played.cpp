@@ -287,11 +287,13 @@ static void PlLoadFile(const char* key) {
     g_plBedN = 0;
     g_plBedNhd = 0;
     g_rowSavedN = 0;
+    g_rowInFile = true;
     DWORD got = 0;
     const DWORD e = PlRead(key, &got);
     if (e) {
         g_plBlind = e != ERROR_FILE_NOT_FOUND;  // no path (no user folder) is unknown, not an empty set
         g_plPartial = !g_plBlind;
+        g_rowInFile = g_plBlind;
         Log("played: %s: %s (%lu), empty set", key, g_plBlind ? "cannot read, the file is kept" : "no file yet", e);
         return;
     }
@@ -309,6 +311,7 @@ static void PlLoadFile(const char* key) {
     g_plBedN = PlBedOf(buf, got, g_plBed, kPlBedMax, &g_plBedNhd);
     if (g_plBedN) Log("played: %s: %d beds of Sims without a body", key, g_plBedN);
     RowParse(buf, got);
+    g_rowInFile = g_rowSavedN > 0;
     if (g_plStone) Log("played: %s: stone lot 0x%016llX", key, g_plStone);
     Log("played: %s: %d households read%s", key, g_plN, bad ? " (bad lines skipped)" : "");
     if (bad) Log("played: %s: %d lines were not household ids", key, bad);
@@ -483,6 +486,7 @@ static bool PlSave() {
     ok = ok && FlushFileBuffers(h);  // on disk before it replaces the old file
     CloseHandle(h);
     if (!ok || !MoveFileExW(tmp, path, MOVEFILE_REPLACE_EXISTING)) { Log("played: %s: write failed (%lu)", g_plKey, GetLastError()); DeleteFileW(tmp); return false; }
+    g_rowInFile = g_rowSavedN > 0;
     return true;
 }
 
@@ -615,7 +619,7 @@ static void PlLine(const char* s) {
         SCpy(old, g_plKey);
         if (!PlKeyWorld(s + 5)) { g_plOpen = false; g_plAnswer = 0; Log("played: bad key in '%s'", s); return; }
         if (PlUnsaved(g_plKey) || strcmp(old, g_plKey)) memset(g_plLoadMark, 0, sizeof(g_plLoadMark));  // left from another load
-        if (PlUnsaved(g_plKey)) { g_plBlind = g_plPartial = false; g_plFrom[0] = 0; g_plN = 0; g_plStone = 0; g_plSeal = g_plSealNhd = 0; g_plOwnN = 0; g_plOwnNhd = 0; g_rowSavedN = 0; Log("played: %s: game not saved yet, set kept in memory until the first save", g_plKey); }
+        if (PlUnsaved(g_plKey)) { g_plBlind = g_plPartial = false; g_plFrom[0] = 0; g_plN = 0; g_plStone = 0; g_plSeal = g_plSealNhd = 0; g_plOwnN = 0; g_plOwnNhd = 0; g_rowSavedN = 0; g_rowInFile = false; g_plBedN = 0; g_plBedNhd = 0; Log("played: %s: game not saved yet, set kept in memory until the first save", g_plKey); }
         else PlLoad(g_plKey);
         g_plOpen = true;
         g_plAnswer = 1;

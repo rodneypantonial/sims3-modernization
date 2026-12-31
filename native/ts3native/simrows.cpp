@@ -12,6 +12,7 @@ static const int kRowLine = 6 + 15 + (3 + kRowVals + 1) * 21 + 2;
 static_assert(kPlMax * 22 + kPlOwnMax * 28 + kRowMax * kRowLine + 800 <= 256 * 1024, "a full store would not load");
 static PlRow g_rowLive[kRowMax], g_rowSaved[kRowMax], g_rowSel;
 static int g_rowLiveN, g_rowSavedN;
+static bool g_rowInFile = true;  // the key's file may hold rows (unread counts as may)
 static u64 g_rowWorld;
 static bool g_rowReady, g_rowFull;
 
@@ -140,6 +141,8 @@ static u8 RowLoad(const char* s) {
 // mutant: ["the name of the written save is ignored", "SCpy(g_plKey, key);", ""]
 // mutant: ["an unread file is written over after Save As", "PlMoved(old);", ""]
 // mutant: ["a failed save writes", "if (!g_plOpen || !g_rowReady || !mark || !RowTarget(ClSavedPath(), key)) {", "if (!g_plOpen || !g_rowReady) {"]
+// mutant: ["a save without rows rewrites the file", "if (!g_rowLiveN && !g_rowInFile) return 1;", ""]
+// mutant: ["removing the last row is not written", "!g_rowLiveN && !g_rowInFile", "!g_rowLiveN"]
 // mutant: ["rows that were never loaded are written", "|| !g_rowReady || !mark", "|| !mark"]
 // mutant: ["the rows keep their old mark", "g_rowSaved[i].mark = mark;", ";"]
 static u8 RowSave() {
@@ -155,7 +158,9 @@ static u8 RowSave() {
         SCpy(old, g_plKey);
         SCpy(g_plKey, key);
         PlMoved(old);
+        g_rowInFile = true;  // another file: not known without rows until written
     }
+    if (!g_rowLiveN && !g_rowInFile) return 1;  // none in memory, none in the file
     memcpy(g_rowSaved, g_rowLive, sizeof(g_rowLive));
     g_rowSavedN = g_rowLiveN;
     for (int i = 0; i < g_rowSavedN; i++) g_rowSaved[i].mark = mark;

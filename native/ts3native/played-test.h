@@ -556,6 +556,45 @@ static void TestSimRows() {
     g_plBlind = true;
     saved(f1, "town 7"), assert(RowSave() && !strcmp(g_plKey, "My_Town.sims3") && !strcmp(g_plFrom, "Two.sims3") && !g_plBlind);
     g_plFrom[0] = 0;
+    // beds and rows in one file: each write keeps the other's lines, a removed line stays removed
+    swprintf_s(file, L"%s\\ts3native\\played\\Two.sims3.txt", dir);
+    auto line = [](const char* text) {
+        DWORD got = 0;
+        if (PlRead("Two.sims3", &got)) return false;
+        g_plBuf[got] = 0;
+        return strstr(g_plBuf, text) != NULL;
+    };
+    auto there = [&]() { return GetFileAttributesW(file) != INVALID_FILE_ATTRIBUTES; };
+    DeleteFileW(file), saved(f2, "town 8"), assert(load("Two.sims3", f2, "rowload 0 W.world"));
+    assert(ok("rowsave") && !there());  // no rows in memory, none in the file: not written
+    PlLine("bedbegin"), PlLine("bedput 5 9 2"), PlLine("bedend");
+    assert(line("# bed 5 9 2"));
+    DeleteFileW(file), assert(ok("rowsave") && !there());
+    PlLine("bedput 5 9 2"), PlLine("bedend");
+    assert(ok("rowput butler 1 2") && ok("rowsave") && line("# row butler ") && line("# bed 5 9 2"));
+    PlLine("ownbegin"), PlLine("ownput 7"), PlLine("ownend"), PlLine("seal 50");
+    assert(line("# own 7") && line("# seal 50") && line("# row butler ") && line("# bed 5 9 2"));
+    PlLine("bedput 6 9 2"), PlLine("bedend");
+    assert(line("# bed 6 9 2") && !line("# bed 5 ") && line("# row butler ") && line("# own 7"));
+    // the last row removed, the write fails: the next save still writes it
+    assert(ok("rowdel butler 1"));
+    g_plTestBase = L"C:\\no\\such", assert(!ok("rowsave")), g_plTestBase = dir;
+    assert(line("# row butler ") && ok("rowsave") && !line("# row ") && line("# bed 6 9 2") && line("# seal 50"));
+    PlLine("bedput 5 9 2"), PlLine("bedend");
+    assert(!line("# row ") && load("Two.sims3", f2, "rowload 0 W.world") && !g_rowSavedN && g_plBedN == 1);
+    assert(ok("rowput butler 1 3") && ok("rowsave"));
+    PlLine("bedbegin"), PlLine("bedend");
+    assert(!line("# bed ") && line("# row butler "));
+    assert(ok("rowput butler 2 4") && ok("rowsave") && !line("# bed ") && line("# row butler "));
+    // unreadable: rows may exist
+    g_rowInFile = false;
+    {
+        HANDLE held = CreateFileW(file, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);
+        PlLine("open Two.sims3 1");
+        assert(held != INVALID_HANDLE_VALUE && g_plBlind && g_rowInFile);
+        CloseHandle(held);
+    }
+    PlLine("ask 1"), assert(!g_plBlind && g_rowInFile);
     for (const wchar_t* k : {L"My_Town", L"Two"}) swprintf_s(file, L"%s\\ts3native\\played\\%s.sims3.txt", dir, k), DeleteFileW(file), wcscat_s(file, L".add"), DeleteFileW(file);
     DeleteFileW(f1), DeleteFileW(f2), DeleteFileW(odd);
     for (const wchar_t* d : {L"Saves\\My Town.sims3", L"Saves\\Two.sims3", L"Saves", L"ts3native\\played", L"ts3native"})
