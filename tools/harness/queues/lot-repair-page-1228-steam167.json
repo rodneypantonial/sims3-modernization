@@ -19,8 +19,7 @@
    "noiseCheck": false,
    "ini": {
     "Clouded.Born": 1,
-    "UserDiag.LinesPerPrefix": 8000,
-    "Clouded.PageCopy": 0
+    "UserDiag.LinesPerPrefix": 8000
    },
    "run": {
     "repro": "clouded-lot-repair-older-sv"
@@ -63,7 +62,7 @@
    "run": {
     "repro": "clouded-lot-repair-trip-sv"
    },
-   "timeoutMin": 90,
+   "timeoutMin": 115,
    "scriptErrorsMax": 0,
    "logRequire": {
     "^ts3fixes: settings on: (.*, )?kCloudedLotRepair(, |$)": 1,

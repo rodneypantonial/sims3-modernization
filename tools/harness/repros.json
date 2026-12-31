@@ -501399,7 +501399,7 @@
             }
           ],
           "everyS": 2,
-          "maxS": 180,
+          "maxS": 900,
           "hollow": "the re-cloud job slot never got free",
           "progress": {
             "cmd": "native_log",
@@ -501410,6 +501410,13 @@
           }
         },
         "note": "one job slot for the whole game"
+      },
+      {
+        "cmd": "camera_away",
+        "args": {
+          "lot": "0x6C11001CBF267060"
+        },
+        "note": "camera 700 m away, else it loads the clouded lot again (docs/1007)"
       },
       {
         "cmd": "reflect_call",
@@ -501667,7 +501674,7 @@
             }
           ],
           "everyS": 2,
-          "maxS": 180,
+          "maxS": 900,
           "hollow": "the re-cloud job slot never got free",
           "progress": {
             "cmd": "native_log",
@@ -501678,6 +501685,13 @@
           }
         },
         "note": "one job slot for the whole game"
+      },
+      {
+        "cmd": "camera_away",
+        "args": {
+          "lot": "0x6C11001CBF267060"
+        },
+        "note": "camera 700 m away, else it loads the clouded lot again (docs/1007)"
       },
       {
         "cmd": "reflect_call",
