@@ -520,6 +520,8 @@ namespace Ts3Fixes
                 if (OsLeavingHolds(lot) != null) { why = Core.kLeaving; return null; }
                 OsAnswer os = OsAsk(s, lot, carriers);
                 if (os.Act == OtherSimsCore.kLeave) { why = Core.kMay; return sVcOs; }
+                // tied, or the ask threw: no other method may take it, household or not
+                if (os.Type == OtherSimsCore.kTied) { why = Core.kTied; return null; }
                 // no household and not tied to ours: not household. EA disposes such a description at the next load anyway
                 if (s.SimDescription.Household == null)
                 {

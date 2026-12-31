@@ -52,7 +52,7 @@ namespace Ts3Fixes
         {
             OsAnswer a;
             try { a = OsAskBody(s, lot, carriers); }
-            catch (Exception x) { a = OsHold(OtherSimsCore.kNotMine, "threw " + x.GetType().Name); }
+            catch (Exception x) { a = OsHold(OtherSimsCore.kTied, "threw " + x.GetType().Name); }
             OsLog(s, lot, a.Type, OtherSimsCore.ActName(a.Act), a.Why, false);
             return a;
         }
