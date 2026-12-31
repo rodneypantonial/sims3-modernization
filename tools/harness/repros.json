@@ -508601,8 +508601,8 @@
             }
           ],
           "everyS": 5,
+          "oneFlip": "staffed-resort fact line answers once",
           "maxS": 120,
-          "sameMaxS": 120,
           "hollow": "the active family did not get the resort"
         },
         "note": "family A buys the resort with the most posts"
@@ -508639,8 +508639,8 @@
             }
           ],
           "everyS": 5,
+          "oneFlip": "hire command: the answer turns ok=True once, on the try that succeeds",
           "maxS": 400,
-          "sameMaxS": 400,
           "hollow": "nobody hired on post p1 of the staffed resort"
         },
         "note": "hire Sim #1 of EA's list (not the first), uniform 1"
@@ -508668,8 +508668,8 @@
             }
           ],
           "everyS": 5,
+          "oneFlip": "hire command: the answer turns ok=True once, on the try that succeeds",
           "maxS": 400,
-          "sameMaxS": 400,
           "hollow": "nobody hired on post p2 of the staffed resort"
         },
         "note": "hire Sim #2 of EA's list (not the first), uniform 1"
@@ -508697,8 +508697,8 @@
             }
           ],
           "everyS": 5,
+          "oneFlip": "hire command: the answer turns ok=True once, on the try that succeeds",
           "maxS": 400,
-          "sameMaxS": 400,
           "hollow": "nobody hired on post p3 of the staffed resort"
         },
         "note": "hire Sim #3 of EA's list (not the first), uniform 1"
@@ -508939,8 +508939,8 @@
             }
           ],
           "everyS": 5,
+          "oneFlip": "free-resort fact line answers once",
           "maxS": 120,
-          "sameMaxS": 120,
           "hollow": "the active family did not get the resort"
         },
         "note": "family A buys the 1-post resort; its rabbit hole is destroyed first"
@@ -508973,8 +508973,8 @@
             }
           ],
           "everyS": 5,
+          "oneFlip": "hire command: the answer turns ok=True once, on the try that succeeds",
           "maxS": 400,
-          "sameMaxS": 400,
           "hollow": "nobody hired on post p1 of the staffed resort"
         },
         "note": "hire Sim #1 of EA's list (not the first), uniform 1"
@@ -509032,11 +509032,11 @@
           "retryOn": {
             "path": "",
             "matches": "found=True",
+            "oneFlip": "staff record check: found turns False once, when the lot is out",
             "maxS": 240
           },
           "everyS": 5,
           "maxS": 300,
-          "sameMaxS": 300,
           "hollow": "the resort did not page out (first)"
         },
         "note": "page the resort out (first); all three objects gone"
@@ -509080,8 +509080,8 @@
             }
           ],
           "everyS": 5,
+          "oneFlip": "service pass: held turns non-zero once",
           "maxS": 90,
-          "sameMaxS": 90,
           "hollow": "EA's staffing pass never reached a record of the lot that is out (first)"
         },
         "note": "staffing pass while out, repeated: it staffs one object per call"
@@ -509120,8 +509120,8 @@
             }
           ],
           "everyS": 5,
+          "oneFlip": "staff record check: found turns True once, when the lot is back",
           "maxS": 180,
-          "sameMaxS": 180,
           "hollow": "the resort did not page in (first)"
         },
         "note": "page in (first)"
@@ -509167,11 +509167,11 @@
           "retryOn": {
             "path": "",
             "matches": "found=True",
+            "oneFlip": "staff record check: found turns False once, when the lot is out",
             "maxS": 240
           },
           "everyS": 5,
           "maxS": 300,
-          "sameMaxS": 300,
           "hollow": "the resort did not page out (second)"
         },
         "note": "page the resort out (second); all three objects gone"
@@ -509280,11 +509280,11 @@
           "retryOn": {
             "path": "",
             "matches": "found=True",
+            "oneFlip": "staff record check: found turns False once, when the lot is out",
             "maxS": 240
           },
           "everyS": 5,
           "maxS": 300,
-          "sameMaxS": 300,
           "hollow": "the resort did not page out (after the load)"
         },
         "note": "page the resort out (after the load); all three objects gone"
@@ -509328,8 +509328,8 @@
             }
           ],
           "everyS": 5,
+          "oneFlip": "service pass: held turns non-zero once",
           "maxS": 90,
-          "sameMaxS": 90,
           "hollow": "EA's staffing pass never reached a record of the lot that is out (after the load)"
         },
         "note": "staffing pass while out, repeated: it staffs one object per call"
@@ -509368,8 +509368,8 @@
             }
           ],
           "everyS": 5,
+          "oneFlip": "staff record check: found turns True once, when the lot is back",
           "maxS": 180,
-          "sameMaxS": 180,
           "hollow": "the resort did not page in (after the load)"
         },
         "note": "page in (after the load)"
@@ -534117,8 +534117,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300,
-          "sameMaxS": 300
+          "oneFlip": "log line wait: the answer is none until the one catch-up line is written",
+          "maxS": 300
         }
       },
       {
@@ -534208,9 +534208,9 @@
             }
           ],
           "everyS": 3,
+          "oneFlip": "weather reads Sunny once the forced change applies",
           "maxS": 90,
-          "hollow": "the weather never turned Sunny (an umbrella posture blocks the idle check)",
-          "sameMaxS": 90
+          "hollow": "the weather never turned Sunny (an umbrella posture blocks the idle check)"
         },
         "soft": true
       },
@@ -534293,8 +534293,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 180,
-          "sameMaxS": 180
+          "oneFlip": "log line wait: the answer is none until the wildflower result line follows the spawner line",
+          "maxS": 180
         }
       },
       {
@@ -534521,8 +534521,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 90,
-          "sameMaxS": 90
+          "oneFlip": "log line wait: the answer is none until the holiday-lights line follows the lights-set line",
+          "maxS": 90
         }
       },
       {
@@ -539509,8 +539509,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 120,
-          "sameMaxS": 120
+          "oneFlip": "log line wait: the answer is none until the recloud-in census line of the home lot is written",
+          "maxS": 120
         },
         "note": "the home's last re-cloud came back: the last \"recloud out lot=\" of the home is followed by \"recloud in lot= census=equal\" (CloudedRecloud.cs). The ourdestroy defer is proved by the destroygate-probe step; its native-defer log line is capped at 50 per run."
       },
