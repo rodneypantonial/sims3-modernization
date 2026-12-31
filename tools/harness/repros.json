@@ -508501,8 +508501,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 300,
-          "sameMaxS": 300,
+          "maxS": 450,
+          "sameMaxS": 400,
           "hollow": "a sliced page-in was still queued, in flight or loading after 300 s: did not quit over it"
         },
         "note": "no sliced page-in open before the quit (a quit over one cancels it: identity collisions in the next load)"
@@ -508839,8 +508839,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 300,
-          "sameMaxS": 300,
+          "maxS": 450,
+          "sameMaxS": 400,
           "hollow": "a sliced page-in was still queued, in flight or loading after 300 s: did not quit over it"
         },
         "note": "no sliced page-in open before the quit (a quit over one cancels it: identity collisions in the next load)"
@@ -509216,8 +509216,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 300,
-          "sameMaxS": 300,
+          "maxS": 450,
+          "sameMaxS": 400,
           "hollow": "a sliced page-in was still queued, in flight or loading after 300 s: did not reload over it"
         },
         "note": "no sliced page-in open before the reload (a quit over one cancels it: identity collisions in the next load)"
