@@ -286852,9 +286852,9 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
         "note": "the autopilot accepts new-game dialogs"
       },
@@ -286979,6 +286979,15 @@
           "maxS": 600
         },
         "note": "quit to the main menu (CbWorldQuit re-arms the deferral)"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs"
       },
       {
         "cmd": "load_save",
@@ -291142,6 +291151,15 @@
           "maxS": 600
         },
         "note": "quit to the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs"
       },
       {
         "cmd": "load_world",
@@ -397200,6 +397218,15 @@
         "note": "quit to the main menu"
       },
       {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
         "cmd": "load_world",
         "timeoutS": 900,
         "args": {
@@ -397291,7 +397318,7 @@
         },
         "note": "census = vanilla minus skipped on each picked lot",
         "mustMatch": "^recskip: census lots=[1-9][0-9]* equal=[1-9][0-9]* differs=0$",
-        "hollow": "census differs on a picked lot (step 13)"
+        "hollow": "census differs on a picked lot (step 14)"
       },
       {
         "cmd": "reflect_call",
@@ -397316,7 +397343,7 @@
         },
         "note": "census after the page-in settled: differs 0",
         "mustMatch": "^recskip: census lots=[1-9][0-9]* equal=[1-9][0-9]* differs=0$",
-        "hollow": "census differs on a picked lot (step 15)"
+        "hollow": "census differs on a picked lot (step 16)"
       },
       {
         "cmd": "reflect_call",
@@ -397341,7 +397368,7 @@
         },
         "note": "census after the destroy settled: vanilla minus 1 = equal",
         "mustMatch": "^recskip: census lots=[1-9][0-9]* equal=[1-9][0-9]* differs=0$",
-        "hollow": "census differs after pageout (step 17)"
+        "hollow": "census differs after pageout (step 18)"
       },
       {
         "cmd": "reflect_call",
@@ -397366,7 +397393,7 @@
         },
         "note": "census after pageout + pagein settled: differs 0",
         "mustMatch": "^recskip: census lots=[1-9][0-9]* equal=[1-9][0-9]* differs=0$",
-        "hollow": "census differs on a picked lot (step 19)"
+        "hollow": "census differs on a picked lot (step 20)"
       },
       {
         "cmd": "reflect_call",
