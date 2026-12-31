@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import type { AuditCtx, Finding } from './types.ts';
 import { jobsOf, reproIds } from './lint-util.ts';
 import { envFor } from './env.ts';
+import { treeOf } from './dead-switch.ts';
+import { recloudAutoFor } from '../recloud-auto.ts';
 
 export const rules = [
   { id: 'older-lines', n: 103, moments: 'write,start', source: 'chain-audit-1231 item 7' },
@@ -11,6 +13,8 @@ export const rules = [
   { id: 'same-repro', n: 105, moments: 'write,start', source: 'chain-audit-1231 item 7' },
   { id: 'require-soft', n: 107, moments: 'write,start', source: 'chain-audit-1231 item 10' },
   { id: 'recloud-refusal', n: 108, moments: 'write,start', source: 'chain-audit-1231 item 16' },
+  { id: 'pending-trigger', n: 109, moments: 'write,start', source: 'chain-audit-1231 item 22' },
+  { id: 'off-unsaid', n: 110, moments: 'write,start', source: 'chain-audit-1231 item 22' },
 ];
 
 type Repro = { id: string; steps?: any[] };
@@ -56,7 +60,17 @@ export const refusalBlind = (steps: any[]): string[] => steps.filter(s => {
     && (u.all ?? []).some((c: any) => /recloud out/.test(c.matches ?? '')) && !/refused/i.test(JSON.stringify([u.all, u.failOn ?? null]));
 }).map(s => String(s.args?.args?.[0] ?? s.cmd));
 
-export function check(queue: string, json: any, repros: Map<string, Repro>): Finding[] {
+// with the automatic trigger on, new re-clouds keep queueing, so RecloudPending may never read 0
+export const waitsPendingZero = (steps: any[]): boolean => steps.some(s => s.soft === undefined && /RecloudPending/.test(JSON.stringify(s.until?.args ?? '')) && (s.until.all ?? []).some((c: any) => c.equals === 0));
+// a release job that turns on a switch which ships off has to say so: otherwise its PASS reads as shipped behaviour
+export function offUnsaid(queue: string, json: any, job: any, steps: any[], kname: Map<string, string>, shipped: Set<string>): string[] {
+  if (!(job.releaseDefaults ?? json?.releaseDefaults ?? /release/i.test(queue))) return [];
+  const on = steps.filter(s => s.cmd === 'patches').flatMap(s => Object.entries(s.args ?? {})).filter(([n, v]) => v === true && kname.has(n) && !shipped.has(n)).map(([n]) => n);
+  const note = String(job.note ?? '') + ' ' + String(json?.note ?? '');
+  return /ships? off|off by default|default(?:s)? off/i.test(note) ? [] : [...new Set(on)].filter(n => !note.includes(n));
+}
+
+export function check(queue: string, json: any, repros: Map<string, Repro>, tree?: { kname: Map<string, string>; shipped: Set<string> } | null): Finding[] {
   const out: Finding[] = [];
   for (const id of new Set(jobsOf(json).flatMap(reproIds))) {
     const steps = stepsOf(repros.get(id)?.steps ?? []);
@@ -68,6 +82,9 @@ export function check(queue: string, json: any, repros: Map<string, Repro>): Fin
   }
   for (const j of jobsOf(json)) {
     const steps = reproIds(j).flatMap(id => stepsOf(repros.get(id)?.steps ?? []));
+    if (waitsPendingZero(steps) && recloudAutoFor(j, false, steps, json?.offOnPurpose)) out.push(J('pending-trigger', queue, `job ${j.id}: waits for RecloudPending = 0 with the re-cloud trigger on; the count may never reach 0`));
+    const off = tree ? offUnsaid(queue, json, j, steps, tree.kname, tree.shipped) : [];
+    if (off.length) out.push(J('off-unsaid', queue, `job ${j.id}: release job turns on ${off.join(', ')}, which ships off; say so in the note`));
     const soft = requireSoft(j, steps);
     if (soft.length) out.push(J('require-soft', queue, `job ${j.id}: logRequire /${soft[0]}/${soft.length > 1 ? ` (+${soft.length - 1})` : ''} fails the job on a line whose repro step is soft; move it to logReport, or prove it in another job`));
   }
@@ -78,7 +95,7 @@ export function audit(ctx: AuditCtx): Finding[] {
   if (ctx.moment !== 'write' && ctx.moment !== 'start') return [];
   const repros = envFor(ctx).repros as Map<string, Repro>;
   const live = ctx.queues.map(q => ({ ...q, json: q.json && { ...q.json, jobs: jobsOf(q.json).filter(j => !q.skip?.includes(j.id)) } }));
-  return [...live.flatMap(q => q.json ? check(q.name, q.json, repros) : []), ...sameRepro(live)];
+  return [...live.flatMap(q => q.json ? check(q.name, q.json, repros, treeOf(ctx.repo)) : []), ...sameRepro(live)];
 }
 
 if (process.argv.includes('--self-check') && /lint-wait\.ts$/.test(process.argv[1] ?? '')) {
@@ -99,5 +116,12 @@ if (process.argv.includes('--self-check') && /lint-wait\.ts$/.test(process.argv[
   const wait = (x: object = {}) => ({ cmd: 'c', until: { cmd: 'reflect_call', args: { args: ['recloud-poll'] }, all: [{ path: '', matches: 'recloud out lot=' }], ...x } });
   assert.equal(refusalBlind([wait()]).length, 1);
   assert.equal(refusalBlind([wait({ retryOn: { matches: 'x' } })]).length, 0);
+  const zero = { cmd: 'c', until: { args: { path: 'X.RecloudPending' }, all: [{ path: '', equals: 0 }] } };
+  assert.equal(waitsPendingZero([zero]), true);
+  assert.equal(waitsPendingZero([{ ...zero, soft: true }]), false);
+  const kn = new Map([['newthing', 'kNew'], ['oldthing', 'kOld']]), sh = new Set(['oldthing']), on = [{ cmd: 'patches', args: { newthing: true, oldthing: true } }];
+  assert.deepEqual(offUnsaid('release-x', {}, {}, on, kn, sh), ['newthing']);
+  assert.deepEqual(offUnsaid('release-x', {}, { note: 'newthing ships off' }, on, kn, sh), []);
+  assert.deepEqual(offUnsaid('proof-x', {}, {}, on, kn, sh), [], 'not a release job');
   console.log('lint-wait self-check ok');
 }
