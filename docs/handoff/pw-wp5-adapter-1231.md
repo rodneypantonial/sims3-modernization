@@ -181,3 +181,16 @@ For the native seal (S4): before `NatSeal`, both EA's writer count and EA's `sTa
 - Join still owes: the `PwNat.Abort()` icall on native `static void PwNatAbort()`. The managed stub is empty and `PwNat.Ready()` is false, so takes are refused without it.
 - Page-in mutants repaired; adapter 156 checks, 32 of 32 mutants killed. Slice mutants 168 killed, 0 survived. ts3fixes compiles EA 1.69 rc 0, Steam 1.67 rc 0, 0 unresolved. `pagewriter/run.ts` rc 0 (306674 checks).
 - Not done: name map compare, Outsider check, selftest-all, gate-check, game. No build registered.
+
+## Trap session (Duet comment 8258055853)
+
+Built: `PwRec.Trapped` (CloudedPwRecords.cs) around NatOpen, NatStart and NatSeal: fresh writer and task list in statics 1 and 2; -101 used or moved, -102 no trap; theirs restored also after a throw. `NatSlice` answers -100 when the write refused. recloudwriteslice, pagewriter/adapter.ts and run.ts pass with TS3_REF_DIR EA 1.69.
+
+Open, in this order:
+1. ts3fixes compile EA 1.69 and Steam 1.67: not run.
+2. Mutants (recloudwriteslice, adapter.ts `--mutate`): not run.
+3. `NatSeal` rc 1 = More for the split native seal: not built. The phase must not run `RecSeal` twice (guard on `mSealed < 0`), and EaQueued and the trap run on each call.
+4. No GameTest check yet for `PwRecGame.Trap/Held/Drop`.
+5. Native side: the split seal (rc 1 = more); -22 object count after commit, before rename. Then `kSealCounted = true` (CloudedPwAdapter.cs). Until then a seal call that runs EA's session (both statics null after) is refused. `PwNatSeal` today does, so no take passes.
+
+Coverage [inferred, read from pw-wp1-1231]: open, start, script chunks, finish/commit/rename = trap. NatSlice = our own writer (PwRec.Run). Session step = EA's Begin replaces the trap, so only the -22 count sees what was queued before EndSaveObjects; after it, only native handle table and patches run. `PersistWriter.Begin` leaving `mObjectsInOrder` empty is also inferred; if not, every call is refused.

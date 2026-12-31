@@ -125,11 +125,25 @@ const coreMutants: [string, string][] = [
   ['finally { Leave(); }', 'finally { }'],
   ['return true;\n        }\n    }', 'return false;\n        }\n    }'],
 ];
+const trapMutants: [string, string][] = [
+  ['set(1, trap[0]); set(2, trap[1]);', ''],
+  ['ReferenceEquals(w, trap[0]) && ', ''],
+  [' && ReferenceEquals(t, trap[1])', ''],
+  ['sessionCounted && w == null', 'w == null'],
+  ['w == null && t == null', 'w == null'],
+  [' && game.Held(trap) == 0', ''],
+  ['finally { set(1, writer); set(2, tasks); game.Drop(trap); }', 'finally { game.Drop(trap); }'],
+  ['catch (Exception) { return kTrapNone; }', 'catch (InvalidCastException) { return kTrapNone; }'],
+];
 if (run(core, '-base') !== 'pass') { console.log('unmutated test does not pass: no mutant proves anything'); process.exit(1); }
 let survived = 0, unproven = 0, i = 0;
 function judge(kind: string, a: string, b: string, got: string) {
   if (got === 'pass') { console.log(`SURVIVED ${kind}: ${a} => ${b}`); survived++; }
   else if (got !== 'failed') { console.log(`NOT PROVEN ${kind}: ${a} => ${b} (${got})`); unproven++; }
+}
+for (const [a, b] of trapMutants) {
+  if (!session.includes(a)) { console.log(`NOMATCH trap: ${a}`); survived++; continue; }
+  judge('trap', a, b, run(core, `-m${i++}`, adapter, session.replace(a, b)));
 }
 for (const [a, b] of coreMutants) {
   if (!core.includes(a)) { console.log(`NOMATCH core: ${a}`); survived++; continue; }
@@ -238,12 +252,12 @@ for (const [a, b] of gameMutants) {
 }
 const portMutants: [string, string][] = [
   ['int rc = -100;', 'int rc = 0;'],
-  ['if (mRec != null) mRec.Run(delegate { rc = PwNat.Slice(RecloudCore.kSliceBudgetUs); });', 'rc = PwNat.Slice(RecloudCore.kSliceBudgetUs);'],
-  ['mRec.Run(delegate { rc = PwNat.Slice(RecloudCore.kSliceBudgetUs); });', 'rc = PwNat.Slice(RecloudCore.kSliceBudgetUs);'],
-  ['if (mRec == null) mRec =', 'mRec ='],
+  ['}) ? rc : -100;', '}) ? rc : rc;'],
+  ['return mRec != null && mRec.Run(delegate { rc = PwNat.Slice(RecloudCore.kSliceBudgetUs); }) ? rc : -100;', 'return PwNat.Slice(RecloudCore.kSliceBudgetUs);'],
+  ['mRec ?? (mRec = new PwRec(mRecGame, PwRecGame.Get, PwRecGame.Set, CbNowUs))', '(mRec = new PwRec(mRecGame, PwRecGame.Get, PwRecGame.Set, CbNowUs))'],
   ['mRecGame.Lot = lot; ', ''],
   ['mRecGame.Kinds = L.Kinds;', ''],
-  ['return mRec.Open(hash);', 'mRec.Open(hash); return null;'],
+  ['return Rec().Open(hash);', 'Rec().Open(hash); return null;'],
   ['return mRec.Step(RecloudCore.kSliceBudgetUs, out refused);', 'refused = null; return true;'],
   ['return mRec.Seal();', 'return null;'],
   ['return mRec == null ? -1 : mRec.Count;', 'return mRec == null ? 0 : mRec.Count;'],
@@ -254,6 +268,6 @@ for (const [a, b] of portMutants) {
   if (!port.includes(a)) { console.log(`NOMATCH port: ${a}`); survived++; continue; }
   judge('port', a, b, run(core, `-m${i++}`, adapter, session, game, port.replace(a, b)));
 }
-const total = [coreMutants, recordMutants, pwMutants, gameMutants, portMutants].reduce((n, m) => n + m.length, 0);
+const total = [trapMutants, coreMutants, recordMutants, pwMutants, gameMutants, portMutants].reduce((n, m) => n + m.length, 0);
 console.log(`mutants: ${total - survived - unproven} killed, ${unproven} not proven, ${survived} survived`);
 process.exit(survived || unproven ? 1 : 0);

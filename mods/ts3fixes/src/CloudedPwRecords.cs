@@ -99,6 +99,9 @@ namespace Ts3Fixes
         int[] TaskCodes(object[] ours); // null: not known
         byte[] Bytes(object[] ours);
         void Free(object[] ours);       // any state, parts may be missing
+        object[] Trap();                // fresh object writer and task list of EA's types; throws when they cannot be made
+        int Held(object[] trap);        // entries in the two; -1: not known
+        void Drop(object[] trap);
     }
 
     // IPwPort.Rec*: one write at a time, statics ours only inside a call
@@ -146,6 +149,30 @@ namespace Ts3Fixes
             if (write == null) return false;
             write.Run(w);
             return write.Refused == null;
+        }
+
+        public const int kTrapUsed = -101, kTrapNone = -102;
+        public delegate int Native();
+
+        // A native call outside Run: with no save session EA's statics 1 and 2 are null, and a SaveObject from it would leave
+        // the object in no writer, which no count sees. So a trap stands there; one that was used or moved refuses.
+        // sessionCounted: the call may run EA's own session (which leaves both null) and counts that session's objects itself.
+        public int Trapped(Native call, bool sessionCounted)
+        {
+            object[] trap;
+            object writer, tasks;
+            try { trap = game.Trap(); writer = get(1); tasks = get(2); }
+            catch (Exception) { return kTrapNone; }
+            try
+            {
+                set(1, trap[0]); set(2, trap[1]);
+                int rc = call();
+                object w = get(1), t = get(2);
+                bool kept = ReferenceEquals(w, trap[0]) && ReferenceEquals(t, trap[1]);
+                bool ended = sessionCounted && w == null && t == null;
+                return (kept || ended) && game.Held(trap) == 0 ? rc : kTrapUsed;
+            }
+            finally { set(1, writer); set(2, tasks); game.Drop(trap); }
         }
 
         public string Seal()

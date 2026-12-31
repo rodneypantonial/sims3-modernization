@@ -38,6 +38,10 @@ static partial class SliceTest
         public int[] TaskCodes(object[] o) { return new int[] { -1 }; }
         public byte[] Bytes(object[] o) { return NoBytes ? null : new byte[] { 1 }; }
         public void Free(object[] o) { Freed++; }
+        public System.Collections.Generic.List<object> Trapped; public bool NoTrap; public int Dropped;
+        public object[] Trap() { if (NoTrap) throw new MissingMemberException("trap"); Trapped = new System.Collections.Generic.List<object>(); return new object[] { Trapped, "trap-tasks" }; }
+        public int Held(object[] trap) { return ((System.Collections.Generic.List<object>)trap[0]).Count; }
+        public void Drop(object[] trap) { Dropped++; }
     }
     static PwRec Rec(RecGame g)
     {
@@ -68,6 +72,35 @@ static partial class SliceTest
             string got = p.Seal(); p.Close();
             Check("rec: " + want, got == want && p.Page == null && Theirs() && g.Freed == 1);
         }
+    }
+
+    static void Traps()
+    {
+        RecGame g = new RecGame(); PwRec p = Rec(g);
+        foreach (string idle in new string[] { "ea", null })
+        {
+            object a = idle == null ? null : "ea1", b = idle == null ? null : "ea2";
+            statics[1] = a; statics[2] = b; g.Dropped = 0;
+            bool stood = false;
+            Check("trap: stands, then theirs", p.Trapped(() => { stood = statics[1] == g.Trapped && statics[2].Equals("trap-tasks"); return 1; }, false) == 1 && stood && statics[1] == a && statics[2] == b && g.Dropped == 1);
+            Action[] spoil = { () => g.Trapped.Add(1), () => statics[1] = "other", () => statics[2] = "other", () => statics[1] = null, () => { statics[1] = null; statics[2] = null; } };
+            for (int i = 0; i < spoil.Length; i++)
+                Check("trap: refused " + i, p.Trapped(() => { spoil[i](); return 0; }, i < spoil.Length - 1) == PwRec.kTrapUsed && statics[1] == a && statics[2] == b);
+            Check("trap: a counted session ends both", p.Trapped(() => { statics[1] = null; statics[2] = null; return 0; }, true) == 0 && statics[1] == a && statics[2] == b);
+            Check("trap: queued before a counted session", p.Trapped(() => { g.Trapped.Add(1); statics[1] = null; statics[2] = null; return 0; }, true) == PwRec.kTrapUsed);
+            bool threw = false;
+            try { p.Trapped(() => { statics[1] = "other"; throw new InvalidOperationException("native"); }, false); } catch (InvalidOperationException) { threw = true; }
+            Check("trap: theirs after an exception", threw && statics[1] == a && statics[2] == b);
+        }
+        bool called = false;
+        g.NoTrap = true;
+        Check("trap: cannot be made", p.Trapped(() => { called = true; return 0; }, false) == PwRec.kTrapNone && !called);
+        string no;
+        g = new RecGame(); p = Rec(g); p.Open(null);
+        g.F.OnSave = i => statics[1] = "other";
+        while (!p.Step(1000, out no) && no == null) { }
+        Check("rec: swap inside a step", no != null && no.EndsWith("statics-swapped") && Theirs() && !p.Run(() => { }));
+        p.Close();
     }
 
     class PreThrow : Sims3.SimIFace.IPersistPreSave { public void PersistPreSave() { throw new InvalidOperationException("boom"); } }
@@ -115,6 +148,7 @@ static partial class SliceTest
     static void Pw()
     {
         Recs();
+        Traps();
         PreSaves();
         Game();
         int[] none = { -1, -1 };

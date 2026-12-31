@@ -28,6 +28,8 @@ const wires: [string, boolean][] = [
   ['world load', F.includes('static void FpoReset() { PwWorldLoad();')],
   ['page-in closes the take', /static void RcBeforePageIn\(ulong id\)\n\s*\{(?:(?!\n        \})[^])*?\bPwPageIn\(\);/.test(R) && /static void PwPageIn\(\)[^\n]*sPwPlay\.PageIn\(\)/.test(P)],
   ['records closed with the world', /void WorldGone\(\) \{[^\n]*mRec\.Close\(\)/.test(P)],
+  ['native calls trapped', ['Open(lot)', 'Start(ids)', 'Seal()'].every(c => P.includes(`Rec().Trapped(delegate { return PwNat.${c}; },`))],
+  ['refused slice names the step', P.includes('}) ? rc : -100;')],
   ['no fallback to EA', /while \(PwStep\(\)\) yield return true;[^]{0,500}?yield break;\n/.test(R)],
 ];
 let bad = 0;

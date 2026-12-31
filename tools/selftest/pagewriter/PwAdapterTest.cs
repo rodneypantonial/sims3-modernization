@@ -23,9 +23,9 @@ sealed class Port : IPwPort, IPwWorld
     public PwScript[] Scripts(ulong l) { C("scripts"); return NoScripts ? null : Script; }
     public int Doors(ulong l, byte[] b) { C("doors"); b[0] = 5; return DoorsRc; }
     public int NatOpen(ulong l) { C("natopen"); return NatRc; } public int NatStart(ulong[] i) { C(i.Length == 1 && i[0] == 11 ? "natstart" : "natstart-ids"); return StartRc; }
-    public int NatSlice() { C("natslice"); Ms += 3; return NatLeft-- > 0 ? 1 : 0; }
+    public int NatSlice() { C("natslice"); Ms += 3; return SliceNo != 0 ? SliceNo : NatLeft-- > 0 ? 1 : 0; }
     // the temp page: complete after a good seal, gone after a close, the page after the swap
-    public int StartRc, NatLeft = 1, SealRc, Lost; public bool Temp;
+    public int SliceNo, StartRc, NatLeft = 1, SealRc, Lost; public bool Temp;
     public int Queued; public int EaQueued() { return Queued; }
     public int NatSeal() { C("natseal"); Temp = SealRc == 0; return SealRc; }
     public void NatClose() { C("natclose"); if (Temp && !Out) Lost++; Temp = false; }
@@ -103,6 +103,13 @@ static class T
             p = new Port(); p.Queued = left; Stays(p, left > 0 ? "ea-writer-used" : "ea-writer-unknown", "EA writer " + left);
             Ok(!p.Calls.Contains("natseal"), "no seal with EA's writer " + left);
         }
+        foreach (int code in new int[] { -101, -102 })
+        {
+            p = new Port(); p.NatRc = code; Stays(p, "native-open " + code, "trap at open");
+            p = new Port(); p.StartRc = code; Stays(p, "native-start " + code, "trap at start");
+            p = new Port(); p.SealRc = code; Stays(p, "native-seal " + code, "trap at the seal"); Ok(p.Calls.Contains("natclose") && !p.Calls.Contains("swap"), "closed after a trapped seal");
+        }
+        p = new Port(); p.SliceNo = -100; Stays(p, "native-slice -100", "a refused slice"); Ok(!p.Calls.Contains("natseal"), "no seal after a refused slice");
         p = new Port(); p.RecNo = "seed"; Stays(p, "seed", "records"); Ok(p.Calls.Contains("natclose"), "native closed");
         p = new Port(); p.StampRc = 1; Stays(p, "stamp", "failed stamp");
         p = new Port(); p.SealNo = "changed"; Stays(p, "changed", "changed at the seal");

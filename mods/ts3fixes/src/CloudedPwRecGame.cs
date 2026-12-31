@@ -105,6 +105,26 @@ namespace Ts3Fixes
                 return (int)list.GetType().GetField("Count", kAny).GetValue(list);
             }
 
+            public object[] Trap()
+            {
+                Bind();
+                ScriptCore.PersistWriter w = new ScriptCore.PersistWriter();
+                w.Begin();
+                return new object[] { w, new ScriptCore.TaskStateCollection() };
+            }
+
+            public int Held(object[] trap)
+            {
+                try { return Queued(trap[0], "mObjectsInOrder") + Queued(trap[1], "mTasks"); }
+                catch (Exception) { return -1; }
+            }
+
+            public void Drop(object[] trap)
+            {
+                Quiet(delegate { ((ScriptCore.PersistWriter)trap[0]).Dispose(); });
+                Quiet(delegate { ((ScriptCore.TaskStateCollection)trap[1]).Dispose(); });
+            }
+
             public byte[] Bytes(object[] ours) { return stream.ToArray(); }
 
             public void Free(object[] ours)

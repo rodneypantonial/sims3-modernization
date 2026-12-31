@@ -61,24 +61,25 @@ namespace Ts3Fixes
             }
 
             public int Doors(ulong lot, byte[] into) { return PwDoorsNat.Take(lot, into); }
-            public int NatOpen(ulong lot) { return PwNat.Open(lot); }
-            public int NatStart(ulong[] ids) { return PwNat.Start(ids); }
+            public int NatOpen(ulong lot) { return Rec().Trapped(delegate { return PwNat.Open(lot); }, false); }
+            public int NatStart(ulong[] ids) { return Rec().Trapped(delegate { return PwNat.Start(ids); }, false); }
             public int NatSlice()
             {
                 int rc = -100;   // our writer is gone: no EA writer in play
-                if (mRec != null) mRec.Run(delegate { rc = PwNat.Slice(RecloudCore.kSliceBudgetUs); });
-                return rc;
+                return mRec != null && mRec.Run(delegate { rc = PwNat.Slice(RecloudCore.kSliceBudgetUs); }) ? rc : -100;   // a refused write names the native step
             }
             public int EaQueued() { return PwRecGame.EaQueued(); }
-            public int NatSeal() { return PwNat.Seal(); }
+            public int NatSeal() { return Rec().Trapped(delegate { return PwNat.Seal(); }, kSealCounted); }
             public void NatClose() { PwNat.Abort(); }
+            // the native seal counts no objects yet (pw-wp1-1231, -22): its session step stays unchecked, so it is refused
+            const bool kSealCounted = false;
             readonly PwRecGame mRecGame = new PwRecGame();
+            PwRec Rec() { return mRec ?? (mRec = new PwRec(mRecGame, PwRecGame.Get, PwRecGame.Set, CbNowUs)); }
             PwRec mRec;
             public string RecOpen(ulong lot, RwsHasher hash)
             {
-                if (mRec == null) mRec = new PwRec(mRecGame, PwRecGame.Get, PwRecGame.Set, CbNowUs);
                 mRecGame.Lot = lot; mRecGame.Kinds = L.Kinds;
-                return mRec.Open(hash);
+                return Rec().Open(hash);
             }
             public bool RecStep(out string refused) { return mRec.Step(RecloudCore.kSliceBudgetUs, out refused); }
             public string RecSeal(ulong lot) { return mRec.Seal(); }

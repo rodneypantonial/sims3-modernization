@@ -134,7 +134,8 @@ static partial class SliceTest
             int at = i;
             no = p.RecOpen(9, FakeHash);
             PwNat.OnSlice = () => { Fixes.SetStatic(at, "new"); return 1; };
-            p.NatSlice();
+            int sliced = p.NatSlice();
+            Check("port: a replaced native step is named " + at, sliced == -100);
             Check("port: statics replaced in a native step " + at, no == null && !p.RecStep(out no) && no != null && no.EndsWith("statics-swapped")
                 && ScriptCore.LoadSaveManager.Now() == "ea0 ea1 ea2");
             p.RecClose();
