@@ -1,5 +1,5 @@
 {
- "note": "Release blocker: does our load lose a mop Jig, or is it already missing from the save? The rerun5 X2 save (Matrix-NewDowntownWorld-run-1) is gone, so: force a mop, save mid-mop with Born=0, then load that save twice per arm and look the Jig id up. Read: present only with born0 = our load loses it; absent in all = lost at the save side or by EA. Lookup jobs PASS on a valid lookup, whatever the answer.",
+ "note": "Release blocker: does our load lose a mop Jig, or is it already missing from the save? The rerun5 X2 save (Matrix-NewDowntownWorld-run-1) is gone, so: force a mop, save mid-mop with Born=0, then load that save twice per arm and look the Jig id up. Read: present only with born0 = our load loses it; absent in all = lost at the save side or by EA. Lookup jobs PASS on a valid lookup, whatever the answer. Lookup jobs run paused, so no route is planned: RouteAsync off there, else queue.ts voids them (2026-12-31).",
  "gateBranch": "bugfix/jig-reload-ab-1231",
  "rewind": "off",
  "rewindReason": "each job is a fresh load of one save",
@@ -74,6 +74,7 @@
    "rewind": false,
    "ini": {
     "Clouded.Born": 0,
+    "RouteAsync.Enabled": 0,
     "UserDiag.LinesPerPrefix": 8000
    },
    "scriptErrorsMax": 0,
@@ -105,6 +106,7 @@
    "rewind": false,
    "ini": {
     "Clouded.Born": 1,
+    "RouteAsync.Enabled": 0,
     "UserDiag.LinesPerPrefix": 8000
    },
    "scriptErrorsMax": 0,
@@ -136,6 +138,7 @@
    "rewind": false,
    "ini": {
     "Clouded.Born": 0,
+    "RouteAsync.Enabled": 0,
     "UserDiag.LinesPerPrefix": 8000
    },
    "scriptErrorsMax": 0,
@@ -167,6 +170,7 @@
    "rewind": false,
    "ini": {
     "Clouded.Born": 1,
+    "RouteAsync.Enabled": 0,
     "UserDiag.LinesPerPrefix": 8000
    },
    "scriptErrorsMax": 0,

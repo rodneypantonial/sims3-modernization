@@ -3138,3 +3138,4 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2027-01-01 | 02:39 | 5h -, 7d 16% | G | pagein-maxreq-smoke | |
 | 2027-01-01 | 02:58 | 5h -, 7d 17% | G | pagein-maxreq-tour | |
 | 2026-12-30 | 18:51 | 5h -, 7d 90% | G | clouded-frozen-requeue-bp-rerun2-1230 | |
+| 2026-12-31 | 18:03 | 5h -, 7d 3% | G | make-jig-midmop-1231 | |
