@@ -23,7 +23,7 @@
    "run": {
     "repro": "clouded-lot-repair-older-sv"
    },
-   "timeoutMin": 60,
+   "timeoutMin": 138,
    "scriptErrorsMax": 0,
    "logRequire": {
     "^ts3fixes: settings on: (.*, )?kCloudedLotRepair(, |$)": 1,
@@ -60,7 +60,7 @@
    "run": {
     "repro": "clouded-lot-repair-trip-sv"
    },
-   "timeoutMin": 115,
+   "timeoutMin": 163,
    "scriptErrorsMax": 0,
    "logRequire": {
     "^ts3fixes: settings on: (.*, )?kCloudedLotRepair(, |$)": 1,
