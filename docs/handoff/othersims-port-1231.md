@@ -321,3 +321,62 @@ Not done, in order:
 
 Checks after step 1: othersims --mutate ok (25 tried), othersims-off, belongings, unloaddesim, householdexempt rc 0.
 ts3fixes EA 1.69 rc 0 with absolute TS3_BUILD_DIR=<wt>/build/ea169 and TS3_REF_DIR=<main>/game-copy/assemblies-ea169.
+
+## Ask/act split of the visitor watch, and teens in the car: design only, 2026-12-31
+
+NOTHING BUILT in this round (reading used up the context). No code or test changed after 5f1580bf2d; line numbers are that commit's.
+
+### Item 1: the split
+Callers of `OsAsk` [verified by grep]; today every one of them acts. All six should be questions:
+CloudedVisitorClear.cs:71 `VcOtherType.May`, :74 `VcOtherType.Remove` (`OsLeave` does the exit), :521 `VcAsk`;
+CloudedOtherSims.cs:264 `OsMayClear` (OsPass, test driver), :321 `OtherSimsCheck` (says "read-only");
+CloudedOtherSimsPairs.cs:64 `OsPairPush` (the push itself is the act).
+`VcAsk` is called at CloudedRecloudTrigger.cs:591 and CloudedVisitorClear.cs:572 and 595: all questions.
+
+TRAP [verified in code]: a commit point in `VcClearNow` never runs for these Sims. `OsVisitorAsk` always holds, so `VcOnlyLeavers` is
+false, CloudedRecloudTrigger.cs:353 sets kWait and `VcClearNow` is not called for the lot. Today the watch acts only because the scan's
+question acts. Putting the act in `VcClearNow` alone would switch the burglar settle off without any red test.
+
+Plan:
+- `OsAskBody(s, lot, carriers, bool act)`, passed on to `OsServiceAsk`, `OsVisitorAsk`, `OsHeldAsk`. `OsAsk` = false, new `OsAct` = true,
+  so every gate (household, switch, leaving, tied, held back, seen) stays in front of the act. `OsServiceLeave` asks with false.
+- `OsVisitWatch`: a question computes the plan, but does not write `sOsVisitSeen`, `Nudged` or `Verdict` and starts no plan branch; the
+  answer stays kHold. `OsPtWhy` and `OsPtLeaving`: a question reads the clock, only the act starts or clears it.
+- Commit point: at CloudedRecloudTrigger.cs:353, when the lot is kReady and occupied and `VcOnlyLeavers` said no, call one
+  `OsActOn(lot)`: any household Sim on the lot = nobody is touched, else `OsAct` for each Sim on it (`VcOnlyLeavers` stops at the
+  first one that holds, so it cannot be reused for this). The same in OsPass.
+- Tests: core case "a question leaves theft, officer and Sim untouched" (red without the flag); pin the caller list above by file and
+  count, so a new caller fails until it is listed as question or act; pin the commit point at the trigger line. Mutants for each.
+- Not checked: whether the other `Os*Ask` functions (mover, ghost, mummy, butler, OsFv, staff) write anything.
+
+### Item 2: teens in the car
+PoliceSituation/BringTeensHome in IL, EA 1.69 [verified; 1.67 was compared only for OnRouted, in the earlier round]:
+- `Init` forces `GetInCarPassenger` on each teen. `OnTeenInCar` (success and failure) forces `Wait` on the teen and counts mTeensInCar;
+  only when the count equals Teens.Count does the officer get `DriveToLotInServiceCar`, with `OnRouted` as success and failure callback.
+- `OnRouted` with mNeedToTeleport false frees the parking spot, then adds exit reason 64 to each teen. `Wait` has `OnTeenOutOfCar` as
+  callback: it lowers the count and at 0 or less ends the state (MakeSimGoHome for each teen and `Leave`, or a lecture).
+- `Leave.OnRoute` ends in Exit(): EA ends the call itself after that.
+Two stuck cases follow, and they need different acts [inferred]:
+  a. The officer is driving and never arrives. Telling the teens directly would end the state while his drive still runs, which EA does
+     not do. Better: end HIS drive, so EA's failure callback `OnRouted` frees the parking spot and tells the teens.
+  b. Not all teens got in, so no drive was started: exit reason 64 once for each teen in the car.
+OPEN, read first: does `DriveToLotInServiceCar` stop on an exit reason and still call the failure callback; does the end of `Wait` take
+the teen out of the seat, or the next interaction. If either is no, the act can leave a Sim in the slot.
+Plan: `PtPlan` gets a separate "tell" result (state BringTeensHome only, in the car, minutes >= limit). A question reports it as a hold;
+only `OsAct` carries it out, noted per call before it starts. Household and seen stay first in PtPlan, so a household or selected teen is
+waited for. Never Exit() with somebody in the car. The lot stays held until EA's Leave or `OsPoliceEnd` ends the call.
+IL: `game-copy/othersims-port-1231-scratch/pSystems.il` in the main checkout (git-ignored), ildasm beside it.
+
+### Not started: tests for the three household sites of the last round.
+
+### What can still hold a lot
+Teens or officer in the police car (no limit); a household teen or caller (on purpose); a burglar or repo man until the scan settles him;
+a seen Sim; an exit that timed out (`sOsFailed`).
+
+### A game run must show
+- Last round (5a079ded06 to 5f1580bf2d): a stuck burglar on a lot without a household leaves; an officer whose burglar is gone leaves; a
+  curfew call beside a burglar ends; an officer in `Leave` past 120 sim-minutes no longer holds. Each: the lot goes out, no script error,
+  no Sim lost.
+- Item 1 once built: `OtherSimsCheck "lot <hex>"` repeated on a burglar lot changes nothing, and the scan still settles the burglar.
+- Item 2 once built: cases a and b each end with every teen at home or on the way, officer and car gone by EA's own Leave; a call with a
+  household teen is untouched past the limit.
