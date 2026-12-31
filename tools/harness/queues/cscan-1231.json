@@ -146,7 +146,7 @@
   },
   {
    "id": "cscan-visitor-shared",
-   "note": "[est 40 min] A: visitor check / RtNpcHold with natural visitors, Bridgeport born clouded",
+   "note": "[est 40 min] A: visitor check / RtNpcHold with natural visitors, Bridgeport born clouded; turns on cloudedvisitorcount and cloudedvisitorclear, which ships off",
    "asi": "game-copy/ts3native.asi.cscan1231",
    "iniBase": "game-copy/ts3native.ini.cscan1231",
    "fixesPackage": "game-copy/ts3fixes.package.cscan1231",

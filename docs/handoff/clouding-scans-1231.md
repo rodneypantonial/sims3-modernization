@@ -137,3 +137,9 @@ All paths are under mods/ts3fixes/src. "Read" = read in the code; the rest is a 
 - With `farwakeslice` on, `sUhHomeOut`, `VisitorOut` and the `kUhWakeHomeNoOut` count (FarSimT4.cs:298) are sampled 1 frame in 8: a shorter home out-and-in is missed and the count reads about 8 times lower (inferred).
 - `WakeSlice.Due` (ScanOnce.cs) keeps household Sims out of the slicing (`player ||`). Whether that exemption stays is a question for Rodney; the switch stays off until then.
 - The game run must show: the same lot verdicts in both `cloudedscanfull` arms; no household or occupied lot clouded; no script errors; visitors with carried Sims handled.
+
+## Queue audit fixes (2027-01-01)
+
+- recloud-auto-out-sv, recloud-auto-visits-sv and recloud-auto-visits-sv-scanfull: the reload `recloud-status` read now polls (every 5 s, up to 240 s) until nothing is pending. It ends at once on a differing lot, because a status read consumes the lots it checked and a later read would say `differs 0` again. The old `mustMatch` still judges the answer that ended the poll.
+- cscan-visitor-shared: the note says that it turns on cloudedvisitorcount and cloudedvisitorclear, which ship off.
+- The newer audit rules (pending-once, off-unsaid) are on merge/clouding-join-1231, not on this branch; run that tree's `tools/harness/test-audit.ts`.
