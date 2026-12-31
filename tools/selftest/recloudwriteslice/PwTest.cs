@@ -110,6 +110,7 @@ static partial class SliceTest
     {
         statics = new object[] { "ea0", "ea1", "ea2" };
         Writer w = NewWriter(second); Stream1 s = new Stream1();
+        foreach (Type t in new Type[] { typeof(Pre), typeof(PreThrow) }) w.mClassDB.mClasses[t] = new Persisted();   // EA makes the entry when it writes the object
         w.mObjectsInOrder.Add(new Writer.ObjectEntry { mObjectToSerialize = new Obj(), mReference = -1 });
         RwsWriterRecords r = new RwsWriterRecords(w, s, FakeHash, 1);
         int[] got = null; long now = 0; string no = null;

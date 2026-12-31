@@ -28,11 +28,15 @@ console.log(base.text.trim());
 let bad = base.rc === 0 ? 0 : 1;
 
 const muts: [string, string, string, string][] = [
-  ['hash is a constant', HASH, '    return h;\n}\nstatic int ClRwhHashBody', '    return h * 0 + 1;\n}\nstatic int ClRwhHashBody'],
+  ['hash is a constant', HASH, '    return h;\n}\n', '    return h * 0 + 1;\n}\n'],
   ['object fields not hashed', HASH, 'o.hash = ClRwhMix(o.hash, obj + 4, size - 4), ', ''],
   ['array elements not hashed', HASH, 'a + 4, 8), a + 16, n)', 'a + 4, 8), a + 16, 0)'],
   ['array bounds and length not hashed', HASH, 'ClRwhMix(o.hash, a + 4, 8)', 'o.hash'],
   ['arrays behind arrays not followed', HASH, 'const uintptr_t w = *(const unsigned*)(a + 16 + at);', 'const uintptr_t w = 0;'],
+  ['type and method records refused', HASH, ' && fmt != kRwhFmtType && fmt != kRwhFmtMethod) return', ') return'],
+  ['an unread format is accepted', HASH, 'fmt != kRwhFmtMethod) return kRwhFormatter;', 'fmt != kRwhFmtMethod && fmt != 3) return kRwhFormatter;'],
+  ['the handle is not followed', HASH, 'if (fmt == kRwhFmtType || fmt == kRwhFmtMethod) {\n            const int st', 'if (false) {\n            const int st'],
+  ['the method name is not hashed', HASH, 'o.hash = ClRwhMix(o.hash, name, n + 1), ', ''],
   ['the class is not compared', CHECK, '    o.hash = ClRwhMix(o.hash, (const u8*)&vt, 4);\n', ''],
   ['a string as a plain object passes', CHECK, "    if ((k[0xA6] == 0x0E) != (fmt == kRwhFmtString)) return kRwhFormatter;\n", ''],
   ['unreadable counts as same', CHECK, 'if (o.status != kRwhOk) return o.status;', 'if (o.status != kRwhOk) return kRwhOk;'],
