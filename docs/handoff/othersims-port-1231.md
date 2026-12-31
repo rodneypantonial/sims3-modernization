@@ -432,3 +432,16 @@ Clocks written by a question, read in code:
   time on the lot, but the record stays when the Sim leaves. If he comes back and was not asked on another lot in between, the old time
   counts and the "role transit" wait is skipped, so his role can be ended early. The scan's own questions do this too. Fix: drop the
   record when the Sim is no longer on that lot (for example in `OsRhStep`).
+
+## Takeover from the Lenovo, 2026-12-31: role-hour clock, waitinglocals, teens question
+
+- cc7f98f62c role hours: the clock goes on the first sim step that finds the Sim off the lot, and on switch off. Cases in
+  HeldTest.cs ("left and back" is red without the removal). In the OsPass test driver a Sim who only uses a lot (not on it)
+  never gathers time there, so he stays held.
+- 7be44d3d61 waitinglocals: two causes, OneShotFunction (now OneShotFunctionTask) and the OsFvFindHook locals (walk moved to
+  OsFvFind). A save while EndRole or Exit is pending or sleeping now drops the rest of it; the next scan asks again [inferred].
+- Teens in the police car: NOT BUILT, stopped at the open question of "Item 2" above. Does DriveToLotInServiceCar stop on an exit
+  reason and still call its failure callback (OnRouted), and does the end of Wait take the teen out of the seat? If either is no,
+  the act can leave a Sim in the car slot. The IL named there (game-copy/othersims-port-1231-scratch/pSystems.il) is not on this
+  machine; disassemble Sims3GameplaySystems.dll to answer. The "tell" result is carried out only where `act` is true.
+- EA 1.69 compile: not possible on this machine, no game-copy/assemblies-ea169 and no EA install registered (Steam only).
