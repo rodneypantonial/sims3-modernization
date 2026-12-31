@@ -72,7 +72,7 @@ namespace Ts3Fixes
                 if (next != hour) d.Pregnancy.SetHourOfPregnancy(next);
                 if (log) DrLog("pregnant sim=" + d.FullName + " hour=" + next + " waits for a body, the birth is later by that time");
             }
-            catch (Exception) { }
+            catch (Exception x) { DiagLine("other-sims: pregnant count threw " + x.GetType().Name); }
         }
 
         static void OsPregTick()

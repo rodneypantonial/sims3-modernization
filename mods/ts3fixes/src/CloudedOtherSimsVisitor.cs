@@ -97,7 +97,11 @@ namespace Ts3Fixes
         }
         // a held visitor kind keeps EA's own two lot tests
         static bool OsFvHeld() { return OtherSimsCore.HeldBy(OtherSimsCore.kService, "FakeMetaAutonomy", Instantiator.kCloudedOtherSimsHold) != null; }
-        static bool OsFvAllowed(OsFvView v, Lot lot) { try { return v.Allowed(lot); } catch (Exception) { return true; } }
+        static bool OsFvAllowed(OsFvView v, Lot lot) 
+        {
+            try { return v.Allowed(lot); }
+            catch (Exception x) { DiagLine("other-sims: visitor lot test threw " + x.GetType().Name); return true; }
+        }
 
         // the join: OsServiceAsk and OsServiceLeave send a Sim of this situation here
         internal static bool OsFvIs(ServiceSituation ss) { return ss != null && ss.GetType() == typeof(FakeMetaAutonomySituation); }

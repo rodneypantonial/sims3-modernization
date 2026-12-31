@@ -206,6 +206,7 @@ namespace Ts3Fixes
                             bs.Worker.ModifyFunds(o.Value);
                             return true;
                         });
+                        if (OsVisitCore.HandOverThrew != null) DiagLine("other-sims: visitor hand-over threw " + OsVisitCore.HandOverThrew);
                         if (!all) { why = "goods refused"; return; }
                         if (keeps) foreach (Sim x in home.Sims) EventTracker.SendEvent((EventTypeId)0x91, x);
                         break;

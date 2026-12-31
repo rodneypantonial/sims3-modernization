@@ -94,12 +94,14 @@ namespace Ts3Fixes
         }
 
         // one object at a time, off the list only after the hand-over. false = hold, the rest stays for the next pass
+        public static string HandOverThrew;   // exception type of the last throw, for the caller to log
         public static bool HandOver<T>(IList<T> goods, Give<T> give)
         {
+            HandOverThrew = null;
             while (goods.Count > 0)
             {
                 try { if (!give(goods[0])) return false; }
-                catch (Exception) { return false; }
+                catch (Exception x) { HandOverThrew = x.GetType().Name; return false; }
                 goods.RemoveAt(0);
             }
             return true;
