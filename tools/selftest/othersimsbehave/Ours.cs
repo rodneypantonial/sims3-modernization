@@ -160,6 +160,10 @@ namespace Ts3Fixes
         }
         static readonly VcMethod sVcFar = new StubWay("far"), sVcFade = new StubWay("fade"), sVcNoHh = new StubWay("nohh");
         static int sVcScanWhy = -1;
+        // the scan's slice cache and cleared-lot memory (ScanOnce.cs is real; no lot was cleared before here)
+        static bool VcLotTried(Lot lot) { return false; }
+        static Sim[] RtSliceSims() { return Sims3.Gameplay.Queries.GetObjects<Sim>(); }
+        static readonly ScanOnce<Dictionary<Sim, bool>> sSliceCar = new ScanOnce<Dictionary<Sim, bool>>();
         static void VcKept(Lot lot, Sim s, int why) { sVcScanWhy = why; }
         static int VcOwn(Sim s, Lot lot, Dictionary<Sim, bool> carriers) { return s.VcOwnMay ? Core.kMay : Core.kKind; }
         static bool UdPlayer(Sim s) { return s == null || s.SimDescription == null || s.PlayerSim; }

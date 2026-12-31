@@ -85,8 +85,6 @@ export const EXEMPT: Record<string, string> = {
   burglarreact: 'docs/964 §3.2: same watch (tools/selftest/situwatch); a forced repro needs a burglar plus a deleted alarm or a reset guard pet (agent step not built yet)',
   timetravelleave: 'docs/964 §3.4: same watch (tools/selftest/situwatch); a forced repro needs a time traveler whose leave is cancelled (agent step not built yet)',
   copbreakleave: 'docs/964 §3.3: same watch (tools/selftest/situwatch); a forced repro needs a teen-party / juice-kegger police call with the teen away (agent step not built yet)',
-  clouddesimopp: 'other-Sims port: NOT PROVEN in game. No repro turns it on yet (agent command opp_target reads its answer); default off; tools/selftest/othersims-off checks only that it stays off with the switch off',
-  cloudedossituations: 'other-Sims port: NOT PROVEN in game. No repro turns it on yet (agent command npc_visit reads its answer); default off; tools/selftest/othersims-off checks only that it stays off with the switch off',
   elevhold: 'docs/952: pure rule ElevHoldCore.Decide with launch / keep / stretch / exempt controls in tools/selftest/elevhold and ElevHoldCheck run; judged by elevtriplog launches (riders per launch, sim-min in the car) in a Bridgeport storm A/B, no forced repro yet',
   elevholdhh: 'household gate of elevhold (docs/952), same rule and selftest (ElevHoldCore.InScope)',
   bathtwin: 'docs/953: pure rule BathTwinCore.Decide in tools/selftest/bathtwin and BathTwinCheck run; acts only at a standwaitlocked give-up (a two-bathroom house with a shower in use), judged by the bathtwin counters in a household storm, no forced repro yet',
