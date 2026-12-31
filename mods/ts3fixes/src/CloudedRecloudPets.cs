@@ -80,7 +80,7 @@ namespace Ts3Fixes
         }
 
         const long kPetBudgetUs = 50000;   // of one sim step
-        class PetRun { public List<GameObject> All; public int Next; public long Us; }
+        class PetRun { public List<GameObject> All; public int Next; public long Us; public int Waited = -1; }
 
         // the whole step in one go (the commit: no step ends between it and OutBegin, so a lot never goes out half settled)
         static string RcPetSettle(ulong id, Lot lot)
@@ -119,6 +119,8 @@ namespace Ts3Fixes
                         DiagLine("recloud pet-settle " + name + " step " + act);
                         PetAct(g, act);
                     });
+                    // our cancel needs one step to take; the commit (no budget) cannot wait
+                    if (w == "still in use" && run.Waited != i && budgetUs != long.MaxValue) { run.Waited = i; return RecloudPetCore.kStepWait; }
                     return w == null ? null : "pet " + name + " " + w + " (retry)";
                 }, CbNowUs, budgetUs - (CbNowUs() - t0), out more);
                 run.Us += CbNowUs() - t0;

@@ -44,6 +44,8 @@ namespace Ts3Fixes
 
         public delegate long Clock();   // us
 
+        public const string kStepWait = "wait a step";
+
         // items next..n-1 until the budget is used (at least one a call); more = call again with the same next. A non-null
         // answer of an item ends the walk and is returned.
         public static string Slice(int n, ref int next, Converter<int, string> one, Clock now, long budgetUs, out bool more)
@@ -53,6 +55,7 @@ namespace Ts3Fixes
             while (next < n)
             {
                 string why = one(next);
+                if (why == kStepWait) { more = true; return null; }
                 if (why != null) return why;
                 next++;
                 if (next < n && now() - t0 >= budgetUs) { more = true; break; }

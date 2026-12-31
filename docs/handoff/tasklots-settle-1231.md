@@ -50,3 +50,17 @@ lot, or using the object: nothing is touched.
 - Household Sim using a cage: lot stays loaded, action not cancelled.
 - Store Tree of Prosperity: page out, page in, `recloud tree-restart` or fruit changes after 25+ sim minutes; never two tasks.
 - Every run: `recloud pet-settle lot=` has `us=` under 200000.
+
+## Third pass 2026-12-31: "object in use" after our cancel
+- Pet settle: a stepped job waits one sim step after a cancel, then rechecks (`kStepWait`). The commit call cannot wait.
+- Freeze reset (`CloudedFrozenPageOut.cs`, FpoResetScan / FpoResetIter): in-play trigger jobs cancel NPC users too (the
+  docs/416 sec. 1 give-up is removed); after one step the object is reset, seen or unseen user. Kept: household/selected/unknown;
+  tied and situation-named Sims; `RcCancelKept` seen Sim (no return); `ResetExcluded` (CowPlant, BabyDragon, MarineLifeBase,
+  MinorPet, threaded); `reset would lose progress` for a Vehicle, Stove, WashingMachine or Dryer a Sim still uses.
+- Stale stamp: before the reset the stamp is checked, then taken again without what the reset cancels or resets (`sRcOurs`).
+- Not touched: the other sites listed above (unit, houseboats, generic, born, rabbit hole live, weather stone, test pick).
+- Checks: petsettle 16/16 mutants; frozenpageout core + wiring ok only with 3 pins removed that also fail on HEAD f2e52c4131
+  (RcOutIter plain return, Global hold release before AcCapture, Global hold after AcCapture). NOT run: frozenpageout
+  `--mutate`, recloud suite. New refusal lines need the inventory / docs; PLAN, docs, gate open.
+- Game test: NPC sitting at an object on a far lot, trigger page-out: `frozen user-cancel`, lot out in the same job, no "walk stale";
+  NPC driving on the lot: `reset would lose progress`; household Sim using an object: lot stays, not cancelled.

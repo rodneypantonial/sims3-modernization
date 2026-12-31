@@ -938,6 +938,24 @@ namespace Ts3Fixes
             DiagLine("recloud: stale lot=0x" + id.ToString("X16") + " changed: " + what);
         }
 
+        // what this job's reset step cancels or resets: left out of the stamp, so our own cancel is not "changed since the walk began"
+        static readonly Dictionary<ulong, bool> sRcOurs = new Dictionary<ulong, bool>();
+        static bool RcPlayerUses(GameObject g)
+        {
+            if (g.ActorsUsingMe != null) foreach (Sim s in g.ActorsUsingMe) if (s != null && UdPlayer(s)) return true;
+            return false;
+        }
+        static void RcMarkOurs(List<ulong> vector)
+        {
+            foreach (ulong v in vector)
+            {
+                GameObject g = RcObj(v);
+                if (g == null || g is Sim || g.HasBeenDestroyed || !FpoBusy(g) || RcPlayerUses(g)) continue;
+                sRcOurs[v] = true;
+                foreach (Sim u in FpoUsers(g)) if (!UdPlayer(u)) sRcOurs[u.ObjectId.Value] = true;
+            }
+        }
+
         static long RcGen(ulong id)
         {
             try
@@ -958,7 +976,7 @@ namespace Ts3Fixes
                     if (s == null || s.HasBeenDestroyed) continue;
                     long k = 0;
                     if (UdPlayer(s)) k = RcGenSim(s, lot, parts);
-                    else if (s.LotCurrent == lot) { k = RecloudTriggerCore.Mix(2, (long)s.ObjectId.Value); parts["npc 0x" + s.ObjectId.Value.ToString("X")] = "on-lot"; }
+                    else if (s.LotCurrent == lot && !sRcOurs.ContainsKey(s.ObjectId.Value)) { k = RecloudTriggerCore.Mix(2, (long)s.ObjectId.Value); parts["npc 0x" + s.ObjectId.Value.ToString("X")] = "on-lot"; }
                     unchecked { set += k; }   // order-free
                 }
                 h = RecloudTriggerCore.Mix(h, set);
@@ -968,7 +986,7 @@ namespace Ts3Fixes
                 {
                     ulong oid = CloudedIc.LotObject(Lo(id), Hi(id), i);
                     GameObject g = RcObj(oid);
-                    if (g != null && (g.InUse || (g.ActorsUsingMe != null && g.ActorsUsingMe.Count > 0))) unchecked { used += RecloudTriggerCore.Mix(3, (long)oid); }
+                    if (g != null && !(sRcOurs.ContainsKey(oid) && !RcPlayerUses(g)) && (g.InUse || (g.ActorsUsingMe != null && g.ActorsUsingMe.Count > 0))) unchecked { used += RecloudTriggerCore.Mix(3, (long)oid); }
                 }
                 h = RecloudTriggerCore.Mix(h, used);
                 h = h == 0 ? 1 : h;
@@ -1898,6 +1916,7 @@ namespace Ts3Fixes
             if (CloudedCore.RecloudSlicedWalk(stepped, RtOurs(id), Cb2Feeding(id), ScSlices(id)))
             {
                 RcStage("walk-sliced");
+                sRcOurs.Clear();
                 swGen = RcGen(id);
                 sw = new RcSlicedWalk();
                 int ws;
@@ -1951,6 +1970,13 @@ namespace Ts3Fixes
                 // F step 6 (docs/399 S3, between the census and the facts): transient objects are reset (users cancelled first, one yield per object)
                 string[] rw = new string[1]; int[] rn = new int[1];
                 sRcStageCur = "reset";   // docs/1056 step 1: step label only, no line
+                if (sw != null)
+                {
+                    // others' changes up to here are still noticed; the stamp is then taken again without what the reset step touches
+                    string st0 = RcStale(id, vector, swGen);
+                    if (st0 != null) { ans[0] = st0; yield break; }
+                    RcMarkOurs(vector); swGen = RcGen(id);
+                }
                 IEnumerator<bool> rs = FpoResetIter(lot, vector, rw, rn);
                 while (rs.MoveNext()) yield return true;
                 if (rn[0] > 0) { vector.Clear(); before = RcCensus(id, vector); RkTrim(id, vector); pose = RcPose(id, RkOn(id) ? sRkKeep : null); fieldRefs = RcRefs(vector); FpoGlobalHold(vector); }   // a reset may destroy: the census is read again, new timers held

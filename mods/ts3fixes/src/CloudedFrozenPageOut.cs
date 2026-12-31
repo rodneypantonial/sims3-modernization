@@ -717,7 +717,7 @@ namespace Ts3Fixes
 
         // one scan of the census: null = the objects to reset are in todo; else the refusal. Household, selected and unknown-scope users refuse
         // the whole pass before anything is cancelled; NPC users are cancelled, waited for, faded (seen) or kicked by the reset (unseen)
-        static string FpoResetScan(Lot lot, List<ulong> vector, List<GameObject> todo)
+        static string FpoResetScan(Lot lot, List<ulong> vector, List<GameObject> todo, bool waited)
         {
             int[] c = PatchCounters();
             List<GameObject> busy = new List<GameObject>();
@@ -729,8 +729,6 @@ namespace Ts3Fixes
                 foreach (Sim u in FpoUsers(g)) if (IsPlayerSim(u)) { c[kFpo + 22]++; return FrozenPageOutCore.HouseholdUser(g.GetType().Name); }   // household / selected / unknown scope: no reset, no cancel
                 busy.Add(g);
             }
-            // docs/416 sec. 1: a job of the in-play trigger never cancels an NPC user, it gives the lot up
-            if (RtOurs(lot.LotId)) foreach (GameObject g in busy) foreach (Sim u in FpoUsers(g)) return "a Sim uses " + g.GetType().Name + ": " + RcSimName(u) + " (retry)";
             foreach (GameObject g in busy) foreach (Sim u in FpoUsers(g)) if (RcCancelKept(u) && !TownieUnseen(u, null)) return FpoNoReturnUser(g, u);   // before any cancel: a rerun that still refuses disturbs nobody
             int wait = 0;
             List<GameObject> go = new List<GameObject>();
@@ -742,7 +740,7 @@ namespace Ts3Fixes
                     if (UdTied(u)) return "a tied Sim uses " + g.GetType().Name + ": " + RcSimName(u) + " (retry)";   // clouddesimtied
                     if (DhKeeps(u)) return "a Sim a running situation names uses " + g.GetType().Name + ": " + RcSimName(u) + " (retry)";   // desimsitkeep (K2): no cancel, no fade
                     long t; bool cancelled = sRcRouteCancel.TryGetValue(u, out t);
-                    int st = FrozenPageOutCore.UserStep(false, !TownieUnseen(u, null), cancelled, cancelled ? CbNowUs() - t : 0);
+                    int st = FrozenPageOutCore.UserStep(false, !TownieUnseen(u, null), cancelled, cancelled ? CbNowUs() - t : 0, waited);
                     if (st == FrozenPageOutCore.kUsReset) { c[kFpo + 23]++; continue; }
                     if (st == FrozenPageOutCore.kUsFade && UdNoReturn(u)) { RcKeepCancel(u, t); return FpoNoReturnUser(g, u); }   // cancelled, still seen on it: never faded, the lot stays
                     ready = false; wait++;
@@ -767,6 +765,7 @@ namespace Ts3Fixes
             {
                 bool thr = FpoThreaded(g);
                 if (FrozenPageOutCore.ResetExcluded(FpoTypeNames(g), thr)) { c[kFpo + 22]++; if (thr) c[kFpoGap2 + 3]++; return FrozenPageOutCore.ExcludedObj(g.GetType().Name); }
+                if (g.ActorsUsingMe.Count > 0 && FrozenPageOutCore.ResetLoses(FpoTypeNames(g))) return FrozenPageOutCore.Loses(g.GetType().Name);
                 todo.Add(g);
             }
             return null;
@@ -779,9 +778,17 @@ namespace Ts3Fixes
             c[kFpo + 27]++;
             List<GameObject> todo = new List<GameObject>();
             string refuse;
-            try { refuse = FpoResetScan(lot, vector, todo); }
+            try { refuse = FpoResetScan(lot, vector, todo, false); }
             catch (Exception x) { refuse = "frozen: reset scan threw " + x.GetType().Name + " (unknown scope)"; }
             yield return true;
+            // our cancels need one step to take: scan again once, and whoever still holds an object is reset with it
+            if (FrozenPageOutCore.IsUsersWait(refuse))
+            {
+                todo.Clear();
+                try { refuse = FpoResetScan(lot, vector, todo, true); }
+                catch (Exception x) { refuse = "frozen: reset scan threw " + x.GetType().Name + " (unknown scope)"; }
+                yield return true;
+            }
             if (refuse != null) { why[0] = refuse; yield break; }
             ulong id = lot.LotId;
             int before = CloudedIc.LotCount(Lo(id), Hi(id));

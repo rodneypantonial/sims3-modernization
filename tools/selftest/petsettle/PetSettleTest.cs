@@ -59,6 +59,11 @@ static class PetSettleTest
         Chk(RecloudPetCore.Slice(3, ref next, one, () => clock, 0, out more) == null && more && next == 1, "at least one a call");
         next = 0;
         Chk(RecloudPetCore.Slice(3, ref next, i => "no", () => clock, 50, out more) == "no" && !more && next == 0, "a reason ends it");
+        // an item that waits for a step: the walk stops there and takes it again
+        next = 0; int asked = 0;
+        Converter<int, string> wait = i => i == 1 && asked++ == 0 ? RecloudPetCore.kStepWait : null;
+        Chk(RecloudPetCore.Slice(3, ref next, wait, () => 0, 50, out more) == null && more && next == 1, "stops to wait a step: " + next);
+        Chk(RecloudPetCore.Slice(3, ref next, wait, () => 0, 50, out more) == null && !more && next == 3 && asked == 2, "takes the item again");
         Console.WriteLine(fails == 0 ? "petsettle OK" : "petsettle " + fails + " FAIL");
         return fails == 0 ? 0 : 1;
     }
