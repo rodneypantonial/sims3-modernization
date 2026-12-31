@@ -1691,6 +1691,8 @@ namespace Ts3Fixes
         [Tunable] public static bool kGigPullAudience = true;    // gigpullaudience (docs/571 §11): removed gigs still pull an NPC audience to the venue
         [Tunable] public static bool kLunacySocials = true;    // lunacysocials (docs/572 §1): only the last Sim given Lunacy does lunatic socials; none after a load
         [Tunable] public static bool kFairyAuraTimer = true;    // fairyauratimer (docs/572 §2): a fairy Creative or Mind aura gets its full time back on every load
+        [Tunable] public static bool kHolidaymidnight = true;  // ON by default (EA bug fix); holidaymidnight (docs/12565): in old saves the holiday no longer counts as the day before
+        [Tunable] public static bool kOwnholidayparty = true;  // ON by default (EA bug fix); ownholidayparty (docs/12565): no neighbours' holiday party on the day of your own
         [Tunable] public static bool kNpcSeasonalParty = true;    // npcseasonalparty (docs/572 §3): after a holiday reload the player's party no longer cancels the NPC holiday party
         [Tunable] public static bool kProfessorTerm = true;    // professorterm (docs/572 §4): university professors are fired at every term end and never replaced
         [Tunable] public static bool kProtestLastDay = true;    // protestlastday (docs/572 §5): the NPC protest cooldown static survives a world quit
