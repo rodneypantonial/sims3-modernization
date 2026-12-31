@@ -121,5 +121,5 @@ address,mono_function,match,evidence,ext_call_sites,ext_caller_functions,caller_
 0xEA3FE0,mono_string_new_utf16,verified,"object.c 's != NULL', memcpy",3,2,host-core:3,0xD7D2F0 ScriptHost_InvokeDelegate
 0xEA40B0,mono_string_new,prior,UTF-8 to UTF-16 via eglib,4,4,host-core:3 host-mem:1,0xD73590 ScriptHost_InvokeDirect_A 0xD7FE80
 0xEA4160,mono_string_from_utf16,verified,mono_domain_get + UTF-16 length loop + 0xEA3FE0,3,2,host-core:3,0xD79730 0xD7BD40
-0xEA82D0,mono_type_get_object,inferred,lock + ehash lookup + object_new (docs/29 'most likely'),1,1,host-core:1,0xD79AF0
+0xEA82D0,mono_assembly_get_object,inferred,lock + ehash lookup + object_new (docs/29 'most likely'),1,1,host-core:1,0xD79AF0
 0xEBAB30,special static data (thread-static) lookup,prior,docs/56: TLS thread object + threads lock,3,3,host-glue:3,0xD89BF0 0xD89C60 0xD89CD0
