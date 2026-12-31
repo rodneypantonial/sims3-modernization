@@ -167,3 +167,6 @@ All in one sim step, after `OutWrite` answered 0 and before `RcDropRecord`. Not 
 Files: `<folder of ts3native.log>\pwpairs\pair.<lot>.<gen>.<steam167|ea169|retail167>.{own,ea}.pwpage`.
 Log: `clouded: pwnat pair lot= gen= own= ea= result=ok|cancelled|failed rc= error=` (one per posted take),
 `clouded: pwnat pair stop: pairs= max= free_mb=` (once). A refusal before Post logs no pair line.
+Not confirmed at 3758f813: EA, Steam, retail builds (`C:\ts3wt\_selftest-logs\pwjoin9-native-*.log`; only EA was started),
+selftest `--pwpack` with the new shadow tests, the new `// mutant:` lines, pagewriter `--mutate`, pwnatbodies. pwnative
+passed (0 failed) once; a second run failed at line 342 (a test file write) while the EA build ran: rerun.
