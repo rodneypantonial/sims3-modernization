@@ -501537,6 +501537,15 @@
         "note": "accept Mod Scripts Found at the main menu"
       },
       {
+        "cmd": "delete_scratch",
+        "args": {
+          "saves": [
+            "Repro-RepairTrip-1"
+          ]
+        },
+        "note": "a failed earlier run of this repro may have left its scratch save"
+      },
+      {
         "cmd": "page_files",
         "args": {
           "op": "absent",
@@ -507682,7 +507691,8 @@
         },
         "keep": {
           "objNow": "objects"
-        }
+        },
+        "mustMatch": "\"objects\":{{objBefore}}[,}]"
       },
       {
         "cmd": "page_files",
@@ -507834,6 +507844,15 @@
           }
         },
         "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "delete_scratch",
+        "args": {
+          "saves": [
+            "Repro-Damaged-Hdr-1"
+          ]
+        },
+        "note": "a failed earlier run of this repro may have left its scratch save"
       },
       {
         "cmd": "page_files",
@@ -508119,7 +508138,8 @@
           "world": "SunsetValley",
           "lot": "0x6C11001CBF267060"
         },
-        "mustMatch": "^pagefiles mark "
+        "mustMatch": "^pagefiles mark ",
+        "waitS": 10
       },
       {
         "cmd": "page_files",
@@ -508248,7 +508268,8 @@
         },
         "keep": {
           "objNow": "objects"
-        }
+        },
+        "mustMatch": "\"objects\":{{objBefore}}[,}]"
       },
       {
         "cmd": "page_files",
@@ -528844,7 +528865,18 @@
           "name": "Repro-j2-farsave"
         },
         "waitS": 30,
-        "note": "[far-j2-save-sv 21] save while far takes are held (kUnloadDesimFarSave)"
+        "note": "[far-j2-save-sv 21] save while far takes are held (kUnloadDesimFarSave)",
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        }
       },
       {
         "cmd": "reflect_call",
