@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using Ts3Fixes;
 
 // A small world behind IPwGame: it notes what is open and shouts when the take breaks a rule.
@@ -358,8 +359,18 @@ static class PwTakeTest
         c.Shadow(1, false, true, null, f, 0, 0); Ok(c.QuietReady(), "2000"); f.QuietMiss = true; c.Shadow(1, true, true, null, f, 0, 0); Ok(!c.QuietReady() && c.Quiet == 0, "native change with a quiet stamp");
     }
 
+    // Ends this exe when its runner is gone or the test hangs, so it cannot hold the exe file. Longer than the runner's own limit
+    // (run.ts EXE_MS 300 s), so the runner ends it first while it lives. Exit 3 with no FAIL line: run.ts counts it as not proven.
+    const int kWatchdogMs = 480000;
+    static void Watchdog()
+    {
+        Thread t = new Thread(delegate () { Thread.Sleep(kWatchdogMs); Console.WriteLine("pagewriter: watchdog ended the test after " + kWatchdogMs / 1000 + " s"); Console.Out.Flush(); Environment.Exit(3); });
+        t.IsBackground = true; t.Start();
+    }
+
     static int Main()
     {
+        Watchdog();
         Ok(Enum.GetValues(typeof(PwPhase)).Length == 17 && Steps.Length + Ints.Length == Enum.GetValues(typeof(PwEvent)).Length && Ints.Length == 11, "phase and event lists");
         Core(); Drive(); Special(); Count();
         Console.WriteLine(sFail == 0 ? "pagewriter ok (" + sChecks + " checks)" : "FAIL pagewriter: " + sFail + " of " + sChecks);

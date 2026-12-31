@@ -1,23 +1,65 @@
 // Offline test of one take of our own lot page writer (mods/ts3fixes/src/CloudedPwTake.cs, docs/handoff/pw-wp5-1231.md).
 //   node tools/selftest/pagewriter/run.ts            every phase with every event and interrupt
 //   node tools/selftest/pagewriter/run.ts --mutate   each mutant must FAIL
+// A mutant counts as killed only when it compiled, its exe started and the test failed on a check (exit 1 with a FAIL line).
+// A compile error, start error, crash, time limit or stale anchor is "not proven", counted apart; exit 0 only when every mutant is
+// killed or listed in EQUIVALENT with a reason. Before each compile the old exe is removed; a locked exe stops the run and names the file.
+// csc and each exe have a time limit; an exe over its limit is ended with its children (proctree spawnSyncTree), and PwTakeTest.cs ends
+// itself after kWatchdogMs. One --mutate run per worktree: build/selftest/pagewriter-mutate.lock, taken over when its pid is gone.
 import { execFileSync, CSC } from '../csc-shim.ts';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { spawnSyncTree, alive } from '../../proctree.ts';
+import { mkdirSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { testPasses, once, killed } from '../mutant.ts';
+import { homedir } from 'node:os';
+import { once } from '../mutant.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const out = join(ROOT, 'build', 'selftest');
 mkdirSync(out, { recursive: true });
 const src = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedPwTake.cs'), 'utf8').replace(/\r\n/g, '\n');
 
-function run(text: string, tag: string): boolean {
-  const c = join(out, `pagewriter-core${tag}.cs`), exe = join(out, `pagewriter-test${tag}.exe`);
-  writeFileSync(c, text);
-  execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', '/define:TS3_PAGEWRITER', `/out:${exe}`,
-    join(import.meta.dirname, 'PwTakeTest.cs'), c], { stdio: tag ? 'ignore' : 'inherit' });
-  return testPasses(exe, tag, 60000);
+const CSC_MS = 180_000;   // one compile; a hung csc is ended (Node's execFileSync timeout)
+const EXE_MS = 300_000;   // one test exe; never under 300 s: a busy PC once took over 60 s to start a 0.4 s exe (mutant.ts)
+// the exe's own watchdog (PwTakeTest.cs kWatchdogMs = 480 s) is longer, so the runner's limit fires first while the runner lives
+
+type Result = 'pass' | 'killed' | 'notproven';
+class Locked extends Error {}
+
+// a shim-built exe runs through dotnet on Linux (csc-shim.ts); spawnSyncTree needs the real command
+const exeCmd = (exe: string): [string, string[]] =>
+  process.platform !== 'win32' && process.env.TS3_CSC ? [join(process.env.DOTNET_ROOT ?? join(homedir(), '.dotnet'), 'dotnet'), [exe]] : [exe, []];
+function removeOld(f: string): void {
+  try { rmSync(f, { force: true }); }
+  catch (e: any) { throw new Locked(`cannot remove ${f} (${e.code ?? e.message}): another process holds it. End any pagewriter-test*.exe and any other run.ts --mutate of this worktree, then run again`); }
+  if (existsSync(f)) throw new Locked(`${f} is still there after removing it: another process holds it`);
 }
+
+// pass: compiled, started, exit 0. killed: compiled, started, exit 1 with a FAIL line. Anything else is not proven, with why.
+function run(text: string, tag: string): { r: Result; why?: string } {
+  const c = join(out, `pagewriter-core${tag}.cs`), exe = join(out, `pagewriter-test${tag}.exe`);
+  removeOld(exe); removeOld(exe.replace(/\.exe$/, '.runtimeconfig.json'));
+  writeFileSync(c, text);
+  try {
+    execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', '/define:TS3_PAGEWRITER', `/out:${exe}`,
+      join(import.meta.dirname, 'PwTakeTest.cs'), c], { stdio: tag ? 'pipe' : 'inherit', timeout: CSC_MS });
+  } catch (e: any) {
+    const text = `${e.stdout ?? ''}\n${e.stderr ?? ''}\n${e.message ?? ''}`;
+    return { r: 'notproven', why: e.code === 'ETIMEDOUT' || e.signal ? `csc over ${CSC_MS / 1000} s, ended` : `compile: ${(text.split('\n').find(l => /error CS\d+/.test(l)) ?? String(e.message).split('\n')[0]).trim().slice(0, 200)}` };
+  }
+  if (!existsSync(exe)) return { r: 'notproven', why: 'compile wrote no exe' };
+  const [cmd, args] = exeCmd(exe);
+  const p = spawnSyncTree(cmd, args, { timeout: EXE_MS, encoding: 'utf8' });
+  const so = p.stdout ?? '';
+  if (!tag) { process.stdout.write(so); process.stderr.write(p.stderr ?? ''); }
+  if (p.status === 124) return { r: 'notproven', why: `exe over ${EXE_MS / 1000} s, tree ended` };
+  if (p.status === 3 && /watchdog/.test(so)) return { r: 'notproven', why: 'exe ended by its own watchdog' };
+  if (p.status === 0) return { r: 'pass' };
+  if (p.status === 1 && /^FAIL /m.test(so)) return { r: 'killed' };
+  return { r: 'notproven', why: `exe start or crash: status ${p.status}${p.error ? ' ' + String(p.error.message).split('\n')[0] : ''}${(p.stderr ?? '').trim() ? ': ' + (p.stderr ?? '').trim().split('\n')[0].slice(0, 160) : ''}` };
+}
+
+// Mutants that cannot change behaviour, each with its reason; they are not run and count as accounted for.
+const EQUIVALENT: Record<string, string> = {};
 
 const muts: [string, string, string][] = [
   // nothing held at End, and each closer
@@ -105,10 +147,49 @@ const muts: [string, string, string][] = [
   ['a quiet miss is ignored', 'f.QuietMiss ? 0 : Quiet + 1', 'Quiet + 1'],
 ];
 
-if (process.argv.includes('--mutate')) {
-  if (!run(src, '-ctl')) { console.log('FAIL mutation control'); process.exit(1); }
-  const n = muts.filter(([name, a, b]) => killed(name, () => run(once(src, a, b), '-mut'))).length;
-  console.log(`mutants: ${n} of ${muts.length} killed`);
-  process.exit(n === muts.length ? 0 : 1);
+// One --mutate run per worktree. The lock names the pid; a lock whose pid is gone (or older than 3 h, pid reuse) is taken over.
+const LOCK = join(out, 'pagewriter-mutate.lock'), LOCK_MAX_MS = 3 * 3600_000;
+function takeLock(): void {
+  for (let tries = 0; tries < 2; tries++) {
+    try { writeFileSync(LOCK, JSON.stringify({ pid: process.pid, start: new Date().toISOString() }), { flag: 'wx' }); break; }
+    catch (e: any) {
+      if (e.code !== 'EEXIST') throw e;
+      let o: any = {}; try { o = JSON.parse(readFileSync(LOCK, 'utf8')); } catch { /* half written: treated as dead */ }
+      const age = Date.now() - (Date.parse(o.start) || 0);
+      if (alive(o.pid) && age < LOCK_MAX_MS) { console.log(`FAIL another --mutate run of this worktree is active: pid ${o.pid} since ${o.start} (${LOCK})`); process.exit(2); }
+      console.log(`pagewriter: taking over the lock of a run that died (pid ${o.pid}, ${o.start ?? 'no start'})`);
+      rmSync(LOCK, { force: true });
+      if (tries === 1) { console.log(`FAIL cannot take ${LOCK}`); process.exit(2); }
+    }
+  }
+  process.on('exit', () => { try { if (JSON.parse(readFileSync(LOCK, 'utf8')).pid === process.pid) rmSync(LOCK, { force: true }); } catch { /* gone */ } });
+  for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK'] as const) try { process.on(s, () => process.exit(130)); } catch { /* not on this platform */ }
 }
-if (!run(src, '')) process.exit(1);
+
+function guarded(f: () => void): void {
+  try { f(); } catch (e: any) { if (e instanceof Locked) { console.log('FAIL ' + e.message); process.exit(2); } throw e; }
+}
+
+if (process.argv.includes('--mutate')) guarded(() => {
+  takeLock();
+  const ctl = run(src, '-ctl');
+  if (ctl.r !== 'pass') { console.log(`FAIL mutation control: ${ctl.r}${ctl.why ? ': ' + ctl.why : ''}`); process.exit(1); }
+  const unknown = Object.keys(EQUIVALENT).filter(n => !muts.some(([m]) => m === n));
+  if (unknown.length) { console.log('FAIL EQUIVALENT names no mutant: ' + unknown.join(', ')); process.exit(1); }
+  let k = 0, s = 0, np = 0, eq = 0;
+  for (const [name, a, b] of muts) {
+    if (EQUIVALENT[name]) { eq++; console.log(`EQUIVALENT ${name}: ${EQUIVALENT[name]}`); continue; }
+    let t: string;
+    try { t = once(src, a, b); } catch (e: any) { np++; console.log(`NOT PROVEN ${name}: ${e.message}`); continue; }
+    const r = run(t, '-mut');
+    if (r.r === 'killed') { k++; console.log(`KILLED ${name}`); }
+    else if (r.r === 'pass') { s++; console.log(`FAIL mutant survived: ${name}`); }
+    else { np++; console.log(`NOT PROVEN ${name}: ${r.why}`); }
+  }
+  console.log(`mutants: ${k} of ${muts.length} killed, ${s} survived, ${np} not proven, ${eq} equivalent`);
+  process.exit(k + eq === muts.length ? 0 : 1);
+});
+else guarded(() => {
+  const r = run(src, '');
+  if (r.r !== 'pass') { if (r.why) console.log(`FAIL pagewriter test not run: ${r.why}`); process.exit(1); }
+});
