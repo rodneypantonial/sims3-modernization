@@ -318,6 +318,7 @@ namespace Ts3Fixes
                 Ok(CloudedSaveGuardCore.RefuseAllowed(CloudedSaveGuardCore.kGame) && CloudedSaveGuardCore.RefuseAllowed(CloudedSaveGuardCore.kBackground) && CloudedSaveGuardCore.RefuseAllowed(CloudedSaveGuardCore.kForced) && !CloudedSaveGuardCore.RefuseAllowed(CloudedSaveGuardCore.kHold) && !CloudedSaveGuardCore.RefuseAllowed(CloudedSaveGuardCore.kMove), "refuse allowed: save, background and first save yes; travel hold and town move no");
                 CloudedSaveGuardCore.Separate = sep;
             }
+            Ok(CloudedSaveGuardCore.SaveNotRepro("Town.sims3") && CloudedSaveGuardCore.SaveNotRepro("Town.sims3:W_0x1") && !CloudedSaveGuardCore.SaveNotRepro("Repro-A.sims3") && !CloudedSaveGuardCore.SaveNotRepro("Isla Paradiso.world") && !CloudedSaveGuardCore.SaveNotRepro(null), "destructive op: only a test save or a new game");
             Ok(CloudedSaveGuardCore.File("town") == "town.sims3" && CloudedSaveGuardCore.File("town.sims3:World") == "town.sims3" && CloudedSaveGuardCore.File("") == null, "file: a save name gets its .sims3 ending once");
             Ok(CloudedSaveGuardCore.SepBase(new string('a', 50)) == new string('a', 40), "separate name: a long name is cut to 40");
             {   // a kept name (docs/1061): a file that is gone has nothing to lose; the earlier SaveName is never another kept name

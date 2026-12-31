@@ -287,6 +287,12 @@ namespace Ts3Fixes
             if (i >= 0) save = save.Substring(0, i);
             return save != null && save.EndsWith(".sims3", StringComparison.OrdinalIgnoreCase) ? save.Substring(0, save.Length - 6) : save;
         }
+        // a harness op that destroys things: refused in a loaded save that is not a test save. A new game (world file) passes
+        // mutant: ["a non-test save passes the destructive op", "&& !Bare(load).StartsWith(\"Repro-\", StringComparison.Ordinal)", "&& false"]
+        public static bool SaveNotRepro(string load)
+        {
+            return load != null && load.IndexOf(".sims3", StringComparison.OrdinalIgnoreCase) >= 0 && !Bare(load).StartsWith("Repro-", StringComparison.Ordinal);
+        }
         // the file a save request names: the one place its form is made. null = no name
         // mutant: ["a name without its ending is another file", "Bare(save) + \".sims3\"", "save"]
         public static string File(string save) { return string.IsNullOrEmpty(Bare(save)) ? null : Bare(save) + ".sims3"; }

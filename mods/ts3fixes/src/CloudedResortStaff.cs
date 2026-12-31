@@ -220,6 +220,10 @@ namespace Ts3Fixes
         // loaded for good, and all of Isla Paradiso's resorts have one, so this is the player-built resort without one
         static string RsfOwn(bool free)
         {
+            if (free && CloudedSaveGuardCore.SaveNotRepro(Sims3.Gameplay.GameStates.LoadFileName))
+            {
+                string no = "resortstaff: own-free REFUSED the loaded save is not named Repro-*"; DiagLine(no); return no;
+            }
             Lot best = null;
             int most = 0, waiting = 0;
             foreach (object o in LotManager.AllLots)
