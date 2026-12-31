@@ -190,3 +190,16 @@ then gate via detach.ts (rules: memory lanes/main-session-rules.md; also needs P
   gameplay-preconditions row for recloud_gap; gate.
 - Build result: Steam asi built and native selftest ok (1924 passed this time). Script then stopped at the EA step:
   `cmd //c $N-ea.cmd` is "not recognized" (needs a path, e.g. `cmd //c ".\\$N-ea.cmd"`). EA asi, inis, ts3fixes, ts3agent not built.
+
+## Third builder stop (2026-12-31, context cap): timer order
+- Before the gap nothing ran or released a lot timer ahead of `AcCapture` (it sat in the commit step). But that order was still wrong: with
+  `kCloudedAlarmCarryAll` (default true) `AcScan` removes Global timers at capture, and `RcGapCancel` drops the record, so a cancelled gap
+  lost them on a lot that stays in [read in code, not run in game].
+- Fixed with the tasklots order (045e6b1619, that part only): the gap only holds the Global timers (`FpoGlobalRehold`), `RcSliceDetach`
+  releases, captures and holds again after the compare. Supersedes "NOT needed here" above and fix 1 in recloud-detach-1231.md.
+- Tests follow the new order (`gap.ts`, `GapStub.cs`, `cloudedalarmcarry`, `frozenpageout`, `recloud`): the old commit-step capture now fails
+  `cloudedalarmcarry`. rc 0: recloud, cloudedalarmcarry, frozenpageout; recloudstampwalk, keepkinds, householdexempt on the same source.
+- Managed source changed: ts3fixes builds older than this commit are void. The Steam asi (no native change) stays.
+- Build: `bash C:/ts3wt/_selftest-logs/stampwalk-build.sh` (now: EA asi, inis, ts3fixes, ts3agent; Steam asi line removed, EA step path fixed). Not started.
+- Left after it: builds.json rows, queue pins + `gateBranch` + `pinReason`, dry run, test-audit.ts, PLAN.md, fix ledger, pre-mortem,
+  gameplay-preconditions row for recloud_gap, gate via detach.ts.

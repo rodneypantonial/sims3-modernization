@@ -26,8 +26,8 @@ export function gapCancel(here: string, srcDir: string, out: string): boolean {
   const mutants: [string, string, string][] = [
     ['an object alive off the lot counts as on it', 'return RcLotIds(s.Id).FindAll(o => !dead.ContainsKey(o));', 'List<ulong> x = RcLotIds(s.Id).FindAll(o => !dead.ContainsKey(o)); foreach (ulong v in s.Vector) if (!dead.ContainsKey(v) && !x.Contains(v)) x.Add(v); return x;'],
     ['a moved kept item is not seen', '(k.Kind == RecloudCore.kKeptSlotted && k.Item.Parent != RcObj(k.Container))', 'false'],
-    ['timers captured again after the gap', 'if (!gap) RcSliceTimers(s);', 'RcSliceTimers(s);'],
-    ['timers never captured without a gap', 'if (!gap) RcSliceTimers(s);', ''],
+    ['timers captured before the gap check', 'bool gap = s.GapIds != null;', 'RcSliceTimers(s); bool gap = s.GapIds != null;'],
+    ['timers never captured', 'RcSliceTimers(s);', ''],
     ['timers not released on cancel', 'FpoRelease(id);', ''],
     ['the job stays after a cancel', 'sRcJob = null;', ''],
     ['difference does not cancel', 'if (diff != null) { RcGapCancel(s, diff, was); return false; }', ''],

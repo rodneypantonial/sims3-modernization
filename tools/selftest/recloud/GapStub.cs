@@ -143,7 +143,7 @@ static partial class P
         }
         Objs.Clear();
         s = New(false); RcSliceFlush(7, "save");
-        Chk(!Order.Contains("timers"), "after a gap the detach captures no timers again (a timer that came due stays as the commit left it)");
+        Chk(Order.IndexOf("timers") >= 0 && Order.LastIndexOf("timers") == Order.IndexOf("timers"), "after a gap the detach captures the timers, once");
         s = New(false); s.GapIds = null; RcSliceDetach(s);
         Chk(Order.Contains("timers"), "no gap: the detach captures the timers");
         s = New(true); RcSliceFlush(7, "save");

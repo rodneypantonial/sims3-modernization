@@ -2106,7 +2106,7 @@ namespace Ts3Fixes
                 sl.Drop = rkDrop; sl.Stepped = stepped;
                 // cloudedrecloudgapdetach: a sliced drop detaches in the first slice's step; every flush runs it first (RcSliceTick)
                 // frozen lots only: on any other lot its own timers would run in the gap. No hulls or units: RcHullsOut unbinds before it
-                if (sliced && FpoFrozen(id) && sRcUnitHb == 0 && !rkDrop.Exists(RcIsHull) && ShortcutOn("cloudedrecloudgapdetach")) { RcSliceTimers(sl); sl.GapKept = RcLayout(kept); sl.GapIds = RcGapIds(sl); }
+                if (sliced && FpoFrozen(id) && sRcUnitHb == 0 && !rkDrop.Exists(RcIsHull) && ShortcutOn("cloudedrecloudgapdetach")) { FpoGlobalRehold(id); sl.GapKept = RcLayout(kept); sl.GapIds = RcGapIds(sl); }
                 else RcSliceDetach(sl);
             }
             catch (Exception x)
@@ -2129,9 +2129,10 @@ namespace Ts3Fixes
             { ans[0] = ended; yield break; }
         }
 
-        // once per drop: in the commit's step before a gap (the Global hold is off since the commit began), else with the detach
+        // with the detach, after a gap's compare: a cancel must find no timer removed. A gap holds the Global timers, so release them for the capture
         static void RcSliceTimers(RcSlice s)
         {
+            FpoGlobalRelease(s.Id, true);   // held over a gap only (else already released: no-op)
             AcCapture(s.Lot, s.Id, s.Drop);   // §217.6: a kept object keeps its alarms live   // docs/clouded-mutations-objtime.md §4: persisted alarms of the paged objects, before the drop clears them
             if (s.Stepped) FpoGlobalRehold(s.Id);   // S3: the Global timers of the lot objects wait again until the drop ends (a flush or the last slice)
         }
@@ -2207,7 +2208,7 @@ namespace Ts3Fixes
             RcStage("detach");
             List<Inventory> empty = new List<Inventory>();
             s.Detached = RcDetach(s.Kept, empty);
-            if (!gap) RcSliceTimers(s);
+            RcSliceTimers(s);
             CphNote(lot, s.Id, s.Drop);   // §4.4: the home's babies and toddlers without a body, checked at the page-in
             MrpMark(lot, s.Id, true);   // docs/370 §166: the dependents' master-fed state (speaker effects), checked at the page-in
             FlCapture(lot, s.Id);   // docs/370 §164: festival snapshot (marker season, name, venue, hours), memory only

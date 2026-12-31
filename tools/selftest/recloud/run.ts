@@ -59,7 +59,7 @@ for (const [name, re] of [
   ['step of its own', /if \(s\.GapIds != null\) \{ RcSliceGapStep\(s\); return; \}/],
   ['compare before detach', /if \(diff != null\) \{ RcGapCancel\(s, diff, was\); return false; \}[^]*?RcDetach\(s\.Kept, empty\)/],
   ['destroyed objects left out at the commit too', /sl\.GapIds = RcGapIds\(sl\); \}/],
-  ['gap only when sliced and on', /if \(sliced && FpoFrozen\(id\) && sRcUnitHb == 0 && !rkDrop\.Exists\(RcIsHull\) && ShortcutOn\("cloudedrecloudgapdetach"\)\) \{ RcSliceTimers\(sl\);[^\n]*\n *else RcSliceDetach\(sl\);/],
+  ['gap only when sliced and on', /if \(sliced && FpoFrozen\(id\) && sRcUnitHb == 0 && !rkDrop\.Exists\(RcIsHull\) && ShortcutOn\("cloudedrecloudgapdetach"\)\) \{ FpoGlobalRehold\(id\); sl\.GapKept[^\n]*\n *else RcSliceDetach\(sl\);/],
 ] as [string, RegExp][]) if (!re.test(rcIn)) throw new Error('recloud gap detach: ' + name);
 
 // one mutation per rule: [name, exact text in RecloudCore.cs, replacement]
