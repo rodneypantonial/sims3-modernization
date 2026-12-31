@@ -395730,7 +395730,13 @@
           ],
           "everyS": 2,
           "maxS": 300,
-          "hollow": "the picked lot was refused for 300 s",
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 115
+          },
           "retryOn": {
             "path": "",
             "matches": "^recloud: (recloud refused lot=.*(\\(retry\\)|near |route|in flight)|REFUSED (a save is in progress|lot 0x[0-9A-F]{16} sliced-loading))",
