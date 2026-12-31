@@ -156,3 +156,7 @@ Needs a decision:
 - tools/swap-stack-audit.ts
 
 builds.json: drop rows not built from our tree (finding 7).
+
+## Native selftest, 2026-12-31
+Run to the end: rc 1, assertion !has("bedbit 0") at native/ts3native/played-test.h:363. Not fixed, not compared with the base.
+Compiles (EA 1.69) and TS selftests were run at 41f6755ded, before the later commits on this branch.
