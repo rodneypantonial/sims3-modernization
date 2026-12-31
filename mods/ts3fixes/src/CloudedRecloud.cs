@@ -214,8 +214,7 @@ namespace Ts3Fixes
         static string RcTaskWalk(ulong id, Dictionary<ulong, int> kinds, Dictionary<ulong, bool> omit)
         {
             List<ulong> ids = new List<ulong>();
-            int n = CloudedIc.LotCount(Lo(id), Hi(id));
-            for (int i = 0; i < n; i++) ids.Add(CloudedIc.LotObject(Lo(id), Hi(id), i));
+            ids.AddRange(RcLotIds(id));
             if (kinds != null)
                 foreach (KeyValuePair<ulong, int> e in kinds)
                     if (e.Value >= RecloudCore.kPaged && e.Value <= RecloudCore.kRiding) ids.Add(e.Key);
@@ -253,8 +252,7 @@ namespace Ts3Fixes
                 if (sHsKeepPort.ContainsKey(id))
                 {
                     List<ulong> vector = new List<ulong>();
-                    int n = CloudedIc.LotCount(Lo(id), Hi(id));
-                    for (int i = 0; i < n; i++) vector.Add(CloudedIc.LotObject(Lo(id), Hi(id), i));
+                    vector.AddRange(RcLotIds(id));
                     if (HsKeepPlan(id, vector, out omit) != null) return null;
                 }
                 return RcTaskRefusal(id, null, omit);
@@ -265,10 +263,8 @@ namespace Ts3Fixes
         static List<string> RcCensus(ulong id, List<ulong> ids)
         {
             List<string> lines = new List<string>();
-            int n = CloudedIc.LotCount(Lo(id), Hi(id));
-            for (int i = 0; i < n; i++)
+            foreach (ulong o in RcLotIds(id))
             {
-                ulong o = CloudedIc.LotObject(Lo(id), Hi(id), i);
                 if (ids != null) ids.Add(o);
                 if (RcNoContent(o)) continue;   // §183 / §184 (docs/370 §190): out of the lines at every end, still in the vector
                 lines.Add(RcLine(o));
@@ -421,10 +417,9 @@ namespace Ts3Fixes
         static List<string> RcPose(ulong id, Dictionary<ulong, bool> skip)
         {
             List<string> lines = new List<string>();
-            int n = CloudedIc.LotCount(Lo(id), Hi(id));
-            for (int i = 0; i < n; i++)
+            foreach (ulong o in RcLotIds(id))
             {
-                IScriptProxy p = Simulator.GetProxy(new ObjectGuid(CloudedIc.LotObject(Lo(id), Hi(id), i)));
+                IScriptProxy p = Simulator.GetProxy(new ObjectGuid(o));
                 GameObject g = p == null ? null : p.Target as GameObject;
                 if (g == null || (skip != null && skip.ContainsKey(g.ObjectId.Value))) continue;   // docs/370 §180: a native-only entry (effect) has no pose; the census owns its count
                 if (CbLateObj(g)) continue;   // docs/370 §190: as the census (loose Spirit, footprint Null, late station piece)
@@ -837,10 +832,8 @@ namespace Ts3Fixes
                 }
                 h = RecloudTriggerCore.Mix(h, set);
                 long used = 0;
-                int nn = CloudedIc.LotCount(Lo(id), Hi(id));
-                for (int i = 0; i < nn; i++)
+                foreach (ulong oid in RcLotIds(id))
                 {
-                    ulong oid = CloudedIc.LotObject(Lo(id), Hi(id), i);
                     GameObject g = RcObj(oid);
                     if (g != null && (g.InUse || (g.ActorsUsingMe != null && g.ActorsUsingMe.Count > 0))) unchecked { used += RecloudTriggerCore.Mix(3, (long)oid); }
                 }
@@ -901,9 +894,7 @@ namespace Ts3Fixes
         // g: the generation read here, so the commit does not take it a second time in the same step
         static string RcStale(ulong id, List<ulong> census, long gen, out long g)
         {
-            List<ulong> now = new List<ulong>();
-            int nn = CloudedIc.LotCount(Lo(id), Hi(id));
-            for (int k = 0; k < nn; k++) now.Add(CloudedIc.LotObject(Lo(id), Hi(id), k));
+            List<ulong> now = RcLotIds(id);
             RkTrim(id, now);   // docs/1003: the census was trimmed by RkBegin; the kept rabbit holes are no change
             g = RcGen(id);
             if (id == sWsLot && !sWsHold && sWsRawEnd == RecloudTriggerCore.kEndFar) sWsFar++;   // test only: sWsLot is set by walk-hold alone
@@ -1940,9 +1931,7 @@ namespace Ts3Fixes
                 yield return true;   // F step 5 ends here; the rest (gates, native begin, seed, write, detach) is one step: the native write is S7
                 RcLapBegin();
                 long genNow = 0;   // 0 = not read in this step
-                List<ulong> now = new List<ulong>();
-                int nn = CloudedIc.LotCount(Lo(id), Hi(id));
-                for (int k = 0; k < nn; k++) now.Add(CloudedIc.LotObject(Lo(id), Hi(id), k));
+                List<ulong> now = RcLotIds(id);
                 RkTrim(id, now);   // docs/1003: kept objects are never in the page-out vector
                 if (!FrozenPageOutCore.SameIds(vector, now))   // the freeze held the lot, so a change is a game create / destroy that bypassed it: no row from a stale census
                 {
@@ -2136,10 +2125,13 @@ namespace Ts3Fixes
             if (s.Stepped) FpoGlobalRehold(s.Id);   // S3: the Global timers of the lot objects wait again until the drop ends (a flush or the last slice)
         }
 
+        // cloudedrecloudlotids: the same ids in one icall; per index costs a lot lookup and two VirtualQuery an object, four times in one commit
         static List<ulong> RcLotIds(ulong id)
         {
+            int n;
+            if (ShortcutOn("cloudedrecloudlotids")) return new List<ulong>(CbLotIds(id, out n));
             List<ulong> r = new List<ulong>();
-            int n = CloudedIc.LotCount(Lo(id), Hi(id));
+            n = CloudedIc.LotCount(Lo(id), Hi(id));
             for (int i = 0; i < n; i++) r.Add(CloudedIc.LotObject(Lo(id), Hi(id), i));
             return r;
         }

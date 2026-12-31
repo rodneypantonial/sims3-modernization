@@ -5,12 +5,14 @@
 //   node tools/selftest/recloud/run.ts
 import { execFileSync, CSC } from '../csc-shim.ts';
 import { gapCancel } from './gap.ts';
+import { lotIds } from './lotids.ts';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const out = join(ROOT, 'build', 'selftest');
 if (!gapCancel(join(ROOT, 'tools', 'selftest', 'recloud'), join(ROOT, 'mods', 'ts3fixes', 'src'), (mkdirSync(out, { recursive: true }), out))) process.exit(1);
+if (!lotIds(join(ROOT, 'mods', 'ts3fixes', 'src'), out)) process.exit(1);
 mkdirSync(out, { recursive: true });
 const test = join(import.meta.dirname, 'RecloudTest.cs');
 const testRandom = join(import.meta.dirname, 'RecloudRandomTest.cs');
