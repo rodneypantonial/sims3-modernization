@@ -8,7 +8,7 @@
  "stopQueueOnFail": true,
  "jobs": [
   {
-   "id": "clouded-shopstock-proof-ea",
+   "id": "clouded-shopstock-proof-ea", "offOnPurpose": { "cloudedrecloudauto": "only the forced re-cloud may take a lot out" },
    "note": "stress: forced re-cloud, bulk placement [est 15 min; limit 45]",
    "run": {
     "repro": "clouded-shopstock-proof-sv"

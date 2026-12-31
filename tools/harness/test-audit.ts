@@ -289,6 +289,9 @@ async function wiring() {
     const sha = (await import('node:crypto')).createHash('sha256').update('registered-bytes').digest('hex');
     w('docs/data/builds.json', JSON.stringify({ builds: [{ name: 'ts3native.asi.s1', version: '0.1-s1', created: '2026-12-01', sha256: sha }] }));
     w('tools/harness/repros.json', JSON.stringify([{ id: 'rw', steps: [{ cmd: 'reflect_call', until: { cmd: 'list_sims', maxS: 30 } }] }]));
+    w('mods/ts3fixes/src/Fixes.cs', 'case "cloudedrecloudauto": return Instantiator.kA;\ncase "kid": return Instantiator.kB;\n');
+    w('mods/ts3fixes/src/Instantiator.cs', 'public static bool kA = true;\npublic static bool kB = true;\n');
+    w('mods/ts3fixes/src/G.cs', 'static bool AOn() { return ShortcutOn("cloudedrecloudauto"); }\nstatic bool BOn() { return AOn() && ShortcutOn("kid"); }\n');
     w('tools/x.ts', '0\n'); g('add', '-A'); g('commit', '-qm', 'base'); const c1 = g('rev-parse', 'HEAD');
     g('checkout', '-qb', 'lane'); w('native/ts3native/savewrite.cpp', '//\n'); g('add', '-A'); g('commit', '-qm', 'save'); const c2 = g('rev-parse', 'HEAD');
     // untracked run data: two never-launched-long N/A rows of repro rh (40), tools/x.ts FAIL then PASS with the file unchanged (59)
@@ -299,6 +302,7 @@ async function wiring() {
     const Q = (json: any, name = 'wq'): AuditQueue => ({ name, path: join(d, `${name}.json`), json });
     const C = (moment: Moment, ...queues: AuditQueue[]): AuditCtx => ({ moment, queues, repo: d, base: 'master' });
     const cases: Record<string, AuditCtx> = {
+      'dead-switch.ts': C('write', Q({ jobs: [{ id: 'd', run: { repro: 'rw' } }] })),                            // 481
       'history.ts': C('write', Q({ jobs: [{ id: 'a', timeoutMin: 60 }, { id: 'b', timeoutMin: 10 }] }, 'w-rerun')), // 38 rerun order
       'hollow.ts': C('write', Q({ jobs: [{ id: 'h', run: { repro: 'rh' } }] })),                                 // 40 hollow-risk
       'input-exists.ts': C('write', Q({ jobs: [{ id: 'i', save: 'NoSuchSave-1015', run: { repro: 'rh' } }] })), // 86, TS3_AUDIT_SAVES
@@ -311,6 +315,7 @@ async function wiring() {
       'pins.ts': C('write', Q({ rewind: 'auto', jobs: [{ id: 'p', asi: 'game-copy/ts3native.asi.nope' }] })),    // 6
       'proposals.ts': C('write', Q({ jobs: [{ id: 'a', sweepRewind: true }, { id: 'b', sweepRewind: true }] })), // 30
       'queue-lint.ts': C('write', Q({ jobs: [{ id: 'q' }] })),                                                   // 9
+      'time-limit.ts': C('write', Q({ jobs: [{ id: 't', timeoutMin: 1, run: { repro: 'rw' } }] })),           // waits
       'split.ts': C('write', Q({ jobs: [{ id: 's', run: { repro: 'clouded-sweep-tb' } }] })),                   // 35 both-laptop split
       'regex-freshness.ts': C('write', Q({ jobs: [{ id: 'x', logRequire: { '^foo \\d+': 1 } }] })),             // 4
     };

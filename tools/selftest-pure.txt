@@ -744,6 +744,7 @@ tools/selftest-cache.ts TIMING
 tools/selftest-trace.ts TIMING
 tools/harness/apply-queue.ts SLOW
 tools/harness/audit/split.ts
+tools/harness/audit/time-limit.ts
 tools/harness/audit/input-exists.ts SLOW
 tools/harness/log-lines.ts TIMING
 tools/harness/log-request.ts TIMING
@@ -910,3 +911,6 @@ tools/selftest/acceptall/run.ts TIMING
 tools/save-page-merge.ts PURE
 tools/harness/listed-dialogs.ts PURE
 tools/harness/new-game.ts SLOW
+tools/harness/alarmcarry-check.ts PURE
+tools/harness/audit/dead-switch.ts PURE
+tools/harness/recloud-auto.ts PURE
