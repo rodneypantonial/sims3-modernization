@@ -566426,9 +566426,33 @@
     "bug": "recloud-commit-stall-1228 step 3: the 27-71 ms detach runs inside the one-step commit",
     "fix": "cloudedrecloudgapdetach (default off): the detach runs in the first slice's step",
     "save": "menu",
-    "note": "new game on Sunset Valley, re-cloud the 734-object venue lot, hold the detach, save inside the gap, page in. Writes the harness save Recloud-GapDetach. NOT RUN.",
+    "note": "new game on Sunset Valley, re-cloud the 734-object venue lot, hold the detach, save inside the gap, page in. Writes the harness save Recloud-GapDetach. Then reloads that save and takes the lot out again: captured= and global= must not be below the first take-out (same run; no timer is allowed to end meanwhile; counts, not ids: the out line names none; lot-only timers are captured minus global and not compared alone). NOT RUN.",
     "expect": "recloud-detach gap=1 inside the save; page-in census=equal; counts and ids equal",
     "regexCases": {
+      "^ts3fixes: clouded-alarmcarry: out lot=0x7D6F001A00D62480 [^\\n]* global=[1-9]": {
+        "match": [
+          "ts3fixes: clouded-alarmcarry: out lot=0x7D6F001A00D62480 timers=9 captured=3 global=2 stale-removed=0 left=0"
+        ],
+        "noMatch": [
+          "ts3fixes: clouded-alarmcarry: out lot=0x7D6F001A00D62480 timers=9 captured=3 global=0 stale-removed=0 left=0"
+        ]
+      },
+      "recloud-detach: lot=0x7D6F001A00D62480 gap=1 [\\s\\S]*recloud save page-in lot=0x7D6F001A00D62480 objects=[1-9]": {
+        "match": [
+          "ts3fixes: recloud-detach: lot=0x7D6F001A00D62480 gap=1 us=1\nts3fixes: recloud save page-in lot=0x7D6F001A00D62480 objects=734 ms=1.0"
+        ],
+        "noMatch": [
+          "ts3fixes: recloud save page-in lot=0x7D6F001A00D62480 objects=734 ms=1.0\nts3fixes: recloud-detach: lot=0x7D6F001A00D62480 gap=1 us=1"
+        ]
+      },
+      "recloud save page-in lot=0x7D6F001A00D62480 objects=[1-9][\\s\\S]*clouded-alarmcarry: out lot=0x7D6F001A00D62480 ": {
+        "match": [
+          "ts3fixes: recloud save page-in lot=0x7D6F001A00D62480 objects=734 ms=1.0\nts3fixes: clouded-alarmcarry: out lot=0x7D6F001A00D62480 timers=9 captured=3 global=2 stale-removed=0 left=0"
+        ],
+        "noMatch": [
+          "ts3fixes: clouded-alarmcarry: out lot=0x7D6F001A00D62480 timers=9 captured=3 global=2 stale-removed=0 left=0\nts3fixes: recloud save page-in lot=0x7D6F001A00D62480 objects=734 ms=1.0"
+        ]
+      },
       "cloudedborn: ep-venue recloud queued=[1-9]": {
         "match": [
           "cloudedborn: ep-venue recloud queued=1 lots=0x7D6F001A00D62480"
@@ -566633,6 +566657,40 @@
         "waitS": 30
       },
       {
+        "cmd": "game_state",
+        "args": {},
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "^ts3fixes: clouded-alarmcarry: out lot=0x7D6F001A00D62480 [^\\n]* global=[1-9]"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60,
+          "hollow": "no timer count before the clouding (no out line with global above 0)"
+        },
+        "note": "count before: the out line of the first take-out"
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "captured",
+          "log": "^ts3fixes: clouded-alarmcarry: out lot=0x7D6F001A00D62480 [^\\n]* captured=([0-9]+)"
+        }
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "global",
+          "log": "^ts3fixes: clouded-alarmcarry: out lot=0x7D6F001A00D62480 [^\\n]* global=([0-9]+)"
+        }
+      },
+      {
         "cmd": "save_game",
         "args": {
           "name": "Recloud-GapDetach"
@@ -566674,6 +566732,149 @@
         "mustMatch": "^recloud-auto: ids lot=0x[0-9A-F]+ PASS"
       },
       {
+        "cmd": "game_state",
+        "args": {},
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "recloud-detach: lot=0x7D6F001A00D62480 gap=1 [\\s\\S]*recloud save page-in lot=0x7D6F001A00D62480 objects=[1-9]"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60,
+          "hollow": "the save did not happen with the gap open"
+        },
+        "note": "proof of the case: gap detach, then the save page-in"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Recloud-GapDetach.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "Recloud-GapDetach.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "reload the save made with the gap open"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "cloudedrecloudauto": false,
+          "cloudedrecloudgapdetach": true
+        },
+        "until": {
+          "cmd": "patches",
+          "args": {},
+          "all": [
+            {
+              "path": "unlisted.cloudedrecloudgapdetach",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 30
+        },
+        "note": "switch on again and read back"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in:0x7D6F001A00D62480"
+          ]
+        },
+        "note": "no-op if the save holds the lot in",
+        "waitS": 90
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x7D6F001A00D62480"
+          ]
+        },
+        "note": "take the reloaded lot out: its out line counts the timers",
+        "waitS": 60
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "recloud save page-in lot=0x7D6F001A00D62480 objects=[1-9][\\s\\S]*clouded-alarmcarry: out lot=0x7D6F001A00D62480 "
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60,
+          "hollow": "the reloaded lot was not taken out"
+        },
+        "note": "a new out line, written after the save"
+      },
+      {
+        "cmd": "value_check",
+        "args": {
+          "name": "captured",
+          "log": "^ts3fixes: clouded-alarmcarry: out lot=0x7D6F001A00D62480 [^\\n]* captured=([0-9]+)",
+          "atLeast": 0
+        }
+      },
+      {
+        "cmd": "value_check",
+        "args": {
+          "name": "global",
+          "log": "^ts3fixes: clouded-alarmcarry: out lot=0x7D6F001A00D62480 [^\\n]* global=([0-9]+)",
+          "atLeast": 0
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in:0x7D6F001A00D62480"
+          ]
+        },
+        "note": "leave the lot in",
+        "waitS": 90
+      },
+      {
         "cmd": "set_speed",
         "args": {
           "speed": "pause"
@@ -566686,9 +566887,33 @@
     "bug": "recloud-detach review fix 6: an object destroyed between the commit and the detach step",
     "fix": "cloudedrecloudgapdetach (default off): RcGapCancel gives the lot up, nothing detached",
     "save": "menu",
-    "note": "as recloud-gap-detach-sv, but one non-household venue lot object is destroyed in the held gap; then a second take-out and page-in. Writes the harness save Recloud-GapDestroy. NOT RUN.",
+    "note": "as recloud-gap-detach-sv, but one non-household venue lot object is destroyed in the held gap; then a second take-out and page-in. Writes the harness save Recloud-GapDestroy. Then reloads that save and takes the lot out again: captured= and global= must not be below the first take-out (same run; no timer is allowed to end meanwhile; counts, not ids: the out line names none; lot-only timers are captured minus global and not compared alone). NOT RUN.",
     "expect": "gapkill names the id; save flush answers refused (changed before detach); after page-in: destroyed object gone, nothing dead, doubled, orphaned or lost",
     "regexCases": {
+      "^ts3fixes: clouded-alarmcarry: out lot=0x7D6F001A00D62480 [^\\n]* global=[1-9]": {
+        "match": [
+          "ts3fixes: clouded-alarmcarry: out lot=0x7D6F001A00D62480 timers=9 captured=3 global=2 stale-removed=0 left=0"
+        ],
+        "noMatch": [
+          "ts3fixes: clouded-alarmcarry: out lot=0x7D6F001A00D62480 timers=9 captured=3 global=0 stale-removed=0 left=0"
+        ]
+      },
+      "recloud refused lot=0x7D6F001A00D62480: changed before detach": {
+        "match": [
+          "ts3fixes: recloud: recloud refused lot=0x7D6F001A00D62480: changed before detach, added=0 gone=1 kept-changed=0 (retry)"
+        ],
+        "noMatch": [
+          "ts3fixes: recloud: gaphold on"
+        ]
+      },
+      "changed before detach[\\s\\S]*clouded-alarmcarry: out lot=0x7D6F001A00D62480 [\\s\\S]*clouded-alarmcarry: out lot=0x7D6F001A00D62480 ": {
+        "match": [
+          "ts3fixes: recloud: recloud refused lot=0x7D6F001A00D62480: changed before detach, added=0 gone=1 kept-changed=0 (retry)\nts3fixes: clouded-alarmcarry: out lot=0x7D6F001A00D62480 timers=9 captured=3 global=2 stale-removed=0 left=0\nts3fixes: clouded-alarmcarry: out lot=0x7D6F001A00D62480 timers=9 captured=3 global=2 stale-removed=0 left=0"
+        ],
+        "noMatch": [
+          "ts3fixes: clouded-alarmcarry: out lot=0x7D6F001A00D62480 timers=9 captured=3 global=2 stale-removed=0 left=0\nts3fixes: clouded-alarmcarry: out lot=0x7D6F001A00D62480 timers=9 captured=3 global=2 stale-removed=0 left=0\nts3fixes: recloud: recloud refused lot=0x7D6F001A00D62480: changed before detach, added=0 gone=1 kept-changed=0 (retry)"
+        ]
+      },
       "cloudedborn: ep-venue recloud queued=[1-9]": {
         "match": [
           "cloudedborn: ep-venue recloud queued=1 lots=0x7D6F001A00D62480"
@@ -566869,6 +567094,40 @@
       {
         "cmd": "game_state",
         "args": {},
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "^ts3fixes: clouded-alarmcarry: out lot=0x7D6F001A00D62480 [^\\n]* global=[1-9]"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60,
+          "hollow": "no timer count before the clouding (no out line with global above 0)"
+        },
+        "note": "count before: the out line of the first take-out"
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "captured",
+          "log": "^ts3fixes: clouded-alarmcarry: out lot=0x7D6F001A00D62480 [^\\n]* captured=([0-9]+)"
+        }
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "global",
+          "log": "^ts3fixes: clouded-alarmcarry: out lot=0x7D6F001A00D62480 [^\\n]* global=([0-9]+)"
+        }
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
         "note": "destroy one object while the gap is open; no gap = HOLLOW",
         "until": {
           "cmd": "recloud_gap",
@@ -566936,6 +567195,149 @@
           "action": "check"
         },
         "note": "destroyed stays gone; none dead, doubled, orphaned, lost"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "recloud refused lot=0x7D6F001A00D62480: changed before detach"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60,
+          "hollow": "the save did not cancel an open gap"
+        },
+        "note": "proof of the case: the save cancelled the gap; the lot waits to retry"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Recloud-GapDestroy.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "Recloud-GapDestroy.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "reload the save made with the gap open"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "cloudedrecloudauto": false,
+          "cloudedrecloudgapdetach": true
+        },
+        "until": {
+          "cmd": "patches",
+          "args": {},
+          "all": [
+            {
+              "path": "unlisted.cloudedrecloudgapdetach",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 30
+        },
+        "note": "switch on again and read back"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in:0x7D6F001A00D62480"
+          ]
+        },
+        "note": "no-op if the save holds the lot in",
+        "waitS": 90
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x7D6F001A00D62480"
+          ]
+        },
+        "note": "take the reloaded lot out: its out line counts the timers",
+        "waitS": 60
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "changed before detach[\\s\\S]*clouded-alarmcarry: out lot=0x7D6F001A00D62480 [\\s\\S]*clouded-alarmcarry: out lot=0x7D6F001A00D62480 "
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60,
+          "hollow": "the reloaded lot was not taken out"
+        },
+        "note": "a new out line, written after the save"
+      },
+      {
+        "cmd": "value_check",
+        "args": {
+          "name": "captured",
+          "log": "^ts3fixes: clouded-alarmcarry: out lot=0x7D6F001A00D62480 [^\\n]* captured=([0-9]+)",
+          "atLeast": 0
+        }
+      },
+      {
+        "cmd": "value_check",
+        "args": {
+          "name": "global",
+          "log": "^ts3fixes: clouded-alarmcarry: out lot=0x7D6F001A00D62480 [^\\n]* global=([0-9]+)",
+          "atLeast": 0
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in:0x7D6F001A00D62480"
+          ]
+        },
+        "note": "leave the lot in",
+        "waitS": 90
       },
       {
         "cmd": "set_speed",
