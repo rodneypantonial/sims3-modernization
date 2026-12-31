@@ -61,7 +61,7 @@
  },
  "jobs": [
   {
-   "id": "slcancel-leftover-drain-1230-ea",
+   "id": "slcancel-leftover-drain-1230-ea", "offOnPurpose": { "cloudedrecloudauto": "recloud-auto: verbs only snapshot and diff ids; a triggered re-cloud would disturb the quit mid page-in" },
    "note": "[est 18 min] Quit right after the script drain; control page-in first.",
    "asi": "game-copy/ts3native.asi.slcancel-leftover2-1230-ea169",
    "iniBase": "game-copy/ts3native.ini.release-queues-1230-ea169",
@@ -94,7 +94,7 @@
    "stopQueueOnFail": true
   },
   {
-   "id": "slcancel-leftover-mid-1230-ea",
+   "id": "slcancel-leftover-mid-1230-ea", "offOnPurpose": { "cloudedrecloudauto": "recloud-auto: verbs only snapshot and diff ids; a triggered re-cloud would disturb the quit mid page-in" },
    "note": "[est 23 min] Quit after 30 slices, page in, then save as a new file and reload.",
    "asi": "game-copy/ts3native.asi.slcancel-leftover2-1230-ea169",
    "iniBase": "game-copy/ts3native.ini.release-queues-1230-ea169",

@@ -50,8 +50,8 @@ export function parseTree(sources: string[]): Tree {
 }
 
 // the switches the job sets, in the order the run applies them: harness recloud default, profile lists, repro patches steps
-export function effectiveOff(t: Tree, j: any, repros: Map<string, Repro>): string[] {
-  const set = new Map<string, boolean>(), auto = recloudAutoFor(j, j.ourMods === false);
+export function effectiveOff(t: Tree, j: any, repros: Map<string, Repro>, queueWhy?: Record<string, string>): string[] {
+  const set = new Map<string, boolean>(), auto = recloudAutoFor(j, j.ourMods === false, reproIds(j).flatMap(id => repros.get(id)?.steps ?? []), queueWhy);
   if (auto !== null) set.set('cloudedrecloudauto', auto);
   for (const [list, v] of [[j.run?.profile?.fixesOn, true], [j.run?.profile?.fixesOff, false]] as const) for (const n of String(list ?? '').split(',').filter(Boolean)) set.set(n, v);
   for (const id of reproIds(j)) for (const s of repros.get(id)?.steps ?? []) if (s?.cmd === 'patches') for (const [n, v] of Object.entries(s.args ?? {})) if (typeof v === 'boolean') set.set(n, v);
@@ -61,10 +61,8 @@ export function effectiveOff(t: Tree, j: any, repros: Map<string, Repro>): strin
 export function deadSwitches(queue: string, json: any, repros: Map<string, Repro>, t: Tree): Finding[] {
   return jobsOf(json).flatMap(j => {
     if (j.ourMods === false) return [];
-    const off = effectiveOff(t, j, repros), steps = reproIds(j).flatMap(id => repros.get(id)?.steps ?? []);
+    const off = effectiveOff(t, j, repros, json?.offOnPurpose), steps = reproIds(j).flatMap(id => repros.get(id)?.steps ?? []);
     const out: Finding[] = [], say = (msg: string) => out.push({ rule: 'dead-switch', kind: 'violation', queue, msg: `job ${j.id}: ${msg}` });
-    if (j.recloudAuto !== true && !recloudAutoFor(j, false) && steps.some(s => JSON.stringify(s).includes('recloud-auto:')))
-      say('a repro step says "recloud-auto:" but queue.ts only reads the job\'s run object: add "recloudAuto": true');
     const dead = [...t.needs].filter(([n, req]) => t.shipped.has(n) && !off.includes(n) && off.some(o => req.has(o))).map(([n]) => n).sort();
     if (!dead.length) return out;
     const claims = JSON.stringify([j.note, json?.note, j.logRequire, j.logForbid, steps.filter(s => s?.cmd !== 'patches')]).toLowerCase();
@@ -73,7 +71,8 @@ export function deadSwitches(queue: string, json: any, repros: Map<string, Repro
     if (!claimed.length && off.every(o => !dead.some(d => t.needs.get(d)!.has(o)) || (typeof why[o] === 'string' && why[o]))) return out;
     const causes = off.filter(o => dead.some(d => t.needs.get(d)!.has(o)));
     say(`${causes.join(', ')} OFF (ships ON${causes.includes('cloudedrecloudauto') && j.recloudAuto !== true ? '; harness default without "recloudAuto": true' : ''}) kills ${dead.join(', ')}`
-      + (claimed.length ? `; claims to prove ${claimed.join(', ')}: turn the switch on` : ': turn it on or add "offOnPurpose": { "<switch>": "<reason>" }'));
+      + (claimed.length ? `; claims to prove ${claimed.join(', ')}: turn the switch on` : causes.includes('cloudedrecloudauto') ? ': set "recloudAuto": true, or, when the job forces each lot out with an op (the automatic trigger can hold the single re-cloud slot), add "offOnPurpose": { "<switch>": "<reason>" }'
+        : ': turn it on or add "offOnPurpose": { "<switch>": "<reason>" }'));
     return out;
   });
 }
@@ -108,6 +107,7 @@ if (process.argv.includes('--self-check') && /dead-switch\.ts$/.test(process.arg
   assert.equal(run({ offOnPurpose: { cloudedrecloudauto: '' } }).length, 1, 'empty reason');
   assert.match(run({ offOnPurpose: { cloudedrecloudauto: 'x' }, note: 'proves npc' })[0], /claims to prove npc/);
   assert.deepEqual(run({ ourMods: false }), []);
-  assert.match(run({ run: { repro: 'auto' } })[0], /only reads the job's run object/);
+  assert.deepEqual(run({ run: { repro: 'auto' } }), [], 'a repro step turns it on');
+  assert.match(run({})[0], /recloudAuto.*single re-cloud slot.*offOnPurpose/);
   console.log('dead-switch self-check ok');
 }

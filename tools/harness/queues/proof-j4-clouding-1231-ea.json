@@ -376,7 +376,7 @@
       }
     },
     {
-      "id": "j4-sv-gates",
+      "id": "j4-sv-gates", "offOnPurpose": { "cloudedrecloudauto": "forced lot ops only; the automatic trigger would leave re-clouded lots in the born list and hold the single re-cloud slot" },
       "note": "Sunset Valley: kCloudedSpawnGate, then kCloudedDestroyGate on a new game in the same process. ~18 min (estimate).",
       "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
       "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
@@ -524,7 +524,7 @@
       }
     },
     {
-      "id": "j4-ip-water",
+      "id": "j4-ip-water", "offOnPurpose": { "cloudedrecloudauto": "forced lot ops only; the automatic trigger would leave re-clouded lots in the born list and hold the single re-cloud slot" },
       "note": "Isla Paradiso: dive sites and beaches, then houseboats on a new game in the same process. ~45 min (estimate, not measured). Report only, not judged: grep the job log for cloudedborn: rules lot=... gangways=[1-9].",
       "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
       "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
@@ -699,7 +699,7 @@
       }
     },
     {
-      "id": "j4-tombs-egypt",
+      "id": "j4-tombs-egypt", "offOnPurpose": { "cloudedrecloudauto": "forced lot ops only; the automatic trigger would leave re-clouded lots in the born list and hold the single re-cloud slot" },
       "note": "Egypt tombs. ~18 min. Repro step 19 (re-cloud status) is satisfied by any re-clouded lot, not only a tomb.",
       "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
       "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
@@ -971,7 +971,7 @@
       }
     },
     {
-      "id": "j4-horsejump-ap",
+      "id": "j4-horsejump-ap", "offOnPurpose": { "cloudedrecloudauto": "forced lot ops only; the automatic trigger would leave re-clouded lots in the born list and hold the single re-cloud slot" },
       "note": "Appaloosa Plains horse jumps: saved with lots out, reloaded, connected jumps counted. ~17 min.",
       "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
       "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",

@@ -77,7 +77,7 @@
 // ts3agent package copied into build/ts3agent.package before the game starts, put back at the end (night-plan.ts, 2026-11-24).
 // --agent-package <path> sets it on every job without its own (night-plan.ts passes the chain's agent; ignored in vanilla mode).
 // recloudAuto: true keeps the in-play re-cloud trigger (switch cloudedrecloudauto, docs/416) on in this job; every other job (no
-//   recloud-auto: repro step either) sets it off after the counter gate and after each mid-job reload, read back
+//   recloud-auto: string in run or repro steps; offOnPurpose.cloudedrecloudauto keeps it off) sets it off after the counter gate and after each mid-job reload, read back
 // probeTestSqueeze: true starts ts3probe with --test-squeeze, the only switch that allows its TEST-ONLY address-space squeeze
 // (docs/51 §635, Atlas docs/040 §8 T1b); every other job's probe refuses it.
 // logForbid: { "<regex>": max lines } over the same copy (0 = the line must not appear, e.g. a replay audit MISMATCH); more turns the row FAIL.
@@ -252,6 +252,7 @@
 // until 2026-10-24 the asi came from native/ts3native/out/, which left an old build next to a job ini in Bin). The restored asi is
 // named from docs/data/builds.json; a WARN line says when it is not a release build. Windows-only by nature (TS3W.exe, taskkill).
 import { recloudAutoFor } from './recloud-auto.ts';
+import { reproIds } from './audit/lint-util.ts';
 import { diskGate, sweepSaves } from './cleanup.ts';
 import { backupGate } from './backup-docs.ts';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
@@ -3593,6 +3594,7 @@ assert.throws(() => parseQueue([{ ...pj('n'), memAtLoad: 'yes' }]), /memAtLoad/)
     assert.equal(recloudAutoFor({}, false), false, 'no run: off');
     assert.equal(recloudAutoFor({ recloudAuto: true }, false), true, 'queue key: on');
     assert.equal(recloudAutoFor({ run: { repro: { steps: [{ op: 'recloud-auto:now' }] } } }, false), true, 'a recloud-auto: step: on');
+    assert.equal(recloudAutoFor({}, false, [{ cmd: 'x', args: ['recloud-auto:now'] }]), true, 'the repro steps count too');
     assert.equal(recloudAutoFor({ recloudAuto: true, run: { x: 'recloud-auto:status' } }, true), null, 'vanilla / ourMods false: untouched');
     assert.throws(() => pj({ agentPackage: 'game-copy/x.asi' }), /agentPackage/);
     const adb = [{ name: 'ts3agent.package.t1', kind: 'ts3agent', sha256: 'ab'.repeat(32), created: '' }] as Build[];
@@ -5166,7 +5168,7 @@ for (const [n, j] of jobs.entries()) {
     const gate = counterGate(c0, j.minCounters);
     if (gate) throw new Error(`${gate}; refused, nothing run`);
     // docs/416: the re-cloud trigger off unless this job tests it (a fresh game start reads the tuning default), read back
-    const rcAuto = recloudAutoFor(j, noOurs(j));
+    const rcAuto = recloudAutoFor(j, noOurs(j), reproIds(j).flatMap(id => REPROS.find(r => r.id === id)?.steps ?? []), queueJson?.offOnPurpose);
     const setRecloudAuto = async () => {
       if (rcAuto === null) return;
       const res = (await agent('patches', { cloudedrecloudauto: rcAuto }).catch(() => null))?.result, got = res?.cloudedrecloudauto ?? res?.unlisted?.cloudedrecloudauto; // an unlisted switch reads back under unlisted
