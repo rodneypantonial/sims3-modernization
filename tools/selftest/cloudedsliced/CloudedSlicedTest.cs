@@ -111,6 +111,12 @@ static class CloudedSlicedTest
 
     static int Main()
     {
+        // the last check before a take-out: a normal try never gets more than the small limit; two time-outs, then more
+        double k = CloudedSlicedCore.kMaxMs;
+        Check(CloudedSlicedCore.CommitMs(true, 0) == k && CloudedSlicedCore.CommitMs(true, 1) == k, "commit: first two tries at the small limit");
+        Check(CloudedSlicedCore.CommitMs(true, 2) == 16 && CloudedSlicedCore.CommitMs(true, 3) == 32, "commit: larger steps after two time-outs");
+        Check(CloudedSlicedCore.CommitMs(true, 4) == 50 && CloudedSlicedCore.CommitMs(true, int.MaxValue) == 50, "commit: never past the ceiling");
+        Check(CloudedSlicedCore.CommitMs(false, 9) == k, "commit: switch off or not in play stays small");
         ManyLots();
         // §3 budget: clamp(W x 1.5 / F, 2, 10); F = (deadline - 1 s) / frame
         Check(CloudedSlicedCore.BudgetMs(600, 61000, 16, false, 0, 0, 0) == 2, "far deadline: floor 2 ms");

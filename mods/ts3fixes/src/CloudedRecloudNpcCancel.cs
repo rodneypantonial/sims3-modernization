@@ -150,7 +150,7 @@ namespace Ts3Fixes
             try { m = RtScan(Sims3.Gameplay.Queries.GetObjects<Sim>()); }
             catch (Exception x) { return "Sim check threw " + x.GetType().Name + " (unknown scope)"; }
             m.Cancel = true;
-            string why = RtNpcHold(lot, m, t0 + (long)RtCommitUs(), "the Sim check ran out of time (retry)");
+            string why = RtWhole(lot, m, t0);
             if (why != null || m.Nc.Count == 0) return why;
             return RtNcCancel(lot.LotId, m.Nc, p);
         }

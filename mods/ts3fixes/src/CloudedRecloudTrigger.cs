@@ -94,7 +94,7 @@ namespace Ts3Fixes
         static string RtDistText() { return " out-m=" + (int)RtOutM() + " cam-m=" + (int)RtCamM(); }
 
         // RcWorldLoaded: a new world forgets every clock (a re-entered lot starts idle from its first scan)
-        static void RtReset() { sRtSum.Clear(); sRtSkip.Clear(); sRtSumAt = 0; sRtBusyAt.Clear(); sRtCoolUntil.Clear(); sRtPhTries.Clear(); sRtLots.Clear(); sRtDist[0] = sRtDist[1] = 0; sRtPending = 0; sRtFresh = null; sRtNextScan = 0; sRtNow = false; sRtLast = "none"; sRtRound = null; RvReset(); }
+        static void RtReset() { sRtSum.Clear(); sRtSkip.Clear(); sRtSumAt = 0; sRtBusyAt.Clear(); sRtCoolUntil.Clear(); sRtPhTries.Clear(); sRtLots.Clear(); sRtSlow.Clear(); sRtSlowLogAt = 0; sRtDist[0] = sRtDist[1] = 0; sRtPending = 0; sRtFresh = null; sRtNextScan = 0; sRtNow = false; sRtLast = "none"; sRtRound = null; RvReset(); }
 
         static void RtMax(int slot, long us)
         {
@@ -418,9 +418,32 @@ namespace Ts3Fixes
         const string kRtMore = "more";
         static RtMovers sRtFresh;   // the scan of the last check before a take-out; RcRouteClear asks it in the same step
 
-        static double RtCommitUs() { return CloudedSlicedCore.CommitMs(ShortcutOn("cloudedwholecheck")) * 1000; }
+        const string kRtLate = "the Sim check ran out of time (retry)";
+        static readonly Dictionary<ulong, int> sRtSlow = new Dictionary<ulong, int>();   // lot -> last checks out of time; cleared when it goes out
+        static long sRtSlowLogAt;
+        static double RtCommitUs(ulong lot)
+        {
+            int late; sRtSlow.TryGetValue(lot, out late);
+            bool play = GameStates.IsLiveState && !GameStates.IsCasState && !GameStates.IsBuildBuyLikeState && !GameStates.IsEditTownState && !RcPaused();
+            return CloudedSlicedCore.CommitMs(play && ShortcutOn("cloudedwholecheck"), late) * 1000;
+        }
 
-        // the job's checks: fresh positions, whole, at most RtCommitUs (over it: refused, asked again). Ask only: RtMovers.Cancel stays false
+        // the last check before a take-out: every Sim in one step; t0 = before its scan
+        static string RtWhole(Lot lot, RtMovers m, long t0)
+        {
+            long limit = (long)RtCommitUs(lot.LotId);
+            string why = RtNpcHold(lot, m, t0 + limit, kRtLate);
+            long now = CbNowUs(), us = now - t0;
+            if (why == kRtLate) { int late; sRtSlow.TryGetValue(lot.LotId, out late); sRtSlow[lot.LotId] = late + 1; }
+            if ((why == kRtLate || us > (long)(CloudedSlicedCore.kMaxMs * 1000)) && (sRtSlowLogAt == 0 || now - sRtSlowLogAt >= 10000000))
+            {
+                sRtSlowLogAt = now;
+                DiagLine("recloud-auto: sim check lot=0x" + lot.LotId.ToString("X16") + " us=" + us + " limit-us=" + limit + " sims=" + m.At + "/" + m.L.Count + (why == kRtLate ? " timeout" : ""));
+            }
+            return why;
+        }
+
+        // the job's checks: fresh positions, whole, at most RtCommitUs (over it: refused, asked again, later with more time). Ask only: RtMovers.Cancel stays false
         static string RtNpcHold(Lot lot)
         {
             long t0 = CbNowUs();
@@ -434,7 +457,7 @@ namespace Ts3Fixes
                 Household hh = Household.ActiveHousehold;
                 if (hh == null || Cb2HomeGate(lot, CloudedCore.kCloudable, hh) != CloudedCore.kCloudable || RkExemptSimOn(lot)) return "home: household-scope or unknown at the commit";
             }
-            return RtNpcHold(lot, sRtFresh, t0 + (long)RtCommitUs(), "the Sim check ran out of time (retry)");
+            return RtWhole(lot, sRtFresh, t0);
         }
 
         // over = the answer when the time is up; the next call for the same lot goes on behind the last Sim asked
@@ -699,7 +722,7 @@ namespace Ts3Fixes
             string outs = "";
             if (a == 0)
             {
-                c[kRt + 2]++; sRtBusyAt.Remove(id); sRtCoolUntil.Remove(id);
+                c[kRt + 2]++; sRtBusyAt.Remove(id); sRtCoolUntil.Remove(id); sRtSlow.Remove(id);
                 RtLot l = RtOf(id); Lot lot = LotManager.GetLot(id);
                 l.Home = lot != null && lot.Household != null; if (l.Home) sRtHomeOuts++;
                 l.N++; l.Out = true; l.OutAt = now; l.Outs.Add(now);
