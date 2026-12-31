@@ -558,6 +558,7 @@
    },
    "timeoutMin": 172,
    "logRequire": {
+    "^ts3fixes: cloudedborn: rules lot=0x[0-9A-F]{16} vacant=1( |$)": 1,
     "^ts3fixes: cloudedborn: roundtrip listed [1-9][0-9]* equal [0-9]+ differs 0 ": 1,
     "^ts3fixes: cloudedborn: homes-at-load arrival why=arrival [a-z -]+ candidates=0 born=0 left=0$": 1,
     "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=play flow rc=0 ": 1,
@@ -638,6 +639,7 @@
    },
    "timeoutMin": 172,
    "logRequire": {
+    "^ts3fixes: cloudedborn: rules lot=0x[0-9A-F]{16} vacant=1( |$)": 1,
     "^ts3fixes: cloudedborn: roundtrip listed [1-9][0-9]* equal [0-9]+ differs 0 ": 1,
     "^ts3fixes: cloudedborn: homes-at-load arrival why=arrival [a-z -]+ candidates=0 born=0 left=0$": 1,
     "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=play flow rc=0 ": 1,
@@ -718,6 +720,7 @@
    },
    "timeoutMin": 205,
    "logRequire": {
+    "^ts3fixes: cloudedborn: rules lot=0x[0-9A-F]{16} vacant=1( |$)": 1,
     "^ts3fixes: cloudedborn: roundtrip listed [1-9][0-9]* equal [0-9]+ differs 0 ": 1,
     "^ts3fixes: cloudedborn: homes-at-load arrival why=arrival [a-z -]+ candidates=0 born=0 left=0$": 1,
     "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=play flow rc=0 ": 1,

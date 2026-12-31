@@ -318460,7 +318460,7 @@
     "save": "menu",
     "fix": "docs/370 sec. 216 homes at load (kCloudedHomesAtLoad): empty homes born at the mark, paged in whole before EA places a household",
     "bug": "docs/370 sec. 167 kept every home-capable lot loaded while the household was unknown at the mark (EA logs: SV 61, China 30, France 44 lots)",
-    "note": "UNVERIFIED (static only, 2026-12-11). SV game 1 + China first visit (mark with the household unknown: the empty base camp and empty homes born), SV game 2 + China again (arrival: world-start and deeds pre-hooks page the base camp / vacation homes in before ChooseHomeLot and MoveIn), round trip, travel home.",
+    "note": "UNVERIFIED (static only, 2026-12-11). SV game 1 + China first visit (mark with the household unknown: base camp and travel homes stay loaded), SV game 2 + China again (arrival: world-start and deeds pre-hooks page the base camp / vacation homes in before ChooseHomeLot and MoveIn), round trip, travel home.",
     "expect": "homes-at-load arrival lines, no unfinished household, no household-born / held-born, status left 0, roundtrip differs 0",
     "steps": [
       {
