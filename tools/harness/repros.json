@@ -214556,8 +214556,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330,
-          "sameMaxS": 330
+          "oneFlip": "the polled dialog title is absent until the one dialog opens; nothing counts up before it",
+          "maxS": 330
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -215767,8 +215767,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330,
-          "sameMaxS": 330
+          "oneFlip": "the polled dialog title is absent until the one dialog opens; nothing counts up before it",
+          "maxS": 330
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -215907,8 +215907,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 600,
-          "sameMaxS": 600
+          "oneFlip": "world change: the polled in_world flag turns true once, when the new world reaches live mode",
+          "maxS": 600
         },
         "note": "arrived, live mode"
       },
@@ -215974,8 +215974,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 600,
-          "sameMaxS": 600
+          "oneFlip": "world change: the polled in_world flag turns true once, when the new world reaches live mode",
+          "maxS": 600
         },
         "note": "home, live mode"
       },
@@ -216143,8 +216143,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 600,
-          "sameMaxS": 600
+          "oneFlip": "world change: the polled in_world flag turns true once, when the new world reaches live mode",
+          "maxS": 600
         },
         "note": "arrived, live mode"
       },
@@ -438340,8 +438340,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330,
-          "sameMaxS": 330
+          "oneFlip": "the polled dialog title is absent until the one dialog opens; nothing counts up before it",
+          "maxS": 330
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -439357,8 +439357,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330,
-          "sameMaxS": 330
+          "oneFlip": "the polled dialog title is absent until the one dialog opens; nothing counts up before it",
+          "maxS": 330
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -531627,8 +531627,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330,
-          "sameMaxS": 330
+          "oneFlip": "the polled dialog title is absent until the one dialog opens; nothing counts up before it",
+          "maxS": 330
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -531752,8 +531752,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330,
-          "sameMaxS": 330
+          "oneFlip": "the polled dialog title is absent until the one dialog opens; nothing counts up before it",
+          "maxS": 330
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -538857,8 +538857,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330,
-          "sameMaxS": 330
+          "oneFlip": "the polled dialog title is absent until the one dialog opens; nothing counts up before it",
+          "maxS": 330
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -539676,8 +539676,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330,
-          "sameMaxS": 330
+          "oneFlip": "the polled dialog title is absent until the one dialog opens; nothing counts up before it",
+          "maxS": 330
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -542203,8 +542203,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330,
-          "sameMaxS": 330
+          "oneFlip": "the polled dialog title is absent until the one dialog opens; nothing counts up before it",
+          "maxS": 330
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
