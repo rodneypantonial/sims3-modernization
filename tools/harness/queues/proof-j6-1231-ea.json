@@ -148,7 +148,7 @@
  "jobs": [
   {
    "id": "cloud-j6-aged-sv",
-   "offOnPurpose": { "cloudedrecloudauto": "Every re-cloud in this job is a forced harness op. The switches that go dead with it act only in the automatic trigger, which could hold the single re-cloud slot against the forced op." },
+   "offOnPurpose": { "cloudedrecloudauto": "ages one lot with a coop and fishing spots by 4 days and a season change while it is out; a trigger take-out could take it before the coop is placed" },
    "note": "[est 33 min] stress: Aged lot: catch-up, season jump, coop eggs, fishing spots, holiday lights, fish tank dirt, wildflower skip, spawner catch-up, on the shipped EA ini.",
    "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
    "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",

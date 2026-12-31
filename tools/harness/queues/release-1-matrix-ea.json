@@ -14,7 +14,7 @@
  "jobs": [
   {
    "id": "release-matrix-bp-smoke-ea",
-   "offOnPurpose": { "cloudedrecloudauto": "Every re-cloud in this job is a forced harness op. The switches that go dead with it act only in the automatic trigger, which could hold the single re-cloud slot against the forced op." },
+   "offOnPurpose": { "cloudedrecloudauto": "baseline of the reload case: the clouded lot is compared after each load; the trigger would cloud lots the census does not expect" },
    "note": "[est 25 min] Baseline without the auto re-cloud trigger. case reload only: save off and on, load each, compare the clouded lot. Shipped CarrySaveArmed=0: no lot stays out during a save, so this proves the page-in path (carried=0, page-in proof per save (save-matrix.ts lots-in-at-save), recloud in census=equal).",
    "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
    "iniBase": "game-copy/ts3native.ini.release-queues-1230-ea169",
@@ -127,7 +127,7 @@
   },
   {
    "id": "release-matrix-alarmcarry-ea",
-   "offOnPurpose": { "cloudedrecloudauto": "Every re-cloud in this job is a forced harness op. The switches that go dead with it act only in the automatic trigger, which could hold the single re-cloud slot against the forced op." },
+   "offOnPurpose": { "cloudedrecloudauto": "counts catchupcarry lines for one lot across a save and reload; alarms carried for other taken lots would add lines" },
    "note": "AlarmCarryAll: clouded-alarmcarry-reload-sv (new game, Sunset Valley). NOT RUN.",
    "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
    "iniBase": "game-copy/ts3native.ini.release-queues-1230-ea169",
@@ -167,7 +167,7 @@
   },
   {
    "id": "release-matrix-damaged-ea",
-   "offOnPurpose": { "cloudedrecloudauto": "Every re-cloud in this job is a forced harness op. The switches that go dead with it act only in the automatic trigger, which could hold the single re-cloud slot against the forced op." },
+   "offOnPurpose": { "cloudedrecloudauto": "damages a second page copy of lot 0x6C11001CBF267060 and runs a read check; a trigger take-out could rewrite that lot's pages after the damage" },
    "note": "Stress case (not normal play). Damaged page case: page and second copy of a clouded lot damaged in the scratch save sidecar only; the save goes through, then the older page repairs the lot.",
    "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
    "iniBase": "game-copy/ts3native.ini.release-queues-1230-ea169",
@@ -211,7 +211,7 @@
   },
   {
    "id": "release-matrix-pageinfirst-ea",
-   "offOnPurpose": { "cloudedrecloudauto": "Every re-cloud in this job is a forced harness op. The switches that go dead with it act only in the automatic trigger, which could hold the single re-cloud slot against the forced op." },
+   "offOnPurpose": { "cloudedrecloudauto": "the first save must be refused and retried after a page-in of the lot the job took out; a trigger take-out could put a second lot into the retry" },
    "note": "[est 12 min] SavePageInFirst: first page-in try of a save refused, the retry pages the lot in. NOT RUN.",
    "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
    "iniBase": "game-copy/ts3native.ini.release-queues-1230-ea169",

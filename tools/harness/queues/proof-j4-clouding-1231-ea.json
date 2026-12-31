@@ -307,7 +307,7 @@
   "jobs": [
     {
       "id": "j4-smoke",
-      "offOnPurpose": { "cloudedrecloudauto": "No step or check of this job needs the trigger to take a lot out (lots that are out come from the load marks or the job's own ops); a background take-out could change the state the job compares." },
+      "offOnPurpose": { "cloudedrecloudauto": "only counts horse jumps in Appaloosa Plains new games; a background take-out would change that count" },
       "note": "SMOKE: Appaloosa Plains loads and jumps are counted. A failure here voids j4-horsejump-ap. ~8 min.",
       "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
       "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",

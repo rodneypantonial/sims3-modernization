@@ -224,7 +224,7 @@
  "jobs": [
   {
    "id": "farwake-1231-ea",
-   "offOnPurpose": { "cloudedrecloudauto": "Every re-cloud in this job is a forced harness op. The switches that go dead with it act only in the automatic trigger, which could hold the single re-cloud slot against the forced op." },
+   "offOnPurpose": { "cloudedrecloudauto": "measures the far wake of one held NPC home after a camera wake; a background take-out would hold the single re-cloud slot or wake and take other homes during the hold" },
    "note": "forced setup, real wake. [est 14 min] L6 far wake only: unloaddesimfarblock + unloaddesimfarwake on (repro patches step), resident + visitor held on one clouded NPC home, camera wake. HOLLOW when no take / visitor. S4 and token prune: see handoff.",
    "asi": "game-copy/ts3native.asi.OPEN-ea169",
    "iniBase": "game-copy/ts3native.ini.OPEN-ea169",

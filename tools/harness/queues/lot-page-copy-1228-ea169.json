@@ -7,7 +7,7 @@
  "jobs": [
   {
    "id": "page-copy-save-ea169",
-   "offOnPurpose": { "cloudedrecloudauto": "Every re-cloud in this job is a forced harness op. The switches that go dead with it act only in the automatic trigger, which could hold the single re-cloud slot against the forced op." },
+   "offOnPurpose": { "cloudedrecloudauto": "marks and damages the page files of lot 0x6C11001CBF267060 as saved; a trigger take-out would write more pages into the same save copy" },
    "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
    "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
@@ -41,7 +41,7 @@
   },
   {
    "id": "page-copy-hdr-ea169",
-   "offOnPurpose": { "cloudedrecloudauto": "Every re-cloud in this job is a forced harness op. The switches that go dead with it act only in the automatic trigger, which could hold the single re-cloud slot against the forced op." },
+   "offOnPurpose": { "cloudedrecloudauto": "damages the page header of lot 0x6C11001CBF267060 and reads the copy made at the next load; the lots out must be the ones the job put out" },
    "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
    "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",

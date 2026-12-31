@@ -34,7 +34,7 @@
  "jobs": [
   {
    "id": "cloud-fp-party-br",
-   "offOnPurpose": { "cloudedrecloudauto": "Every re-cloud in this job is a forced harness op. The switches that go dead with it act only in the automatic trigger, which could hold the single re-cloud slot against the forced op." },
+   "offOnPurpose": { "cloudedrecloudauto": "checks the party homes against the loaded NPC homes it re-clouded before the party; a trigger take-out changes which homes are out when EA picks the host" },
    "note": "[est 15 min] stress: NPC party pages its born host home in.",
    "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
    "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
@@ -61,7 +61,7 @@
   },
   {
    "id": "cloud-fp-meteor-ol",
-   "offOnPurpose": { "cloudedrecloudauto": "Every re-cloud in this job is a forced harness op. The switches that go dead with it act only in the automatic trigger, which could hold the single re-cloud slot against the forced op." },
+   "offOnPurpose": { "cloudedrecloudauto": "compares spawner state on one lot across a dirty trip and a meteor; a trigger take-out during ultra speed could take that lot or another spawner lot first" },
    "note": "[est 20 min] stress: random meteor draws among loaded lots only; born lots equal their world state after it. Space rocks stay, none expected gone.",
    "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
    "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",

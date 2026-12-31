@@ -9,7 +9,7 @@
  "jobs": [
   {
    "id": "smoke-refuse-first-spawnclear-proof-merged1-1230-ea",
-   "offOnPurpose": { "cloudedrecloudauto": "Every re-cloud in this job is a forced harness op. The switches that go dead with it act only in the automatic trigger, which could hold the single re-cloud slot against the forced op." },
+   "offOnPurpose": { "cloudedrecloudauto": "compares the loads of a refused first save with the OFF load per class; a background take-out would make the lots out differ between those loads" },
    "note": "[est 28 min] --setup-repro bp-new-born-live, --refuse-first, case reload. timeoutMin 95 = start 3 + setup 30 (new game twice, fill cap 20, save and load; ~7 measured without them, ~3 for them) + seed retries 12 + hold 15 (up to 40 lots) + 5 spare + save 10 + re-cloud, save, reload 15 + the in-game load of the refusing save 5. Lot 0x6C1100342B1C14A0 is never picked (known round-trip differences, docs/370). Moving types: judged per class on the refusing-save and OFF loads, not on the ON load. HOLLOW lines start \"FAIL: hollow repro:\".",
    "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
    "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
