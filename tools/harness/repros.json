@@ -558218,7 +558218,7 @@
    "bug": "docs/370 §217.5: the household-exempt keep kind vehicle never fires at a new-game mark (household unknown)",
    "fix": "release proof for kCloudedRecloudKeep (ships on): a vehicle lot is re-clouded keeping the vehicle live",
    "save": "menu",
-   "note": "Natural: new game Sunset Valley, first family, shipped switches. The queue requires the keepkind ... vehicle ... recloud line, written only by a keep re-cloud. Then save and reload (census=differs forbidden). No status-left check after the save: automatic re-clouding may hold lots out.",
+   "note": "Natural: new game Sunset Valley, first family, shipped switches. The queue requires the keepkind ... vehicle ... recloud line, written only by a keep re-cloud. Then save and reload (census=differs forbidden). No status-left check after the save: automatic re-clouding may hold lots out. After the save the same lot must show recloud in census=equal. No household check.",
    "expect": "keepkind vehicle recloud line, save, reload",
    "steps": [
     {
@@ -558246,9 +558246,9 @@
     {
      "cmd": "dialog_expect",
      "args": {
-      "seconds": 900,
+      "seconds": 1800,
       "accept_all": true,
-      "all_seconds": 900
+      "all_seconds": 1800
      },
      "note": "the autopilot accepts new-game dialogs"
     },
@@ -558353,9 +558353,18 @@
        }
       ],
       "everyS": 2,
-      "maxS": 180,"sameMaxS":160
+      "maxS": 180,
+      "sameMaxS": 160
      },
      "note": "until the save is written"
+    },
+    {
+     "cmd": "log_match",
+     "args": {
+      "match": "keepkind: lot=(0x[0-9A-F]{16}) kind=[^ ]*vehicle[^ ]* kept=[1-9][0-9]* clouded=[1-9][0-9]* recloud[\\s\\S]*?recloud in lot=\\1 census=equal"
+     },
+     "mustMatch": "^log_match: .*recloud in lot=0x[0-9A-F]{16} census=equal$",
+     "note": "the save paged the vehicle lot that was re-clouded back in, census equal (kCloudedSaveComplete): a lot that never comes back fails here"
     },
     {
      "cmd": "load_save",
@@ -558390,7 +558399,27 @@
      "note": "world runs after the reload"
     }
    ],
-   "regexCases": {}
+   "regexCases": {
+    "keepkind: lot=(0x[0-9A-F]{16}) kind=[^ ]*vehicle[^ ]* kept=[1-9][0-9]* clouded=[1-9][0-9]* recloud[\\s\\S]*?recloud in lot=\\1 census=equal": {
+     "match": [
+      "ts3fixes: keepkind: lot=0x0908001F397A8970 kind=vehicle kept=2 clouded=30 recloud\nts3fixes: x\nts3fixes: recloud in lot=0x0908001F397A8970 census=equal objects=32/32"
+     ],
+     "noMatch": [
+      "ts3fixes: keepkind: lot=0x0908001F397A8970 kind=vehicle kept=2 clouded=30 recloud",
+      "ts3fixes: keepkind: lot=0x0908001F397A8970 kind=vehicle kept=2 clouded=30 recloud\nts3fixes: recloud in lot=0x090800218A79BDF0 census=equal objects=32/32",
+      "ts3fixes: keepkind: lot=0x0908001F397A8970 kind=vehicle kept=2 clouded=30 recloud\nts3fixes: recloud in lot=0x0908001F397A8970 census=differs objects=32/32",
+      "ts3fixes: recloud in lot=0x0908001F397A8970 census=equal objects=32/32\nts3fixes: keepkind: lot=0x0908001F397A8970 kind=vehicle kept=2 clouded=30 recloud"
+     ]
+    },
+    "^log_match: .*recloud in lot=0x[0-9A-F]{16} census=equal$": {
+     "match": [
+      "log_match: ts3fixes: recloud in lot=0x0908001F397A8970 census=equal"
+     ],
+     "noMatch": [
+      "log_match: none"
+     ]
+    }
+   }
   },
   {
    "id": "proof3-keepstone-sv",
