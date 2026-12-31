@@ -1,5 +1,5 @@
-// Own page writer, work package 1's native half as the adapter sees it. NOT BUILT YET: every answer here refuses, none succeeds.
-// WP1 replaces the bodies with its icalls (and raises PwCheckCore.kIcVersion with them: a missing icall jumps to address 0).
+// Own page writer, work package 1's native half as the adapter sees it (clouded-pw-ic.inl). Seal, the pack job and the door ids
+// are NOT BUILT: they refuse, so Ready() stays false and no take starts. CloudedIc guards an older or unregistered ts3native.
 namespace Ts3Fixes
 {
     public static class PwNat
@@ -9,13 +9,13 @@ namespace Ts3Fixes
         // PwNatOpen(id) @ 65882cbac0: finds the native lot itself. -2 = not now (no world, a save being written, lot missing or empty), nothing opened:
         // the lot stays loaded and is tried again after the pause. Abort on a closed writer does nothing.
         // 0 open, -10 address row missing, -11 busy, -12 to -18 an opening step failed, -19 fault
-        public static int Open(ulong id) { return -1; }
-        public static int Start(ulong[] ids) { return -1; }               // PwNatStart, after the managed seed: 0 = started. It keeps the pointer: copy the ids
-        public static int Slice(long budgetUs) { return -1; }             // PwNatStep: 1 more, 0 all native records written, below 0 ended
+        public static int Open(ulong id) { return CloudedIc.PwOpen((uint)id, (uint)(id >> 32)); }
+        public static int Start(ulong[] ids) { return CloudedIc.PwStart(ids); } // PwNatStart, after the managed seed: 0 = started. It keeps the pointer: copy the ids
+        public static int Slice(long budgetUs) { return CloudedIc.PwSlice(budgetUs); } // PwNatStep: 1 more, 0 all native records written, below 0 ended
         public static int Seal() { return -1; }                           // PwNatSeal: 0 = page complete in the temp file, not renamed; else closed and thrown away
         // PwNatAbort: any state, any number of calls. Never between a good Seal and the swap: the temp page belongs to the take then.
-        public static void Abort() { }
-        public static int TaskCtx(ulong[] ids) { return -1; }             // script contexts of these objects; below 0 = unknown = a script
+        public static void Abort() { CloudedIc.PwAbort(); }
+        public static int TaskCtx(ulong[] ids) { return CloudedIc.PwTaskCtx(ids); } // script contexts of these objects; below 0 = unknown = a script
     }
 
     // clouded-pw-pack.inl is in the asi, its icalls are not: same rule, refuse

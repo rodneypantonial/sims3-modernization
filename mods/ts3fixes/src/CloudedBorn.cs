@@ -96,6 +96,11 @@ namespace Ts3Fixes
         // file worker ([Clouded] Offload). 1 posted, 0 not a paged row / one in flight, -1 off
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int Prefetch(uint lo, uint hi);
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int RcKeep(int op, uint lo, uint hi, uint objLo, uint objHi);   // docs/370 §217.6 (ic version 12)
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int PwTaskCtx(ulong[] ids);   // PwNat (ic version 24)
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int PwOpen(uint lo, uint hi);
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int PwStart(ulong[] ids);
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int PwSlice(long budgetUs);
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern void PwAbort();
     }
 
     // docs/370 §113: the only callers of CloudedNative besides Fixes.CbLive. ts3native registers the icalls only when [Clouded]
@@ -172,6 +177,11 @@ namespace Ts3Fixes
         public static int CallerFrames(char[] buf) { return Fixes.CbLive() && buf != null && CloudedNative.Version() >= 10 ? CloudedNative.CallerFrames(buf) : -1; }   // docs/370 §159.3: -1 = no answer, read StackTrace
         // docs/370 §217.6: 0 probe (1 = keep re-cloud live), 1 clear, 2 add a dropped id, 3 count, 4 kept count; -1 = off or older ts3native
         public static int RcKeep(int op, uint lo, uint hi, uint objLo, uint objHi) { return Fixes.CbLive() && CloudedNative.Version() >= 12 ? CloudedNative.RcKeep(op, lo, hi, objLo, objHi) : -1; }
+        public static int PwTaskCtx(ulong[] ids) { return Fixes.CbLive() && CloudedNative.Version() >= 24 ? CloudedNative.PwTaskCtx(ids) : -1; }
+        public static int PwOpen(uint lo, uint hi) { return Fixes.CbLive() && CloudedNative.Version() >= 24 ? CloudedNative.PwOpen(lo, hi) : -1; }
+        public static int PwStart(ulong[] ids) { return Fixes.CbLive() && CloudedNative.Version() >= 24 ? CloudedNative.PwStart(ids) : -1; }
+        public static int PwSlice(long budgetUs) { return Fixes.CbLive() && CloudedNative.Version() >= 24 ? CloudedNative.PwSlice(budgetUs) : -1; }
+        public static void PwAbort() { if (Fixes.CbLive() && CloudedNative.Version() >= 24) CloudedNative.PwAbort(); }
         public static int Prefetch(uint lo, uint hi) { return Fixes.CbLive() && CloudedNative.Version() >= 11 ? CloudedNative.Prefetch(lo, hi) : -1; }   // docs/395: -1 = off or older ts3native
         public static int LodDist() { return Fixes.CbLive() && CloudedNative.Version() >= 16 ? CloudedNative.LodDist() : 0; }   // docs/1007: 0 = none, off or older ts3native
         public static ulong TakeRequest() { return Fixes.CbLive() && CloudedNative.Version() >= 16 ? CloudedNative.TakeRequest() : 0; }   // docs/1008: 0 = none, off or older ts3native

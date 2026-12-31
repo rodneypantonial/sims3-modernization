@@ -1,0 +1,89 @@
+// Offline test of the PwNat icalls (native/ts3native/clouded-pw-ic.inl) and of "switch cloudedownpage at 0 reaches none of them".
+//   node tools/selftest/pwnatbodies/run.ts [--mutate]
+import { execFileSync, spawnSync } from 'node:child_process';
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+
+const ROOT = resolve(import.meta.dirname, '..', '..', '..');
+const OUT = join(ROOT, 'build', 'selftest', 'pwnatbodies');
+const NAT = join(ROOT, 'native', 'ts3native');
+const SRCDIR = join(ROOT, 'mods', 'ts3fixes', 'src');
+const lf = (p: string) => readFileSync(p, 'utf8').replace(/\r\n/g, '\n');
+
+// ---- the switch ----
+const cs = new Map(readdirSync(SRCDIR).filter((f) => f.endsWith('.cs')).map((f) => [f, lf(join(SRCDIR, f)).replace(/\/\/.*/g, '')]));
+export function switchProblems(src: Map<string, string>, cpp: string): string[] {
+  const bad: string[] = [];
+  const only = (re: RegExp, file: string) => { for (const [f, s] of src) if (f !== file && re.test(s)) bad.push(`${re.source} used in ${f}`); };
+  only(/CloudedIc\.Pw/, 'CloudedPwNat.cs');
+  only(/\bPwNat\.(Open|Start|Slice|Abort|TaskCtx)\b/, 'CloudedPwAdapter.cs');
+  const all = [...src.values()].join('\n');
+  if (!/bool Ready\(\) \{ return false; \}/.test(src.get('CloudedPwNat.cs') ?? '')) bad.push('PwNat.Ready is not a constant refusal: PwOn logs it with the switch at 0');
+  if (!/if \(why == null && PwOn\(\)\)[\s\S]{0,2000}?PwBegin\(/.test(src.get('CloudedRecloud.cs') ?? '')) bad.push('PwBegin is not behind PwOn');
+  if ((all.match(/\bPwBegin\(/g) ?? []).length !== 2) bad.push('PwBegin has another caller');
+  if ((all.match(/\bnew Pw(Port|Play)\(/g) ?? []).length !== 2) bad.push('PwPort or PwPlay is made elsewhere');
+  for (const n of ['TaskCtx', 'Open', 'Start', 'Slice', 'Abort'])
+    if ((cpp.match(new RegExp(`ClIcPw${n}\\b`, 'g')) ?? []).length !== 1) bad.push(`ClIcPw${n}: more in clouded.cpp than its registration`);
+  return bad;
+}
+const view = cs;
+const problems = switchProblems(view, lf(join(NAT, 'clouded.cpp')));
+for (const p of problems) console.log(`FAIL switch: ${p}`);
+let bad = problems.length ? 1 : 0;
+
+// ---- the icalls ----
+mkdirSync(OUT, { recursive: true });
+const vs = execFileSync(join(process.env['ProgramFiles(x86)']!, 'Microsoft Visual Studio/Installer/vswhere.exe'),
+  ['-latest', '-products', '*', '-requires', 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64', '-property', 'installationPath'], { encoding: 'utf8' }).trim();
+copyFileSync(join(import.meta.dirname, 'pwic-test.cpp'), join(OUT, 'pwic-test.cpp'));
+writeFileSync(join(OUT, 'b.cmd'), `@call "${vs}\\VC\\Auxiliary\\Build\\vcvars32.bat" >nul 2>nul\r\n@cd /d "%~dp0"\r\n@cl /nologo /O2 /MT /EHa- /W4 /WX /wd4505 /wd4100 /wd4127 /Fet.exe pwic-test.cpp\r\n`);
+const SRC = lf(join(NAT, 'clouded-pw-ic.inl'));
+function run(src: string) {
+  writeFileSync(join(OUT, 'clouded-pw-ic.inl'), src);
+  const b = spawnSync('cmd.exe', ['/d', '/c', join(OUT, 'b.cmd')], { encoding: 'utf8', timeout: 300e3 });
+  if (b.status !== 0) return { built: false, rc: -1, text: b.stdout };
+  const r = spawnSync(join(OUT, 't.exe'), [], { encoding: 'utf8', timeout: 60e3 });
+  return { built: true, rc: r.status, text: r.stdout };
+}
+const base = run(SRC);
+console.log(base.text.trim().slice(0, 3000));
+if (base.rc !== 0) bad = 1;
+
+const muts: [string, string, string][] = [
+  ['any thread', '*(const DWORD*)(uintptr_t)PW_SIM_TID == GetCurrentThreadId()', 'true'],
+  ['task asked when not live', 'if (!g_clLive || !ids || !PwIcOnSim()) return -1;', 'if (!ids || !PwIcOnSim()) return -1;'],
+  ['task count wrong', '*(const uint32_t*)((const u8*)ids + 8));', '1);'],
+  ['task elements off', 'PwNatTaskCtx((const uint64_t*)((const u8*)ids + 16)', 'PwNatTaskCtx((const uint64_t*)((const u8*)ids + 8)'],
+  ['a task fault means none', '__except (EXCEPTION_EXECUTE_HANDLER) { return -1; }', '__except (EXCEPTION_EXECUTE_HANDLER) { return 0; }'],
+  ['open swaps the id halves', 'ClU(lo, hi)', 'ClU(hi, lo)'],
+  ['open keeps old progress', 'if (!rc) memset', 'if (rc) memset'],
+  ['start without open', '|| !PwNatOpenNow()) return kPwNatState;\n    __try {\n        const int n', ') return kPwNatState;\n    __try {\n        const int n'],
+  ['start keeps the managed array', 'g_pwIcIds, (uint32_t)n)', '(const uint64_t*)((const u8*)ids + 16), (uint32_t)n)'],
+  ['start success reads as a failure', 'return rc == 1 ? 0 : rc;', 'return rc;'],
+  ['too many ids accepted', '|| n > PW_IC_IDS', ''],
+  ['slice without open', 'if (!g_clLive || !PwIcOnSim() || !PwNatOpenNow()) return kPwNatState;', 'if (!g_clLive || !PwIcOnSim()) return kPwNatState;'],
+  ['budget not clamped', 'budgetUs > 1000000 ? 1000000u : ', ''],
+  ['abort keeps the progress', 'if (PwIcOnSim()) memset', 'if (false) memset'],
+];
+if (process.argv.includes('--mutate') && !bad) {
+  let killed = 0;
+  for (const [name, from, to] of muts) {
+    const hit = SRC.includes(from), r = run(SRC.replace(from, () => to));
+    if (hit && r.built && r.rc !== 0 && r.text.includes('FAIL line')) { killed++; continue; }
+    bad++;
+    console.log(`${!hit ? 'BAD PATTERN' : !r.built ? 'DOES NOT BUILD' : `SURVIVED rc=${r.rc}`}: ${name}`);
+  }
+  const swap: [string, string, string, string][] = [
+    ['ready says yes', 'CloudedPwNat.cs', 'bool Ready() { return false; }', 'bool Ready() { return true; }'],
+    ['take without the switch', 'CloudedRecloud.cs', 'why == null && PwOn()', 'why == null'],
+    ['icall from outside', 'CloudedRecloud.cs', 'why == null && PwOn()', 'why == null && PwOn() && CloudedIc.PwOpen(0, 0) == 0'],
+  ];
+  for (const [name, f, from, to] of swap) {
+    const m = new Map(view).set(f, view.get(f)!.replace(from, () => to));
+    if (switchProblems(m, lf(join(NAT, 'clouded.cpp'))).length > problems.length) { killed++; continue; }
+    bad++;
+    console.log(`SURVIVED: ${name}`);
+  }
+  console.log(`pwnatbodies mutants: ${killed}/${muts.length + swap.length} killed`);
+}
+process.exit(bad ? 1 : 0);

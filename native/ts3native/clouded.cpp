@@ -128,7 +128,7 @@ typedef void* ClP;
 // mutant: ["the ext word of a row is not told", "if (what == 5) return k < 0", "if (what == 99) return k < 0"]
 // mutant: ["a failed save leaves its rows staged", "if (result) g_clStageN = -1;", ""]
 // mutant: ["a good save drops its rows", "if (result) g_clStageN = -1;", "g_clStageN = -1;"]
-static const int CL_VERSION = 1, CL_IC_VERSION = 23, CL_MAX = 512, CL_KEEP = 5;  // docs/370 §53 S2: manifests are never pruned; CL_KEEP only sizes the page-prune scan
+static const int CL_VERSION = 1, CL_IC_VERSION = 24, CL_MAX = 512, CL_KEEP = 5;  // docs/370 §53 S2: manifests are never pruned; CL_KEEP only sizes the page-prune scan
 // Skip-list row layout: ONE table, docs/370 §55 (managed twin: CloudedCore kFlag* / kExt*). Two 32-bit words per row.
 // flags: 0 FOREIGN, 1 VACANT, 2 REFILL, 3 WBDATA (native), 4 KEEPS, 5 PROXY, 6-22 reader-proxy record (§52, written by
 //        managed CloudedReaderProxyCore: kinds 6-8, window start 9-15, window end 16-22), 23 PAGED (re-cloud page row), 24-31 stored venue type (§60 B3)
@@ -5042,6 +5042,7 @@ static DWORD __cdecl ClIcCensus(int op, DWORD lo, DWORD hi, DWORD count, DWORD c
 #include "clouded-pw-native.inl"  // page writer WP1: the frame of a lot save in slices; no caller yet
 #include "clouded-pw-ops.inl"  // page writer WP1: the real PwNatOps
 #include "clouded-pw-ea.inl"  // page writer WP1: EA calls behind open, seal, close
+#include "clouded-pw-ic.inl"  // page writer: ts3fixes' PwNat (ic version 24)
 // Bytes from p to the end of its Boehm block (same header lookup as monojit GcSize / GC_base 0x00E4DC30, uncapped); 0 = none.
 static unsigned ClRwhGcRoom(const void* p) {
     __try {
@@ -5120,6 +5121,9 @@ static const struct { const char* name; const void* fn; } kClIcs[] = {  // file 
         {"Ts3Fixes.CloudedNative::CallerFrames", (const void*)ClIcCallerFrames},  // docs/370 §159.3 (ic version >= 10)
         {"Ts3Fixes.CloudedNative::Prefetch", (const void*)ClIcPrefetch},  // docs/395 (ic version 11)
         {"Ts3Fixes.CloudedNative::RcKeep", (const void*)ClIcRcKeep},  // docs/370 §217.6 (ic version 12)
+        {"Ts3Fixes.CloudedNative::PwTaskCtx", (const void*)ClIcPwTaskCtx}, {"Ts3Fixes.CloudedNative::PwOpen", (const void*)ClIcPwOpen},  // ic version 24
+        {"Ts3Fixes.CloudedNative::PwStart", (const void*)ClIcPwStart},     {"Ts3Fixes.CloudedNative::PwSlice", (const void*)ClIcPwSlice},
+        {"Ts3Fixes.CloudedNative::PwAbort", (const void*)ClIcPwAbort},
         {"Ts3Fixes.PwCheckNative::Stamp", (const void*)ClIcPwStamp},  // own page writer, final check
         {"Ts3Fixes.PwCheckNative::Hash", (const void*)ClIcPwHash},
         {"Ts3Fixes.PwCheckNative::Statics", (const void*)ClIcPwStatics},

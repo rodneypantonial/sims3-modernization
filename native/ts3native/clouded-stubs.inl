@@ -16,6 +16,7 @@ struct ClStubIc { const char* name; int value; };
 #define CL_STUB(n, v) {"Ts3Fixes.CloudedNative::" #n, v}
 static const ClStubIc kClStubs[] = {  // value -1 also answers ListRow's ~0u (none)
     CL_STUB(KeepFrom, -1),
+    CL_STUB(PwTaskCtx, -1), CL_STUB(PwOpen, -1), CL_STUB(PwStart, -1), CL_STUB(PwSlice, -1), CL_STUB(PwAbort, 0),
     CL_STUB(Version, 0),     CL_STUB(Count, 0),        CL_STUB(Id, 0),          CL_STUB(Expect, 0),       CL_STUB(PageIn, -1),
     CL_STUB(Done, -1),       CL_STUB(Mark, -1),        CL_STUB(MarkExt, -1),    CL_STUB(Clock, 0),        CL_STUB(Open, -1),
     CL_STUB(Quit, -1),       CL_STUB(LotCount, -1),    CL_STUB(Log, 0),         CL_STUB(Seen, 1),         CL_STUB(ListRow, -1),
