@@ -215181,7 +215181,7 @@
           ],
           "everyS": 20,
           "maxS": 600,
-          "sameMaxS": 600
+          "sameMaxS": 400
         },
         "note": "the fill runs from slack (bare int answer: path \"\")"
       },
