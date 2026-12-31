@@ -19,7 +19,7 @@ namespace Ts3Fixes
             public PwLot L;
             public long Live, LastUs;
             readonly Dictionary<ulong, RcSlice> mOut = new Dictionary<ulong, RcSlice>();   // swapped, not finished: a booking is asked again in a later take
-            public void WorldGone() { L = null; mOut.Clear(); }
+            public void WorldGone() { if (mRec != null) mRec.Close(); L = null; mOut.Clear(); }   // a load abort calls no closer
 
             public long LiveMs() { return Live / 1000; }
             public long NowUs() { return CbNowUs(); }
@@ -168,6 +168,9 @@ namespace Ts3Fixes
                 : why == "quit" ? PwEvent.Quit : why == "lot-gone" ? PwEvent.LotGone : PwEvent.Arrive;
             sPwPlay.Abort(id, e, why ?? "cancelled");
         }
+
+        // never stops the page-in
+        static void PwPageIn() { if (sPwPlay != null) try { sPwPlay.PageIn(); } catch (Exception x) { DiagLine("pw-own page-in " + x.GetType().Name); } }
 
         static void PwWorldLoad() { if (sPwPlay != null) sPwPlay.Abort(0, PwEvent.Load, "load"); if (sPwPort != null) sPwPort.WorldGone(); }
     }

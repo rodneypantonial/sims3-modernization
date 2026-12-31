@@ -21,11 +21,13 @@ function run(text: string, tag: string, take = join(SRC, 'CloudedPwTake.cs')): s
 }
 
 // wiring: the switch ships 0, every end of the frozen steps closes the take, no way on to EA's writer behind the switch
-const R = read('CloudedRecloud.cs'), F = read('CloudedFrozenPageOut.cs');
+const R = read('CloudedRecloud.cs'), F = read('CloudedFrozenPageOut.cs'), P = read('CloudedPwAdapter.cs');
 const wires: [string, boolean][] = [
   ['ships 0', /bool kCloudedOwnPage = false;/.test(read('Instantiator.cs')) && readFileSync(join(ROOT, 'tools/setup/build-fixes.ts'), 'utf8').includes('<kCloudedOwnPage value="False" />')],
   ['clear closes the take', F.includes('static void FpoFClear() { PwLeave(')], ['cancel names its reason', F.includes('PwLeave(id, w); FpoFClear();')],
   ['world load', F.includes('static void FpoReset() { PwWorldLoad();')],
+  ['page-in closes the take', /static void RcBeforePageIn\(ulong id\)\n\s*\{(?:(?!\n        \})[^])*?\bPwPageIn\(\);/.test(R) && /static void PwPageIn\(\)[^\n]*sPwPlay\.PageIn\(\)/.test(P)],
+  ['records closed with the world', /void WorldGone\(\) \{[^\n]*mRec\.Close\(\)/.test(P)],
   ['no fallback to EA', /while \(PwStep\(\)\) yield return true;[^]{0,500}?yield break;\n/.test(R)],
 ];
 let bad = 0;
@@ -53,6 +55,10 @@ if (process.argv.includes('--mutate') && !bad) {
     ['drop without detach', 'if (!mDetached) return No(PwEvent.Fail, "drop-before-detach");', ''],
     ['dirty ignored', 'P.Dirty(lot) ? PwEvent.EditTown : PwEvent.More', 'PwEvent.More'],
     ['no pause', 'mHold[mLot] = h;', ''],
+    ['page-in does nothing', 'Abort(0, PwEvent.PageIn, "page-in");', ''],
+    ['page-in forces a drop', ' && Run.Phase != PwPhase.Drop', ''],
+    ['page-in forces a detach', ' && Run.Phase != PwPhase.Detach', ''],
+    ['page-in without a take', 'if (mLot != 0 && Run.Phase', 'if (Run.Phase'],
     ['EA writer not asked', 'if (rc != 0) return No(PwEvent.Refused, rc < 0', 'if (false) return No(PwEvent.Refused, rc < 0'],
     ['unknown EA writer passes', 'if (rc != 0) return No(PwEvent.Refused', 'if (rc > 0) return No(PwEvent.Refused'],
     ['closed after a good seal', 'rc = P.NatSeal();', 'rc = P.NatSeal(); P.NatClose();'],

@@ -162,3 +162,11 @@ For the native seal (S4): before `NatSeal`, both EA's writer count and EA's `sTa
 - F3 managed be2f5d8263: `EaQueued` asked before `NatSeal`; `NatStart` not wrapped. With no EA session open it answers -1 and refuses, so the native seal (S4) must hold the session open here.
 - Results: recloudwriteslice 165 mutants killed, adapter 28/28; ts3fixes compile EA 1.69 rc 0, Steam 1.67 rc 0, 0 unresolved.
 - Open: F5, F6, native seal. Not run: pagewriter/run.ts, selftest-all, gate-check, game. No build registered.
+
+## F5 and F6 fixed (2026-12-31); checks still open
+
+- F5: exact types in `PreSave` (CloudedPwRecGame.cs:76). Game test with same-short-name types failed first, then passed (`recloudwriteslice/run.ts` rc 0).
+- F6: `PwPlay.PageIn` (CloudedPwAdapterCore.cs) ends a take before the swap; in Detach or Drop it does nothing, so a page-in never waits. `PwPageIn` is called in `RcBeforePageIn` after `TsBefore` (cloudedtwinslot's regex needs HsBeforePageIn and TsBefore first). `WorldGone` closes the records. `pagewriter/adapter.ts` failed first, then 153 ok.
+- Native abort joined by name only: managed `PwNat.Abort()` (stub in CloudedPwNat.cs) on native `static void PwNatAbort()` in feature/pw-wp1-1231 (uncommitted there when read). Still owed: the icall registration. WP1 also says its `ClPageInPrep` calls `PwNatAbort()` itself; new results -7, -8, -9 are read as a failed step.
+- Join check: WP1 now opens and ends the script session only at the seal (d49c0022cf). `EaQueued` answers -1 with no EA session, so every take would be refused unless the session is open when `EaQueued` is asked before `NatSeal`.
+- To run: read `build/_m_ad.txt` (adapter mutants) and `build/_m_rw.txt` (slice mutants); ts3fixes compiles for EA 1.69 and Steam 1.67; `pagewriter/run.ts`. Not done: name map compare and Outsider check.

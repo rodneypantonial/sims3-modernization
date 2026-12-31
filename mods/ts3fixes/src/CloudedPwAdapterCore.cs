@@ -305,6 +305,12 @@ namespace Ts3Fixes
 
         public void Step() { long t = P.NowUs(); Run.Step(); After(t); }
 
+        // a page-in ends with the token maps our records read. After the swap the take goes on: finishing it here would hold the page-in up
+        public void PageIn()
+        {
+            if (mLot != 0 && Run.Phase != PwPhase.Detach && Run.Phase != PwPhase.Drop) Abort(0, PwEvent.PageIn, "page-in");
+        }
+
         public void Abort(ulong lot, PwEvent why, string name)
         {
             long t = P.NowUs();

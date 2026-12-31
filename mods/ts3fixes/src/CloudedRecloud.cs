@@ -2634,6 +2634,7 @@ namespace Ts3Fixes
         {
             HsBeforePageIn(id);
             TsBefore(id);   // docs/370 §220.5d, one-call and sliced page-ins
+            PwPageIn();     // an open take of our own page writer ends here: EA's page stays
             RcMarshaler.sRead = RcMarshaler.sUnresolved = RcMarshaler.sByRef = 0; RcMarshaler.sFirstUnresolved = null;
             Array.Clear(RcMarshaler.sUnresKind, 0, RcMarshaler.sUnresKind.Length); RcMarshaler.sUnresFirst.Clear();
             if (!RcNative()) return;

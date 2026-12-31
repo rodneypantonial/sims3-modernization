@@ -143,6 +143,14 @@ static class T
         p = new Port(); y = new PwPlay(p); y.Begin(1); y.Step(); y.Step(); y.Step(); y.Abort(1, PwEvent.Save, "save");
         Ok(!y.Open && y.Result == "stays" && Last(p).Contains("reason=save") && p.Calls.Contains("natclose") && !p.Calls.Contains("swap"), "save ends a take");
         Ok(y.Begin(1) == null, "no pause after a save");
+        p = new Port(); y = new PwPlay(p); y.Begin(1); y.Step(); y.Step(); y.Step(); y.PageIn();
+        Ok(!y.Open && y.Result == "stays" && Last(p).Contains("reason=page-in") && p.Calls.Contains("natclose") && p.Calls.Contains("recclose") && !p.Calls.Contains("swap"), "a page-in ends a take");
+        Ok(y.Begin(1) == null, "no pause after a page-in");
+        p = new Port(); p.DropLeft = 5; y = new PwPlay(p); y.Begin(1); for (int i = 0; i < 99 && y.Run.Phase != PwPhase.Drop; i++) y.Step();
+        p.Calls.Clear(); y.PageIn(); Ok(y.Open && y.Run.Phase == PwPhase.Drop && p.Calls.Count == 0, "a page-in does not wait for a drop");
+        p = new Port(); p.DetachRc = 0; y = new PwPlay(p); y.Begin(1); for (int i = 0; i < 99 && y.Run.Phase != PwPhase.Detach; i++) y.Step();
+        p.Calls.Clear(); y.PageIn(); Ok(y.Open && y.Run.Phase == PwPhase.Detach && p.Calls.Count == 0, "a page-in does not wait for a detach");
+        p = new Port(); y = new PwPlay(p); y.PageIn(); Ok(!y.Open && p.Lines.Count == 0, "a page-in without a take");
         p = new Port(); p.House = true; y = new PwPlay(p); Ok(y.Begin(1) == "household", "household");
         Console.WriteLine(sBad == 0 ? "pagewriter adapter ok " + sN : "FAILED " + sBad); return sBad == 0 ? 0 : 1;
     }
