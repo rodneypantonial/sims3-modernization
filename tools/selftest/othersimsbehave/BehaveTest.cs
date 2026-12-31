@@ -560,6 +560,21 @@ namespace Ts3Fixes
         }
         static void Group5()
         {
+            Case("5", "a tied visitor without a household is not taken", () =>
+            {
+                Sim s = NewSim("tied", sLotA, null); s.VcOwnMay = true; s.ScopeCode = CloudScopeCore.kNoHh; s.Tie = "pregnant";
+                int why; At(0); VcAsk(s, sLotA, Carriers(), out why); At(30); VcAsk(s, sLotA, Carriers(), out why); At(61);   // past the hour of a just-dropped household
+                Ok(VcAsk(s, sLotA, Carriers(), out why) == null, "no method may take him");
+                Eq(why, CloudedVisitorClearCore.kTied, "why");
+            });
+            Case("5", "an ask that throws holds the Sim", () =>
+            {
+                Sim s = NewSim("odd", sLotA, null); s.VcOwnMay = true; s.ScopeCode = CloudScopeCore.kNoHh; s.AskThrows = true;
+                OsAnswer a = Ask(s, sLotA);
+                Eq(a.Type, OtherSimsCore.kTied, "type"); Ok(a.Act != OtherSimsCore.kLeave, "no exit");
+                int why; At(0); VcAsk(s, sLotA, Carriers(), out why); At(30); VcAsk(s, sLotA, Carriers(), out why); At(61);
+                Ok(VcAsk(s, sLotA, Carriers(), out why) == null, "no method may take him");
+            });
             Caller("VcOtherType.May", (s, lot) => sVcOs.May(s, lot, Carriers()));
             Caller("VcOtherType.Remove", (s, lot) => { if (sVcOs.Remove(s, lot) && sFail == null) sFail = "removed " + s.Name; });
             Caller("VcAsk", (s, lot) => { int why; VcAsk(s, lot, Carriers(), out why); });

@@ -283,6 +283,7 @@ namespace Sims3.Gameplay.Actors
         public bool InSight;                                        // what the camera part of TownieUnseen answers
         public bool PlayerSim;                                      // IsPlayerSim's answer, the household line of TownieUnseen
         public Sims3.Gameplay.Services.ServiceSituation Sit;        // FindServiceSituationInvolving's answer
+        public string Tie; public bool AskThrows;                  // OsTiedAsk's stand-in: a tie, or a read that throws
         public bool VcOwnMay;                                       // VcOwn's answer: the far take may take this visitor
         public Action OnCancel;
         public bool HasTrait(Sims3.Gameplay.ActorSystems.TraitNames t) { return Traits.Contains(t); }

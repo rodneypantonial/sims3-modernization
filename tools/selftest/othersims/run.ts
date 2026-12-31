@@ -18,7 +18,6 @@ let bad = 0;
 const check = (name: string, ok: boolean) => { if (!ok) { bad++; console.log('FAIL ' + name); } };
 check('rules', rules(core, ''));
 const g = rd('CloudedOtherSims.cs'), ins = rd('Instantiator.cs');
-for (const k of ['kCloudedOtherSims', 'kCloudedOtherSimsOwnPass', 'kCloudedOtherSimsDeathTest', 'kCloudedScopeLog']) check(k + ' ships off', ins.includes(`bool ${k} = false;`));
 check('household first in OsAsk', /OsAskBody\(Sim s[^\n]*\n\s*\{\n\s*string why;\n\s*if \(CqHousehold\(s, out why\)\) return OsHold/.test(g));
 // every caller of the question, by file: a new one fails here until it is listed as a question
 const askers = Object.fromEntries(readdirSync(SRC).filter(f => f.endsWith('.cs')).map(f => [f, rd(f).split('\n').filter(l => !/^\s*\/\//.test(l)).join('\n').split(/(?<!OsAnswer )\bOsAsk\(/).length - 1]).filter(([, n]) => n));
@@ -32,11 +31,12 @@ check('kind from the running situation', g.includes('sub = ss.Service.ServiceTyp
 check('leaving check for the trigger: free = null, reason ends in (retry), a throw refuses', /string OsLeavingHolds\(Lot lot\)\n\s*\{\n\s*try \{ return OsLeavingHolds\(lot\.LotId\) \? "[^"]*\(retry\)" : null; \}\n\s*catch \(Exception x\) \{ return [^\n]* \(retry\)"; \}/.test(g));
 check('household queue pass lives one take-out decision', g.includes('sOsQueuedKeep = true;') && g.includes('finally { sRkScan = null; sOsQueuedKeep = false; sOsQueued = null; }'));
 check('a death holds a carried or carrying Sim', rd('CloudedOtherSimsDeath.cs').includes('i.Special = lot.IsDivingLot || d.IsMermaid || OsInSlot(s, OsCarriers('));
+const urn = rd('CloudedOtherSimsDeath.cs');
 const vc = rd('CloudedVisitorClear.cs'), tiedAt = vc.indexOf('if (os.Type == OtherSimsCore.kTied) { why = Core.kTied; return null; }');
 check('a throwing ask answers a held type', g.includes('a = OsHold(OtherSimsCore.kTied, "threw "'));
 check('the held type stops the base removal', tiedAt > 0 && tiedAt < vc.indexOf('if (s.SimDescription.Household == null)', tiedAt - 600) && tiedAt < vc.indexOf('return sVcFar;'));
 check('the pass never clouds', !/RcQueue|RcBegin|RtNow\(/.test(g));
-const urn = rd('CloudedOtherSimsDeath.cs'), urnAsk = 'if (!d.IsValidDescription || CqHouseholdDesc(d, out why)) return false;\n';
+const urnAsk = 'if (!d.IsValidDescription || CqHouseholdDesc(d, out why)) return false;\n';
 const urnGuarded = (t: string) => /static bool OsGraveRule[^\n]*\n\s*\{(?:(?!static )[\s\S])*?if \(!d\.IsValidDescription \|\| CqHouseholdDesc\(d, out why\)\) return false;\n\s*g\.Destroy\(\);/.test(t);
 check('urn: household or unknown asked at the destroy', urnGuarded(urn));
 check('urn: a kept urn is placed', urn.includes('try { if (OsGraveRule(g, d)) return; }') && urn.includes('if (!OsGraveRule(grave, d) && !grave.InWorld) OsUrnPlace(grave, pos);'));
@@ -71,6 +71,14 @@ const pins: [string, string, string, string][] = [
   ['officer: household, selected or unknown scope stays', vis, 'if (CqHousehold(cop, out hh)) return "officer is household:" + hh;', ''],
   ['a role Sim who left loses his clock', rd('CloudedOtherSimsRoleHours.cs'), 'OtherSimsRoleHoursCore.DropLeft(sOsRhHere, OsRhWhere, OsRhHolds, CbNowUs(), kOsRhScanUs, kOsRhScans);', ''],
   ['officer in sight stays', vis, 'return TownieUnseen(cop, null) ? null : "officer in sight";', 'return null;'],
+  ['death: a carried or carrying Sim is held', urn, '|| d.IsMermaid || OsInSlot(s, OsCarriers(', '|| d.IsMermaid || Nothing('],
+  ['death: an orphan urn is seen to', urn, 'if (final && grave != null) OsUrnOrphan(grave, d, lot, pos, settled || (ri != null && grave.InWorld));', ''],
+  ['orphan urn: the home test', urn, 'bool home = Household.ActiveHousehold != null && Household.ActiveHousehold.LotHome == lot;\n            int end', 'bool home = false;\n            int end'],
+  ['orphan urn: a placed or sent urn is left', urn, 'if (end == OtherSimsCore.kUrnDone) return;', ''],
+  ['orphan urn: the grave rule first', urn, 'try { if (OsGraveRule(g, d)) return; }\n                catch', 'try { }\n                catch'],
+  ['orphan urn: else placed', urn, '            OsUrnPlace(g, pos);\n        }', '        }'],
+  ['death test needs its switch', rd('CloudedOtherSimsDeathTest.cs'), '|| !Instantiator.kCloudedOtherSimsDeathTest) return "death-test: switch off";', ') return "death-test: switch off";'],
+  ...['kCloudedOtherSims', 'kCloudedOtherSimsOwnPass', 'kCloudedOtherSimsDeathTest', 'kCloudedScopeLog'].map((k): [string, string, string, string] => [k + ' ships off', ins, `bool ${k} = false;`, `bool ${k} = true;`]),
   ['travel null guard', vis, 'return t != null && h == t;', 'return h == t;'],
 ];
 for (const [n, text, pin] of pins) check(n, text.includes(pin));

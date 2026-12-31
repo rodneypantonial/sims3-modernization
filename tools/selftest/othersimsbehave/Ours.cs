@@ -77,7 +77,7 @@ namespace Ts3Fixes
         }
 
         // other packages of the lane: not one of their types, nothing to do
-        internal static OsAnswer OsTiedAsk(Sim s, Lot lot) { OsAnswer a = new OsAnswer(); a.Type = OtherSimsCore.kNotMine; a.Act = OtherSimsCore.kPass; a.Why = "no tie"; return a; }
+        internal static OsAnswer OsTiedAsk(Sim s, Lot lot) { if (s.AskThrows) throw new InvalidOperationException(); if (s.Tie != null) return OsHold(OtherSimsCore.kTied, s.Tie); OsAnswer a = new OsAnswer(); a.Type = OtherSimsCore.kNotMine; a.Act = OtherSimsCore.kPass; a.Why = "no tie"; return a; }
         internal static bool OsTiedLeave(Sim s, Lot lot) { return false; }
         internal static bool OsIsGhost(SimDescription d) { return false; }
         static OsAnswer OsMummyAsk() { return OsHold(OtherSimsCore.kMummy, "stub"); }

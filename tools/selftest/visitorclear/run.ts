@@ -66,6 +66,7 @@ const SHAPES: [string, string][] = [
   ['CloudedVisitorClear.cs', 'return s.GetObjectInRightHand() != null || s.CarryStateMachine != null;'],
   ['CloudedVisitorClear.cs', 's.Household.SharedFamilyInventory.Inventory == null);'],
   // Sims without a household, and the other types (docs/12392)
+  ['CloudedVisitorClear.cs', 'if (os.Type == OtherSimsCore.kTied) { why = Core.kTied; return null; }'],
   ['CloudedVisitorClear.cs', 'if (os.Act == OtherSimsCore.kLeave) { why = Core.kMay; return sVcOs; }'],
   ['CloudedVisitorClear.cs', 'return a.Act == OtherSimsCore.kLeave && OsLeave(s, lot, a);'],
   ['CloudedVisitorClear.cs', 'why = VcOwn(s, lot, carriers);\n                    if (why != Core.kFade) return null;\n                    why = Core.kMay; return sVcNoHh;'],

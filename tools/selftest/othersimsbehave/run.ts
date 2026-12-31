@@ -191,6 +191,9 @@ const MUTANTS: [string, string, string, string][] = [
   ['6', 'CloudedOtherSimsRoleHoursCore.cs', 'next.Due = now + every;', 'next.Due = now;'],
   ['6', 'CloudedOtherSimsRoleHoursCore.cs', 'else if (!h.Off) { h.Off = true; h.Due = 0; }', 'else if (!h.Off) { h.Off = true; h.Due = long.MaxValue; }'],
   ['6', 'CloudedOtherSimsRoleHours.cs', 'foreach (RtMover x in RtMoversOf(new Sim[] { (Sim)who }).L) return OsHolds(x, lot, OsBox(lot));', ''],
+  // a tie or an ask that throws holds the Sim, and a held type stops the base removal
+  ['5', G, 'a = OsHold(OtherSimsCore.kTied, "threw "', 'a = OsHold(OtherSimsCore.kNotMine, "threw "'],
+  ['5', VC, 'if (os.Type == OtherSimsCore.kTied) { why = Core.kTied; return null; }', ''],
 ];
 if (process.argv.includes('--mutate')) {
   const per: Record<string, [number, number]> = {}, survivors: string[] = [];
