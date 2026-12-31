@@ -551,7 +551,7 @@ namespace Ts3Fixes
             long t1 = CbNowUs();
             sRtReadUs = 0; sRtWalkLate = false;
             long limit = (long)RtCommitUs(lot.LotId);
-            string hold = RtNpcHold(lot, m, t0 + limit, kRtLate);
+            string hold = RtNpcHold(lot, m, t1 + limit, kRtLate);   // t1, not t0: a fresh call resumes nothing, so a slow scan inside the budget refused every retry
             bool timeout = hold == kRtLate || hold != null && sRtWalkLate;
             if (timeout) { int late; sRtSlow.TryGetValue(lot.LotId, out late); sRtSlow[lot.LotId] = late + 1; }
             long t2 = CbNowUs();
