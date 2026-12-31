@@ -87,8 +87,13 @@ static uint32_t PwEaScriptBytes(void*) {
 static void PwEaNote(void*, uint32_t us, uint32_t bytes) {
     Log("clouded: pwnat script-end lot=0x%016I64X us=%u bytes=%u", g_pwEa.id, us, bytes);
 }
+static void PwEaDiscard(void*) { DeleteFileW(g_pwEa.temp); }  // our own name; gone already when the page was renamed
 static bool PwNatOpenNow() { return g_pwSess.depth != 0; }
-static void PwNatAbort() { PwNatClose(&g_pwSess); }
+static void PwNatAbort() { PwNatDrop(&g_pwSess); }
+// The lot writer of clouded.cpp is about to make files for this lot: it may get our temp name, so ours goes first.
+static void PwNatForget(ClU64 id) {
+    if (g_pwEa.id == id) PwNatDiscard(&g_pwSess);
+}
 // 0 = open: run the managed seed, then PwNatStart(t, &g_pwOps, ids, n). Sim thread.
 // -2 = no world, EA is writing a save, or the lot is not there or has no objects: nothing was opened.
 static int PwNatOpen(ClU64 id) {
@@ -97,11 +102,15 @@ static int PwNatOpen(ClU64 id) {
                                     CL_SCRIPT_SAVE, CL_SCRIPT_END, PW_RES_OPEN, PW_RES_CLOSE, PW_HT_RESET, PW_SET_VER,  PW_SET_TAB,
                                     PW_SET_LOT,    PW_REG,       PW_KEYS,     PW_KEY_IDX,  PW_KT_CTOR,   PW_KT_ADD,     PW_KT_WRITE,
                                     PW_KT_CLEAR,   PW_FREE,      PW_ROWS12,   PW_FLOAT,    PW_TELL,      PW_RECORD,     PW_SECTIONS,
-                                    PW_HANDLES,    PW_HOST};
+                                    PW_HANDLES,    PW_HOST,       PW_SAVE_FN[0], PW_SAVE_FN[1], PW_SAVE_FN[2], PW_SIM_BIT, PW_SIM_TID};
     static const PwNatEa ea = {NULL, rows, sizeof rows / sizeof *rows, PwEaBusy,
                                {{PwEaPkg, PwEaPkgClose}, {PwEaSet, PwEaSetClose}, {PwEaCtx, PwEaCtxClose}, {PwEaTable, PwEaTableClose},
                                 {PwEaScript, PwEaScriptClose}, {PwEaRes, PwEaNone}},
-                               PwEaScriptOpen, PwEaScriptBegin, PwEaScriptLeft, PwEaScriptEnd, PwEaFinish, PwEaCommit, PwEaScriptBytes, PwEaNote};
+                               PwEaScriptOpen, PwEaScriptBegin, PwEaScriptLeft, PwEaScriptEnd, PwEaFinish, PwEaCommit, PwEaScriptBytes, PwEaNote,
+                               PwEaDiscard};
+    for (int i = 0; i < 3; i++)  // a wrong row would let a Sim, Model or Animation object through
+        if (!PW_SAVE_FN[i] || !Matches((const u8*)(uintptr_t)PW_SAVE_FN[i], PW_SAVE_SIG[i], 7)) return kPwNatRow;
+    if (!PW_SIM_TID || *(const DWORD*)(uintptr_t)PW_SIM_TID != GetCurrentThreadId()) return kPwNatThread;
     const DWORD wm = ClWorld();  // the same checks as ClOutBeginImpl
     if (!wm || !Readable((const void*)(uintptr_t)wm, 0xB4) || !CL_RB(wm + 0x41) || CL_RB(wm + 0x45)) return kPwNatLot;
     const DWORD lot = ClFindLotWalk(id);

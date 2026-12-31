@@ -5,6 +5,11 @@ static const DWORD PW_REG = TS3A(0x00938B50), PW_KEYS = TS3A(0x00939000), PW_KEY
 static const DWORD PW_KT_ADD = TS3A(0x0093C270), PW_KT_WRITE = TS3A(0x0093BFC0), PW_KT_CLEAR = TS3A(0x006258F0), PW_FREE = TS3A(0x004E3F70);
 static const DWORD PW_ROWS12 = TS3A(0x007D7960), PW_FLOAT = TS3A(0x004DDFF0), PW_TELL = TS3A(0x007D8240), PW_RECORD = TS3A(0x00939220);
 static const DWORD PW_SECTIONS = TS3A(0x00937450), PW_HANDLES = TS3A(0x007D44E0);
+// Component save functions the guard knows an object by: Sim, Model, Animation. Never called. Bytes equal on both exes.
+static const DWORD PW_SAVE_FN[3] = {TS3A(0x00950580), TS3A(0x0094BBE0), TS3A(0x0093E890)};
+static const u8 PW_SAVE_SIG[3][7] = {{0x53, 0x55, 0x8B, 0x6C, 0x24, 0x10, 0x56}, {0x81, 0xEC, 0x40, 0x01, 0x00, 0x00, 0x53},
+                                     {0x83, 0xEC, 0x10, 0x53, 0x56, 0x33, 0xDB}};
+static const DWORD PW_SIM_BIT = TS3A(0x011E90FC), PW_SIM_TID = TS3A(0x011D8A8C);
 static struct PwEaState {
     __declspec(align(16)) u8 ctx[0x40];
     __declspec(align(16)) u8 set[0x80];
@@ -103,6 +108,12 @@ static bool PwOpHandles(void*) {  // no result of its own: a lost write shows in
 // +0x41 as well, only inside a slice: with it 0 the record call writes both script indexes as -1 (0x94EEA0). No session is begun
 // for it, so the caller must have its own writer in the managed statics while a slice runs (PwRec.Run).
 static void PwOpSkipTask(void*, bool on) { CL_RB(g_pwEa.script + 0x42) = on, CL_RB(g_pwEa.script + 0x41) = on; }
+static uint32_t PwOpGuard(void*, void* obj) {
+    const uint32_t fn[3] = {PW_SAVE_FN[0], PW_SAVE_FN[1], PW_SAVE_FN[2]};
+    const uint32_t why = PwNatGuard(obj, *(const DWORD*)(uintptr_t)PW_SIM_BIT, fn);
+    if (why) Log("clouded: pwnat refused lot=0x%016I64X why=%u (1 sim, 2 model key, 4 anim clock, 8 unreadable)", g_pwEa.id, why);
+    return why;
+}
 // For PwNatStart, after PwNatOpen returned 0; the managed seed goes into the caller's own writer.
 static const PwNatOps g_pwOps = {NULL, PwOpHeader, PwOpPersist, PwOpTell, PwOpSeek, PwOpWrite, PwOpLotCount, PwOpFind, PwOpRecord,
-                                 PwOpOk, PwOpSections, PwOpHandles, PwOpSkipTask, PwOpUs};
+                                 PwOpOk, PwOpSections, PwOpHandles, PwOpSkipTask, PwOpUs, PwOpGuard};

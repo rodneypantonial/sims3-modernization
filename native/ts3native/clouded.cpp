@@ -2627,7 +2627,11 @@ static const DWORD CL_HANDLE_WAIT_MS = 5000;  // then one ERROR line; the lot st
 static ClU64 g_clHandleLot;
 static DWORD g_clHandleT0;  // 0 = told
 // -8: the worker still holds the lot's file after a drain that timed out. Nothing is loaded, the row stays, ts3fixes asks again.
+static bool PwNatOpenNow();  // clouded-pw-ea.inl: the page writer's session
+static void PwNatAbort();
+static void PwNatForget(ClU64 id);
 static int ClPageInPrep(ClU64 id, ClPrep& p) {
+    PwNatAbort();  // a load changes what an open take reads; EA's page stays the one kept
     const DWORD pre = g_clPreId == id ? g_clPreN : 0;  // one page-in only
     g_clPreId = 0, g_clPreN = 0;
     // mutant: ["the switch outlives its load", "g_clSwap = ClSrcSwap{};  // taken", ""]
@@ -2957,11 +2961,10 @@ static int ClOutAbortImpl() {
     return 1;
 }
 // 0 ok; -1..-8 refused, the lot untouched; <= -9 failed (nothing written)
-static bool PwNatOpenNow();  // clouded-pw-ea.inl: the page writer's session
-static void PwNatAbort();
 static int ClOutBeginImpl(ClU64 id) {
     ClRhArmBegin();  // docs/1003: an arm belongs to one cycle
     if (!g_clLive || g_clOut.pkg || PwNatOpenNow()) return -1;  // one managed script session
+    PwNatForget(id);  // we may both get the same temp name: ours goes first
     if (g_clOwed) return -2;  // no list is written now: a lot clouded here would be in none
     if (g_clCopyPending) return -8;  // PageCopy: a late renewal must not meet a new page of its lot; ts3fixes asks again
     const DWORD wm = ClWorld();

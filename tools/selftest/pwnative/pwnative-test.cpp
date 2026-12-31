@@ -10,7 +10,7 @@ static int g_bad;
 #define CHECK(c) do { if (!(c)) g_bad++, printf("FAIL line %d: %s\n", __LINE__, #c); } while (0)
 struct Game {
     std::vector<uint8_t> b; uint32_t pos = 0, count = 5, clock = 0; bool ok = true, flag = false;
-    int refuse = -1, lose = -1, gone = -1, fault = -1, unsafe = 0, calls = 0; bool noSect = false, noHand = false, badEnd = false, noPersist = false; uint32_t persistAt = 0;
+    int sim = -1, refuse = -1, lose = -1, gone = -1, fault = -1, unsafe = 0, calls = 0; bool noSect = false, noHand = false, badEnd = false, noPersist = false; uint32_t persistAt = 0;
 };
 static uint64_t g_ids[5] = {0x1111222233334444ull, 7, 0xFFFFFFFF00000001ull, 9, 12};
 #define G ((Game*)g)
@@ -33,7 +33,8 @@ static PwNatOps Ops(Game* g) {
         [](void* g, uint32_t p) { return p <= G->b.size() ? (G->pos = p, true) : false; }, Wr, [](void* g) { return G->count; },
         [](void* g, uint64_t id) -> void* { for (int i = 0; i < 5; i++) if (g_ids[i] == id && i != G->gone) return (void*)(uintptr_t)(i + 1); return NULL; },
         Rec, [](void* g) { return G->ok; }, [](void* g) { G->unsafe += G->flag; Rep(g, 0x51, 17); if (G->badEnd) G->ok = false; return !G->noSect; },
-        [](void* g) { G->unsafe += G->flag; Rep(g, 0x4A, 29); return !G->noHand; }, [](void* g, bool on) { G->flag = on; }, [](void* g) { return G->clock; }};
+        [](void* g) { G->unsafe += G->flag; Rep(g, 0x4A, 29); return !G->noHand; }, [](void* g, bool on) { G->flag = on; }, [](void* g) { return G->clock; },
+        [](void* g, void* o) { return (uint32_t)((int)(uintptr_t)o - 1 == G->sim); }};
     return o;
 }
 static std::vector<uint8_t> Want(int refuse) {
@@ -106,7 +107,7 @@ static PwNatEa Fake(const uint32_t* rows) {
         [](void*) { const bool was = E->left; E->left = false; return was; },
         [](void*) { E->ends++, E->game->clock += 7, Say('!'); if (E->endBoom) RaiseException(0xE0000004, 0, 0, NULL); E->script = E->stuck; },
         [](void*) { return Say('F'), !E->noFinish; }, [](void*) { return Say('M'), !E->noCommit; }, [](void*) { return 4096u; },
-        [](void*, uint32_t us, uint32_t bytes) { E->notes++, E->noteUs = us, E->noteBytes = bytes; }};
+        [](void*, uint32_t us, uint32_t bytes) { E->notes++, E->noteUs = us, E->noteBytes = bytes; }, [](void*) { Say('X'); }};
     return e;
 }
 static const char* kAll = "ABCDEF";
@@ -169,9 +170,76 @@ static void Sessions() {
         CHECK(PwNatOpen(&s, &again, 1, 2) == (off ? kPwNatOff : 0));
     }
 }
+static uint32_t g_vtSim[4] = {0, 0, 0, 100}, g_vtModel[4] = {0, 0, 0, 200}, g_vtAnim[4] = {0, 0, 0, 300}, g_vtOther[4] = {0, 0, 0, 400};
+static void Guards() {
+    const uint32_t fn[3] = {100, 200, 300};
+    uint32_t mat[8] = {}, clk[16] = {}, comp[2][20] = {}, obj[16] = {};
+    auto U = [](const void* p) { return (uint32_t)(uintptr_t)p; };
+    auto One = [&](uint32_t* vt) {  // a registry of two components: bits 1 and 4, the second is the one under test
+        memset(comp, 0, sizeof comp), comp[0][0] = U(g_vtOther), comp[1][0] = U(vt), comp[1][0x48 / 4] = U(mat), comp[1][0x28 / 4] = U(clk);
+        obj[0x2C / 4] = 0x12, obj[13] = U(comp[0]), obj[14] = U(comp[1]);
+    };
+    auto Why = [&]() { return PwNatGuard(obj, 0x80, fn); };
+    One(g_vtOther); CHECK(Why() == 0);
+    One(g_vtSim); CHECK(Why() == kPwWhySim);
+    One(g_vtOther); obj[0x2C / 4] = 0x92, obj[15] = U(comp[0]); CHECK(Why() == kPwWhySim);  // the Sim bit alone
+    One(g_vtModel); CHECK(Why() == kPwWhyModel); mat[4] = 1; CHECK(Why() == 0); comp[1][0x48 / 4] = 0; mat[4] = 0; CHECK(Why() == 0);
+    One(g_vtAnim); CHECK(Why() == 0); clk[12] = 0x80000000; CHECK(Why() == 0); clk[12] = 1; CHECK(Why() == kPwWhyAnim);
+    comp[1][0x28 / 4] = 0; CHECK(Why() == 0); clk[12] = 0;
+    One(g_vtOther); obj[14] = 0; CHECK(Why() == kPwWhyNoRead);
+    One(g_vtOther); comp[1][0] = 8; CHECK(Why() == kPwWhyNoRead);
+}
+static DWORD WINAPI Other(void* p) { (*(void (**)())p)(); return 0; }
+static void OnOther(void (*f)()) { HANDLE h = CreateThread(NULL, 0, Other, &f, 0, NULL); WaitForSingleObject(h, 5000), CloseHandle(h); }
+static PwNatSess g_s; static PwNat g_t; static Game g_g; static Ea g_ea;
+static void Fresh() {
+    PwNatClose(&g_s); g_s = PwNatSess(), g_t = PwNat(), g_g = Game(), g_ea = Ea(), E = &g_ea, g_ea.game = &g_g;
+    const PwNatEa e = Fake(g_rows);
+    CHECK(PwNatOpen(&g_s, &e, 1, 2) == 0);
+    PwNatOps o = Ops(&g_g);
+    CHECK(PwNatStart(&g_t, &o, g_ids, 5) == kPwNatMore);
+}
+static void Guarded() {
+    { Game g; PwNat t; int s; g.sim = 2; CHECK(Run(&g, &t, 0, &s) == kPwNatGuard && g.calls == 2); }  // never recorded
+    // another thread: every entry refuses and changes nothing
+    Fresh();
+    OnOther([] {
+        PwNatOps o = Ops(&g_g);
+        CHECK(PwNatStep(&g_t, 0) == kPwNatThread && PwNatFinish(&g_t) == kPwNatThread && PwNatSeal(&g_s, &g_t) == kPwNatThread);
+        CHECK(PwNatStart(&g_t, &o, g_ids, 5) == kPwNatThread);
+    });
+    CHECK(g_t.phase == 1 && g_g.calls == 0 && g_s.depth == kPwSteps && PwNatStep(&g_t, 0) == kPwNatMore);
+    OnOther([] { PwNatDrop(&g_s); });  // only marked
+    CHECK(g_s.depth == kPwSteps && PwNatStep(&g_t, 0) == kPwNatDropped && g_g.calls == 1);
+    PwNatDrop(&g_s); CHECK(!g_s.depth && Log_("ABCDEFfedcba"));
+    // abort, then every entry refuses
+    Fresh(); PwNatStep(&g_t, 0); PwNatDrop(&g_s);
+    CHECK(!g_s.depth && PwNatStep(&g_t, 0) == kPwNatDropped && PwNatFinish(&g_t) == kPwNatDropped && g_g.calls == 1);
+    { PwNatOps o = Ops(&g_g); CHECK(PwNatStart(&g_t, &o, g_ids, 5) == kPwNatDropped); }
+    // abort while EA's code runs: closed only after it came back
+    Fresh(); g_t.o.record = [](void* g, void* o) { PwNatDrop(&g_s); CHECK(g_s.depth == kPwSteps); return Rec(g, o); };
+    CHECK(PwNatStep(&g_t, 100000) == kPwNatDropped && g_g.calls == 1 && !g_g.flag);
+    PwNatDrop(&g_s); CHECK(!g_s.depth);
+    Fresh(); while (PwNatStep(&g_t, 0) == kPwNatMore) {}
+    g_t.o.handles = [](void*) { PwNatDrop(&g_s); return true; };
+    CHECK(PwNatSeal(&g_s, &g_t) == kPwNatDropped && !g_s.depth && !strchr(g_ea.log, 'X'));
+    // marked between slices and the seal
+    Fresh(); while (PwNatStep(&g_t, 0) == kPwNatMore) {}
+    OnOther([] { PwNatDrop(&g_s); });
+    CHECK(PwNatSeal(&g_s, &g_t) == kPwNatDropped && !g_s.depth && !strchr(g_ea.log, 'S'));
+    // a sealed page that is not wanted: deleted once, never a later or an unsealed one
+    Fresh(); PwNatDrop(&g_s); CHECK(!strchr(g_ea.log, 'X'));
+    Fresh(); while (PwNatStep(&g_t, 0) == kPwNatMore) {}
+    CHECK(PwNatSeal(&g_s, &g_t) == 0 && g_s.sealed && !strchr(g_ea.log, 'X'));
+    OnOther([] { PwNatDrop(&g_s); }); CHECK(g_s.sealed);
+    PwNatDrop(&g_s); PwNatDrop(&g_s); CHECK(!g_s.sealed && Log_("ABCDEFS!FfedcbMX"));
+    g_pwNatDrop = false, g_pwNatTid = 0;  // the frame tests run without a session
+}
 int main() {
     Tasks();
     Sessions();
+    Guards();
+    Guarded();
     int s;
     for (uint32_t budget : {0u, 15u, 100000u}) {
         Game g; PwNat t;
