@@ -368,13 +368,15 @@ namespace Ts3Agent
         }
 
         // routing_now: every Sim and vehicle that walks or drives now; count 0 = no planned route crosses any lot
+        // reset (test saves only, household included): also reset each one, which drops its route (r5 01-01: a taxi ride never ended)
         static object RoutingNow(Args a)
         {
             List<object> who = new List<object>();
+            bool reset = a.Bool("reset", false);
             foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
-                if (s != null && !s.HasBeenDestroyed && s.SimRoutingComponent != null && s.SimRoutingComponent.IsRouting) who.Add(s.FullName);
+                if (s != null && !s.HasBeenDestroyed && s.SimRoutingComponent != null && s.SimRoutingComponent.IsRouting) { who.Add(s.FullName); if (reset) s.SetObjectToReset(); }
             foreach (Sims3.Gameplay.Objects.Vehicles.Vehicle v in Sims3.Gameplay.Queries.GetObjects<Sims3.Gameplay.Objects.Vehicles.Vehicle>())
-                if (v != null && !v.HasBeenDestroyed && v.RoutingComponent != null && v.RoutingComponent.IsRouting) who.Add(v.GetType().Name);
+                if (v != null && !v.HasBeenDestroyed && v.RoutingComponent != null && v.RoutingComponent.IsRouting) { who.Add(v.GetType().Name); if (reset) v.SetObjectToReset(); }
             Dictionary<string, object> r = Util.Obj();
             r["count"] = who.Count;
             r["routing"] = who;
