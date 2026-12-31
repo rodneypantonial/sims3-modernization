@@ -82,3 +82,23 @@ lot, or using the object: nothing is touched.
 - NOT done: recloud suite, recloudtrigger, householdexempt entries, default-ref edition and both compiles (`build-fixes.ts` reads
   `game-copy/assemblies` or `TS3_REF_DIR`; `assemblies-ea169` also exists), selftest-all, repro, queue, test-audit.
 - Later: frozenpageout --mutate 305/305; EA-ref compiles of game-copy/assemblies and assemblies-ea169 rc=0 (which edition assemblies/ is: not confirmed).
+
+## Fifth pass 2026-12-31: RtNpcHold analysis only, no source changed (context cap)
+Why the hold exists (docs/416 sec. 1, f8346537fe 2026-12-12): the trigger is unprompted, so it was to de-sim, cancel and fade
+nobody. Rodney 12-31 supersedes that for NPCs using objects. Still valid: route / route-crossing hold, household / selected /
+unknown scope, and the commit as last check (nothing may walk onto the lot and be taken out with it).
+
+Design (verified by reading, not compiled), all behind `cloudedrecloudcagedpets`:
+1. Pre-check (`RtLotRefusal`) and job pre-check (`CloudedRecloud.cs:2033`), NOT the commit (:2121): in the `RtNpcHold` loop, a
+   `!x.Hh` Sim with r "on the lot" / "exit slot" / "posture container" / "queued interaction" holds nothing if the lot is a home
+   and the Sim is not in labour, tied (`UdTied`), situation-named (`DhKeeps`) or in a protected act (`VcActs` act/with).
+   Do not use `RtNcAsk` for this: it needs a standing Sim, so a seated user stays held. `ClearArea` (home) then de-sims by the
+   existing path, `FpoResetScan` cancels and resets users (already before the facts, :1980).
+2. Scan ready gate (`CloudedRecloudTrigger.cs:354`, `RtOccupied && !VcOnlyLeavers`) also keeps an NPC-occupied home waiting:
+   needs the same predicate, else the lot is never asked.
+3. `KoHold` (`DesimReturn.cs:237`) keeps a home with a resident on it (`clouddesimkeep`): decide whether it stays.
+4. Community lots: an NPC on the lot is refused `kSimsOn` anyway (`DesimClear` is home only). The only existing way out is
+   visitor clear (`kCloudedVisitorClear`, default off). So "NPC at an object" passes only on an NPC home, or with visitor clear.
+5. Pins that will move: recloudtrigger run.ts shape rows "no Sim on the lot..." and "an occupied lot is not ready";
+   householdexempt sites.json needs the new `x.Hh` line.
+Open: all code, test, mutant, both compiles, suites, repro, queue, test-audit.
