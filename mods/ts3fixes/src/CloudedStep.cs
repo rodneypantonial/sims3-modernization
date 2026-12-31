@@ -21,6 +21,17 @@ namespace Ts3Fixes
             if (CloudedStepCore.End(token, path, lot, objects, CbNowUs()))
                 try { DiagLine(CloudedStepCore.Line(path, CsState())); } catch (Exception) { }
         }
+        // test only (reflect_call via CloudedBornCheck "stepstall:<ms>"): blocks the main thread inside one timed step; changes nothing else
+        static string CsStall(string ms)
+        {
+            int n;
+            if (!int.TryParse(ms, out n) || n < 1 || n > 1000) return "cloudedborn: stepstall bad ms " + ms;
+            int cs = CsBegin();
+            for (long end = CbNowUs() + n * 1000L; CbNowUs() < end;) { }
+            CsEnd(cs, CloudedStepCore.kRepro, 0, 0);
+            return "cloudedborn: stepstall " + n + " ms";
+        }
+
         static void CsSummary(string at) { try { DiagLine(CloudedStepCore.Summary(at)); } catch (Exception) { } }
         static void CsWorldQuit() { CsSummary("quit"); CloudedStepCore.Reset(); sCsNextUs = 0; }
 

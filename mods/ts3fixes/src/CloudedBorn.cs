@@ -3247,6 +3247,7 @@ namespace Ts3Fixes
             if (op == "catchuprecloud") op = "recloud:0x" + sCxPick.ToString("X16");   // docs/clouded-mutations-objtime.md §4 repro: re-cloud the catch-up pick
             if (op.StartsWith("walk-")) return WsCheck(op);
             if (op == "fading") return UdFadingCheck();
+            if (op.StartsWith("stepstall:")) return CsStall(op.Substring(10));   // test only: makes the step-limit verdict FAIL (CloudedStep.cs)
             sVcHarness = true;   // only the harness calls this: desim-return's makes get a body watch
             if (op != null && op.StartsWith("visitorclear make ")) return VcMake(op.Substring(18));   // docs/12387 (test only)
             if (op == "visitorclear oldwindow") { sDrWindowOld = true; return VcSay("visitorclear oldwindow: set"); }
