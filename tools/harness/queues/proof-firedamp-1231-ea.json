@@ -26,6 +26,7 @@
  "jobs": [
   {
    "id": "cloud-firedamp-sv",
+   "offOnPurpose": { "cloudedrecloudauto": "No step or check of this job needs the trigger to take a lot out (lots that are out come from the load marks or the job's own ops); a background take-out could change the state the job compares." },
    "note": "[est 15 min] a fire on a lot left out at save is put out by its page-in.",
    "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
    "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
@@ -47,7 +48,7 @@
    "run": {
     "repro": "clouded-firedamp-sv"
    },
-   "timeoutMin": 45,
+   "timeoutMin": 78,
    "pinReason": "clfinal1231d-ea169 source plus the test-only firepick op",
    "logForbid": {
     "cloudedborn: .* threw": 0

@@ -456,6 +456,7 @@
  "jobs": [
   {
    "id": "homes-at-load-sv-ea",
+   "offOnPurpose": { "cloudedrecloudauto": "No step or check of this job needs the trigger to take a lot out (lots that are out come from the load marks or the job's own ops); a background take-out could change the state the job compares." },
    "note": "[est 14 min] SV new game twice + NPC move-in (npcpick). Game 2 right after load: status left>=1 else HOLLOW; npcpick is soft (Play Flow already loaded the vacant homes). Every home pages in whole: roundtrip differs 0, no unfinished / household-born line. Required: a play-flow page-in (none with the switch off: every home is deferred).",
    "asi": "game-copy/ts3native.asi.OPEN-ea169",
    "iniBase": "game-copy/ts3native.ini.OPEN-ea169",
@@ -532,6 +533,7 @@
   },
   {
    "id": "homes-at-load-china-ea",
+   "offOnPurpose": { "cloudedrecloudauto": "No step or check of this job needs the trigger to take a lot out (lots that are out come from the load marks or the job's own ops); a background take-out could change the state the job compares." },
    "note": "[est 20 min] China mark + arrival. Base camp and travel homes are never born (d1adeb1dee): arrival candidates=0 born=0 left=0, no base camp mark. SV game 2 proves a vacant home was clouded at load (else HOLLOW). Also required: the travel world mark line, a kept base-camp line, and a play-flow page-in (none with the switch off).",
    "asi": "game-copy/ts3native.asi.OPEN-ea169",
    "iniBase": "game-copy/ts3native.ini.OPEN-ea169",
@@ -611,6 +613,7 @@
   },
   {
    "id": "homes-at-load-france-ea",
+   "offOnPurpose": { "cloudedrecloudauto": "No step or check of this job needs the trigger to take a lot out (lots that are out come from the load marks or the job's own ops); a background take-out could change the state the job compares." },
    "note": "[est 20 min] As China, on Champs Les Sims. Also required: the travel world mark line, a kept base-camp line, and a play-flow page-in (none with the switch off).",
    "asi": "game-copy/ts3native.asi.OPEN-ea169",
    "iniBase": "game-copy/ts3native.ini.OPEN-ea169",
@@ -690,6 +693,7 @@
   },
   {
    "id": "homes-at-load-su-ea",
+   "offOnPurpose": { "cloudedrecloudauto": "No step or check of this job needs the trigger to take a lot out (lots that are out come from the load marks or the job's own ops); a background take-out could change the state the job compares." },
    "note": "[est 22 min] University: move in twice; arrival candidates=0 born=0 left=0 (dorms and SU homes are travel homes). SV game 2 as above. Also required: the travel world mark line, a kept travel-home line, and a play-flow page-in (none with the switch off).",
    "asi": "game-copy/ts3native.asi.OPEN-ea169",
    "iniBase": "game-copy/ts3native.ini.OPEN-ea169",

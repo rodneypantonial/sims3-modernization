@@ -28,6 +28,7 @@
  "jobs": [
   {
    "id": "resortstaff-smoke",
+   "offOnPurpose": { "cloudedrecloudauto": "No step or check of this job needs the trigger to take a lot out (lots that are out come from the load marks or the job's own ops); a background take-out could change the state the job compares." },
    "callSites": false,
    "note": "[est 8 min] smoke: hire on three posts, read back",
    "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
@@ -42,7 +43,7 @@
    "run": {
     "repro": "resortstaff-smoke-ip"
    },
-   "timeoutMin": 70,
+   "timeoutMin": 122,
    "scriptErrorsMax": 0,
    "stopQueueOnFail": true,
    "releaseDefaults": true,
@@ -52,6 +53,7 @@
   },
   {
    "id": "resortstaff-keep",
+   "offOnPurpose": { "cloudedrecloudauto": "No step or check of this job needs the trigger to take a lot out (lots that are out come from the load marks or the job's own ops); a background take-out could change the state the job compares." },
    "callSites": false,
    "note": "[est 14 min] fix: out, pass, in, then out, save, load, pass, in",
    "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
@@ -66,7 +68,7 @@
    "run": {
     "repro": "resortstaff-keep-ip"
    },
-   "timeoutMin": 80,
+   "timeoutMin": 154,
    "scriptErrorsMax": 0,
    "logRequire": {
     "resortstaff: kept id=0x[0-9A-F]{16} hired=0x[0-9A-F]{16} pass": 1

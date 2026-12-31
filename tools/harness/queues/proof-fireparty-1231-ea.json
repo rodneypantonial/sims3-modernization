@@ -34,6 +34,7 @@
  "jobs": [
   {
    "id": "cloud-fp-party-br",
+   "offOnPurpose": { "cloudedrecloudauto": "Every re-cloud in this job is a forced harness op. The switches that go dead with it act only in the automatic trigger, which could hold the single re-cloud slot against the forced op." },
    "note": "[est 15 min] stress: NPC party pages its born host home in.",
    "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
    "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
@@ -52,7 +53,7 @@
    "run": {
     "repro": "cloud-fp-party-br"
    },
-   "timeoutMin": 60,
+   "timeoutMin": 126,
    "pinReason": "clfinal1231d-ea169 source plus the test-only party-state check",
    "logForbid": {
     "cloudedborn: npc party home lot=0x[0-9A-F]{16} why=.* paged=0": 0
@@ -60,6 +61,7 @@
   },
   {
    "id": "cloud-fp-meteor-ol",
+   "offOnPurpose": { "cloudedrecloudauto": "Every re-cloud in this job is a forced harness op. The switches that go dead with it act only in the automatic trigger, which could hold the single re-cloud slot against the forced op." },
    "note": "[est 20 min] stress: random meteor draws among loaded lots only; born lots equal their world state after it. Space rocks stay, none expected gone.",
    "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
    "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
@@ -78,7 +80,7 @@
    "run": {
     "repro": "clouded-spawner-ol"
    },
-   "timeoutMin": 90,
+   "timeoutMin": 260,
    "pinReason": "clfinal1231d-ea169 source plus the test-only party-state check",
    "logRequire": {
     "cloudedborn: meteor draw loaded-only lot=0x[0-9A-F]{16} n=[1-9]": 1

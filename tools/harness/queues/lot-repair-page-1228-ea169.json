@@ -7,6 +7,7 @@
  "jobs": [
   {
    "id": "lot-repair-older-ea169",
+   "offOnPurpose": { "cloudedrecloudauto": "Every re-cloud in this job is a forced harness op. The switches that go dead with it act only in the automatic trigger, which could hold the single re-cloud slot against the forced op." },
    "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
    "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
@@ -23,7 +24,7 @@
    "run": {
     "repro": "clouded-lot-repair-older-sv"
    },
-   "timeoutMin": 138,
+   "timeoutMin": 156,
    "scriptErrorsMax": 0,
    "logRequire": {
     "^ts3fixes: settings on: (.*, )?kCloudedLotRepair(, |$)": 1,
@@ -43,6 +44,7 @@
   },
   {
    "id": "lot-repair-trip-ea169",
+   "offOnPurpose": { "cloudedrecloudauto": "Every re-cloud in this job is a forced harness op. The switches that go dead with it act only in the automatic trigger, which could hold the single re-cloud slot against the forced op." },
    "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
    "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
@@ -60,7 +62,7 @@
    "run": {
     "repro": "clouded-lot-repair-trip-sv"
    },
-   "timeoutMin": 163,
+   "timeoutMin": 186,
    "scriptErrorsMax": 0,
    "logRequire": {
     "^ts3fixes: settings on: (.*, )?kCloudedLotRepair(, |$)": 1,

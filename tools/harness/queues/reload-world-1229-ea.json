@@ -84,6 +84,7 @@
  "jobs": [
   {
    "id": "bp-reload-world-1229",
+   "offOnPurpose": { "cloudedrecloudauto": "No step or check of this job needs the trigger to take a lot out (lots that are out come from the load marks or the job's own ops); a background take-out could change the state the job compares." },
    "note": "[est 27 min] repro bp-reload-world-1229. Pass: exit 0, the three travel_state checks, born lots out before the save (else HOLLOW), all back after the reload with equal object counts, no script errors, .nhd open lines logged.",
    "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
    "releaseDefaults": true,
@@ -111,6 +112,7 @@
   },
   {
    "id": "bp-reload-world-inworld-1229",
+   "offOnPurpose": { "cloudedrecloudauto": "No step or check of this job needs the trigger to take a lot out (lots that are out come from the load marks or the job's own ops); a background take-out could change the state the job compares." },
    "note": "[est 12 min] control: repro bp-reload-world-inworld-1229. PASS = the fault reproduces (in-world reload after a trip opens France). A Bridgeport answer = not reproduced, job 1 then proves nothing.",
    "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
    "releaseDefaults": true,
@@ -134,6 +136,7 @@
   },
   {
    "id": "bp-reload-world-compaction-1229",
+   "offOnPurpose": { "cloudedrecloudauto": "No step or check of this job needs the trigger to take a lot out (lots that are out come from the load marks or the job's own ops); a background take-out could change the state the job compares." },
    "note": "[est 14 min] repro bp-reload-world-compaction-1229, [Compaction] on in this job ini only. Pass: exit 0, begin/done/restored lines, home world after the reload. A menu that never appears fails the compaction_restored wait (600 s).",
    "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
    "releaseDefaults": true,

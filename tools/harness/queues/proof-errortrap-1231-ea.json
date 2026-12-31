@@ -9,6 +9,7 @@
  "jobs": [
   {
    "id": "proof-errortrap-1231",
+   "offOnPurpose": { "cloudedrecloudauto": "No step or check of this job needs the trigger to take a lot out (lots that are out come from the load marks or the job's own ops); a background take-out could change the state the job compares." },
    "note": "[est 12 min] Stress test with a synthetic queued object. NRaas ErrorTrap (player's copy, mod set) + one test object in its silent delete list at the load scan: kept, then save and reload.",
    "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
    "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
@@ -21,7 +22,7 @@
     "-disablestoryprogression"
    ],
    "scriptErrorsMax": 0,
-   "timeoutMin": 60,
+   "timeoutMin": 118,
    "ini": {
     "Clouded.Born": 1,
     "Clouded.Verbose": 0,

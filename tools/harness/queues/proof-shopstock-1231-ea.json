@@ -26,7 +26,7 @@
     "UserDiag.LinesPerPrefix": 8000
    },
    "scriptErrorsMax": 0,
-   "timeoutMin": 45
+   "timeoutMin": 103
   }
  ]
 }

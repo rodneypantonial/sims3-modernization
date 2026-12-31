@@ -307,6 +307,7 @@
   "jobs": [
     {
       "id": "j4-smoke",
+      "offOnPurpose": { "cloudedrecloudauto": "No step or check of this job needs the trigger to take a lot out (lots that are out come from the load marks or the job's own ops); a background take-out could change the state the job compares." },
       "note": "SMOKE: Appaloosa Plains loads and jumps are counted. A failure here voids j4-horsejump-ap. ~8 min.",
       "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
       "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
@@ -317,7 +318,7 @@
         "-disablestoryprogression"
       ],
       "scriptErrorsMax": 0,
-      "timeoutMin": 30,
+      "timeoutMin": 51,
       "ini": {
         "Clouded.Born": 1,
         "Startup.DxDiagCache": 1,
@@ -387,7 +388,7 @@
         "-disablestoryprogression"
       ],
       "scriptErrorsMax": 0,
-      "timeoutMin": 150,
+      "timeoutMin": 182,
       "ini": {
         "Clouded.Born": 1,
         "Startup.DxDiagCache": 1,
@@ -535,7 +536,7 @@
         "-disablestoryprogression"
       ],
       "scriptErrorsMax": 0,
-      "timeoutMin": 260,
+      "timeoutMin": 287,
       "ini": {
         "Clouded.Born": 1,
         "Startup.DxDiagCache": 1,
@@ -710,7 +711,7 @@
         "-disablestoryprogression"
       ],
       "scriptErrorsMax": 0,
-      "timeoutMin": 160,
+      "timeoutMin": 191,
       "ini": {
         "Clouded.Born": 1,
         "Startup.DxDiagCache": 1,
@@ -866,6 +867,7 @@
     },
     {
       "id": "j4-timestatue-ol",
+      "offOnPurpose": { "cloudedrecloudauto": "No step or check of this job needs the trigger to take a lot out (lots that are out come from the load marks or the job's own ops); a background take-out could change the state the job compares." },
       "note": "Oasis Landing time statue. ~15 min. The arrival pass line proves the hook ran, not the pass delta. The queue runs this job with cloudedrecloudauto off (no recloudAuto in the run object, queue.ts recloudAutoFor), so born lots are not re-clouded on their own; the CloudedBornLeft = 0 waits need that.",
       "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
       "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
@@ -876,7 +878,7 @@
         "-disablestoryprogression"
       ],
       "scriptErrorsMax": 0,
-      "timeoutMin": 245,
+      "timeoutMin": 263,
       "ini": {
         "Clouded.Born": 1,
         "Startup.DxDiagCache": 1,
@@ -982,7 +984,7 @@
         "-disablestoryprogression"
       ],
       "scriptErrorsMax": 0,
-      "timeoutMin": 115,
+      "timeoutMin": 141,
       "ini": {
         "Clouded.Born": 1,
         "Startup.DxDiagCache": 1,

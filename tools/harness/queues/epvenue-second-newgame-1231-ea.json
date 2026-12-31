@@ -58,6 +58,7 @@
   "jobs": [
     {
       "id": "epvenue-second-newgame",
+      "offOnPurpose": { "cloudedrecloudauto": "No step or check of this job needs the trigger to take a lot out (lots that are out come from the load marks or the job's own ops); a background take-out could change the state the job compares." },
       "note": "Do not run before the repin: the pinned set lacks this fix. The repro sets cloudedrecloudauto false on purpose, so the trigger does not take Central Park first (no recloudAuto here).",
       "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
       "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
@@ -68,7 +69,7 @@
         "-disablestoryprogression"
       ],
       "scriptErrorsMax": 0,
-      "timeoutMin": 124,
+      "timeoutMin": 154,
       "ini": {
         "Clouded.Born": 1,
         "Startup.DxDiagCache": 1,

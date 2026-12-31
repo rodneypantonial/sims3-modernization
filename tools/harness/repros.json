@@ -506326,6 +506326,7 @@
           ],
           "everyS": 5,
           "maxS": 240,
+          "sameMaxS": 230,
           "hollow": "the lot's content never came back in"
         },
         "note": "repaired in the background from the older page: the content is in. RcIsOut stays true here, only the held check clears it"

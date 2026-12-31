@@ -466,6 +466,7 @@
   "jobs": [
     {
       "id": "homewake-on-1231-ea169",
+      "offOnPurpose": { "cloudedrecloudauto": "Every re-cloud in this job is a forced harness op. The switches that go dead with it act only in the automatic trigger, which could hold the single re-cloud slot against the forced op." },
       "note": "[forced repro] unloaddesimhomewake=1; the two jobs differ only in the switch. HOLLOW if no eligible placeholder or another wake fires first.",
       "asi": "game-copy/ts3native.asi.OPEN-ea169",
       "iniBase": "game-copy/ts3native.ini.OPEN-ea169",
@@ -547,6 +548,7 @@
     },
     {
       "id": "homewake-off-1231-ea169",
+      "offOnPurpose": { "cloudedrecloudauto": "Every re-cloud in this job is a forced harness op. The switches that go dead with it act only in the automatic trigger, which could hold the single re-cloud slot against the forced op." },
       "note": "[forced repro] unloaddesimhomewake=0; the two jobs differ only in the switch. HOLLOW if no eligible placeholder or another wake fires first.",
       "asi": "game-copy/ts3native.asi.OPEN-ea169",
       "iniBase": "game-copy/ts3native.ini.OPEN-ea169",
@@ -628,6 +630,7 @@
     },
     {
       "id": "homewake-refuse-1231-ea169",
+      "offOnPurpose": { "cloudedrecloudauto": "Every re-cloud in this job is a forced harness op. The switches that go dead with it act only in the automatic trigger, which could hold the single re-cloud slot against the forced op." },
       "note": "[forced repro] a final re-cloud refusal gives the takes back and wakes them. FAIL on a build without 02ec298385. HOLLOW if no take or no forced refusal.",
       "asi": "game-copy/ts3native.asi.OPEN-ea169",
       "iniBase": "game-copy/ts3native.ini.OPEN-ea169",
