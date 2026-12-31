@@ -1,7 +1,7 @@
 # Page writer take: review findings (branch bugfix/pw-take-review-1231, 2026-12-31)
 
 Base `merge/pagewriter-mutants-1231` @ 2c06bc6aa3. Review: comment 8254210540 on the private dev repo. Files: `mods/ts3fixes/src/CloudedPwTake.cs`, `tools/selftest/pagewriter/`.
-Findings 1 and 12 are done. The others are **not fixed and their tests were not run**; the notes on them come from reading the code. The agent stopped on its token limit.
+Findings 1, 2, 3, 5, 7, 8, 9, 10, 12 and 13 are fixed; 4, 6 and 11 are below.
 
 ## Done
 **Finding 1, confirmed (the 4 suggested checks failed before the fix).**
@@ -14,30 +14,44 @@ Findings 1 and 12 are done. The others are **not fixed and their tests were not 
 
 **Finding 12: the number repeated (check failed before the fix), the data loss does not occur with the real worker.** `clouded-pw-pack.inl` on `feature/pw-wp2-1231` looks takes up in slots in memory only; `PwPackCancel` finds no swapped or unknown take [read there]. Numbers are now unique in one process (`static sTake`). Across game starts it is a contract on `IPwGame.PackPost` and `PackCancel`. The contract itself is only a comment: the test covers a second runner in one process.
 
-## Contract for the adapter (WP5)
-1. `HalfOut(lot)` is new: do what `RcDropThrew` does (standing objects stay, `sSgPartial`), stand a second call, return false when not booked. Not checked: that a save of such a lot is whole; test it in the save matrix.
-2. `Detach` and `Drop` go on where they stopped when called again. `RcSliceDetach` sets `GapIds = null` before it compares, so a second call would skip the compare: the adapter must answer `Differs` for "changed before detach", and again on every later call.
-3. The take number is never part of a file name. `PackCancel` with an unknown or swapped take does nothing.
+## Contract for the adapter: WP5's adapter must
+1. `HalfOut(lot)`: do what `RcDropThrew` does (standing objects stay, `sSgPartial`), stand a second call, return false when not booked. A save of such a lot is not checked: test it in the save matrix.
+2. `Detach` and `Drop` go on where they stopped when called again. `RcSliceDetach` sets `GapIds = null` before it compares, so answer `Differs` for "changed before detach", and again on every later call.
+3. Never put the take number in a file name. `PackCancel` with an unknown or swapped take does nothing.
+4. Every closer stands a repeated call and a half-opened thing; a closer that keeps throwing stops all takes (`unclosed`).
+5. Keep calling `Step` with no take running: owed ids, owed bookings and failed closes are asked there.
+6. Call `Abort(0, Save)` or `Travel` before a save: it books and takes ids back. It never waits and may leave some owed (`Owed`, `HalfOwed` > 0): check them.
+7. `Facts(lot)` must answer again at compare time, after EA's writer; `QuietMiss` is ORed with the begin's.
+8. `EaDone` may be called from inside a step; `LotOut` must then be true, so no reattach runs.
 
-## Open, in this order
-| Finding | Read in the code | Proposed fix |
-|---|---|---|
-| 5 owed ids have no limit | `PayAll` retries for ever, `Begin` retries without a timer | After a limit, send the lot to EA's writer (a failed undo with EA's writer already does that). First read whether EA's write and a save are right with released ids |
-| 6 task hits have no limit | `TaskHits` stops at 6 and never goes to EA | At the limit `Drop` goes to EaWrite; EA's gate `RcTaskRefusal` still refuses a lot with a task |
-| 9 interrupt stored in `PayAll` | `mPend` stays; a Load does not call `Forget` | Handle `mPend` at the end of the pay calls. **`PayHalf` (new) sets `mIn` too and needs the same** |
-| 8 undo of a release that never ran | `Held \|= Ids` in the transition out of Check | Set Ids only when Release starts |
-| 7 closer that throws | the bit is cleared before `Close` | Keep the bits that failed and close again on the next `Step`; test `Closers` expects one call each |
-| 13a Save then Quit in one step | Quit replaces Save | Save and Travel rank above Quit |
-| 13b `EaDone` inside a step | ignored while `mIn` | Store it as `LotGone`; the undo must not reattach for a lot that is out |
-| 2 `QuietMiss` read at `Begin` only | yes | Read `Facts` again in Compare |
-| 3 interrupt inside Compare still counts | yes | Do not count while `mPend` is set |
-| 4 counts per event | design section 5 asks for 150 distinct lots, "the 734-object festival lot at least 10 times" and 50 own pages. So Big repeats one lot by design; for page-ins it does not say distinct | Big: no change. Page-ins: lot id in `Paged` is the safe reading |
-| 10 Compare shares the 60 s | yes, safe direction | Own start time for Compare |
-| 11 `Quiet` not reset by an unequal page | section 5 step 3 only asks for no native difference with a quiet stamp | Resetting is the safe side |
+## Open findings
+| Finding | State |
+|---|---|
+| 6 task hits have no limit | No change. The proposed limit goes to EA's writer, which is decided against. Today: count capped at 6, pause up to 360 s, lot stays in |
+| 4 page-ins not distinct | Open. Needs `Paged(lot, ok)` and a change of the saved counts text. Big: no change (design repeats one lot) |
+| 11 unequal page resets `Quiet` | Left: the safe side |
 
-## Tests
-- `node tools/selftest/pagewriter/run.ts`: ok, 306674 checks. Mutants: 95 in the list (79 old, 16 new). Full run: 94 killed, 0 survived, 1 not proven (old anchor of "an endless drop"). That anchor was corrected and the mutant was killed alone with `--only 72`. There is no single run with 95 of 95.
-- Not run: EA 1.69 and Steam 1.67 compiles (the file is behind `#if TS3_PAGEWRITER`, only the selftest compiles it), selftest-all, gate-check. PLAN.md, the fix ledger and the docs index have no entry yet (the task limits edits to these files).
+Fixed in this round: 5, 9, 8, 7, 13, 2, 3, 10 (one commit each).
+
+## In play EA's writer is never asked (branch now past 0b6a4ba473)
+EA's writer freezes up to seconds (over 200 ms blocks the release). In a real take with the game in play:
+- Third drop, `Refused`/`Unknown`, a refusing check, a task at the start: undo, lot stays in, one `pw-take` line (`at=`, `by=`), pause 10 s * n^2, stops at 360 s (n = drops + task hits, capped at 6). Never gives up.
+- Failed undo (any state, shadow never releases): `HalfOut(lot)`, `end=Half`, old page kept, `Broken(lot)` true. Reattach is retried (1 s doubling to 60 s); ids back: `Mended(lot)`, then a pause. A lost ref: only `Whole(lot)` after a page-in mends it. `Load` forgets it.
+- Outside play (`OutOfPlay()` true) and shadow takes: as before (except the failed undo).
+
+### The adapter must also
+- `OutOfPlay()`: true only for a known loading screen, save, travel or quit. Unknown = false.
+- Ask `Broken(lot)` before ANY writer, EA's too (save included). Ask `OutOfPlay()` again before running EA's writer for phase `EaWrite`; if back in play, call `Step()` instead (ends the take, no pause).
+- `Mended(lot)`: take the `HalfOut` booking back; stands a second call. Never call `Mended` itself from a page-in: report `Whole(lot)`.
+- `HalfOut` must accept a lot whose row is not swapped (old page is the last good one).
+
+### A half-out lot at a save
+`Abort(0, Save)` books it and tries the reattach once. If that works, the lot saves as usual. If not, it stays `Broken`: no writer may write it, so the save keeps its last good page and the objects changed since then are not in it. Nothing is deleted. Nothing is saved to disk about `Broken`: after a load only the old page exists. The save hook that leaves a broken lot's page alone is the adapter's and is not built or tested; put it in the save matrix (warn, copy, never refuse).
 
 ## Pre-mortem
 `HalfOut` wired as a log line only; `Detach` that answers Fail for a changed lot, so the second try skips the compare; `Step` not called without a take, so an owed booking waits for the next save.
+
+## Tests (in-play round)
+- `node tools/selftest/pagewriter/run.ts`: ok, 473609 checks (new checks failed before each change).
+- Full mutant list once: 130, 126 killed, 4 survived, 0 not proven. 3 test gaps closed and rerun with `--only` (killed); the 4th was a dead line (ids never held in `EaWrite`), removed with its mutant. No second full run.
+- ts3fixes with `/define:TS3_PAGEWRITER` (temporary edit, reverted), refs `game-copy/assemblies-ea169` (EA 1.69) and `game-copy/assemblies` (Steam 1.67 [inferred]): both rc 0.

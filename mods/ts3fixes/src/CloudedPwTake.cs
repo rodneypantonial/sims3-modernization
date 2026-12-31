@@ -24,7 +24,7 @@ namespace Ts3Fixes
     }
 
     // how a take ends. Kept: our page has the row. Ea: EA's writer. Retry: the lot stays in, next take after a pause.
-    // Half: our page has the row, but objects of the lot still stand.
+    // Half: the lot is half out: our page has the row but objects still stand, or an undo failed and the old page has it.
     public enum PwEnd { None, Kept, Ea, Retry, Stopped, Half }
 
     public struct PwState
@@ -40,11 +40,13 @@ namespace Ts3Fixes
         public PwEnd Ending;
         public int Tries;        // failed calls of the running detach or drop
         public bool Finish;      // interrupted after the swap: detach and drop end in this call
+        public bool EaOk;        // outside play, asked before each event; false (unknown too) = in play
     }
 
     public static class PwCore
     {
-        public const int kDropsToEa = 3, kTries = 3;
+        // kDropsToEa: outside play only. kCount: the drop and task counts stop here, so the pause stops at 360 s.
+        public const int kDropsToEa = 3, kTries = 3, kCount = 6;
 
         public static bool IsInterrupt(PwEvent e) { return e >= PwEvent.Save; }
 
@@ -62,7 +64,7 @@ namespace Ts3Fixes
             return heldAfter == 0 && lostAfter == lostBefore ? PwEvent.Done : PwEvent.Fail;
         }
 
-        public static int PauseMs(int drops) { return 10000 * drops * drops; }
+        public static int PauseMs(int drops) { int n = Math.Min(drops, kCount); return 10000 * n * n; }
 
         public static PwPhase Next(PwPhase p, PwEvent e, ref PwState s)
         {
@@ -76,7 +78,7 @@ namespace Ts3Fixes
                     s.Ending = PwEnd.None; s.Answer = PwEvent.More; s.Finish = s.TaskHit = false;
                     return PwPhase.Open;
                 case PwPhase.Open:
-                    if (e == PwEvent.TaskCtx) e = PwEvent.Refused;   // known at the start: EA's writer does this lot
+                    if (e == PwEvent.TaskCtx && (s.Shadow || s.EaOk)) e = PwEvent.Refused;   // known at the start: EA's page does this lot
                     return Slice(p, e, PwPhase.Seed, ref s);
                 case PwPhase.Seed: return Slice(p, e, PwPhase.Native, ref s);
                 case PwPhase.Native: return Slice(p, e, PwPhase.Managed, ref s);
@@ -110,8 +112,14 @@ namespace Ts3Fixes
                     return PwPhase.Detach;
                 case PwPhase.Undo:
                     if (e == PwEvent.Done) s.Held &= ~PwState.Ids;
+                    // failed: the lot is half out, whatever the state. Booked, and written by nobody until the ids are back.
+                    if (e != PwEvent.Done)
+                    {
+                        if (s.Drops < kCount) s.Drops++;
+                        s.Held |= PwState.Live; s.Ending = PwEnd.Half;
+                        return PwPhase.Half;
+                    }
                     if (s.Ending == PwEnd.Stopped) return PwPhase.End;
-                    if (e != PwEvent.Done) { s.Ending = PwEnd.Ea; return PwPhase.EaWrite; }
                     return s.Ending == PwEnd.Retry ? Drop(ref s) : PwPhase.EaWrite;
                 // The row is in: nothing goes back from here. No drop without the detach: it would destroy the kept objects too.
                 case PwPhase.Detach:
@@ -133,7 +141,6 @@ namespace Ts3Fixes
                     return PwPhase.End;
                 case PwPhase.EaWrite:
                     if (e != PwEvent.Done) return Stop(ref s);
-                    s.Held &= ~PwState.Ids;   // they belong to EA's page
                     s.Drops = s.TaskHits = 0;
                     if ((s.Held & PwState.Job) != 0) return PwPhase.Compare;
                     return PwPhase.End;
@@ -154,7 +161,7 @@ namespace Ts3Fixes
         {
             s.Held = 0;
             s.TaskHit = e == PwEvent.TaskCtx;
-            if (Drops(e)) return Drop(ref s);
+            if (Drops(e) || !s.Shadow && !s.EaOk) return Drop(ref s);   // in play EA's writer is never the way out
             s.Ending = PwEnd.Ea;
             return PwPhase.EaWrite;
         }
@@ -163,9 +170,13 @@ namespace Ts3Fixes
 
         static PwPhase Drop(ref PwState s)
         {
-            // not counted: the next take finds the task at its start and goes to EA's writer
-            if (!s.Shadow && s.TaskHit) { if (s.TaskHits < 6) s.TaskHits++; s.Ending = PwEnd.Retry; return PwPhase.End; }
-            if (!s.Shadow && ++s.Drops < kDropsToEa) { s.Ending = PwEnd.Retry; return PwPhase.End; }
+            // a task is no drop: in play the lot waits it out, outside play the next take finds it at its start and goes to EA's writer
+            if (!s.Shadow && s.TaskHit) { if (s.TaskHits < kCount) s.TaskHits++; s.Ending = PwEnd.Retry; return PwPhase.End; }
+            if (!s.Shadow)
+            {
+                if (s.Drops < kCount) s.Drops++;
+                if (s.Drops < kDropsToEa || !s.EaOk) { s.Ending = PwEnd.Retry; return PwPhase.End; }
+            }
             s.Ending = PwEnd.Ea;   // shadow: today's path goes on, our failure must not keep the lot in
             return PwPhase.EaWrite;
         }
@@ -174,7 +185,7 @@ namespace Ts3Fixes
         {
             s.Held &= PwState.Ids;
             s.TaskHit = e == PwEvent.TaskCtx;
-            s.Ending = Drops(e) ? PwEnd.Retry : PwEnd.Ea;
+            s.Ending = Drops(e) || !s.EaOk ? PwEnd.Retry : PwEnd.Ea;
             return PwPhase.Undo;
         }
 
@@ -189,7 +200,7 @@ namespace Ts3Fixes
         {
             if (p == PwPhase.Detach || p == PwPhase.Drop || p == PwPhase.Half)
             {
-                if (e == PwEvent.Quit || e == PwEvent.Load) { s.Held &= PwState.Row; return PwPhase.End; }   // no Destroy while the world goes down
+                if (e == PwEvent.Quit || e == PwEvent.Load) { s.Held &= e == PwEvent.Load ? PwState.Row : PwState.Row | PwState.Ids; return PwPhase.End; }   // no Destroy while the world goes down
                 s.Finish = true;
                 return p;
             }
@@ -207,6 +218,8 @@ namespace Ts3Fixes
     {
         long LiveMs();                       // time in which takes could run: not paused, no save
         bool Exempt(ulong lot);              // household, selected or unknown scope
+        // true only when the game knows it: loading screen, save, travel, quit. Unknown = false. Only then may EA's writer take over.
+        bool OutOfPlay();
         PwEvent Poll(ulong lot);             // More, or what happened to the lot since the last step (household, dirty, gone)
         PwEvent Slice(PwPhase p, ulong lot); // Open, Seed, Native, Managed, Seal
         // take: names the worker slot of a running take, nothing else. It is never used twice in one game process, but starts again
@@ -223,6 +236,8 @@ namespace Ts3Fixes
         PwEvent Drop(ulong lot, bool now);
         // Books the lot as half out (as RcDropThrew does): what stands stays, a page-in brings only what is missing. Stands a second call.
         bool HalfOut(ulong lot);
+        // The ids of a failed undo are back: take the booking back. Stands a second call.
+        void Mended(ulong lot);
         PwEvent Compare(int take, out string cause);   // cause: named reason of a difference, else null
         PwFacts Facts(ulong lot);
         void Tasks(ulong lot, out int ctx, out int ended);   // shadow: script tasks of the page's objects before EA's write, and gone after it; below 0 = not known
@@ -240,14 +255,16 @@ namespace Ts3Fixes
     // Single take driver, sim thread only.
     public sealed class PwTakeRun
     {
-        public const int kTakeMs = 60000, kDropMs = 15000, kOwedMs = 1000;
+        public const int kTakeMs = 60000, kDropMs = 15000, kOwedMs = 1000, kOwedMaxMs = 60000;
         struct Wait { public int Drops, Hits; public long Until; }
 
         readonly IPwGame G;
         public readonly PwCounts Counts;
         readonly Dictionary<ulong, Wait> mWait = new Dictionary<ulong, Wait>();
         readonly Dictionary<ulong, long> mOwed = new Dictionary<ulong, long>();   // lot, live time of the next try
+        readonly Dictionary<ulong, long> mGap = new Dictionary<ulong, long>();    // lot, pause after its last failed try
         readonly List<ulong> mHalf = new List<ulong>();   // half out and not booked yet
+        readonly List<ulong> mLost = new List<ulong>();   // an undo lost a ref: only a page-in makes these whole
         static int sTake;   // over all runners of the process: the worker slots outlive a runner
         PwPhase mP;
         PwState mS;
@@ -255,6 +272,7 @@ namespace Ts3Fixes
         int mTake, mCtx, mEnded;
         long mStart;
         bool mIn;
+        int mUnclosed;      // held bits of the last take whose closer threw
         PwEvent mPend;      // interrupt that came from inside a step; More = none
         PwFacts mFacts;
         string mCause, mTakeWhy;          // why the running take left its path
@@ -283,9 +301,11 @@ namespace Ts3Fixes
                 mWait.TryGetValue(lot, out w);
                 try
                 {
-                    if (G.Exempt(lot)) no = "household";
+                    CloseAgain();
+                    if (mUnclosed != 0) no = "unclosed";
+                    else if (G.Exempt(lot)) no = "household";
                     else if (mHalf.Contains(lot)) no = "half-out";
-                    else if (mOwed.ContainsKey(lot) && !PayOwed(lot)) no = "ids-owed";
+                    else if (mOwed.ContainsKey(lot) && (G.LiveMs() < mOwed[lot] || !PayNow(lot))) no = "ids-owed";
                     else if (!shadow && G.LiveMs() < w.Until) no = "pause";
                     else { mFacts = G.Facts(lot); mStart = G.LiveMs(); }
                 }
@@ -308,8 +328,9 @@ namespace Ts3Fixes
         public void Step()
         {
             if (mIn) return;
+            CloseAgain();
             PayHalf();
-            if (mOwed.Count != 0) PayAll();
+            if (mOwed.Count != 0) PayAll(false);
             if (mP == PwPhase.Idle) return;
             PwEvent e = PwEvent.More;
             mIn = true;
@@ -321,6 +342,11 @@ namespace Ts3Fixes
             Drive(e);
         }
 
+        // a page-in brought the lot back whole
+        public void Whole(ulong lot) { mOwed.Remove(lot); mGap.Remove(lot); mLost.Remove(lot); mHalf.Remove(lot); }
+        // true: no writer may write this lot. EA's writer asks this too.
+        public bool Broken(ulong lot) { return mOwed.ContainsKey(lot) || mHalf.Contains(lot) || mP == PwPhase.Half && lot == mLot; }
+
         // lot 0 = every lot. Never waits: when it returns the take is over, or it is when the step it came from returns.
         public void Abort(ulong lot, PwEvent why)
         {
@@ -328,12 +354,22 @@ namespace Ts3Fixes
             if (lot != 0 && lot != mLot) return;
             if (mIn)
             {
-                if (mPend == PwEvent.More || why == PwEvent.Load || why == PwEvent.Quit && mPend != PwEvent.Load) mPend = why;
+                if (mPend == PwEvent.More || Rank(why) > Rank(mPend)) mPend = why;
                 return;
             }
             if (mP != PwPhase.Idle) Drive(why);
-            if (why != PwEvent.Load && why != PwEvent.Quit) PayHalf();   // a save must find the booking
+            if (why != PwEvent.Load && why != PwEvent.Quit)
+            {
+                PayHalf();   // a save must find the booking
+                PayAll(true);   // and every id that can be taken back
+            }
             if (why == PwEvent.Load) Forget();
+        }
+
+        // which of two interrupts from inside one step is kept: a save or a trip finishes the drop, a quit would skip it
+        static int Rank(PwEvent e)
+        {
+            return e == PwEvent.Load ? 3 : e == PwEvent.Save || e == PwEvent.Travel ? 2 : e == PwEvent.Quit ? 1 : 0;
         }
 
         // Every page that EA's writer wrote or refused, also outside a take.
@@ -341,6 +377,8 @@ namespace Ts3Fixes
         {
             bool mine = !mIn && mP != PwPhase.Idle && lot == mLot;
             Say("pw-ea lot=0x" + lot.ToString("X16") + " ok=" + (ok ? 1 : 0) + " why=" + ((mine ? mTakeWhy : lot == mWhyLot ? mWhy : null) ?? "not-asked"));
+            // inside one of our steps: kept for when it returns
+            if (mIn && ok && lot == mLot && mP != PwPhase.Idle && mP != PwPhase.Compare && mPend == PwEvent.More) mPend = PwEvent.LotGone;
             if (!mine) return;
             if (mP == PwPhase.EaWrite) Drive(ok ? PwEvent.Done : PwEvent.Fail);
             else if (ok && mP != PwPhase.Compare) Drive(PwEvent.LotGone);   // another way took the lot out under us
@@ -356,6 +394,7 @@ namespace Ts3Fixes
                 {
                     load |= e == PwEvent.Load;
                     Apply(e);
+                    if (mPend != PwEvent.More && mP == PwPhase.Release) mS.Held &= ~PwState.Ids;   // it has not run
                     if (mPend != PwEvent.More) { e = mPend; mPend = PwEvent.More; if (mP != PwPhase.Idle) continue; load |= e == PwEvent.Load; }
                     if (mP == PwPhase.Idle || !PwCore.OneCall(mP, mS.Finish)) break;
                     try { e = Do(); } catch (Exception ex) { e = Threw(ex); }
@@ -385,12 +424,14 @@ namespace Ts3Fixes
                 case PwPhase.Release: e = G.Release(mLot); break;
                 case PwPhase.Confirm: e = G.Confirm(mLot); break;
                 case PwPhase.Swap: e = G.Swap(mTake, mLot); break;
-                case PwPhase.Undo: e = Reattach(mLot); break;
+                case PwPhase.Undo: e = G.LotOut(mLot) ? PwEvent.Done : Reattach(mLot); break;   // out: the refs are its page's
                 case PwPhase.Detach: e = G.Detach(mLot, mS.Finish); break;
                 case PwPhase.Drop: e = G.Drop(mLot, mS.Finish); break;
                 case PwPhase.Half: e = G.HalfOut(mLot) ? PwEvent.Done : PwEvent.Fail; break;
                 case PwPhase.EaWrite: e = PwEvent.Fail; break;
-                case PwPhase.Compare: G.Tasks(mLot, out mCtx, out mEnded); e = G.Compare(mTake, out mCause); break;
+                case PwPhase.Compare:
+                    mFacts.QuietMiss |= G.Facts(mLot).QuietMiss;   // EA's writer ran since the begin
+                    G.Tasks(mLot, out mCtx, out mEnded); e = G.Compare(mTake, out mCause); break;
                 default: e = G.Slice(mP, mLot); break;
             }
             return PwCore.IsInterrupt(e) ? PwEvent.Unknown : e;
@@ -402,6 +443,8 @@ namespace Ts3Fixes
         {
             PwPhase was = mP;
             int had = mS.Held;
+            mS.EaOk = false;
+            try { mS.EaOk = G.OutOfPlay(); } catch (Exception ex) { Threw(ex); }
             mP = PwCore.Next(was, e, ref mS);
             int gone = had & ~mS.Held;
             bool posted = was == PwPhase.Pack && e == PwEvent.More, swapped = was == PwPhase.Swap && e == PwEvent.Done;
@@ -410,8 +453,9 @@ namespace Ts3Fixes
             if ((gone & PwState.Native) != 0) Close(PwState.Native);
             if ((gone & PwState.Records) != 0) Close(PwState.Records);
             if (mP != was && e != PwEvent.Done) mTakeWhy = was + "-" + e;
-            if (was == PwPhase.Compare && (e == PwEvent.Done || e == PwEvent.Differs))
+            if (was == PwPhase.Compare && (e == PwEvent.Done || e == PwEvent.Differs) && mPend == PwEvent.More)
                 Counts.Shadow(mLot, mS.Answer == PwEvent.Differs, e == PwEvent.Done, mCause, mFacts, mCtx, mEnded);
+            if (mP == PwPhase.Compare && was != mP) try { mStart = G.LiveMs(); } catch (Exception ex) { Threw(ex); }   // its own 60 s
             if (mP == PwPhase.End) Finish(was, e);
         }
 
@@ -425,7 +469,16 @@ namespace Ts3Fixes
                 else if (what == PwState.Native) G.CloseNative();
                 else G.CloseRecords();
             }
-            catch (Exception ex) { CloseErrors++; Threw(ex); }
+            catch (Exception ex) { CloseErrors++; mUnclosed |= what; Threw(ex); }
+        }
+
+        // only the last take's: Begin refuses until they are closed
+        void CloseAgain()
+        {
+            int left = mUnclosed;
+            mUnclosed = 0;
+            for (int bit = 1; left != 0; bit <<= 1)
+                if ((left & bit) != 0) { left &= ~bit; Close(bit); }
         }
 
         void Finish(PwPhase was, PwEvent e)
@@ -439,7 +492,7 @@ namespace Ts3Fixes
             {
                 Wait w;
                 mWait.TryGetValue(mLot, out w);
-                if (mS.Ending == PwEnd.Retry) w.Until = now + PwCore.PauseMs(mS.Drops + mS.TaskHits);
+                if (mS.Ending == PwEnd.Retry || mS.Ending == PwEnd.Half) w.Until = now + PwCore.PauseMs(mS.Drops + mS.TaskHits);
                 w.Drops = mS.Drops; w.Hits = mS.TaskHits;
                 mWait[mLot] = w;
             }
@@ -452,22 +505,34 @@ namespace Ts3Fixes
         PwEvent Reattach(ulong lot)
         {
             long lost = G.IdsLost();
-            G.Reattach(lot);
+            try { G.Reattach(lot); }
+            finally { if (G.IdsLost() != lost && !mLost.Contains(lot)) mLost.Add(lot); }
             return PwCore.UndoResult(G.IdsHeld(lot), lost, G.IdsLost());
         }
 
-        // true: nothing owed any more. A lot that is out keeps its refs with its page: hands off.
+        // true: whole again. Only a failed undo owes ids; its lot counts as out once booked, so it is reattached all the same.
         bool PayOwed(ulong lot)
         {
             bool paid = false;
-            try { paid = G.LotOut(lot) || Reattach(lot) == PwEvent.Done; }
-            catch (Exception ex) { Threw(ex); }
-            if (paid) mOwed.Remove(lot);
-            else mOwed[lot] = G.LiveMs() + kOwedMs;
+            try
+            {
+                paid = Reattach(lot) == PwEvent.Done && !mLost.Contains(lot);
+                if (paid) G.Mended(lot);
+            }
+            catch (Exception ex) { paid = false; Threw(ex); }
+            if (paid) { mOwed.Remove(lot); mGap.Remove(lot); mHalf.Remove(lot); }
+            else
+            {
+                // no give up and never EA's writer: asked less often
+                long gap;
+                mGap.TryGetValue(lot, out gap);
+                mGap[lot] = gap = Math.Max(kOwedMs, Math.Min(gap * 2, kOwedMaxMs));
+                mOwed[lot] = G.LiveMs() + gap;
+            }
             return paid;
         }
 
-        // a lot that is in again needs no booking
+        // a lot that is in again needs no booking; one with ids out always does
         void PayHalf()
         {
             if (mHalf.Count == 0) return;
@@ -475,25 +540,56 @@ namespace Ts3Fixes
             try
             {
                 foreach (ulong lot in mHalf.ToArray())
-                    try { if (!G.LotOut(lot) || G.HalfOut(lot)) mHalf.Remove(lot); }
+                {
+                    try { if (!mOwed.ContainsKey(lot) && !G.LotOut(lot) || G.HalfOut(lot)) mHalf.Remove(lot); }
                     catch (Exception ex) { Threw(ex); }
+                    if (WorldGoes()) break;
+                }
             }
             finally { mIn = false; }
+            Pended();
         }
 
-        void PayAll()
+        bool WorldGoes() { return mPend == PwEvent.Load || mPend == PwEvent.Quit; }
+
+        // an interrupt that came from inside a pay call: handled now, not by the next take
+        bool Pended()
+        {
+            PwEvent e = mPend;
+            if (e == PwEvent.More) return false;
+            mPend = PwEvent.More;
+            Abort(0, e);
+            return true;
+        }
+
+        // for Begin: an interrupt refuses the take
+        bool PayNow(ulong lot)
+        {
+            bool paid;
+            mIn = true;
+            try { paid = PayOwed(lot); }
+            finally { mIn = false; }
+            return !Pended() && paid;
+        }
+
+        void PayAll(bool all)
         {
             mIn = true;
             try
             {
                 long now = G.LiveMs();
-                foreach (ulong lot in new List<ulong>(mOwed.Keys)) if (now >= mOwed[lot]) PayOwed(lot);
+                foreach (ulong lot in new List<ulong>(mOwed.Keys))
+                {
+                    if (all || now >= mOwed[lot]) PayOwed(lot);
+                    if (WorldGoes()) break;
+                }
             }
             catch (Exception ex) { Threw(ex); }
             finally { mIn = false; }
+            Pended();
         }
 
-        void Forget() { mHalf.Clear(); mOwed.Clear(); mWait.Clear(); mWhy = null; mWhyLot = 0; }
+        void Forget() { mHalf.Clear(); mOwed.Clear(); mGap.Clear(); mLost.Clear(); mWait.Clear(); mWhy = null; mWhyLot = 0; }
 
         void Say(string line) { try { G.Log(line); } catch { } }
     }
