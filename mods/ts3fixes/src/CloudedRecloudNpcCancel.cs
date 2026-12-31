@@ -14,7 +14,7 @@ namespace Ts3Fixes
     // CancelAllInteractions; the lot is refused "(retry)" until the Sim no longer holds it. No fade, no teleport, the Sim stays.
     public static partial class Fixes
     {
-        sealed class RtNc { public Sim S; public long At; public bool Sent, TimedOut, Blocked; public int Reason; public ulong Lot; }
+        sealed class RtNc { public Sim S; public long At; public bool Sent, TimedOut, Blocked; public int Reason; public ulong Lot, HeldLot; }
         static readonly Dictionary<Sim, RtNc> sRtNc = new Dictionary<Sim, RtNc>();   // bounded at 256, cleared on world reset
         static readonly int[] sRtNcN = new int[12];   // reason (route, use, tied, situation) x (blocked, cancelled, timed out)
         static bool RtNcOn() { return RtOn() && ShortcutOn("cloudedrecloudnpccancel"); }
@@ -168,7 +168,7 @@ namespace Ts3Fixes
         // keeps the lot held (timed out, household) means nobody is cancelled. A send that throws ends the sending.
         static string RtNcCancel(ulong lot, List<RtNc> list, RtRound p)
         {
-            int sent = 0, wait = 0, late = 0;
+            int sent = 0, wait = 0, late = 0, held = 0;
             long now = CbNowUs();
             List<RtNc> send = new List<RtNc>();
             foreach (RtNc c in list)
@@ -177,9 +177,19 @@ namespace Ts3Fixes
                 int step = RecloudCore.NpcCancelStep(c.Sent, now - c.At);
                 if (step == RecloudCore.kNcWait) wait++;
                 else if (step == RecloudCore.kNcTimedOut) { late++; if (!c.TimedOut) { c.TimedOut = true; RtNcCount(c, 2, "timed out"); } }
-                else send.Add(c);
+                else
+                {
+                    // a cancel that cannot be given back is not sent (as RxCancel): the lot waits
+                    string lost;
+                    try { lost = TrLost(c.S); }
+                    catch (Sims3.SimIFace.ResetException) { throw; }
+                    catch (Exception x) { lost = "unreadable:" + x.GetType().Name; }
+                    if (lost == null) { send.Add(c); continue; }
+                    held++;
+                    if (c.HeldLot != lot) { c.HeldLot = lot; TrCounted(kTrNHeld, "held lot=0x" + lot.ToString("X16") + " sim=" + c.S.SimDescription.SimDescriptionId + " " + RcSimName(c.S) + " reason=npc-cancel interaction=" + lost); }
+                }
             }
-            if (late == 0)
+            if (late == 0 && held == 0)
                 foreach (RtNc c in send)
                 {
                     p.Cancelled = true;   // one lot per round: the job queue takes at most one, and may still refuse it
@@ -189,7 +199,7 @@ namespace Ts3Fixes
                     c.At = now; c.Sent = true; c.TimedOut = false; sent++;
                     RtNcCount(c, 1, "cancelled");
                 }
-            return "npc cancel lot=0x" + lot.ToString("X16") + " sent=" + sent + " waiting=" + wait + " timedout=" + late + (sent + wait > 0 ? " (retry)" : "");
+            return "npc cancel lot=0x" + lot.ToString("X16") + " sent=" + sent + " waiting=" + wait + " timedout=" + late + " held=" + held + (sent + wait + held > 0 ? " (retry)" : "");
         }
 
         // The trip back (RecloudCore.TripStep). Memory only, nothing is saved. Old = what the cancel was sent to.
@@ -208,7 +218,7 @@ namespace Ts3Fixes
         }
 
         // what a cancel of s would lose that TrStep cannot push again (null = nothing): a GoHereWith walk, another way to a lot,
-        // a second visit, or a pushed / higher action. RxCancel then does not cancel.
+        // a second visit, or a pushed / higher action. RxCancel and RtNcCancel then do not cancel.
         static string TrLost(Sim s)
         {
             if (s.Autonomy.SituationComponent.InSituationOfType(typeof(Sims3.Gameplay.Objects.Vehicles.GoHereWithSituation))) return "GoHereWithSituation";
