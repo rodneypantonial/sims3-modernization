@@ -1567,7 +1567,8 @@ if (values['self-check']) {
     assert.deepEqual(strictArgs(['--cases', 'reload']), []);
     const q = readFileSync(join(ROOT, 'tools', 'harness', 'queue.ts'), 'utf8'), c = readFileSync(join(ROOT, 'tools', 'harness', 'cycle.ts'), 'utf8');
     assert.match(q, /H\('cycle\.ts'\), '--save', saveFile\(name\), \.\.\.strictArgs\(j\.run\.matrix\)/, 'reload load');
-    assert.match(q, /'--reload-check', [^\n]*\.\.\.strictArgs\(j\.run\.matrix\)\]/, 'reload check');
+    assert.match(q, /reloadCheckArgs = [^\n]*'--reload-check', [^\n]*\.\.\.strictArgs\(matrix\)\]/, 'reload check');
+    assert.match(q, /H\('save-matrix\.ts'\), \.\.\.reloadCheckArgs\(side, j\.run\.matrix\)/, 'reload check args');
     assert.equal(c.match(/agent\('auto_dialog'/g)!.length, c.match(/(strict \?|else \{|^ {8})[^\n]*agent\('auto_dialog'/gm)!.length, 'no auto_dialog of a strict load skips the title check');
     assert.match(c, /dialogs: !strict \}/, 'autopilot dialogs off in a strict load');
     assert.match(src, /if \(strict\) \{ const r = await answerListed[^\n]*'only listed dialogs'/, 'reload check names a waiting dialog');
