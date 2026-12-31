@@ -26,4 +26,5 @@ Run 1 of clouded-frozen-requeue-contract-r2-1230 did not start the game: queue.t
 - Repro: all autonomy off before settle and again after page-in; freeze armed only when `routing_now` count is 0 (no Sim walking, no vehicle driving), 300 s, else HOLLOW. Sims spawned after the freeze can still cross.
 - Build `ts3agent.package.frozen-requeue-quiet-town-1231`; queue `clouded-frozen-requeue-contract-r5-1231` (one job). NOT RUN.
 - Known cause `passing-sim-uses-requeue-tries` added (cases built from the code's line format, not copied from the r4 log).
-- Dry run 0. test-audit `--at gate`: exit 2, `V save-matrix` (branch diff vs master touches CloudedSaveAll.cs / DesimSave.cs, not this change), `P flake`. No gate, no selftest-all yet.
+- Dry run 0. test-audit `--at gate`: exit 2, `V save-matrix` (branch diff vs master touches CloudedSaveAll.cs / DesimSave.cs), `P flake`. No gate, no selftest-all yet.
+- Save matrix: "not this change" is true of the r5 test part only. The requeue fix itself edits CloudedSaveAll.cs (df1aa7102c, 6625b5c19d, 2e0df2881a: requeue helpers only); the DesimSave.cs changes are carried from other lanes. Before the fold, a saveMatrix job on this branch's builds is needed (`tools/harness/audit/lint-save.ts` rule 25, gate only). If that job fails or aborts, autonomy stays off in the running game, so never save by hand in a game it left open.
