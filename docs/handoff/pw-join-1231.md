@@ -1,0 +1,25 @@
+# Page writer join: hand-off (merge/pagewriter-join-1231)
+
+## Done
+- Merge 1 of 3: feature/pw-wp5-adapter-1231 @ 3f272abbb5. Four conflicts, both sides kept.
+- One 3f272abbb5 test expectation changed: a take stopped by a page-in now answers "pause" at the next Begin
+  (join's finding 5: every stop but save, quit and load waits).
+- pagewriter/run.ts ok, adapter.ts ok with 50/50 mutants (two anchors moved from mSnap to s), pwcheck 290/290
+  (mutants not run).
+- NOT done: recloud and frozenpageout runs (stopped), ts3fixes/ts3agent compile, push.
+
+## Left
+1. Merge dev feature/pw-slice-0101 @ 42b0ff65b3 (handoff docs/handoff/pw-slice-0101.md). Keep this merge's kStates source.
+2. Merge 2848a6aca5 (on dev/bugfix/pw-format3-0101). Not fc8c39cfbd unless asked.
+3. a: recloud/run "docs/399 S2 off path" yield count on the slice branch.
+4. b: answered yes by reading, not fixed. The own-page path (CloudedRecloud.cs about 1950-1970) returns before EA's
+   "ids walk stale" check (about 1990). Gates runs RcStale (census, swGen) only; nothing compares CiSimStamp() with
+   ci.Sims, and our take spans many frames. CiLate re-walks only household/unknown and instantiated Sims, so a new
+   offline description can go unwalked. Fix: helper RcIdsStale(id, ci, genNow) wrapping RecloudCore.WalkStale + RcStaleLog,
+   used by EA's path and first in pl.Release (before RhRecloudGate, which detaches jobs). Add a source wire and a
+   mutant (adapter.ts `wires`, or recloud/run.ts).
+5. c: PwCheckCore.HasKid is not in this tree yet (comes with the slice). SameChild compares Place for kept children only.
+6. d: silent-drop scan of both sides' added lines, conflict markers.
+7. Checks: recloud, recloudtrigger, recloudwriteslice, pagewriter, adapter, pwcheck, frozenpageout, householdexempt with
+   mutants; compile against assemblies and assemblies-ea169. Logs C:\ts3wt\_selftest-logs\pwjoin2-.
+8. Push to dev after the merges compile, again after the checks.

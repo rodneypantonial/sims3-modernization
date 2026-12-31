@@ -19,10 +19,9 @@ namespace Ts3Fixes
         int RecordCount();                      // records the writer holds now; <= 0 = unknown
         long SimStamp();                        // throws when unknown
         long RecloudGen();                      // 0 or -1 = unknown
-        IntPtr[] Statics(out IntPtr[] slots);   // value of each static slot, null = unknown
+        int NamedStatics();                     // the named statics now against those of the record seed: 1 same, -1 changed, else unknown
         object[] TaskStates();                  // null = unknown
         int Stamp(object[] records, byte[] fmts, ulong[] was, ulong[] loc, int from, int n);   // 0 = all read
-        int StaticsDiffer(IntPtr[] slots, IntPtr[] was);   // slots.Length = all the same pointer, -(1 + slot) = changed, else no answer
         // 0 = equal, > 0 records changed, < 0 no answer; info: why, status, field, first record, changed records
         int Hash(object[] records, byte[] fmts, ulong[] was, ulong[] loc, int threads, int[] info);
         ulong LotId();
@@ -34,25 +33,32 @@ namespace Ts3Fixes
         ulong DestroyedId(int seq);
         ulong Holder(ulong id);                 // slot parent or inventory owner, 0 = none
         ulong LotOf(ulong id);                  // 0 = no live object, or its lot is unknown
-        ulong[] Children(ulong id);             // what its slots and inventory hold now; null = unknown
+        PwChild[] Children(ulong id);           // what its slots and inventory hold now; null = unknown
+        bool Kept(ulong id, bool inventory);    // the page set the records are written from names this child a kept one (a token) of that kind
         object LotObject();                     // the live Lot of LotId(), a new one after a world load; null = unknown
     }
+
+    // One child of a page object. Place: slot name or inventory stack key; Order: index in the slot or stack; Obj: the live object, null = none
+    public struct PwChild { public ulong Id; public bool Inventory; public uint Place; public int Order; public object Obj; }
 
     // Taken by Seal. Records holds the objects themselves: a pointer list in native would keep none of them alive.
     public sealed class PwSnapshot
     {
         public object[] Records; public byte[] Fmts; public ulong[] Was, Loc, PageIds;
-        public IntPtr[] Slots, Statics; public object[] Tasks;
+        public object[] Tasks;
         public long SimStamp, RecloudGen;
         public int Stamped; public bool Bad;
         public ulong Lot; public object World;   // whose snapshot this is
         public ulong[] LotIds; public Dictionary<ulong, bool> Known;   // Known: PageIds as a set
-        public ulong[][] Kids; public int Held, KidTotal;   // Kids: sorted children of PageIds[i], filled by Hold
+        public PwChild[][] Kids; public int Held, KidTotal;   // Kids: sorted children of PageIds[i], filled by Hold
+        public Dictionary<ulong, bool> Kept = new Dictionary<ulong, bool>();   // children in Kids that stay alive outside the page
+        public Dictionary<ulong, bool> Dead = new Dictionary<ulong, bool>();   // every destroy read, also one asked before Seal
         public int CreateFrom, DestroyFrom, DestroyAt;   // DestroyAt: the destroy ring's head at Seal, DestroyFrom: kPending before it
         public int CreateRead, DestroyRead;   // the rings are read up to here (Drain)
         public List<ulong> Made = new List<ulong>();   // creates since Seal, judged at Check
         public Dictionary<ulong, int> Gone = new Dictionary<ulong, int>();   // destroys since Seal: an older one is not of an object made since
         public long UsSeal, UsHold, UsStamp;   // work time of the passes the last compare repeats, in this process
+        public long UsNamed;   // work time of the last NamedStatics; 0 until a Check has run it or the writer sets it
         public string Lost; public PwResult LostAs;   // set once by Drain: every later Check answers this
     }
 
@@ -97,10 +103,7 @@ namespace Ts3Fixes
                 s.SimStamp = w.SimStamp();
                 s.RecloudGen = w.RecloudGen();
                 if (s.RecloudGen == 0 || s.RecloudGen == -1) { v.Reason = "recloud-gen"; return null; }
-                IntPtr[] slots;
-                IntPtr[] values = w.Statics(out slots);
-                if (values == null || slots == null || values.Length == 0 || slots.Length != values.Length) { v.Reason = "statics"; return null; }
-                s.Slots = (IntPtr[])slots.Clone(); s.Statics = (IntPtr[])values.Clone();
+                // no statics here: the record seed runs later and keeps the named baseline
                 s.Tasks = Copy(w.TaskStates());
                 if (s.Tasks == null) { v.Reason = "task-states"; return null; }
                 s.Lot = w.LotId(); s.World = w.LotObject();
@@ -112,7 +115,7 @@ namespace Ts3Fixes
                 s.CreateRead = s.CreateFrom; s.DestroyRead = s.DestroyFrom;
                 s.Known = new Dictionary<ulong, bool>();
                 foreach (ulong id in s.PageIds) s.Known[id] = true;
-                s.Kids = new ulong[s.PageIds.Length][];
+                s.Kids = new PwChild[s.PageIds.Length][];
                 s.LotIds = w.LotIds();
                 if (s.LotIds == null) { v.Reason = "lot-ids"; return null; }
                 foreach (ulong id in s.LotIds)
@@ -144,7 +147,8 @@ namespace Ts3Fixes
             {
                 ulong id = w.DestroyedId(q);
                 if (id == 0) return Lose(s, v, PwResult.Unknown, "destroy-ring");
-                if (s.Known.ContainsKey(id)) return Lose(s, v, PwResult.Changed, "destroyed id=" + id.ToString("X"));   // also when the id lives again
+                s.Dead[id] = true;
+                if (s.Known.ContainsKey(id) || s.Kept.ContainsKey(id)) return Lose(s, v, PwResult.Changed, "destroyed id=" + id.ToString("X"));   // also when the id lives again
                 int n;
                 if (q >= s.DestroyAt) { s.Gone.TryGetValue(id, out n); s.Gone[id] = n + 1; }
             }
@@ -178,7 +182,7 @@ namespace Ts3Fixes
         }
 
         // The children of PageIds [from, from + n). The writer takes them before it reads those objects: a move into or out of a
-        // slot or inventory fires no ring record and leaves the lot's list as it was.
+        // slot or inventory fires no ring record and leaves the lot's list as it was. A child is in the page, or the plan keeps it.
         public static bool Hold(IPwWorld w, PwSnapshot s, int from, int n)
         {
             if (!Drain(w, s)) return false;
@@ -190,8 +194,8 @@ namespace Ts3Fixes
                     long t = w.NowUs();
                     for (; i < from + n; i++)
                     {
-                        ulong[] k = Sorted(w.Children(s.PageIds[i]));
-                        if (k == null || k.Length > kKids || (s.KidTotal += k.Length) > kKidsAll || !Array.TrueForAll(k, s.Known.ContainsKey)) break;
+                        PwChild[] k = Sorted(w.Children(s.PageIds[i]));
+                        if (k == null || k.Length > kKids || (s.KidTotal += k.Length) > kKidsAll || !Array.TrueForAll(k, delegate (PwChild c) { return Take(w, s, c); })) break;
                         s.Kids[i] = k;
                     }
                     if (i == from + n) { s.Held = i; s.UsHold += w.NowUs() - t; return true; }
@@ -202,11 +206,26 @@ namespace Ts3Fixes
             return false;
         }
 
-        static ulong[] Sorted(ulong[] a)
+        static bool Take(IPwWorld w, PwSnapshot s, PwChild c)
+        {
+            if (s.Known.ContainsKey(c.Id)) return true;
+            if (c.Obj == null || s.Dead.ContainsKey(c.Id) || s.Kept.ContainsKey(c.Id) || !w.Kept(c.Id, c.Inventory)) return false;   // held twice = unknown
+            s.Kept[c.Id] = true;
+            return true;
+        }
+
+        // a child in the page counts by its id only; a kept one is no record of ours, so its place and object count here
+        static bool SameChild(PwSnapshot s, PwChild a, PwChild b)
+        {
+            return a.Id == b.Id && (!s.Kept.ContainsKey(a.Id)
+                || (a.Inventory == b.Inventory && a.Place == b.Place && a.Order == b.Order && ReferenceEquals(a.Obj, b.Obj)));
+        }
+
+        static PwChild[] Sorted(PwChild[] a)
         {
             if (a == null) return null;
-            ulong[] c = (ulong[])a.Clone();
-            Array.Sort(c);
+            PwChild[] c = (PwChild[])a.Clone();
+            Array.Sort(c, delegate (PwChild x, PwChild y) { return x.Id.CompareTo(y.Id); });
             return c;
         }
 
@@ -229,7 +248,7 @@ namespace Ts3Fixes
                 if (s.Bad || s.Stamped != s.Records.Length) return Say(v, PwResult.Unknown, "not-stamped");
                 if (s.Held != s.PageIds.Length) return Say(v, PwResult.Unknown, "not-held");
                 // The compare cannot be sliced (a write between two slices goes unseen), so a page too big for one step is not taken.
-                v.UsExpected = s.UsSeal + s.UsHold + s.UsStamp;
+                v.UsExpected = s.UsSeal + s.UsHold + s.UsStamp + s.UsNamed;
                 if (v.UsExpected > kLastUs) return Say(v, PwResult.Unknown, "over-budget");
 
                 int count = w.RecordCount();
@@ -243,17 +262,18 @@ namespace Ts3Fixes
                 if (!Objects(w, s, v, out creates, out destroys)) return v;
                 for (int i = 0; i < s.PageIds.Length; i++)   // one call: a slice would leave the earlier ones open to a move
                 {
-                    ulong[] k = Sorted(w.Children(s.PageIds[i]));
+                    PwChild[] k = Sorted(w.Children(s.PageIds[i]));
                     if (k == null) return Say(v, PwResult.Unknown, "children id=" + s.PageIds[i].ToString("X"));
                     bool same = k.Length == s.Kids[i].Length;
-                    for (int j = 0; same && j < k.Length; j++) same = k[j] == s.Kids[i][j];
+                    for (int j = 0; same && j < k.Length; j++) same = SameChild(s, s.Kids[i][j], k[j]);
                     if (!same) return Say(v, PwResult.Changed, "children id=" + s.PageIds[i].ToString("X"));
                 }
                 v.UsFacts = Us(w, ref t);
 
-                int eq = w.StaticsDiffer(s.Slots, s.Statics);
-                if (eq < 0) { v.Record = -eq - 1; return Say(v, PwResult.Changed, "statics"); }
-                if (eq != s.Slots.Length) return Say(v, PwResult.Unknown, "statics");
+                int named = w.NamedStatics();
+                s.UsNamed = w.NowUs() - t;
+                if (named == -1) return Say(v, PwResult.Changed, "statics");
+                if (named != 1) return Say(v, PwResult.Unknown, "named-statics unknown");
                 object[] now = w.TaskStates();
                 if (now == null) return Say(v, PwResult.Unknown, "task-states");
                 if (now.Length != s.Tasks.Length) return Say(v, PwResult.Changed, "task-states");
@@ -345,6 +365,26 @@ namespace Ts3Fixes
             catch (Exception x) { v.Reason = "task-gate threw " + x.GetType().Name; return false; }
             v.Answer = PwResult.Unknown;
             return true;
+        }
+
+        // The task states of a page: per id the execute type and the native context count; null = unknown. No stacks: Gate passes only
+        // None or InitFailed with 0 contexts, so no page object holds a running task whose stack could change under these two values.
+        public static object[] TaskStatesOf(IPwWorld w, ulong[] ids)
+        {
+            try
+            {
+                object[] a = new object[2 * ids.Length];
+                for (int i = 0; 2 * i < a.Length; i++)
+                {
+                    string type = w.ExecuteType(ids[i]);
+                    int n = w.TaskContexts(new ulong[] { ids[i] });
+                    if (type == null || n < 0) return null;
+                    a[2 * i] = type;
+                    a[2 * i + 1] = n;
+                }
+                return a;
+            }
+            catch (Exception) { return null; }   // task states
         }
 
         static object[] Copy(object[] a)

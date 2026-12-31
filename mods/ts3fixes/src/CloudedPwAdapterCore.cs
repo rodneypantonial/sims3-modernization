@@ -24,11 +24,13 @@ namespace Ts3Fixes
         int Doors(ulong lot, byte[] into);          // 24 bytes of 07CD07EC: 1 taken, 0 none, below 0 unknown
         int NatOpen(ulong lot); int NatStart(ulong[] ids);   // 0 = done; the seed runs between them
         int NatSlice();                             // 1 more, 0 done, below 0 ended
-        int NatSeal();                              // 0: the temp page is complete and stands until the swap
+        int EaQueued();                             // objects and tasks in EA's own writer; -1: not known
+        int NatSeal();                              // 1: more steps; 0: the temp page is complete and stands until the swap
         void NatClose();                            // throws an unswapped page away
         string RecOpen(ulong lot, RwsHasher hash);  // the hasher is called in the slice that wrote the records
         bool RecStep(out string refused);           // true: no record left
         string RecSeal(ulong lot); int RecCount(); void RecClose();
+        string RecStale(ulong lot);                 // after RecSeal: the named statics against those of the seed; only "same" lets the page be used
         void FreeBuffers();
         bool PackPost(int take, ulong lot, byte[] doors); int PackPoll(int take, out int bytes); void PackCancel(int take);
         string Gates(ulong lot);                    // the re-cloud's own gates before anything is released
@@ -54,7 +56,7 @@ namespace Ts3Fixes
         byte[] mDoors;
         ulong mLot;
         int mSealed = -1;           // record count of the writer at its seal
-        bool mStarted, mDetached, mChanged;
+        bool mStarted, mDetached, mChanged, mNamed;   // mNamed: the statics of the sealed records answered "same"
         ulong[] mIds;
         public string Reason;       // first thing that went wrong in this take
         public long Bytes;
@@ -97,7 +99,7 @@ namespace Ts3Fixes
 
         void Clear(ulong lot)
         {
-            mSnap = null; mIndex = null; mWorld = null; mDoors = null; mLot = lot; mIds = null; mSealed = -1; mStarted = mDetached = mChanged = false; Reason = null; Bytes = 0;
+            mSnap = null; mIndex = null; mWorld = null; mDoors = null; mLot = lot; mIds = null; mSealed = -1; mStarted = mDetached = mChanged = mNamed = false; Reason = null; Bytes = 0;
         }
 
         // Seal of the check takes one stand-in record. Hashed records replace it; a writer that took more since its seal does not count the same.
@@ -187,10 +189,25 @@ namespace Ts3Fixes
                     return no != null ? No(PwEvent.Refused, no) : all ? PwEvent.Done : PwEvent.More;
                 case PwPhase.Seal:
                     if (ScriptHit(lot)) return PwEvent.TaskCtx;
-                    if ((no = P.RecSeal(lot)) != null) return No(no == "changed" ? PwEvent.Differs : no == "task-body" ? PwEvent.TaskCtx : PwEvent.Refused, no);
-                    mSealed = P.RecCount();
+                    if (mSealed < 0)        // a split native seal comes here again: the records are sealed once
+                    {
+                        if ((no = P.RecSeal(lot)) != null) return No(no == "changed" ? PwEvent.Differs : no == "task-body" ? PwEvent.TaskCtx : PwEvent.Refused, no);
+                        mSealed = P.RecCount();
+                        return PwEvent.More;
+                    }
+                    if (!mNamed)
+                    {
+                        long t = P.NowUs();
+                        no = P.RecStale(lot);
+                        mSnap.UsNamed = P.NowUs() - t;   // the first check repeats this compare: its budget must know the cost
+                        if (no != "same") return No(PwEvent.Refused, "statics");
+                        mNamed = true;
+                        return PwEvent.More;
+                    }
+                    rc = P.EaQueued();      // queued outside our calls: the page would lack it
+                    if (rc != 0) return No(PwEvent.Refused, rc < 0 ? "ea-writer-unknown" : "ea-writer-used");
                     rc = P.NatSeal();
-                    return rc == 0 ? PwEvent.Done : No(PwEvent.Fail, "native-seal " + rc);
+                    return rc == 0 ? PwEvent.Done : rc == 1 ? PwEvent.More : No(PwEvent.Fail, "native-seal " + rc);
                 default: return No(PwEvent.Unknown, "phase " + p);
             }
         }
@@ -210,6 +227,7 @@ namespace Ts3Fixes
         PwEvent Final(ulong lot, bool again)
         {
             if (lot != mLot || mSnap == null || mSealed < 0) return No(PwEvent.Differs, "check no-snapshot");
+            if (!mNamed) return No(PwEvent.Differs, "check statics-not-compared");
             PwVerdict v = again ? PwCheckCore.Again(mWorld, mSnap) : PwCheckCore.Check(mWorld, mSnap, 8);
             P.Log("clouded: pw-check lot=0x" + lot.ToString("X") + " " + v);
             return v.Answer == PwResult.Same ? PwEvent.Done : No(v.Answer == PwResult.TaskHit ? PwEvent.TaskCtx : PwEvent.Differs, "check " + v.Reason);
@@ -328,6 +346,12 @@ namespace Ts3Fixes
         public void Whole(ulong lot) { Run.Whole(lot); }             // a page-in brought the lot back whole
 
         public void Step() { long t = P.NowUs(); Run.Step(); After(t); }
+
+        // a page-in ends with the token maps our records read. After the swap the take goes on: finishing it here would hold the page-in up
+        public void PageIn()
+        {
+            if (mLot != 0 && Run.Phase != PwPhase.Detach && Run.Phase != PwPhase.Drop) Abort(0, PwEvent.PageIn, "page-in");
+        }
 
         public void Abort(ulong lot, PwEvent why, string name)
         {

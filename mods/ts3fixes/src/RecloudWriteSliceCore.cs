@@ -131,7 +131,7 @@ namespace Ts3Fixes
         bool Seal(RwsStale stale, int[] again)
         {
             state = kAborted;                   // until complete
-            if (stale == null || stale() || blind || Late >= r.Count) return false;
+            if (stale == null || blind || Late >= r.Count) return false;
             Rest();
             foreach (int i in again)
             {
@@ -243,6 +243,13 @@ namespace Ts3Fixes
         public RwsStatics(RwsGet g, RwsSet s) { get = g; set = s; }
 
         public bool IsOpen { get { return open; } }
+
+        // only between Enter and Leave: are these three still the ones in the statics
+        public bool Holds(object[] mine)
+        {
+            for (int i = 0; i < kCount; i++) if (!ReferenceEquals(get(i), mine[i])) return false;
+            return true;
+        }
 
         // false: a write is already open, only one at a time
         public bool Begin()

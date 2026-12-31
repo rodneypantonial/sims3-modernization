@@ -70,7 +70,7 @@ const CORE = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedPwCheckC
 function runCs(src: string) {
   const cs = join(OUT, 'CloudedPwCheckCore.cs'), exe = join(OUT, 'm.exe');
   writeFileSync(cs, src);
-  const b = spawnSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`, join(import.meta.dirname, 'PwCheckTest.cs'), cs], { encoding: 'utf8', timeout: 120e3 });
+  const b = spawnSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`, join(import.meta.dirname, 'PwCheckTest.cs'), cs, join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedRhCloudCore.cs')], { encoding: 'utf8', timeout: 120e3 });
   if (b.status !== 0) return { built: false, rc: -1, text: b.stdout };
   const r = spawnSync(exe, [], { encoding: 'utf8', timeout: 60e3 });
   return { built: true, rc: r.status, text: r.stdout };
@@ -78,6 +78,12 @@ function runCs(src: string) {
 const cbase = runCs(CORE);
 console.log(cbase.text.trim());
 if (cbase.rc !== 0) bad++;
+// the game side needs the game's assemblies, so its source is only read here
+if (!readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedPwCheck.cs'), 'utf8').includes('return Named == null ? 0 : Named();')) { console.log('FAIL: no named statics source must answer 0'); bad++; }
+
+for (const [file, text] of [['CloudedPwAdapter.cs', 'w.Kinds = L.Kinds;'], ['CloudedPwAdapter.cs', 'mRecGame.Kinds = L.Kinds;'], ['CloudedPwCheck.cs', 'CloudedRhCloudCore.Trim(l, sRkKeep);'],
+  ['CloudedPwCheck.cs', 'kind == (inventory ? RecloudCore.kKeptInventory : RecloudCore.kKeptSlotted)']])
+  if (!readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', file), 'utf8').includes(text)) { console.log(`FAIL: ${file} lost: ${text}`); bad++; }
 
 const cmuts: [string, string, string][] = [
   ['no budget', 'if (v.UsExpected > kLastUs) return', 'if (v.UsExpected < 0) return'],
@@ -86,14 +92,24 @@ const cmuts: [string, string, string][] = [
   ['hold time not counted', ' s.UsHold += w.NowUs() - t;', ''],
   ['stamp time not counted', ' s.UsStamp += w.NowUs() - t;', ''],
   ['children not compared', 'if (!same) return', 'if (k == null) return'],
-  ['children by count only', 'same = k[j] == s.Kids[i][j];', 'same = true;'],
+  ['children by count only', 'same = SameChild(s, s.Kids[i][j], k[j]);', 'same = true;'],
+  ['kept child not compared', '(!s.Kept.ContainsKey(a.Id)\n', '(a.Id != 0 || !s.Kept.ContainsKey(a.Id)\n'],
+  ['kept place not compared', 'a.Place == b.Place && ', ''],
+  ['kept order not compared', 'a.Order == b.Order && ', ''],
+  ['kept slot or inventory not compared', 'a.Inventory == b.Inventory && ', ''],
+  ['kept object not compared', ' && ReferenceEquals(a.Obj, b.Obj)', ''],
+  ['unknown child accepted', ' || !w.Kept(c.Id, c.Inventory)', ''],
+  ['kept child without an object accepted', 'c.Obj == null || ', ''],
+  ['pending destroy of a kept child', 's.Dead.ContainsKey(c.Id) || ', ''],
+  ['kept child held twice', ' || s.Kept.ContainsKey(c.Id)', ''],
+  ['destroy of a kept child ignored', ' || s.Kept.ContainsKey(id)', ''],
   ['unknown children at check', 'if (k == null) return Say', 'if (k == null) k = s.Kids[i]; if (k == null) return Say'],
   ['half held checked', 'if (s.Held != s.PageIds.Length) return', 'if (s.Held < 0) return'],
-  ['child outside the page held', ' || !Array.TrueForAll(k, s.Known.ContainsKey)', ''],
+  ['child outside the page held', ' || !Array.TrueForAll(k, delegate (PwChild c) { return Take(w, s, c); })', ''],
   ['child limit off', ' || k.Length > kKids', ''],
-  ['failed hold forgotten', 's.Bad = true;\n            return false;\n        }\n\n        static ulong[] Sorted', 'return false;\n        }\n\n        static ulong[] Sorted'],
+  ['failed hold forgotten', 's.Bad = true;\n            return false;\n        }\n\n        static bool Take', 'return false;\n        }\n\n        static bool Take'],
   ['hold gap taken', 'from == s.Held && ', ''],
-  ['children not sorted', 'Array.Sort(c);', ''],
+  ['children not sorted', 'Array.Sort(c, delegate (PwChild x, PwChild y) { return x.Id.CompareTo(y.Id); });', ''],
   ['gate skipped', 'bool gate = Gate(w, s.PageIds, v);', 'bool gate = true;'],
   ['gate not first', 'bool gate = Gate(w, s.PageIds, v);', 'w.RecordCount(); bool gate = Gate(w, s.PageIds, v);'],
   ['no gate at seal', 'if (!Gate(w, pageIds, v)) return null;', ''],
@@ -109,12 +125,20 @@ const cmuts: [string, string, string][] = [
   ['recloud gen not compared', 'if (gen != s.RecloudGen)', 'if (gen == 99)'],
   ['unknown gen at check', 'if (gen == 0 || gen == -1) return', 'if (gen == 99) return'],
   ['unknown gen at seal', 'if (s.RecloudGen == 0 || s.RecloudGen == -1)', 'if (s.RecloudGen == 99)'],
-  ['statics not compared', 'if (eq < 0) {', 'if (eq < -99) {'],
-  ['statics no answer passes', 'if (eq != s.Slots.Length) return', 'if (eq > 99) return'],
+  ['changed statics ignored', 'if (named == -1) return', 'if (named == -99) return'],
+  ['changed statics pass', 'if (named == -1) return Say(v, PwResult.Changed, "statics");', 'if (named == -1) named = 1;'],
+  ['unknown statics are the same', 'if (named != 1) return', 'if (named > 99) return'],
   ['hash info not preset', 'new int[] { -1, 0, 0, 0, 0 }', 'new int[5]'],
   ['zero is Same', '{ Unknown, TaskHit, Changed, Same }', '{ Same, TaskHit, Changed, Unknown }'],
-  ['empty statics sealed', 'values.Length == 0 || ', ''],
+  ['named statics time not kept', 's.UsNamed = w.NowUs() - t;', ''],
+  ['named statics not in the budget', ' + s.UsNamed;', ';'],
   ['task states not compared', 'if (!SameValue(s.Tasks[i], now[i]))', 'if (now[i] == null)'],
+  ['task states: a value never equals itself', 'a[2 * i] = type;', 'a[2 * i] = new object();'],
+  ['task states: execute type dropped', 'a[2 * i] = type;', 'a[2 * i] = string.Empty;'],
+  ['task states: context count dropped', 'a[2 * i + 1] = n;', 'a[2 * i + 1] = 0;'],
+  ['task states: unknown count passes', 'if (type == null || n < 0) return null;', 'if (type == null) return null;'],
+  ['task states: unknown type passes', 'if (type == null || n < 0) return null;', 'if (n < 0) return null;'],
+  ['task states: a throw answers no tasks', 'catch (Exception) { return null; }   // task states', 'catch (Exception) { return new object[0]; }   // task states'],
   ['last task state not compared', 'i < now.Length; i++)\n                    if (!SameValue', 'i < now.Length - 1; i++)\n                    if (!SameValue'],
   ['task count not compared', 'if (now.Length != s.Tasks.Length) return', 'if (now.Length == 0) return'],
   ['task bytes not copied', 'if (c[i] is byte[]) c[i] = ((byte[])c[i]).Clone();', ';'],
@@ -124,6 +148,7 @@ const cmuts: [string, string, string][] = [
   ['byte[] length ignored', 'if (x.Length != y.Length) return false;', 'if (x.Length > y.Length) return false;'],
   ['type ignored', 'if (b.GetType() != t) return false;', ''],
   ['unlisted type is same', 'if (!t.IsValueType || t.IsPrimitive) return false;', 'if (!t.IsValueType || t.IsPrimitive) return true;'],
+  ['enum changed', 'if (!t.IsValueType || t.IsPrimitive) return false;', 'if (t.IsEnum) return true; if (!t.IsValueType || t.IsPrimitive) return false;'],
   ['struct fields not compared', '|| !SameValue(x, f.GetValue(b))', ''],
   ['array in a struct passes', 'x is Array || ', ''],
   ['private struct fields skipped', ' | BindingFlags.NonPublic', ' | BindingFlags.Static'],
@@ -136,7 +161,7 @@ const cmuts: [string, string, string][] = [
   ['no look before the seal', 'Math.Max(0, s.DestroyAt - kPending)', 's.DestroyAt'],
   ['pending look one short', 'Math.Max(0, s.DestroyAt - kPending)', 'Math.Max(0, s.DestroyAt - kPending + 1)'],
   ['pending look below 0', 'Math.Max(0, s.DestroyAt - kPending)', 's.DestroyAt - kPending'],
-  ['destroyed page object passes', 'if (s.Known.ContainsKey(id)) return Lose(s, v, PwResult.Changed, "destroyed id="', 'if (id == 1) return Lose(s, v, PwResult.Changed, "destroyed id="'],
+  ['destroyed page object passes', 'if (s.Known.ContainsKey(id) || s.Kept.ContainsKey(id)) return Lose(s, v, PwResult.Changed, "destroyed id="', 'if (s.Kept.ContainsKey(id)) return Lose(s, v, PwResult.Changed, "destroyed id="'],
   ['last destroy record not read', 'q < destroys; q++', 'q < destroys - 1; q++'],
   ['reused page id passes', 'if (s.Known.ContainsKey(id)) return Lose(s, v, PwResult.Changed, "id-reused id="', 'if (id == 1) return Lose(s, v, PwResult.Changed, "id-reused id="'],
   ['last create record not read', 'q < creates; q++', 'q < creates - 1; q++'],
@@ -158,8 +183,8 @@ const cmuts: [string, string, string][] = [
   ['made and gone not logged', '" made-gone=" + MadeGone', '" made-gone=" + 0'],
   ['create ring head not checked', 'if (creates < s.CreateRead || ', 'if ('],
   ['destroy ring head not checked', 'destroys < s.DestroyRead || destroys < s.DestroyAt', 'destroys < -9'],
-  ['creates during the hash', 'if (w.CreateHead() != creates || ', 'if ('],
-  ['destroys during the hash', ' || w.DestroyHead() != destroys)', ')'],
+  ['creates during the hash', 'if (w.CreateHead() != creates || w.DestroyHead() != destroys) return Say(v, PwResult.Changed, "ring-moved");   //', 'if (w.DestroyHead() != destroys) return Say(v, PwResult.Changed, "ring-moved");   //'],
+  ['destroys during the hash', ' || w.DestroyHead() != destroys) return Say(v, PwResult.Changed, "ring-moved");   //', ') return Say(v, PwResult.Changed, "ring-moved");   //'],
   ['lot object missing from the page', 'if (!s.Known.ContainsKey(id)) {', 'if (id == 1) {'],
   ['unknown lot list at seal', 'if (s.LotIds == null) { v.Reason = "lot-ids"; return null; }', ';'],
   ['a lost ring is forgotten', 'if (s.Lost != null) return Say(v, s.LostAs, s.Lost);', ''],
@@ -190,7 +215,7 @@ const cmuts: [string, string, string][] = [
   ['any magic', 'w.PwCap() == kPwCap', 'w.PwCap() != 0'],
   ['records not copied', 's.Records = (object[])records.Clone();', 's.Records = records;'],
   ['null record sealed', '|| Array.IndexOf(records, null) >= 0', ''],
-  ['a throw is same', 'return Say(v, PwResult.Unknown, "threw "', 'return Say(v, PwResult.Same, "threw "'],
+  ['a throw is same', 'info[4]);\n            }\n            catch (Exception x) { return Say(v, PwResult.Unknown, "threw "', 'info[4]);\n            }\n            catch (Exception x) { return Say(v, PwResult.Same, "threw "'],
 ];
 // the game glue is compiled by no test here, so its side-effect rule is read from the source: the check must not write ts3fixes state
 const glue = readFileSync(join(ROOT, 'mods/ts3fixes/src/CloudedPwCheck.cs'), 'utf8');

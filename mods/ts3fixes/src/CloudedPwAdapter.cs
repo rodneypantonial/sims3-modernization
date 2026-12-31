@@ -12,14 +12,15 @@ namespace Ts3Fixes
         delegate string PwGateAsk();
 
         // what RcOutIter knows about the lot at the end of its frozen steps
-        sealed class PwLot { public Lot Lot; public List<ulong> Vector; public PwGateAsk Gates, Release, Confirm; public RcSlice Slice; }
+        sealed class PwLot { public Lot Lot; public List<ulong> Vector; public Dictionary<ulong, int> Kinds; public PwGateAsk Gates, Release, Confirm; public RcSlice Slice; }
 
         sealed class PwPort : IPwPort
         {
             public PwLot L;
             public long Live, LastUs;
             readonly Dictionary<ulong, RcSlice> mOut = new Dictionary<ulong, RcSlice>();   // swapped, not finished: a booking is asked again in a later take
-            public void WorldGone() { L = null; mOut.Clear(); }
+            PwGameWorld mWorld;
+            public void WorldGone() { if (mRec != null) mRec.Close(); if (mWorld != null) mWorld.Named = null; mWorld = null; L = null; mOut.Clear(); }   // a load abort calls no closer
 
             public long LiveMs() { return Live / 1000; }
             public long NowUs() { return CbNowUs(); }
@@ -27,16 +28,15 @@ namespace Ts3Fixes
             public bool Gone(ulong lot) { Lot l = LotManager.GetLot(lot); return l == null || l.HasBeenDestroyed; }
             public bool Dirty(ulong lot) { return sFpoDirty.ContainsKey(lot); }
 
-            // Also missing on this side: the record writer (PwRecords, pw-wp3 "Not done" 3) and the drop record of the swap (PwLot.Slice).
             public string Ready(ulong lot)
             {
                 if (L == null || L.Lot == null || L.Lot.LotId != lot) return "no-lot";
                 if (!PwNat.Ready()) return PwNat.kMissing;
                 if (!PwPackNat.Ready()) return "pack-icalls-missing";
-                return "records-not-wired";
+                return L.Slice == null ? "no-drop-record" : null;      // PwLot.Slice, the drop record of the swap: nobody fills it yet
             }
 
-            public IPwWorld World(ulong lot, PwSnapCount count) { PwGameWorld w = new PwGameWorld(); w.Lot = lot; w.Contexts = PwNat.TaskCtx; w.Records = delegate { return count(); }; return w; }
+            public IPwWorld World(ulong lot, PwSnapCount count) { PwGameWorld w = new PwGameWorld(); w.Lot = lot; w.Contexts = PwNat.TaskCtx; w.Records = delegate { return count(); }; w.Named = mRecGame.NamedStatics; ulong[] ids = PageIds(lot); w.States = delegate { return PwCheckCore.TaskStatesOf(w, ids); }; w.Kinds = L.Kinds; return mWorld = w; }
             public object BaseRecord(ulong lot) { return L.Lot; }
             public ulong[] PageIds(ulong lot) { return L.Vector.ToArray(); }
 
@@ -61,16 +61,31 @@ namespace Ts3Fixes
             }
 
             public int Doors(ulong lot, byte[] into) { return PwDoorsNat.Take(lot, into); }
-            public int NatOpen(ulong lot) { return PwNat.Open(lot); }
-            public int NatStart(ulong[] ids) { return PwNat.Start(ids); }
-            public int NatSlice() { return PwNat.Slice(RecloudCore.kSliceBudgetUs); }
-            public int NatSeal() { return PwNat.Seal(); }
+            public int NatOpen(ulong lot) { return Rec().Trapped(delegate { return PwNat.Open(lot); }, false); }
+            public int NatStart(ulong[] ids) { return Rec().Trapped(delegate { return PwNat.Start(ids); }, false); }
+            public int NatSlice()
+            {
+                int rc = -100;   // our writer is gone: no EA writer in play
+                return mRec != null && mRec.Run(delegate { rc = PwNat.Slice(RecloudCore.kSliceBudgetUs); }) ? rc : -100;   // a refused write names the native step
+            }
+            public int EaQueued() { return PwRecGame.EaQueued(); }
+            public int NatSeal() { return Rec().Trapped(delegate { return PwNat.Seal(); }, kSealCounted); }
             public void NatClose() { PwNat.Abort(); }
-            public string RecOpen(ulong lot, RwsHasher hash) { return "records-not-wired"; }
-            public bool RecStep(out string refused) { refused = "records-not-wired"; return false; }
-            public string RecSeal(ulong lot) { return "records-not-wired"; }
-            public int RecCount() { return -1; }
-            public void RecClose() { }
+            // the native seal counts no objects yet (pw-wp1-1231, -22): its session step stays unchecked, so it is refused
+            const bool kSealCounted = false;
+            readonly PwRecGame mRecGame = new PwRecGame();
+            PwRec Rec() { return mRec ?? (mRec = new PwRec(mRecGame, PwRecGame.Get, PwRecGame.Set, CbNowUs)); }
+            PwRec mRec;
+            public string RecOpen(ulong lot, RwsHasher hash)
+            {
+                mRecGame.Lot = lot; mRecGame.Kinds = L.Kinds;
+                return Rec().Open(hash);
+            }
+            public bool RecStep(out string refused) { return mRec.Step(RecloudCore.kSliceBudgetUs, out refused); }
+            public string RecSeal(ulong lot) { return mRec.Seal(); }
+            public string RecStale(ulong lot) { return mRec.Stale(); }
+            public int RecCount() { return mRec == null ? -1 : mRec.Count; }
+            public void RecClose() { if (mRec != null) mRec.Close(); }
             public void FreeBuffers() { PwNat.Abort(); }   // asked only for a sealed page that was not posted: it is given up
             public bool PackPost(int take, ulong lot, byte[] doors) { return PwPackNat.Post(take, lot, doors); }
             public int PackPoll(int take, out int bytes) { return PwPackNat.Poll(take, out bytes); }
@@ -173,6 +188,9 @@ namespace Ts3Fixes
                 : why == "quit" ? PwEvent.Quit : why == "lot-gone" ? PwEvent.LotGone : PwEvent.Arrive;
             sPwPlay.Abort(id, e, why ?? "cancelled");
         }
+
+        // never stops the page-in
+        static void PwPageIn() { if (sPwPlay != null) try { sPwPlay.PageIn(); } catch (Exception x) { DiagLine("pw-own page-in " + x.GetType().Name); } }
 
         static void PwWorldLoad() { if (sPwPlay != null) sPwPlay.Abort(0, PwEvent.Load, "load"); if (sPwPort != null) sPwPort.WorldGone(); }
     }

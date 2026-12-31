@@ -11015,3 +11015,9 @@ The rerun 1 smoke was hollow: the bar hire answered `object not found post=bar` 
 | FEV-4 | The relationship change to spouse gives the same result as the ring callback for two NPCs | inferred | F1: compare both paths field by field |
 | FEV-5 | A festival gives no NPC a lasting outcome | inferred | F2: compare NPC funds, moodlets and relationships before and after |
 | FEV-6 | A held party stage survives save and load with its alarm | inferred (the alarm type is `AlwaysPersisted`, verified) | F0 repro `save` |
+
+- I-pw5-order-1 [inferred] Page writer WP5: roots enter our writer in EA's order. Basis: EA's lot writer 0xC6F520 writes one record per object through 0x939220 (V-827-2,
+  V-827-5) and its script component calls back into managed `SaveObject`/`SaveObjectStack`; WP1 calls the same function per id in lot vector order. Not checked: that
+  0xC6F520's loop walks the lot vector front to back, and that nothing else it calls before the loop adds a root. The first byte compare in the game settles it.
+- I-pw5-swapcheck-1 [inferred] Duet's A3 (PR comment 8258055853): the page writer's swap check reads EA's statics only at the end of each call: code that swaps them,
+  queues roots and puts ours back inside one call would pass. EA's own cycle cannot do that, since its End nulls the statics.

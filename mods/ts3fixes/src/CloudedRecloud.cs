@@ -116,6 +116,7 @@ namespace Ts3Fixes
         // page-out references by token key (strong refs while a page is out; dropped with the last re-clouded lot or the world)
         static Dictionary<ulong, object> sRcTokObject, sRcTokSim, sRcTokDesc, sRcTokHh, sRcTokLot, sRcTokPruned;   // Pruned: RecloudCore.TokenSource
         static Dictionary<object, RcToken> sRcStatics;
+        static int sRcStaticsUnread;   // reads the last RcBuildStatics could not do; not 0 = the map may lack a name
         static FieldInfo sRcItemsField, sRcExitSlot;
 
         static bool RecloudOn() { return ShortcutOn("cloudedrecloud"); }
@@ -1525,6 +1526,7 @@ namespace Ts3Fixes
         {
             long t0 = CbNowUs();
             sRcStatics = new Dictionary<object, RcToken>(new RcByRef());
+            sRcStaticsUnread = 0;
             Dictionary<Type, List<FieldInfo>> memo = sRcParamMemo;
             int paths = 0;
             List<FieldInfo> fields = RcStaticFields();
@@ -1533,7 +1535,7 @@ namespace Ts3Fixes
                 Type t = f.DeclaringType;
                 bool whole = RcStaticType(f.FieldType);
                 object v = null;
-                try { v = f.GetValue(null); } catch (Exception) { }
+                try { v = f.GetValue(null); } catch (Exception) { sRcStaticsUnread++; }
                 if (v == null) continue;
                 if (whole && !sRcStatics.ContainsKey(v))
                 {
@@ -1545,7 +1547,7 @@ namespace Ts3Fixes
                 foreach (FieldInfo pf in RcParamFields(v.GetType(), memo))
                 {
                     object pv = null;
-                    try { pv = pf.GetValue(v); } catch (Exception) { }
+                    try { pv = pf.GetValue(v); } catch (Exception) { sRcStaticsUnread++; }
                     if (pv == null || sRcStatics.ContainsKey(pv)) continue;
                     RcToken k = new RcToken(); k.Kind = RecloudCore.kTokStaticPath; k.Type = t.FullName; k.Field = f.Name; k.Key = pf.Name;
                     sRcStatics.Add(pv, k); paths++;
@@ -1556,7 +1558,8 @@ namespace Ts3Fixes
             Type pd = RcFindType("Sims3.Gameplay.Objects.Gardening.PlantDefinition");
             FieldInfo pfd = pd == null ? null : pd.GetField("mDictionary", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
             IDictionary dict = pfd == null ? null : pfd.GetValue(null) as IDictionary;
-            if (dict != null)
+            if (dict == null) sRcStaticsUnread++;
+            else
                 foreach (DictionaryEntry e in dict)
                 {
                     if (e.Value == null || sRcStatics.ContainsKey(e.Value)) continue;
@@ -1953,7 +1956,7 @@ namespace Ts3Fixes
                 {
                     // our own page writer: the lot goes out through it or stays loaded, EA's writer is not its fallback
                     PwLot pl = new PwLot();
-                    pl.Lot = lot; pl.Vector = vector;
+                    pl.Lot = lot; pl.Vector = vector; pl.Kinds = kinds;
                     pl.Gates = delegate { ohSeen.Write = true; int pr = RtGameOp(id) ? RtRingGate(lot, CloudedCore.kCloudable) : CloudedCore.kCloudable; return RcStale(id, vector, swGen) ?? FlRefusal(lot) ?? (pr == CloudedCore.kCloudable ? null : CloudedCore.Name(pr)) ?? OhRefusal(lot, rkDrop, kept, ohSeen) ?? RcTaskRefusal(id, kinds, sHsKeepPort.ContainsKey(id) ? rkKept : null); };
                     pl.Release = delegate { return RhRecloudGate(lot) ?? CiOutGate(lot, ci); };
                     pl.Confirm = delegate { return AcRunning(lot, vector); };
@@ -2645,6 +2648,7 @@ namespace Ts3Fixes
         {
             HsBeforePageIn(id);
             TsBefore(id);   // docs/370 §220.5d, one-call and sliced page-ins
+            PwPageIn();     // an open take of our own page writer ends here: EA's page stays
             RcMarshaler.sRead = RcMarshaler.sUnresolved = RcMarshaler.sByRef = 0; RcMarshaler.sFirstUnresolved = null;
             Array.Clear(RcMarshaler.sUnresKind, 0, RcMarshaler.sUnresKind.Length); RcMarshaler.sUnresFirst.Clear();
             if (!RcNative()) return;

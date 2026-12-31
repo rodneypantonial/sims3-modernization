@@ -112,6 +112,19 @@ namespace Ts3Fixes
             p.PersistPreSave();
             return true;
         }
+        // the records PreSave accepts; null: one of a type that must not be saved twice
+        public int[] PreSaveRecords(Predicate<Type> allowed)
+        {
+            List<int> found = new List<int>();
+            for (int i = 0, n = Count; i < n; i++)
+            {
+                object e = Entry(i), o = fObj.GetValue(e);
+                if ((int)fRef.GetValue(e) >= 0 || !(o is Sims3.SimIFace.IPersistPreSave)) continue;
+                if (!allowed(o.GetType())) return null;
+                found.Add(i);
+            }
+            return found.ToArray();
+        }
         public int Reference(int i) { object e = Entry(i); return (int)fRef.GetValue(e); }
         public void WriteReference(int reference) { W8(1); W32(reference); }
         public void SaveNull(int i) { save.Invoke(writer, new object[] { i + 1, null, null, null }); }
@@ -280,6 +293,14 @@ namespace Ts3Fixes
             foreach (DictionaryEntry e in seed)
                 if (!now.Contains(e.Key) || name(now[e.Key]) != name(e.Value)) return false;
             return true;
+        }
+
+        // The same question with "not known" kept apart: 1 = the same, -1 = a name was added, removed or is on another object,
+        // 0 = a map is missing, empty or not fully read (unread = failed reads), also when the two differ.
+        public static int NamedStatics(IDictionary seed, int seedUnread, IDictionary now, int nowUnread, RwsName name)
+        {
+            if (seed == null || now == null || seed.Count == 0 || now.Count == 0 || seedUnread != 0 || nowUnread != 0) return 0;
+            return SameStatics(seed, now, name) ? 1 : -1;
         }
     }
 }

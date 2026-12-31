@@ -24,15 +24,16 @@ sealed class Port : IPwPort, IPwWorld
     public PwScript[] Scripts(ulong l) { C("scripts"); return NoScripts ? null : Script; }
     public int Doors(ulong l, byte[] b) { C("doors"); b[0] = 5; return DoorsRc; }
     public int NatOpen(ulong l) { C("natopen"); return NatRc; } public int NatStart(ulong[] i) { C(i.Length == 1 && i[0] == 11 ? "natstart" : "natstart-ids"); return StartRc; }
-    public int NatSlice() { C("natslice"); Ms += 3; Creates += Ring; return NatLeft-- > 0 ? 1 : 0; }
+    public int NatSlice() { C("natslice"); Ms += 3; Creates += Ring; return SliceNo != 0 ? SliceNo : NatLeft-- > 0 ? 1 : 0; }
     // the temp page: complete after a good seal, gone after a close, the page after the swap
-    public int StartRc, NatLeft = 1, SealRc, Lost; public bool Temp;
-    public int NatSeal() { C("natseal"); Temp = SealRc == 0; return SealRc; }
+    public int SliceNo, StartRc, NatLeft = 1, SealRc, Lost; public bool Temp;
+    public int Queued; public int EaQueued() { return Queued; }
+    public int[] Seals; int sealAt; public int NatSeal() { C("natseal"); int rc = Seals != null ? Seals[sealAt++] : SealRc; Temp = rc == 0; return rc; }
     public void NatClose() { C("natclose"); if (Temp && !Out) Lost++; Temp = false; }
     public string RecOpen(ulong l, RwsHasher h) { C("recopen"); mHash = h; mRec = 0; mOpen = true; return RecNo; }
     public int H(object o) { int[] st = new int[1]; long[] hs = new long[1]; return mHash(new object[] { o }, new int[1], hs, st, null, null, 0, 1, 1); }
     public bool RecStep(out string no) { C("read"); Creates += Ring; no = H(mObjs[mRec]) == 0 ? null : "stamp"; mRec++; if (InRec != null) InRec(); return mRec == mObjs.Length; }
-    public string RecSeal(ulong l) { if (SeedTwice) { HashOf = 8; H(mObjs[1]); } return SealNo; }
+    public string RecSeal(ulong l) { C("recseal"); if (SeedTwice) { HashOf = 8; H(mObjs[1]); } return SealNo; }
     public int RecCount() { return mRec + 1 + Extra; } public void RecClose() { if (mOpen) C("recclose"); mOpen = false; }
     public void FreeBuffers() { C("free"); NatClose(); }   // as in the game: both are PwNatAbort
     public bool PackPost(int t, ulong l, byte[] d) { Packed = d; return true; }
@@ -42,7 +43,7 @@ sealed class Port : IPwPort, IPwWorld
     public bool Swap(int t, ulong l) { C("swap"); Out = Temp; return Temp; }
     public int Detach(ulong l) { C("detach"); if (DetachThrows) { DetachThrows = false; throw new Exception("half way"); } return DetachRc; }
     public int Drop(ulong l, bool now) { C("drop"); return DropRc != 0 ? DropRc : now || DropLeft-- <= 0 ? 1 : 0; }
-    public bool HalfOut(ulong l) { Halves++; return true; }
+    public bool HalfNo; public bool HalfOut(ulong l) { Halves++; return !HalfNo; }
     public bool Play = true; public bool OutOfPlay() { return !Play; }
     public PwEvent Compare(int t, out string c) { c = null; return PwEvent.Unknown; }
     public PwFacts Facts(ulong l) { return new PwFacts(); } public void Tasks(ulong l, out int a, out int b) { a = b = -1; }
@@ -50,18 +51,17 @@ sealed class Port : IPwPort, IPwWorld
     public void Log(string s) { Lines.Add(s); }
     // the world of the final check
     public ulong[] LastWas = new ulong[0];   // no check yet: a named check fails, not a null reference
-    public int Ring, PackWait, HashRc; public bool SlowKids; public ulong Kid; public ulong[] Kids = new ulong[0];
-    public int PwCap() { return PwCheckCore.kPwCap; } public object LotObject() { return this; }
-    public ulong[] Children(ulong id) { C("children"); if (SlowKids) Ms += 300; return Kids; }
-    public int IcVersion() { return 23; } public string ExecuteType(ulong id) { return "None"; } public int TaskContexts(ulong[] ids) { return Ctx; }
+    public int Ring, PackWait, HashRc; public bool SlowKids;
+    public int IcVersion() { return PwCheckCore.kIcVersion; } public int PwCap() { return PwCheckCore.kPwCap; } public string ExecuteType(ulong id) { return "None"; } public int TaskContexts(ulong[] ids) { return Ctx; }
     public int RecordCount() { return mCount(); } public long SimStamp() { C("base"); return Sim; } public long RecloudGen() { return 7; }
-    public IntPtr[] Statics(out IntPtr[] s) { s = new IntPtr[] { (IntPtr)1 }; return new IntPtr[] { (IntPtr)2 }; } public object[] TaskStates() { return new object[0]; }
+    public int NamedStatics() { return 1; } public string Names = "same"; public long NameMs = 1; public string RecStale(ulong l) { C("recstale"); Ms += NameMs; return Names; } public object[] TaskStates() { return new object[0]; }
     public int Stamp(object[] r, byte[] f, ulong[] was, ulong[] loc, int from, int n) { C("stamp"); for (int i = from; i < from + n; i++) was[i] = HashOf; return StampRc; }
-    public int StaticsDiffer(IntPtr[] a, IntPtr[] b) { return a.Length; }
     public int Hash(object[] r, byte[] f, ulong[] was, ulong[] loc, int t, int[] info) { C("hash"); LastWas = was; info[0] = HashRc == 0 ? 0 : 1; return HashRc; }
     public ulong LotId() { return 1; } public ulong[] LotIds() { C("lotids"); return Page; } public int ArmCreates() { return 1; }
     public int CreateHead() { return Creates; } public int DestroyHead() { return 0; } public ulong CreatedId(int s) { return Ring != 0 && s >= Creates - 1 ? (ulong)(100 + s) : 0; } public ulong DestroyedId(int s) { return 0; }
     public ulong Holder(ulong i) { return 0; } public ulong LotOf(ulong i) { return 2; }
+    public ulong[] Kids = new ulong[0]; public ulong Keep; public bool Kept(ulong i, bool inv) { return inv && i == Keep; }
+    public PwChild[] Children(ulong i) { C("children"); if (SlowKids) Ms += 300; return Kids == null ? null : Array.ConvertAll(Kids, delegate(ulong k) { PwChild c = new PwChild(); c.Id = k; c.Inventory = true; c.Obj = this; return c; }); } public object LotObject() { return this; }
 }
 
 static class T
@@ -69,6 +69,7 @@ static class T
     static int sBad, sN;
     static void Ok(bool b, string what) { sN++; if (!b) { sBad++; Console.WriteLine("FAIL " + what); } }
     static PwPlay Run(Port p) { PwPlay y = new PwPlay(p); Ok(y.Begin(1) == null, "begin"); for (int i = 0; i < 60 && y.Open; i++) { p.Ms += 10; p.C("step"); y.Step(); } Ok(!y.Open, "ends"); return y; }
+    static int Count(Port p, string c) { return p.Calls.FindAll(delegate(string s) { return s == c; }).Count; }
     static string Last(Port p) { return p.Lines.FindLast(delegate(string s) { return s.StartsWith("pw-own "); }) ?? ""; }
     static void Stays(Port p, string reason, string what)
     {
@@ -95,6 +96,27 @@ static class T
         Ok(p.Calls.FindAll(delegate(string s) { return s == "natslice"; }).Count == 2 && p.Calls.FindAll(delegate(string s) { return s == "natstart"; }).Count == 1, "1 is more, 0 is done, one start");
         Ok(p.Calls.FindAll(delegate(string s) { return s == "detach"; }).Count == 1, "one detach");
 
+        int held = p.Calls.IndexOf("children"), named = p.Calls.IndexOf("recstale");
+        Ok(held >= 0 && held < p.Calls.IndexOf("natopen"), "children held before the native open");
+        Ok(Count(p, "recstale") == 1 && named > p.Calls.IndexOf("recseal") && named < p.Calls.IndexOf("natseal"), "names compared once, between the two seals");
+        Ok(p.Calls.FindIndex(p.Calls.IndexOf("recseal"), delegate(string s) { return s == "step"; }) < named && p.Calls.FindIndex(named, delegate(string s) { return s == "step"; }) < p.Calls.IndexOf("natseal"), "the compare has a step of its own");
+        foreach (ulong[] kids in new ulong[][] { null, new ulong[] { 12 } })
+        {
+            p = new Port(); p.Kids = kids; Stays(p, "hold", "hold " + (kids == null ? "unknown" : "outside the page")); Ok(!p.Calls.Contains("natopen"), "hold refuses before the writer");
+        }
+        p = new Port(); p.Kids = new ulong[] { 12 }; p.Keep = 12; Run(p); Ok(p.Calls.Contains("natopen"), "a kept child does not refuse the lot");
+        foreach (string names in new string[] { "changed", "unknown", null })
+        {
+            p = new Port(); p.Names = names; Stays(p, "statics", "names " + names); Ok(!p.Calls.Contains("natseal") && p.Calls.Contains("natclose"), "no native seal, closed");
+        }
+        p = new Port(); p.NameMs = 201; Stays(p, "check over-budget", "the compare counts in the first check");
+        p = new Port(); PwAdapter c = new PwAdapter(p); c.Slice(PwPhase.Open, 1); c.Slice(PwPhase.Seed, 1); while (c.Slice(PwPhase.Managed, 1) == PwEvent.More) { }
+        Ok(c.Slice(PwPhase.Seal, 1) == PwEvent.More && !p.Calls.Contains("recstale") && c.Check(1) == PwEvent.Differs && c.Reason == "check statics-not-compared", "no check without the compare: " + c.Reason);
+        c.Slice(PwPhase.Open, 1); Ok(c.Slice(PwPhase.Seed, 1) == PwEvent.Done, "opened again"); while (c.Slice(PwPhase.Managed, 1) == PwEvent.More) { }
+        c.Slice(PwPhase.Seal, 1); c.Slice(PwPhase.Seal, 1); Ok(c.Check(1) == PwEvent.Done, "compared: " + c.Reason);
+        c.Slice(PwPhase.Open, 1); c.Slice(PwPhase.Seed, 1); while (c.Slice(PwPhase.Managed, 1) == PwEvent.More) { }
+        c.Slice(PwPhase.Seal, 1); Ok(c.Check(1) == PwEvent.Differs, "the next take compares again");
+
         p = new Port(); p.DoorsRc = 0; Run(p); Ok(p.Packed == null, "no doors, no resource");
         p = new Port(); p.DoorsRc = -1; Stays(p, "doors-unknown", "doors"); Ok(!p.Calls.Contains("natopen"), "doors refuse before the writer");
         p = new Port(); p.NotReady = "x"; Stays(p, "x", "not ready"); Ok(!p.Calls.Contains("base"), "ready first");
@@ -102,6 +124,31 @@ static class T
         p = new Port(); p.NatRc = -2; Stays(p, "native-open -2", "not now"); Ok(!p.Calls.Contains("natstart"), "not now: no native work");
         p = new Port(); p.StartRc = -1; Stays(p, "native-start -1", "start");
         p = new Port(); p.SealRc = -20; Stays(p, "native-seal -20", "native seal"); Ok(p.Calls.Contains("natclose"), "closed after a failed seal");
+        foreach (int left in new int[] { 1, -1 })
+        {
+            p = new Port(); p.Queued = left; Stays(p, left > 0 ? "ea-writer-used" : "ea-writer-unknown", "EA writer " + left);
+            Ok(!p.Calls.Contains("natseal"), "no seal with EA's writer " + left);
+        }
+        foreach (int code in new int[] { -101, -102 })
+        {
+            p = new Port(); p.NatRc = code; Stays(p, "native-open " + code, "trap at open");
+            p = new Port(); p.StartRc = code; Stays(p, "native-start " + code, "trap at start");
+            p = new Port(); p.SealRc = code; Stays(p, "native-seal " + code, "trap at the seal"); Ok(p.Calls.Contains("natclose") && !p.Calls.Contains("swap"), "closed after a trapped seal");
+        }
+        // rc 1 = the seal has more steps: called again, the records sealed once
+        p = new Port(); p.Seals = new int[] { 1, 1, 0 }; y = Run(p);
+        Ok(y.Result == "written", "seal in three steps: " + Last(p));
+        Ok(Count(p, "natseal") == 3 && Count(p, "recseal") == 1, "three seal steps, one record seal");
+        p = new Port(); p.Seals = new int[] { 1, -20 }; Stays(p, "native-seal -20", "a refused second step"); Ok(p.Calls.Contains("natclose"), "closed after the refusal");
+        foreach (bool load in new bool[] { false, true })
+        {
+            p = new Port(); p.Seals = new int[] { 1, 0 }; y = new PwPlay(p); y.Begin(1);
+            for (int i = 0; i < 60 && y.Open && Count(p, "natseal") == 0; i++) { p.Ms += 10; y.Step(); }
+            Ok(y.Open, "open between two seal steps");
+            if (load) y.Abort(0, PwEvent.Load, "load"); else y.PageIn();
+            Ok(!y.Open && p.Calls.Contains("natclose") && p.Calls.Contains("recclose") && !p.Calls.Contains("swap") && Count(p, "natseal") == 1, (load ? "load" : "page-in") + " between seal steps ends the take");
+        }
+        p = new Port(); p.SliceNo = -100; Stays(p, "native-slice -100", "a refused slice"); Ok(!p.Calls.Contains("natseal"), "no seal after a refused slice");
         p = new Port(); p.RecNo = "seed"; Stays(p, "seed", "records"); Ok(p.Calls.Contains("natclose"), "native closed");
         p = new Port(); p.StampRc = 1; Stays(p, "stamp", "failed stamp");
         p = new Port(); p.SealNo = "changed"; Stays(p, "changed", "changed at the seal");
@@ -151,6 +198,15 @@ static class T
         p = new Port(); y = new PwPlay(p); y.Begin(1); y.Step(); y.Step(); y.Step(); y.Abort(1, PwEvent.Save, "save");
         Ok(!y.Open && y.Result == "stays" && Last(p).Contains("reason=save") && p.Calls.Contains("natclose") && !p.Calls.Contains("swap"), "save ends a take");
         Ok(y.Begin(1) == null, "no pause after a save");
+        p = new Port(); y = new PwPlay(p); y.Begin(1); y.Step(); y.Step(); y.Step(); y.PageIn();
+        Ok(!y.Open && y.Result == "stays" && Last(p).Contains("reason=page-in") && p.Calls.Contains("natclose") && p.Calls.Contains("recclose") && !p.Calls.Contains("swap"), "a page-in ends a take");
+        Ok(y.Begin(1) == "pause", "a take a page-in stopped waits");
+        p = new Port(); p.DropLeft = 5; y = new PwPlay(p); y.Begin(1); for (int i = 0; i < 99 && y.Run.Phase != PwPhase.Drop; i++) y.Step();
+        p.Calls.Clear(); y.PageIn(); Ok(y.Open && y.Run.Phase == PwPhase.Drop && p.Calls.Count == 0, "a page-in does not wait for a drop");
+        p = new Port(); p.DetachRc = 0; y = new PwPlay(p); y.Begin(1); for (int i = 0; i < 99 && y.Run.Phase != PwPhase.Detach; i++) y.Step();
+        p.Calls.Clear(); y.PageIn(); Ok(y.Open && y.Run.Phase == PwPhase.Detach && p.Calls.Count == 0, "a page-in does not wait for a detach");
+        p = new Port(); y = new PwPlay(p); y.PageIn(); Ok(!y.Open && p.Lines.Count == 0, "a page-in without a take");
+        p = new Port(); p.DetachRc = 0; p.HalfNo = true; y = Run(p); int tried = p.Halves; y.PageIn(); Ok(y.Result == "half" && p.Halves == tried, "a page-in without a take does not pay a half-out lot");
         p = new Port(); p.House = true; y = new PwPlay(p); Ok(y.Begin(1) == "household", "household");
         p = new Port(); p.GateNo = "festival"; y = Run(p); Ok(y.WaitMs(1) == 10000, "wait: the take's own pause " + y.WaitMs(1));
         p = new Port(); p.Play = false; p.GateNo = "festival"; y = Run(p); Ok(y.WaitMs(1) == 40000, "wait: the pause held here " + y.WaitMs(1));

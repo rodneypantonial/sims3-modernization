@@ -23,6 +23,7 @@ static partial class SliceTest
         public uint Handle { get { Open = this; return 77; } }
         public static Stream1 Open;
         public string Bytes() { return BitConverter.ToString(m.ToArray()); }
+        public byte[] ToArray() { return m.ToArray(); }
     }
     class Obj { public int Field; public int[] Items = new int[] { 1, 2 }; }
     class Bad { }
@@ -30,13 +31,13 @@ static partial class SliceTest
     class Fast { public int A = 5; public Sub In = new Sub { B = 6 }; public object Ref; }
     struct Sub { public int B; }
     class Token { public int Id = 3; }
-    enum Ptc : byte { }
-    class Pfi { public Ptc mCode; public int Code { set { mCode = (Ptc)value; } } public FieldInfo mFieldInfo; }
-    class Persisted { public object mCustomFormatter = null; public Pfi[] mFields; public int[] mFastFields; public uint mMaxFastFieldsSize; public int mIndex = 0;
+    internal enum Ptc : byte { }
+    internal class Pfi { public Ptc mCode; public int Code { set { mCode = (Ptc)value; } } public FieldInfo mFieldInfo; }
+    internal class Persisted { public object mCustomFormatter = null; public Pfi[] mFields; public int[] mFastFields; public uint mMaxFastFieldsSize; public int mIndex = 0;
         public void Write(Stream1 s) { s.Write(7); } public void Write(object o, Stream1 s, object w) { s.Write(8); } }
-    class Db { public ArrayList mClassesInOrder = new ArrayList(); public Hashtable mClasses = new Hashtable(); public Persisted GetPersistedClass(Type t, bool create) { return (Persisted)mClasses[t]; } }
+    internal class Db { public ArrayList mClassesInOrder = new ArrayList(); public Hashtable mClasses = new Hashtable(); public Persisted GetPersistedClass(Type t, bool create) { return (Persisted)mClasses[t]; } }
     // ScriptCore.Utility.ChunkedList: Count is a field
-    class Chunked<T>
+    internal class Chunked<T>
     {
         readonly List<T> l = new List<T>();
         public int Count;

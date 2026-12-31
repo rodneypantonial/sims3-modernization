@@ -9,6 +9,7 @@ namespace Ts3Fixes
         readonly RwsDriver driver;
         readonly RwsStatics statics;
         readonly RwsSet set;
+        object[] mine;
         public string Refused;      // why there is no page; EA's writer does the lot
 
         public PwRecordWrite(RwsDriver d, RwsStatics s, RwsSet setStatic) { driver = d; statics = s; set = setStatic; }
@@ -22,8 +23,10 @@ namespace Ts3Fixes
             if (Refused != null || !statics.Begin()) return false;
             try
             {
+                mine = ours;
                 for (int i = 0; i < RwsStatics.kCount; i++) set(i, ours[i]);
                 driver.Late = seed();
+                Same();
                 driver.Strict = true;
                 if (driver.Late < 0 || !driver.Begin()) Refused = "seed";
             }
@@ -53,7 +56,7 @@ namespace Ts3Fixes
             Run(delegate { ok = driver.Finish(stale, preSave); });
             if (!ok && Refused == null) Refused = "changed";
             statics.End();
-            return ok;
+            return ok && Refused == null;
         }
 
         public string Abort(int flags)
@@ -71,10 +74,13 @@ namespace Ts3Fixes
             if (Refused != null || !statics.IsOpen) return;
             try { statics.Enter(); }
             catch (Exception x) { Refused = Why(x); return; }
-            try { w(); }
+            try { w(); Same(); }
             catch (Exception x) { Refused = Why(x); }
             finally { statics.Leave(); if (Refused != null) statics.End(); }
         }
+
+        // EA's BeginSaveObjects assigns all three statics anew: what was queued since is not in our writer
+        void Same() { if (!statics.Holds(mine)) throw new InvalidOperationException("statics-swapped"); }
 
         static string Why(Exception x)
         {
@@ -88,11 +94,14 @@ namespace Ts3Fixes
     {
         object[] Make(RwsHasher hash, out IRwsRecords records);    // private writer, stream, native writer, task states
         int Seed(object[] ours);        // header and RcSeed; returns the task states' record number
-        bool Stale();                   // unknown = true
+        int NamedStatics();             // now against the seed: 1 same, -1 changed, else unknown
         int[] PreSave(object[] ours);   // null: a PersistPreSave type that is not allowed
         int[] TaskCodes(object[] ours); // null: not known
         byte[] Bytes(object[] ours);
         void Free(object[] ours);       // any state, parts may be missing
+        object[] Trap();                // fresh object writer and task list of EA's types; throws when they cannot be made
+        int Held(object[] trap);        // entries in the two; -1: not known
+        void Drop(object[] trap);
     }
 
     // IPwPort.Rec*: one write at a time, statics ours only inside a call
@@ -105,7 +114,8 @@ namespace Ts3Fixes
         object[] ours;
         IRwsRecords records;
         PwRecordWrite write;
-        public byte[] Page;             // the script resource after a good Seal
+        byte[] bytes;                   // of a good Seal, not yet compared
+        public byte[] Page;             // the script resource after a good Seal and a Stale that said "same"
 
         public PwRec(IPwRecGame g, RwsGet staticGet, RwsSet staticSet, RwsClock us) { game = g; get = staticGet; set = staticSet; clock = us; }
 
@@ -142,6 +152,30 @@ namespace Ts3Fixes
             return write.Refused == null;
         }
 
+        public const int kTrapUsed = -101, kTrapNone = -102;
+        public delegate int Native();
+
+        // A native call outside Run: with no save session EA's statics 1 and 2 are null, and a SaveObject from it would leave
+        // the object in no writer, which no count sees. So a trap stands there; one that was used or moved refuses.
+        // sessionCounted: the call may run EA's own session (which leaves both null) and counts that session's objects itself.
+        public int Trapped(Native call, bool sessionCounted)
+        {
+            object[] trap;
+            object writer, tasks;
+            try { trap = game.Trap(); writer = get(1); tasks = get(2); }
+            catch (Exception) { return kTrapNone; }
+            try
+            {
+                set(1, trap[0]); set(2, trap[1]);
+                int rc = call();
+                object w = get(1), t = get(2);
+                bool kept = ReferenceEquals(w, trap[0]) && ReferenceEquals(t, trap[1]);
+                bool ended = sessionCounted && w == null && t == null;
+                return (kept || ended) && game.Held(trap) == 0 ? rc : kTrapUsed;
+            }
+            finally { set(1, writer); set(2, tasks); game.Drop(trap); }
+        }
+
         public string Seal()
         {
             if (write == null) return "records-closed";
@@ -149,11 +183,22 @@ namespace Ts3Fixes
             {
                 int[] pre = game.PreSave(ours);
                 if (pre == null) return "presave-type";
-                if (!write.Seal(game.Stale, pre, game.TaskCodes(ours))) return write.Refused ?? "records-closed";
-                Page = game.Bytes(ours);
-                return Page == null ? "records-bytes" : null;
+                if (!write.Seal(delegate { return false; }, pre, game.TaskCodes(ours))) return write.Refused ?? "records-closed";
+                bytes = game.Bytes(ours);     // the statics are compared in Stale, a step of its own
+                return bytes == null ? "records-bytes" : null;
             }
             catch (Exception x) { return "records-seal " + x.GetType().Name + " " + x.Message; }
+        }
+
+        // "same", "changed" or "unknown"; only "same" gives the page out
+        public string Stale()
+        {
+            if (bytes == null) return "unknown";
+            int n;
+            try { n = game.NamedStatics(); }
+            catch (Exception) { n = 0; }
+            if (n == 1) Page = bytes;
+            return n == 1 ? "same" : n == -1 ? "changed" : "unknown";
         }
 
         public void Close()
@@ -161,7 +206,7 @@ namespace Ts3Fixes
             if (ours == null) return;
             if (write != null) write.Abort(1);   // ends an open write; theirs are already in the statics
             object[] o = ours;
-            ours = null; records = null; write = null;
+            ours = null; records = null; write = null; bytes = null;
             game.Free(o);
         }
 
