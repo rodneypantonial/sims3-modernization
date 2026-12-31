@@ -174,6 +174,8 @@ const recordMutants: [string, string][] = [
   ['Field(order, "Count")', 'Field(order, "mCount")'],
   [' || seed.Count != now.Count', ''],
   [' || name(now[e.Key]) != name(e.Value)', ''],
+  [' || seedUnread != 0 || nowUnread != 0) return 0;', ') return 0;'],     // unknown treated as same
+  ['return SameStatics(seed, now, name) ? 1 : -1;', 'return SameStatics(seed, now, name) || now.Count > seed.Count ? 1 : -1;'],     // added name not seen
 ];
 for (const [a, b] of recordMutants) {
   if (!adapter.includes(a)) { console.log(`NOMATCH records: ${a}`); survived++; continue; }
@@ -231,7 +233,8 @@ const gameMutants: [string, string][] = [
   ['TkpSeedLot(Lot);', ''],
   ['RcSeed(Kinds, new long[3]);', ''],
   ['return writer.AddObject(tasks);', 'writer.AddObject(tasks); return 0;'],
-  ['public bool Stale() { return true; }', 'public bool Stale() { return false; }'],
+  ['return NamedStatics() != 1;', 'return NamedStatics() == -1;'],
+  ['sRcStatics = map; ', ''],
   ['t == typeof(ScriptCore.VisualEffect) || ', ''],
   [' || t == typeof(Sims3.Gameplay.Core.PersistableStopWatch)', ''],
   ['return t == typeof(ScriptCore.VisualEffect) ||', 'return true || t == typeof(ScriptCore.VisualEffect) ||'],

@@ -19,6 +19,8 @@ namespace Ts3Fixes
             ScriptCore.TaskStateCollection tasks;
             RwsWriterRecords records;
             uint native;
+            Dictionary<object, RcToken> named;      // the seed's map: every build makes a new one, so this one stays as it was
+            int namedUnread;
 
             const BindingFlags kPrivate = BindingFlags.Static | BindingFlags.Instance | BindingFlags.NonPublic;
             static FieldInfo[] sStatics;
@@ -65,11 +67,34 @@ namespace Ts3Fixes
                 records.WriteHeader();      // also puts our stream into the writer
                 TkpSeedLot(Lot);
                 RcSeed(Kinds, new long[3]);
+                named = sRcStatics; namedUnread = sRcStaticsUnread;
                 return writer.AddObject(tasks);
             }
 
-            // shortcut: StaticSlots are not filled, so nothing can say "unchanged"; unknown counts as yes
-            public bool Stale() { return true; }
+            // RwsWriterRecords.NamedStatics of the seed's map and one built now. The shared map, its counter and the timers of the
+            // seed line are put back: this build belongs to no seed.
+            public int NamedStatics()
+            {
+                Dictionary<object, RcToken> map = sRcStatics;
+                int unread = sRcStaticsUnread;
+                long us = sRcStaticsUs, scanUs = sRcScanUs;
+                try
+                {
+                    RcBuildStatics();
+                    return RwsWriterRecords.NamedStatics(named, namedUnread, sRcStatics, sRcStaticsUnread, NameOf);
+                }
+                catch (Exception x) { DiagLine("pw-own named statics " + x.GetType().Name + " " + x.Message); return 0; }
+                finally { sRcStatics = map; sRcStaticsUnread = unread; sRcStaticsUs = us; sRcScanUs = scanUs; }
+            }
+
+            static string NameOf(object token)
+            {
+                RcToken k = (RcToken)token;
+                return k.Kind + "|" + k.Type + "|" + k.Field + "|" + k.Key;
+            }
+
+            // unknown counts as yes
+            public bool Stale() { return NamedStatics() != 1; }
 
             public int[] PreSave(object[] ours)
             {
@@ -133,7 +158,7 @@ namespace Ts3Fixes
                 if (writer != null) Quiet(delegate { writer.Dispose(); });
                 if (stream != null) Quiet(delegate { stream.Dispose(); });
                 if (tasks != null) Quiet(delegate { tasks.Dispose(); });
-                native = 0; writer = null; stream = null; tasks = null; records = null;
+                native = 0; writer = null; stream = null; tasks = null; records = null; named = null;
                 // shortcut: a swapped lot is not in sRcLots until step 6 books it; then this must run after the booking
                 Quiet(RcDropTokensIdle);
             }

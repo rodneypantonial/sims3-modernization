@@ -15,7 +15,7 @@ static partial class SliceTest
     {
         Calls.Clear(); ScriptCore.LoadSaveManager.Reset(); Sims3.SimIFace.FastStreamWriter.Made = null;
         ScriptCore.PersistWriter.Made = null; ScriptCore.PersistWriter.Throws = false; ScriptCore.TaskStateCollection.Made = null;
-        PwNat.OnSlice = () => 0; Fixes.SeedThrows = false;
+        PwNat.OnSlice = () => 0; Fixes.SeedThrows = false; Fixes.Live.Clear(); Fixes.Unread = 0; Fixes.BuildThrows = false;
     }
     static string Threw(Action a) { try { a(); return null; } catch (Exception x) { while (x.InnerException != null) x = x.InnerException; return x.Message; } }
     static bool Closed(uint native)
@@ -130,10 +130,51 @@ static partial class SliceTest
             Check("game: same short name, " + foreign.GetType().Name, f.PreSave(fo) == null);
             f.Free(fo);
         }
+        Named();
+        GameReset(); for (int i = 0; i < 3; i++) Fixes.SetStatic(i, "s" + i);
         Check("game: the three statics", ScriptCore.LoadSaveManager.Now() == "s0 s1 s2" && (string)Fixes.GetStatic(0) == "s0" && (string)Fixes.GetStatic(1) == "s1" && (string)Fixes.GetStatic(2) == "s2");
         Port();
     }
     static Chunked<int> Count(int n) { Chunked<int> c = new Chunked<int>(); c.Count = n; return c; }
+
+    static RcToken Tok(string field, string key) { return new RcToken { Kind = 5, Type = "T", Field = field, Key = key }; }
+
+    // what NamedStatics says after the game's statics change; the seed's map has A and B
+    static void NamedCase(string what, int want, Action before, Action after)
+    {
+        GameReset();
+        object a = "a", b = "b";
+        Fixes.Live[a] = Tok("A", null); Fixes.Live[b] = Tok("B", "k");
+        if (before != null) before();
+        IRwsRecords r; IPwRecGame g = Fixes.NewRecGame(7, new Dictionary<ulong, int>()); object[] o = g.Make(FakeHash, out r);
+        g.Seed(o);
+        string shared = Fixes.Shared();
+        if (after != null) after();
+        int first = Fixes.Named(g), again = Fixes.Named(g);     // twice: a build must not become the baseline
+        Check("named: " + what, first == want && again == want && g.Stale() == (want != 1));
+        Check("named: shared map, counter and timers put back, " + what, Fixes.Shared() == shared);
+        g.Free(o);
+        Check("named: no baseline after free, " + what, Fixes.Named(g) == 0);
+    }
+    static void Named()
+    {
+        NamedCase("same", 1, null, null);
+        NamedCase("same names in new tokens", 1, null, () => { Fixes.Live["a"] = Tok("A", null); });
+        NamedCase("changed object", -1, null, () => { Fixes.Live.Remove("b"); Fixes.Live["b2"] = Tok("B", "k"); });
+        NamedCase("swapped names", -1, null, () => { Fixes.Live["a"] = Tok("B", "k"); Fixes.Live["b"] = Tok("A", null); });
+        NamedCase("changed key", -1, null, () => { Fixes.Live["b"] = Tok("B", "k2"); });
+        NamedCase("added name", -1, null, () => { Fixes.Live["c"] = Tok("C", null); });
+        NamedCase("missing name", -1, null, () => { Fixes.Live.Remove("b"); });
+        NamedCase("unreadable now", 0, null, () => { Fixes.Unread = 1; });
+        NamedCase("unreadable at the seed", 0, () => { Fixes.Unread = 1; }, () => { Fixes.Unread = 0; });
+        NamedCase("unreadable plus difference", 0, null, () => { Fixes.Unread = 1; Fixes.Live["c"] = Tok("C", null); });
+        NamedCase("empty now", 0, null, () => { Fixes.Live.Clear(); });
+        NamedCase("empty at the seed", 0, () => { Fixes.Live.Clear(); }, () => { Fixes.Live["a"] = Tok("A", null); });
+        NamedCase("build throws", 0, null, () => { Fixes.BuildThrows = true; });
+        Dictionary<object, RcToken> m = new Dictionary<object, RcToken>(); m["a"] = Tok("A", null);
+        RwsName name = t => ((RcToken)t).Field;
+        Check("named: null map", RwsWriterRecords.NamedStatics(null, 0, m, 0, name) == 0 && RwsWriterRecords.NamedStatics(m, 0, null, 0, name) == 0);
+    }
 
     static void Port()
     {
@@ -233,7 +274,7 @@ namespace ScriptCore
 
 namespace Ts3Fixes
 {
-    public class RcToken { }
+    public class RcToken { public int Kind; public string Type, Field, Key; }
     static class RecloudCore { public const long kSliceBudgetUs = 1000000; }
     static class PwNat
     {
@@ -249,11 +290,26 @@ namespace Ts3Fixes
         public static bool SeedThrows, IdleThrows;
         static long sNow;
         static long CbNowUs() { return sNow++; }
+        // the game's named statics; as in RcBuildStatics, a missing dictionary counts as an unreadable read
+        public static Dictionary<object, RcToken> Live = new Dictionary<object, RcToken>();
+        public static int Unread;
+        public static bool BuildThrows;
+        static Dictionary<object, RcToken> sRcStatics;
+        static int sRcStaticsUnread;
+        static long sRcStaticsUs, sRcScanUs;
+        static string RcBuildStatics()
+        {
+            sRcStatics = new Dictionary<object, RcToken>(Live); sRcStaticsUnread = Unread; sRcStaticsUs++; sRcScanUs++;
+            if (BuildThrows) throw new InvalidOperationException("build");
+            return null;
+        }
+        public static int Named(IPwRecGame g) { return ((PwRecGame)g).NamedStatics(); }
+        public static string Shared() { return System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(sRcStatics) + " " + sRcStaticsUnread + " " + sRcStaticsUs + " " + sRcScanUs; }
         static void TkpSeedLot(ulong lot) { Calls.Add("tkp " + lot); }
         static string RcSeed(Dictionary<ulong, int> kinds, long[] tm)
         {
             if (SeedThrows) throw new InvalidOperationException("seed");
-            Calls.Add("seed"); ScriptCore.PersistWriter.Made.AddObject(new object()); return null;
+            RcBuildStatics(); Calls.Add("seed"); ScriptCore.PersistWriter.Made.AddObject(new object()); return null;
         }
         static void RcDropTokensIdle() { Calls.Add("idle"); if (IdleThrows) throw new InvalidOperationException("idle"); }
         static bool DiagLine(string s) { Calls.Add("diag " + s); return true; }
