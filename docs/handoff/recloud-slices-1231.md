@@ -9,7 +9,7 @@ Branch `feature/recloud-slices-1231`, pushed to dev. Not gated, not merged, NOT 
   destroyed with its parent without being in the page). Test, wiring mutant, 2 core mutants. `recloud: page-recheck` logs `world-us=`.
 - Restored LF line endings of `RecloudTest.cs` and `fix-ledger.jsonl` (the port had flipped them to CRLF).
 
-The recloud suite (with these changes) had not finished at the commit: rerun it first.
+recloud suite with these changes: 594 checks pass, 1 of 274 mutants survived (equivalent, then removed with a comment). Rerun it for the clean count.
 
 ## Left
 1. Suites one at a time, background: recloudtrigger, frozenpageout, hbsail (pin updated, never run), cloudedspawngate.

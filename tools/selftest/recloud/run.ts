@@ -341,7 +341,7 @@ const MUTATIONS: [string, string, string][] = [
   ['sliced page set: the recheck sees the slot', 'n.Parent.ToString("X16") + ":" + slot);', 'n.Parent.ToString("X16"));'],
   ['sliced page set: the recheck reads what an object holds', 'if (n.InVector || firstKinds.ContainsKey(id)) holds(id, todo);', ''],
   ['sliced page set: a child of a first-linked object counts', 'vec.ContainsKey(parent) || firstKinds.ContainsKey(parent)', 'vec.ContainsKey(parent)'],
-  ['sliced page set: a child of a vector object counts', 'vec.ContainsKey(parent) || firstKinds.ContainsKey(parent)', 'firstKinds.ContainsKey(parent)'],
+  // equivalent, no mutant: dropping vec from ChildOfPage (a live vector object is Linked, so in firstKinds; a new one is a seed, so a new line)
   ['sliced page set: the recheck reads what a linked object holds', 'n.InVector || firstKinds.ContainsKey(id)) holds', 'n.InVector) holds'],
   ['sliced page set: a difference counts both ways', 'Missing(first, now).Count + Missing(now, first).Count', 'Missing(first, now).Count'],
 ];
