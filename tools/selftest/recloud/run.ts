@@ -4,11 +4,13 @@
 // Windows (.NET Framework csc).
 //   node tools/selftest/recloud/run.ts
 import { execFileSync, CSC } from '../csc-shim.ts';
+import { gapCancel } from './gap.ts';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const out = join(ROOT, 'build', 'selftest');
+if (!gapCancel(join(ROOT, 'tools', 'selftest', 'recloud'), join(ROOT, 'mods', 'ts3fixes', 'src'), (mkdirSync(out, { recursive: true }), out))) process.exit(1);
 mkdirSync(out, { recursive: true });
 const test = join(import.meta.dirname, 'RecloudTest.cs');
 const testRandom = join(import.meta.dirname, 'RecloudRandomTest.cs');
@@ -52,11 +54,11 @@ execFileSync(loopExe, [], { stdio: 'inherit' });
 for (const [name, re] of [
   ['save in the gap', /static void RcSliceFlushAny\(string why\) \{[^\n]*RcSliceFlush\(sRcSlice\.Id, why\)/],
   ['arrival in the gap', /static void RcSliceFlushLot\(Lot l, string why\) \{[^\n]*RcSliceFlush\(l\.LotId, why\)/],
-  ['flush reaches the slice', /static bool RcSliceFlush\(ulong id, string why\)[^]*?RcSliceTick\(s, long\.MaxValue\); r = RcSliceEnd/],
-  ['detach first', /static bool RcSliceTick\(RcSlice s, long budgetUs\)\n *\{\n *if \(s\.GapIds != null\) RcSliceDetach\(s\);/],
-  ['step of its own', /if \(s\.GapIds != null\) \{ sRcSlice = null; RcSliceDetach\(s\); sRcSlice = s; return; \}/],
+  ['flush reaches the slice', /static bool RcSliceFlush\(ulong id, string why\)[^]*?RcSliceTick\(s, long\.MaxValue\); r = s\.GapEnd \?\? RcSliceEnd/],
+  ['detach first', /static bool RcSliceTick\(RcSlice s, long budgetUs\)\n *\{\n *if \(s\.GapIds != null && !RcSliceDetach\(s\)\) return true;/],
+  ['step of its own', /if \(s\.GapIds != null\) \{ RcSliceGapStep\(s\); return; \}/],
   ['compare before detach', /if \(diff != null\) throw [^]*?RcDetach\(s\.Kept, empty\)/],
-  ['gap only when sliced and on', /if \(sliced && FpoFrozen\(id\) && ShortcutOn\("cloudedrecloudgapdetach"\)\) \{ RcSliceTimers\(sl\);[^\n]*\n *else RcSliceDetach\(sl\);/],
+  ['gap only when sliced and on', /if \(sliced && FpoFrozen\(id\) && sRcUnitHb == 0 && !rkDrop\.Exists\(RcIsHull\) && ShortcutOn\("cloudedrecloudgapdetach"\)\) \{ RcSliceTimers\(sl\);[^\n]*\n *else RcSliceDetach\(sl\);/],
 ] as [string, RegExp][]) if (!re.test(rcIn)) throw new Error('recloud gap detach: ' + name);
 
 // one mutation per rule: [name, exact text in RecloudCore.cs, replacement]

@@ -73,3 +73,25 @@ acts on the lot. State or timers changed after the page and `AcCapture` are lost
 ## For feature/pagewriter-1231 and feature/recloud-stampwalk-1231
 On merging this head take over: `RcSliceTimers` (no second `AcCapture` / `FpoGlobalRehold` in `RcSliceDetach`), the `FpoFrozen(id)` condition
 on the gap, and the `recloud` wiring regex. More follows with fix 2.
+
+# Fix 1 and fix 2 done (after the WIP section above; not run in game)
+
+Fix 1: `cloudedalarmcarry`, `keepkinds`, `frozenpageout` green. All their FAILs came with the detach move (293ac1f2fb), not from the
+base: they matched the text of the old inline calls. Adapted, same behaviour required (capture before the destroys, rehold right after
+the capture and before `MrpMark`, no yield between the census guard and the drop). `recloud`: the flush wiring regex adapted.
+
+Fix 2: a gap difference now calls `RcGapCancel`: urns and ids back, `CloudedIc.Done(..,0,1)`, held state dropped, timers released, answer
+"recloud refused ... (retry)". No detach, destroy or `sRcDamaged`. `RcSliceFlush` then returns false and leaves no flush stamp, so a save or
+page-in goes on at once. Row still there: booked out (`RcDropThrew`), answer FAIL, no `sRcDamaged`. Dangling rise: answer FAIL.
+No gap for a unit op or a drop with a houseboat. Behaviour test `tools/selftest/recloud/gap.ts` (real methods, stubbed game, 10 mutants).
+EA 1.69 compile: `TS3_REF_DIR=<worktree>/game-copy/assemblies-ea169`; the default ref dir is not that one.
+
+Open:
+- An urn the game destroys in the gap stays held; the save guard names it ("urn did not come back"). Nothing is deleted. No rebirth path was checked.
+- A kept item moved in the gap stays where it is. Career refs to an object destroyed in the gap stay in `sCiOut`.
+- `Done` also counts the cancel as a page-in (`pagedIn`, `ClBadProve`).
+- Fixes 3 to 6 not started. The switch stays off.
+
+For feature/pagewriter-1231 and feature/recloud-stampwalk-1231: take `RcSliceDetach` as `bool`, `RcGapCancel`, `RcSliceGapStep`,
+`RcSliceAnswer`, `RcIsHull`, `RcSlice.GapEnd/GapIn`, `recloud/gap.ts` + `GapStub.cs` (new stubs needed for any new call in
+`RcSliceTick`, `RcSliceFlush` or `RcSliceDetach`) and the adapted checks.
