@@ -215102,7 +215102,7 @@
           "name": "CloudedSp-egypt"
         },
         "waitS": 60,
-        "note": "save with born lots (dive/beach, switches on) still out: they go to the manifest sidecar, never into the .sims3"
+        "note": "save after the fill: step 23 waits (soft) for 0 born lots, so a save with lots still out is not tested here"
       },
       {
         "cmd": "main_menu",
@@ -539224,8 +539224,9 @@
             "status"
           ]
         },
-        "soft": true,
-        "note": "born count after the visits (dive lots still out, the visited beach in)"
+        "note": "born count after the visits (dive lots still out, the visited beach in)",
+        "mustMatch": "cloudedborn: status left [1-9]",
+        "hollow": "no born lot was out, so the save that follows does not test a save with lots out"
       },
       {
         "cmd": "save_game",
