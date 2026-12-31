@@ -87,12 +87,13 @@ namespace Ts3Fixes
                 return count != null && (int)count.GetValue(list) == 0 ? new int[0] : null;
             }
 
-            // objects and stacks waiting in EA's own session writer; -1: not known (also no session open)
+            // objects and stacks waiting in EA's own session writer; -1: not known. Both statics null: no session, nothing waits (ours opens at the seal).
             public static int EaQueued()
             {
                 try
                 {
                     object w = Get(1), t = Get(2);
+                    if (w == null && t == null) return 0;
                     return w == null || t == null ? -1 : Queued(w, "mObjectsInOrder") + Queued(t, "mTasks");
                 }
                 catch (Exception) { return -1; }

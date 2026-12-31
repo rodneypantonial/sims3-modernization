@@ -42,7 +42,7 @@ sealed class Port : IPwPort, IPwWorld
     public bool Swap(int t, ulong l) { C("swap"); Out = Temp; return Temp; }
     public int Detach(ulong l) { C("detach"); if (DetachThrows) { DetachThrows = false; throw new Exception("half way"); } return DetachRc; }
     public int Drop(ulong l, bool now) { C("drop"); return DropRc != 0 ? DropRc : now || DropLeft-- <= 0 ? 1 : 0; }
-    public bool HalfOut(ulong l) { Halves++; return true; }
+    public bool HalfNo; public bool HalfOut(ulong l) { Halves++; return !HalfNo; }
     public PwEvent Compare(int t, out string c) { c = null; return PwEvent.Unknown; }
     public PwFacts Facts(ulong l) { return new PwFacts(); } public void Tasks(ulong l, out int a, out int b) { a = b = -1; }
     public void Reattach(ulong l) { C("reattach"); Ids = 0; } public int IdsHeld(ulong l) { return Ids; } public long IdsLost() { return 0; } public bool LotOut(ulong l) { return Out; }
@@ -151,6 +151,7 @@ static class T
         p = new Port(); p.DetachRc = 0; y = new PwPlay(p); y.Begin(1); for (int i = 0; i < 99 && y.Run.Phase != PwPhase.Detach; i++) y.Step();
         p.Calls.Clear(); y.PageIn(); Ok(y.Open && y.Run.Phase == PwPhase.Detach && p.Calls.Count == 0, "a page-in does not wait for a detach");
         p = new Port(); y = new PwPlay(p); y.PageIn(); Ok(!y.Open && p.Lines.Count == 0, "a page-in without a take");
+        p = new Port(); p.DetachRc = 0; p.HalfNo = true; y = Run(p); int tried = p.Halves; y.PageIn(); Ok(y.Result == "half" && p.Halves == tried, "a page-in without a take does not pay a half-out lot");
         p = new Port(); p.House = true; y = new PwPlay(p); Ok(y.Begin(1) == "household", "household");
         Console.WriteLine(sBad == 0 ? "pagewriter adapter ok " + sN : "FAILED " + sBad); return sBad == 0 ? 0 : 1;
     }

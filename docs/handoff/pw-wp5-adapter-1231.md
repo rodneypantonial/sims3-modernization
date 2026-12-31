@@ -172,3 +172,12 @@ For the native seal (S4): before `NatSeal`, both EA's writer count and EA's `sTa
 - To run: read `build/_m_ad.txt` (adapter mutants) and `build/_m_rw.txt` (slice mutants); ts3fixes compiles for EA 1.69 and Steam 1.67; `pagewriter/run.ts`. Not done: name map compare and Outsider check.
 - Adapter mutants: 30 of 32. Open: `page-in does nothing` does not compile (in adapter.ts replace the call with `;`, not with nothing). `page-in without a take` survived: it needs a test with a half-out lot owed and no take open (`PageIn` must not pay it), or a note that it is equivalent.
 - Slice mutants (`recloudwriteslice/run.ts --mutate`, head bd23a7aa79): 167 killed, 0 not proven, 0 survived. Only the adapter mutants above are open.
+
+## EaQueued null rule and page-in mutants (2026-12-31); NOT safe to join
+
+- **The "both statics null = 0" rule of `EaQueued` on this head is NOT safe to join** and is to be replaced by a trap writer and trap task list around the native calls (dev PR #3 comment 8258055853, A1; a fresh agent does it). With null statics, a native call into `SaveObject` outside our calls throws or returns quietly: the root is in neither writer and no count sees it. Before this rule every take was refused. The switch stays 0.
+- One static null and the other not answers -1 (refuse), with a test in `GameTest.cs`.
+- Agreed native op, not built here (part 2 agent, feature/pw-wp1-1231): object count at offset 12 of the temp page's script resource 06B981ED/0/1 in `PwNatSeal` or worker S6; other than the empty-writer count (not measured) is code -22, temp file discarded, this take refused, writer stays on. No managed change needed: any `Seal` result other than 0 already fails the take.
+- Join still owes: the `PwNat.Abort()` icall on native `static void PwNatAbort()`. The managed stub is empty and `PwNat.Ready()` is false, so takes are refused without it.
+- Page-in mutants repaired; adapter 156 checks, 32 of 32 mutants killed. Slice mutants 168 killed, 0 survived. ts3fixes compiles EA 1.69 rc 0, Steam 1.67 rc 0, 0 unresolved. `pagewriter/run.ts` rc 0 (306674 checks).
+- Not done: name map compare, Outsider check, selftest-all, gate-check, game. No build registered.

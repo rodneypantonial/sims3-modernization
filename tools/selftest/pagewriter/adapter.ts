@@ -55,7 +55,7 @@ if (process.argv.includes('--mutate') && !bad) {
     ['drop without detach', 'if (!mDetached) return No(PwEvent.Fail, "drop-before-detach");', ''],
     ['dirty ignored', 'P.Dirty(lot) ? PwEvent.EditTown : PwEvent.More', 'PwEvent.More'],
     ['no pause', 'mHold[mLot] = h;', ''],
-    ['page-in does nothing', 'Abort(0, PwEvent.PageIn, "page-in");', ''],
+    ['page-in does nothing', 'Abort(0, PwEvent.PageIn, "page-in");', ';'],
     ['page-in forces a drop', ' && Run.Phase != PwPhase.Drop', ''],
     ['page-in forces a detach', ' && Run.Phase != PwPhase.Detach', ''],
     ['page-in without a take', 'if (mLot != 0 && Run.Phase', 'if (Run.Phase'],

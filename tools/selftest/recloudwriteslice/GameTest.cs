@@ -72,7 +72,8 @@ static partial class SliceTest
         }
 
         for (int i = 0; i < 3; i++) Fixes.SetStatic(i, null);
-        Check("game: EA queued, no session", Fixes.EaQueued() == -1);
+        Check("game: no EA session, the take is not refused", Fixes.EaQueued() == 0);
+        Fixes.SetStatic(1, new ScriptCore.PersistWriter()); Check("game: EA writer without its task list", Fixes.EaQueued() == -1);
         ScriptCore.PersistWriter ea = new ScriptCore.PersistWriter(); ScriptCore.TaskStateCollection eaTasks = new ScriptCore.TaskStateCollection();
         Fixes.SetStatic(1, ea); Fixes.SetStatic(2, eaTasks); eaTasks.Set(Count(0));
         Check("game: EA queued nothing", Fixes.EaQueued() == 0);

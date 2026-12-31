@@ -199,6 +199,7 @@ const gameMutants: [string, string][] = [
   ['writer.Begin();', ''],
   ['Queued(w, "mObjectsInOrder") + ', ''],
   [' + Queued(t, "mTasks")', ''],
+  ['if (w == null && t == null) return 0;', ''],
   ['w == null || t == null ? -1 :', 'w == null || t == null ? 0 :'],
   ['if (native == 0) throw new InvalidOperationException("no native writer");', ''],
   ['records.Checked = true;', ''],
