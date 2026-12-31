@@ -341,7 +341,15 @@ static std::string Slurp(const std::wstring& f) {
 }
 static void Spit(const std::wstring& f, const std::string& d) {
     HANDLE h = CreateFileW(f.c_str(), GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL); DWORD n = 0;
-    CHECK(h != INVALID_HANDLE_VALUE && WriteFile(h, d.data(), (DWORD)d.size(), &n, NULL)); CloseHandle(h);
+    // not a CHECK: a file the test could not make is no verdict on the code, so it must never count as a killed mutant (exit 3)
+    if (h == INVALID_HANDLE_VALUE || !WriteFile(h, d.data(), (DWORD)d.size(), &n, NULL))
+        printf("HARNESS: cannot write %ls, error %lu\n", f.c_str(), GetLastError()), fflush(stdout), TerminateProcess(GetCurrentProcess(), 3);
+    CloseHandle(h);
+}
+// A temp name is written once: something outside the test (scanner, indexer) may still hold the file under the last name.
+static void SpitTemp(const std::string& d) {
+    static unsigned n;
+    DeleteFileW(g_temp), swprintf_s(g_temp, L"%s.temp%u", g_page, ++n), Spit(g_temp, d);
 }
 static bool There(const wchar_t* f, const wchar_t* ext = L"") { return GetFileAttributesW((std::wstring(f) + ext).c_str()) != INVALID_FILE_ATTRIBUTES; }
 static std::string Packed(const std::string& d) {  // RefPack, literals only; d is a multiple of 4
@@ -387,7 +395,7 @@ static void Begin(Join* j, const std::string& temp, int steps, bool meta = true,
     PwNatOps o = Ops(&j->g);
     PwNatStart(&j->t, &o, g_ids, 5); while (PwNatStep(&j->t, 0) == kPwNatMore) {}
     if (script) CHECK(PwPackScript(&j->s, J_TAKE, (const uint8_t*)kOurs, 9, 9));
-    if (!temp.empty()) Spit(g_temp, temp);
+    if (!temp.empty()) SpitTemp(temp);
     for (int i = 0; i < steps; i++) CHECK(PwNatSeal(&j->s, &j->t) == kPwNatMore);
 }
 static void RunJob() { CHECK(g_job != NULL); if (g_job) PwRunJob(g_job), free(g_job), g_job = NULL; }
@@ -423,7 +431,7 @@ static int Why(const std::string& d, long* n) {  // 1 = accepted, 0 = refused, 7
     __try { return PwObjectsWhy((const u8*)p, (DWORD)d.size(), n) == NULL; } __except (EXCEPTION_EXECUTE_HANDLER) { return 77; }
 }
 static bool CountOf(const std::string& temp, const char* log) {
-    g_log.clear(), Spit(g_temp, temp);
+    g_log.clear(), SpitTemp(temp);
     const bool ok = PwObjectsOk(g_temp, J_LOT);
     if (g_log.find(log) == std::string::npos) g_bad++, printf("FAIL line %d: no \"%s\" in %s", __LINE__, log, g_log.c_str());
     return ok;

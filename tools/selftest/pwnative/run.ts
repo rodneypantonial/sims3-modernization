@@ -169,7 +169,7 @@ if (process.argv.includes('--mutate') && !bad) {  // on a failing base every mut
     // only a failed check counts, not a crash or a time-out
     if (hits === 1 && r.built && r.rc === 1 && r.text.includes('FAIL line')) { killed++; continue; }
     bad++;
-    console.log(`${hits !== 1 ? `BAD PATTERN (${hits})` : !r.built ? 'DOES NOT BUILD' : `SURVIVED rc=${r.rc}`}: ${name}`);
+    console.log(`${hits !== 1 ? `BAD PATTERN (${hits})` : !r.built ? 'DOES NOT BUILD' : r.rc === 3 ? 'HARNESS FILE ERROR, not proven' : `SURVIVED rc=${r.rc}`}: ${name}`);
   }
   console.log(`pwnative mutants: ${killed}/${list.length} killed`);
 }
