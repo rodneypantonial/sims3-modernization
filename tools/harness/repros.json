@@ -320258,7 +320258,14 @@
               "status"
             ]
           },
+          "all": [
+            {
+              "path": "",
+              "matches": " running=0$"
+            }
+          ],
           "everyS": 20,
+          "oneFlip": "the forced sail step starts the trip itself (trips= read back there), so in this wait the status flips once, at the trip end; a live trip has no ceiling in the source (kSeenWaitCapMinutes bounds only a save or helm wait), so maxS is the limit",
           "maxS": 900
         }
       },
@@ -540588,7 +540595,7 @@
             }
           ],
           "everyS": 20,
-          "oneFlip": "the hbsail status changes only when a trip starts and ends; EA's boat route under the running trip has no ceiling in our code",
+          "oneFlip": "the forced sail step starts the trip itself (trips= read back there), so in this wait the status flips once, at the trip end; a live trip has no ceiling in the source (kSeenWaitCapMinutes bounds only a save or helm wait), so maxS is the limit",
           "maxS": 900
         }
       },
@@ -554978,6 +554985,17 @@
         },
         "mustMatch": "^recloud-auto: counts objects=([1-9][0-9]*)/\\1 classes=same lost=0 jigs=[0-9]+ .*gone=0 ",
         "note": "after save and reload. \"REFUSED counts, no snapshot\": the static did not survive the reload; compare by hand with the snap line in the log"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:on"
+          ]
+        },
+        "mustMatch": "^recloud-auto: on$",
+        "note": "automatic clouding back on: the off switch is a static that the reload does not reset; it stays off up to here so the reload checks see no automatic re-cloud"
       }
     ]
   },
@@ -557909,6 +557927,17 @@
         },
         "mustMatch": "^recloud: rhwho n=([1-9][0-9]*) desc=\\1 live=\\1 twice=0$",
         "note": "after save and reload: the same ids, once each"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:on"
+          ]
+        },
+        "mustMatch": "^recloud-auto: on$",
+        "note": "automatic clouding back on: the off switch is a static that the reload does not reset; it stays off up to here so the reload checks see no automatic re-cloud"
       }
     ]
   },
