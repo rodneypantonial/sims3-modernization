@@ -1,7 +1,8 @@
 // Offline check of the page writer's final check (native/ts3native/clouded-pw-check.inl). Windows + MSVC.
-//   node tools/selftest/pwcheck/run.ts [--bench] [--mutate [--grep <text>]]
+//   node tools/selftest/pwcheck/run.ts [--bench] [--mutate [--grep <text>] [--managed]]
 // --bench: ms for 1, 2, 4 and 8 threads on a made-up heap (not a game measurement). --mutate: every mutant must be caught.
 import { execFileSync, spawnSync } from 'node:child_process';
+import { CSC } from '../csc-shim.ts';
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
@@ -49,7 +50,7 @@ const muts: [string, string, string, string][] = [
   ['icall takes a longer count', CHECK, '&& (unsigned)n <= *(const unsigned*)(a + 8)', ''],
   ['stamp slice starts at 0', CHECK, '(uint64_t*)(was + 16) + from', '(uint64_t*)(was + 16)'],
 ];
-if (process.argv.includes('--mutate')) {
+if (process.argv.includes('--mutate') && !process.argv.includes('--managed')) {
   let killed = 0;
   const at = process.argv.indexOf('--grep'), only = at < 0 ? muts : muts.filter((m) => m[0].includes(process.argv[at + 1]));
   for (const [name, file, from, to] of only) {
@@ -60,5 +61,77 @@ if (process.argv.includes('--mutate')) {
     if (!ok) console.log(`${hits !== 1 ? `BAD PATTERN (${hits})` : !r.built ? 'DOES NOT BUILD' : 'SURVIVED'}: ${name}`);
   }
   console.log(`pwcheck mutants: ${killed}/${only.length} killed`);
+}
+
+// the managed half: CloudedPwCheckCore.cs on a made-up world
+const CORE = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedPwCheckCore.cs'), 'utf8').replace(/\r\n/g, '\n');
+function runCs(src: string) {
+  const cs = join(OUT, 'CloudedPwCheckCore.cs'), exe = join(OUT, 'm.exe');
+  writeFileSync(cs, src);
+  const b = spawnSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`, join(import.meta.dirname, 'PwCheckTest.cs'), cs], { encoding: 'utf8', timeout: 120e3 });
+  if (b.status !== 0) return { built: false, rc: -1, text: b.stdout };
+  const r = spawnSync(exe, [], { encoding: 'utf8', timeout: 60e3 });
+  return { built: true, rc: r.status, text: r.stdout };
+}
+const cbase = runCs(CORE);
+console.log(cbase.text.trim());
+if (cbase.rc !== 0) bad++;
+
+const cmuts: [string, string, string][] = [
+  ['gate skipped', 'bool gate = Gate(w, s.PageIds, v);', 'bool gate = true;'],
+  ['gate not first', 'bool gate = Gate(w, s.PageIds, v);', 'w.RecordCount(); bool gate = Gate(w, s.PageIds, v);'],
+  ['no gate at seal', 'if (!Gate(w, pageIds, v)) return null;', ''],
+  ['any execute type passes', 'if (type != "None" && type != "InitFailed")', 'if (type == null)'],
+  ['InitFailed is a task', '&& type != "InitFailed"', ''],
+  ['only the first object asked', 'i < ids.Length; i++', 'i < 1; i++'],
+  ['native contexts ignored', 'if (n != 0)', 'if (n > 99)'],
+  ['unknown contexts pass', 'if (n != 0)', 'if (n > 0)'],
+  ['a throwing gate passes', 'v.Reason = "task-gate threw " + x.GetType().Name; return false;', 'return true;'],
+  ['record count not compared', 'if (count != s.Records.Length) return', 'if (count < 0) return'],
+  ['unknown record count', 'if (count <= 0) return', 'if (count < -9) return'],
+  ['sim stamp not compared', 'if (w.SimStamp() != s.SimStamp)', 'if (w.SimStamp() == 0)'],
+  ['recloud gen not compared', 'if (gen != s.RecloudGen)', 'if (gen == 99)'],
+  ['unknown gen at check', 'if (gen == 0 || gen == -1) return', 'if (gen == 99) return'],
+  ['unknown gen at seal', 'if (s.RecloudGen == 0 || s.RecloudGen == -1)', 'if (s.RecloudGen == 99)'],
+  ['statics not compared', 'if (slot > 0)', 'if (slot > 99)'],
+  ['statics no answer passes', 'if (slot < 0) return', 'if (slot < -9) return'],
+  ['empty statics sealed', 'values.Length == 0 || ', ''],
+  ['task states not compared', 'if (!SameValue(s.Tasks[i], now[i]))', 'if (now[i] == null)'],
+  ['last task state not compared', 'i < now.Length; i++', 'i < now.Length - 1; i++'],
+  ['task count not compared', 'if (now.Length != s.Tasks.Length) return', 'if (now.Length == 0) return'],
+  ['task bytes not copied', 'if (c[i] is byte[]) c[i] = ((byte[])c[i]).Clone();', ';'],
+  ['float by value', 'if (t == typeof(float)) return', 'if (t == typeof(float)) return (float)a == (float)b || false &&'],
+  ['double by value', 'if (t == typeof(double)) return', 'if (t == typeof(double)) return (double)a == (double)b || false &&'],
+  ['byte[] by length only', 'if (x[i] != y[i]) return false;', ';'],
+  ['byte[] length ignored', 'if (x.Length != y.Length) return false;', 'if (x.Length > y.Length) return false;'],
+  ['type ignored', 'if (b.GetType() != t) return false;', ''],
+  ['unlisted type is same', 'return a.Equals(b);\n            return false;', 'return a.Equals(b);\n            return true;'],
+  ...['int', 'uint', 'long', 'ulong', 'short', 'ushort', 'byte', 'sbyte', 'char', 'bool', 'string', 'IntPtr'].map((k): [string, string, string] => [k + ' not listed', `typeof(${k})`, 'typeof(PwVerdict)']),
+  ['hash skipped', 'int rc = w.Hash(s.Records, s.Fmts, s.Was, s.Loc, v.Threads, info);', 'int rc = 0;'],
+  ['hash changes are same', 'if (rc == 0 && info[0] == 0)', 'if (rc >= 0)'],
+  ['hash reason ignored', 'if (rc == 0 && info[0] == 0)', 'if (rc == 0)'],
+  ['hash no answer is changed', 'if (rc < 0) return', 'if (rc < -9) return'],
+  ['threads not capped', 'threads > 8 ? 8 : threads', 'threads'],
+  ['half stamped checked', 'if (s.Bad || s.Stamped != s.Records.Length)', 'if (s.Bad)'],
+  ['failed stamp forgotten', 's.Bad = true;\n            return false;', 'return false;'],
+  ['failed stamp counted', 'w.Stamp(s.Records, s.Fmts, s.Was, s.Loc, from, n) == 0', 'w.Stamp(s.Records, s.Fmts, s.Was, s.Loc, from, n) >= 0'],
+  ['stamp gap taken', 'from == s.Stamped && ', ''],
+  ['old ts3native used', 'w.IcVersion() >= kIcVersion', 'w.IcVersion() >= 0'],
+  ['version 22 is enough', 'kIcVersion = 23', 'kIcVersion = 22'],
+  ['records not copied', 's.Records = (object[])records.Clone();', 's.Records = records;'],
+  ['null record sealed', '|| Array.IndexOf(records, null) >= 0', ''],
+  ['a throw is same', 'return Say(v, PwResult.Unknown, "threw "', 'return Say(v, PwResult.Same, "threw "'],
+];
+if (process.argv.includes('--mutate')) {
+  let killed = 0;
+  const at = process.argv.indexOf('--grep'), only = at < 0 ? cmuts : cmuts.filter((m) => m[0].includes(process.argv[at + 1]));
+  for (const [name, from, to] of only) {
+    const hits = CORE.split(from).length - 1;
+    const r = runCs(CORE.replace(from, () => to));
+    const ok = hits === 1 && r.built && r.rc !== 0 && r.rc !== null;
+    if (ok) killed++; else bad++;
+    if (!ok) console.log(`${hits !== 1 ? `BAD PATTERN (${hits})` : !r.built ? 'DOES NOT BUILD' : 'SURVIVED'}: ${name}`);
+  }
+  console.log(`pwcheck managed mutants: ${killed}/${only.length} killed`);
 }
 process.exit(bad ? 1 : 0);

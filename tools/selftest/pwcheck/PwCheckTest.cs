@@ -1,0 +1,208 @@
+// Behaviour tests of mods/ts3fixes/src/CloudedPwCheckCore.cs on a made-up world (run.ts).
+using System;
+using System.Collections.Generic;
+using System.Runtime.CompilerServices;
+using Ts3Fixes;
+
+class World : IPwWorld
+{
+    public int Version = 23, Contexts, Count = 2, StampRc, StaticsRc, HashRc, Threads;
+    public long Sim = 5, Gen = 7;
+    public string Type = "None";
+    public bool ThrowType, ThrowSim, ThrowVersion, NoStatics, NoTasks;
+    public int[] Info = new int[5];
+    public IntPtr[] Slots = { (IntPtr)100 }, Values = { (IntPtr)200 };
+    public object[] Tasks = { 1, "x", new byte[] { 1, 2 } };
+    public List<string> Calls = new List<string>();
+    public int IcVersion() { if (ThrowVersion) throw new Exception(); return Version; }
+    public long NowUs() { return 0; }
+    public string ExecuteType(ulong id) { Calls.Add("type"); if (ThrowType) throw new Exception(); return id == 12 ? Type : "None"; }
+    public int TaskContexts(ulong[] ids) { Calls.Add("ctx"); return Contexts; }
+    public int RecordCount() { Calls.Add("count"); return Count; }
+    public long SimStamp() { Calls.Add("sim"); if (ThrowSim) throw new Exception(); return Sim; }
+    public long RecloudGen() { Calls.Add("gen"); return Gen; }
+    public IntPtr[] Statics(out IntPtr[] slots) { slots = Slots; return NoStatics ? null : Values; }
+    public object[] TaskStates() { Calls.Add("tasks"); return NoTasks ? null : Tasks; }
+    public int Stamp(object[] r, byte[] f, ulong[] was, ulong[] loc, int from, int n) { Calls.Add("stamp"); return StampRc; }
+    public int StaticsDiffer(IntPtr[] slots, IntPtr[] was) { Calls.Add("statics"); return StaticsRc; }
+    public int Hash(object[] r, byte[] f, ulong[] was, ulong[] loc, int threads, int[] info) { Calls.Add("hash"); Threads = threads; Array.Copy(Info, info, 5); return HashRc; }
+}
+
+static class Test
+{
+    static int bad, total;
+    static void Need(bool ok, string what) { total++; if (!ok) { bad++; Console.WriteLine("FAIL: " + what); } }
+
+    static PwSnapshot Sealed(World w)
+    {
+        PwVerdict v = new PwVerdict();
+        PwSnapshot s = PwCheckCore.Seal(w, new object[] { new int[] { 1 }, "a" }, new byte[] { 0, 1 }, new ulong[] { 11, 12 }, v);
+        if (s != null) PwCheckCore.Stamp(w, s, 0, 2);
+        return s;
+    }
+
+    // seal and stamp on a fresh world, change it, check
+    static void After(string what, Action<World> change, PwResult want, string reason)
+    {
+        World w = new World();
+        PwSnapshot s = Sealed(w);
+        Need(s != null, what + ": sealed");
+        change(w);
+        PwVerdict v = PwCheckCore.Check(w, s, 4);
+        Need(v.Answer == want && v.Reason.StartsWith(reason), what + ": " + v);
+    }
+
+    static void NoSeal(string what, Action<World> change, string reason)
+    {
+        World w = new World();
+        change(w);
+        PwVerdict v = new PwVerdict();
+        PwSnapshot s = PwCheckCore.Seal(w, new object[] { new int[1], "a" }, new byte[2], new ulong[] { 11, 12 }, v);
+        Need(s == null && v.Answer != PwResult.Same && v.Reason.StartsWith(reason), what + ": " + v);
+    }
+
+    static void Value(object a, object b, bool same, string what) { Need(PwCheckCore.SameValue(a, b) == same, "value " + what); }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    static PwSnapshot Held(World w, out WeakReference r)
+    {
+        object[] records = { new int[] { 1 }, new int[] { 2 } };
+        r = new WeakReference(records[0]);
+        PwSnapshot s = PwCheckCore.Seal(w, records, new byte[2], new ulong[] { 11 }, new PwVerdict());
+        records[0] = null;   // the writer's own list is gone
+        return s;
+    }
+
+    static int Main()
+    {
+        After("nothing changed", w => { }, PwResult.Same, "equal");
+
+        // task gate
+        foreach (string t in new string[] { "OneShot", "Threaded", "Task", "7" })
+        {
+            string type = t;
+            After("context planted: " + type, w => w.Type = type, PwResult.TaskHit, "task-type " + type);
+        }
+        After("InitFailed is no task", w => w.Type = "InitFailed", PwResult.Same, "equal");
+        After("type throws", w => w.ThrowType = true, PwResult.TaskHit, "task-gate threw");
+        After("native context", w => w.Contexts = 1, PwResult.TaskHit, "task-contexts 1");
+        After("native context unknown", w => w.Contexts = -1, PwResult.TaskHit, "task-contexts -1");
+        {
+            World w = new World();
+            PwSnapshot s = Sealed(w);
+            w.Contexts = 1; w.Count = 3; w.Calls.Clear();
+            PwCheckCore.Check(w, s, 4);
+            Need(string.Join(",", w.Calls.ToArray()) == "type,type,ctx", "gate is first and ends the check: " + string.Join(",", w.Calls.ToArray()));
+        }
+        NoSeal("task at seal", w => w.Type = "Task", "task-type");
+
+        // each compare
+        After("record count", w => w.Count = 3, PwResult.Changed, "record-count");
+        After("record count unknown", w => w.Count = -1, PwResult.Unknown, "record-count");
+        After("sim stamp", w => w.Sim = 6, PwResult.Changed, "sim-stamp");
+        After("sim stamp throws", w => w.ThrowSim = true, PwResult.Unknown, "threw");
+        After("recloud gen", w => w.Gen = 8, PwResult.Changed, "recloud-gen");
+        After("recloud gen 0", w => w.Gen = 0, PwResult.Unknown, "recloud-gen");
+        After("recloud gen -1", w => w.Gen = -1, PwResult.Unknown, "recloud-gen");
+        After("static slot", w => w.StaticsRc = 1, PwResult.Changed, "statics");
+        After("statics no answer", w => w.StaticsRc = -1, PwResult.Unknown, "statics");
+        After("task value", w => w.Tasks = new object[] { 2, "x", new byte[] { 1, 2 } }, PwResult.Changed, "task-states");
+        After("last task value", w => w.Tasks = new object[] { 1, "x", new byte[] { 1, 3 } }, PwResult.Changed, "task-states");
+        After("task bytes written in place", w => ((byte[])w.Tasks[2])[0] = 9, PwResult.Changed, "task-states");
+        After("task count", w => w.Tasks = new object[] { 1, "x" }, PwResult.Changed, "task-states");
+        After("task states unknown", w => w.NoTasks = true, PwResult.Unknown, "task-states");
+        After("hash", w => { w.HashRc = 1; w.Info = new int[] { 1, 0, 12, 1, 1 }; }, PwResult.Changed, "hash why=1");
+        After("hash no answer", w => { w.HashRc = -1; }, PwResult.Unknown, "hash");
+        After("hash 0 with a reason", w => w.Info = new int[] { 6, 0, 0, 0, 0 }, PwResult.Changed, "hash why=6");
+        {
+            World w = new World();
+            PwSnapshot s = Sealed(w);
+            w.HashRc = 2; w.Info = new int[] { 1, 0, 12, 1, 2 };
+            PwVerdict v = PwCheckCore.Check(w, s, 4);
+            Need(v.Record == 1 && v.Offset == 12 && v.ClassName == "System.String" && v.Threads == 4 && w.Threads == 4, "hit is named, threads passed: " + v);
+            Need(PwCheckCore.Check(w, s, 99).Threads == 8 && PwCheckCore.Check(w, s, 0).Threads == 1, "threads 1..8");
+        }
+
+        // nothing to compare with
+        NoSeal("sim stamp throws", w => w.ThrowSim = true, "threw");
+        NoSeal("no record count", w => w.Count = 0, "record-count");
+        NoSeal("gen 0", w => w.Gen = 0, "recloud-gen");
+        NoSeal("gen -1", w => w.Gen = -1, "recloud-gen");
+        NoSeal("no statics", w => w.NoStatics = true, "statics");
+        NoSeal("empty statics", w => { w.Slots = new IntPtr[0]; w.Values = new IntPtr[0]; }, "statics");
+        NoSeal("no tasks", w => w.NoTasks = true, "task-states");
+        {
+            World w = new World();
+            Need(PwCheckCore.Seal(w, null, new byte[1], new ulong[1], new PwVerdict()) == null, "no records");
+            Need(PwCheckCore.Seal(w, new object[] { "a", null }, new byte[2], new ulong[1], new PwVerdict()) == null, "a null record");
+            Need(PwCheckCore.Seal(w, new object[] { "a", "b" }, new byte[1], new ulong[1], new PwVerdict()) == null, "formats short");
+            Need(PwCheckCore.Seal(w, new object[] { "a", "b" }, new byte[2], new ulong[0], new PwVerdict()) == null, "no page ids");
+            Need(PwCheckCore.Check(w, null, 4).Answer == PwResult.Unknown, "no snapshot");
+        }
+
+        // icalls only with a ts3native that has them
+        {
+            World w = new World();
+            PwSnapshot s = Sealed(w);
+            w.Version = 22; w.Calls.Clear();
+            PwVerdict v = PwCheckCore.Check(w, s, 4);
+            Need(v.Answer == PwResult.Unknown && v.Reason == "ic-version" && w.Calls.Count == 0, "old ts3native: check " + v);
+            Need(!PwCheckCore.Stamp(w, s, 0, 2) && w.Calls.Count == 0, "old ts3native: stamp");
+            NoSeal("old ts3native", x => x.Version = 22, "ic-version");
+            NoSeal("version throws", x => x.ThrowVersion = true, "ic-version");
+        }
+
+        // stamping in slices
+        {
+            World w = new World();
+            PwVerdict v = new PwVerdict();
+            PwSnapshot s = PwCheckCore.Seal(w, new object[] { "a", "b" }, new byte[] { 1, 1 }, new ulong[] { 11 }, v);
+            Need(PwCheckCore.Stamp(w, s, 0, 1) && PwCheckCore.Check(w, s, 4).Reason == "not-stamped", "half stamped");
+            Need(PwCheckCore.Stamp(w, s, 1, 1) && PwCheckCore.Check(w, s, 4).Answer == PwResult.Same, "two slices");
+            s = PwCheckCore.Seal(w, new object[] { "a", "b" }, new byte[] { 1, 1 }, new ulong[] { 11 }, v);
+            w.StampRc = 1;
+            Need(!PwCheckCore.Stamp(w, s, 0, 1), "unreadable record");
+            w.StampRc = 0;
+            Need(!PwCheckCore.Stamp(w, s, 0, 2) && PwCheckCore.Check(w, s, 4).Answer == PwResult.Unknown, "a failed take stays failed");
+            s = PwCheckCore.Seal(w, new object[] { "a", "b" }, new byte[] { 1, 1 }, new ulong[] { 11 }, v);
+            Need(!PwCheckCore.Stamp(w, s, 1, 1), "a gap");
+        }
+
+        // the records stay alive for as long as the writer keeps the snapshot
+        {
+            WeakReference r;
+            PwSnapshot s = Held(new World(), out r);
+            GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
+            Need(s != null && r.IsAlive && s.Records[0] != null, "records held");
+            GC.KeepAlive(s);
+        }
+
+        object o = new object();
+        object[][] pairs = {
+            new object[] { 1, 2 }, new object[] { 1u, 2u }, new object[] { 1L, 2L }, new object[] { 1UL, 2UL }, new object[] { (short)1, (short)2 },
+            new object[] { (ushort)1, (ushort)2 }, new object[] { (byte)1, (byte)2 }, new object[] { (sbyte)1, (sbyte)2 }, new object[] { 'a', 'b' },
+            new object[] { true, false }, new object[] { "a", "b" }, new object[] { (IntPtr)1, (IntPtr)2 }, new object[] { 1f, 2f },
+            new object[] { 1d, 2d }, new object[] { new byte[] { 1 }, new byte[] { 2 } } };
+        foreach (object[] p in pairs)
+        {
+            Value(p[0], p[0], true, p[0].GetType().Name + " equal");
+            Value(p[0], p[1], false, p[0].GetType().Name + " differs");
+        }
+        Value(0f, -0f, false, "float by bits");
+        Value(0d, -0d, false, "double by bits");
+        Value(float.NaN, float.NaN, true, "float NaN");
+        Value(double.NaN, double.NaN, true, "double NaN");
+        Value(new byte[] { 1 }, new byte[] { 1 }, true, "byte[] by content");
+        Value(new byte[] { 1 }, new byte[] { 1, 0 }, false, "byte[] length");
+        Value(1, 1L, false, "other type");
+        Value(new byte[] { 1 }, new sbyte[] { 1 }, false, "other array type");
+        Value(o, o, false, "unlisted type");
+        Value(1.0m, 1.0m, false, "decimal unlisted");
+        Value(null, null, true, "null");
+        Value(null, 1, false, "null against value");
+        Value(1, null, false, "value against null");
+
+        Console.WriteLine("pwcheck managed: " + (total - bad) + "/" + total);
+        return bad == 0 ? 0 : 1;
+    }
+}
