@@ -33,3 +33,5 @@ Kept on purpose, for Rodney to decide: an NPC in labour with no household Sim in
 
 ## Game test must show
 Switch on: `recloud route-cancel-npc` lines with `cancel=ea` and ms under 200, the lot clouds on a later scan, no household Sim in any line, no visible reset, `route-cancel-limit` rather than repeats, scriptErrors 0.
+
+State at stop: recloud (461 checks, 266/266 mutants, 52/52 wiring), recloudtrigger, othersims-mover, unloaddesim pass. householdexempt: 6 FAIL lines, all CloudedIdentity*.cs (not touched by this branch since 3d991b8634; base not rerun), 135/135 mutants. Not done: selftest-all, gate-check, builds.json registration of ea169/steam167, queue dry-run check.
