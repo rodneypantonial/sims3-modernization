@@ -441581,7 +441581,25 @@
           ]
         },
         "mustMatch": "cloudedborn: status left 0\\b.* checks 0\\b",
-        "note": "every out lot came in"
+        "note": "every out lot came in; a page-in check can still be queued after the last fill line (the 60 s limit is the fill step before)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "status left 0\\b.* checks 0\\b"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 150
+        }
       },
       {
         "cmd": "set_speed",
