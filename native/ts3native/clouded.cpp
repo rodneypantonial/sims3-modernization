@@ -128,7 +128,7 @@ typedef void* ClP;
 // mutant: ["the ext word of a row is not told", "if (what == 5) return k < 0", "if (what == 99) return k < 0"]
 // mutant: ["a failed save leaves its rows staged", "if (result) g_clStageN = -1;", ""]
 // mutant: ["a good save drops its rows", "if (result) g_clStageN = -1;", "g_clStageN = -1;"]
-static const int CL_VERSION = 1, CL_IC_VERSION = 22, CL_MAX = 512, CL_KEEP = 5;  // docs/370 §53 S2: manifests are never pruned; CL_KEEP only sizes the page-prune scan
+static const int CL_VERSION = 1, CL_IC_VERSION = 23, CL_MAX = 512, CL_KEEP = 5;  // docs/370 §53 S2: manifests are never pruned; CL_KEEP only sizes the page-prune scan
 // Skip-list row layout: ONE table, docs/370 §55 (managed twin: CloudedCore kFlag* / kExt*). Two 32-bit words per row.
 // flags: 0 FOREIGN, 1 VACANT, 2 REFILL, 3 WBDATA (native), 4 KEEPS, 5 PROXY, 6-22 reader-proxy record (§52, written by
 //        managed CloudedReaderProxyCore: kinds 6-8, window start 9-15, window end 16-22), 23 PAGED (re-cloud page row), 24-31 stored venue type (§60 B3)
@@ -5067,6 +5067,7 @@ static int __cdecl ClIcRecHash(const u8* objs, const u8* fmts, u8* hashes, u8* s
     }
     return (int)g_clRwhOdd;
 }
+#include "clouded-pw-check.inl"  // own page writer: the final change check and its icalls (no managed caller yet)
 #include "clouded-journal.inl"  // docs/389 N2 [Clouded] LotJournal: the create ring (object event 4 node) and its icalls
 
 static bool g_clIcOk;
@@ -5109,6 +5110,9 @@ static const struct { const char* name; const void* fn; } kClIcs[] = {  // file 
         {"Ts3Fixes.CloudedNative::CallerFrames", (const void*)ClIcCallerFrames},  // docs/370 §159.3 (ic version >= 10)
         {"Ts3Fixes.CloudedNative::Prefetch", (const void*)ClIcPrefetch},  // docs/395 (ic version 11)
         {"Ts3Fixes.CloudedNative::RcKeep", (const void*)ClIcRcKeep},  // docs/370 §217.6 (ic version 12)
+        {"Ts3Fixes.PwCheckNative::Stamp", (const void*)ClIcPwStamp},  // own page writer, final check
+        {"Ts3Fixes.PwCheckNative::Hash", (const void*)ClIcPwHash},
+        {"Ts3Fixes.PwCheckNative::Statics", (const void*)ClIcPwStatics},
 };
 static void ClRegisterIcs() {
     if (g_clIcOk || !g_asAddIc) return;

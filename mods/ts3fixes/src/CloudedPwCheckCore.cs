@@ -1,0 +1,272 @@
+// Own page writer, work package 4: the final check before a page is swapped in, without the game (tools/selftest/pwcheck).
+// Any doubt, missing data or unknown answers TaskHit, Changed or Unknown, never Same. Sim thread only.
+using System;
+using System.Collections.Generic;
+
+namespace Ts3Fixes
+{
+    public enum PwResult { Same, TaskHit, Changed, Unknown }
+
+    // What the writer and the game answer. A throw or a "no answer" value never passes.
+    public interface IPwWorld
+    {
+        int IcVersion();
+        long NowUs();
+        string ExecuteType(ulong id);           // ScriptExecuteType by name; throws when the object cannot be read
+        int TaskContexts(ulong[] ids);          // native script task contexts held for these ids; < 0 = unknown
+        int RecordCount();                      // records the writer holds now; <= 0 = unknown
+        long SimStamp();                        // throws when unknown
+        long RecloudGen();                      // 0 or -1 = unknown
+        IntPtr[] Statics(out IntPtr[] slots);   // value of each static slot, null = unknown
+        object[] TaskStates();                  // null = unknown
+        int Stamp(object[] records, byte[] fmts, ulong[] was, ulong[] loc, int from, int n);   // 0 = all read
+        int StaticsDiffer(IntPtr[] slots, IntPtr[] was);   // 0 = every slot holds the same pointer
+        // 0 = equal, > 0 records changed, < 0 no answer; info: why, status, field, first record, changed records
+        int Hash(object[] records, byte[] fmts, ulong[] was, ulong[] loc, int threads, int[] info);
+        ulong LotId();
+        ulong[] LotIds();                       // the lot's object list now; null = unknown
+        int ArmCreates();                       // 1 = the game's object-created events are written to the create ring
+        int CreateHead();                       // next number of the ring; < 0 = unknown
+        int DestroyHead();
+        ulong CreatedId(int seq);               // 0 = not written yet or overwritten
+        ulong DestroyedId(int seq);
+        ulong Holder(ulong id);                 // slot parent or inventory owner, 0 = none
+        ulong LotOf(ulong id);                  // 0 = no live object, or its lot is unknown
+    }
+
+    // Taken by Seal. Records holds the objects themselves: a pointer list in native would keep none of them alive.
+    public sealed class PwSnapshot
+    {
+        public object[] Records; public byte[] Fmts; public ulong[] Was, Loc, PageIds;
+        public IntPtr[] Slots, Statics; public object[] Tasks;
+        public long SimStamp, RecloudGen;
+        public int Stamped; public bool Bad;
+        public ulong[] LotIds; public Dictionary<ulong, bool> Known;   // Known: PageIds as a set
+        public int CreateFrom, DestroyFrom, DestroyAt;   // DestroyAt: the destroy ring's head at Seal, DestroyFrom: kPending before it
+    }
+
+    public sealed class PwVerdict
+    {
+        public PwResult Answer = PwResult.Unknown;
+        public string Reason = "?", ClassName = "-";
+        public int Record = -1, Offset = -1, Threads, MadeGone;   // MadeGone: objects made and destroyed during the take, not a difference
+        public long UsGate, UsFacts, UsValues, UsHash;
+        public override string ToString()
+        {
+            return "result=" + Answer + " reason=" + Reason + " record=" + Record + " offset=" + Offset + " class=" + ClassName + " made-gone=" + MadeGone + " threads=" + Threads
+                + " us gate=" + UsGate + " facts=" + UsFacts + " values=" + UsValues + " hash=" + UsHash;
+        }
+    }
+
+    public static class PwCheckCore
+    {
+        public const int kIcVersion = 23;   // clouded.cpp CL_IC_VERSION with the PwCheckNative icalls; a missing one jumps to address 0
+        public const int kPending = 256;    // a destroy is written at the request, the object dies at a later ScriptTick (as RecloudCore.RingStart)
+        const int kHolders = 8;
+
+        public static bool Usable(IPwWorld w) { try { return w != null && w.IcVersion() >= kIcVersion; } catch (Exception) { return false; } }
+
+        // The writer keeps the snapshot until Check has run. null: not usable, or why (a task hit means EA writes this lot).
+        public static PwSnapshot Seal(IPwWorld w, object[] records, byte[] fmts, ulong[] pageIds, PwVerdict v)
+        {
+            if (!Usable(w)) { v.Reason = "ic-version"; return null; }
+            try
+            {
+                if (records == null || records.Length == 0 || fmts == null || fmts.Length != records.Length || pageIds == null || pageIds.Length == 0
+                    || Array.IndexOf(records, null) >= 0) { v.Reason = "input"; return null; }
+                if (!Gate(w, pageIds, v)) return null;
+                PwSnapshot s = new PwSnapshot();
+                s.Records = (object[])records.Clone(); s.Fmts = (byte[])fmts.Clone(); s.PageIds = (ulong[])pageIds.Clone();
+                s.Was = new ulong[records.Length]; s.Loc = new ulong[records.Length];
+                if (w.RecordCount() != records.Length) { v.Reason = "record-count"; return null; }
+                s.SimStamp = w.SimStamp();
+                s.RecloudGen = w.RecloudGen();
+                if (s.RecloudGen == 0 || s.RecloudGen == -1) { v.Reason = "recloud-gen"; return null; }
+                IntPtr[] slots;
+                IntPtr[] values = w.Statics(out slots);
+                if (values == null || slots == null || values.Length == 0 || slots.Length != values.Length) { v.Reason = "statics"; return null; }
+                s.Slots = (IntPtr[])slots.Clone(); s.Statics = (IntPtr[])values.Clone();
+                s.Tasks = Copy(w.TaskStates());
+                if (s.Tasks == null) { v.Reason = "task-states"; return null; }
+                if (w.LotId() == 0 || w.ArmCreates() != 1) { v.Reason = "create-ring"; return null; }
+                s.CreateFrom = w.CreateHead(); s.DestroyAt = w.DestroyHead();   // before the lot list: nothing falls between the two
+                if (s.CreateFrom < 0 || s.DestroyAt < 0) { v.Reason = "ring-head"; return null; }
+                s.DestroyFrom = Math.Max(0, s.DestroyAt - kPending);
+                s.Known = new Dictionary<ulong, bool>();
+                foreach (ulong id in s.PageIds) s.Known[id] = true;
+                s.LotIds = w.LotIds();
+                if (s.LotIds == null) { v.Reason = "lot-ids"; return null; }
+                foreach (ulong id in s.LotIds)
+                    if (!s.Known.ContainsKey(id)) { v.Reason = "not-in-page id=" + id.ToString("X"); return null; }
+                int c, d;
+                if (!Objects(w, s, v, out c, out d)) return null;   // a page object whose destroy is pending
+                v.Answer = PwResult.Same; v.Reason = "sealed";
+                return s;
+            }
+            catch (Exception x) { v.Answer = PwResult.Unknown; v.Reason = "threw " + x.GetType().Name; return null; }
+        }
+
+        // the hash of the records [from, from + n), in order, in the slices that wrote them
+        public static bool Stamp(IPwWorld w, PwSnapshot s, int from, int n)
+        {
+            if (s == null || !Usable(w)) return false;
+            try
+            {
+                if (!s.Bad && from == s.Stamped && n > 0 && n <= s.Records.Length - from && w.Stamp(s.Records, s.Fmts, s.Was, s.Loc, from, n) == 0)
+                { s.Stamped += n; return true; }
+            }
+            catch (Exception) { }
+            s.Bad = true;
+            return false;
+        }
+
+        public static PwVerdict Check(IPwWorld w, PwSnapshot s, int threads)
+        {
+            PwVerdict v = new PwVerdict();
+            v.Threads = threads < 1 ? 1 : threads > 8 ? 8 : threads;
+            if (!Usable(w)) { v.Reason = "ic-version"; return v; }
+            if (s == null) { v.Reason = "no-snapshot"; return v; }
+            try
+            {
+                long t = w.NowUs();
+                bool gate = Gate(w, s.PageIds, v);   // first: a task changes the objects the other compares read
+                v.UsGate = Us(w, ref t);
+                if (!gate) return v;
+                if (s.Bad || s.Stamped != s.Records.Length) return Say(v, PwResult.Unknown, "not-stamped");
+
+                int count = w.RecordCount();
+                if (count <= 0) return Say(v, PwResult.Unknown, "record-count");
+                if (count != s.Records.Length) return Say(v, PwResult.Changed, "record-count");
+                if (w.SimStamp() != s.SimStamp) return Say(v, PwResult.Changed, "sim-stamp");
+                long gen = w.RecloudGen();
+                if (gen == 0 || gen == -1) return Say(v, PwResult.Unknown, "recloud-gen");
+                if (gen != s.RecloudGen) return Say(v, PwResult.Changed, "recloud-gen");
+                int creates, destroys;
+                if (!Objects(w, s, v, out creates, out destroys)) return v;
+                v.UsFacts = Us(w, ref t);
+
+                int slot = w.StaticsDiffer(s.Slots, s.Statics);
+                if (slot < 0) return Say(v, PwResult.Unknown, "statics");
+                if (slot > 0) { v.Record = slot - 1; return Say(v, PwResult.Changed, "statics"); }
+                object[] now = w.TaskStates();
+                if (now == null) return Say(v, PwResult.Unknown, "task-states");
+                if (now.Length != s.Tasks.Length) return Say(v, PwResult.Changed, "task-states");
+                for (int i = 0; i < now.Length; i++)
+                    if (!SameValue(s.Tasks[i], now[i])) { v.Record = i; return Say(v, PwResult.Changed, "task-states"); }
+                v.UsValues = Us(w, ref t);
+
+                int[] info = new int[5];
+                int rc = w.Hash(s.Records, s.Fmts, s.Was, s.Loc, v.Threads, info);
+                v.UsHash = Us(w, ref t);
+                if (rc < 0) return Say(v, PwResult.Unknown, "hash why=" + info[0]);
+                if (w.CreateHead() != creates || w.DestroyHead() != destroys) return Say(v, PwResult.Changed, "ring-moved");   // other threads write it too
+                if (rc == 0 && info[0] == 0) return Say(v, PwResult.Same, "equal");
+                v.Offset = info[2]; v.Record = info[3];
+                if (v.Record >= 0 && v.Record < s.Records.Length) v.ClassName = s.Records[v.Record].GetType().FullName;
+                return Say(v, PwResult.Changed, "hash why=" + info[0] + " status=" + info[1] + " records=" + info[4]);
+            }
+            catch (Exception x) { return Say(v, PwResult.Unknown, "threw " + x.GetType().Name); }
+        }
+
+        // Objects made, destroyed or moved since Seal, by the net result. The rings are read from their oldest needed record on, so an
+        // overwritten record (overflow) answers 0 at once. Both rings stand still while the clouding world gate is closed (ClDrQuit):
+        // a take must not outlive its world, the rings cannot tell.
+        static bool Objects(IPwWorld w, PwSnapshot s, PwVerdict v, out int creates, out int destroys)
+        {
+            creates = w.CreateHead(); destroys = w.DestroyHead(); v.MadeGone = 0;
+            if (creates < s.CreateFrom || destroys < s.DestroyAt) return No(v, PwResult.Unknown, "ring-head");
+            ulong[] now = w.LotIds();
+            if (now == null) return No(v, PwResult.Unknown, "lot-ids");
+            if (now.Length != s.LotIds.Length) return No(v, PwResult.Changed, "lot-ids");
+            for (int i = 0; i < now.Length; i++)
+                if (now[i] != s.LotIds[i]) return No(v, PwResult.Changed, "lot-ids");
+
+            Dictionary<ulong, int> gone = new Dictionary<ulong, int>();   // destroys since Seal: an older one is not of an object made since
+            for (int q = s.DestroyFrom; q < destroys; q++)
+            {
+                ulong id = w.DestroyedId(q);
+                if (id == 0) return No(v, PwResult.Unknown, "destroy-ring");
+                if (s.Known.ContainsKey(id)) return No(v, PwResult.Changed, "destroyed id=" + id.ToString("X"));   // also when the id lives again
+                int n;
+                if (q >= s.DestroyAt) { gone.TryGetValue(id, out n); gone[id] = n + 1; }
+            }
+            for (int q = s.CreateFrom; q < creates; q++)
+            {
+                ulong id = w.CreatedId(q);
+                if (id == 0) return No(v, PwResult.Unknown, "create-ring");
+                if (s.Known.ContainsKey(id)) return No(v, PwResult.Changed, "id-reused id=" + id.ToString("X"));
+                ulong at = id, up;
+                int steps = 0;
+                while ((up = w.Holder(at)) != 0)
+                {
+                    if (s.Known.ContainsKey(up)) return No(v, PwResult.Changed, "made id=" + id.ToString("X"));   // held here, so not in the lot's list
+                    if (++steps > kHolders) return No(v, PwResult.Unknown, "holders id=" + id.ToString("X"));
+                    at = up;
+                }
+                ulong lot = w.LotOf(at);
+                if (lot == w.LotId()) return No(v, PwResult.Changed, "made id=" + id.ToString("X"));
+                if (lot != 0) continue;
+                int left;
+                // each destroy accounts for one create: the same id made once more is alive
+                if (at != id || !gone.TryGetValue(id, out left) || left == 0) return No(v, PwResult.Unknown, "made-where id=" + id.ToString("X"));
+                gone[id] = left - 1; v.MadeGone++;
+            }
+            return true;
+        }
+
+        static bool No(PwVerdict v, PwResult a, string reason) { Say(v, a, reason); return false; }
+
+        // addendum sec. 3: no page object has a script task, by type and by the native context count
+        static bool Gate(IPwWorld w, ulong[] ids, PwVerdict v)
+        {
+            v.Answer = PwResult.TaskHit;
+            try
+            {
+                for (int i = 0; i < ids.Length; i++)
+                {
+                    string type = w.ExecuteType(ids[i]);
+                    if (type != "None" && type != "InitFailed") { v.Reason = "task-type " + type + " id=" + ids[i].ToString("X"); return false; }
+                }
+                int n = w.TaskContexts(ids);
+                if (n != 0) { v.Reason = "task-contexts " + n; return false; }
+            }
+            catch (Exception x) { v.Reason = "task-gate threw " + x.GetType().Name; return false; }
+            v.Answer = PwResult.Unknown;
+            return true;
+        }
+
+        static object[] Copy(object[] a)
+        {
+            if (a == null) return null;
+            object[] c = (object[])a.Clone();
+            for (int i = 0; i < c.Length; i++)
+                if (c[i] is byte[]) c[i] = ((byte[])c[i]).Clone();   // an array written in place would equal itself
+            return c;
+        }
+
+        // same type and value; a type not listed counts as changed
+        public static bool SameValue(object a, object b)
+        {
+            if (a == null || b == null) return a == null && b == null;
+            Type t = a.GetType();
+            if (b.GetType() != t) return false;
+            if (t == typeof(float)) return BitConverter.ToInt32(BitConverter.GetBytes((float)a), 0) == BitConverter.ToInt32(BitConverter.GetBytes((float)b), 0);
+            if (t == typeof(double)) return BitConverter.DoubleToInt64Bits((double)a) == BitConverter.DoubleToInt64Bits((double)b);
+            if (t == typeof(byte[]))
+            {
+                byte[] x = (byte[])a, y = (byte[])b;
+                if (x.Length != y.Length) return false;
+                for (int i = 0; i < x.Length; i++)
+                    if (x[i] != y[i]) return false;
+                return true;
+            }
+            if (t == typeof(int) || t == typeof(uint) || t == typeof(long) || t == typeof(ulong) || t == typeof(short) || t == typeof(ushort)
+                || t == typeof(byte) || t == typeof(sbyte) || t == typeof(char) || t == typeof(bool) || t == typeof(string) || t == typeof(IntPtr))
+                return a.Equals(b);
+            return false;
+        }
+
+        static PwVerdict Say(PwVerdict v, PwResult a, string reason) { v.Answer = a; v.Reason = reason; return v; }
+        static long Us(IPwWorld w, ref long t) { long now = w.NowUs(), us = now - t; t = now; return us; }
+    }
+}
