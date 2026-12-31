@@ -6,7 +6,8 @@ namespace Ts3Fixes
     {
         public const string kMissing = "native-writer-missing";
         public static bool Ready() { return false; }
-        // PwNatOpen(DWORD lot, ClU64 id): its lot is EA's lot pointer, so the icall takes the id, does the lot and world checks of ClOutBeginImpl and ClFindLot.
+        // PwNatOpen(id) @ 65882cbac0: finds the native lot itself. -2 = not now (no world, a save being written, lot missing or empty), nothing opened:
+        // the lot stays loaded and is tried again after the pause. Abort on a closed writer does nothing.
         // 0 open, -10 address row missing, -11 busy, -12 to -18 an opening step failed, -19 fault
         public static int Open(ulong id) { return -1; }
         public static int Start(ulong[] ids) { return -1; }               // PwNatStart, after the managed seed: 0 = started. It keeps the pointer: copy the ids

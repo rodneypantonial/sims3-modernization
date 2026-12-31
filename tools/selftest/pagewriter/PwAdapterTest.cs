@@ -94,6 +94,7 @@ static class T
         p = new Port(); p.DoorsRc = -1; Stays(p, "doors-unknown", "doors"); Ok(!p.Calls.Contains("natopen"), "doors refuse before the writer");
         p = new Port(); p.NotReady = "x"; Stays(p, "x", "not ready"); Ok(!p.Calls.Contains("base"), "ready first");
         p = new Port(); p.NatRc = -1; Stays(p, "native-open -1", "native");
+        p = new Port(); p.NatRc = -2; Stays(p, "native-open -2", "not now"); Ok(!p.Calls.Contains("natstart"), "not now: no native work");
         p = new Port(); p.StartRc = -1; Stays(p, "native-start -1", "start");
         p = new Port(); p.SealRc = -20; Stays(p, "native-seal -20", "native seal"); Ok(p.Calls.Contains("natclose"), "closed after a failed seal");
         p = new Port(); p.RecNo = "seed"; Stays(p, "seed", "records"); Ok(p.Calls.Contains("natclose"), "native closed");
