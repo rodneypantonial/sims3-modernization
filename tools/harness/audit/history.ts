@@ -90,6 +90,8 @@ export function estimate(job: any, rows: HRow[]): { min: number; from: 'job' | '
   const done = rows.filter(r => r.kind !== 'N/A');
   const own = done.filter(r => r.job === job.id).map(r => r.minutes);
   if (own.length) return { min: r1(median(own)), from: 'job' };
+  // no run of its own: the same-save median mixes unrelated repros, so the note's time wins
+  if (noteMin(job)) return { min: noteMin(job), from: 'queue' };
   const kind = Object.keys(job.run ?? {})[0];
   const like = done.filter(r => r.src === 'jsonl' && r.save === job.save && r.run && Object.keys(JSON.parse(r.run))[0] === kind && kind).map(r => r.minutes);
   if (like.length) return { min: r1(median(like)), from: 'kind' };
@@ -300,6 +302,7 @@ function selfCheck() {
   assert.deepEqual(estimate({ ...JOB, id: 'other' }, rows), { min: 14, from: 'kind' }, 'same run kind + save');
   assert.deepEqual(estimate({ ...JOB, id: 'other', save: 'T' }, rows), { min: 60, from: 'queue' }, 'falls back to queue-merge estMin (timeoutMin)');
   assert.equal(estimate(JOB, [rowOf(J({ na: true, verdict: ['N/A: x'], minutes: 3 }))!]).from, 'queue', 'N/A rows do not estimate');
+  assert.deepEqual(estimate({ ...JOB, id: 'other', note: '[est 40 min]' }, rows), { min: 40, from: 'queue' }, 'a note beats the median of unrelated repros');
   // rule 32
   const one = [rowOf(J({}))!];
   const f32 = (jobs: any[], rs = one, l = live(), name?: string) => check(ctx([Q(jobs, name)]), rs, l).filter(f => f.rule === '32');

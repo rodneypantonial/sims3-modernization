@@ -40,7 +40,20 @@ export const olderLines = (steps: any[]): string[] => {
   }
   return out;
 };
-export const pendingOnce = (steps: any[]): string[] => steps.filter(s => s.soft === undefined && /pending 0\b/.test(String(s.mustMatch ?? '')) && !s.until && !s.mustMatchRetryS).map(s => String(s.args?.args?.[0] ?? s.cmd));
+// a lot is "pending" only until its page-in ends: after a wait for that (or a Save As-free save, for saveload-roundtrip) it reads 0 at once
+const drained = (s: any) => !!s.until && (/CloudedBornLeft|RecloudPending/.test(JSON.stringify(s.until.args ?? '')) && (s.until.all ?? []).some((c: any) => c.equals === 0)
+  || /checks 0\b/.test(JSON.stringify(s.until.all ?? '')));
+export const pendingOnce = (steps: any[]): string[] => {
+  const out: string[] = []; let done = false, saved = false;
+  for (const s of steps) {
+    const op = String(s.args?.args?.[0] ?? s.cmd);
+    if (/^(load_save|load_world|travel_\w+)$/.test(s.cmd) || STARTS.test(op) || op.startsWith('recloud-in')) done = saved = false;
+    if (drained(s)) done = true;
+    if (s.cmd === 'save_game') saved = true;
+    if (s.soft === undefined && /pending 0\b/.test(String(s.mustMatch ?? '')) && !s.until && !s.mustMatchRetryS && !done && !(saved && op === 'saveload-roundtrip')) out.push(op);
+  }
+  return out;
+};
 
 const SAID = new Set(['id', 'note', 'timeoutMin', 'estMin', 'pinReason', 'foldGroup', 'keepPin', 'logRequire', 'logForbid', 'regexCases']);
 export function sameRepro(queues: { name: string; json: any; skip?: string[] }[]): Finding[] {
@@ -68,10 +81,12 @@ export const refusalBlind = (steps: any[]): string[] => steps.filter(s => {
 
 // with the automatic trigger on, new re-clouds keep queueing, so RecloudPending may never read 0
 export const waitsPendingZero = (steps: any[]): boolean => steps.some(s => s.soft === undefined && /RecloudPending/.test(JSON.stringify(s.until?.args ?? '')) && (s.until.all ?? []).some((c: any) => c.equals === 0));
+// shortcut: hand list of logs-only diagnostics; add a name when another one is flagged
+const MEASURE = new Set(['livecensus']);
 // a release job that turns on a switch which ships off has to say so: otherwise its PASS reads as shipped behaviour
 export function offUnsaid(queue: string, json: any, job: any, steps: any[], kname: Map<string, string>, shipped: Set<string>): string[] {
   if (!(job.releaseDefaults ?? json?.releaseDefaults ?? /release/i.test(queue))) return [];
-  const on = steps.filter(s => s.cmd === 'patches').flatMap(s => Object.entries(s.args ?? {})).filter(([n, v]) => v === true && kname.has(n) && !shipped.has(n)).map(([n]) => n);
+  const on = steps.filter(s => s.cmd === 'patches').flatMap(s => Object.entries(s.args ?? {})).filter(([n, v]) => v === true && kname.has(n) && !shipped.has(n) && !MEASURE.has(n)).map(([n]) => n);
   const note = String(job.note ?? '') + ' ' + String(json?.note ?? '');
   return /ships? off|off by default|default(?:s)? off/i.test(note) ? [] : [...new Set(on)].filter(n => !note.includes(n));
 }
@@ -86,10 +101,10 @@ export const unwritten = (job: any, source: string): string[] => Object.keys(job
   const at = k.indexOf('notice: '), text = at < 0 ? '' : lit(k.slice(at + 8));
   return source !== '' && text.length >= 12 && !source.includes(text);
 });
-// save_game returns before the save is written: the next step must not be allowed to race it
+// repro.ts waits for the disk after every save_game except Save As (save-written.ts), so only that one can race the next step
 const OVER = /^(save_game|load_save|load_world|main_menu|travel_\w+|quit\w*)$/, waits = (s: any) => /save_in_progress/.test(JSON.stringify(s.until ?? null));
 export const saveNoWait = (steps: any[]): string[] => steps.flatMap((s, i) => {
-  if (s.cmd !== 'save_game' || waits(s)) return [];
+  if (s.cmd !== 'save_game' || !s.args?.save_as || waits(s)) return [];
   const rest = steps.slice(i + 1), end = rest.findIndex(x => OVER.test(x.cmd));
   return rest.slice(0, end < 0 ? rest.length : end).some(waits) ? [] : [String(s.args?.name ?? i + 1)];
 });
@@ -103,7 +118,8 @@ const sourceOf = (repo: string) => {
 };
 
 // an until that sends the job-starting op again gets "REFUSED busy" while the job runs; poll it instead (a wait for "begun" may resend)
-const STARTS = /^recloud($|:|-(?!poll|in\b))/;
+// the ops that begin the job (CloudedRecloud.cs RcHarness, RhHarness, FpoArriveOp); every other recloud-* op only reads or arms
+const STARTS = /^recloud($|:|-npc$|-kind:|-unit|-rhnpc$|-rhplayer$|-farrive:)/;
 export const busyResend = (steps: any[]): string[] => steps.flatMap(s => {
   const op = String(s.until?.args?.args?.[0] ?? '');
   return STARTS.test(op) && !(s.until.all ?? []).some((c: any) => /begun/.test(c.matches ?? '')) ? [op] : [];
@@ -168,6 +184,7 @@ if (process.argv.includes('--self-check') && /lint-wait\.ts$/.test(process.argv[
   assert.equal(waitsPendingZero([{ ...zero, soft: true }]), false);
   const kn = new Map([['newthing', 'kNew'], ['oldthing', 'kOld']]), sh = new Set(['oldthing']), on = [{ cmd: 'patches', args: { newthing: true, oldthing: true } }];
   assert.deepEqual(offUnsaid('release-x', {}, {}, on, kn, sh), ['newthing']);
+  assert.deepEqual(offUnsaid('release-x', {}, {}, [{ cmd: 'patches', args: { livecensus: true } }], new Map([['livecensus', 'kLiveCensus']]), sh), []);
   assert.deepEqual(offUnsaid('release-x', {}, { note: 'newthing ships off' }, on, kn, sh), []);
   assert.deepEqual(offUnsaid('proof-x', {}, {}, on, kn, sh), [], 'not a release job');
   const strictJ = { logRequire: { 'cloudedborn: catchup slices=([2-9])': 1 } };
@@ -176,11 +193,17 @@ if (process.argv.includes('--self-check') && /lint-wait\.ts$/.test(process.argv[
   const note = { logRequire: { 'save-guard: notice: These lots could not load': 1 } };
   assert.equal(unwritten(note, 'Notice("Old text")').length, 1);
   assert.equal(unwritten(note, '"These lots could not load: "').length, 0);
-  const save = { cmd: 'save_game', args: { name: 'S' } }, wait = { cmd: 'game_state', until: { all: [{ path: 'save_in_progress', equals: false }] } };
+  const save = { cmd: 'save_game', args: { name: 'S', save_as: true } }, wait = { cmd: 'game_state', until: { all: [{ path: 'save_in_progress', equals: false }] } };
   assert.deepEqual(saveNoWait([save, { cmd: 'load_save' }, wait]), ['S']);
   assert.deepEqual(saveNoWait([save, wait, { cmd: 'load_save' }]), []);
+  assert.deepEqual(saveNoWait([{ cmd: 'save_game', args: { name: 'S' } }, { cmd: 'load_save' }]), [], 'the runner waits for a plain save');
+  const rt = { cmd: 'c', args: { args: ['roundtrip'] }, mustMatch: 'pending 0 ' }, left = { cmd: 'c', until: { args: { path: 'CloudedBornLeft' }, all: [{ equals: 0 }] } };
+  assert.deepEqual(pendingOnce([rt]), ['roundtrip']);
+  assert.deepEqual(pendingOnce([left, rt]), []);
+  assert.deepEqual(pendingOnce([left, { cmd: 'load_save' }, rt]), ['roundtrip']);
   const send = (op: string, matches: string) => ({ cmd: 'c', until: { args: { args: [op] }, all: [{ path: '', matches }] } });
   assert.deepEqual(busyResend([send('recloud-rhnpc', 'recloud out')]), ['recloud-rhnpc']);
+  for (const op of ['recloud-instate:0x1', 'recloud-auto:status', 'recloud-askstate', 'recloud-rhout']) assert.deepEqual(busyResend([send(op, 'x')]), [], op);
   assert.deepEqual(busyResend([send('recloud-poll', 'recloud out'), send('recloud', 'begun recloud')]), []);
   console.log('lint-wait self-check ok');
 }
