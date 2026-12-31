@@ -776,6 +776,7 @@ namespace Ts3Fixes
             ApplyHeirFamilyInv();  // HeirFamilyInv.cs (docs/2183): heirfamilyinv, on; swaps Sim.MoveInventoryItemsToAFamilyMember only when on at load
             ApplyFamAppreciate();      // FamAppreciate.cs (docs/5104): famappreciate OFF; swaps GameObject.AppreciationDepreciationCallback only when on at load
             ApplyContainerGiveBack();  // ContainerGiveBack.cs (docs/2185): containergiveback, on; swaps InventoryComponent.Dispose only when on at load
+            ApplyFarEvents();          // docs/1064 (FarEvent.cs): farevents + farev*, off by default; F0a stubs
             ApplyBarCloseOrphan();     // docs/661 §3.1 (BarCloseOrphan.cs), off by default
             ApplySvcAdultPet();  // SvcAdultPet.cs (docs/2139): svcadultpet, ON; swaps PoliceSituation.IsHouseholdAdultSim and FirefighterSituation+StartBusinessOrChargeFine.IsAdultSimFromServiceRequestingLot only when on at load
             ApplyAntiTvOrder();        // AntiTvOrder.cs (docs/3112): antitvorder, on; swaps TraitListener.OnObjectDeletedForAntiTV only when on at load
@@ -2946,6 +2947,22 @@ namespace Ts3Fixes
                 case "ceventstale": return Instantiator.kCEventStale;  // CEventStale.cs (docs/969): a career event alarm of a career the Sim left is dropped instead of running, ON (EA intent, 2026-12-21)
                 case "schooloppkeep": return Instantiator.kSchoolOppKeep;  // SchoolOppKeep.cs (docs/972): leaving the part-time job no longer cancels the school's opportunity, ON (EA intent, 2026-12-21)
                 case "ufplansplit": return false;  // log only: where a slow unseen-fallback plan's wall time goes (UnseenFallback.cs)
+                case "farevents": return Instantiator.kFarEvents;  // FarEvent.cs (docs/1064), off
+                case "farevwedding": return Instantiator.kFarEvWedding;  // FarEvent.cs (docs/1064), off
+                case "farevfestival": return Instantiator.kFarEvFestival;  // FarEvent.cs (docs/1064), off
+                case "farevnpcparty": return Instantiator.kFarEvNpcParty;  // FarEvent.cs (docs/1064), off
+                case "farevplayerparty": return Instantiator.kFarEvPlayerParty;  // FarEvent.cs (docs/1064), off
+                case "farevshow": return Instantiator.kFarEvShow;  // FarEvent.cs (docs/1064), off
+                case "farevcrowd": return Instantiator.kFarEvCrowd;  // FarEvent.cs (docs/1064), off
+                case "farevschool": return Instantiator.kFarEvSchool;  // FarEvent.cs (docs/1064), off
+                case "farevmisc": return Instantiator.kFarEvMisc;  // FarEvent.cs (docs/1064), off
+                case "farevtrouble": return Instantiator.kFarEvTrouble;  // FarEvent.cs (docs/1067), off
+                case "farevgather": return Instantiator.kFarEvGather;  // FarEvent.cs (docs/1067), off
+                case "farevguests": return Instantiator.kFarEvGuests;  // FarEvent.cs (docs/1067), off
+                case "farevnight": return Instantiator.kFarEvNight;  // FarEvent.cs (docs/1067), off
+                case "farevfuture": return Instantiator.kFarEvFuture;  // FarEvent.cs (docs/1067), off
+                case "farevhold": return Instantiator.kFarEvHold;  // FarEvent.cs (docs/1067), off
+                case "farevrecloud": return Instantiator.kFarEvRecloud;  // FarEvent.cs (docs/1064), off
                 case "balloondepth": return Instantiator.kBalloonDepth;  // BalloonDepth.cs (docs/970 �6): a depth error in an idle's thought-balloon pick gives no balloon instead of a Sim reset, every Sim, off
                 case "followveh": return Instantiator.kFollowVeh;  // FollowVeh.cs (docs/886): deleted Sims dropped from a trip's follower list (ea-follower-vehicle-nre)
                 case "followvehhh": return Instantiator.kFollowVehHh;

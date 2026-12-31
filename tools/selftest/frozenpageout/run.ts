@@ -90,7 +90,7 @@ function pins(s: Record<string, string>, xml: string): string[] {
   need(ru > 0 && ru < ruF && vn.slice(ru, ruF).includes('return false;'), 'VnRunGate.RunHook (fallback) refuses before the flush');
   need(qu > 0 && qu < quF && vn.slice(qu, quF).includes('return false;'), 'VnQueue.InsertHook refuses before the flush');
   const vg = s['CloudedVenueGate.cs'];
-  need(vg.includes('f.Frozen = forced == 1 || FpoOn() && FpoFrozen(vl.LotId);') && vg.includes('if (why == VenueGateCore.kWhyFrozen) c[kFpo + (stage == VenueGateCore.kStageTest ? 7 : 6)]++;') && vg.includes('f.Linked = !f.Player && HhLinkedNpc(a, ii);'), 'venue gate: frozen lot, FpoGate counters, linked NPC = household');
+  need(vg.includes('f.Frozen = forced == 1 || FpoOn() && FpoFrozen(vl.LotId);') && vg.includes('if (why == VenueGateCore.kWhyFrozen) c[kFpo + (stage == VenueGateCore.kStageTest ? 7 : 6)]++;') && vg.includes('f.Linked = !f.Player && (HhLinkedNpc(a, ii) || FevArriving(a, vl));'), 'venue gate: frozen lot, FpoGate counters, linked NPC = household');
   need(/static bool FpoGate\(Lot vl, Sim actor, InteractionInstance ii, bool run\)[\s\S]*?bool hh = IsPlayerSim\(actor\);[\s\S]*?FrozenPageOutCore\.InsertAct\(FpoOn\(\), true, hh\) != FrozenPageOutCore\.kActRefuse\) return false;/.test(fp), 'FpoGate: household / selected / unknown scope (IsPlayerSim) is never refused');
   // census after the freeze: the wrapper freezes first, then the old body runs
   const w = fp.slice(fp.indexOf('static string RcOut(ulong id, bool sliced)'), fp.indexOf('static bool FpoBegin'));

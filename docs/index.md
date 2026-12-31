@@ -17,6 +17,8 @@
 - `docs/handoff/cvl-make-pick-r3-1230.md` (2026-12-30, visited-lots rerun8: `make` clouds its own NPC home, bed check, visitors sent home).
 - `docs/handoff/cvl-pick-src-gate-1230.md` (2026-12-30, gate steps and state of four queue branches).
 - `docs/handoff/log-guard-refusals-1230.md`: log-read-guard false refusals (2026-12-30): loop rule narrowed, cleanup lists and queue state files readable; raw log, jsonl, stack and dump reads stay refused.
+- `docs/1064-far-events.md` (2026-12-27, design only, nothing built): far events: festival, parties, weddings, shows, SimFest, gigs, DJ, prom, graduation, funeral, sports run clouded, end unseen with EA's outcome, or show up on view; core `FevRec` / `FevAdapter`, switches `farevents` + `farev*`, lanes F0-F9 with repros; decisions D1-D6; ledger FEV-1 to FEV-6.
+- `docs/handoff/far-events-npcparty-1227.md`: far events F3 NPC party (`farevnpcparty`, off; counters 9503-9510; queue `far-events-npcparty-smoke-1227.json`; not run in game).
 - `docs/handoff/travelhold-minors-1225.md` (2026-12-25, branch `bugfix/travelhold-minors-1225`, NOT RUN in game): three trip hold fixes in `CloudedTravelHold.cs` (each held trip beats its own fare; the last trip out clears EA's travel flag; a held trip that is off drops it); switch `kCloudedTravelHold` (default ON), no new switch, counter or queue; refused second trip vs boarded trip checked: no gap, EA's `finally` in every trip caller clears `TravelUtil.PlayerMadeTravelRequest` itself
 - `docs/data/fn-names-lane-G1.md`: Function names, lane G1 (2026-12-24).
 - `docs/data/fn-names-lane-G2.md`: Lane G2: last 15 of the second 30 of lane F (2026-12-24).

@@ -135,6 +135,7 @@ namespace Ts3Fixes
         public static string LivenessOp(string op)
         {
             if (op == "eventcrowd") return EcStatus();
+            if (op == "farevents-status") return FevStatus();
             if (op == "away") return LaStatus();
             if (op == "floor-force" || op == "visit-force") { try { return LgForce(op == "visit-force"); } catch (ResetException) { throw; } catch (Exception x) { return op + ": ERROR " + x.GetType().Name + ": " + x.Message; } }
             if (op == "away-venue" || op == "away-visit") { try { return LaForce(op == "away-visit"); } catch (ResetException) { throw; } catch (Exception x) { return "liveaway: op ERROR " + x.GetType().Name + ": " + x.Message; } }
@@ -213,7 +214,7 @@ namespace Ts3Fixes
                     foreach (object o in LotManager.AllLots)
                     {   // no venue with EA demand near the viewers (run 2026-12-19): the community lot nearest the viewers
                         Lot l = o as Lot;
-                        if (l == null || !l.IsCommunityLot || l.IsWorldLot || l.Household != null || CbOut(l)) continue;
+                        if (l == null || !l.IsCommunityLot || l.IsWorldLot || l.Household != null || CbOut(l) || FevOwnsLot(l.LotId)) continue;
                         int dc = FsDistCm(l.GetCenterPosition());
                         if (dc < best) { best = dc; to = l; }
                     }
@@ -468,6 +469,7 @@ namespace Ts3Fixes
                 Lot l = o as Lot;
                 if (l == null || !l.IsCommunityLot || l.IsWorldLot || l.Household != null || FsDistCm(l.GetCenterPosition()) > rCm) continue;
                 if (clouded && CbIndex(l.LotId) >= 0) continue;   // out: never page a lot in for the floor
+                if (FevOwnsLot(l.LotId)) continue;
                 MetaAutonomyTuning t = MetaAutonomyManager.GetTuning(l.GetMetaAutonomyVenueType());
                 if (t == null) continue;
                 float g = t.DesiredNumSims(l, hour, false) - LgOnLot(l);

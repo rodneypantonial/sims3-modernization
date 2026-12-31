@@ -701,3 +701,6 @@ reachmemofirehh
 # cloudedvisit (VisitWant.cs), built 2026-12-30, not run in game: default ON, so not listed.
 # cloudedrecloudstampshadow / cloudedrecloudstampdecide (CloudedIdentity.cs CiLate), re-cloud byte stamp, default off:
 #   cloudedrecloudstampshadow cloudedrecloudstampdecide
+# far events (FarEvent.cs, docs/1064), default off, not proven: no lane adapter yet
+#   farevents farevcrowd farevfestival farevfuture farevgather farevguests farevhold farevmisc
+#   farevnight farevnpcparty farevplayerparty farevrecloud farevschool farevshow farevtrouble farevwedding

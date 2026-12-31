@@ -40,6 +40,10 @@ export function gateOf(branch: string, pins: Pin[], e: GateEnv): GateResult {
   return { why: whys.length ? `stamp ${whys.join(' | stamp ')}` : 'no gate stamp of this branch' };
 }
 
+// queue.ts --dry-run has no stamp to check yet, but a compiled pin that no row gives a commit is refused at the start in any case
+export const noCommit = (pins: Pin[], rows: Row[]) => pins.filter(p => { const same = rows.filter(r => r.sha256 === p.sha256); return same.some(r => r.kind !== 'ini') && !same.some(r => r.commit); })
+  .map(p => `${p.path}: built sha unknown (no commit in builds.json)`);
+
 const PINS = ['asi', 'iniBase', 'fixesPackage', 'agentPackage'];
 // pinned files of the jobs that run; "none" starts without ours; an iniBase outside game-copy is a file of the repo, not part of a set
 export function pinsOf(jobs: Record<string, unknown>[], path: (v: string) => string, queueAgent?: unknown): Pin[] {
@@ -105,6 +109,9 @@ function selfCheck() {
   const later = { ...ok, sha: S2, at: '2026-12-13T03:00:00Z' }, rebuilt = [{ ...rows[0], sha256: h('9') }, rows[1], rows[2]];
   assert.equal((run([later, ok], set, { [S]: rows, [S2]: rebuilt }) as { sha: string }).sha, S); no(run([ok], [pin('9')]), /not in builds\.json there/);
   no(run([ok], [pin('1'), pin('4')]), /built sha unknown/); no(run([ok], [pin('5')]), /built from lane1, not part of that sha/);
+  assert.deepEqual(noCommit([pin('1'), pin('3'), pin('9')], rows), [], 'commit, ini, unregistered: nothing to say at dry-run');
+  assert.deepEqual(noCommit([pin('1'), pin('4')], rows), ['p4: built sha unknown (no commit in builds.json)']);
+  assert.deepEqual(noCommit([pin('4')], [...rows, { ...rows[3], name: 'again', commit: 'c1' }]), [], 'another name of the same file has the commit');
   no(run([ok], []), /built sha is unknown/); no(run([ok], [{ path: 'gone', sha256: null }]), /^pinned file missing: gone/); no(run([ok], set, {}), /builds\.json not readable/);
   const me = import.meta.filename;
   assert.deepEqual(pinsOf([{ asi: 'none', iniBase: 'native/a.ini', fixesPackage: me }, { asi: 'x', iniBase: 'game-copy/b.ini' }], v => v, 'agent').map(p => [p.path, !!p.sha256]),

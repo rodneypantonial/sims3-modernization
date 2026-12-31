@@ -699,6 +699,7 @@ namespace Ts3Fixes
             CbListRetry();   // an owed lot list is tried again before this save; still owed, the save goes through
             try { CloudedIc.Carry(13, 1, 0); } catch (Exception) { }   // no keep arm left over from a save that never reached EA's write
             SaveFreeze(kind);
+            FevBeforeSave();   // FarEvent.cs: no hidden guest body in the file
             bool ownMove = !travel && CloudedSaveGuardCore.Written(travel, kind), over = false;
             sSgMove = ownMove;
             bool trip = travel || ownMove || kind == CloudedSaveGuardCore.kHold || sThEdit;

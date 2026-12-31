@@ -138,9 +138,10 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, int> sTieLots = new Dictionary<ulong, int>();   // lot -> the reasons counted for it (bits)
         static readonly int[] sTieN = new int[UD.kTies];   // lots kept, per reason, this world
 
-        // every caller takes a body or clouds: the opportunity tie holds whatever clouddesimtied says
+        // every caller takes a body or clouds: the opportunity tie holds whatever clouddesimtied says; a far-event claim too (FarEvent.cs FevClaim)
         static bool UdTied(Sim s)
         {
+            if (s.SimDescription != null && FevClaimed(s.SimDescription.SimDescriptionId)) return true;
             if (!OppFixOn()) return UdTieWhy(s) != 0;
             try { return FqOppTie(Household.ActiveHousehold, s) || UdTieWhy(s) != 0; }
             catch (Exception) { return true; }

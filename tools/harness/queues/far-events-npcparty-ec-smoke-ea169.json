@@ -1,0 +1,78 @@
+{
+  "gateBranch": "bugfix/fev-join-1228",
+  "edition": "ea",
+  "note": "far events F3 NPC party smoke with eventcrowd ON, EA 1.69 (docs/1064). RUNS ON THE MERGED RELEASE BUILD: it needs the FvcRoad stall fix (FarRoadAsk, EventCrowd.cs), which bugfix/fev-join-1228 lacks. Do not run on the pins below; repin fixesPackage and agentPackage to the merged release build first.",
+  "rewind": "off",
+  "independentJobs": true,
+  "stopQueueOnFail": false,
+  "agentPackage": "game-copy/ts3agent.package.fev-join-1228-ea169",
+  "jobs": [
+    {
+      "id": "sv-fevnpc-load-look-ec-ea169",
+      "needs": [
+        "cloudableLots"
+      ],
+      "asi": "game-copy/ts3native.asi.follow-up-fold-1224-ea169",
+      "iniBase": "game-copy/ts3native.ini.follow-up-fold-1224-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.fev-join-1228-ea169",
+      "releaseDefaults": true,
+      "noiseCheck": false,
+      "save": "menu",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "scriptErrorsMax": 0,
+      "timeoutMin": 35,
+      "ini": {
+        "Clouded.Born": 1,
+        "Startup.DxDiagCache": 1
+      },
+      "logForbid": {
+        "fevnpc: yieldctx=1": 0,
+        "farevents: .* MISSING": 0
+      },
+      "run": {
+        "repro": "far-events-npcparty-ec-ea169-sv"
+      },
+      "logRequire": {
+        "farevents: order (load-scan|late-load) t=[0-9]+ household=\\w+ records=[1-9]": 1,
+        "fevnpc: brought=[1-9]": 1
+      },
+      "regexCases": {
+        "farevents: order (load-scan|late-load) t=[0-9]+ household=\\w+ records=[1-9]": {
+          "match": [
+            "ts3fixes: farevents: order load-scan t=1234 household=True records=1 held=0"
+          ],
+          "noMatch": [
+            "ts3fixes: farevents: order load-scan t=1234 household=True records=0 held=0"
+          ]
+        },
+        "fevnpc: yieldctx=1": {
+          "match": [
+            "ts3fixes: fevnpc: yieldctx=1"
+          ],
+          "noMatch": [
+            "ts3fixes: fevnpc: yieldctx=0"
+          ]
+        },
+        "farevents: .* MISSING": {
+          "match": [
+            "ts3fixes: farevents: save hook missing, off MISSING",
+            "ts3fixes: farevents: stage step threw NullReferenceException MISSING"
+          ],
+          "noMatch": [
+            "ts3fixes: farevents: HOLD-FAILED EA still runs it lot=0x0908001F397A8970 kind=NpcParty"
+          ]
+        },
+        "fevnpc: brought=[1-9]": {
+          "match": [
+            "ts3fixes: fevnpc: brought=3"
+          ],
+          "noMatch": [
+            "ts3fixes: fevnpc: brought=0"
+          ]
+        }
+      }
+    }
+  ]
+}

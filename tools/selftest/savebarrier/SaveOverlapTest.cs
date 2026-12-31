@@ -114,6 +114,7 @@ namespace Ts3Fixes
         static bool SgNewNameFollows(string kind) { return sFollows; }
         static readonly List<string> sDvList = new List<string>(), sWantDv = new List<string>(), sWantRefuse = new List<string>();   // the shared direct-save list
         static void DvClear() { sDvList.Clear(); }
+        static void FevBeforeSave() { }
         // not under test here: urn destroy at the write and the cleanup after a throwing DsBeforeSave; the scene/bus/parked flushes only
         // as steps (each runs once, before DsBeforeSave)
         static bool BuDestroyDoomed() { return false; }

@@ -500,6 +500,7 @@ namespace Ts3Fixes
             try { HmLoad(); } catch (Exception) { }   // docs/2016: household Sims' visits are followed from here on
             try { LsWorldLoaded(); } catch (Exception) { }   // LostSim.cs, clouding or not
             SpiReset();   // docs/384
+            FevOrder("cbworldloaded");
             if (!CbLive()) return;
             SgLoadLine();
             CslArm();   // docs/370 §10.1: native defers a save load only while armed
@@ -2297,6 +2298,7 @@ namespace Ts3Fixes
                 PcChecks(pk, pt); pk = null;
                 bool judged = true;   // rc1219 C2: false = CbEnsureLate judges it and queues these two then
                 try { judged = CbFinish(k, lot); } catch (Exception x) { SgFinishThrew(k, x); }
+                FevShown(k.Id);   // far events: a lot shown without staging resumes its event
                 if (!judged) continue;
                 MpQueue(k.Id, lot);   // docs/376 §11.12 GC-11: mods see the paged-in objects, spread over ticks (off unless kCloudedModPlaced)
                 SmLateRun(k.Id, "finish");   // docs/370 sec. 200: M18 again once the lot's script objects exist (after MpQueue: cloudedmodplaced selftest pins CbFinish then MpQueue)
@@ -3094,8 +3096,10 @@ namespace Ts3Fixes
             RvStep();   // docs/12387: visitor counter, read-only (off: one bool)
             if (sCiScan != null && RecloudCore.StepRuns(true, RcPaused(), sSaveBarrier || SaveInProgress())) CiStaticStep();   // triage 1209: the deferred static scan, 10 ms a step
             PcFrame(tickMs);   // docs/384 §7: frame times for the f0 window and the 10 frames after a finished page-in
+            FevStageStep();   // FarEvent.cs: one guest body a frame while a lot is staged
             SpiRevealAtUnpause();   // docs/384 §13.2: lots loaded in a pause come back in the first unpaused frame
             if (sCbChecks.Count > 0 && !sCbFreezeChecks) { sCdOwn++; try { CbRunChecks(); } finally { sCdOwn--; } }   // also after the last born lot is in; replays are our own ops (§49)
+            FevShownStep();   // FarEvent.cs: Resume in the frame of the reveal
             if (sCbEnsureHeld.Count > 0) { sCdOwn++; try { CbEnsureLate("step", false); } finally { sCdOwn--; } }   // sec. 233: held lots asked again (objects it makes are ours)
             long mt0 = CbNowUs();
             CxTick(mt0);   // docs/389 R2 summary lines
@@ -3156,7 +3160,7 @@ namespace Ts3Fixes
                 ulong id = CloudedIc.Id(i);
                 // a re-clouded lot comes back on a must-load, never by the fill; nor one whose sliced drop is still running (its row is
                 // written before the last slice: preload-ring-sv-1207 c1207r2c, the fill flushed the drop and paged the lot straight back in)
-                long bo; if ((sCbBackoff.TryGetValue(id, out bo) && fillNow < bo) || RcIsOut(id) || RcSlicing(id) || Ga2Held(id)) continue;
+                long bo; if ((sCbBackoff.TryGetValue(id, out bo) && fillNow < bo) || RcIsOut(id) || RcSlicing(id) || Ga2Held(id) || FevPageHold(id)) continue;
                 Lot lot = LotManager.GetLot(id);
                 float d = lot == null ? float.MaxValue - 1 : CldDist(cam, lot);
                 if (d < bestD) { bestD = d; best = id; }

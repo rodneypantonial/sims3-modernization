@@ -167,7 +167,7 @@ namespace Ts3Fixes
             {
                 bool home = YrdHomeOk(sYrdLots[i], act, sYrdHh[i]);
                 any |= home;
-                if (YC.Trigger(sVw.Settled, sVw.Close, held, home, hourOk, sYrdOn[i])) lot = sYrdLots[i];
+                if (YC.Trigger(sVw.Settled, sVw.Close, held, home, hourOk, sYrdOn[i]) && !FevOwnsLot(sYrdLots[i].LotId)) lot = sYrdLots[i];
             }
             if (!any) sYrd.K[YC.NoHome]++;
             if (lot == null) return;

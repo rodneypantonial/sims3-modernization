@@ -93,7 +93,7 @@ namespace Ts3Fixes
                 if (sFt4Ph.TryGetValue(id, out p) && p != null && !p.HasBeenDestroyed)
                 {
                     Vector3 spot;
-                    if (d.CreatedSim == null && FrbAt(d, p.Position, true, "placeholder", out spot) && spot != p.Position) p.SetPosition(spot);
+                    if (d.CreatedSim == null && sFt4AsPlaced != id && FrbAt(d, p.Position, true, "placeholder", out spot) && spot != p.Position) p.SetPosition(spot);
                     p.Rematerialize();  // EA's path (P5)
                 }
                 else if (d.CreatedSim == null && d.IsValidDescription)

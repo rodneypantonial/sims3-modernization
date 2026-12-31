@@ -11004,3 +11004,14 @@ The rerun 1 smoke was hollow: the bar hire answered `object not found post=bar` 
 - [verified, static 1.67] A load with the cached routing resource suppresses object footprints (`0x829A60`), so EA does not rebuild that lot's routing: the empty lot's cache stays in a merged save.
 - [verified, static 1.67] A missing `046A7235` clears world+0x976 (`0x82CA10`) and EA builds the routing of this lot and later ones itself.
 - [inferred] A save with cached and uncached lots mixed loads correctly. Confirm: job C of queue `save-no-page-in-load-1231-ea`.
+
+## Far events (docs/1064, 2026-12-27, design only)
+
+| ID | Claim | Mark | Test |
+|---|---|---|---|
+| FEV-1 | An NPC party brings its NPC guests only after a selectable Sim enters the host's lot (`NpcParty.WaitForSelectableGuestToArrive`) | verified, decompiled | camera-only view of a running NPC party: guest count 0 without the mod |
+| FEV-2 | A deleted host body ends the party (`HostedSituation.OnParticipantDeleted`) | verified, decompiled | far-take the host of a running party, read `SituationExited` |
+| FEV-3 | A far record accepts a new moodlet with a start time | inferred | F0: add one, wake the Sim, read its remaining time |
+| FEV-4 | The relationship change to spouse gives the same result as the ring callback for two NPCs | inferred | F1: compare both paths field by field |
+| FEV-5 | A festival gives no NPC a lasting outcome | inferred | F2: compare NPC funds, moodlets and relationships before and after |
+| FEV-6 | A held party stage survives save and load with its alarm | inferred (the alarm type is `AlwaysPersisted`, verified) | F0 repro `save` |
