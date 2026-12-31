@@ -73,6 +73,7 @@ namespace Ts3Fixes
         static int CbSpotPair(List<GameObject> w, List<ulong> lotIds, ulong[] pair) { pair[0] = 2; return 1; }
         static void CbDestroyGated(GameObject g) { sGated++; g.HasBeenDestroyed = true; }
         static string CbKeyOf(ulong o) { return ""; }
+        static int CsBegin() { return -1; } static void CsEnd(int t, int path, ulong lot, int n) { } static class CloudedStepCore { public const int kPageAll = 6, kFirst = 7; }   // CloudedStep.cs
         static void CbDiag(string s) { } static void DiagLine(string s) { } static void ShortcutLog(string s) { }
         // save snapshot
         static readonly List<int> sCbSaveLedger = new List<int>(), sCbSaveSnap = new List<int>(), sCbLoadSnap = new List<int>(), sCbSaveBorn = new List<int>(), sCbReloadIn = new List<int>();

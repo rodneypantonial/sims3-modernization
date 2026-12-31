@@ -2301,7 +2301,8 @@ namespace Ts3Fixes
                 PcChecks(pk, pt); pk = null;
                 bool judged = true;   // rc1219 C2: false = CbEnsureLate judges it and queues these two then
                 CmbNote(k.Id);   // docs/2015 cloudedmodbought: a re-clouded lot's dropped ids, before RcFinish forgets them
-                sCbFinishing = k.Id; try { judged = CbFinish(k, lot); } catch (Exception x) { SgFinishThrew(k, x); } sCbFinishing = 0;
+                int csf = CsBegin();
+                sCbFinishing = k.Id; try { judged = CbFinish(k, lot); } catch (Exception x) { SgFinishThrew(k, x); } finally { CsEnd(csf, CloudedStepCore.kFinish, k.Id, 0); } sCbFinishing = 0;
                 FevShown(k.Id);   // far events: a lot shown without staging resumes its event
                 if (!judged) continue;
                 MpQueue(k.Id, lot);   // docs/376 §11.12 GC-11: mods see the paged-in objects, spread over ticks (off unless kCloudedModPlaced)
@@ -2772,7 +2773,7 @@ namespace Ts3Fixes
             if (CbCount() <= 0) return;
             List<ulong> ids = new List<ulong>();
             for (int i = 0; i < CloudedIc.Count(); i++) ids.Add(CloudedIc.Id(i));
-            int ep = sCbEpoch;
+            int ep = sCbEpoch, cs = CsBegin();   // a throw leaves it open: the next root frame clears it
             foreach (ulong id in ids)
             {
                 if (ep != sCbEpoch) break;
@@ -2786,6 +2787,7 @@ namespace Ts3Fixes
                 catch (Sims3.SimIFace.ResetException) { throw; }
                 catch (Exception x) { ShortcutLog("cloudedborn: " + why + " page-in lot 0x" + id.ToString("X16") + " threw " + x.GetType().Name); }   // the other lots still load
             }
+            CsEnd(cs, CloudedStepCore.kPageAll, 0, 0);
         }
 
         // docs/370 §60 B4: page in every born lot EA's venue placement can target (CloudedCore.EpVenueTargets), before EA reads it.
@@ -2958,8 +2960,10 @@ namespace Ts3Fixes
             if (lot != null) SpiActivate(lot.LotId, "sync");   // also for the last clouded lot: its row is gone, its objects are still hidden
             if (lot == null || CbCount() <= 0) return;
             SpiActivate(lot.LotId, "sync");   // docs/384: a reader that needs the lot now (move-in, real estate) sees it whole
+            int cs = CsBegin();
             try { if (CbIndex(lot.LotId) >= 0 && CbPageIn(lot.LotId, why)) PatchCounters()[6007]++; }
             catch (Exception x) { ShortcutLog("cloudedborn: " + why + " threw " + x.GetType().Name); }
+            finally { CsEnd(cs, CloudedStepCore.kFirst, lot.LotId, 0); }
         }
 
         // the live must-load scan (once a second): lots whose live facts are not cloudable go to sCbMust
@@ -3106,7 +3110,7 @@ namespace Ts3Fixes
             PcFrame(tickMs);   // docs/384 §7: frame times for the f0 window and the 10 frames after a finished page-in
             FevStageStep();   // FarEvent.cs: one guest body a frame while a lot is staged
             SpiRevealAtUnpause();   // docs/384 §13.2: lots loaded in a pause come back in the first unpaused frame
-            if (sCbChecks.Count > 0 && !sCbFreezeChecks) { CrsBegin(); sCdOwn++; try { CbRunChecks(); } finally { sCdOwn--; CrsEnd(); } }   // also after the last born lot is in; replays are our own ops (§49)
+            if (sCbChecks.Count > 0 && !sCbFreezeChecks) { int cs = CsBegin(); CrsBegin(); sCdOwn++; try { CbRunChecks(); } finally { sCdOwn--; CrsEnd(); } CsEnd(cs, CloudedStepCore.kChecks, 0, 0); }   // also after the last born lot is in; replays are our own ops (§49)
             FevShownStep();   // FarEvent.cs: Resume in the frame of the reveal
             if (sCbEnsureHeld.Count > 0) { sCdOwn++; try { CbEnsureLate("step", false); } finally { sCdOwn--; } }   // sec. 233: held lots asked again (objects it makes are ours)
             long mt0 = CbNowUs();
@@ -3232,8 +3236,10 @@ namespace Ts3Fixes
                         double tickMs = (now - last) / 1000.0;
                         last = now;
                         CbListStep(now);
+                        int cs = CsRoot();   // freeze limit (CloudedStep.cs): the whole frame, several lots in one tick included
                         try { CbStep(tickMs); }
                         catch (Exception x) { ShortcutLog("cloudedborn: step threw " + x.GetType().Name + ": " + x.Message); }
+                        finally { CsEnd(cs, CloudedStepCore.kFrame, 0, 0); }
                         SaveSleep(0);
                     }
                 }
@@ -3251,6 +3257,7 @@ namespace Ts3Fixes
             if (op == "catchuprecloud") op = "recloud:0x" + sCxPick.ToString("X16");   // docs/clouded-mutations-objtime.md §4 repro: re-cloud the catch-up pick
             if (op.StartsWith("walk-")) return WsCheck(op);
             if (op == "fading") return UdFadingCheck();
+            if (op.StartsWith("stepstall:")) return CsStall(op.Substring(10));   // test only: makes the step-limit verdict FAIL (CloudedStep.cs)
             sVcHarness = true;   // only the harness calls this: desim-return's makes get a body watch
             if (op != null && op.StartsWith("visitorclear make ")) return VcMake(op.Substring(18));   // docs/12387 (test only)
             if (op == "visitorclear oldwindow") { sDrWindowOld = true; return VcSay("visitorclear oldwindow: set"); }
@@ -3821,7 +3828,9 @@ namespace Ts3Fixes
 
             public static Lot ChooseLotHook(List<Lot> candidates, Sim sim, string confirmText, bool doFundsCheck)
             {
-                if (candidates != null) foreach (Lot l in new List<Lot>(candidates)) CbFirst(l, "real estate");
+                int cs = CsBegin();
+                try { if (candidates != null) foreach (Lot l in new List<Lot>(candidates)) CbFirst(l, "real estate"); }
+                finally { CsEnd(cs, CloudedStepCore.kChooseLot, 0, candidates == null ? 0 : candidates.Count); }   // before EA's dialog, which sleeps
                 return ChooseLotOrig(candidates, sim, confirmText, doFundsCheck);
             }
             public static Lot ChooseLotOrig(List<Lot> candidates, Sim sim, string confirmText, bool doFundsCheck) { return null; } // receives the original body

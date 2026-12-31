@@ -581725,5 +581725,48 @@
         }
       }
     ]
+  },
+  {
+    "id": "cloud-step-stall",
+    "bug": "none: harness check of the clouding step limit (a 250 ms stall in play must FAIL)",
+    "fix": "none: detector check",
+    "save": "Baseline-SV-Spring",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "stepstall:250"
+          ]
+        },
+        "mustMatch": "^cloudedborn: stepstall 250 ms$",
+        "waitS": 30
+      }
+    ],
+    "expect": "the verdict fails on path=repro"
+  },
+  {
+    "id": "cloud-step-quiet",
+    "bug": "none: harness check of the clouding step limit (control, no stall)",
+    "fix": "none: detector check",
+    "save": "Baseline-SV-Spring",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30
+      }
+    ],
+    "expect": "a clouding-step summary line, no step over 200 ms"
   }
 ]

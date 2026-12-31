@@ -14,7 +14,13 @@ Worktree C:\ts3wt\clouding-join-1231, branch merge/clouding-join-1231.
 - ts3fixes EA 1.69 and Steam 1.67 rc 0 at 5caa2c27e7; waitinglocals, saveguard, savekept, saveaudit rc 0; protection-line mutant fails saveguard.
 - native/ts3native/join-pagein-out/ holds build output only; not deleted (delete hook).
 
-## Left (item 1 below is done)
+## Item 2 merged, suites NOT run (third agent)
+- Merged feature/clouding-steplimit-1231 @ 95e8b9879b. Conflicts: CbFinish line (kept CmbNote, sCbFinishing, step finally), CbRunChecks line (CsBegin around CrsBegin/CrsEnd), SpiRestore line (CsBegin around rt/PcRestore). Both games compile (rc 0).
+- Step lines: LeStep, CmbStep, SpiWhole and replay share run inside timed CbStep / CbRunChecks; no line added. Not timed, not looked at further: direct RcOut outside RcStep (FarEndParkForPageOut sits in it); travel-save FarSaveFlush is a save path.
+- repros.json: merge driver refused the keyed merge (base reformatted), text merge; it parses.
+- Left: recloud (checks and mutants against d5f4f52a4c), recloudtrigger, frozenpageout --mutate, householdexempt, cloudedcensus, cloudedspawngate, hbsail, queue.ts --self-check, cloudedsliced, savebarrier, cloudedmodplaced, cloudeds2, cloudedtimestatue, costlines, modguard, bornreview, waitinglocals, saveguard, savekept, saveaudit.
+
+## Older list (items 1, 2 and 5 are covered above)
 1. Run waitinglocals, saveguard, savekept, saveaudit; saveguard mutant: remove `foreach (ulong id in sSgPartial.Keys) SgBackoff(id);`
    in CbWorldLoaded (CloudedBorn.cs), it must fail, restore. Compile both games.
 2. B: dev feature/clouding-steplimit-1231 @ 95e8b9879b. merge-tree: conflicts in CloudedBorn.cs, CloudedSliced.cs

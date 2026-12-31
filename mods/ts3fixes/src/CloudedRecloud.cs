@@ -3306,12 +3306,13 @@ namespace Ts3Fixes
         static long sRcStepT0, sRcStepMaxUs, sRcStepMaxAll;
         static string sRcStepFrom = "", sRcStepMaxAt = "-";
         static int sRcSteps;
-        static void RcStepBegin() { MgDirtyFlush(); sRcStepT0 = CbNowUs(); sRcStepFrom = sRcStageCur; }
+        static int sRcCs = -1;
+        static void RcStepBegin() { sRcCs = CsBegin(); MgDirtyFlush(); sRcStepT0 = CbNowUs(); sRcStepFrom = sRcStageCur; }
         static void RcStepEnd()
         {
             if (sRcStepT0 == 0) return;
             long us = CbNowUs() - sRcStepT0;
-            sRcStepT0 = 0; sRcSteps++;
+            sRcStepT0 = 0; sRcSteps++; CsEnd(sRcCs, CloudedStepCore.kRecloud, 0, 0);
             if (CostLinesCore.NewMax(sRcStepMaxUs, us)) { sRcStepMaxUs = us; sRcStepMaxAt = CostLinesCore.StepLabel(sRcStepFrom, sRcStageCur); }
             if (CostLinesCore.NewMax(sRcStepMaxAll, us)) { sRcStepMaxAll = us; CostCounter(CostLinesCore.kSlotRcStepMaxUs, us, true); }
         }

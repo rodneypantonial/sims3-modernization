@@ -12,7 +12,7 @@ mkdirSync(out, { recursive: true });
 const exe = join(out, 'costlines-test.exe');
 const src = (name: string) => join(ROOT, 'mods', 'ts3fixes', 'src', name);
 execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`,
-  join(import.meta.dirname, 'CostLinesTest.cs'), src('CostLinesCore.cs')], { stdio: 'inherit' });
+  join(import.meta.dirname, 'CostLinesTest.cs'), src('CostLinesCore.cs'), src('CloudedStepCore.cs')], { stdio: 'inherit' });
 execFileSync(exe, [], { stdio: 'inherit' });
 
 const read = (n: string) => readFileSync(src(n), 'utf8').replace(/\r\n/g, '\n');   // a CRLF checkout reads like LF
