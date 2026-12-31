@@ -14,7 +14,7 @@ static partial class SliceTest
     static void GameReset()
     {
         Calls.Clear(); ScriptCore.LoadSaveManager.Reset(); Sims3.SimIFace.FastStreamWriter.Made = null;
-        ScriptCore.PersistWriter.Made = null; ScriptCore.PersistWriter.Throws = false; ScriptCore.TaskStateCollection.Made = null;
+        ScriptCore.PersistWriter.Made = null; ScriptCore.PersistWriter.Throws = false; ScriptCore.PersistWriter.NoEntry = false; ScriptCore.TaskStateCollection.Made = null;
         PwNat.OnSlice = () => 0; Fixes.SeedThrows = false; Fixes.Live.Clear(); Fixes.Unread = 0; Fixes.BuildThrows = false;
     }
     static string Threw(Action a) { try { a(); return null; } catch (Exception x) { while (x.InnerException != null) x = x.InnerException; return x.Message; } }
@@ -212,6 +212,13 @@ static partial class SliceTest
                 && ScriptCore.LoadSaveManager.Now() == "ea0 ea1 ea2");
             p.RecClose();
         }
+        ScriptCore.PersistWriter.NoEntry = true;
+        no = p.RecOpen(9, FakeHash);
+        steps = 0;
+        while (no == null && !p.RecStep(out no) && no == null && steps++ < 100) { }
+        Check("port: a record that cannot be hashed gives no page", no == null && p.RecSeal(9) == "changed" && p.RecStale(9) == "unknown");
+        p.RecClose();
+        ScriptCore.PersistWriter.NoEntry = false;
         Fixes.SeedThrows = true;
         Check("port: failed open says why", p.RecOpen(9, FakeHash) != null && p.RecCount() == -1);
     }
@@ -249,7 +256,13 @@ namespace ScriptCore
         public int AddObject(object o) { mObjectsInOrder.Add(new ObjectEntry { mObjectToSerialize = o, mObjectGroup = null, mReference = -1, mGroupMarshaler = null }); return mObjectsInOrder.Count - 1; }
         public void Dispose() { Disposed++; if (DisposeThrows) throw new InvalidOperationException("writer"); }
         void SaveObjectAsType(object obj, SliceTest.Ptc ptc) { mWriter.Write((byte)(100 + (byte)ptc)); }
-        void SaveBaseObject(int baseidx, object obj, object group, object marshaler) { mWriter.Write((byte)9); }
+        public static bool NoEntry;
+        // EA makes the class entry when it writes the object; without one the hasher refuses the record
+        void SaveBaseObject(int baseidx, object obj, object group, object marshaler)
+        {
+            if (obj != null && !NoEntry) mClassDB.mClasses[obj.GetType()] = new SliceTest.Persisted();
+            mWriter.Write((byte)9);
+        }
     }
     class NativePersistWriter { public uint Id; public NativePersistWriter(uint id) { Id = id; } }
     class TaskStateCollection : IDisposable
