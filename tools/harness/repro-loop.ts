@@ -92,7 +92,7 @@ export function classifyRefusal(text: string): { cls: RefusalClass; why: string 
   const r = REFUSALS.find(e => e.re.test(text));
   return r ? { cls: r.cls, why: r.why } : { cls: 'unknown', why: 'unlisted' };
 }
-export type Until1 = { cmd: string; args?: unknown; all: UntilCond[]; everyS?: number; maxS?: number; failOn?: string; hollow?: string; modalMaxS?: number; sameMaxS?: number; timeoutS?: number; progress?: Progress };
+export type Until1 = { cmd: string; args?: unknown; all: UntilCond[]; everyS?: number; maxS?: number; failOn?: string; hollow?: string; modalMaxS?: number; sameMaxS?: number; oneFlip?: string; timeoutS?: number; progress?: Progress };
 // fail-fast on a stuck dialog (c13 sv-smoke 12-05: World.OnWorldLoadFailed's dialog stayed up 15 min under a 900 s load_world until):
 // a poll answer with modal true and one modal_title (agent picker_state) for more than maxS fails the wait with that title. The loading
 // screen ("Loading...") is no dialog. A changed title restarts the clock. Returns the FAIL text or ''. load_world steps use it by
@@ -277,8 +277,8 @@ const WAIT_KEYS = 'waitUntil minS maxS sameMaxS between', BASE_KEYS = 'cmd args 
 const PROF_KEYS = `${BASE_KEYS} ${WAIT_KEYS} optional max show pausesClock tally expectLog`;
 const STEP_KEYS: Record<Runner, string> = { repro: `${BASE_KEYS} ${WAIT_KEYS} optional max show keysFromPrev expectError probe soft snapshot keep preNeed expectRefused tiers retryS cameraFarFrom farFrom listedDialogs`,
   prof: `${PROF_KEYS} keep`, loop: `${PROF_KEYS} count`, reload: `${BASE_KEYS} soft` };
-const UNTIL_KEYS: Record<Runner, string> = { repro: 'cmd args all everyS maxS timeoutS hollow failOn show sameMaxS retryOn moves modalMaxS progress naOn', prof: 'cmd args all everyS maxS timeoutS hollow failOn show sameMaxS',
-  loop: 'cmd args all everyS maxS timeoutS hollow failOn show sameMaxS', reload: 'cmd args all everyS maxS timeoutS hollow' };
+const UNTIL_KEYS: Record<Runner, string> = { repro: 'cmd args all everyS maxS timeoutS hollow failOn show sameMaxS oneFlip retryOn moves modalMaxS progress naOn', prof: 'cmd args all everyS maxS timeoutS hollow failOn show sameMaxS oneFlip',
+  loop: 'cmd args all everyS maxS timeoutS hollow failOn show sameMaxS oneFlip', reload: 'cmd args all everyS maxS timeoutS hollow' };
 const CLEANUP_KEYS: Partial<Record<Runner, string>> = { repro: 'cmd args max waitS optional note', prof: 'cmd args max waitS optional note' };
 const COMPARE = ['equals', 'notEquals', 'atLeast', 'atMost', 'matches'];
 // mutant: ["unknown step keys pass", "!known.includes(k)", "false"]

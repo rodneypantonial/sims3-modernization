@@ -38,9 +38,20 @@ type Repro = { id: string; save?: string; steps?: any[] };
 const LOADING = /^(load_world|load_save|fresh_world|save_game|main_menu|travel_\w+|uni_move_in|enter_live_mode|enter_play_flow|picker_play|picker_nav|picker_lot|picker_cas|cas_\w+|buy_\w+|build_\w+|et_\w+|\w+_cc_cycle|\w+_cc_check)$/;
 // a sameMaxS within 10% of maxS never fires before the wait itself ends
 const guarded = (u: any) => u.progress !== undefined || Number(u.sameMaxS) <= 0.9 * Number(u.maxS);
-export const unguardedWaits = (r: Repro): string[] => (r.steps ?? []).flatMap((s, i) => {
-  const u = s?.until;
-  return u && Number(u.maxS) > 60 && !guarded(u) && !LOADING.test(String(s.cmd)) ? [`#${i + 1} ${s.cmd} (maxS ${u.maxS})`] : [];
+// "oneFlip": the step's reason why the polled text changes only once, when the wait is met, so sameMaxS could never help and maxS is the limit.
+// One reason on 5 or more different waits is a blanket one and counts for none of them.
+const flipReason = (u: any) => u?.sameMaxS === undefined && typeof u?.oneFlip === 'string' ? u.oneFlip.trim() : '';
+export function sharedFlips(repros: Iterable<Repro>): Set<string> {
+  const by = new Map<string, Set<string>>();
+  for (const r of repros) for (const s of r.steps ?? []) {
+    const u = s?.until, why = flipReason(u);
+    if (why) by.set(why, (by.get(why) ?? new Set()).add(JSON.stringify([u.cmd, u.args, u.all])));
+  }
+  return new Set([...by].filter(([, w]) => w.size >= 5).map(([why]) => why));
+}
+export const unguardedWaits = (r: Repro, shared = sharedFlips([r])): string[] => (r.steps ?? []).flatMap((s, i) => {
+  const u = s?.until, why = flipReason(u);
+  return u && Number(u.maxS) > 60 && !guarded(u) && !(why && !shared.has(why)) && !LOADING.test(String(s.cmd)) ? [`#${i + 1} ${s.cmd} (maxS ${u.maxS})`] : [];
 });
 const simCond = (u: any) => /^(list_sims|sim_|sims_|household_)/.test(String(u?.cmd ?? '')) || (u?.all ?? []).some((a: any) => /^sims?\b|\.sims\b|sim_?count/i.test(String(a?.path ?? '')));
 export const simWaitsBeforeSetup = (r: Repro): string[] => {
@@ -123,10 +134,11 @@ export function logMatchHoles(node: unknown, path = ''): { at: string; why: stri
 // mutant: ["unchanged long dialog refused","rule: 'dialog-window', kind: fresh","rule: 'dialog-window', kind: 'violation'"]
 export function check(queue: string, json: any, repros: Map<string, Repro>, base: Map<string, string> | null, e: Pick<Env, 'now'>): Finding[] {
   const out: Finding[] = [...profileWindows(queue, json, repros), ...saveNames(queue, json, repros)];
+  const shared = sharedFlips(repros.values());
   for (const id of new Set(jobsOf(json).flatMap(reproIds))) {
     const r = repros.get(id); if (!r) continue;
     const changed = base ? base.get(id) !== JSON.stringify(r) : true;
-    const w = unguardedWaits(r), s = simWaitsBeforeSetup(r), fresh: Finding['kind'] = base && changed ? 'violation' : 'proposal';
+    const w = unguardedWaits(r, shared), s = simWaitsBeforeSetup(r), fresh: Finding['kind'] = base && changed ? 'violation' : 'proposal';
     const holes = logMatchHoles(r.steps ?? []);
     // mutant: ["rule 101 removed", "if (holes.length) out.push(", "if (false) out.push("]
     // mutant: ["vacuous mustMatch passes", "new RegExp(re).test(NONE) && !absence(re)", "false"]
@@ -137,7 +149,7 @@ export function check(queue: string, json: any, repros: Map<string, Repro>, base
     if (long.length) out.push({ rule: 'dialog-window', kind: fresh, queue, msg: `repro ${id}: dialog_expect seconds ${long[0].args.seconds}, the agent caps the window at 900 s${changed ? '' : ' [unchanged since base]'}` });
     // rule 22 through finding(): a violation is a P line until PROMOTE_AT like every promoted rule
     // mutant: ["wait-progress skips PROMOTE_AT", "out.push(finding('wait-progress'", "out.push(((r: string, k: Finding['kind'], q: string, m: string, _e: unknown) => ({ rule: r, kind: k, queue: q, msg: m }))('wait-progress'"]
-    if (w.length) out.push(finding('wait-progress', fresh, queue, `repro ${id}: wait without a progress guard (until.progress, or sameMaxS at most 90% of maxS) over 60 s: ${w.slice(0, 3).join('; ')}${w.length > 3 ? ` (+${w.length - 3})` : ''}${changed ? '' : ' [unchanged since base]'}`, e));
+    if (w.length) out.push(finding('wait-progress', fresh, queue, `repro ${id}: wait without a progress guard (until.progress, or sameMaxS at most 90% of maxS, or a oneFlip reason of its own) over 60 s: ${w.slice(0, 3).join('; ')}${w.length > 3 ? ` (+${w.length - 3})` : ''}${changed ? '' : ' [unchanged since base]'}`, e));
     if (s.length) out.push({ rule: 'repro-sim-wait', kind: 'proposal', queue, msg: `repro ${id}: waits on Sims with no setup_sims before: ${s.slice(0, 3).join('; ')}; use setup_sims unless the walk is what is tested` });
   }
   return out;
@@ -179,6 +191,12 @@ if (process.argv.includes('--self-check') && /lint-repro\.ts$/.test(process.argv
   assert.equal(unguardedWaits(R(U({ cmd: 'x', maxS: 600, progress: 'sims' }))).length, 0);
   assert.equal(unguardedWaits(R(U({ cmd: 'x', maxS: 600, sameMaxS: 30 }))).length, 0);
   assert.equal(unguardedWaits(R(U({ cmd: 'x', maxS: 240, sameMaxS: 230 }))).length, 1, 'sameMaxS within 10% of maxS guards nothing');
+  assert.equal(unguardedWaits(R(U({ cmd: 'x', maxS: 600, oneFlip: 'a bool that turns true once' }))).length, 0, 'a single flip with its reason');
+  assert.equal(unguardedWaits(R(U({ cmd: 'x', maxS: 600, oneFlip: ' ' }))).length, 1, 'a blank reason');
+  assert.equal(unguardedWaits(R(U({ cmd: 'x', maxS: 240, sameMaxS: 230, oneFlip: 'why' }))).length, 1, 'a reason does not excuse a useless sameMaxS');
+  const five = { id: 'r', steps: [1, 2, 3, 4, 5].map(n => U({ cmd: 'c' + n, maxS: 600, oneFlip: 'flips once' })) };
+  assert.equal(unguardedWaits(five).length, 5, 'one reason on 5 different waits is a blanket one');
+  assert.equal(unguardedWaits({ id: 'r', steps: five.steps.slice(0, 4) }).length, 0);
   assert.equal(unguardedWaits(R(U({ cmd: 'game_state', maxS: 900 }, 'load_world'))).length, 0, 'loading screen is guarded by game-alive');
   assert.equal(unguardedWaits(R({ cmd: 'x' })).length, 0);
   assert.match(unguardedWaits(R({ cmd: 'a' }, U({ maxS: 120 }, 'go_here')))[0], /^#2 go_here/);
