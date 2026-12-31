@@ -299,6 +299,11 @@ static class RecloudTest
         Chk(RecloudCore.TripLost(true, true, true, true, false), "trip lost: a second visit elsewhere");
         Chk(RecloudCore.TripLost(false, false, true, true, false), "trip lost: another way to a lot");
         Chk(RecloudCore.TripLost(false, false, false, false, false) && RecloudCore.TripLost(false, false, false, true, true), "trip lost: a pushed or higher action");
+        Chk(RecloudCore.TripStep(Trip(1), false, false, false, false, false, true, end) == RecloudCore.kTrWait, "trip resume: not pushed at a lot being clouded");
+        object a = new object(), b = new object();
+        bool[] yy = { true, true }, nn = { false, false };
+        Chk(RecloudCore.TripLostAt(yy, new object[] { a, a }, nn, nn) == -1, "trip walk: two visits to one lot are kept");
+        Chk(RecloudCore.TripLostAt(yy, new object[] { a, b }, nn, nn) == 1, "trip walk: a second visit elsewhere is lost");
         Chk(RecloudCore.TripUnheld(5, 10, 100) == 5 + 90 && RecloudCore.TripUnheld(50, 10, 100) == 100, "tied resume: held time is not counted");
     }
 

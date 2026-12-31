@@ -192,10 +192,10 @@ namespace Ts3Fixes
             if (late == 0 && held == 0)
                 foreach (RtNc c in send)
                 {
+                    if (!TrCapture(c.S, lot)) { held++; continue; }
                     p.Cancelled = true;   // one lot per round: the job queue takes at most one, and may still refuse it
-                    TrCapture(c.S, lot);
                     try { c.S.InteractionQueue.CancelAllInteractions(); }
-                    catch (Exception) { c.At = now - RecloudCore.kNcCeilingUs; c.Sent = c.TimedOut = true; late++; break; }   // timed out from now: blocks the next tries too
+                    catch (Exception) { TrForget(c.S); c.At = now - RecloudCore.kNcCeilingUs; c.Sent = c.TimedOut = true; late++; break; }   // timed out from now: blocks the next tries too
                     c.At = now; c.Sent = true; c.TimedOut = false; sent++;
                     RtNcCount(c, 1, "cancelled");
                 }
@@ -222,20 +222,22 @@ namespace Ts3Fixes
         static string TrLost(Sim s)
         {
             if (s.Autonomy.SituationComponent.InSituationOfType(typeof(Sims3.Gameplay.Objects.Vehicles.GoHereWithSituation))) return "GoHereWithSituation";
-            Sims3.Gameplay.Core.Lot first = null;
-            foreach (InteractionInstance i in s.InteractionQueue.InteractionList)
+            List<InteractionInstance> q = new List<InteractionInstance>();
+            foreach (InteractionInstance i in s.InteractionQueue.InteractionList) if (i != null) q.Add(i);
+            bool[] visit = new bool[q.Count], auto = new bool[q.Count], above = new bool[q.Count];
+            object[] to = new object[q.Count];
+            for (int n = 0; n < q.Count; n++)
             {
-                if (i == null) continue;
-                Sims3.Gameplay.Core.Lot to = i.Target as Sims3.Gameplay.Core.Lot;
-                bool visit = to != null && (i is VisitLot || i is VisitCommunityLot);
-                if (RecloudCore.TripLost(visit, visit && first != null && to != first, to != null, i.Autonomous, i.GetPriority().Level > InteractionPriorityLevel.Autonomous)) return i.GetType().Name;
-                if (visit) first = to;
+                to[n] = q[n].Target as Sims3.Gameplay.Core.Lot;
+                visit[n] = to[n] != null && (q[n] is VisitLot || q[n] is VisitCommunityLot);
+                auto[n] = q[n].Autonomous; above[n] = q[n].GetPriority().Level > InteractionPriorityLevel.Autonomous;
             }
-            return null;
+            int lost = RecloudCore.TripLostAt(visit, to, auto, above);
+            return lost < 0 ? null : q[lost].GetType().Name;
         }
 
         // just before a cancel: keep the Sim's visit; a queue without one is only logged by class
-        static void TrCapture(Sim s, ulong lot)
+        static bool TrCapture(Sim s, ulong lot)
         {
             try
             {
@@ -262,10 +264,13 @@ namespace Ts3Fixes
                 else if (old.Count > 0 && !sTr.ContainsKey(id) && sTrNav++ < 50) TrLine("not-a-visit" + TrWho(id, lot) + " interaction=" + acts);
             }
             catch (Sims3.SimIFace.ResetException) { throw; }
-            catch (Exception x) { TrLine("capture threw " + x.GetType().Name); }
+            catch (Exception x) { TrLine("capture threw " + x.GetType().Name); return false; }   // no capture, no cancel: the lot waits
+            return true;
         }
+        // the cancel threw: the Sim may still be on its way, so nothing is pushed
+        static void TrForget(Sim s) { try { sTr.Remove(s.SimDescription.SimDescriptionId); } catch (Exception) { } }
 
-        static long sTrHeld;   // since when TrStep is held (pause, build/buy, save): given back to the trips' clocks
+        static long sTrHeld, sTrLast;   // since when TrStep is held (pause, build/buy, save): given back to the trips' clocks
 
         // CbStep: give a kept trip back, or drop it
         static void TrStep()
@@ -278,6 +283,9 @@ namespace Ts3Fixes
                 foreach (Trip t in sTr.Values) t.At = RecloudCore.TripUnheld(t.At, sTrHeld, now);
                 sTrHeld = 0;
             }
+            long step = CbNowUs();
+            if (step - sTrLast < 1000000L) return;   // once a second; the hold above is seen every step
+            sTrLast = step;
             foreach (ulong id in new List<ulong>(sTr.Keys))
             {
                 try { TrOne(id, sTr[id]); }
@@ -301,6 +309,7 @@ namespace Ts3Fixes
                     else if (RecloudCore.TripOtherWork(i.Autonomous, i.GetPriority().Level > InteractionPriorityLevel.Autonomous, i is VisitLot || i is VisitCommunityLot)) other = i.GetType().FullName;
                 }
             long now = CbNowUs();
+            if (!gone && !cancelling && s.LotCurrent == dest) { sTr.Remove(id); TrCounted(kTrNDropped, "dropped" + TrWho(id, t.Lot) + " dest=0x" + t.Dest.ToString("X16") + " reason=already-there"); return; }
             int a = RecloudCore.TripStep(t, gone, !gone && IsPlayerSim(s), cancelling, other != null, sRcLots.ContainsKey(t.Lot), sRcJob != null || sRcSlice != null, now);
             if (a == RecloudCore.kTrWait) return;
             sTr.Remove(id);

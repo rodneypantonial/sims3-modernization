@@ -47,12 +47,12 @@ namespace Ts3Fixes
                 {
                     InteractionInstance i = s.InteractionQueue.GetCurrentInteraction();
                     if (i != null) act = i.GetType().Name;
-                    TrCapture(s, lot.LotId);
+                    if (!TrCapture(s, lot.LotId)) return false;
                     s.InteractionQueue.CancelAllInteractions();
                     ok = true;
                 }
                 catch (Sims3.SimIFace.ResetException) { throw; }
-                catch (Exception) { }
+                catch (Exception) { TrForget(s); }
                 e.N++; e.At = t0;   // a failed cancel counts too: it is tried again at a later scan, not for ever
                 DiagLine("recloud route-cancel-npc" + who + " interaction=" + act + " try=" + e.N + " cancel=" + (ok ? "ea" : "failed") + " ms=" + (CbNowUs() - t0) / 1000.0);
                 return true;

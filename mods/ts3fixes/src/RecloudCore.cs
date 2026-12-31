@@ -1399,6 +1399,7 @@ namespace Ts3Fixes
             int a;
             if (gone) a = kTrGone;
             else if (player) a = kTrPlayer;
+            else if (attempt && r.Dest == r.Lot && age >= kCancelKeptUs && !r.WasOut && !cancelling && !busy) return kTrWait;   // that lot is being clouded right now
             else if (age >= kCancelKeptUs) a = r.WasOut || cancelling || busy ? kTrExpired : kTrResume;   // the lot never went out: nothing was gained, give it back
             else if (cancelling || lotOut && r.Dest == r.Lot || !(r.WasOut || r.Dest != r.Lot && !attempt && age >= kTrGiveUpUs)) return kTrWait;   // the trigger never gives a lot up, so a visit to it waits
             else a = busy ? kTrBusy : kTrResume;
@@ -1410,6 +1411,17 @@ namespace Ts3Fixes
         public static bool TripOtherWork(bool autonomous, bool aboveAutonomous, bool visit) { return !autonomous || aboveAutonomous || visit; }
         // true = cancelling this queued interaction loses something TrStep cannot push again (it pushes one visit)
         public static bool TripLost(bool visit, bool secondDest, bool toLot, bool autonomous, bool aboveAutonomous) { return visit ? secondDest : toLot || !autonomous || aboveAutonomous; }
+        // the queue in order, to = the lot an entry targets (null = none): the first entry that would be lost, -1 = none
+        public static int TripLostAt(bool[] visit, object[] to, bool[] autonomous, bool[] above)
+        {
+            object first = null;
+            for (int i = 0; i < visit.Length; i++)
+            {
+                if (TripLost(visit[i], visit[i] && first != null && to[i] != first, to[i] != null, autonomous[i], above[i])) return i;
+                if (visit[i]) first = to[i];
+            }
+            return -1;
+        }
         // the 60 s and 10 min clocks count unheld time only
         public static long TripUnheld(long at, long heldSinceUs, long nowUs) { return UnheldT0(at, Math.Max(at, heldSinceUs), nowUs); }
 
