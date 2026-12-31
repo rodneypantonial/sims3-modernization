@@ -50,6 +50,10 @@ static class TriggerTest
         Eq(0, RecloudTriggerCore.RingHold(330f, 350f, 350f, F, 250f), "game op: just outside");
         Eq(2, RecloudTriggerCore.RingHold(999f, 349f, 999f, F, 250f), "game op: camera target in the ring");
         Eq(2, RecloudTriggerCore.RingHold(999f, 999f, 470f, F, 456.5f), "game op: eye inside the Lot LOD ring");
+        Eq(0, RecloudTriggerCore.RingHold(350f, 999f, 999f, F, 250f), "commit: Sim outside the ring at decide");
+        Eq(1, RecloudTriggerCore.RingHold(142f, 999f, 999f, F, 250f), "commit: the same Sim moved in between (PR #3, 142 m)");
+        Eq(0, RecloudTriggerCore.RingHold(900f, 999f, 999f, F, 250f), "commit: Sim stays far");
+        Eq(0, RecloudTriggerCore.RingHold(float.MaxValue, 999f, 999f, F, 250f), "commit: no household anchor");
         Eq(330f, RecloudTriggerCore.DistM(1f, D, ring), "household far under the bound: 330");
         Eq(331f, RecloudTriggerCore.DistM(331f, D, ring), "household just over the bound: kept");
         Eq(350f, RecloudTriggerCore.DistM(200f, C, cam70), "camera under the bound: 350");

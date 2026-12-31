@@ -1944,6 +1944,8 @@ namespace Ts3Fixes
             }
             else RcLapBegin();
             if (stepped && why == null) why = FlRefusal(lot);   // docs/1002 G6: sim time passed over the frozen steps; a festival window, kick or notice that opened meanwhile keeps the lot
+            // the ring again at the commit: the walk, route wait and freeze run over many sim steps, and RcStale only sees the trigger's wider band flip
+            if (why == null && RtGameOp(id)) { int rg = RtRingGate(lot, CloudedCore.kCloudable); if (rg != CloudedCore.kCloudable) { sRcLastReason = rg; why = CloudedCore.Name(rg); } }
             RcLap("festival");
             ohSeen.Write = true;   // cloudedleftovers acts only here, the last owner test
             if (why == null) why = OhRefusal(lot, rkDrop, kept, ohSeen);   // docs/2016: no yield from here to the write; asks only what came since the first answer
