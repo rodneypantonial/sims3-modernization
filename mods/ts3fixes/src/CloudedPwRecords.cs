@@ -137,7 +137,7 @@ namespace Ts3Fixes
         // false: not run, or it failed; no page from this write
         public bool Run(PwRecordWrite.Work w)
         {
-            if (write == null || write.Refused != null) return false;
+            if (write == null) return false;
             write.Run(w);
             return write.Refused == null;
         }

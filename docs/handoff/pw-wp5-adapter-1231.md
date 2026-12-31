@@ -5,6 +5,7 @@ The take's contract is the list "WP5's adapter must" in docs/handoff/pw-take-rev
 
 ## Start here: fourth session (2026-12-31)
 Step 5a partly built: `PwRec` + `IPwRecGame` in CloudedPwRecords.cs (IPwPort.Rec* logic, `Run` for the native step), tests and mutants in
+Final: recloudwriteslice ok, mutants 116 killed + 1 survivor (a doubled guard, removed with its mutant; not rerun), adapter 138 ok; compile EA 1.69 rc 0, Steam 1.67 rc 0.
 tools/selftest/recloudwriteslice (not the adapter test: it does not compile the record writer). Bytes equal to EA's writer: NOT shown, `PersistWriter` needs the game.
 `PwPort.Rec*` still answers records-not-wired. Left:
 1. `IPwRecGame` for the game (CloudedPwRecGame.cs): `Make` = `new PersistWriter()` + `Begin()`, `new FastStreamWriter()` into its `mWriter`, native writer from
