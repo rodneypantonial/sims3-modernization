@@ -28,12 +28,9 @@ Cause list: `clouding-freeze-inventory-1231.md` in the ts3wt `_selftest-logs` fo
    REPORT, no summary line in a clouding job = HOLLOW, per-job key with a reason text. Read all log copies (`ruleLogs(row)`).
 3. Item 4: repro step that forces 250 ms (name `repro` exists, no caller), smoke queue, dry run, `test-audit.ts`.
 
-## Checks (WIP commit, suites are RED)
-- `build-fixes.ts` rc 0 for EA 1.69 references and for the default ones (`game-copy/assemblies`, taken as Steam 1.67, not confirmed), BEFORE
-  the last edit (the CbRunChecks call in CbStep). After it both runs hit an 80 s timeout on the busy PC (rc 124): compile again first.
-- Suites naming the edited files: 79 found, loop stopped part way, so the rest has not run. `bornreview` and `costlines` rc 0 after the fixes.
-- `cloudedcensus`: its wiring failure was ours and is fixed; it now stops at "§220.4", whose test is also false on the base file.
-- `cloudedmodplaced` (MpQueue must follow CbFinish in CbRunChecks): not looked at, probably ours (the CbFinish call line changed).
-- `cloudeds2` and `cloudedtimestatue` (CbBackedOff / fill scan): not looked at, not compared with the base.
-- Mutants NOT run: `run-mutants.ts` refuses on a lane (only the merger sets `TS3_SELFTEST_FULL`).
-- Native not touched, not built. No game run, gate-check, `selftest-all`, registered build, PLAN.md or docs/index.md entry.
+## Checks (2026-12-31, second agent)
+- `build-fixes.ts` rc 0 with `TS3_REF_DIR=game-copy/assemblies-ea169` (EA 1.69) and with `game-copy/assemblies` (Steam 1.67: ScriptCore, UI and GameplaySystems hashes match the contributor's Steam zip).
+- `cloudedmodplaced` was ours (the `finally` after `CbFinish`); regex now allows exactly that `finally`, b26feb331d.
+- Red on base f1e9048594 too: `cloudeds2`, `cloudedtimestatue` (fill scan line lacked the `FevPageHold(id)` term in their regex), fixed in 77b9bd2df5. Still open: `cloudedcensus` (§220.4).
+- Slow suites rerun with a long timeout, all rc 0: `cloudinggates`, `farsimshells`, `householdexempt`, `recloud`, `rhhousehold`, `saveaudit`, `savebarrier`.
+- Mutants NOT run (lane runs refused). Native not touched. No game run, gate-check, `selftest-all`, registered build, PLAN.md or docs/index.md entry.
