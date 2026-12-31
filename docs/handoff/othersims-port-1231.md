@@ -289,3 +289,14 @@ A "*" in "read" means the surrounding code was read [verified]; the others are j
   save changes may require (docs/1024); not audited against that rule.
 - ts3fixes built for EA 1.69 (absolute `TS3_BUILD_DIR`; a relative one failed with CS0006). Native selftest still red
   (played-test.h:363). ts3agent and ts3native not rebuilt (no change there).
+
+## Two open points closed, 2026-12-31
+- Native selftest: green, run to the end. The red at played-test.h:363 was a port error (the merged "open unsaved" line
+  dropped the bed reset), fixed by 89c300dfb1; the later "still red" lines above were stale. The release head c82f279ec4 has
+  the reset (played.cpp:602), so it is not red there [source compare, not run]. One first run stopped at selftest.cpp:2449
+  (SvCrashSave); the rerun passed.
+- Fix I ask/act split done: DhKeeps only asks, `OsSitActHolds` runs the acts at the commit points. Source pin plus mutant in
+  othersims; no behaviour case (the walk needs the game). Not run in game.
+- Inferred / left: the commit is per body, so a lot can still be refused later for another Sim after a guest was removed.
+  With two events on one Sim, the go-here mark can be written in the pass where a party removal starts. The WooHoo wait
+  clock and the hold log line still start on a question (our own memory only).
