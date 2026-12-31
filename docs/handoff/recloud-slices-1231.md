@@ -10,7 +10,7 @@ Branch `feature/recloud-slices-1231`, pushed to dev. Not gated, not merged, NOT 
 - ts3fixes compiled rc=0 for EA 1.69 and Steam 1.67 before the page set port (statics entry in).
 
 ## Left
-1. Confirm the compile of the ported tree for both (`tools/setup/build-fixes.ts`, TS3_REF_DIR = main game-copy `assemblies-ea169` / `assemblies`; over 180 s each).
+1. Done: ported tree compiles rc=0 for both EA 1.69 and Steam 1.67 (after commit 15fcd3d2ca).
 2. Suites, one at a time, in the background: recloudtrigger, frozenpageout, hbsail (its pin was updated, not run), cloudedspawngate.
 3. Compile ts3agent (`PatchHandlers.cs` changed).
 4. Untracked scratch files `recloud-slices-*` and `build-recloud-slices-*.log` in the worktree root: not committed.
