@@ -170,6 +170,14 @@
     "save keep: full copy of the old save FAILED Repro-RepairOlder-1.sims3 -> x (err 112)"
    ]
   },
+  "save-guard: notice: Saved with lots that could not be loaded back": {
+   "match": [
+    "save-guard: notice: Saved with lots that could not be loaded back: x."
+   ],
+   "noMatch": [
+    "save-guard: notice: Saved without a Sim for x."
+   ]
+  },
   "clouded: native fault": {
    "match": [
     "clouded: native fault 0xC0000005"
