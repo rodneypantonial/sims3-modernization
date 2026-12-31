@@ -20,6 +20,7 @@ export const rules = [
   { id: 'require-stricter', n: 111, moments: 'write,start', source: 'chain-audit-1231 item 27' },
   { id: 'notice-unwritten', n: 112, moments: 'write,start', source: 'chain-audit-1231 item 32' },
   { id: 'save-nowait', n: 113, moments: 'write,start', source: 'chain-audit-1231 item 32' },
+  { id: 'busy-resend', n: 114, moments: 'write,start', source: 'chain-audit-1231, coordinator 12-31' },
 ];
 
 type Repro = { id: string; steps?: any[] };
@@ -101,6 +102,13 @@ const sourceOf = (repo: string) => {
   return sources.get(repo)!;
 };
 
+// an until that sends the job-starting op again gets "REFUSED busy" while the job runs; poll it instead (a wait for "begun" may resend)
+const STARTS = /^recloud($|:|-(?!poll|in\b))/;
+export const busyResend = (steps: any[]): string[] => steps.flatMap(s => {
+  const op = String(s.until?.args?.args?.[0] ?? '');
+  return STARTS.test(op) && !(s.until.all ?? []).some((c: any) => /begun/.test(c.matches ?? '')) ? [op] : [];
+});
+
 export function check(queue: string, json: any, repros: Map<string, Repro>, tree?: { kname: Map<string, string>; shipped: Set<string> } | null, source = ''): Finding[] {
   const out: Finding[] = [];
   for (const id of new Set(jobsOf(json).flatMap(reproIds))) {
@@ -111,6 +119,8 @@ export function check(queue: string, json: any, repros: Map<string, Repro>, tree
     if (r.length) out.push(J('recloud-refusal', queue, `repro ${id}: re-cloud wait matches only "recloud out" with no retryOn (${r.slice(0, 3).join(', ')}); add retryOn on "recloud refused ... (retry)"`));
     const n = saveNoWait(steps);
     if (n.length) out.push(J('save-nowait', queue, `repro ${id}: save_game ${n.slice(0, 3).join(', ')} with no wait for save_in_progress=false before the next load, save or the end`));
+    const b = busyResend(steps);
+    if (b.length) out.push(J('busy-resend', queue, `repro ${id}: until resends ${b.slice(0, 3).join(', ')}, which answers REFUSED busy while its job runs; poll recloud-poll instead`));
     if (p.length) out.push(J('pending-once', queue, `repro ${id}: "pending 0" read once (${p.join(', ')}): a good build can still be pending; add until or mustMatchRetryS`));
   }
   for (const j of jobsOf(json)) {
@@ -169,5 +179,8 @@ if (process.argv.includes('--self-check') && /lint-wait\.ts$/.test(process.argv[
   const save = { cmd: 'save_game', args: { name: 'S' } }, wait = { cmd: 'game_state', until: { all: [{ path: 'save_in_progress', equals: false }] } };
   assert.deepEqual(saveNoWait([save, { cmd: 'load_save' }, wait]), ['S']);
   assert.deepEqual(saveNoWait([save, wait, { cmd: 'load_save' }]), []);
+  const send = (op: string, matches: string) => ({ cmd: 'c', until: { args: { args: [op] }, all: [{ path: '', matches }] } });
+  assert.deepEqual(busyResend([send('recloud-rhnpc', 'recloud out')]), ['recloud-rhnpc']);
+  assert.deepEqual(busyResend([send('recloud-poll', 'recloud out'), send('recloud', 'begun recloud')]), []);
   console.log('lint-wait self-check ok');
 }
