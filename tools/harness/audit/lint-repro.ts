@@ -27,7 +27,8 @@ export const rules = [
 
 // mutant: ["rule 21 removed","if (s.length) out.push(","if (false) out.push("]
 // mutant: ["60 s limit off by one","Number(u.maxS) > 60","Number(u.maxS) >= 60"]
-// mutant: ["guard keys ignored","!GUARD_KEYS.some(k => u[k] !== undefined) && ",""]
+// mutant: ["guard keys ignored","!guarded(u) && ",""]
+// mutant: ["late sameMaxS counts","<= 0.9 * Number(u.maxS)","<= Number(u.maxS)"]
 // mutant: ["loading screens judged","&& !LOADING.test(String(s.cmd))",""]
 // mutant: ["changed repro stays proposal","base && changed ? 'violation'","false ? 'violation'"]
 // mutant: ["setup_sims ignored","setup = true; else","setup = false; else"]
@@ -35,10 +36,11 @@ export const rules = [
 type Repro = { id: string; save?: string; steps?: any[] };
 // a long wait on loading screens / travel / menus is covered by game-alive.ts (heartbeat + 2 misses); every other cmd needs its own guard
 const LOADING = /^(load_world|load_save|fresh_world|save_game|main_menu|travel_\w+|uni_move_in|enter_live_mode|enter_play_flow|picker_play|picker_nav|picker_lot|picker_cas|cas_\w+|buy_\w+|build_\w+|et_\w+|\w+_cc_cycle|\w+_cc_check)$/;
-const GUARD_KEYS = ['progress', 'sameMaxS'];
+// a sameMaxS within 10% of maxS never fires before the wait itself ends
+const guarded = (u: any) => u.progress !== undefined || Number(u.sameMaxS) <= 0.9 * Number(u.maxS);
 export const unguardedWaits = (r: Repro): string[] => (r.steps ?? []).flatMap((s, i) => {
   const u = s?.until;
-  return u && Number(u.maxS) > 60 && !GUARD_KEYS.some(k => u[k] !== undefined) && !LOADING.test(String(s.cmd)) ? [`#${i + 1} ${s.cmd} (maxS ${u.maxS})`] : [];
+  return u && Number(u.maxS) > 60 && !guarded(u) && !LOADING.test(String(s.cmd)) ? [`#${i + 1} ${s.cmd} (maxS ${u.maxS})`] : [];
 });
 const simCond = (u: any) => /^(list_sims|sim_|sims_|household_)/.test(String(u?.cmd ?? '')) || (u?.all ?? []).some((a: any) => /^sims?\b|\.sims\b|sim_?count/i.test(String(a?.path ?? '')));
 export const simWaitsBeforeSetup = (r: Repro): string[] => {
@@ -135,7 +137,7 @@ export function check(queue: string, json: any, repros: Map<string, Repro>, base
     if (long.length) out.push({ rule: 'dialog-window', kind: fresh, queue, msg: `repro ${id}: dialog_expect seconds ${long[0].args.seconds}, the agent caps the window at 900 s${changed ? '' : ' [unchanged since base]'}` });
     // rule 22 through finding(): a violation is a P line until PROMOTE_AT like every promoted rule
     // mutant: ["wait-progress skips PROMOTE_AT", "out.push(finding('wait-progress'", "out.push(((r: string, k: Finding['kind'], q: string, m: string, _e: unknown) => ({ rule: r, kind: k, queue: q, msg: m }))('wait-progress'"]
-    if (w.length) out.push(finding('wait-progress', fresh, queue, `repro ${id}: wait without a progress guard (until.progress or sameMaxS) over 60 s: ${w.slice(0, 3).join('; ')}${w.length > 3 ? ` (+${w.length - 3})` : ''}${changed ? '' : ' [unchanged since base]'}`, e));
+    if (w.length) out.push(finding('wait-progress', fresh, queue, `repro ${id}: wait without a progress guard (until.progress, or sameMaxS at most 90% of maxS) over 60 s: ${w.slice(0, 3).join('; ')}${w.length > 3 ? ` (+${w.length - 3})` : ''}${changed ? '' : ' [unchanged since base]'}`, e));
     if (s.length) out.push({ rule: 'repro-sim-wait', kind: 'proposal', queue, msg: `repro ${id}: waits on Sims with no setup_sims before: ${s.slice(0, 3).join('; ')}; use setup_sims unless the walk is what is tested` });
   }
   return out;
@@ -176,6 +178,7 @@ if (process.argv.includes('--self-check') && /lint-repro\.ts$/.test(process.argv
   assert.equal(unguardedWaits(R(U({ cmd: 'x', maxS: 61 }))).length, 1);
   assert.equal(unguardedWaits(R(U({ cmd: 'x', maxS: 600, progress: 'sims' }))).length, 0);
   assert.equal(unguardedWaits(R(U({ cmd: 'x', maxS: 600, sameMaxS: 30 }))).length, 0);
+  assert.equal(unguardedWaits(R(U({ cmd: 'x', maxS: 240, sameMaxS: 230 }))).length, 1, 'sameMaxS within 10% of maxS guards nothing');
   assert.equal(unguardedWaits(R(U({ cmd: 'game_state', maxS: 900 }, 'load_world'))).length, 0, 'loading screen is guarded by game-alive');
   assert.equal(unguardedWaits(R({ cmd: 'x' })).length, 0);
   assert.match(unguardedWaits(R({ cmd: 'a' }, U({ maxS: 120 }, 'go_here')))[0], /^#2 go_here/);

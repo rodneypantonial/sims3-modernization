@@ -18,6 +18,8 @@ import { recloudAutoFor } from '../recloud-auto.ts';
 // mutant: ["slot advice dropped","causes.includes('cloudedrecloudauto') ?","false ?"]
 // mutant: ["reason ignored","!claimed.length && off.every(","false && off.every("]
 // mutant: ["claim waived by reason","!claimed.length && off.every(","off.every("]
+// mutant: ["shared reason accepted",">= SHARED",">= Infinity"]
+// mutant: ["forced claim unchecked","FORCED_CLAIM.test(","false && FORCED_CLAIM.test("]
 
 export const rules = [{ id: 'dead-switch', n: 481, moments: 'write,start', source: 'visit-home-shipped-1230' }];
 export type Tree = { shipped: Set<string>; needs: Map<string, Set<string>>; kname: Map<string, string> };
@@ -60,7 +62,22 @@ export function effectiveOff(t: Tree, j: any, repros: Map<string, Repro>, queueW
   return [...set].filter(([n, v]) => !v && t.shipped.has(n)).map(([n]) => n);
 }
 
-export function deadSwitches(queue: string, json: any, repros: Map<string, Repro>, t: Tree): Finding[] {
+// one text on this many different repros was written without reading them
+const SHARED = 5, FORCED_CLAIM = /every re-?cloud\b.*\bforced/i;
+const FORCED_OP = /"recloud(?:"|:|-npc|-unit|-kind:|-in:|-fill|-auto:now)|^\["(?:recloud_free|npc_home_recloud|clouded_sweep)"/;
+const reCloudOp = (steps: any[]) => steps.some(s => !['patches', 'log_match'].includes(s?.cmd) && FORCED_OP.test(JSON.stringify([s?.cmd, s?.args])));
+
+// reason -> the different repros (job id without one) that give it, over all queues; rerun copies count once
+export function reasonUses(jsons: any[]): Map<string, Set<string>> {
+  const uses = new Map<string, Set<string>>();
+  for (const q of jsons) for (const j of q ? jobsOf(q) : []) for (const r of Object.values<any>({ ...q.offOnPurpose, ...j.offOnPurpose })) {
+    if (!uses.has(r)) uses.set(r, new Set());
+    uses.get(r)!.add(reproIds(j).join('+') || j.id);
+  }
+  return uses;
+}
+
+export function deadSwitches(queue: string, json: any, repros: Map<string, Repro>, t: Tree, uses = reasonUses([json])): Finding[] {
   return jobsOf(json).flatMap(j => {
     if (j.ourMods === false) return [];
     const off = effectiveOff(t, j, repros, json?.offOnPurpose), steps = reproIds(j).flatMap(id => repros.get(id)?.steps ?? []);
@@ -70,7 +87,14 @@ export function deadSwitches(queue: string, json: any, repros: Map<string, Repro
     const claims = JSON.stringify([j.note, json?.note, j.logRequire, j.logForbid, steps.filter(s => s?.cmd !== 'patches')]).toLowerCase();
     const claimed = dead.filter(n => [n, t.kname.get(n)].some(w => w && new RegExp(`\\b${w}\\b`, 'i').test(claims)));
     const why = { ...json?.offOnPurpose, ...j.offOnPurpose };
-    if (!claimed.length && off.every(o => !dead.some(d => t.needs.get(d)!.has(o)) || (typeof why[o] === 'string' && why[o]))) return out;
+    if (!claimed.length && off.every(o => !dead.some(d => t.needs.get(d)!.has(o)) || (typeof why[o] === 'string' && why[o]))) {
+      for (const o of off.filter(o => dead.some(d => t.needs.get(d)!.has(o)))) {
+        const n = uses.get(why[o]!)?.size ?? 0;
+        if (n >= SHARED) say(`offOnPurpose.${o}: the same reason text is on ${n} different repros; give this job its own reason from its steps`);
+        else if (FORCED_CLAIM.test(why[o]!) && !reCloudOp(steps)) say(`offOnPurpose.${o} says every re-cloud is forced, but the job has no re-cloud op`);
+      }
+      return out;
+    }
     const causes = off.filter(o => dead.some(d => t.needs.get(d)!.has(o)));
     say(`${causes.join(', ')} OFF (ships ON${causes.includes('cloudedrecloudauto') && j.recloudAuto !== true ? '; harness default without "recloudAuto": true' : ''}) kills ${dead.join(', ')}`
       + (claimed.length ? `; claims to prove ${claimed.join(', ')}: turn the switch on` : causes.includes('cloudedrecloudauto') ? ': set "recloudAuto": true, or, when the job forces each lot out with an op (the automatic trigger can hold the single re-cloud slot), add "offOnPurpose": { "<switch>": "<reason>" }'
@@ -88,10 +112,16 @@ export function treeOf(repo: string): Tree | null {
   return trees.get(repo)!;
 }
 
+function repoQueues(repo: string): any[] {
+  const d = join(repo, 'tools/harness/queues');
+  return existsSync(d) ? readdirSync(d).filter(f => f.endsWith('.json')).map(f => { try { return JSON.parse(readFileSync(join(d, f), 'utf8')); } catch { return null; } }) : [];
+}
+
 export function audit(ctx: AuditCtx): Finding[] {
   if (ctx.moment !== 'write' && ctx.moment !== 'start') return [];
   const tree = treeOf(ctx.repo), repros = envFor(ctx).repros as Map<string, Repro>;
-  return tree ? ctx.queues.flatMap(q => q.json ? deadSwitches(q.name, q.skip?.length ? { ...q.json, jobs: jobsOf(q.json).filter(j => !q.skip!.includes(j.id)) } : q.json, repros, tree) : []) : [];
+  const uses = reasonUses([...repoQueues(ctx.repo), ...ctx.queues.map(q => q.json)]);
+  return tree ? ctx.queues.flatMap(q => q.json ? deadSwitches(q.name, q.skip?.length ? { ...q.json, jobs: jobsOf(q.json).filter(j => !q.skip!.includes(j.id)) } : q.json, repros, tree, uses) : []) : [];
 }
 
 if (process.argv.includes('--self-check') && /dead-switch\.ts$/.test(process.argv[1] ?? '')) {
@@ -111,5 +141,12 @@ if (process.argv.includes('--self-check') && /dead-switch\.ts$/.test(process.arg
   assert.deepEqual(run({ ourMods: false }), []);
   assert.deepEqual(run({ run: { repro: 'auto' } }), [], 'a repro step turns it on');
   assert.match(run({})[0], /recloudAuto.*single re-cloud slot.*offOnPurpose/);
+  const same = (n: number) => deadSwitches('q', { jobs: Array.from({ length: n }, (_, i) => ({ id: `j${i}`, run: { repro: `p${i}` }, offOnPurpose: { cloudedrecloudauto: 'control arm' } })) }, repros, t);
+  assert.deepEqual(same(4), []);
+  assert.match(same(5)[0].msg, /same reason text is on 5 different repros/);
+  const forced = { offOnPurpose: { cloudedrecloudauto: 'Every re-cloud in this job is a forced harness op.' } };
+  repros.set('op', { id: 'op', steps: [{ cmd: 'reflect_call', args: { args: ['recloud:0x1'] } }] });
+  assert.deepEqual(run({ ...forced, run: { repro: 'op' } }), []);
+  assert.match(run(forced)[0], /no re-cloud op/);
   console.log('dead-switch self-check ok');
 }
