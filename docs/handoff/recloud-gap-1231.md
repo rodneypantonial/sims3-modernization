@@ -33,3 +33,11 @@ Code commit 94de7226bb. Static and offline only; no game run, no gate, not pushe
 - ts3fixes compiles against assemblies-ea169: build/ea169/ts3fixes.package (not registered in builds.json).
 - cloudedpreload selftest fails "native cap op before the mode gate": it reads native source this branch does not touch (not checked on the base).
 - The batch over the other selftests was stopped unfinished; only cloudedcensus (200 s timeout) and cloudedpreload had reported non-zero.
+
+## Commit gate (d41a97bf8d)
+- Verified by reading code: the decide-to-write span crosses sim steps (yields: walk slices, route wait, freeze steps, catalogue walk). RcStale's stamp holds only a near/far flag at the trigger radius RtOutM (370 m or more), so a Sim moving inside that radius leaves it unchanged; RtNpcHold has no distance rule. No later check covered the 330 m ring.
+- Fix: RtRingGate again for RtGameOp ops after the last yield, before OhRefusal and CloudedIc.OutBegin; uses the existing refusal path. Harness ops unchanged (250 m). RtReset, RtNpcHold, RtNcCancelNow, RtCheckWhole untouched.
+- That this gap is what produced the 142 m run case stays inferred (no run).
+- Pre-mortem: an NPC de-simmed by ClearArea before a commit refusal stays de-simmed (as with other commit refusals).
+- cloudedpreload "native cap op before the mode gate" also fails on base 69f7842983: its regex expects the 0x20100 line first in CpOp, compaction.cpp now has 0x20200 first. Not ours, left.
+- run-mutants not run: the selftest scope guard denies lane agents; the merger runs them at the fold.
