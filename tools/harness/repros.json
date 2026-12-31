@@ -543503,11 +543503,11 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
-        "note": "the autopilot accepts new-game dialogs"
+        "note": "the autopilot accepts new-game dialogs while the world loads"
       },
       {
         "cmd": "patches",
@@ -543568,12 +543568,30 @@
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
       },
       {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "new-game dialogs after Play"
+      },
+      {
         "cmd": "autonomy",
         "args": {
           "sim": "household",
           "enabled": false
         },
         "note": "hold the household at home: run 2026-12-12 refused the seed lot as near a household Sim (250 m) 2.5 min after it passed the same test at the seed; a member walked closer [inferred]"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Monday",
+          "hour": 1
+        },
+        "waitS": 2,
+        "note": "night before the feed: by day all 4 jobs of 12-30 got 0 lots out (Sims routing to or standing on the lots)"
       },
       {
         "cmd": "set_speed",
@@ -543635,39 +543653,14 @@
         "note": "every Sim id before the clouding"
       },
       {
-        "cmd": "reflect_call",
+        "cmd": "recloud_free",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud-npc"
-          ]
+          "op": "recloud-npc",
+          "accept": "^recloud: recloud out lot=0x[0-9A-F]{16} ",
+          "maxS": 180
         },
-        "mustMatch": "^recloud: begun recloud-npc$",
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-            "args": [
-              "recloud-poll"
-            ]
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
-            }
-          ],
-          "everyS": 2,
-          "maxS": 120,
-          "progress": {
-            "cmd": "native_log",
-            "args": {
-              "match": "^ts3fixes: recloud"
-            },
-            "maxS": 115
-          }
-        },
-        "note": "a loaded NPC home with a Sim on it clouds out; the pick passes the 250 m household rule (RecloudDecide); a refusal is hollow at the count below"
+        "note": "setup proof: an NPC home really clouded out, else hollow"
       },
       {
         "cmd": "reflect_call",
@@ -543892,6 +543885,15 @@
         "noMatch": [
           "{\"queued\":true}"
         ]
+      },
+      "^recloud: recloud out lot=0x[0-9A-F]{16} ": {
+        "match": [
+          "recloud: recloud out lot=0x00000000000000AB objects=5"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x00000000000000AB: a household lives here",
+          "recloud: REFUSED frozen lot cancelled (household)"
+        ]
       }
     }
   },
@@ -543924,11 +543926,11 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
-        "note": "the autopilot accepts new-game dialogs"
+        "note": "the autopilot accepts new-game dialogs while the world loads"
       },
       {
         "cmd": "patches",
@@ -543989,12 +543991,30 @@
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
       },
       {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "new-game dialogs after Play"
+      },
+      {
         "cmd": "autonomy",
         "args": {
           "sim": "household",
           "enabled": false
         },
         "note": "hold the household at home: run 2026-12-12 refused the seed lot as near a household Sim (250 m) 2.5 min after it passed the same test at the seed; a member walked closer [inferred]"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Monday",
+          "hour": 1
+        },
+        "waitS": 2,
+        "note": "night before the feed: by day all 4 jobs of 12-30 got 0 lots out (Sims routing to or standing on the lots)"
       },
       {
         "cmd": "set_speed",
@@ -544056,39 +544076,14 @@
         "note": "every Sim id before the clouding"
       },
       {
-        "cmd": "reflect_call",
+        "cmd": "recloud_free",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud-npc"
-          ]
+          "op": "recloud-npc",
+          "accept": "^recloud: recloud out lot=0x[0-9A-F]{16} ",
+          "maxS": 180
         },
-        "mustMatch": "^recloud: begun recloud-npc$",
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-            "args": [
-              "recloud-poll"
-            ]
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
-            }
-          ],
-          "everyS": 2,
-          "maxS": 120,
-          "progress": {
-            "cmd": "native_log",
-            "args": {
-              "match": "^ts3fixes: recloud"
-            },
-            "maxS": 115
-          }
-        },
-        "note": "a loaded NPC home with a Sim on it clouds out; the pick passes the 250 m household rule (RecloudDecide); a refusal is hollow at the count below"
+        "note": "setup proof: an NPC home really clouded out, else hollow"
       },
       {
         "cmd": "reflect_call",
@@ -544417,6 +544412,15 @@
         "noMatch": [
           "desimreturn: visit wanted lot={{vlot}} for=A B\ndesimreturn: made sim=A B lot={{vlot}}"
         ]
+      },
+      "^recloud: recloud out lot=0x[0-9A-F]{16} ": {
+        "match": [
+          "recloud: recloud out lot=0x00000000000000AB objects=5"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x00000000000000AB: a household lives here",
+          "recloud: REFUSED frozen lot cancelled (household)"
+        ]
       }
     }
   },
@@ -544425,7 +544429,7 @@
     "bug": "a visit to a clouded home whose residents the unload stub removed stays greyed",
     "fix": "visit-home-1230: cloudedvisit",
     "save": "menu",
-    "note": "UNVERIFIED in game. Fix arm with shipped unloaddesimfar:true: does the fix work for players. Claims a far-held resident (hollow when none), requires the far wake and allowed=1 before the camera moves. cloudedrecloudauto and cloudedrecloudhomes stay false for isolation; shipped has both true.",
+    "note": "UNVERIFIED in game. Fix arm with shipped unloaddesimfar:true: does the fix work for players. Claims a far-held resident (hollow when none), requires the far wake and allowed=1 before the camera moves. cloudedrecloudauto (job flag recloudAuto) and cloudedrecloudhomes run as shipped: with auto off the route cross check is off too and every NPC routing near a lot holds it (12-31: 0 lots out).",
     "expect": "far wake for the claimed home and allowed=1 before the camera moves; hollow when no far-held resident",
     "regexCases": {
       "^log_match: (?!none)": {
@@ -544479,6 +544483,15 @@
         "noMatch": [
           "visittest: lot={{vlot}} allowed=0 test=GameObjectDisabled wanted=1 why="
         ]
+      },
+      "^recloud: recloud out lot=0x[0-9A-F]{16} ": {
+        "match": [
+          "recloud: recloud out lot=0x00000000000000AB objects=5"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x00000000000000AB: a household lives here",
+          "recloud: REFUSED frozen lot cancelled (household)"
+        ]
       }
     },
     "steps": [
@@ -544503,11 +544516,11 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
-        "note": "the autopilot accepts new-game dialogs"
+        "note": "the autopilot accepts new-game dialogs while the world loads"
       },
       {
         "cmd": "patches",
@@ -544515,8 +544528,6 @@
           "clouddesimreturn": true,
           "clouddesimkeep": false,
           "unloaddesimfar": true,
-          "cloudedrecloudauto": false,
-          "cloudedrecloudhomes": false,
           "cloudedvisit": true
         },
         "waitS": 1,
@@ -544568,12 +544579,30 @@
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
       },
       {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "new-game dialogs after Play"
+      },
+      {
         "cmd": "autonomy",
         "args": {
           "sim": "household",
           "enabled": false
         },
         "note": "hold the household at home: run 2026-12-12 refused the seed lot as near a household Sim (250 m) 2.5 min after it passed the same test at the seed; a member walked closer [inferred]"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Monday",
+          "hour": 1
+        },
+        "waitS": 2,
+        "note": "night before the feed: by day all 4 jobs of 12-30 got 0 lots out (Sims routing to or standing on the lots)"
       },
       {
         "cmd": "set_speed",
@@ -544635,40 +544664,14 @@
         "note": "every Sim id before the clouding"
       },
       {
-        "cmd": "reflect_call",
+        "cmd": "recloud_free",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud-npc"
-          ]
+          "op": "recloud-npc",
+          "accept": "^recloud: recloud out lot=0x[0-9A-F]{16} ",
+          "maxS": 180
         },
-        "mustMatch": "^recloud: begun recloud-npc$",
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-            "args": [
-              "recloud-poll"
-            ]
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
-            }
-          ],
-          "everyS": 2,
-          "maxS": 120,
-          "progress": {
-            "cmd": "native_log",
-            "args": {
-              "match": "^ts3fixes: recloud"
-            },
-            "maxS": 115
-          },
-          "hollow": "the NPC home did not cloud in time, so the visit was not tried"
-        },
-        "note": "a loaded NPC home with a Sim on it clouds out; the pick passes the 250 m household rule (RecloudDecide); a refusal is hollow at the count below"
+        "note": "setup proof: an NPC home really clouded out, else hollow"
       },
       {
         "cmd": "reflect_call",
@@ -544852,20 +544855,18 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
-        "note": "the autopilot accepts new-game dialogs"
+        "note": "the autopilot accepts new-game dialogs while the world loads"
       },
       {
         "cmd": "patches",
         "args": {
           "clouddesimreturn": true,
           "clouddesimkeep": false,
-          "unloaddesimfar": false,
-          "cloudedrecloudauto": false,
-          "cloudedrecloudhomes": false,
+          "unloaddesimfar": true,
           "cloudedvisit": true
         },
         "waitS": 1,
@@ -544917,12 +544918,30 @@
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
       },
       {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "new-game dialogs after Play"
+      },
+      {
         "cmd": "autonomy",
         "args": {
           "sim": "household",
           "enabled": false
         },
         "note": "hold the household at home: run 2026-12-12 refused the seed lot as near a household Sim (250 m) 2.5 min after it passed the same test at the seed; a member walked closer [inferred]"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Monday",
+          "hour": 1
+        },
+        "waitS": 2,
+        "note": "night before the feed: by day all 4 jobs of 12-30 got 0 lots out (Sims routing to or standing on the lots)"
       },
       {
         "cmd": "set_speed",
@@ -544975,6 +544994,78 @@
           "speed": "normal"
         },
         "waitS": 30
+      },
+      {
+        "cmd": "recloud_free",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud-npc",
+          "accept": "^recloud: recloud out lot=0x[0-9A-F]{16} ",
+          "maxS": 180
+        },
+        "note": "setup proof: an NPC home really clouded out, else hollow"
+      },
+      {
+        "cmd": "recloud_free",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud-npc",
+          "accept": "^recloud: recloud out lot=0x[0-9A-F]{16} ",
+          "maxS": 180
+        },
+        "note": "setup proof: an NPC home really clouded out, else hollow"
+      },
+      {
+        "cmd": "recloud_free",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud-npc",
+          "accept": "^recloud: recloud out lot=0x[0-9A-F]{16} ",
+          "maxS": 180
+        },
+        "note": "setup proof: an NPC home really clouded out, else hollow"
+      },
+      {
+        "cmd": "recloud_free",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud-npc",
+          "accept": "^recloud: recloud out lot=0x[0-9A-F]{16} ",
+          "maxS": 180
+        },
+        "note": "setup proof: an NPC home really clouded out, else hollow"
+      },
+      {
+        "cmd": "recloud_free",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud-npc",
+          "accept": "^recloud: recloud out lot=0x[0-9A-F]{16} ",
+          "maxS": 180
+        },
+        "note": "setup proof: an NPC home really clouded out, else hollow"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "recloud out lot=(0x[0-9A-F]{16}) [^]*?recloud out lot=(?!\\1)(0x[0-9A-F]{16}) [^]*?recloud out lot=(?!\\1|\\2)(0x[0-9A-F]{16}) [^]*?recloud out lot=(?!\\1|\\2|\\3)(0x[0-9A-F]{16}) [^]*?recloud out lot=(?!\\1|\\2|\\3|\\4)(0x[0-9A-F]{16}) "
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "recloud out lot=(0x[0-9A-F]{16}) [^]*?recloud out lot=(?!\\1)(0x[0-9A-F]{16}) [^]*?recloud out lot=(?!\\1|\\2)(0x[0-9A-F]{16}) [^]*?recloud out lot=(?!\\1|\\2|\\3)(0x[0-9A-F]{16}) [^]*?recloud out lot=(?!\\1|\\2|\\3|\\4)(0x[0-9A-F]{16}) "
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 10,
+          "hollow": "fewer than five different lots went out before the arrivals"
+        },
+        "note": "setup proof: five different clouded-out lots for five arrivals"
       },
       {
         "cmd": "reflect_call",
@@ -545091,6 +545182,7 @@
       }
     ],
     "regexCases": {
+        "recloud out lot=(0x[0-9A-F]{16}) [^]*?recloud out lot=(?!\\1)(0x[0-9A-F]{16}) [^]*?recloud out lot=(?!\\1|\\2)(0x[0-9A-F]{16}) [^]*?recloud out lot=(?!\\1|\\2|\\3)(0x[0-9A-F]{16}) [^]*?recloud out lot=(?!\\1|\\2|\\3|\\4)(0x[0-9A-F]{16}) ": {"match":["recloud: recloud out lot=0x00000000000000A1 objects=1\nrecloud: recloud out lot=0x00000000000000A2 objects=1\nrecloud: recloud out lot=0x00000000000000A3 objects=1\nrecloud: recloud out lot=0x00000000000000A4 objects=1\nrecloud: recloud out lot=0x00000000000000A5 objects=1"],"noMatch":["recloud: recloud out lot=0x00000000000000A1 objects=1\nrecloud: recloud out lot=0x00000000000000A2 objects=1\nrecloud: recloud out lot=0x00000000000000A3 objects=1\nrecloud: recloud out lot=0x00000000000000A4 objects=1\nrecloud: recloud out lot=0x00000000000000A1 objects=1"]},
       "^cloudedborn: arrive who=household lot=0x[0-9A-F]{16} state-before=clouded ": {
         "match": [
           "cloudedborn: arrive who=household lot=0x00000000000000AB state-before=clouded state-after=loaded on-lot=True"
@@ -545121,6 +545213,15 @@
         ],
         "noMatch": [
           "log_match: none"
+        ]
+      },
+      "^recloud: recloud out lot=0x[0-9A-F]{16} ": {
+        "match": [
+          "recloud: recloud out lot=0x00000000000000AB objects=5"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x00000000000000AB: a household lives here",
+          "recloud: REFUSED frozen lot cancelled (household)"
         ]
       }
     }
@@ -545497,6 +545598,15 @@
         "note": "state before the re-cloud: the picked lot is paged in"
       },
       {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Monday",
+          "hour": 1
+        },
+        "waitS": 2,
+        "note": "night: nobody routes to or stands on the picked lot when it re-clouds"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -545593,6 +545703,18 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
+            "catchupstock"
+          ]
+        },
+        "mustMatch": "^clouded-catchup: stock lot=0x[0-9A-F]{16} found=[1-9][0-9]* made=[0-9]+ added=[0-9]+ pets=[1-9]",
+        "hollow": "no stocked terrarium on the picked lot",
+        "note": "after the 5 s settle"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
             "catchupalarms:junkpile"
           ]
         },
@@ -545651,6 +545773,28 @@
           "maxS": 90
         },
         "note": "re-cloud the picked lot (now paged in, plants with their OnCreation growth alarms): kCloudedAlarmCarry captures its persisted alarms before the drop"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "clouded-catchup: stock lot=(0x[0-9A-F]{16}) [^\\n]*pets=[1-9][^]*recloud out lot=\\1 "
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "clouded-catchup: stock lot=(0x[0-9A-F]{16}) [^\\n]*pets=[1-9][^]*recloud out lot=\\1 "
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 10,
+          "hollow": "the lot with the stocked terrarium did not go out"
+        },
+        "note": "setup proof: the terrarium lot itself is out"
       },
       {
         "cmd": "reflect_call",
@@ -545898,6 +546042,8 @@
       }
     ],
     "regexCases": {
+        "^clouded-catchup: stock lot=0x[0-9A-F]{16} found=[1-9][0-9]* made=[0-9]+ added=[0-9]+ pets=[1-9]": {"match":["clouded-catchup: stock lot=0x0908001D21C2C960 found=1 made=1 added=1 pets=1"],"noMatch":["clouded-catchup: stock lot=0x0908001D21C2C960 found=1 made=1 added=1 pets=0"]},
+        "clouded-catchup: stock lot=(0x[0-9A-F]{16}) [^\\n]*pets=[1-9][^]*recloud out lot=\\1 ": {"match":["clouded-catchup: stock lot=0x0908001D21C2C960 found=1 made=1 added=1 pets=1\nrecloud out lot=0x0908001D21C2C960 objects=9"],"noMatch":["clouded-catchup: stock lot=0x0908001D21C2C960 found=1 made=1 added=1 pets=1\nrecloud out lot=0x0908001D21C2C961 objects=9"]},
       "^recloud: (recloud out lot=0x[0-9A-F]{16}|FAIL)": {
         "match": [
           "recloud: recloud out lot=0x0812000000000123 objects=40",

@@ -184,6 +184,35 @@ namespace Ts3Fixes
             return r;
         }
 
+        // harness op catchupstock: a lizard into each empty terrarium of the picked lot once the lot change is handled (the stock at
+        // place time left pet=0, run 12-31), and says which half failed.
+        static string CpStock()
+        {
+            Lot l = sCxPick != 0 ? LotManager.GetLot(sCxPick) : null;
+            string r = "clouded-catchup: stock lot=" + (l == null ? "none" : "0x" + sCxPick.ToString("X16"));
+            try
+            {
+                if (l != null)
+                {
+                    int found = 0, made = 0, added = 0, pets = 0;
+                    foreach (MinorPetTerrarium t in l.GetObjects<MinorPetTerrarium>())
+                    {
+                        found++;
+                        if (t.Inventory != null && t.Inventory.FindAll<MinorPet>(false).Count == 0)
+                        {
+                            IGameObject pet = MinorPet.Make(MinorPetSpecies.LizardAnole, true, false);
+                            if (pet != null) { made++; if (t.Inventory.TryToAdd(pet)) added++; else pet.Destroy(); }
+                        }
+                        if (t.Inventory != null && t.Inventory.FindAll<MinorPet>(false).Count > 0) pets++;
+                    }
+                    r += " found=" + found + " made=" + made + " added=" + added + " pets=" + pets;
+                }
+            }
+            catch (Exception x) { r += " threw " + x.GetType().Name; }
+            DiagLine(r);
+            return r;
+        }
+
         static FieldInfo CpRunCycle() { return typeof(Dishwasher).GetField("mRunCycleHandler", kCeAll); }
 
         static ulong sCxNpcPick;   // the one inhabited NPC home catchupplace may stock (harness only)
