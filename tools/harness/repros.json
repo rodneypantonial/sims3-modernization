@@ -537777,6 +537777,15 @@
         "noMatch": [
           "cloudedborn: hold left 0"
         ]
+      },
+      "^recloud: recloud out lot=0x6C11001CC6D05A30 ": {
+        "match": [
+          "recloud: recloud out lot=0x6C11001CC6D05A30 objects=220"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x6C11001CC6D05A30: page-in check in flight (retry)",
+          "recloud: REFUSED busy with recloud:0x6C11001CC6D05A30"
+        ]
       }
     },
     "steps": [
@@ -538067,16 +538076,15 @@
         "note": "switch read-back: sliced-pagein on"
       },
       {
-        "cmd": "reflect_call",
+        "cmd": "recloud_free",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud:0x6C11001CC6D05A30"
-          ]
+          "op": "recloud:0x6C11001CC6D05A30",
+          "accept": "^recloud: recloud out lot=0x6C11001CC6D05A30 ",
+          "alreadyOut": true,
+          "maxS": 300
         },
-        "soft": true,
-        "waitS": 8,
-        "note": "refused = already out"
+        "note": "first: the lot is out, by this step or by the library already (recloud-free.ts asks again on busy and retry refusals), else hollow"
       },
       {
         "cmd": "reflect_call",
@@ -538263,16 +538271,15 @@
         "note": "re-cloud runs on unpaused frames only"
       },
       {
-        "cmd": "reflect_call",
+        "cmd": "recloud_free",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud:0x6C11001CC6D05A30"
-          ]
+          "op": "recloud:0x6C11001CC6D05A30",
+          "accept": "^recloud: recloud out lot=0x6C11001CC6D05A30 ",
+          "alreadyOut": true,
+          "maxS": 300
         },
-        "soft": true,
-        "waitS": 8,
-        "note": "refused = already out"
+        "note": "before the last page-in: the lot is out, by this step or by the library already (recloud-free.ts asks again on busy and retry refusals), else hollow"
       },
       {
         "cmd": "reflect_call",
@@ -538636,6 +538643,15 @@
         "noMatch": [
           "cloudedborn: hold left 0"
         ]
+      },
+      "^recloud: recloud out lot=0x6C11001CC6D05A30 ": {
+        "match": [
+          "recloud: recloud out lot=0x6C11001CC6D05A30 objects=220"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x6C11001CC6D05A30: page-in check in flight (retry)",
+          "recloud: REFUSED busy with recloud:0x6C11001CC6D05A30"
+        ]
       }
     },
     "steps": [
@@ -538917,16 +538933,15 @@
         "note": "switch read-back: sliced-pagein on"
       },
       {
-        "cmd": "reflect_call",
+        "cmd": "recloud_free",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud:0x6C11001CC6D05A30"
-          ]
+          "op": "recloud:0x6C11001CC6D05A30",
+          "accept": "^recloud: recloud out lot=0x6C11001CC6D05A30 ",
+          "alreadyOut": true,
+          "maxS": 300
         },
-        "soft": true,
-        "waitS": 8,
-        "note": "control: refused = already out"
+        "note": "control: the lot is out, by this step or by the library already (recloud-free.ts asks again on busy and retry refusals), else hollow"
       },
       {
         "cmd": "reflect_call",
@@ -538976,16 +538991,15 @@
         "note": "control: every fixed object has its game 1 id after a clean quit and a full page-in. A difference is a hollow repro, which stops the queue (HOLLOW-PRE would not); its detail lines count as progress, so the wait ends as hollow, not as no progress"
       },
       {
-        "cmd": "reflect_call",
+        "cmd": "recloud_free",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud:0x6C11001CC6D05A30"
-          ]
+          "op": "recloud:0x6C11001CC6D05A30",
+          "accept": "^recloud: recloud out lot=0x6C11001CC6D05A30 ",
+          "alreadyOut": true,
+          "maxS": 300
         },
-        "soft": true,
-        "waitS": 8,
-        "note": "refused = already out"
+        "note": "after the control page-in: the lot is out, by this step or by the library already (recloud-free.ts asks again on busy and retry refusals), else hollow"
       },
       {
         "cmd": "reflect_call",
@@ -539166,16 +539180,15 @@
         "note": "re-cloud runs on unpaused frames only"
       },
       {
-        "cmd": "reflect_call",
+        "cmd": "recloud_free",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud:0x6C11001CC6D05A30"
-          ]
+          "op": "recloud:0x6C11001CC6D05A30",
+          "accept": "^recloud: recloud out lot=0x6C11001CC6D05A30 ",
+          "alreadyOut": true,
+          "maxS": 300
         },
-        "soft": true,
-        "waitS": 8,
-        "note": "refused = already out"
+        "note": "before the last page-in: the lot is out, by this step or by the library already (recloud-free.ts asks again on busy and retry refusals), else hollow"
       },
       {
         "cmd": "reflect_call",
