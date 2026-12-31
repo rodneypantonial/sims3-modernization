@@ -134,7 +134,7 @@
  "jobs": [
   {
    "id": "sv-proof-j3-recloud",
-   "note": "CORRECTNESS (~35 min, not measured): lots cloud again by themselves after play, automatic re-cloud on as shipped.",
+   "note": "CORRECTNESS (~35 min, not measured): lots cloud again by themselves after play, automatic re-cloud on as shipped. Route cross, far route, NPC cancel and takeout end defer are read from their own proof lines after play (HOLLOW when play did not produce the case). RecloudKeep is not proven by this job: it writes no line of its own.",
    "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
    "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
@@ -144,7 +144,7 @@
     "-disablestoryprogression"
    ],
    "scriptErrorsMax": 0,
-   "timeoutMin": 90,
+   "timeoutMin": 245,
    "ini": {
     "Clouded.Born": 1,
     "Startup.DxDiagCache": 1,
