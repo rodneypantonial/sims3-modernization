@@ -21,7 +21,8 @@ namespace Ts3Fixes
         static readonly Dictionary<PoliceSituation, double> sOsPtSince = new Dictionary<PoliceSituation, double>();   // sim-minute of the first unseen ask of a call with a teen
         static readonly Dictionary<ulong, double> sOsPtEnded = new Dictionary<ulong, double>();   // officer and teens of an ended call: sim-minute of the end
         static readonly FieldInfo sOsPrankster = typeof(PoliceSituation).GetField("mPickingUpPrankster", BindingFlags.Instance | BindingFlags.NonPublic);
-        internal static void OsHeldReset() { sOsHeldLeft.Clear(); sOsPtSince.Clear(); sOsPtEnded.Clear(); }
+        static readonly Dictionary<PoliceSituation, double> sOsPtLeave = new Dictionary<PoliceSituation, double>();   // sim-minute of the first ask of a leaving officer
+        internal static void OsHeldReset() { sOsHeldLeft.Clear(); sOsPtSince.Clear(); sOsPtEnded.Clear(); sOsPtLeave.Clear(); }
 
         static partial void OsResortFix(ref bool ready);   // the record fix answers; without it resort staff stay
 
@@ -81,7 +82,20 @@ namespace Ts3Fixes
             // a prank pick-up shows the caller only here until RoundUpTeens
             string hh;
             if (!teen && p.RequestingSim != null && CqHousehold(p.RequestingSim, out hh)) return "household caller";
-            return HeldSimsCore.Police(teen, teen ? OsPtWhy(p) : null, OsBurglarOn(lot), state);
+            return HeldSimsCore.Police(teen, teen ? OsPtWhy(p) : null, OsBurglarOn(lot), state, state == "Leave" ? OsPtLeaving(p) : 0.0,
+                Instantiator.kCloudedOtherSimsServiceLimitMin);
+        }
+
+        // sim-minutes since the first ask found the officer leaving
+        static double OsPtLeaving(PoliceSituation p)
+        {
+            double now = SimClock.ElapsedTime(TimeUnit.Minutes), since;
+            if (!sOsPtLeave.TryGetValue(p, out since) || now < since)
+            {
+                if (sOsPtLeave.Count >= 16) sOsPtLeave.Clear();   // ended calls; a live one only waits longer
+                sOsPtLeave[p] = since = now;
+            }
+            return now - since;
         }
 
         static string OsPtWhy(PoliceSituation p)

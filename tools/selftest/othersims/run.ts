@@ -75,6 +75,7 @@ const heldMutants: [string, string, string][] = [
   ['OsVisitCore.cs', 'v.Homeless && !v.Repo', 'v.Homeless'],
   ['CloudedOtherSimsHeldCore.cs', 'if (teen) return teenPlan;', 'if (burglar) return "burglar"; if (teen) return teenPlan;'],
   ['CloudedOtherSimsHeldCore.cs', 'return burglar ? "burglar" : null;', 'return null;'],
+  ['CloudedOtherSimsHeldCore.cs', 'state == "Leave" && leaveMinutes < limit', 'state == "Leave"'],
   ['OsVisitCore.cs', 'return burglarThere && inBurglary;', 'return burglarThere;'],
 ];
 if (process.argv.includes('--mutate')) {

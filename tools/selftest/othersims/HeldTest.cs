@@ -39,10 +39,13 @@ static class HeldTest
         Eq("burglar still burgling", OsVisitCore.PoliceForBurglar(true, true), true);
         Eq("burglar gone", OsVisitCore.PoliceForBurglar(false, false), false);
         Eq("no longer a burglar", OsVisitCore.PoliceForBurglar(true, false), false);
-        Eq("teen call with a burglar: the teen plan ends it", HeldSimsCore.Police(true, null, true, "RoundUpTeens"), null);
-        Eq("teen call with a burglar: the teen plan holds", HeldSimsCore.Police(true, "household teen", true, "RoundUpTeens"), "household teen");
-        Eq("no teen, burglar", HeldSimsCore.Police(false, null, true, "WaitForBurglar"), "burglar");
-        Eq("no teen, no burglar", HeldSimsCore.Police(false, null, false, "WaitForBurglar"), null);
+        Eq("teen call with a burglar: the teen plan ends it", HeldSimsCore.Police(true, null, true, "RoundUpTeens", 0, 120), null);
+        Eq("teen call with a burglar: the teen plan holds", HeldSimsCore.Police(true, "household teen", true, "RoundUpTeens", 0, 120), "household teen");
+        Eq("no teen, burglar", HeldSimsCore.Police(false, null, true, "WaitForBurglar", 0, 120), "burglar");
+        Eq("no teen, no burglar", HeldSimsCore.Police(false, null, false, "WaitForBurglar", 0, 120), null);
+        Eq("leaving", HeldSimsCore.Police(false, null, false, "Leave", 119, 120), "leaving by itself");
+        Eq("leaving past the limit", HeldSimsCore.Police(false, null, false, "Leave", 120, 120), null);
+        Eq("leaving past the limit, household teen", HeldSimsCore.Police(true, "household teen", false, "Leave", 120, 120), "household teen");
         return bad == 0 ? 0 : 1;
     }
 }
