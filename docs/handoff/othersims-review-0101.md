@@ -133,3 +133,10 @@ Supersedes the "Starvation" and "Step cost" bullets above.
   selftest-all, gate, game, EA 1.69 compile. `othersimsbehave --mutate`: 7 group 3 survivors, the same on da9c3b9d63.
 - Open: signs that change in every step can still give a lot up each round, also when the re-asks alone fill the time
   so Sims behind them are not reached.
+
+## Group 3 mutant survivors (2027-01-01)
+
+All 7 `othersimsbehave --mutate` survivors were "not proven: anchor found 0 times": mutant anchors in `run.ts` still quoted
+the code before the slice and police-car changes. No missing test, no equivalent mutant, no game bug. Anchors now quote
+the current lines, mutations as before (the `kCloudedOtherSims` test the two step anchors carried is now in `OsActOn`):
+14/14, 11/11, 11/11, 19/19, 8/8, 20/20 killed.
