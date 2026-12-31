@@ -81,7 +81,9 @@ const muts: [string, string, string][] = [
   ['a failed undo has no pause', 'if (s.Drops < kCount) s.Drops++;\n                        s.Ending', 's.Ending'],
   ['a booked lot counts as whole', 'paid = Reattach(lot) == PwEvent.Done', 'paid = G.LotOut(lot) || Reattach(lot) == PwEvent.Done'],
   ['a lost ref counts as whole', ' && !mLost.Contains(lot);', ';'],
-  ['a page-in mends nothing', 'mOwed.Remove(lot); mGap.Remove(lot); mLost.Remove(lot); mHalf.Remove(lot); }', '}'],
+  ['a page-in mends nothing', 'mLost.Remove(lot); mHalf.Remove(lot); if', 'if'],
+  ['a page-in forgets owed ids', 'if (mOwed.ContainsKey(lot)) mOwed[lot] = 0;', 'mOwed.Remove(lot);'],
+  ['a page-in does not make owed ids due', 'if (mOwed.ContainsKey(lot)) mOwed[lot] = 0;', ''],
   ['nobody sees a broken lot', 'return mOwed.ContainsKey(lot) || mHalf.Contains(lot) || mP', 'return mP'],
   // nothing held at End, and each closer
   ['a failed slice keeps its things', 's.Held = 0;\n            s.TaskHit', 's.TaskHit'],

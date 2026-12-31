@@ -205,7 +205,7 @@ static class PwTakeTest
             if (mode == 2)   // a ref was lost: only a page-in mends that
             {
                 Ok(w.T.Broken(L) && !w.T.Begin(L, false), n + ": whole with a ref lost");
-                w.T.Whole(L);
+                w.T.Whole(L); w.T.Step();
             }
             Ok(!w.T.Broken(L) && w.T.Owed == 0, n + ": still broken"); w.Say.Clear(); Ok(w.T.Begin(L, false), n + ": no take when whole");
         }
@@ -510,7 +510,8 @@ static class PwTakeTest
         w.UndoMode = 0; w.Now += 1000; w.T.Step(); Ok(w.T.Owed == 0 && !w.Released, "paid");
         w = New(); w.UndoMode = 1; w.At = PwPhase.Release; w.Inside = PwEvent.Save; w.T.Begin(L, false); To(w, PwPhase.EaWrite);
         w.Out = true; int un = w.Undos; w.T.Step(); Ok(w.T.Owed == 1 && w.Undos == un + 1, "a booked lot is reattached, out or not");
-        w.T.Whole(L); w.T.Step(); Ok(w.T.Owed == 0 && !w.T.Broken(L) && w.Undos == un + 1, "a page-in makes it whole");
+        w.T.Whole(L); w.T.Step(); Ok(w.T.Owed == 1 && w.T.Broken(L) && w.Undos == un + 2, "a page-in forgets owed ids, or they are not tried at once");
+        w.UndoMode = 0; w.T.Whole(L); w.T.Step(); Ok(w.T.Owed == 0 && !w.T.Broken(L) && !w.Released, "a page-in makes it due");
         w = New(); w.UndoMode = 1; w.At = PwPhase.Release; w.Inside = PwEvent.Save; w.T.Begin(L, false); To(w, PwPhase.EaWrite);
         w.T.Abort(0, PwEvent.Load); w.Dead = true; w.T.Step(); Ok(w.T.Owed == 0 && w.Bad.Count == 0, "new world owes nothing");
         // a pack that never ends

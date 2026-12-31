@@ -340,8 +340,8 @@ namespace Ts3Fixes
             Drive(e);
         }
 
-        // a page-in brought the lot back whole
-        public void Whole(ulong lot) { mOwed.Remove(lot); mGap.Remove(lot); mLost.Remove(lot); mHalf.Remove(lot); }
+        // a page-in brought the objects back. Owed ids stay owed, tried at the next step: only IdsHeld 0 ends that.
+        public void Whole(ulong lot) { mGap.Remove(lot); mLost.Remove(lot); mHalf.Remove(lot); if (mOwed.ContainsKey(lot)) mOwed[lot] = 0; }
         // true: no writer may write this lot. EA's writer asks this too.
         public bool Broken(ulong lot) { return mOwed.ContainsKey(lot) || mHalf.Contains(lot) || mP == PwPhase.Half && lot == mLot; }
 
