@@ -3,6 +3,21 @@
 Continues "Second half: the adapter" in docs/handoff/pw-wp5-1231.md, which has the design, the switch and the list of what is missing.
 The take's contract is the list "WP5's adapter must" in docs/handoff/pw-take-review-1231.md on bugfix/pw-take-review-1231 (0b6a4ba473, not merged here).
 
+## Start here: trap finished (2026-12-31)
+
+Done:
+- ts3fixes compiles EA 1.69 and Steam 1.67 (head f528415c17 code): rc 0, 0 unresolved.
+- `PersistWriter.Begin` leaves the trap's lists empty, both editions [verified: decompiled ScriptCore, EA 1.69 and Steam 1.67]. `Begin` only clears `mVisited`; `mObjectsInOrder` and `TaskStateCollection.mTasks` start as new lists. Zero stays the compare.
+- `NatSeal` 1 = more steps: `PwAdapter.Slice`, `case PwPhase.Seal` (CloudedPwAdapterCore.cs). `RecSeal` runs once; script hit, EA writer count and trap run on every step. Abort, page-in and load between steps end through `NatClose`.
+- GameTest `GameTrap`: the trap on `PwRecGame.Trap/Held/Drop` with fakes of the game types.
+- Mutants: recloudwriteslice 181 killed, 1 survived; the survivor (`int rc = -100`, never read) was equivalent and its mutant removed, set not rerun. adapter.ts 34 of 34. pagewriter/run.ts rc 0 (306674 checks).
+
+Open:
+1. Native split seal (pw-wp1) with the -22 object count, then `kSealCounted = true` (CloudedPwAdapter.cs). Until then the session step is refused, so no take passes.
+2. docs/51 "A3" line: NOT added. No text for it was found in the handoffs or _selftest-logs searched.
+3. Name map compare and Outsider check (C:\ts3wt\_selftest-logs\pw-static-slots-design-1231.md): not started.
+4. selftest-all, gate-check, build registration, game: not run.
+
 ## Start here: seventh session (2026-12-31)
 Done: `PreSaveRecords` has tests (fe41fe0a3d). `PwRecGame` and `PwPort.NatSlice`/`Rec*` have tests (GameTest.cs, fakes of the game; run.ts cuts the port members out of CloudedPwAdapter.cs).
 Fault fixed [verified by that test]: `PwRecGame.Seed` wrote the header into its own stream and left `PersistWriter.mWriter` null, so no record could be written; it now calls `RwsWriterRecords.WriteHeader`.
