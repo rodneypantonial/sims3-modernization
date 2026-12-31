@@ -77,7 +77,8 @@ static void PwEaNote(void*, uint32_t us, uint32_t bytes) {
 static bool PwNatOpenNow() { return g_pwSess.depth != 0; }
 static void PwNatAbort() { PwNatClose(&g_pwSess); }
 // 0 = open: run the managed seed, then PwNatStart(t, &g_pwOps, ids, n). Sim thread.
-static int PwNatOpen(DWORD lot, ClU64 id) {
+// -2 = no world, EA is writing a save, or the lot is not there or has no objects: nothing was opened.
+static int PwNatOpen(ClU64 id) {
     static const uint32_t rows[] = {CL_NEW_TAGGED, CL_PKG_CTOR,  CL_CTX_CTOR, CL_CTX_DTOR, CL_SET_INIT,  CL_SET_FILL,    CL_SET_DTOR,
                                     CL_WR_CTOR,    CL_WR_INIT,   CL_WR_DTOR,  CL_SET_MODE, CL_TAB_CTOR,  CL_TAB_DTOR,    CL_TAB_SAVE,
                                     CL_SCRIPT_SAVE, CL_SCRIPT_END, PW_RES_OPEN, PW_RES_CLOSE, PW_HT_RESET, PW_SET_VER,  PW_SET_TAB,
@@ -88,6 +89,10 @@ static int PwNatOpen(DWORD lot, ClU64 id) {
                                {{PwEaPkg, PwEaPkgClose}, {PwEaSet, PwEaSetClose}, {PwEaCtx, PwEaCtxClose}, {PwEaTable, PwEaTableClose},
                                 {PwEaScript, PwEaScriptClose}, {PwEaRes, PwEaNone}},
                                PwEaScriptOpen, PwEaScriptEnd, PwEaFinish, PwEaCommit, PwEaScriptBytes, PwEaNote};
+    const DWORD wm = ClWorld();  // the same checks as ClOutBeginImpl
+    if (!wm || !Readable((const void*)(uintptr_t)wm, 0xB4) || !CL_RB(wm + 0x41) || CL_RB(wm + 0x45)) return kPwNatLot;
+    const DWORD lot = ClFindLotWalk(id);
+    if (!lot || !CL_RD(lot + 0x2D0) || ClLotObjects(lot) <= 0) return kPwNatLot;
     return PwNatOpen(&g_pwSess, &ea, lot, id);
 }
 static int PwNatSeal(PwNat* t) { return PwNatSeal(&g_pwSess, t); }  // on 0 the page is g_pwEa.temp, not yet moved to g_pwEa.page
