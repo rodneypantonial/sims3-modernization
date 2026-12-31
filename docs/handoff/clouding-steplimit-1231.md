@@ -34,3 +34,29 @@ Cause list: `clouding-freeze-inventory-1231.md` in the ts3wt `_selftest-logs` fo
 - Red on base f1e9048594 too: `cloudeds2`, `cloudedtimestatue` (fill scan line lacked the `FevPageHold(id)` term in their regex), fixed in 77b9bd2df5. Still open: `cloudedcensus` (§220.4).
 - Slow suites rerun with a long timeout, all rc 0: `cloudinggates`, `farsimshells`, `householdexempt`, `recloud`, `rhhousehold`, `saveaudit`, `savebarrier`.
 - Mutants NOT run (lane runs refused). Native not touched. No game run, gate-check, `selftest-all`, registered build, PLAN.md or docs/index.md entry.
+
+## Step line format (for repros; built)
+One line per outermost step over 50 ms in ts3native.log (a log prefix may precede it, so match unanchored):
+`clouding-step: ms=<%.1f> path=<name> lot=0x<16 hex> objects=<n> state=<play|pause|load|save|unknown> inner=<a>b, or -> inner-ms=<%.1f>`
+Example: `clouding-step: ms=250.5 path=cb-step lot=0x0000000000000000 objects=0 state=play inner=run-checks>pagein-finish inner-ms=220.0`
+Regex: `clouding-step: ms=([0-9.]+) path=(\S+) lot=0x([0-9A-F]{16}) objects=(\d+) state=(\w+) inner=(\S+) inner-ms=([0-9.]+)`
+
+Declaring a limit: NOT BUILT YET. Planned job key in the queue JSON (queue.ts rejects unknown keys today, so do not use it before
+it lands): `"stepLimit": { "maxMs": 300, "why": "reason text" }`; no key = 200.
+
+## Plan for the open items (worked out by the third agent, no code changed)
+- Time shared callees, not each caller: rename the CbPageIn body and time it in a `CbPageIn` wrapper (path `pagein`; covers save,
+  travel, recloud-in, unit and harness calls). Anchors to move: `static bool CbPageIn(` in selftests cloudedsliced, cloudedcensus
+  (:60, :639), cloudedspawngate, csldeferredcatchup.
+- `SpiSliceRest` path `flush`; `UdTick()` call (CloudedBorn.cs:3116) path `desim` (holds DrTick return and UhTick take);
+  `CbFinish` call at CloudedRecloud.cs:3151; `RtCheckWhole` (single return) `sim-check`; move `CbListStep(now)` inside the cb-step
+  try (cloudedlistowed pins that text).
+- Far frame: time the `FsFrame()` call at FarSimShadow.cs:211 as `far-frame`; split a `CsTick()` (summary part of CsRoot) and call
+  it there too, so a far-only job writes a summary. Inner: `far-t4` (Ft4Frame; farview pins `Ft4Frame(now);` order) and `far-scan`
+  (the FsOne slice + FsPassEnd block).
+- Verdict (queue.ts beside `simCheckMax`, over `ruleLog`): state play or unknown over maxMs = FAIL; over 50 = REPORT with worst;
+  clouding work lines (`cloudedborn: `, `clouded-sliced`, `recloud`) but no `clouding-step summary:` = HOLLOW; add `stepLimit` to the
+  Job type and JOB_KEYS with validation. Jobs on builds older than this lane have no summary: they need the key or will read HOLLOW.
+- Repro: `public static string CloudingStepHarness(string ms)` (reflect_call, clamp 1000): busy wait inside CsBegin / CsEnd(kRepro);
+  smoke job with `expectFail` + `expectFailSeen` on `clouding-step: ms=.* path=repro .* state=play`.
+- Native flush line: native cannot tell the state; left open.
