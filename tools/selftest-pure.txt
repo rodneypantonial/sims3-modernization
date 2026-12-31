@@ -761,6 +761,7 @@ tools/selftest/worldview/run.ts PURE
 tools/setup/tuning-defaults.ts PURE
 tools/ts3a-raw-addr-check.ts PURE
 tools/merge-driver.ts
+tools/plan-dedupe.ts
 tools/selftest-cache.ts TIMING
 tools/selftest-trace.ts TIMING
 tools/harness/apply-queue.ts SLOW
