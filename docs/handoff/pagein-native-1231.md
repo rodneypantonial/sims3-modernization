@@ -48,6 +48,5 @@ A cheap first step is one existing page-in queue with this build, only to read `
 
 ## Checks
 - Steam 1.67 and EA 1.69 (`/DTS3A_TABLE`) compile. `costlines` selftest passes.
-- Native selftest, first run: the sliced page-in test passed, then the run stopped at a timing assert in another test
-  (`tailunlock-test.h:261`, `tuRetakeMaxUs < 1000000`) on a busy PC, so the tests after it did not run. Repeat it alone on a quiet PC.
+- Native selftest: ok on the second run. The first stopped at a timing assert in another test (`tailunlock-test.h:261`) on a busy PC.
 - Not done: mutants, `selftest-all`, gate-check, build registration.
