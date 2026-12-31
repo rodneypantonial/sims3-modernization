@@ -406,6 +406,8 @@ static class PwTakeTest
         int n = w.Undos; w.T.Abort(0, PwEvent.Save); Ok(w.Undos == n + 1, "a save asks for owed ids");
         w.T.Abort(0, PwEvent.Quit); Ok(w.Undos == n + 1, "a quit asks for nothing");
         w.UndoMode = 0; w.Now += 60000; w.T.Step(); Ok(w.T.Owed == 0, "owed ids paid at last");
+        w = New(); w.UndoMode = 1; w.T.Begin(L, false); w.At = PwPhase.Release; w.Inside = PwEvent.Save; To(w, PwPhase.Idle);
+        n = w.Undos; w.UndoMode = 0; w.T.Abort(0, PwEvent.Save); Ok(w.T.Owed == 0 && w.Undos == n + 1, "a save takes owed ids back before they are due");
     }
 
     // finding 9: an interrupt from inside a pay call is handled when it returns, not by the next take
