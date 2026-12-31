@@ -430,7 +430,7 @@ namespace Ts3Fixes
             if ((gone & PwState.Native) != 0) Close(PwState.Native);
             if ((gone & PwState.Records) != 0) Close(PwState.Records);
             if (mP != was && e != PwEvent.Done) mTakeWhy = was + "-" + e;
-            if (was == PwPhase.Compare && (e == PwEvent.Done || e == PwEvent.Differs))
+            if (was == PwPhase.Compare && (e == PwEvent.Done || e == PwEvent.Differs) && mPend == PwEvent.More)
                 Counts.Shadow(mLot, mS.Answer == PwEvent.Differs, e == PwEvent.Done, mCause, mFacts, mCtx, mEnded);
             if (mP == PwPhase.End) Finish(was, e);
         }

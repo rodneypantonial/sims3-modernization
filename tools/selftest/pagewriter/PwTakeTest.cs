@@ -354,6 +354,8 @@ static class PwTakeTest
     {
         World w = New(); w.T.Begin(L, true); To(w, PwPhase.EaWrite); w.T.EaDone(L, true); w.F.QuietMiss = true; w.T.Step();
         Ok(w.T.Counts.Takes == 1 && w.T.Counts.Quiet == 0, "a native change seen only at the begin counts as quiet");
+        w = New(); w.T.Begin(L, true); To(w, PwPhase.EaWrite); w.T.EaDone(L, true); w.At = PwPhase.Compare; w.Inside = PwEvent.Save; w.T.Step();
+        Ok(w.T.Counts.Takes == 0, "a compare that a save came into is counted");
     }
 
     static void Special()

@@ -100,6 +100,7 @@ const muts: [string, string, string][] = [
   ['EA\'s page inside a step is lost', 'mPend = PwEvent.LotGone;', ';'],
   ['an undo of a lot that is out', 'G.LotOut(mLot) ? PwEvent.Done : Reattach(mLot)', 'Reattach(mLot)'],
   ['the quiet check of the begin is used', 'mFacts.QuietMiss |= G.Facts(mLot).QuietMiss;', ''],
+  ['an interrupted compare counts', '&& mPend == PwEvent.More)\n                Counts', ')\n                Counts'],
   ['owed ids are forgotten', 'if ((mS.Held & PwState.Ids) != 0) mOwed[mLot] = now;', ''],
   ['owed ids are never tried again', 'if (mOwed.Count != 0) PayAll(false);', ''],
   ['owed ids are tried each step', 'if (all || now >= mOwed[lot]) PayOwed(lot)', 'PayOwed(lot)'],
