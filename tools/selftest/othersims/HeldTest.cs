@@ -26,6 +26,16 @@ static class HeldTest
         Eq("after the cancel", OsVisitCore.Plan(V(true, true, false, false)), OsVisitCore.kSettle);
         OsVisitCore.Visit own = V(true, false, false, true); own.Scope = OsVisitCore.kScopeOwn;
         Eq("own lot: never cancelled", OsVisitCore.Plan(own), OsVisitCore.kHold);
+        OsVisitCore.Visit h = V(true, false, false, false); h.Scope = OsVisitCore.kScopeUnknown;
+        Eq("unknown household: hold", OsVisitCore.Plan(h), OsVisitCore.kHold);
+        h.Homeless = true;
+        Eq("no household, stuck, no goods: exit", OsVisitCore.Plan(h), OsVisitCore.kExitEmpty);
+        h.Goods = 1;
+        Eq("no household, goods: hold", OsVisitCore.Plan(h), OsVisitCore.kHold);
+        h.Goods = 0; h.Stuck = false;
+        Eq("no household, not stuck", OsVisitCore.Plan(h), OsVisitCore.kLive);
+        h.Stuck = true; h.Repo = true;
+        Eq("no household, repo man: hold", OsVisitCore.Plan(h), OsVisitCore.kHold);
         return bad == 0 ? 0 : 1;
     }
 }

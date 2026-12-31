@@ -86,6 +86,46 @@ namespace Ts3Fixes
             return OsVisitCore.Scope(h != null, active != null, h != null && (h == active || OsTravel(h)), there);
         }
 
+        // no household lives there and it is nobody's of ours; asked only with no household Sim on it (scope unknown)
+        static bool OsHomeless(Lot lot)
+        {
+            Household active = Household.ActiveHousehold, travel = Sims3.Gameplay.GameStates.TravelHousehold;
+            return lot != null && lot.EffectiveHousehold == null && lot.Household == null && active != null && OsVisitScope(lot) == OsVisitCore.kScopeUnknown
+                && active.RealEstateManager.FindProperty(lot) == null && (travel == null || travel.RealEstateManager.FindProperty(lot) == null);
+        }
+
+        static PoliceSituation OsOfficerFor(Sim burglar, out Sim cop)
+        {
+            cop = null;
+            foreach (Sim x in Sims3.Gameplay.Queries.GetObjects<Sim>())
+            {
+                PoliceSituation p = ServiceSituation.FindServiceSituationInvolving(x) as PoliceSituation;
+                if (p != null && p.Worker == x && OsVisitValue(typeof(PoliceSituation), "mBurglar", p) == (object)burglar) { cop = x; return p; }
+            }
+            return null;
+        }
+
+        static bool OsCurfewCall(PoliceSituation officer)
+        {
+            if (officer == null) return false;
+            System.Collections.ICollection teens = (System.Collections.ICollection)OsVisitValue(typeof(PoliceSituation), "Teens", officer);
+            return (bool)OsVisitValue(typeof(PoliceSituation), "IsCurfewSituation", officer) || (teens != null && teens.Count > 0);
+        }
+
+        // no goods, no household: police first, then the burglar. Nothing is moved or paid
+        static void OsVisitExitEmpty(Sim s, BurglarSituation bs, ref string act, ref string why)
+        {
+            string hh;
+            if (CqHousehold(s, out hh) || !OsHomeless(bs.Lot) || bs.StolenObjects.Count > 0) { why = "scope changed"; return; }
+            if ((bool)OsVisitValue(typeof(BurglarSituation), "SituationExited", bs)) return;
+            Sim cop;
+            PoliceSituation officer = OsOfficerFor(s, out cop);
+            if (OsCurfewCall(officer)) { why = "officer on a curfew call"; return; }
+            if (officer != null) officer.Exit();
+            bs.Exit();
+            act = "settle"; why = "no household";
+        }
+
         // a state unchanged for the limit: logged "stuck"; on another household's lot the repo man's Leave is ended (D)
         static void OsVisitWatch(Sim s, ServiceSituation ss, int scope, ref string act, ref string why)
         {
@@ -117,6 +157,8 @@ namespace Ts3Fixes
             }
             v.Stuck = now - m.Since >= Instantiator.kCloudedOtherSimsServiceLimitMin;
             v.QueueEmpty = s.InteractionQueue.Count == 0;
+            v.Homeless = bs != null && OsHomeless(bs.Lot);
+            v.Goods = bs == null ? 0 : bs.StolenObjects.Count;
             int plan = OsVisitCore.Plan(v);
             if (plan == OsVisitCore.kNudgeD && ss.Worker == s)
             {
@@ -130,6 +172,7 @@ namespace Ts3Fixes
                 if (s.CurrentInteraction != null) s.InteractionQueue.CancelInteraction(s.CurrentInteraction, false);
                 act = "nudge"; why = "cancel fight or theft";
             }
+            else if (plan == OsVisitCore.kExitEmpty && bs != null && ss.Worker == s) OsVisitExitEmpty(s, bs, ref act, ref why);
             else if (plan == OsVisitCore.kSettle && bs != null && ss.Worker == s) OsVisitSettle(s, bs, child, m, ref act, ref why);
             else if (plan == OsVisitCore.kSettleRepo && ss.Worker == s) OsVisitSettleRepo(s, ss, ref act, ref why);
             else if (scope == OsVisitCore.kScopeOther && (v.Fought || v.StealRunning)) why = "fight, theft or repossession running";
@@ -147,16 +190,10 @@ namespace Ts3Fixes
             Household home = lot.EffectiveHousehold;
             if ((bool)OsVisitValue(typeof(BurglarSituation), "SituationExited", bs)) return;
 
-            PoliceSituation officer = null; Sim cop = null;
-            foreach (Sim x in Sims3.Gameplay.Queries.GetObjects<Sim>())
-            {
-                PoliceSituation p = ServiceSituation.FindServiceSituationInvolving(x) as PoliceSituation;
-                if (p != null && p.Worker == x && OsVisitValue(typeof(PoliceSituation), "mBurglar", p) == (object)s) { officer = p; cop = x; break; }
-            }
-            bool curfew = officer != null && (bool)OsVisitValue(typeof(PoliceSituation), "IsCurfewSituation", officer);
-            System.Collections.ICollection teens = officer == null ? null : (System.Collections.ICollection)OsVisitValue(typeof(PoliceSituation), "Teens", officer);
-            int teenCount = teens == null ? 0 : teens.Count;
-            if (curfew || teenCount > 0) { why = "officer on a curfew call"; return; }
+            Sim cop;
+            PoliceSituation officer = OsOfficerFor(s, out cop);
+            if (OsCurfewCall(officer)) { why = "officer on a curfew call"; return; }
+            bool curfew = false; int teenCount = 0;   // refused above
 
             if (m.Verdict == 0)
             {

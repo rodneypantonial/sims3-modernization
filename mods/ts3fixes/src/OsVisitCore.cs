@@ -50,18 +50,22 @@ namespace Ts3Fixes
             }
         }
 
-        public const int kLive = 0, kHold = 1, kNudgeD = 2, kSettle = 3, kSettleRepo = 4, kCancel = 5;
+        public const int kLive = 0, kHold = 1, kNudgeD = 2, kSettle = 3, kSettleRepo = 4, kCancel = 5, kExitEmpty = 6;
 
         public struct Visit
         {
             public int Scope, Child;
             public bool Repo, Stuck, QueueEmpty, Fought, StealRunning;     // Stuck: child unchanged for the limit
             public bool Nudged;                                            // this state had its nudge or cancel already: no second one
+            public bool Homeless;                                          // no household lives there, the active one known and not there
+            public int Goods;                                              // StolenObjects left
         }
 
         // not another household's: never touched, kHold only says it is stuck (the log line)
         public static int Plan(Visit v)
         {
+            // no household to give goods back to: a stuck burglar with none leaves
+            if (v.Homeless && !v.Repo) return !v.Stuck ? kLive : v.Goods == 0 ? kExitEmpty : kHold;
             if (v.Scope != kScopeOther) return v.Stuck ? kHold : kLive;
             if (!v.Repo) return !(v.Fought || v.StealRunning) ? kSettle : v.Stuck && !v.Nudged ? kCancel : kHold;
             if (v.Child != kRepoLeave) return v.StealRunning && !v.Stuck ? kHold : kSettleRepo;

@@ -68,6 +68,9 @@ check('held rules', heldRules(heldCores, ''));
 const heldMutants: [string, string, string][] = [
   ['OsVisitCore.cs', 'v.Stuck && !v.Nudged ? kCancel : kHold', 'kHold'],
   ['OsVisitCore.cs', 'v.Stuck && !v.Nudged ? kCancel', 'v.Stuck ? kCancel'],
+  ['OsVisitCore.cs', 'v.Goods == 0 ? kExitEmpty : kHold', 'kExitEmpty'],
+  ['OsVisitCore.cs', '!v.Stuck ? kLive : v.Goods', 'v.Goods'],
+  ['OsVisitCore.cs', 'v.Homeless && !v.Repo', 'v.Homeless'],
 ];
 if (process.argv.includes('--mutate')) {
   for (const [f, a, b] of heldMutants) check('SURVIVED held ' + a + ' -> ' + b, heldCores[f].includes(a) && !heldRules({ ...heldCores, [f]: heldCores[f].replace(a, b) }, '-m'));
