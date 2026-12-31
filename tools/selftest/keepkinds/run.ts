@@ -58,6 +58,7 @@ const mutants: [string, string, string][] = [
   ['gangway kind ignores the world', 'return switchOn && isGangway && !hullBound && portWorld && !hhExempt;', 'return switchOn && isGangway && !hullBound && !hhExempt;'],
   ['named warp: names ignored (targets cloud)', 'return warp && (!narrowOn || named || hhExempt);', 'return warp && !narrowOn;'],
   ['named warp ignores the switch', 'return warp && (!narrowOn || named || hhExempt);', 'return warp && (named || hhExempt);'],
+  ['keep re-cloud: refusal names the wrong gate', 'hhLot ? "household-lot" : exemptSimOn', 'hhLot ? "exempt-sim" : exemptSimOn'],
   ['keep re-cloud: household lot re-clouded', 'return switchOn && nativeOk && hhKnown && !hhLot && !exemptSimOn && RecloudKeepKinds(kinds);', 'return switchOn && nativeOk && hhKnown && !exemptSimOn && RecloudKeepKinds(kinds);'],
   ['keep re-cloud: unknown-household lot re-clouded', 'return switchOn && nativeOk && hhKnown && !hhLot && !exemptSimOn && RecloudKeepKinds(kinds);', 'return switchOn && nativeOk && !hhLot && !exemptSimOn && RecloudKeepKinds(kinds);'],
   ['keep re-cloud: household Sim on the lot ignored', 'return switchOn && nativeOk && hhKnown && !hhLot && !exemptSimOn && RecloudKeepKinds(kinds);', 'return switchOn && nativeOk && hhKnown && !hhLot && RecloudKeepKinds(kinds);'],

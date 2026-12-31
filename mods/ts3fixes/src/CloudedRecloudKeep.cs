@@ -55,7 +55,8 @@ namespace Ts3Fixes
             List<ObjectGuid> cloud = hh == null ? null : CbKeepCloud(lot, wbKnown, CwtSpawnerQuiet(false), null);
             string k = cloud == null ? null : sCbKeepKinds;
             if (!CloudedCore.RecloudKeepGate(RkOn(), RkNativeOn(), hh != null, hh == null || RkHouseholdLot(lot, hh), RkExemptSimOn(lot), k))
-                return "keep set refused (kinds " + (k ?? "-") + ", household / selected / unknown scope or switch)";
+                return "keep set refused (kinds " + (k ?? "-") + ", household / selected / unknown scope or switch) gate="
+                    + CloudedCore.RecloudKeepFail(RkOn(), RkNativeOn(), hh != null, hh == null || RkHouseholdLot(lot, hh), RkExemptSimOn(lot), k);
             Dictionary<ulong, bool> cl = new Dictionary<ulong, bool>();
             foreach (ObjectGuid o in cloud) cl[o.Value] = true;
             Dictionary<ulong, bool> keep = new Dictionary<ulong, bool>();

@@ -1058,6 +1058,11 @@ namespace Ts3Fixes
         {
             return switchOn && nativeOk && hhKnown && !hhLot && !exemptSimOn && RecloudKeepKinds(kinds);
         }
+        // log only: the first gate of RecloudKeepGate that failed
+        public static string RecloudKeepFail(bool switchOn, bool nativeOk, bool hhKnown, bool hhLot, bool exemptSimOn, string kinds)
+        {
+            return !switchOn ? "switch" : !nativeOk ? "native" : !hhKnown ? "household-unknown" : hhLot ? "household-lot" : exemptSimOn ? "exempt-sim" : !RecloudKeepKinds(kinds) ? "kinds" : "none";
+        }
         // docs/370 §215.7: the household reference walk reached the lot only through objects the keep op keeps live (EA's household
         // map tag on the WeatherStone, docs/924 §1.3): the referenced objects never leave, so the reference does not hold the lot.
         // via = ids that put the lot on the walk (0 = not an object, e.g. a wish lot); kept = the op's keep set (null = not a keep op).
