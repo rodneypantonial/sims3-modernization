@@ -35,6 +35,10 @@ if (base !== 'pass') { bad++; console.log(`FAIL adapter: ${base}`); }
 
 if (process.argv.includes('--mutate') && !bad) {
   const muts: [string, string, string][] = [
+    ['children not held', '!PwCheckCore.Hold(mWorld, s, 0, ids.Length)', 'false'],
+    ['rings not read in a slice', 'PwCheckCore.Drain(mWorld, mSnap);   // every slice', '// every slice'],
+    ['rings not read while packing', '{ PwCheckCore.Drain(mWorld, mSnap); return PwEvent.More; }', 'return PwEvent.More;'],
+    ['unknown or differs passes', 'return v.Answer == PwResult.Same ? PwEvent.Done', 'return v.Answer != PwResult.TaskHit ? PwEvent.Done'],
     ['scripts allowed', 'ScriptAllowed(PwScript s) { return false; }', 'ScriptAllowed(PwScript s) { return true; }'],
     ['unknown scripts pass', 'No(PwEvent.TaskCtx, "script-unknown"); return true;', 'return false;'],
     ['refusal said each time', 'mSaid[key] = true;', ''],

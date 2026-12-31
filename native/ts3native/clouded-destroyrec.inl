@@ -60,8 +60,10 @@ static u8 __fastcall ClDrHook(void* iface, void* edx, DWORD lo, DWORD hi) {
     return r;
 }
 // op 0: next seq (-1 = off); 1: flags of record arg (ClDrGet); 2: window open (arg 1) / close (arg 0), returns the depth;
-// 3: capacity
+// 3: capacity; 4: the page writer check's magic (clouded-pw-check.inl), also with the ring off
+static int ClPwCap();
 static int ClDrOpImpl(int op, int arg) {
+    if (op == 4) return ClPwCap();
     if (!g_clDrOn) return -1;
     unsigned __int64 id;
     switch (op) {

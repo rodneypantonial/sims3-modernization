@@ -25,3 +25,24 @@ The new lines in `CloudedPwAdapter.cs`, `CloudedRecloud.cs` and `CloudedSaveGuar
 ## Open
 Contract items 1 (half-out lot in the save matrix) and 5 to 8 were not re-checked against the adapter.
 pwnative and take mutant lists were not run. No gate, no game run.
+
+## Final check joined (second session, 2026-12-31)
+Merged `bugfix/pw-check-review-1231` 63d1a6dcdd, no conflicts. Connecting lines, all in CloudedPwAdapterCore.cs:
+`Hold` for every page object right after the baseline `Seal` in Open (refuses the take), `Drain` at every slice and every pack poll.
+CloudedPwCheck.cs lacked `using Sims3.Gameplay.Core` (the merged tree did not compile). The fake game in PwAdapterTest.cs
+follows the new contract (`StaticsDiffer` answers n, the hash writes `info[0]`, `PwCap`, `LotObject`, `Children`).
+
+Contract answers (from the code):
+- Seal runs before RecOpen: `PwAdapter.Open` calls `PwCheckCore.Seal` in phase Open; `P.RecOpen` is in phase Seed, a later slice.
+- The record writer's Free (`PwRec.Close`) does not run before the final check: the take drops `PwState.Records` only when it
+  swapped, gave up or undid (all after Check; Again runs in Confirm, before the swap). Shadow: closed after Check answered.
+  A failed `PwRec.Open` frees at once, and that take never reaches Check.
+
+Results: pwcheck 240/240 managed + native ok, adapter 169 ok, pagewriter run.ts ok (473609), recloudwriteslice ok, pwnative 0 failed,
+build-fixes rc 0 for EA 1.69 and Steam 1.67 (0 unresolved; TS3_BUILD_DIR must be absolute).
+Adapter mutants 29/30: `no pause` survives, and did so on a1c1a55f4d too (25/26). `PwPlay`'s own pause needs the EaWrite phase,
+which `OutOfPlay() == false` never reaches: not looked into further.
+
+Open: `Hold` is one unsliced call over all page objects (not measured; counted by the 200 ms budget, over = no swap).
+`PwGameWorld.StaticSlots` and `States` are still not filled, so a real Seal refuses with `statics`. No gate, no game run,
+no asi compile (native files are as merged), pwcheck and take mutants not rerun.

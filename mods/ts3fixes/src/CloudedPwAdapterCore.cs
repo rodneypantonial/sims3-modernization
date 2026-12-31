@@ -117,6 +117,8 @@ namespace Ts3Fixes
             if (s == null) return No(v.Answer == PwResult.TaskHit ? PwEvent.TaskCtx : PwEvent.Refused, "baseline " + v.Reason);
             s.Records = new object[0]; s.Fmts = new byte[0]; s.Was = new ulong[0]; s.Loc = new ulong[0];
             mSnap = s;
+            // the children of every page object, before any of them is read. One call, counted in the check's budget.
+            if (!PwCheckCore.Hold(mWorld, s, 0, ids.Length)) return No(PwEvent.Refused, "hold");
             mIndex = new Dictionary<object, int>(new ByRef());
             byte[] doors = new byte[24];
             int d = P.Doors(lot, doors);
@@ -163,6 +165,7 @@ namespace Ts3Fixes
         {
             if (p == PwPhase.Open) return Open(lot);
             if (lot != mLot || mSnap == null) return No(PwEvent.Unknown, "no-take");
+            PwCheckCore.Drain(mWorld, mSnap);   // every slice: the rings overflow. A loss is kept and Check refuses.
             string no;
             int rc;
             switch (p)
@@ -197,7 +200,7 @@ namespace Ts3Fixes
         public PwEvent PackPoll(int take)
         {
             int bytes, rc = P.PackPoll(take, out bytes);
-            if (rc == 0) return PwEvent.More;
+            if (rc == 0) { PwCheckCore.Drain(mWorld, mSnap); return PwEvent.More; }
             if (rc != 1) return No(PwEvent.Fail, "pack " + rc);
             Bytes = bytes;
             return PwEvent.Done;

@@ -15,6 +15,7 @@ sealed class Port : IPwPort, IPwWorld
     RwsHasher mHash; PwSnapCount mCount; int mRec; bool mOpen;
     readonly object[] mObjs = { "a", "b", "c" };
     public void C(string s) { Calls.Add(s); }
+    public void Run1() { PwPlay y = new PwPlay(this); y.Begin(1); y.Step(); y.Step(); }
     public long LiveMs() { return Ms; } public long NowUs() { return Ms * 1000; }
     public bool Exempt(ulong l) { return House; } public bool Gone(ulong l) { return false; } public bool Dirty(ulong l) { return IsDirty; }
     public string Ready(ulong l) { return NotReady; }
@@ -23,19 +24,19 @@ sealed class Port : IPwPort, IPwWorld
     public PwScript[] Scripts(ulong l) { C("scripts"); return NoScripts ? null : Script; }
     public int Doors(ulong l, byte[] b) { C("doors"); b[0] = 5; return DoorsRc; }
     public int NatOpen(ulong l) { C("natopen"); return NatRc; } public int NatStart(ulong[] i) { C(i.Length == 1 && i[0] == 11 ? "natstart" : "natstart-ids"); return StartRc; }
-    public int NatSlice() { C("natslice"); Ms += 3; return NatLeft-- > 0 ? 1 : 0; }
+    public int NatSlice() { C("natslice"); Ms += 3; Creates += Ring; return NatLeft-- > 0 ? 1 : 0; }
     // the temp page: complete after a good seal, gone after a close, the page after the swap
     public int StartRc, NatLeft = 1, SealRc, Lost; public bool Temp;
     public int NatSeal() { C("natseal"); Temp = SealRc == 0; return SealRc; }
     public void NatClose() { C("natclose"); if (Temp && !Out) Lost++; Temp = false; }
     public string RecOpen(ulong l, RwsHasher h) { C("recopen"); mHash = h; mRec = 0; mOpen = true; return RecNo; }
     public int H(object o) { int[] st = new int[1]; long[] hs = new long[1]; return mHash(new object[] { o }, new int[1], hs, st, null, null, 0, 1, 1); }
-    public bool RecStep(out string no) { C("read"); no = H(mObjs[mRec]) == 0 ? null : "stamp"; mRec++; if (InRec != null) InRec(); return mRec == mObjs.Length; }
+    public bool RecStep(out string no) { C("read"); Creates += Ring; no = H(mObjs[mRec]) == 0 ? null : "stamp"; mRec++; if (InRec != null) InRec(); return mRec == mObjs.Length; }
     public string RecSeal(ulong l) { if (SeedTwice) { HashOf = 8; H(mObjs[1]); } return SealNo; }
     public int RecCount() { return mRec + 1 + Extra; } public void RecClose() { if (mOpen) C("recclose"); mOpen = false; }
     public void FreeBuffers() { C("free"); NatClose(); }   // as in the game: both are PwNatAbort
     public bool PackPost(int t, ulong l, byte[] d) { Packed = d; return true; }
-    public int PackPoll(int t, out int b) { b = 1234; return PackRc; } public void PackCancel(int t) { C("packcancel"); }
+    public int PackPoll(int t, out int b) { b = 1234; if (PackWait-- > 0) { Creates += Ring; return 0; } return PackRc; } public void PackCancel(int t) { C("packcancel"); }
     public string Gates(ulong l) { C("gates"); if (InGates != null) InGates(); return GateNo; }
     public string Release(ulong l) { C("release"); Ids = 2; if (InRelease != null) InRelease(); return ReleaseNo; } public string ConfirmGate(ulong l) { return null; }
     public bool Swap(int t, ulong l) { C("swap"); Out = Temp; return Temp; }
@@ -49,15 +50,18 @@ sealed class Port : IPwPort, IPwWorld
     public void Log(string s) { Lines.Add(s); }
     // the world of the final check
     public ulong[] LastWas = new ulong[0];   // no check yet: a named check fails, not a null reference
+    public int Ring, PackWait, HashRc; public bool SlowKids; public ulong Kid; public ulong[] Kids = new ulong[0];
+    public int PwCap() { return PwCheckCore.kPwCap; } public object LotObject() { return this; }
+    public ulong[] Children(ulong id) { C("children"); if (SlowKids) Ms += 300; return Kids; }
     public int IcVersion() { return 23; } public string ExecuteType(ulong id) { return "None"; } public int TaskContexts(ulong[] ids) { return Ctx; }
     public int RecordCount() { return mCount(); } public long SimStamp() { C("base"); return Sim; } public long RecloudGen() { return 7; }
     public IntPtr[] Statics(out IntPtr[] s) { s = new IntPtr[] { (IntPtr)1 }; return new IntPtr[] { (IntPtr)2 }; } public object[] TaskStates() { return new object[0]; }
     public int Stamp(object[] r, byte[] f, ulong[] was, ulong[] loc, int from, int n) { C("stamp"); for (int i = from; i < from + n; i++) was[i] = HashOf; return StampRc; }
-    public int StaticsDiffer(IntPtr[] a, IntPtr[] b) { return 0; }
-    public int Hash(object[] r, byte[] f, ulong[] was, ulong[] loc, int t, int[] info) { C("hash"); LastWas = was; return 0; }
+    public int StaticsDiffer(IntPtr[] a, IntPtr[] b) { return a.Length; }
+    public int Hash(object[] r, byte[] f, ulong[] was, ulong[] loc, int t, int[] info) { C("hash"); LastWas = was; info[0] = HashRc == 0 ? 0 : 1; return HashRc; }
     public ulong LotId() { return 1; } public ulong[] LotIds() { C("lotids"); return Page; } public int ArmCreates() { return 1; }
-    public int CreateHead() { return Creates; } public int DestroyHead() { return 0; } public ulong CreatedId(int s) { return 0; } public ulong DestroyedId(int s) { return 0; }
-    public ulong Holder(ulong i) { return 0; } public ulong LotOf(ulong i) { return 0; }
+    public int CreateHead() { return Creates; } public int DestroyHead() { return 0; } public ulong CreatedId(int s) { return Ring != 0 && s >= Creates - 1 ? (ulong)(100 + s) : 0; } public ulong DestroyedId(int s) { return 0; }
+    public ulong Holder(ulong i) { return 0; } public ulong LotOf(ulong i) { return 2; }
 }
 
 static class T
@@ -115,6 +119,15 @@ static class T
         Port f1 = new Port(); f1.InRelease = delegate { f1.Page = new ulong[] { 11, 12 }; }; Stays(f1, "check lot-ids", "an object more after the release"); Ok(f1.Calls.Contains("reattach"), "undone after the second check");
         Port f2 = new Port(); f2.InRelease = delegate { f2.Creates = 1; }; Stays(f2, "check create-ring", "a create after the release");
         Port f3 = new Port(); f3.InRelease = delegate { f3.Ctx = 1; }; Stays(f3, "check task-contexts 1", "a task after the release");
+        // the connection to the final check: children held, rings read in every slice, unknown, differs and over-budget refuse
+        p = new Port(); p.Run1(); Ok(p.Calls.IndexOf("children") >= 0 && p.Calls.IndexOf("children") < p.Calls.IndexOf("natopen"), "children held before the first read");
+        p = new Port(); p.Kids = new ulong[] { 99 }; Stays(p, "hold", "a child outside the page");
+        Port k = new Port(); k.InGates = delegate { k.Kids = new ulong[] { 11 }; }; Stays(k, "check children id=B", "a move into a slot"); Ok(!k.Calls.Contains("release"), "no release after a move");
+        p = new Port(); p.Ring = 1; p.NatLeft = 4; y = Run(p); Ok(y.Result == "written", "ring read in every slice: " + Last(p));
+        p = new Port(); p.Ring = 1; p.PackWait = 4; y = Run(p); Ok(y.Result == "written", "ring read while packing: " + Last(p));
+        p = new Port(); p.HashRc = 1; Stays(p, "check hash why=1 status=0 records=0", "differs"); Ok(!p.Calls.Contains("release"), "differs: no release");
+        p = new Port(); p.HashRc = -1; Stays(p, "check hash why=1", "unknown"); Ok(!p.Calls.Contains("release"), "unknown: no release");
+        p = new Port(); p.SlowKids = true; Stays(p, "check over-budget", "over budget"); Ok(!p.Calls.Contains("release"), "over budget: no release");
         p = new Port(); p.IsDirty = true; Stays(p, "", "dirty");
 
         p = new Port(); p.NoScripts = true; Stays(p, "script-unknown", "unknown scripts");
