@@ -459,6 +459,22 @@ static class PwTakeTest
         m.Now = t + 10000; Ok(!m.T.Begin(L, false), "a stop cuts a longer pause short");
     }
 
+    // finding 4: how long until a begin can say yes, asked without changing anything
+    static void Waiting()
+    {
+        World w = New(); Ok(w.T.WaitMs(L, false) == 0, "a new lot waits");
+        w.Away = false; w.Say[PwPhase.Check] = PwEvent.Fail; RunPlay(w, false); long left = w.T.WaitMs(L, false);
+        Ok(left > 0 && left <= 10000 && w.T.WaitMs(L, true) == 0 && w.T.WaitMs(L2, false) == 0, "the pause, not for shadow: " + left);
+        w.Now += left - 1; Ok(w.T.WaitMs(L, false) == 1 && !w.T.Begin(L, false), "one ms left"); w.Now++; Ok(w.T.WaitMs(L, false) == 0 && w.T.Begin(L, false), "no ms left");
+        w = New(); w.UndoMode = 1; w.T.Begin(L, false); w.At = PwPhase.Release; w.Inside = PwEvent.Save; To(w, PwPhase.Idle); int undos = w.Undos;
+        Ok(w.T.WaitMs(L, true) > 1, "owed ids: " + w.T.WaitMs(L, true)); w.Now += 100000; Ok(w.T.WaitMs(L, true) == 1 && w.Undos == undos, "due owed ids are asked by the step, not here");
+        w = New(); w.HalfMode = 1; w.Say[PwPhase.Detach] = PwEvent.Differs; w.T.Begin(L, false); Finish(w, false); int halves = w.Halves;
+        Ok(w.T.WaitMs(L, true) > 1, "half out"); w.Now += 100000; Ok(w.T.WaitMs(L, true) == 1 && w.Halves == halves, "a due booking is asked by the step, not here");
+        w = New(); w.CloseThrow = true; w.Say[PwPhase.Open] = PwEvent.Refused; w.Away = false; RunPlay(w, false); w.T.Step(); int n = w.Closes;
+        Ok(w.T.WaitMs(L2, true) == 1000 && w.Closes == n, "unclosed: " + w.T.WaitMs(L2, true));
+        w.LiveThrow = true; Ok(w.T.WaitMs(L2, true) == 1000 && w.T.WaitMs(L, false) == 1000, "no clock");
+    }
+
     // finding 9: a refused booking and a closer that throws are asked less and less often
     static void Backoff()
     {
@@ -682,7 +698,7 @@ static class PwTakeTest
     {
         Watchdog();
         Ok(Enum.GetValues(typeof(PwPhase)).Length == 18 && Steps.Length + Ints.Length == Enum.GetValues(typeof(PwEvent)).Length && Ints.Length == 11, "phase and event lists");
-        Core(); Closers(); AfterSwap(); TakeNumbers(); OwedLimit(); PayInterrupts(); NoRelease(); SaveInStep(); Backoff(); StopPause(); InStep(); Compared(); Drive(); Special(); InPlay(); FailedUndo(); Count();
+        Core(); Closers(); AfterSwap(); TakeNumbers(); OwedLimit(); PayInterrupts(); NoRelease(); SaveInStep(); Backoff(); StopPause(); Waiting(); InStep(); Compared(); Drive(); Special(); InPlay(); FailedUndo(); Count();
         Console.WriteLine(sFail == 0 ? "pagewriter ok (" + sChecks + " checks)" : "FAIL pagewriter: " + sFail + " of " + sChecks);
         return sFail == 0 ? 0 : 1;
     }

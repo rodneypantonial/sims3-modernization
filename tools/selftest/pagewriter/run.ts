@@ -66,6 +66,12 @@ function run(text: string, tag: string): { r: Result; why?: string } {
 const EQUIVALENT: Record<string, string> = {};
 
 const muts: [string, string, string][] = [
+  ['the wait skips the pause', 'ms = Math.Max(ms, w.Until - now);', 'ms = 0;'],
+  ['the wait pauses a shadow take', 'if (!shadow && mWait.TryGetValue', 'if (mWait.TryGetValue'],
+  ['the wait skips owed ids', 'if (mOwed.TryGetValue(lot, out at)) ms', 'if (false) ms'],
+  ['the wait skips a half-out lot', 'if (mHalf.TryGetValue(lot, out at)) ms', 'if (false) ms'],
+  ['the wait skips an open closer', 'if (mUnclosed != 0) ms = Math.Max(ms, mCloseAt - now);', ''],
+  ['the wait throws without a clock', 'return kOwedMs; }', 'return 0; }'],
   ['a stop has no pause', 'bool stopped = mS.Ending == PwEnd.Stopped', 'bool stopped = false && mS.Ending == PwEnd.Stopped'],
   ['a save stop pauses', 's.Free |= e == PwEvent.Save ||', 's.Free |= false ||'],
   ['a shadow stop pauses', '&& !mS.Shadow && !mS.Free', '&& !mS.Free'],

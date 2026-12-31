@@ -326,6 +326,22 @@ namespace Ts3Fixes
             return no == null;
         }
 
+        // ms until Begin of this lot can say yes, 0 = ask now. Changes nothing: the adapter asks before it freezes the lot.
+        public long WaitMs(ulong lot, bool shadow)
+        {
+            try
+            {
+                long now = G.LiveMs(), ms = 0, at;
+                Wait w;
+                if (!shadow && mWait.TryGetValue(lot, out w)) ms = Math.Max(ms, w.Until - now);
+                if (mOwed.TryGetValue(lot, out at)) ms = Math.Max(ms, Math.Max(1, at - now));
+                if (mHalf.TryGetValue(lot, out at)) ms = Math.Max(ms, Math.Max(1, at - now));
+                if (mUnclosed != 0) ms = Math.Max(ms, mCloseAt - now);
+                return ms;
+            }
+            catch (Exception ex) { Threw(ex); return kOwedMs; }
+        }
+
         // One slice, or the whole final part. In phase EaWrite the caller runs EA's writer from its gates on and calls
         // EaDone in a finally; a Step instead means that it gave up.
         public void Step()

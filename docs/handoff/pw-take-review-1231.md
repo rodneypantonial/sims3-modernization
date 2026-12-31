@@ -142,3 +142,7 @@ No source changed. Head of the code is still 8ae4280020. Edits below were worked
 **6, not looked at yet:** read `CiReattach` (`CloudedIdentity.cs:821`) and its callers, `docs/1000` around line 103, `docs/370` line 3187.
 
 Tools for the next agent, in `build/scratch/` of the worktree (git-ignored): `node build/scratch/idx.mjs "<mutant name>" ...` prints the `--only` numbers; `node build/scratch/ed.mjs <file> <pairs.json>` does exact one-time replacements.
+
+## Fourth agent (2026-12-31): 7, 8, 9, 5 and 4 fixed (one commit each); 6 still open
+`CloudedPwTake.cs` only, `cloudedownpage` stays 0. Limit: `Abort` called from inside a step returns before it has paid, so `Owed`/`HalfOwed` read right after that call can be old.
+Adapter (not edited): ask `WaitMs(lot, shadow)` before `RcOut`; above 0, do not freeze the lot, and use a refusal text without " in flight". `Begin` stays the final check.
