@@ -115,7 +115,7 @@ const SHAPES: Shape[] = [
   ['ident: destroy log gate', 'CloudedIdentity.cs', 'int act = CloudedIdentityCore.DestroyLog(watch, by.Contains("Plant.Dispose"), sCiMarkLogged, 64);', ['DestroyLog(watch,', 'DestroyLog(false,']],
   ['ident: alive-gone where', 'CloudedIdentity.cs', 'if (g == null || g.HasBeenDestroyed) return null;', ['if (g == null || g.HasBeenDestroyed) return null;', 'if (g == null) return null;']],
   ['ident: walk object on lot', 'CloudedIdentity.cs', 'if (g != null) return CloudedIdentityCore.ObjOn(g is Sim, g is Lot, player, !(g is Sim) && g.HasBeenDestroyed, delegate { return g.LotCurrent == lot; });', ['ObjOn(g is Sim, g is Lot, player,', 'ObjOn(g is Sim, g is Lot, false,']],
-  ['ident: walk career location', 'CloudedIdentity.cs', 'else if (cl != null) on = cl.Owner != null && cl.Owner.LotCurrent == lot;', ['cl.Owner.LotCurrent == lot;', 'false;']],
+  ['ident: walk career location', 'CloudedIdentity.cs', 'return cl != null && cl.Owner != null && cl.Owner.LotCurrent == lot;', ['cl.Owner.LotCurrent == lot;', 'false;']],
   ['ident: walk throw = holder', 'CloudedIdentity.cs', 'catch (Exception) { on = true; key += " (threw)"; }', ['{ on = true; key += " (threw)"; }', '{ }']],
   ['ident: household or unknown holder refuses', 'CloudedIdentity.cs', 'int step = CloudedIdentityCore.Step(on, player);\r\n            if (step == CloudedIdentityCore.kStepRefuse) { refuse = "household or unknown Sim holds " + key; return; }', ['Step(on, player)', 'Step(on, false)']],
   ['ident: NPC holder = hit', 'CloudedIdentity.cs', 'if (step == CloudedIdentityCore.kStepHit) { if (!hits.Contains(key)) hits.Add(key); return; }', ['{ if (!hits.Contains(key)) hits.Add(key); return; }', '{ return; }']],

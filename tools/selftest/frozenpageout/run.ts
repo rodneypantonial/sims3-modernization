@@ -115,14 +115,13 @@ function pins(s: Record<string, string>, xml: string): string[] {
   need(fp.includes('const int kFpo = 6513;') && offs.length >= 8 && offs.every((n) => n <= 36), 'counters inside 6513-6549');
   // ---- S2 ----
   const fo = s['FarObj.cs'], sg = s['CloudedSpawnGate.cs'];
-  const iter = rc.slice(rc.indexOf('static IEnumerator<bool> RcOutIter'), rc.indexOf('static List<ulong> RcLotIds'));
-  const det = rc.slice(rc.indexOf('static void RcSliceDetach('), rc.indexOf('// ---- sliced drop (docs/370'));
+  const iter = rc.slice(rc.indexOf('static IEnumerator<bool> RcOutIter'), rc.indexOf('static void RcSliceTimers('));
   need(/IEnumerator<bool> it = RcOutTry\(id, sliced, ans, false\);\r?\n            while \(it\.MoveNext\(\)\) \{ \}/.test(rc), 'RcOutBody drives the iterator to its end (one body for both ways)');
   need(/static IEnumerator<bool> RcOutTry\(ulong id, bool sliced, string\[\] ans, bool stepped\)\s*\{\s*IEnumerator<bool> it = RcOutIter\(id, sliced, ans, stepped\);\s*while \(it\.MoveNext\(\)\) yield return it\.Current;\s*UhRefused\(id, ans\[0\], false\);\s*\}/.test(rc), 'RcOutTry: passes every step of the one body on, then asks the refusal release');
   need((iter.match(/if \(stepped[^\n]*yield return true;/g) ?? []).length >= 4 && !/\breturn\b[^;\n]*;/.test(iter.replace(/delegate\([^)]*\)\s*\{[^{}]*\}|yield return (true|false);|yield break;/g, '')), 'RcOutIter: F steps yield only when stepped, no plain return left');
   need(iter.indexOf('FrozenPageOutCore.SameIds(vector, now)') > 0 && iter.indexOf('FrozenPageOutCore.SameIds(vector, now)') < iter.indexOf('RhRecloudGate(lot)') && iter.indexOf('FpoGlobalRelease(id, true)') < iter.indexOf('RhRecloudGate(lot)'), 'census guard and Global release come before the gates that change the world');
-  need(iter.indexOf('FpoGlobalHold(vector)') > iter.indexOf('RcCensus(id, vector)') && iter.indexOf('FpoGlobalRelease(id, true)') > 0 && iter.indexOf('FpoGlobalRelease(id, true)') < iter.indexOf('RcSliceDetach(sl)') && det.indexOf('FpoGlobalRelease(s.Id, true)') > 0 && det.indexOf('FpoGlobalRelease(s.Id, true)') < det.indexOf('AcCapture(lot, s.Id, s.Drop)'), 'Global hold after the census, release before AcCapture');
-  need(iter.slice(iter.indexOf('SameIds(vector, now)'), iter.indexOf('RcSliceDetach(sl)')).indexOf('yield return') < 0, 'no yield between the census guard and the drop start (the native write is one step, S7)');
+  need(iter.indexOf('FpoGlobalHold(vector)') > iter.indexOf('RcCensus(id, vector)') && iter.indexOf('FpoGlobalRelease(id, true)') > 0 && iter.indexOf('FpoGlobalRelease(id, true)') < iter.indexOf('RcSliceTimers(sl)'), 'Global hold after the census, release before AcCapture');
+  need(iter.slice(iter.indexOf('SameIds(vector, now)'), iter.indexOf('RcSliceTimers(sl)')).indexOf('yield return') < 0, 'no yield between the census guard and the drop start (the native write is one step, S7)');
   need(rc.includes('r = inF ? FpoFDrive() : RcRun(op); if (r == null && (sRcSlice != null || sFpoIt != null))') && rc.includes('if (sRcSlice == null && sFpoIt == null) sRcJob = null;'), 'RcStep: F goes on through FpoFDrive, the job stays while F is pending');
   need(rc.includes('FpoFCancel(l.LotId, why); if (sRcSlice != null) RcSliceFlush(l.LotId, why);') && rc.includes('if (sFpoIt != null) FpoFCancel(sFpoItId, why);'), 'a reader flush cancels F (household Sim insert / run, save, quit, travel)');
   const fcw = fp.slice(fp.indexOf('static string FpoFCancelWhy()'), fp.indexOf('static void FpoFCancel('));
@@ -142,7 +141,7 @@ function pins(s: Record<string, string>, xml: string): string[] {
   const rsAt = iter.indexOf('FpoResetIter(lot, vector, rw, rn)');
   need(rsAt > iter.indexOf('FpoGlobalHold(vector)') && rsAt < iter.indexOf('RcStage("facts') && /if \(stepped\)\s*\{\s*\/\/ F step 6[\s\S]*?FpoResetIter\(lot, vector, rw, rn\)[\s\S]*?while \(rs\.MoveNext\(\)\) yield return true;/.test(iter), 'S3: the reset step sits between the census / Global hold and the facts, stepped only, one yield per MoveNext');
   need(/if \(rn\[0\] > 0\) \{ vector\.Clear\(\); before = RcCensus\(id, vector\); RkTrim\(id, vector\); pose = RcPose\(id, RkOn\(id\) \? sRkKeep : null\); fieldRefs = RcRefs\(vector\); FpoGlobalHold\(vector\); \}/.test(iter) && /if \(rw\[0\] != null\)[\s\S]*?yield break;/.test(iter), 'S3: a reset reads the census again, a refusal ends the op');
-  need(iter.includes('sl.GapIds = RcLotIds(id); if (stepped) FpoGlobalRehold(id);') && det.indexOf('if (s.Stepped) FpoGlobalRehold(s.Id);') > det.indexOf('AcCapture(lot, s.Id, s.Drop)') && det.indexOf('if (s.Stepped) FpoGlobalRehold(s.Id);') < det.indexOf('MrpMark(lot, s.Id, true)'), 'S3: the Global hold goes on right after AcCapture (stepped only) and covers a detach gap');
+  need(iter.includes('sl.Stepped = stepped;') && /static void RcSliceTimers\(RcSlice s\)\s*\{\s*AcCapture\(s\.Lot, s\.Id, s\.Drop\);[^\n]*\r?\n\s*if \(s\.Stepped\) FpoGlobalRehold\(s\.Id\);/.test(rc) && rc.indexOf('if (!gap) RcSliceTimers(s);') < rc.indexOf('MrpMark(lot, s.Id, true)'), 'S3: the Global hold goes on right after AcCapture (stepped only)');
   need(/FpoGlobalEnd[\s\S]*?else if \(sFpoHeldState == 1\) FpoGlobalShift\(FrozenPageOutCore\.GlobalRelease\(dt, FrozenPageOutCore\.kGlobalHoldTicks, false\), dtPart\);/.test(fp), 'S3: the drop end gives a survivor hold plus the frozen time back');
   need(/static void FpoGlobalRehold\(ulong id\)\s*\{\s*if \(sFpoHeldState != 2 \|\| !FpoFrozen\(id\)\) return;/.test(fp), 'S3: rehold only after the release, only for the frozen lot');
   const sc = fp.slice(fp.indexOf('static string FpoResetScan('), fp.indexOf('static IEnumerator<bool> FpoResetIter('));
@@ -474,8 +473,8 @@ if (MUTATE) {
     ['CloudedRecloud.cs', 'reset step own yield dropped', 'while (rs.MoveNext()) yield return true;', 'while (rs.MoveNext()) { }'],
     ['CloudedRecloud.cs', 'reset refusal ignored', 'if (rw[0] != null)', 'if (false)'],
     ['CloudedRecloud.cs', 'census not read again after a reset', 'if (rn[0] > 0) { vector.Clear();', 'if (false) { vector.Clear();'],
-    ['CloudedRecloud.cs', 'rehold dropped', 'if (stepped) FpoGlobalRehold(id);', ''],
-    ['CloudedRecloud.cs', 'rehold on the one-call path', 'if (stepped) FpoGlobalRehold(id);', 'FpoGlobalRehold(id);'],
+    ['CloudedRecloud.cs', 'rehold dropped', 'if (s.Stepped) FpoGlobalRehold(s.Id);', ''],
+    ['CloudedRecloud.cs', 'rehold on the one-call path', 'if (s.Stepped) FpoGlobalRehold(s.Id);', 'FpoGlobalRehold(s.Id);'],
     ['CloudedFrozenPageOut.cs', 'drop end loses the frozen time', 'else if (sFpoHeldState == 1) FpoGlobalShift(FrozenPageOutCore.GlobalRelease(dt, FrozenPageOutCore.kGlobalHoldTicks, false), dtPart);', 'else if (sFpoHeldState == 1) FpoGlobalShift(-FrozenPageOutCore.kGlobalHoldTicks);'],
     ['CloudedFrozenPageOut.cs', 'rehold without a release', 'if (sFpoHeldState != 2 || !FpoFrozen(id)) return;\n            try { FpoGlobalShift(FrozenPageOutCore.kGlobalHoldTicks);', 'if (!FpoFrozen(id)) return;\n            try { FpoGlobalShift(FrozenPageOutCore.kGlobalHoldTicks);'],
     ['CloudedFrozenPageOut.cs', 'household user not refused', 'if (IsPlayerSim(u)) { c[kFpo + 22]++; return FrozenPageOutCore.HouseholdUser(g.GetType().Name); }', 'if (false) { c[kFpo + 22]++; return FrozenPageOutCore.HouseholdUser(g.GetType().Name); }'],

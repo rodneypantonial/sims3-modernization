@@ -577,7 +577,7 @@ namespace Ts3Fixes
                 {
                     float[] b = new float[4];
                     m.Box = HpBox(lot, out b[0], out b[1], out b[2], out b[3]) ? b : null;
-                    m.LotId = lot.LotId; m.At = 0; m.Nc.Clear(); m.Vc.Clear();   // Nc: collected only, RtNcCancelNow sends
+                    m.LotId = lot.LotId; m.At = 0; m.Rx = 0; m.Nc.Clear(); m.Vc.Clear();   // Nc: collected only, RtNcCancelNow sends
                 }
                 for (bool first = true; m.At < m.L.Count; first = false)
                 {
@@ -601,10 +601,12 @@ namespace Ts3Fixes
                         RtNc c = RtNcAsk(s, r, lot.LotId);
                         if (c != null) { m.Nc.Add(c); continue; }
                     }
+                    // whole check only (commit): the pre-check cancels through RtNcCancelNow, once nothing else holds the lot
+                    if (crosses && !x.Hh && !m.Cancel && over == kRtLate && RxCancel(s, lot, "planned-route-crosses")) { m.Rx++; continue; }
                     if (crosses) return "a planned route crosses the lot: " + RcSimName(s) + " held=" + sRtHeld + RtIds(s) + " (retry)";
                     return "a Sim is on the lot or heads there: " + RcSimName(s) + " " + r + " (retry)";
                 }
-                return null;   // no Sim holds it but the ones in m.Nc; the other lot gates are the caller's
+                return m.Rx > 0 ? "a planned route crosses the lot: cancelled " + m.Rx + " (retry)" : null;   // no other Sim holds it but the ones in m.Nc; the other lot gates are the caller's
             }
             catch (Exception x) { return "Sim check threw " + x.GetType().Name + " (unknown scope)"; }
             finally { sRkScan = null; }
@@ -694,7 +696,7 @@ namespace Ts3Fixes
             public List<Vector3> Dests = new List<Vector3>();   // household groups only: where the Sim's and its vehicle's route end
             public RtMover Driver; public int Drivers;   // a non-routing Sim in a vehicle: the routing movers with the same one (RtPair)
         }
-        sealed class RtMovers { public List<RtMover> L = new List<RtMover>(); public List<RtNc> Nc = new List<RtNc>(); public int At; public ulong LotId; public float[] Box; public bool Cancel, Clear, Pass; public List<Sim> Vc = new List<Sim>(); }
+        sealed class RtMovers { public List<RtMover> L = new List<RtMover>(); public List<RtNc> Nc = new List<RtNc>(); public int At, Rx; public ulong LotId; public float[] Box; public bool Cancel, Clear, Pass; public List<Sim> Vc = new List<Sim>(); }
 
         // every Sim with its position and its group, once per scan; routes are read later and only where a lot needs them (RtRead)
         static RtMovers RtScan(Sim[] sims)

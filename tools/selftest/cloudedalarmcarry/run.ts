@@ -28,8 +28,10 @@ if ((ac.match(/AcScopeOk\(lot\)/g) ?? []).length < 2) fail('capture and apply mu
 if (!ac.includes('Household.ActiveHousehold != null')) fail('unknown scope (no active household) must refuse');
 // order: capture before the drop, apply before the catch-up
 const rc = src('CloudedRecloud.cs');
-const cap = rc.indexOf('AcCapture(lot, id, rkDrop);'), drop = rc.indexOf('RcStage("destroy");');
-if (!(cap > 0 && cap < drop)) fail('RcOut: AcCapture must run before the drop');
+// gap detach: AcCapture sits in RcSliceTimers, called by the commit (gap) or RcSliceDetach, both ahead of the destroy stage
+const cap = rc.indexOf('RcSliceTimers(sl); sl.GapKept'), drop = rc.indexOf('RcStage("destroy");');
+const timers = rc.slice(rc.indexOf('static void RcSliceTimers('), rc.indexOf('static List<ulong> RcLotIds(')), det = rc.slice(rc.indexOf('static bool RcSliceDetach('), rc.indexOf('// ---- sliced drop (docs/370'));
+if (!(cap > 0 && cap < rc.indexOf('else RcSliceDetach(sl);') && rc.indexOf('else RcSliceDetach(sl);') < drop && timers.includes('AcCapture(s.Lot, s.Id, s.Drop);') && det.includes('if (!gap) RcSliceTimers(s);'))) fail('RcOut: AcCapture must run before the drop');
 const fin = between(rc, 'static void RcFinish(CbCheck k, Lot lot)', 'RcHullRebind();');
 const ap = fin.indexOf('AcApply(lot, k.Id, r.OutT);'), cx = fin.indexOf('CxRecloud(lot, k.Id, r.OutT');
 if (!(ap > 0 && ap < cx)) fail('RcFinish: AcApply must run before CxRecloud');
@@ -117,7 +119,7 @@ const cph = src('ChildPlaceholderAlarm.cs');
 if (!cph.includes('sCphStart.Invoke(p, null);') || !cph.includes('GetMethod("StartAlarm", kInstAll)')) fail('the placeholder must get its alarm from EA code');
 if (/Rematerialize\(|Instantiate\(|\.Destroy\(|SetObjectToReset|SetPosition/.test(cph.replace(/\/\/.*/g, ''))) fail('the placeholder repair must never make, move, reset or delete anything');
 const ph = fin.indexOf('CphPageIn(lot, "recloud"); CphCheckKids(lot, k.Id);');
-if (!(ph > ap && rc.indexOf('CphNote(lot, id, rkDrop);') > cap)) fail('placeholder: noted at the page-out, repaired after AcApply');
+if (!(ph > ap && det.includes('CphNote(lot, s.Id, s.Drop);'))) fail('placeholder: noted at the page-out, repaired after AcApply');
 const born = src('CloudedBorn.cs');
 if (!born.includes('CphPageIn(lot, "pagein");') || !born.includes('CphWorldStart();')) fail('placeholder: repaired at the world start and at a deferred home\'s page-in');
 if (!cph.includes('"childplaceholder: resident child without body and without placeholder sim="')) fail('a lost child must be logged');

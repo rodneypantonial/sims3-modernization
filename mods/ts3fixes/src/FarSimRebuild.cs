@@ -169,12 +169,19 @@ namespace Ts3Fixes
         }
 
         // a visit, party or group shared with a household Sim or held at its home, a party invitation, or on the way to its home
-        static bool TieGuest(Sim s, SimDescription d, Household hh)
+        // heading to the household home, or in a situation on it: the household is in it now (the NPC cancel keeps only this of the ties)
+        static bool TieVisiting(Sim s, Household hh)
         {
             Lot home = hh.LotHome;
-            if (home != null && UdHeading(s, home)) return true;
+            if (home == null) return false;
+            if (UdHeading(s, home)) return true;
+            foreach (Situation x in s.Autonomy.SituationComponent.Situations) if (x.Lot == home) return true;
+            return false;
+        }
+        static bool TieGuest(Sim s, SimDescription d, Household hh)
+        {
+            if (TieVisiting(s, hh)) return true;
             List<Situation> his = s.Autonomy.SituationComponent.Situations;
-            if (home != null) foreach (Situation x in his) if (x.Lot == home) return true;
             foreach (Sim h in hh.AllActors)
                 foreach (Situation x in h.Autonomy.SituationComponent.Situations)
                 {

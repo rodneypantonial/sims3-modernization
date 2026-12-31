@@ -3073,6 +3073,7 @@ namespace Ts3Fixes
                 case "cloudedrecloudhomes": return Instantiator.kCloudedRecloudHomes;  // docs/416 sec. 6: the trigger may take NPC homes too
                 case "cloudedrecloudroutecross": return Instantiator.kCloudedRecloudRouteCross;  // docs/416 sec. 8
                 case "cloudedrecloudroutesample": return Instantiator.kCloudedRecloudRouteSample;  // docs/416 sec. 9
+                case "cloudedrecloudroutecancel": return Instantiator.kCloudedRecloudRouteCancel;
                 case "cloudedrecloudnpccancel": return Instantiator.kCloudedRecloudNpcCancel;
                 case "cloudedrecloudmarine": return Instantiator.kCloudedRecloudMarine;
                 case "cloudedwholecheck": return Instantiator.kCloudedWholeCheck;
