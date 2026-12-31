@@ -83,3 +83,6 @@ Done (this replaces the "Part 2" and "Part 3" open lists; the mutants are finish
   `native/ts3native/build.cmd build/marine-asi-ea169`.
 - Reserved, not yet written: docs/12399 (marine life clouding), docs/51 section 889. Design text:
   `C:\ts3wt\_selftest-logs\marine-life-cloud-design-1231.md` (outside the repo).
+- The asi build hit its 590 s limit inside the native selftest.exe and was killed (not a test FAIL, no verdict).
+  build/marine-asi-ea169/ts3native.asi (sha256 025175f8a0dc7c3c) is written but unverified: rebuild with a limit of
+  30 min or more before registering it. Nothing of this agent is still running.
