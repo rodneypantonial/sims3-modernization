@@ -5064,6 +5064,7 @@ static int __cdecl ClIcRecHash(const u8* objs, const u8* fmts, u8* hashes, u8* s
     }
     return (int)g_clRwhOdd;
 }
+#include "clouded-pw-check.inl"  // own page writer: the final change check and its icalls (no managed caller yet)
 #include "clouded-journal.inl"  // docs/389 N2 [Clouded] LotJournal: the create ring (object event 4 node) and its icalls
 
 static bool g_clIcOk;
@@ -5106,6 +5107,9 @@ static const struct { const char* name; const void* fn; } kClIcs[] = {  // file 
         {"Ts3Fixes.CloudedNative::CallerFrames", (const void*)ClIcCallerFrames},  // docs/370 §159.3 (ic version >= 10)
         {"Ts3Fixes.CloudedNative::Prefetch", (const void*)ClIcPrefetch},  // docs/395 (ic version 11)
         {"Ts3Fixes.CloudedNative::RcKeep", (const void*)ClIcRcKeep},  // docs/370 §217.6 (ic version 12)
+        {"Ts3Fixes.PwCheckNative::Stamp", (const void*)ClIcPwStamp},  // own page writer, final check
+        {"Ts3Fixes.PwCheckNative::Hash", (const void*)ClIcPwHash},
+        {"Ts3Fixes.PwCheckNative::Statics", (const void*)ClIcPwStatics},
 };
 static void ClRegisterIcs() {
     if (g_clIcOk || !g_asAddIc) return;
