@@ -21,7 +21,7 @@ const shipped = [
   rd('FarSimSearch.cs').split('\n').filter(l => l.includes('static bool sOppWalkKeep') || l.includes('static readonly System.Reflection.FieldInfo sOppListener')).join('\n'),
   method('FarSimSearch.cs', 'static bool OppWaits('), method('FarSimSearch.cs', 'static void OppResume('),
   method('CloudedOtherSimsMoverCore.cs', 'public static string Tie('),
-  'static bool OppFixOn() { return true; }\n',   // the fix switched on; the off gate is pinned by the source row below
+  'static bool OppFixOn() { return !fixOff; }\n',   // the switch itself is pinned by the source row below
   'static long sOppNoted = -1;\n',
   'static bool sOppHooks = false; const int kOppHotHours = 3, kOppHotMax = 64; static readonly Dictionary<ulong, long> sOppHot = new Dictionary<ulong, long>();\n',
   'static class FS { ' + named.trim() + ' }\n',
@@ -94,6 +94,8 @@ if (process.argv.includes('--mutate')) {
     ['clock going back silences', ' && now >= sOppNoted', ''],
     ['target not asked', 'o.TargetSimDescription == s.SimDescription || ', ''],
     ['source and custom target not asked', ' || FS.Named(true, o.TargetObject, o.SourceObject, s)', ''],
+    ['fix on: target not asked', 'o.TargetSimDescription == s.SimDescription || FS.Named(true, o.TargetObject, o.SourceObject, s)) && !OppMayLeave', 'FS.Named(true, o.TargetObject, o.SourceObject, s)) && !OppMayLeave'],
+    ['fix on: source and custom target not asked', ' || FS.Named(true, o.TargetObject, o.SourceObject, s)) && !OppMayLeave', ') && !OppMayLeave'],
     ['resume for another Sim', 'o.TargetSimDescription == d && ', ''],
     ['resume although the target is there', ' && o.TargetObject == null', ''],
     ['walk without the listener', 'sOppListener.GetValue(o) == null || ', ''],

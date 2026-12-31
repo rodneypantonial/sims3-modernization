@@ -31,7 +31,7 @@ static class OppTest
     static void DiagLine(string s) { lines++; }
     static bool IsPlayerDesc(SimDescription d) { return d.Player; }
 
-    static bool sw;
+    static bool sw, fixOff;
     static bool ShortcutOn(string n) { return sw && n == "clouddesimopp"; }
     static Lot DsHome(SimDescription d) { return d.LotHome; }
     static bool homeOut;
@@ -108,6 +108,10 @@ static class OppTest
         o.SourceObject = null; o.TargetObject = s; Ok(FqOppTie(hh, s), "custom target holds");
         Ok(Tie(false, false, false, false, false, false, FqOppTie(hh, s), false) == "tie:opportunity", "pregnant released: still tie:opportunity");
         Ok(FqOppTie(null, s), "unknown household holds");
+        fixOff = true;   // fix off: its own loop, each name alone
+        o.TargetObject = null; o.TargetSimDescription = npc; Ok(FqOppTie(hh, s), "fix off: target alone holds");
+        o.TargetSimDescription = null; o.SourceObject = s; Ok(FqOppTie(hh, s), "fix off: source alone holds");
+        o.SourceObject = null; o.TargetObject = s; fixOff = false;
 
         // boarding school: no body, the history names the Sim
         hh = Home(out o);
