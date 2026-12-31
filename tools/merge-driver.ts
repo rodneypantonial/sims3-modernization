@@ -90,6 +90,12 @@ export function mergeText(base: string, ours: string, theirs: string): { ok: tru
 function main(argv: string[]) {
   const [O, A, B, P = A] = argv;
   if (!O || !A || !B) { console.error('usage: node tools/merge-driver.ts <base> <ours> <theirs> [<path>] | --self-check'); return 2; }
+  // PLAN.md (.gitattributes borrows this driver's name): some blobs are CRLF, some LF, so a text merge saw every line changed and
+  // wrapped both whole files in one conflict (docs/12399). Merge it as LF.
+  if (/(^|\/)PLAN\.md$/.test(P)) {
+    for (const f of [O, A, B]) writeFileSync(f, readFileSync(f, 'utf8').replace(/\r\n/g, '\n'));
+    return textMerge(O, A, B);
+  }
   const ours = readFileSync(A, 'utf8');
   const r = mergeText(readFileSync(O, 'utf8'), ours, readFileSync(B, 'utf8'));
   const eol = (t: string) => ours.includes('\r\n') ? t.replace(/\n/g, '\r\n') : t;
@@ -97,6 +103,10 @@ function main(argv: string[]) {
   if (r.text !== undefined) { writeFileSync(A, eol(r.text)); console.error(`merge-driver: ${P}: CONFLICT ${r.why}`); return 1; }
   // refused: plain text merge of the original sides (conflict markers on overlap), so a reformat is never merged row-wise
   console.error(`merge-driver: ${P}: keyed merge refused (${r.why}); text merge instead`);
+  return textMerge(O, A, B);
+}
+
+function textMerge(O: string, A: string, B: string) {
   try { execFileSync('git', ['merge-file', '-L', 'ours', '-L', 'base', '-L', 'theirs', A, O, B], { windowsHide: true, stdio: 'ignore' }); return 0; } catch { return 1; }
 }
 
@@ -140,6 +150,10 @@ function selfCheck() {
     ok(main([o, a, t, 'docs/data/builds.json']) === 0 && readFileSync(a, 'utf8') === b(['a', 2], ['b', 1], ['c', 3]).replace(/\n/g, '\r\n'), 'main merges and keeps CRLF');
     const a2 = w('a2', pretty), t2 = w('t2', b(['a', 2]));
     ok(main([w('o2', b(['a', 1])), a2, t2]) === 1 && readFileSync(a2, 'utf8').includes('<<<<<<<'), 'refused merge falls back to a text merge with markers');
+    // PLAN.md: CRLF base and theirs, LF ours, one added line each. As a plain text merge the whole file conflicts.
+    const plan = ['# Plan', 'one', 'two', 'three', ''], crlf = (l: string[]) => l.join('\r\n');
+    const po = w('po', crlf(plan)), pa = w('pa', ['# Plan', 'ours', 'one', 'two', 'three', ''].join('\n')), pt = w('pt', crlf(['# Plan', 'one', 'two', 'three', 'theirs', '']));
+    ok(main([po, pa, pt, 'PLAN.md']) === 0 && readFileSync(pa, 'utf8') === '# Plan\nours\none\ntwo\nthree\ntheirs\n', `PLAN.md merges as LF: ${JSON.stringify(readFileSync(pa, 'utf8'))}`);
   } finally { rmSync(dir, { recursive: true, force: true }); }
   if (fails) process.exit(1);
   console.log('merge-driver self-check ok');

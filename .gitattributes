@@ -10,3 +10,5 @@ docs/data/fix-ledger.jsonl merge=union
 tools/selftest-pure.txt merge=union
 docs/data/builds.json merge=keyed-json
 tools/harness/repros.json merge=keyed-json
+# PLAN.md: CRLF blobs against LF blobs made whole-file conflicts that were resolved into whole copies (docs/12399)
+PLAN.md text eol=lf merge=keyed-json
