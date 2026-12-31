@@ -190,7 +190,14 @@ static partial class SliceTest
     static RwsStatics New() { f = new object[3]; return new RwsStatics(i => f[i], (i, v) => f[i] = v); }
     static bool Is(object a, object b, object c) { return f[0] == a && f[1] == b && f[2] == c; }
 
+    // code under test that throws is a failed check with its name, not a silent crash (run.ts counts only FAIL lines)
     static int Main(string[] ea)
+    {
+        try { return Checks(ea); }
+        catch (Exception x) { Console.WriteLine("FAIL threw " + x.GetType().Name + " " + x.Message + "\n" + x.StackTrace); return 1; }
+    }
+
+    static int Checks(string[] ea)
     {
         foreach (string dir in ea) EaShape(dir);
         Check("slice needs the switch", !RecloudWriteSliceCore.UseSlice(false, true, false));
