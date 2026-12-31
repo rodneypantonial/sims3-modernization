@@ -1,0 +1,175 @@
+{
+ "note": "NOT RUN. First game run of the page writer shadow (cloudedownpageshadow, docs/handoff/pw-join-1231.md rounds 9-12), EA 1.69. BEFORE THE RUN: build ts3fixes, ts3native and ts3agent from merge/pagewriter-join-1231 after the mutation test is done, register the build set, pin it here (replace <build>). No registered set exists yet. Proves: EA's writer leaves our seal usable right after its write (else result=ea-writer-used, and the pw-shadow count fails); at least 5 lots give a pair with both halves; those lots come back with census equal and the same object count, no new script errors, no crash. Reports (no limit, test mode): longest= and total= of each pw-shadow line, ms. Does not prove: that our page is correct or readable (EA's page stays in use), anything with cloudedownpage on, save or reload, the 25 GB stop, the 20 pair stop, other worlds, frame cost. The pw-shadow and pair counts are lines, one per lot because a lot that is out cannot be written again before its page-in. AFTER, offline, in the pw-offline worktree (branch feature/pw-offline-0101), on the pwpairs folder beside ts3native.log: node tools/selftest/pwbytes/page.ts --pairs <folder> --keep <CloudedPwKeepList.cs>. Delete the pairs afterwards.",
+ "gateBranch": "merge/pagewriter-join-1231",
+ "edition": "ea",
+ "agentPackage": "game-copy/ts3agent.package.<build>",
+ "rewind": "off",
+ "stopQueueOnFail": true,
+ "regexCases": {
+  "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": {
+   "match": [
+    "ts3fixes: settings on: kCloudedA, kCloudedRecloud"
+   ],
+   "noMatch": [
+    "ts3fixes: settings on: kCloudedRecloudStampShadow"
+   ]
+  },
+  "^ts3fixes: pw-shadow switch cloudedownpageshadow=1 cloudedownpage=0 native=1 ic=[0-9]+ need=[0-9]+ pairs=20$": {
+   "match": [
+    "ts3fixes: pw-shadow switch cloudedownpageshadow=1 cloudedownpage=0 native=1 ic=25 need=25 pairs=20"
+   ],
+   "noMatch": [
+    "ts3fixes: pw-shadow switch cloudedownpageshadow=1 cloudedownpage=0 native=0 ic=24 need=25 pairs=20",
+    "ts3fixes: pw-shadow switch cloudedownpageshadow=1 cloudedownpage=0 native=1 ic=25 need=25 pairs=200",
+    "ts3fixes: pw-shadow switch cloudedownpageshadow=1 cloudedownpage=1 native=1 ic=25 need=25 pairs=20"
+   ]
+  },
+  "^ts3fixes: pw-shadow lot=0x[0-9A-F]{16} gen=- result=ok records=[1-9][0-9]* objects=[1-9][0-9]* refused=[0-9]+ longest=[0-9.]+ total=[0-9.]+$": {
+   "match": [
+    "ts3fixes: pw-shadow lot=0x6C11001BA64BDBA0 gen=- result=ok records=60 objects=55 refused=0 longest=12.5 total=40.1"
+   ],
+   "noMatch": [
+    "ts3fixes: pw-shadow lot=0x6C11001BA64BDBA0 gen=- result=ea-writer-used records=0 objects=55 refused=0 longest=1.0 total=2.0",
+    "ts3fixes: pw-shadow lot=0x6C11001BA64BDBA0 gen=- result=busy records=0 objects=0 refused=0 longest=0.0 total=0.0",
+    "ts3fixes: pw-shadow lot=0x6C11001BA64BDBA0 gen=- result=partial-lot records=0 objects=0 refused=0 longest=0.0 total=0.0"
+   ]
+  },
+  "^clouded: pwnat pair lot=0x[0-9A-F]{16} gen=[1-9][0-9]* own=[1-9][0-9]* ea=[1-9][0-9]* result=ok rc=[1-9][0-9]* error=0$": {
+   "match": [
+    "clouded: pwnat pair lot=0x6C11001BA64BDBA0 gen=1 own=40960 ea=40000 result=ok rc=1 error=0"
+   ],
+   "noMatch": [
+    "clouded: pwnat pair lot=0x6C11001BA64BDBA0 gen=1 own=40960 ea=0 result=failed rc=-5 error=32",
+    "clouded: pwnat pair lot=0x6C11001BA64BDBA0 gen=1 own=0 ea=0 result=cancelled rc=-7 error=0",
+    "clouded: pwnat pair stop: pairs=20 max=20 free_mb=90000"
+   ]
+  },
+  "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=equal objects=([0-9]+)/\\1 ": {
+   "match": [
+    "ts3fixes: recloud in lot=0x6C11001BA64BDBA0 census=equal objects=55/55 same=1 kept=0/0"
+   ],
+   "noMatch": [
+    "ts3fixes: recloud in lot=0x6C11001BA64BDBA0 census=differs objects=54/55 same=0",
+    "ts3fixes: recloud in lot=0x6C11001BA64BDBA0 census=equal objects=54/55 same=1",
+    "recloud: in asked 0 started 0 pending 0 deferred 0"
+   ]
+  },
+  "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=differs": {
+   "match": [
+    "ts3fixes: recloud in lot=0x6C11001BA64BDBA0 census=differs objects=54/55"
+   ],
+   "noMatch": [
+    "ts3fixes: recloud in lot=0x6C11001BA64BDBA0 census=equal objects=55/55"
+   ]
+  },
+  "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=equal objects=(?!([0-9]+)/\\1 )": {
+   "match": [
+    "ts3fixes: recloud in lot=0x6C11001BA64BDBA0 census=equal objects=54/55 same=1"
+   ],
+   "noMatch": [
+    "ts3fixes: recloud in lot=0x6C11001BA64BDBA0 census=equal objects=55/55 same=1"
+   ]
+  },
+  "^clouded: pwnat pair .* result=failed": {
+   "match": [
+    "clouded: pwnat pair lot=0x6C11001BA64BDBA0 gen=1 own=40960 ea=0 result=failed rc=-5 error=32"
+   ],
+   "noMatch": [
+    "clouded: pwnat pair lot=0x6C11001BA64BDBA0 gen=1 own=1 ea=1 result=ok rc=1 error=0"
+   ]
+  },
+  "^ts3fixes: pw-shadow .*threw": {
+   "match": [
+    "ts3fixes: pw-shadow threw NullReferenceException: x",
+    "ts3fixes: pw-shadow lot=0x6C11001BA64BDBA0 threw InvalidOperationException: x",
+    "ts3fixes: pw-shadow switch threw MissingMethodException",
+    "ts3fixes: pw-shadow lot=0x6C11001BA64BDBA0 gen=- result=threw-NullReferenceException records=0 objects=0 refused=0 longest=0.0 total=0.0"
+   ],
+   "noMatch": [
+    "ts3fixes: pw-shadow lot=0x6C11001BA64BDBA0 gen=- result=ok records=1 objects=1 refused=0 longest=0.1 total=0.1"
+   ]
+  },
+  "clouded: native fault": {
+   "match": [
+    "clouded: native fault at 0x1"
+   ],
+   "noMatch": [
+    "clouded: native ready"
+   ]
+  },
+  "clouded: fault in": {
+   "match": [
+    "clouded: fault in write"
+   ],
+   "noMatch": [
+    "clouded: page in done"
+   ]
+  },
+  "cloudedborn: .* threw": {
+   "match": [
+    "cloudedborn: feed threw NullReferenceException"
+   ],
+   "noMatch": [
+    "cloudedborn: feed done"
+   ]
+  },
+  "recloud: (FAIL|out lot=0x[0-9A-F]+ FAIL)": {
+   "match": [
+    "recloud: out lot=0x6C11001BA64BDBA0 FAIL write -20 tokens 1",
+    "recloud: FAIL write -20"
+   ],
+   "noMatch": [
+    "recloud: recloud out lot=0x6C11001BA64BDBA0 objects=55"
+   ]
+  }
+ },
+ "jobs": [
+  {
+   "id": "pw-shadow-smoke-ea-0101",
+   "note": "[est 15 min] correctness only",
+   "asi": "game-copy/ts3native.asi.<build>",
+   "iniBase": "game-copy/ts3native.ini.<build>",
+   "fixesPackage": "game-copy/ts3fixes.package.<build>",
+   "pinReason": "placeholder: the build of merge/pagewriter-join-1231, not yet built or registered",
+   "releaseDefaults": true,
+   "noiseCheck": false,
+   "save": "menu",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "scriptErrorsMax": 0,
+   "timeoutMin": 35,
+   "ini": {
+    "Clouded.Born": 1,
+    "Clouded.KeepScriptState": 1,
+    "UserDiag.LinesPerPrefix": 8000
+   },
+   "run": {
+    "repro": "pw-shadow-sv"
+   },
+   "offOnPurpose": {
+    "cloudedrecloudauto": "each lot is forced out with an op; the automatic trigger can hold the single re-cloud slot"
+   },
+   "clearUserDirs": [
+    "ts3native/lw/clouded/skip"
+   ],
+   "logRequire": {
+    "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
+    "^ts3fixes: pw-shadow switch cloudedownpageshadow=1 cloudedownpage=0 native=1 ic=[0-9]+ need=[0-9]+ pairs=20$": 1,
+    "^ts3fixes: pw-shadow lot=0x[0-9A-F]{16} gen=- result=ok records=[1-9][0-9]* objects=[1-9][0-9]* refused=[0-9]+ longest=[0-9.]+ total=[0-9.]+$": 5,
+    "^clouded: pwnat pair lot=0x[0-9A-F]{16} gen=[1-9][0-9]* own=[1-9][0-9]* ea=[1-9][0-9]* result=ok rc=[1-9][0-9]* error=0$": 5,
+    "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=equal objects=([0-9]+)/\\1 ": 5
+   },
+   "logForbid": {
+    "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=differs": 0,
+    "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=equal objects=(?!([0-9]+)/\\1 )": 0,
+    "^clouded: pwnat pair .* result=failed": 0,
+    "^ts3fixes: pw-shadow .*threw": 0,
+    "clouded: native fault": 0,
+    "clouded: fault in": 0,
+    "cloudedborn: .* threw": 0,
+    "recloud: (FAIL|out lot=0x[0-9A-F]+ FAIL)": 0
+   }
+  }
+ ]
+}

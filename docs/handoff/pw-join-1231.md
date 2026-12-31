@@ -217,3 +217,9 @@ Left:
   The offline reader (feature/pw-offline-0101, d40dcac4ba) takes that name.
 - acc26c9569 did not compile (lost `#endif` in CloudedRecloud.cs): fixed.
 - Logs `C:\ts3wt\_selftest-logs\pwjoin13-*`. Not run: `--mutate`, Steam and retail native. RcSeed second run: still open.
+
+## Smoke queues for the shadow run (not run)
+- `tools/harness/queues/pw-shadow-smoke-0101-{ea,steam}.json`, repro `pw-shadow-sv`. EA 1.69 first.
+- Before the run: mutation test done, build and register the set, replace `<build>` in the pins.
+- Audit: exit 0, one time-limit proposal (timeoutMin 35, all allowed waits 71 min). Dry-run `--no-preflight`: exit 0, pins missing.
+- Unverified: the 12 lot ids page out without the far-sim switches (at least 5 of 13 with the venue lot must).
