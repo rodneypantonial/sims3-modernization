@@ -2,6 +2,10 @@
 // recloudAuto: true, or a "recloud-auto:" string in the job's run or in its repros' steps. offOnPurpose.cloudedrecloudauto with a
 // reason (job or queue key) keeps it off although the steps use recloud-auto: verbs. null = no ts3fixes in the job
 // Own module: queue.ts is an entry script, the audit (audit/dead-switch.ts) imports this from here.
+// mutant: ["repro steps ignored","[j.run ?? {}, steps]","[j.run ?? {}]"]
+// mutant: ["offOnPurpose ignored","return false;","{}"]
+// mutant: ["queue reason ignored","...queueWhy, ",""]
+// mutant: ["job key ignored","if (j.recloudAuto === true) return true;",""]
 type Why = Record<string, string> | undefined;
 export function recloudAutoFor(j: { recloudAuto?: true; run?: unknown; offOnPurpose?: Why }, noOurs: boolean, steps: unknown[] = [], queueWhy?: Why): boolean | null {
   if (noOurs) return null;

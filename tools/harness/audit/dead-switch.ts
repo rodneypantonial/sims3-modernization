@@ -14,6 +14,8 @@ import { recloudAutoFor } from '../recloud-auto.ts';
 // mutant: ["audit() dead (docs/1014 #9; check: node tools/harness/test-audit.ts --self-check)","return tree ? ctx.queues.flatMap","return tree && false ? ctx.queues.flatMap"]
 // mutant: ["called gates not followed","return call ? need(call[1], seen) : [];","return [];"]
 // mutant: ["harness recloud default ignored","if (auto !== null) set","if (false) set"]
+// mutant: ["repro steps not passed","reproIds(j).flatMap(id => repros.get(id)?.steps ?? []), queueWhy","[], queueWhy"]
+// mutant: ["slot advice dropped","causes.includes('cloudedrecloudauto') ?","false ?"]
 // mutant: ["reason ignored","!claimed.length && off.every(","false && off.every("]
 // mutant: ["claim waived by reason","!claimed.length && off.every(","off.every("]
 
