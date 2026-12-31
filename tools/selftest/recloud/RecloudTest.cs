@@ -510,11 +510,35 @@ static class RecloudTest
         Chk(RecloudCore.PlaceholderCap(phW, phN, 6) == phW, "placeholder: the count is per lot");
         Chk(RecloudCore.PlaceholderCap("lot on fire (retry)", phN, 5) == "lot on fire (retry)" && RecloudCore.PlaceholderCap(phW, phN, 5) == phW, "placeholder: another answer resets");
         // script-task objects: the save ends their task (docs/handoff/recloud-scripttask-refuse-1222.md); the contained one is id 2 after its container 1
+        {
+            var sr = new RecloudCore.ScriptRefusals(2);
+            Chk(sr.First(1, 2) && !sr.First(1, 2), "script log: once per lot and object");
+            Chk(sr.First(3, 2) && !sr.First(4, 4), "script log: memory is bounded");
+            sr.Clear();
+            Chk(sr.First(4, 4), "script log: world quit clears");
+            sr.Count("A.B", "other", 1); sr.Count("A.B", "other", 1); sr.Count("A.B", "other", 2);
+            Chk(string.Join("|", sr.CensusLines().ToArray()) == "recloud-script-refusals class=A.B reason=other objects=3 lots=2", "script log: census count");
+            sr.CensusClear();
+            Chk(sr.CensusLines().Count == 0 && !sr.First(4, 4), "script log: new census keeps the once memory");
+            Chk(RecloudCore.Field(delegate { throw new InvalidOperationException(); }) == "?" && RecloudCore.Field(delegate { return null; }) == "?" && RecloudCore.Field(delegate { return "x"; }) == "x", "script log: a failed read is ?");
+            Chk(RecloudCore.ScriptRefusalLine(1, "other", 2, "A.B", "Asm", "mod", "A.C", "Threaded", "none") ==
+                "recloud-script-refusal lot=0x0000000000000001 reason=other object=0x0000000000000002 class=A.B assembly=Asm origin=mod base=A.C script=Threaded holder=none", "script log: line format");
+        }
         Chk(RecloudCore.TaskRefusal(new ulong[] { 7 }, o => o == 7, null) == "object 0000000000000007 (id 7) runs a script task the save would end", "task: a threaded object refuses, not a (retry)");
         Chk(RecloudCore.TaskRefusal(new ulong[] { 1, 2 }, o => o == 2, null) == "object 0000000000000002 (id 2) runs a script task the save would end", "task: a contained threaded object refuses");
         Chk(RecloudCore.TaskRefusal(new ulong[] { 1, 2 }, o => false, null) == null, "task: none threaded passes");
         string tw = RecloudCore.TaskRefusal(new ulong[] { 3 }, o => { throw new InvalidOperationException(); }, null);
         Chk(tw == "object 0000000000000003 script task probe threw InvalidOperationException (unknown scope)", "task: a throwing probe refuses");
+        // task lots: (once, ea, cage, pet, marine, parent)
+        Chk(RecloudCore.TaskKind(true, true, true, false, false, 0) == RecloudCore.kTkOnce && RecloudCore.TaskKind(true, false, false, true, false, 1) == RecloudCore.kTkOnce, "tasklots: Task and OneShot first");
+        Chk(RecloudCore.TaskKind(false, false, true, true, false, 1) == RecloudCore.kTkMod, "tasklots: a mod class in a cage is a mod class");
+        Chk(RecloudCore.TaskKind(false, true, true, false, false, 0) == RecloudCore.kTkCage && RecloudCore.TaskKind(false, true, false, true, false, 1) == RecloudCore.kTkCage, "tasklots: cage and its pet");
+        Chk(RecloudCore.TaskKind(false, true, false, true, false, 2) == RecloudCore.kTkTerrarium && RecloudCore.TaskKind(false, true, false, true, false, 0) == RecloudCore.kTkLoose, "tasklots: terrarium pet and loose pet");
+        Chk(RecloudCore.TaskKind(false, true, false, false, true, 0) == RecloudCore.kTkMarine && RecloudCore.TaskKind(false, true, false, false, false, 1) == RecloudCore.kTkOther, "tasklots: marine and unknown");
+        for (int k = 0; k < RecloudCore.TkNames.Length; k++)
+            Chk(RecloudCore.TaskAllowed(k, true) == (k == RecloudCore.kTkCage || k == RecloudCore.kTkTerrarium || k == RecloudCore.kTkLoose) && !RecloudCore.TaskAllowed(k, false), "tasklots: allow list " + k);
+        Chk(RecloudCore.TaskAfterFail(1, 2, 0) == "recloud tasks-after-fail lot=0x0000000000000001 allowed=2 proxy=2 missing=0", "tasklots: all restarted");
+        Chk(RecloudCore.TaskAfterFail(1, 2, 1).Contains("proxy=1 missing=1 FAULT"), "tasklots: a missing script is a fault");
         Converter<ulong, IEnumerable<ulong>> held = o => o == 1 ? new ulong[] { 2 } : o == 2 ? new ulong[] { 3, 1 } : new ulong[0];
         Chk(RecloudCore.TaskRefusal(new ulong[] { 1 }, o => o == 3, held) == "object 0000000000000003 (id 3) runs a script task the save would end", "task: an object held two levels down refuses");
         Chk(RecloudCore.TaskRefusal(new ulong[] { 1 }, o => false, held) == null, "task: a contents cycle ends");
@@ -895,10 +919,23 @@ static class RecloudTest
         }
         Chk(RecloudCore.GameStay(null, true) == null && RecloudCore.GameStay("the Sim check ran out of time (retry)", true).EndsWith("(retry)"), "no hold stays none; a check out of time is asked again");
 
+        // cloudedrecloudroutecancel: the limit per Sim and lot
+        Chk(RecloudCore.RouteCancelStep(0, 0) == RecloudCore.kRxSend, "route cancel: first cancel is sent");
+        Chk(RecloudCore.RouteCancelStep(1, RecloudCore.kRtCeilingUs - 1) == RecloudCore.kRxWait && RecloudCore.RouteCancelStep(1, RecloudCore.kRtCeilingUs) == RecloudCore.kRxSend, "route cancel: waits for the last one, then again (also after a failed send)");
+        Chk(RecloudCore.kRxMax == 3 && RecloudCore.RouteCancelStep(3, RecloudCore.kRtCeilingUs) == RecloudCore.kRxHeld && RecloudCore.RouteCancelStep(3, RecloudCore.kRxHoldUs - 1) == RecloudCore.kRxHeld, "route cancel: 3 cancels, then 10 min held");
+        Chk(RecloudCore.kRxHoldUs == 600000000L && RecloudCore.RouteCancelStep(3, RecloudCore.kRxHoldUs) == RecloudCore.kRxSend, "route cancel: after 10 min again");
+
         // cloudedrecloudnpccancel: who may get EA's cancel
         Chk(RecloudCore.NpcCancelBlock(false, false, false, false, false, false, false) == null, "npc cancel: an unseen free NPC may be cancelled");
         for (int i = 0; i < 7; i++)
             Chk(RecloudCore.NpcCancelBlock(i == 0, i == 1, i == 2, i == 3, i == 4, i == 5, i == 6) != null, "npc cancel: each guard alone blocks " + i);
+        for (int i = 0; i < 4; i++)   // pregnant, invited, phone, opportunity
+        {
+            Chk(RecloudCore.NpcTieHolds(false, false, i == 0, i == 1, i == 2, i == 3), "npc cancel: tied switch off, the tie holds " + i);
+            Chk(!RecloudCore.NpcTieHolds(true, false, i == 0, i == 1, i == 2, i == 3), "npc cancel: tied switch on, the tie does not hold " + i);
+        }
+        Chk(RecloudCore.NpcTieHolds(true, true, false, false, false, false) && RecloudCore.NpcTieHolds(false, true, false, false, false, false), "npc cancel: visiting holds with the tied switch on and off");
+        Chk(!RecloudCore.NpcTieHolds(false, false, false, false, false, false), "npc cancel: no tie holds nothing");
         Chk(RecloudCore.NpcCancelBlock(true, true, true, true, true, true, true) == "household or unknown scope", "npc cancel: household is named first");
         foreach (string t in new[] { "Die", "DeathReaction", "KillSim", "GrimReaper", "ReapSoul", "GiveBirth", "GoIntoLabor", "FeedBaby", "Marry", "WeddingToast", "ProposeSim",
             "Funeral", "MournAtStone", "PartyToast", "ArrestSim", "PutOutFire", "ExtinguishSim", "Burglarize", "RepairSink", "RepoObject", "DeliverPizza", "CleanCounter", "WorkInRabbitHole", "JobTask", "PerformSong" })
@@ -907,6 +944,8 @@ static class RecloudTest
             && RecloudCore.NpcProtectedAct("Mod.Sit", false), "npc cancel: sitting is cancellable, an unnamed action is not");
         foreach (string t in new string[] { "GoToSchoolInRabbitHole", "AgeUp", "PickUpChild", "PutDownChild", "PutChildInCrib", "FeedToddlerInHighChair", "Adopt" })
             Chk(RecloudCore.NpcProtectedAct("Sims3.Gameplay.X+" + t, true), "npc cancel: protected child action " + t);
+        foreach (string t in new string[] { "Pregnancy+HaveContraction", "Pregnancy+HaveLitter", "Pregnancy+GoToHospital", "Pregnancy+TakeToHospital" })
+            Chk(RecloudCore.NpcProtectedAct("Sims3.Gameplay.ActorSystems." + t, true), "npc cancel: labour is never cancelled " + t);
         Chk(RecloudCore.NpcSituationOk("VisitSituation", true) && RecloudCore.NpcSituationOk("GoHereWithSituation", true), "npc cancel: visit and go-here-with are cancellable");
         Chk(!RecloudCore.NpcSituationOk("VisitSituation", false) && !RecloudCore.NpcSituationOk("HouseParty", true) && !RecloudCore.NpcSituationOk("NpcParty", true), "npc cancel: parties and mod situations hold");
         Chk(RecloudCore.NpcCancelStep(false, 0) == RecloudCore.kNcSend, "npc cancel: first ask sends");

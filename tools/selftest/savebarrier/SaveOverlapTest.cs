@@ -106,6 +106,7 @@ namespace Ts3Fixes
         }
         static int sRefusedTexts;
         static void DsRefuse(string names) { sRefusedTexts++; }
+        static void DsTripLost(string names, string who, string copyText, int copied, uint r) { SgNotice("trip lost " + names + copyText); }
         static string SgTripSave() { return "trip.sims3"; }
         public static int sToldN;
         static void DsTold() { sToldN++; }
@@ -353,6 +354,19 @@ namespace Ts3Fixes
                 sWantGo.Remove("A"); ClearNpcCore.NoCopy = false;
             }
 
+            // a trip that loses a Sim: written behind one copy, one notice; a failed copy does not stop it; no loss: neither
+            foreach (string row in new[] { "loss", "loss and a late one", "copy fails", "no loss" })
+            {
+                World("trip, " + row); if (row != "no loss") sWantRefuse.Add("A"); if (row == "loss and a late one") sWantUnmade.Add("A"); CloudedIc.sCopy = row == "copy fails" ? -1 : 1; CloudedIc.sFrom = ""; sRefusedTexts = 0;
+                a = Start("A", true, "travel"); Resume(a);
+                Check("trip written: " + a.Result, a.Result == 0 && sWritten.Contains("A"));
+                Is("notices", string.Join("|", sNotices.ToArray()), row == "no loss" ? "" : "trip lost a Sim" + (row == "loss and a late one" ? ", Ann" : "") + SbCopyText(CloudedIc.sCopy));
+                Is("copy of the old save asked", CloudedIc.sFrom, row == "no loss" ? "" : "trip.sims3");
+                Is("copy made", SaveRun.Cur.sSgCopied.ToString(), row.StartsWith("loss").ToString());
+                Is("no second text", sRefusedTexts.ToString(), "0");
+                sWantRefuse.Remove("A"); sWantUnmade.Remove("A"); CloudedIc.sCopy = 1;
+            }
+
             // the options menu's second save: waits for the first; still running after the wait it is refused and told
             World("options save, the first ends in its wait");
             a = Start("A", false, g);
@@ -566,7 +580,7 @@ namespace Ts3Fixes
             Check("hold, nothing called saved: " + string.Join(" ", sNotices.ToArray()), !string.Join(" ", sNotices.ToArray()).Contains("was saved"));
             Is("hold, a lost Sim: no written or lost notice", sRefusedTexts.ToString(), "0");
             World("trip, lost Sim"); sWantRefuse.Add("A"); sRefusedTexts = 0; a = Start("A", true, "travel"); Resume(a);
-            Is("a real trip keeps its notice", sRefusedTexts.ToString(), "1");
+            Is("a real trip keeps its one notice", sNotices.Count + " " + sRefusedTexts, "1 0");
             World("trip, kept name"); SepKept.Keep("A", "a0"); CloudedIc.sCopy = -1;
             a = Start("A", true, "travel"); Resume(a);
             Check("trip copies the trip's save, is written, never moved aside: " + CloudedIc.sFrom, CloudedIc.sFrom == "trip.sims3" && a.Result == 0 && CloudedIc.sMoved == 0 && string.Join(" ", sNotices.ToArray()).Contains("No safety copy"));

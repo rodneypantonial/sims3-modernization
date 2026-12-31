@@ -196,6 +196,10 @@ over.push(
   ['a failed copy is told as made', 'sb', 'return c == 1 ? " A safety', 'return c != 2 ? " A safety'],
   ['no older save is told as a failed copy', 'sb', 'c == 2 ? "" :', 'c == 3 ? "" :'],
   ['a hold with a lost Sim gives a notice', 'sb', 'if (kind != CloudedSaveGuardCore.kHold) DsRefuse(noSim);', 'DsRefuse(noSim);'],
+  ['a trip that loses a Sim is not told and not copied', 'sb', 'if (travel) warn = noSim; else if', 'if'],
+  ['a trip is stopped by a failed copy', 'sb', 'copied == -1 && !travel && CbLive()', 'copied == -1 && CbLive()'],
+  ['a trip drops the first lost names for a late one', 'sb', 'travel && warn != null ? warn + ", " + unmade : unmade', 'unmade'],
+  ['a trip without a loss is told', 'sb', 'if (travel) { if (warn != null && kind', 'if (travel) { if (kind'],
 );
 let okOver = 0;
 for (const [name, where, from, to] of over) {

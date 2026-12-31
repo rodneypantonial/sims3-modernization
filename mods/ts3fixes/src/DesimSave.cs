@@ -1325,7 +1325,16 @@ namespace Ts3Fixes
         static List<ulong> sCnWarn { get { return SaveRun.Cur.sCnWarn; } set { SaveRun.Cur.sCnWarn = value; } }   // refused once now: warned after the player was told
         static List<ulong> sCnLostNow { get { return SaveRun.Cur.sCnLostNow; } set { SaveRun.Cur.sCnLostNow = value; } }   // who the go-on save is written without
 
-        // EA ignores the result of this save (trip, town move, hold), so nothing is refused: notices only
+        // a trip written without these Sims: one notice, with what became of the safety copy
+        static void DsTripLost(string names, string who, string copyText, int copied, uint r)
+        {
+            string l = "desimsave: TRAVEL save written with no Sim for " + names + " copy=" + copied + " r=" + r;
+            ShortcutLog(l); DiagLine(l);
+            string w = sLsFault.WrittenNotice();
+            SgNotice((w == null ? "" : w + " ") + UD.HbWarnText(who) + copyText);
+        }
+
+        // EA ignores the result of this save (town move, hold; a trip: DsTripLost), so nothing is refused: notices only
         static void DsRefuse(string names)
         {
             string l = "desimsave: TRAVEL save written with no Sim for " + names;

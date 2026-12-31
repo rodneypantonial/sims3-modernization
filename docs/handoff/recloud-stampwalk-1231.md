@@ -1,0 +1,167 @@
+# Getting `idsrelease` out of the long re-cloud step (design, 2026-12-31)
+
+Read only: nothing built, tested or run. Code read: `C:\ts3wt\clouding-join-1231` @ 9fb9bab60b, mods/ts3fixes/src.
+R = CloudedRecloud.cs, I = CloudedIdentity.cs, U = CloudedIdentityUrn.cs, C = RecloudCore.cs. [V] = read in code or in a log, [I] = inferred.
+
+## State of the build (branch feature/recloud-stampwalk-1231)
+Base: feature/recloud-detach-1231 plus the one-batch hash c3cd46f98e. Both stamp switches stay off; nothing has run in game.
+
+- **Step 1, done, always active.** `AcRunning` runs before the id release. No second `CiReattach` after `RkRegister`: both page-out drivers end in `finally { CiOutEnd(id); }`, which reattaches on that refusal, on begin fault -99 and on a throw. This corrects section 4 item 5. `tools/selftest/recloudstampwalk` runs seven refusals (gate, alarm, holder, keep ids, throw, begin -3, begin -99) and counts what is left released.
+- **Step 2, done, only with a stamp switch.** The lookup map is filled in the slices. Objects and career locations met off the lot are asked again at the commit (every NPC key per object; a household key refuses). A re-walk that cannot finish is a doubt and runs the full walk.
+- **Step 3, not built.** The self-check stays in the commit on decided commits 1, 9, 17. See below.
+- **Step 4, done.** Laps `idswalk` and `idsstatic` before `idsrelease`; `detach` was there. The `recloud-stamp` line ends with `hash-ms= rewalk-ms= target-ms= targets= moved=`. Catch-up round (section 4 item 2) not built: it waits for the shadow run's `rewalk-ms`.
+
+### Why the self-check was not moved
+- `CiRelease` reads every career and urn again at the commit [V]. So a holder that the stamp misses is one that the catalogue does not know, or a household or unknown-scope one. `CiAttach` only knows `Career.mCareerLoc` [V], so nothing can put such a holder back.
+- After the drop the holder points at a destroyed object. Putting it back needs a page-in of the lot and then a write into the field, list slot or dictionary slot that held it. During a save that would be a page-in in order to save, which the project rules out; writing null would lose a link that EA cannot find again [I].
+- A sliced check that only logs would weaken the alarm: today a miss is found before the drop and the lot stays in.
+- Possible way on: record holder object, field and object id per miss, page the lot in at once, then write the new object. A save that lands in between still needs an answer first.
+
+### Shadow run must show
+`cloudedrecloudstampshadow` on, several lots, one busy: `result=ok`, `missed=0` on every line, `hash-ms` + `rewalk-ms` + `target-ms` under about 40, no `result=doubt`, and the sizes of `changed=` and `targets=`.
+
+### Pre-mortem
+- The target list is large and `LotCurrent` is slow: `target-ms` shows it.
+- A target whose holder let go of it still counts: it can only refuse more, and the retry walks afresh.
+- The map and target list are kept in the slices only with a stamp switch on: watch `record-ms` and the walk's step times.
+
+## Answer
+- 97-99% of the lap is the second Sim walk. The release itself is 3-8 ms. [V]
+- The replacement is already in the tree, switched off: the byte stamp (`cloudedrecloudstampdecide`). It hashes every node of the sliced walk again and walks only the changed ones.
+- It needs four changes before it can decide (section 4), then a shadow run. Not proven in game: its only live run was bad (5 of its take-outs timed out).
+
+## 1. What the lap covers
+The lap runs from the end of `rhgate` (R:1989) to R:1999. It is `CiOutGate` (I:378) and nothing else of weight.
+
+| Call | Work | Scales with |
+|---|---|---|
+| `CiLate` I:698, `new CiWalk(lot, true)` + `Step(long.MaxValue)` | reflection walk, depth 4, of every household, selected, unknown-scope and instantiated Sim (`Recheck` C:871) | those Sims and what hangs on them; not lot objects, not the whole heap |
+| `CiStaticScan(lot, null)` I:411 | finishes a pending scan of an earlier drop, then pinned static fields | normally 0; a pending scan can be long |
+| `CiRelease` I:349: `Refuse`, `CiCareersOf` | hit names; 4 jobs per Sim description | all Sims in town, cheap |
+| `CiUrnsOf` U:230 | urns on the lot x Sims in world | urns; 0 in every measured commit |
+| `CiUrnsRelease`, setting `mCareerLoc` to null | the only writes | released refs; 0 in every measured commit |
+
+**The split already exists.** `CiCost("ciwalk")` prints each walk's time; the `steps=1` walk just before a commit line is the second walk. From the logs of the runs behind the seven laps, plus two laps of matrix-lot-compare-1230 [V]:
+
+| Lot | Lap ms | Second walk ms | Rest ms | Nodes, 2nd / 1st walk |
+|---|---|---|---|---|
+| CBEAE20 | 502.6 | 494.6 | 8.0 | 36141 / 76717 |
+| 11ED680 (160 objects) | 442.5 | 437.5 | 5.0 | 37825 / 78518 |
+| 11ED680 | 400.1 | 396.2 | 3.9 | 39075 / 78743 |
+| CBEAE40 (97 objects) | 324.0 | 318.9 | 5.1 | 37078 / 78469 |
+| CBEAE40 | 314.0 | 310.9 | 3.1 | 40598 / 78552 |
+| CBEAE40 | 339.5 | 335.0 | 4.5 | 37957 / 78647 |
+| CBEAE40, compare run | 314.5 | 309.8 | 4.7 | 36821 / 78452 |
+| CBEAE40, compare run | 339.8 | 337.1 | 2.7 | 39606 / 78547 |
+
+- I did not find the log for the second CBEAE20 lap (342.3 ms).
+- About 7.7-13.7 us per node, for about half the nodes of the first walk. Node count is the same on both lot sizes, so the lot does not drive it. 160 objects took longer per node than 97; cause unknown.
+- None of these logs has a `recloud-stamp:` line, so the stamp was not part of these laps. That closes the open question in recloud-measure-1231.md.
+- **Still unsplit:** the 3-8 ms rest. Marks if wanted: `idswalk` after `CiLate`, `idsstatic` after `CiStaticScan`, `idsrelease` for `CiRelease`. With the stamp also `hash`, `rewalk`, `targets`.
+
+## 2. What repeats, and can it leave the step
+- The second walk repeats part of the sliced walk (R:1928-1935, 137-249 steps). Reason: the sim runs between slices, so a Sim can gain a reference after its visit. The freeze holds the lot, not the Sims elsewhere.
+- Already checked in the same step: lot census (`SameIds`), `RcStale`, set of Sim descriptions (`WalkStale`). None of them sees a field change inside a Sim.
+- So walk in slices, and at the end prove that what was read is unchanged: hash all walked nodes again, compare, walk the changed ones. A new reference to a lot object must be written into some walked node, so that node's hash changes.
+- **Broader than today in one way:** today's second walk skips offline NPC descriptions; the stamp checks every walked node.
+
+What the check misses:
+| Case | Status |
+|---|---|
+| Below depth 4, leaf-only fields, statics, native references | today's walk is equally blind [V] |
+| Referenced object moves onto the lot, no Sim field changes | census catches lot objects. An object carried in an inventory may not be in the native census [I, not checked]. Change 3 closes this |
+| `CareerLocation.Owner` moves onto the lot | same, change 3 |
+| Household status of a description changed | caught, `StampSeedDoubt` (C:891) |
+| Household path hidden behind an NPC path | handled by household roots first and `StampExpand` |
+| Changed and changed back | harmless: the final state equals what was read |
+| 64-bit hash collision | ignored |
+| Unreadable or freed node | doubt, so the full walk runs |
+
+Rejected: a write barrier (misses memcpy paths, page writer design section 3); a worker walk while the sim runs (scripts have no locks); only moving the second walk earlier (it would no longer prove anything).
+
+## 3. What must stay in the last step
+1. Hash compare, re-walk of changed nodes, target check: a proof counts only if no sim code runs between it and the release.
+2. `CiStaticScan` for pinned fields: same reason.
+3. `CiCareersOf` and `CiUrnsOf`: they re-read the holders and collect exactly the objects that are written.
+4. The writes: a released reference on a lot that then stays in must not be visible to any sim step or save.
+
+Items 2-4 are the 3-8 ms rest. The first pass of a pending static scan can move out: call `CiFlushScan`'s work in 5 ms slices before the walk; keep the call at I:413 as the backstop.
+
+## 4. Recommended change
+Base: join + the one-batch hash of `bugfix/recloud-measure-1231` (c3cd46f98e, not in the join) + `recloud-detach-1231`.
+
+1. **Build the re-walk map during the slices** (I:554-560). `Again` now fills a dictionary with every walked entry (about 78k) inside the commit. Replace the list `all` by that dictionary, filled in `Node`. My guess is 20-50 ms saved [I]. When nothing changed, skip the re-walk object.
+2. **One catch-up round in slices** after the first walk (R:1935, same `yield return false` loop): hash all, list the changed nodes, read them again in 5 ms slices, and store each new hash in the step that re-read the node. The commit then sees about one step of changes, not 140-250 steps.
+   - A node not reached yet keeps its old hash, so it still counts as changed. Stopping early is safe.
+   - Build this only if the shadow run shows a re-walk over about 20 ms.
+3. **Target check.** During the walk keep each distinct game object or `CareerLocation` that was tested and was *not* on the lot, with its key and household flag. At the commit run the `CiStep` test again on that list. A hit joins `Hits`; a household or unknown-scope holder refuses. Print the count: unknown today.
+4. **The self-check must not freeze the player.** With decide on, commits 1, 9, 17... still run the full walk (`sRcStampDecided++ % 8`, I:712), so the first re-cloud of each session keeps its 300-500 ms. Keep that in test builds; in release run the full walk only on doubt. This gives up an ongoing alarm, so it needs the shadow evidence below and Rodney's OK.
+5. **Order.** Move `AcRunning` (R:2000) before `RcStage("ids-release")` (R:1990). It only refuses, and its comment "nothing is written or taken yet" is wrong after `CiOutGate`. Add `CiReattach(id)` to the `RkRegister` refusal (R:2025), which has none.
+
+`CiRelease` is unchanged: same refusals, still all-or-nothing.
+
+### Invariants
+- A record's hash is taken in the step that read the node.
+- No yield between the final hash and `OutBegin`.
+- Doubt (unreadable node, new Sim to check, household change, hash call failed, exception) = today's full walk, never a pass.
+- A hit from any round is kept. That can only refuse more.
+- Household rule: holders that are household, selected or unknown scope still refuse. `CiPlayer` answers true on an exception; keep that.
+
+### No dangling reference in a save
+- A lot goes out only if every holder found is in the catalogue and every catalogue holder was re-read in the same step.
+- A missed holder is the one way to get a dangling reference. Hence: the shadow run must show `missed=0`, and the after-drop static scan stays.
+- Released references live in memory (`sCiOut`) under EA's own id field, so nothing new is written to a save.
+
+### Undo and interrupts
+| When | Action |
+|---|---|
+| Save, trip, lot entry or quit during walk or catch-up | drop the walk object. Nothing was changed, the lot stays in |
+| Final check finds a holder or refuses | nothing released yet; refused, retry as today |
+| Refusal after `CiRelease` (`RkRegister`, `OutBegin`, later failures) | `CiReattach(id)` in the same step. It returns void and can leave refs open (logged); see the page writer notes |
+| Save, trip or entry after `CiRelease` | cannot land before the write: same step. Afterwards the detach branch's flush applies |
+
+### Fit with the page writer
+Walk and catch-up run beside its slices P1-P3. The final hash joins its final check (P6) as one batch with the record hashes. Order there: check, release, confirm, swap. The `PwPage` work does not need to wait for this change.
+
+### Tests and mutants
+Suites `recloud` and `cloudedidentity`. One test per row; the mutant must fail it.
+| Test | Mutant |
+|---|---|
+| node changed between slices is walked again | `StampChanged` returns empty |
+| node changed after its catch-up is found at the commit | new hash stored without re-reading the node |
+| catch-up stopped halfway still reports the rest | all records refreshed at the start of the round |
+| target moves onto the lot, no byte change: hit | target check skipped |
+| same with a household holder: refused | household flag dropped from the target list |
+| unreadable node: full walk | status ignored |
+| map built in slices equals the map built at once | first entry kept instead of last |
+| `AcRunning` refusal leaves nothing released | old order restored |
+| `RkRegister` refusal re-attaches | `CiReattach` removed |
+
+### Live order
+1. Smoke with shadow on: a `recloud-stamp: ... result=ok` line must appear and no walk step may take seconds. The 12-30 run had steps of 4.3-5.2 s and 5 `frozen-timeout`; the source fix (GC header first) is in the join but has not run in game.
+2. Shadow on several lots, a busy one included: `missed=0`, `stamp-ms` under 40, read `changed=`.
+3. Decide against release arms. A miss turns the stamp off for the session (exists).
+
+## 5. Expected time [I]
+| Part | Now | After |
+|---|---|---|
+| Second walk | 310-495 ms [V] | 0 |
+| Hash of about 78k nodes | - | 5-25 (offline 5-7 for 37-38k nodes; never measured in game) |
+| Re-walk of changed nodes, at 8-14 us each | - | 1-15 (1000 changed = 8-14 ms) |
+| Target check, Sim loop, arrays | - | 2-10 |
+| Release | 3-8 [V] | 3-8 |
+| **`idsrelease`** | **314-503 [V]** | **about 10-60** |
+
+The step falls from 628-1176 ms to about 350-750 ms. EA's native write, seed and fingerprint remain. With doubt the step costs today's time plus the hash.
+If the in-game hash is over about 60 ms, the design still wins but the page writer's 50 ms goal does not hold.
+
+## Not checked
+- How many nodes change per step, and how many targets there are. Both decide changes 2 and 3.
+- Whether the native census lists carried objects.
+- Hash cost of the record step inside each slice.
+- Refusals after `CiOutGate` beyond the two above, and whether it can run twice: left to `pw-wp5-open-questions-1231.md`, which did not exist yet.
+
+## State after merging feature/recloud-detach-1231 (2026-12-31 21:05 PHT)
+- Merged head e42e022649. Suites run by hand on the merged tree, all rc 0: `cloudedalarmcarry`, `frozenpageout`, `recloudstampwalk`, `keepkinds`, `recloud` (full, with its mutations).
+- Not run: selftest-all stamp, gate-check, any game run. The switches stay off.
+- Next: the lane selftest and gate, then the shadow run (section "Shadow run must show").

@@ -84,6 +84,13 @@ const MUTATIONS: [string, string, string][] = [
   ['marker-last: markers stay first', 'r.AddRange(tail);', 'r.InsertRange(0, tail);'],
   ['marker-last: markers lost', 'r.AddRange(tail);', 'tail.Clear();'],
   ['marker-last: predicate inverted', '(last(id) ? tail : r).Add(id)', '(last(id) ? r : tail).Add(id)'],
+  ['tasklots: Task allowed', 'if (once) return kTkOnce;', ''],
+  ['tasklots: mod class allowed', 'if (!ea) return kTkMod;', ''],
+  ['tasklots: loose pet counts as caged', 'parent == 2 ? kTkTerrarium : kTkLoose', 'kTkTerrarium'],
+  ['tasklots: marine life allowed', '(kind == kTkCage || kind == kTkTerrarium || kind == kTkLoose)', '(kind == kTkCage || kind == kTkTerrarium || kind == kTkLoose || kind == kTkMarine)'],
+  ['tasklots: switch ignored', 'return on && (kind', 'return (kind'],
+  ['tasklots: terrarium stays refused', '(kind == kTkCage || kind == kTkTerrarium || kind == kTkLoose)', '(kind == kTkCage || kind == kTkLoose)'],
+  ['tasklots: a missing script is no fault', '(missing > 0 ? " FAULT', '(missing > 1 ? " FAULT'],
   ['task: threaded object passes', 'if (threaded(id)) return', 'if (threaded(id) && id == 0) return'],
   ['task: only the first id is read', 'try { if (threaded(id))', 'try { if (id != 2 && threaded(id))'],
   ['task: everything refuses', 'if (threaded(id)) return', 'if (!threaded(id) || id == 7) return'],
@@ -320,7 +327,8 @@ const MUTATIONS: [string, string, string][] = [
   ['npc-cancel household guard', 'if (unknownOrPlayer) return "household or unknown scope";', ''],
   ['npc-cancel seen guard', 'if (seen) return "seen";', ''],
   ['npc-cancel service guard', 'if (roleOrService) return "service or role Sim";', ''],
-  ['npc-cancel tie guard', 'if (tieHeld) return "pregnant or household guest / phone tie";', ''],
+  ['npc-cancel tie guard', 'if (visiting) return "visiting the household";', ''],
+  ['npc-cancel labour guard', '"Pregnancy",', '"Pregnancy_",'],
   ['npc-cancel with household guard', 'if (withHousehold) return "acting with a household Sim";', ''],
   ['npc-cancel protected guard', 'if (protectedAct) return "protected action";', ''],
   ['npc-cancel situation guard', 'return otherSituation ? "situation" : null;', 'return null;'],
@@ -345,6 +353,10 @@ const MUTATIONS: [string, string, string][] = [
   ['sliced page set: the recheck reads what a linked object holds', 'n.InVector || firstKinds.ContainsKey(id)) holds', 'n.InVector) holds'],
   ['sliced page set: a difference counts both ways', 'Missing(first, now).Count + Missing(now, first).Count', 'Missing(first, now).Count'],
 ];
+MUTATIONS.push(
+  ['route cancel: no limit', 'if (sent >= kRxMax) return', 'if (sent > 99) return'],
+  ['route cancel: no wait', 'return sinceUs < kRtCeilingUs ? kRxWait : kRxSend;', 'return kRxSend;'],
+  ['route cancel: held for ever', 'sinceUs < kRxHoldUs ? kRxHeld : kRxSend', 'kRxHeld']);
 const text = readFileSync(core, 'utf8').replace(/^[ \t]*\/\/ mutant:.*\r?\n/gm, '');   // the marker lines of run-mutants.ts repeat the anchors
 let bad = 0;
 MUTATIONS.forEach(([name, from, to], i) => {
@@ -368,7 +380,7 @@ const rcSrc = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedRecloud
 // each part after the one before it (wiring checks of call order)
 const inOrder = (s: string, parts: string[]): boolean => { let at = 0; for (const p of parts) { const i = s.indexOf(p, at); if (i < 0) return false; at = i + p.length; } return true; };
 const WIRING: [string, (b: string, r: string) => boolean, (b: string, r: string) => [string, string]][] = [
-  ['task: the job pre-check refuses before any side effect, the last one sits before OutBegin', (_b, r) => inOrder(r, ['string taskWhy = RcTaskPre(id);', 'RtNpcHold(lot)', 'ClearArea(lot, "recloud"', 'why = RcTaskRefusal(id, kinds', 'CloudedIc.OutBegin(lo, hi)']),
+  ['task: the job pre-check refuses before any side effect, the last one sits before OutBegin', (_b, r) => inOrder(r, ['petWhy = RcPetSettle(id, lot, pets, ', 'string taskWhy = RcTaskPre(id);', 'RtNpcHold(lot)', 'ClearArea(lot, "recloud"', 'RcPetSettle(id, lot) ?? RcTaskRefusal(id, kinds', 'CloudedIc.OutBegin(lo, hi)']),
     (b, r) => [b, r.replace('string taskWhy = RcTaskPre(id);', 'string taskWhy = null;')]],
   ['task: the harness pick skips a lot the job refuses', (_b, r) => r.includes('?? RcTaskPre(lot.LotId) : null;\n                return') || r.includes('?? RcTaskPre(lot.LotId) : null;\r\n                return'),
     (b, r) => [b, r.replace('new OhSeen()) ?? RcTaskPre(lot.LotId)', 'new OhSeen())')]],
@@ -498,6 +510,17 @@ console.log(`recloud wiring: ${WIRING.length} call sites ok, ${WIRING.length} mu
 {
   const src = (f: string) => readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', f), 'utf8');
   const W2: [string, string, string, string][] = [
+    ['tied cancel: the switch off keeps the ties', 'RecloudCore.cs', 'visiting || !free && (', 'visiting || false && ('],
+    ['tied cancel: the switch on frees the ties', 'RecloudCore.cs', 'visiting || !free && (', 'visiting || ('],
+    ['route cancel: off by switch', 'CloudedRecloudRouteCancel.cs', 'if (!ShortcutOn("cloudedrecloudroutecancel")) return false;', ''],
+    ['route cancel: household, selected and unknown refused', 'CloudedRecloudRouteCancel.cs', 'if (UdPlayer(s) || s.SimDescription == null ||', 'if ('],
+    ['route cancel: NPC guards (on screen, unknown scope) refuse', 'CloudedRecloudRouteCancel.cs', 'if (RtNcAsk(s, "route", lot.LotId) == null) return false;', ''],
+    ['route cancel: unreadable counts as household', 'CloudedRecloudRouteCancel.cs', 'catch (Exception) { return false; }   // unreadable', 'catch (Exception) { return true; }   // unreadable'],
+    ['route cancel: a failed cancel is logged and counted', 'CloudedRecloudRouteCancel.cs', 'catch (Exception) { }\r\n                e.N++;', 'catch (Exception) { return false; }\r\n                e.N++;'],
+    ['route cancel: held keeps the refusal', 'CloudedRecloudRouteCancel.cs', 'return false;\r\n                }\r\n                if (e.N >=', 'return true;\r\n                }\r\n                if (e.N >='],
+    ['route cancel: crossing NPC at the whole check', 'CloudedRecloudTrigger.cs', 'if (crosses && !x.Hh && !m.Cancel && over == kRtLate && RxCancel(', 'if (crosses && RxCancel('],
+    ['route cancel: tied NPC', 'CloudedRecloud.cs', 'if (RxCancel(x.S, lot, "tied-route")) { wait++; continue; } ', ''],
+    ['route cancel: game op NPC', 'CloudedRecloud.cs', 'if (RxCancel(x.S, lot, "game-op-route")) { wait++; continue; } ', ''],
     ['rc1219 A2 the seed keeps the id it prunes from the by-ref map', 'CloudedRecloud.cs', '{ sRcTokPruned[o.ObjectId.Value] = pruned; sRcTokObject.Remove(o.ObjectId.Value); }', '{ sRcTokObject.Remove(o.ObjectId.Value); }'],
     ['rc1219 A2 an object token falls back to the pruned map', 'CloudedRecloud.cs', 'case 3: RcMarshaler.sByRef++; return wasPruned;', 'case 3: return null;'],
     ['rc1219 A2 the pruned map goes with the others', 'CloudedRecloud.cs', 'sRcTokLot = sRcTokPruned = null; }', 'sRcTokLot = null; }'],

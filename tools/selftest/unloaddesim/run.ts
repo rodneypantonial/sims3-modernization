@@ -2,6 +2,7 @@
 // Windows (.NET Framework csc).
 //   node tools/selftest/unloaddesim/run.ts            rules + source shape
 //   node tools/selftest/unloaddesim/run.ts --mutate   each mutation must FAIL (prints which survived)
+//   ... --mutate --range=33-62                       only those mutants, 0-based, both ends included
 import { execFileSync, CSC } from '../csc-shim.ts';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -18,6 +19,44 @@ function run(core: string, cloud: string, tag: string): boolean {
   execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`,
     join(import.meta.dirname, 'UnloadDesimTest.cs'), c, k], { stdio: tag ? 'ignore' : 'inherit' });
   return testPasses(exe, tag, 60000);   // a compile error, start failure, crash or hang throws: never a kill
+}
+
+// SbRun's answer to a Sim left without a body (3fad433ebb: SaveRefuses gone), the real block run on stubs: a game save keeps the old
+// save and takes a new name, told; a trip, move or hold goes on; no new name left: written, with a warning
+function barrier(sbar: string, tag: string): boolean {
+  const cut = (re: RegExp) => { const m = re.exec(sbar); if (!m) throw new Error(`barrier test: ${re.source} not found`); return m[0]; };
+  const block = cut(/^ *bool ignored = [^]*?(?=^ *int copied = -1;)/m);
+  const names = [/^ *static bool SbNameFree\([^\n]*$/m, /^ *static bool SbNewName\([^]*?^ {8}\}$/m, /^ *static string SbWho\([^\n]*$/m].map(cut).join('\n');
+  const c = join(out, `unloaddesim-barrier${tag}.cs`), exe = join(out, `unloaddesim-barrier${tag}.exe`);
+  writeFileSync(c, `using System;
+static class CloudedSaveGuardCore { public const string kHold = "hold", kMove = "move"; }
+class SaveRun { public static SaveRun Cur; public static int Saves; public bool sSgKept, sSgNewName, sSgKeepOld; public string sSgSimOut; }
+static class SaveGate { public static bool Shared() { return false; } }
+static class P {
+  static bool sSgMove; static string refused, warned; static int told;
+  static void DsRefuse(string n) { refused = n; } static void DsTold() { told++; } static void DvClear() { } static void SaveThaw() { }
+  static void ShortcutLog(string l) { } static void DiagLine(string l) { } static bool SgNewNameFollows(string k) { return true; }
+${names}
+  static uint Run(bool travel, string kind, string noSim) {
+    bool copy = false, go = false; int saves = SaveRun.Saves;
+${block}
+    warned = warn; return 0; }
+  static int bad;
+  static void Case(string what, bool travel, bool move, string kind, bool second, string noSim, string want) {
+    SaveRun.Cur = new SaveRun(); SaveRun.Cur.sSgNewName = second; sSgMove = move; refused = warned = null; told = 0;
+    uint r = Run(travel, kind, noSim);
+    string got = r + " keep=" + SaveRun.Cur.sSgKeepOld + " sim=" + SaveRun.Cur.sSgSimOut + " told=" + told + " trip=" + refused + " warn=" + warned;
+    if (got != want) { Console.WriteLine("FAIL barrier " + what + ": " + got); bad++; } }
+  static int Main() {
+    Case("game save: old save kept, new name, told", false, false, "save", false, "Ann", "11 keep=True sim=Ann told=1 trip= warn=");
+    Case("trip goes through, told", true, false, "save", false, "Ann", "0 keep=False sim= told=0 trip= warn=Ann");
+    Case("town move goes through", false, true, "save", false, "Ann", "0 keep=False sim= told=0 trip=Ann warn=");
+    Case("hold writes nothing, no notice", false, false, "hold", false, "Ann", "0 keep=False sim= told=0 trip= warn=");
+    Case("no new name left: written with a warning", false, false, "save", true, "Ann", "0 keep=False sim= told=0 trip= warn=Ann");
+    Case("every Sim there", false, false, "save", false, null, "0 keep=False sim= told=0 trip= warn=");
+    return bad == 0 ? 0 : 1; } }`);
+  execFileSync(CSC, ['/nologo', '/nowarn:0649', '/platform:x86', '/langversion:5', `/out:${exe}`, c], { stdio: tag ? 'ignore' : 'inherit' });
+  return testPasses(exe, tag, 60000);
 }
 
 const rdn = (p: string, enc: BufferEncoding) => readFileSync(p, enc).replace(/\r\n/g, '\n');   // pins are written LF; the tree is CRLF on Windows
@@ -100,10 +139,10 @@ const shape: [string, boolean][] = [
   ['claim wake: elder back, scope first', frb.includes('if (!ShortcutOn("clouddesimwake") || IsPlayerDesc(d) || !d.Elder') && ds.includes('ClwElder(d);')],
   ['tied: switch first, no household or an error = tied', /static int UdTieWhy\(Sim s\)\s*\{\s*if \(!ShortcutOn\("clouddesimtied"\) \|\| !UdOn\(\)\) return 0;[\s\S]*?if \(d == null \|\| hh == null\) return UD\.kTieUnknown;\s*return UD\.TieWhy\(OsPregHolds\(d\), TieRomance\(d\), TieGuest\(s, d, hh\), TiePhone\(hh\)\);\s*\}\s*catch \(Exception\) \{ return UD\.kTieUnknown; \}/.test(frb)],
   ['tied: romance only with a household Sim', frb.includes('if (r.AreRomantic() && IsPlayerDesc(r.GetOtherSimDescription(d))) return true;')],
-  ['tied: guest: on the way, same situation, invited', frb.includes('if (home != null && UdHeading(s, home)) return true;') && frb.includes('if (x.Lot == home) return true;') && frb.includes('if (his.Contains(x)) return true;') && frb.includes('party.InvitedGuests().Contains(d)) return true;')],
+  ['tied: guest: on the way, same situation, invited', frb.includes('if (TieVisiting(s, hh)) return true;') && frb.includes('if (UdHeading(s, home)) return true;') && frb.includes('if (x.Lot == home) return true;') && frb.includes('if (his.Contains(x)) return true;') && frb.includes('party.InvitedGuests().Contains(d)) return true;')],
   ['tied: phone: calls, relation-panel calls, answers', frb.includes('if (ii is Phone.Call) return true;') && frb.includes('if (n.StartsWith("Call") || n.StartsWith("Answer")) return true;')],
   ['tied: keeps the lot, the walk, the route and the interaction', ud.includes('Contains(d.SimDescriptionId) || FqOppTie(Household.ActiveHousehold, s) || UdTied(s) || DhKeeps(s) || FevClaimed(d.SimDescriptionId);') && ud.includes('if (alive && !player && UdTied(w.S)) player = true;')
-    && /if \(UdTied\(x\.S\)\) (\{ if \(x\.Reach\) )?return [\s\S]*?x\.S\.InteractionQueue\.CancelAllInteractions\(\)/.test(rcl) && /if \(UdTied\(u\)\) return [\s\S]*?u\.InteractionQueue\.CancelAllInteractions\(\)/.test(fpo)],
+    && /if \(UdTied\(x\.S\)\) (\{ if \(x\.Reach\) )?(\{ if \(RxCancel\(x\.S, lot, "tied-route"\)\) \{ wait\+\+; continue; \} )?return [\s\S]*?x\.S\.InteractionQueue\.CancelAllInteractions\(\)/.test(rcl) && /if \(UdTied\(u\)\) return [\s\S]*?u\.InteractionQueue\.CancelAllInteractions\(\)/.test(fpo)],
   // fold-fade-odd-1222: the route fade and the object-user fade never asked, so a genie or friend lost its body for good
   ['no return: role Sims, genies and friends, unreadable too, keep the area', ud.includes('carriers.ContainsKey(s) || UdNoReturn(s)\n') && /static bool UdNoReturn\(Sim s\)\s*\{\s*(?:\/\/[^\n]*\n\s*)*if \(!sCbSaveHooked\) return true;\s*try \{ SimDescription d = s\.SimDescription; return d\.AssignedRole != null \|\| \(d\.IsGenie && !OsFreeGenie\(d\)\) \|\| d\.IsImaginaryFriend; \}\s*catch \(Exception\) \{ return true; \}/.test(ud)],
   // the save makes a removed Sim again only through its hook: with no hook the area keeps everyone (above), and no removal runs
@@ -138,10 +177,16 @@ const shape: [string, boolean][] = [
   ['return: a lot already out removes nobody, before the hand-off', ud.indexOf('if (clouded && touch.Count > 0 && DrOn())') > 0 && ud.indexOf('if (clouded && touch.Count > 0 && DrOn())') < ud.indexOf('if (UdHandOff(s, lot, reason)) walk++;')],
   ['return: reset per world', /DsReset\(\); DhReset\(\); DrReset\(\);/.test(ud) && /sUdRsLater\.Clear\(\);/.test(ud)],
   ['keep: game-started jobs only, after RtNpcHold', /why = RtStay\(id, RtNpcHold\(lot\)\);[^\n]*\n\s*if \(why == null && KoOurs\(id\)\) why = KoHold\(lot\);/.test(rcl) && /KoOn\(\) && RtGameOp\(id\)/.test(dr) && /RecloudCore\.GameOp\(id, RtOurs\(id\), sCb2FeedLot, sScRunning\)/.test(dr)],
-  ['keep: only a claim pages a home in or holds it', dr.includes('UD.RetLoadsHome(KoOn(), sDs.ContainsKey(id))') && !dr.slice(dr.indexOf('static string KoHold(')).includes('sUdRsLater')],
+  ['keep: only a claim pages a home in or holds it', dr.includes('UD.RetLoadsHome(KoOn() && !DrNpcPass(), sDs.ContainsKey(id))') && !dr.slice(dr.indexOf('static string KoHold(')).includes('sUdRsLater')],
+  // cloudedrecloudcagedpets: a passing NPC must not be de-simmed, made again and held by the next ask
+  ['npc pass: no resident is made again while the home\'s page-out is asked again', /bool busy = DrHomeBusy\(hid\) \|\| DrOutWaits\(d, hid, late\)/.test(dr) && /return !late && sDrOutWait\.TryGetValue\(id, out w\) && CbNowUs\(\) < w/.test(dr)
+    && /why\.Contains\("desim in flight"\) && DrNpcPass\(\)\) DrWaitOut\(id\);/.test(rcl) && dr.includes('sDrOutWait.Clear();') && dr.includes('2 * RecloudTriggerCore.CooldownS(2)')],
+  ['npc pass: a visit wish or a late resident ends the wait', /CbNowUs\(\) < w && !\(VstLive\(\) && UD\.VisitHome\(sVstLot, id, VstVirtual\(d\)\)\);/.test(dr)],
+  ['npc pass: a removed resident neither holds the home nor pages it in, late and visit ones still do', dr.includes('DrReturnable(r.D) && !DrFar(r) && !UdAway(r.D, lot) && !(DrNpcPass() && !OsPregLate(r.D) && !OppWaits(r.D) && !VstKeeps(r.D, lot.LotId))) { who = "a removed resident waits')
+    && dr.includes('UD.RetLoadsHome(KoOn() && !DrNpcPass(), sDs.ContainsKey(id))')],
   ['return: a directly saved NPC DvTick still holds is far-Sim\'s', /DrFar\(DsRec r\) \{ return sDvHold\.Contains\(r\.D\) \|\|/.test(dr)],
   ['return: every way we leave an NPC without a Sim is a claim', /DsClaim\(s\.SimDescription, s\);/.test(ds) && /if \(!sDs\.ContainsKey\(d\.SimDescriptionId\)\) DrNote\(d\);\s*sDs\[d\.SimDescriptionId\] = r;/.test(ds) && /public void Lost\(ulong id\)[^}]*DsClaim\(d, null\);[^}]*UdReinstateLater/.test(t4)],
-  ['keep: far-held and away residents do not hold a home', /DrReturnable\(r\.D\) && !DrFar\(r\) && !UdAway\(r\.D, lot\)/.test(dr)],
+  ['keep: far-held and away residents do not hold a home', /DrReturnable\(r\.D\) && !DrFar\(r\) && !UdAway\(r\.D, lot\) && /.test(dr)],
   ['save: a destroyed Sim not yet disposed is no Sim (rule and both tries)', (ds.match(/DsHasSim\(d\)/g) ?? []).length === 16 && !ds.includes('return d.CreatedSim != null;')],
   ['travel save: later build rounds after the make, never for a refusable game save', ds.includes('if (travel || sSgMove || kind == CloudedSaveGuardCore.kHold)\n') && ds.indexOf('UD.SaveRounds(') > ds.indexOf('UD.SaveMake(')],
   ['barrier: parked Sims flushed before the desim make, also on the travel save', (b => b.indexOf('try { FpSaveFlush(); }') > b.indexOf('try { ScnTravelShow(); }') && b.indexOf('try { FpSaveFlush(); }') < b.indexOf('noSim = DsBeforeSave('))(rdn(join(SRC, 'CloudedSaveBarrier.cs'), 'utf8'))],
@@ -288,7 +333,7 @@ let bad = 0;
 for (const [n, ok] of shape) if (!ok) { console.log(`FAIL source shape: ${n}`); bad++; }
 
 if (process.argv.includes('--mutate')) {
-  const muts: [string, string, string, 'core' | 'cloud'][] = [
+  const muts: [string, string, string, 'core' | 'cloud' | 'barrier'][] = [
     ['beds: written into a home that is out', ': lotOut ? kBedWait : kBedGive; }', ': kBedGive; }', 'core'],
     ['beds: given after a move', ': moved ? kBedDrop : lotOut', ': lotOut', 'core'],
     ['beds: judged with no body', '!simHere ? kBedWait : moved', 'moved', 'core'],
@@ -324,8 +369,8 @@ if (process.argv.includes('--mutate')) {
     ['save: unreadable skipped', 'r == kRsYes || r == kRsUnsure', 'r == kRsYes', 'core'],
     ['household save: not asked again after the make', 'make(id); a = claim(id);', 'make(id); a = kHhNone;', 'core'],
     ['household save: a doomed or fading member written', 'ok = a == kHhNone;', 'ok = true;', 'core'],
-    ['save: written with one Sim-less', 'return left && !travel;', 'return false;', 'core'],
-    ['save: travel refused', 'return left && !travel;', 'return left;', 'core'],
+    ['save: written with one Sim-less', 'else if (!copy && !go) { SbNewName', 'else if (false) { SbNewName', 'barrier'],
+    ['save: travel refused', 'bool ignored = travel || sSgMove', 'bool ignored = sSgMove', 'barrier'],
     ['save: resume household', 'return ours && !player && !seen', 'return ours && !seen', 'core'],
     ['save: resume seen', 'return ours && !player && !seen', 'return ours && !player', 'core'],
     ['save: resume home in', '(wasFar || homeOut)', 'true', 'core'],
@@ -440,13 +485,19 @@ if (process.argv.includes('--mutate')) {
     ['lift gated by DesimClear', 'venue: page-in on destination\n                if (f.DesimClear == kYes && UnloadDesimCore.Lifts(rule[i])) continue;', 'venue: page-in on destination\n                if (UnloadDesimCore.Lifts(rule[i])) continue;', 'cloud'],   // Decide; RecloudDecide has the same line
     ['re-cloud: lift gated by DesimClear', '{\n                if (f.DesimClear == kYes && UnloadDesimCore.Lifts(rule[i])) continue;', '{\n                if (UnloadDesimCore.Lifts(rule[i])) continue;', 'cloud'],
   ];
+  const arg = process.argv.find(a => a.startsWith('--range'));
+  const [from, to] = arg ? (/^--range=(\d+)-(\d+)$/.exec(arg)?.slice(1).map(Number) ?? [1, 0]) : [0, muts.length - 1];
+  if (from > to || to >= muts.length) { console.log(`FAIL ${arg}: want --range=a-b inside 0-${muts.length - 1}`); process.exit(2); }
   let survived = 0;
   muts.forEach(([n, a, b, where], i) => {
-    const ok = isKilled(n, () => run(where === 'core' ? once(core, a, b) : core, where === 'cloud' ? once(cloud, a, b) : cloud, `-m${i}`));
+    if (i < from || i > to) return;
+    const ok = isKilled(n, () => where === 'barrier' ? barrier(once(sbar, a, b), `-m${i}`)
+      : run(where === 'core' ? once(core, a, b) : core, where === 'cloud' ? once(cloud, a, b) : cloud, `-m${i}`));
     if (ok) console.log(`killed mutation: ${n}`); else survived++;
   });
+  console.log(`mutants ${from}-${to} of ${muts.length}: ${to - from + 1 - survived} killed, ${survived} not killed`);
   process.exit(survived ? 1 : 0);
 }
 
-if (!run(core, cloud, '') || bad) process.exit(1);
+if (!run(core, cloud, '') || !barrier(sbar, '') || bad) process.exit(1);
 console.log(`unloaddesim source shape ok (${shape.length} checks)`);

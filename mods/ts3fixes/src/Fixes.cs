@@ -3038,6 +3038,7 @@ namespace Ts3Fixes
                 case "cloudedrecloudpageslice": return Instantiator.kCloudedRecloudPageSlice;  // CloudedRecloud.cs
                 case "cloudedrecloudstaticsslice": return Instantiator.kCloudedRecloudStaticsSlice;  // CloudedRecloud.cs
                 case "cloudedrecloudgapdetach": return Instantiator.kCloudedRecloudGapDetach;  // CloudedRecloud.cs
+                case "cloudedrecloudcagedpets": return Instantiator.kCloudedRecloudCagedPets;  // CloudedRecloud.cs
                 case "cloudedrecloudmarkerlast": return Instantiator.kCloudedRecloudMarkerLast;  // CloudedRecloud.cs
                 case "clouddesimtied": return Instantiator.kCloudedDesimTied;  // FarSimRebuild.cs
                 case "desimrefs": return Instantiator.kDesimRefs;  // DesimRefs.cs: removed NPC bodies leave EA's exited situations and ownerless wish timers
@@ -3077,7 +3078,10 @@ namespace Ts3Fixes
                 case "cloudedrecloudhomes": return Instantiator.kCloudedRecloudHomes;  // docs/416 sec. 6: the trigger may take NPC homes too
                 case "cloudedrecloudroutecross": return Instantiator.kCloudedRecloudRouteCross;  // docs/416 sec. 8
                 case "cloudedrecloudroutesample": return Instantiator.kCloudedRecloudRouteSample;  // docs/416 sec. 9
+                case "cloudedrecloudroutecancel": return Instantiator.kCloudedRecloudRouteCancel;
                 case "cloudedrecloudnpccancel": return Instantiator.kCloudedRecloudNpcCancel;
+                case "cloudedrecloudtiedcancel": return Instantiator.kCloudedRecloudTiedCancel;
+                case "cloudedrecloudmarine": return Instantiator.kCloudedRecloudMarine;
                 case "cloudedwholecheck": return Instantiator.kCloudedWholeCheck;
                 case "cloudedrecloud": return Instantiator.kCloudedRecloud;  // CloudedRecloud.cs: re-cloud on demand (docs/370 21), harness ops only in RC1
                 case "cloudedtokenprune": return Instantiator.kCloudedTokenPrune;  // TokenPrune.cs: epoch prune of dead re-cloud tokens, seen-set prune, world-quit clears (docs/370 §242)

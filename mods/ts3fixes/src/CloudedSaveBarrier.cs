@@ -732,7 +732,7 @@ namespace Ts3Fixes
             string warn = null;   // written without these Sims
             if (noSim != null)
             {
-                if (!copy && !go && ignored) { if (kind != CloudedSaveGuardCore.kHold) DsRefuse(noSim); }   // its notices only; the hold writes nothing
+                if (!copy && !go && ignored) { if (travel) warn = noSim; else if (kind != CloudedSaveGuardCore.kHold) DsRefuse(noSim); }   // a trip goes on behind a copy, told once after the write; the hold writes nothing
                 else if (!SbNameFree(kind)) { warn = noSim; copy = go = false; }
                 else if (!copy && !go) { SbNewName(kind, noSim); if (saves == SaveRun.Saves && !SaveGate.Shared()) DvClear(); SaveThaw(); return 11; }   // the direct-save list is the running saves' together
             }
@@ -797,8 +797,8 @@ namespace Ts3Fixes
                         if (over || own != null && (over = !own())) return 11;
                         sSgMove = ownMove; sSgTrip = trip;
                         bool moveOnly = kind == CloudedSaveGuardCore.kMove && !go;
-                        string unmade = DvRecheck(travel || ownMove || kind == CloudedSaveGuardCore.kHold, moveOnly, there, kind);
-                        if (unmade != null) { if (moveOnly) return (uint)Sims3.SimIFace.LoadSaveManager.eLoadSaveErrorCode.kOtherError; if (SbNewName(kind, unmade)) return 11; warn = unmade; }
+                        string unmade = DvRecheck(ownMove || kind == CloudedSaveGuardCore.kHold, moveOnly, there, kind);
+                        if (unmade != null) { if (moveOnly) return (uint)Sims3.SimIFace.LoadSaveManager.eLoadSaveErrorCode.kOtherError; if (!travel && SbNewName(kind, unmade)) return 11; warn = travel && warn != null ? warn + ", " + unmade : unmade; }
                         if (own != null && (over = !own())) return 11;
                         sSgMove = ownMove; sSgTrip = trip;
                         SgDisarm();   // a save beside this one that threw between its arm and EA's write left that arm; write() arms its own
@@ -839,7 +839,9 @@ namespace Ts3Fixes
             if (r == 0) { sCn.Written(); sSbWrote++; SgUnsureWritten(); }
             if (over) { carried = 0; go = copy = false; }   // refused as gone over: not written again, and go / copy are the other save's
             if (blocked) carried = 0;   // told in the write, or SaveHook writes a new name
-            if (r == 0 && warn != null && kind != CloudedSaveGuardCore.kHold) { SgNotice(SbWho(warn) + " could not be put back in the world. The game was saved anyway, but " + SbWho(warn) + " may be missing from this save." + SbCopyText(copied)); DsTold(); SaveRun.Cur.sSgWarned = true; }
+            // EA travels whatever r says, so a trip is told also when the write failed
+            if (travel) { if (warn != null && kind != CloudedSaveGuardCore.kHold) DsTripLost(warn, SbWho(warn), SbCopyText(copied), copied, r); }
+            else if (r == 0 && warn != null && kind != CloudedSaveGuardCore.kHold) { SgNotice(SbWho(warn) + " could not be put back in the world. The game was saved anyway, but " + SbWho(warn) + " may be missing from this save." + SbCopyText(copied)); DsTold(); SaveRun.Cur.sSgWarned = true; }
             // not written: SaveHook tells the Sim with its own failure notice
             if (r != 0 && warn != null) SaveRun.Cur.sSgSimOut = SbWho(warn);
             if (r == 0 && kept) SgNotice("The game was saved under this name." + SbCopyText(copied));

@@ -217,6 +217,7 @@ tools/selftest/perfjobmissedlistener/run.ts
 tools/selftest/petarrivepoint/run.ts
 tools/selftest/petlonghome/run.ts
 tools/selftest/petrelax/run.ts
+tools/selftest/petsettle/run.ts
 tools/selftest/petstartleskip/run.ts
 tools/selftest/traitweights/run.ts
 tools/selftest/photosession/run.ts
@@ -683,6 +684,8 @@ tools/selftest/cloudedalarmcarry/run.ts PURE
 tools/selftest/cloudedarrive/run.ts PURE
 tools/selftest/venuegate/run.ts PURE
 tools/selftest/cloudedcache/run.ts SLOW
+tools/selftest/recloudstampwalk/run.ts SLOW
+tools/selftest/cagepets/run.ts PURE
 tools/selftest/cloudedcarry/run.ts TIMING
 tools/selftest/cloudedcensusflags/run.ts TIMING
 tools/selftest/cloudedhousehold/run.ts PURE
@@ -734,6 +737,7 @@ tools/selftest/farsurface/run.ts TIMING
 tools/selftest/festivalcloud/run.ts PURE
 tools/selftest/fo6oracle/run.ts TIMING
 tools/selftest/frozenpageout/run.ts PURE
+tools/selftest/marine/run.ts PURE
 tools/selftest/genericcatchup/run.ts PURE
 tools/selftest/hbsail/run.ts PURE
 tools/selftest/cloudedleftovers/run.ts PURE

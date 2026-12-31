@@ -146,12 +146,14 @@ function pins(s: Record<string, string>, xml: string): string[] {
   need(/static void FpoGlobalRehold\(ulong id\)\s*\{\s*if \(sFpoHeldState != 2 \|\| !FpoFrozen\(id\)\) return;/.test(fp), 'S3: rehold only after the release, only for the frozen lot');
   const sc = fp.slice(fp.indexOf('static string FpoResetScan('), fp.indexOf('static IEnumerator<bool> FpoResetIter('));
   need(sc.indexOf('if (IsPlayerSim(u)) { c[kFpo + 22]++; return FrozenPageOutCore.HouseholdUser') > 0 && sc.indexOf('IsPlayerSim(u)') < sc.indexOf('CancelAllInteractions') && sc.indexOf('IsPlayerSim(u)') < sc.indexOf('UdFade(u)'), 'S3: a household / selected / unknown-scope user refuses the pass before any cancel or fade');
-  need(sc.includes('FrozenPageOutCore.UserStep(false, !TownieUnseen(u, null), cancelled, cancelled ? CbNowUs() - t : 0)') && sc.includes('if (wait > 0) return FrozenPageOutCore.UsersWait(wait);') && sc.indexOf('if (wait > 0)') < sc.indexOf('ResetExcluded(FpoTypeNames(g), thr)') && sc.indexOf('ResetExcluded(FpoTypeNames(g), thr)') < sc.indexOf('todo.Add(g);'), 'S3: users first (wait), the exclusion list before an object joins the reset list');
+  need(sc.includes('FrozenPageOutCore.UserStep(false, !TownieUnseen(u, null), cancelled, cancelled ? CbNowUs() - t : 0, waited)') && sc.includes('if (wait > 0) return FrozenPageOutCore.UsersWait(wait);') && sc.indexOf('if (wait > 0)') < sc.indexOf('ResetExcluded(FpoTypeNames(g), thr)') && sc.indexOf('ResetExcluded(FpoTypeNames(g), thr)') < sc.indexOf('todo.Add(g);'), 'S3: users first (wait), the exclusion list before an object joins the reset list');
+  need(sc.includes('if (!cut && RtOurs(lot.LotId))') && (sc.match(/RtOurs\(/g) ?? []).length === 1 && sc.includes('bool cut = ShortcutOn("cloudedrecloudcagedpets");'), 'S3: the in-play trigger cancels NPC users only with cloudedrecloudcagedpets');
+  need(fp.includes('try { refuse = FpoResetScan(lot, vector, todo, true); }') && fp.includes('if (ShortcutOn("cloudedrecloudcagedpets") && FrozenPageOutCore.IsUsersWait(refuse))'), 'S3: one step after the cancel the scan runs again');
   need(sc.includes('!FpoBusy(g)') && sc.includes('g is Sim'), 'S3: only transient lot objects, never a Sim');
   const ri = fp.slice(fp.indexOf('static IEnumerator<bool> FpoResetIter('), fp.indexOf('static bool FpoArriveCancel('));
   need(ri.indexOf('FpoResetScan(lot, vector, todo)') < ri.indexOf('g.SetObjectToReset()') && /foreach \(GameObject g in todo\)[\s\S]*?g\.SetObjectToReset\(\)/.test(ri) && (ri.match(/g\.SetObjectToReset\(\)/g) ?? []).length === 1, 'S3: SetObjectToReset only on the scanned reset list');
   need(ri.includes('if (!FrozenPageOutCore.PostCount(before, after))') && ri.includes('if (!g.HasBeenDestroyed && FpoBusy(g)) { why[0] = FrozenPageOutCore.StillBusy(g.GetType().Name);') && ri.indexOf('PostCount') > ri.indexOf('SetObjectToReset'), 'S3: post-reset checks (still busy, lot grew)');
-  need(ri.includes('catch (Exception x) { refuse = "frozen: reset scan threw ') && /yield return true;\s*if \(refuse != null\)/.test(ri) && /catch \(Exception x\) \{ why\[0\] = "frozen: reset threw/.test(ri), 'S3: own yield point after the scan; a throwing reset refuses');
+  need((ri.match(/catch \(Exception x\) \{ refuse = "frozen: reset scan threw /g) ?? []).length === 2 && /todo, false\); \}\s*catch[^\n]*\n\s*yield return true;[\s\S]*?if \(refuse != null\) \{ why\[0\] = refuse; yield break; \}/.test(ri) && /catch \(Exception x\) \{ why\[0\] = "frozen: reset threw/.test(ri), 'S3: own yield point after the scan; a throwing reset refuses');
   need(ar.includes('RcSlicing(id) || FpoFrozen(id) || (sRcJob != null && sRcClearLot == id)') && tg.includes('RcSlicing(id) || FpoFrozen(id) || (sRcJob != null && sRcClearLot == id)'), 'S3: CaState / TgState see a frozen lot as Unloading');
   // docs/416 sec. 1: a household / selected / unknown-scope Sim always ends F; an NPC only when the job is the in-play trigger's (else it is held)
   need(/static bool FpoArriveCancel\(Lot lot, Sim sim\)\s*\{\s*if \(lot == null \|\| !FpoInF\(lot\.LotId\)\) return false;\s*bool player = IsPlayerSim\(sim\);\s*if \(!player && !RtOurs\(lot\.LotId\)\) return false;[^\n]*\n\s*PatchCounters\(\)\[kFpo \+ 26\]\+\+;\s*FpoFCancel\(lot\.LotId, player \? "household" : "npc arrives \(retry\)"\);\s*return true;/.test(fp), 'S3: a household / selected / unknown-scope Sim always ends F; an NPC only for a job of the in-play trigger');
@@ -283,6 +285,7 @@ if (COVER) {
 // ---- mutants ----
 if (MUTATE) {
   const cm: [string, string, string][] = [
+    ['waited ignored', 'if (waited) return kUsReset;', ''],
     ['household user steps on', 'if (playerScope) return kUsRefuse;', ''],
     ['no cancel before the wait', 'if (!cancelled) return kUsCancel;', ''],
     ['seen NPC reset', 'if (seen) return sinceCancelUs >= kSeenCeilingUs ? kUsFade : kUsWait;', 'if (seen) return sinceCancelUs >= kSeenCeilingUs ? kUsReset : kUsWait;'],
@@ -477,6 +480,9 @@ if (MUTATE) {
     ['CloudedFrozenPageOut.cs', 'household user not refused', 'if (IsPlayerSim(u)) { c[kFpo + 22]++; return FrozenPageOutCore.HouseholdUser(g.GetType().Name); }', 'if (false) { c[kFpo + 22]++; return FrozenPageOutCore.HouseholdUser(g.GetType().Name); }'],
     ['CloudedFrozenPageOut.cs', 'household user refused only after the cancel', 'foreach (Sim u in FpoUsers(g)) if (IsPlayerSim(u)) { c[kFpo + 22]++; return FrozenPageOutCore.HouseholdUser(g.GetType().Name); }   // household / selected / unknown scope: no reset, no cancel', ''],
     ['CloudedFrozenPageOut.cs', 'household user treated as NPC', 'FrozenPageOutCore.UserStep(false, !TownieUnseen(u, null)', 'FrozenPageOutCore.UserStep(IsPlayerSim(u) && false, !TownieUnseen(u, null)'],
+    ['CloudedFrozenPageOut.cs', 'no rescan after the cancel', 'try { refuse = FpoResetScan(lot, vector, todo, true); }', 'try { }'],
+    ['CloudedFrozenPageOut.cs', 'cancel without the switch', 'if (!cut && RtOurs', 'if (false && RtOurs'],
+    ['CloudedRecloud.cs', 'gap leaves the Global timers running', 'sl.GapIds = RcLotIds(id); if (stepped) FpoGlobalRehold(id);', 'sl.GapIds = RcLotIds(id);'],
     ['CloudedFrozenPageOut.cs', 'exclusion list unused', 'if (FrozenPageOutCore.ResetExcluded(FpoTypeNames(g), thr)) {', 'if (false) {'],
     ['CloudedFrozenPageOut.cs', 'exclusion before the user wait', 'if (wait > 0) return FrozenPageOutCore.UsersWait(wait);', ''],
     ['CloudedFrozenPageOut.cs', 'Sims are reset objects', 'g == null || g is Sim || g.HasBeenDestroyed || !FpoBusy(g)', 'g == null || g.HasBeenDestroyed || !FpoBusy(g)'],
@@ -484,7 +490,7 @@ if (MUTATE) {
     ['CloudedFrozenPageOut.cs', 'reset without the scan list', 'foreach (GameObject g in todo)\n            {\n                if (g.HasBeenDestroyed) continue;', 'foreach (GameObject g in new List<GameObject>())\n            {\n                if (g.HasBeenDestroyed) continue;'],
     ['CloudedFrozenPageOut.cs', 'post count ignored', 'if (!FrozenPageOutCore.PostCount(before, after))', 'if (false)'],
     ['CloudedFrozenPageOut.cs', 'still-busy check ignored', 'if (!g.HasBeenDestroyed && FpoBusy(g)) { why[0] = FrozenPageOutCore.StillBusy', 'if (false) { why[0] = FrozenPageOutCore.StillBusy'],
-    ['CloudedFrozenPageOut.cs', 'scan without own yield', 'yield return true;\n            if (refuse != null)', 'if (refuse != null)'],
+    ['CloudedFrozenPageOut.cs', 'scan without own yield', 'yield return true;\n            // our cancels', '// our cancels'],
     ['CloudedFrozenPageOut.cs', 'scan throw ignored', 'catch (Exception x) { refuse = "frozen: reset scan threw', 'catch (Exception x) { refuse = null; string dropped = "frozen: reset scan threw'],
     ['CloudedArrive.cs', 'arrive does not see F', 'RcSlicing(id) || FpoFrozen(id) || (sRcJob', 'RcSlicing(id) || (sRcJob'],
     ['CloudedTeleportGate.cs', 'tpgate does not see F', 'RcSlicing(id) || FpoFrozen(id) || (sRcJob', 'RcSlicing(id) || (sRcJob'],

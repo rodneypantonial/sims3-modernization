@@ -578953,6 +578953,2127 @@
     ]
   },
   {
+    "id": "recloud-tasklots-marine",
+    "bug": "cloudedrecloudmarine: a dive lot with sharks / dolphins must go out; a shark attacking an NPC lets go (NPC keeps scuba posture); a household Sim on the lot keeps it loaded and untouched",
+    "fix": "ts3fixes CloudedMarine.cs / CloudedMarineCore.cs, switches kCloudedRecloud + kCloudedRecloudMarine",
+    "save": "menu",
+    "note": "NOT RUN. IslaParadiso new game. HOLLOW when no shark was there; the queue requires the us= line.",
+    "expect": "refused with household; out with NPC attacked and with shark at rest; new sharks after page-in and after reload; no throw",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "IslaParadiso.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "IslaParadiso.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30,
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "scuba_dive",
+        "args": {},
+        "waitS": 5,
+        "until": {
+          "cmd": "scuba_state",
+          "args": {},
+          "all": [
+            {
+              "path": "at_dive_lot",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 300,
+          "hollow": "the household Sim never reached the dive lot in 300 s"
+        },
+        "note": "arm household: go to the dive lot"
+      },
+      {
+        "cmd": "scuba_dive",
+        "args": {},
+        "waitS": 5,
+        "until": {
+          "cmd": "scuba_state",
+          "args": {},
+          "all": [
+            {
+              "path": "seen",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 300,
+          "hollow": "the household Sim never dived in 300 s"
+        },
+        "note": "arm household: dive"
+      },
+      {
+        "cmd": "marine_spawn",
+        "args": {},
+        "note": "one shark at once if the lot has none"
+      },
+      {
+        "cmd": "marine_state",
+        "args": {},
+        "until": {
+          "cmd": "marine_state",
+          "args": {},
+          "all": [
+            {
+              "path": "sharks",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 10,
+          "maxS": 120,
+          "hollow": "no shark on the dive lot: nothing was tested"
+        },
+        "note": "shark at rest there"
+      },
+      {
+        "cmd": "marine_recloud",
+        "args": {},
+        "waitS": 2,
+        "note": "household on the lot: refused"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-poll"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        },
+        "mustMatch": "^recloud: recloud refused lot=0x[0-9A-F]{16}",
+        "note": "household on the lot: refused: result"
+      },
+      {
+        "cmd": "marine_state",
+        "args": {},
+        "until": {
+          "cmd": "marine_state",
+          "args": {},
+          "all": [
+            {
+              "path": "sharks",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 10,
+          "maxS": 10
+        },
+        "note": "household arm: the shark is untouched"
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "lot": "home",
+          "how": "goto",
+          "autonomous": false
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "scuba_state",
+          "args": {},
+          "all": [
+            {
+              "path": "at_dive_lot",
+              "equals": false
+            }
+          ],
+          "everyS": 10,
+          "maxS": 300,
+          "hollow": "the household Sim never left the dive lot in 300 s"
+        },
+        "note": "household leaves"
+      },
+      {
+        "cmd": "marine_diver",
+        "args": {},
+        "waitS": 5,
+        "until": {
+          "cmd": "marine_diver",
+          "args": {},
+          "all": [
+            {
+              "path": "phase",
+              "equals": "queued"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 400,
+          "hollow": "no NPC reached the dive lot in 400 s"
+        },
+        "note": "NPC diver: go to the dive lot"
+      },
+      {
+        "cmd": "marine_state",
+        "args": {},
+        "until": {
+          "cmd": "marine_state",
+          "args": {},
+          "all": [
+            {
+              "path": "npc_on_lot",
+              "equals": true
+            },
+            {
+              "path": "npc_scuba",
+              "equals": true
+            },
+            {
+              "path": "sharks",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 10,
+          "maxS": 300,
+          "hollow": "NPC never in scuba posture next to a shark"
+        },
+        "note": "NPC is diving"
+      },
+      {
+        "cmd": "marine_attack",
+        "args": {},
+        "note": "a shark attacks the NPC"
+      },
+      {
+        "cmd": "marine_state",
+        "args": {},
+        "until": {
+          "cmd": "marine_state",
+          "args": {},
+          "all": [
+            {
+              "path": "npc_on_shark",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 10,
+          "maxS": 60,
+          "hollow": "the shark never took the NPC"
+        },
+        "note": "attack is on the NPC"
+      },
+      {
+        "cmd": "marine_recloud",
+        "args": {},
+        "waitS": 2,
+        "note": "NPC attacked: lot goes out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-poll"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        },
+        "mustMatch": "^recloud: recloud out lot=0x[0-9A-F]{16}",
+        "note": "NPC attacked: lot goes out: result"
+      },
+      {
+        "cmd": "marine_state",
+        "args": {},
+        "until": {
+          "cmd": "marine_state",
+          "args": {},
+          "all": [
+            {
+              "path": "count",
+              "equals": 0
+            },
+            {
+              "path": "npc_on_shark",
+              "equals": 0
+            },
+            {
+              "path": "npc_scuba",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 60
+        },
+        "note": "NPC let go, keeps the scuba posture, animals gone"
+      },
+      {
+        "cmd": "scuba_dive",
+        "args": {},
+        "waitS": 5,
+        "until": {
+          "cmd": "scuba_state",
+          "args": {},
+          "all": [
+            {
+              "path": "at_dive_lot",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 300,
+          "hollow": "the household Sim never reached the dive lot in 300 s"
+        },
+        "note": "page-in: go to the dive lot"
+      },
+      {
+        "cmd": "scuba_dive",
+        "args": {},
+        "waitS": 5,
+        "until": {
+          "cmd": "scuba_state",
+          "args": {},
+          "all": [
+            {
+              "path": "seen",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 300,
+          "hollow": "the household Sim never dived in 300 s"
+        },
+        "note": "page-in: dive"
+      },
+      {
+        "cmd": "marine_state",
+        "args": {
+          "no_npc": true
+        },
+        "until": {
+          "cmd": "marine_state",
+          "args": {
+            "no_npc": true
+          },
+          "all": [
+            {
+              "path": "sharks",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new shark after page-in"
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "lot": "home",
+          "how": "goto",
+          "autonomous": false
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "scuba_state",
+          "args": {},
+          "all": [
+            {
+              "path": "at_dive_lot",
+              "equals": false
+            }
+          ],
+          "everyS": 10,
+          "maxS": 300,
+          "hollow": "the household Sim never left the dive lot in 300 s"
+        },
+        "note": "household leaves, shark at rest"
+      },
+      {
+        "cmd": "marine_recloud",
+        "args": {},
+        "waitS": 2,
+        "note": "shark at rest: lot goes out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-poll"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        },
+        "mustMatch": "^recloud: recloud out lot=0x[0-9A-F]{16}",
+        "note": "shark at rest: lot goes out: result"
+      },
+      {
+        "cmd": "marine_state",
+        "args": {
+          "no_npc": true
+        },
+        "until": {
+          "cmd": "marine_state",
+          "args": {
+            "no_npc": true
+          },
+          "all": [
+            {
+              "path": "count",
+              "equals": 0
+            }
+          ],
+          "everyS": 10,
+          "maxS": 30
+        },
+        "note": "animals gone"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Tasklots-Marine-Dive-1231"
+        },
+        "waitS": 30,
+        "note": "save with the dive lot out"
+      },
+      {
+        "cmd": "main_menu",
+        "args": {},
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "args": {},
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the menu"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Tasklots-Marine-Dive-1231.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "args": {},
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "reload"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30,
+        "note": "run after reload"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left [0-9]+ marks ",
+        "note": "status after reload"
+      },
+      {
+        "cmd": "scuba_dive",
+        "args": {},
+        "waitS": 5,
+        "until": {
+          "cmd": "scuba_state",
+          "args": {},
+          "all": [
+            {
+              "path": "at_dive_lot",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 300,
+          "hollow": "the household Sim never reached the dive lot in 300 s"
+        },
+        "note": "page-in after reload: go to the dive lot"
+      },
+      {
+        "cmd": "scuba_dive",
+        "args": {},
+        "waitS": 5,
+        "until": {
+          "cmd": "scuba_state",
+          "args": {},
+          "all": [
+            {
+              "path": "seen",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 300,
+          "hollow": "the household Sim never dived in 300 s"
+        },
+        "note": "page-in after reload: dive"
+      },
+      {
+        "cmd": "marine_state",
+        "args": {
+          "no_npc": true
+        },
+        "until": {
+          "cmd": "marine_state",
+          "args": {
+            "no_npc": true
+          },
+          "all": [
+            {
+              "path": "sharks",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "sharks again after reload"
+      }
+    ]
+  },
+  {
+    "id": "recloud-cagepets-sv",
+    "bug": "docs/handoff/recloud-tasklots-1231.md: lots with bird cages and caged small pets never re-cloud",
+    "fix": "ts3fixes CloudedRecloud.cs RcTaskRefusal (cloudedrecloudcagedpets)",
+    "save": "menu",
+    "note": "NOT RUN (2026-12-31). Born new game: a bird cage with a bird, an occupied terrarium and an empty cage on lot 0x6C11001CBF267060; the lot goes out and comes back; then a loose pet.",
+    "expect": "the lot goes out and comes back, each pet once and alive; with a loose pet it is refused by that pet's id",
+    "regexCases": {
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      },
+      "^recloud: begun recloud:0x6C11001CBF267060$": {
+        "match": [
+          "recloud: begun recloud:0x6C11001CBF267060"
+        ],
+        "noMatch": [
+          "recloud: REFUSED busy with recloud",
+          "recloud: begun recloud"
+        ]
+      },
+      "^recloud: recloud out lot=0x6C11001CBF267060 objects=": {
+        "match": [
+          "recloud: recloud out lot=0x6C11001CBF267060 objects=12"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x6C11001CBF267060: object 00000000000012AB (id 4779) runs a script task the save would end",
+          "recloud: idle"
+        ]
+      },
+      "^recloud: (REFUSED frozen lot cancelled \\(guard-E[0-9]+\\)|recloud refused lot=0x6C11001CBF267060: (native begin -7 |route cancel in flight |.*\\(retry\\)))": {
+        "match": [
+          "recloud: REFUSED frozen lot cancelled (guard-E2)",
+          "recloud: recloud refused lot=0x6C11001CBF267060: page-in check in flight (retry)"
+        ],
+        "noMatch": [
+          "recloud: REFUSED frozen lot cancelled (household)",
+          "recloud: recloud refused lot=0x6C11001CBF267060: object 00000000000012AB (id 4779) runs a script task the save would end"
+        ]
+      },
+      "^recloud: in asked 1 started 1 ": {
+        "match": [
+          "recloud: in asked 1 started 1 pending 1 deferred 0"
+        ],
+        "noMatch": [
+          "recloud: in asked 1 started 0 pending 0 deferred 0"
+        ]
+      },
+      "^recloud: status out 0 reload .* in-ok (?:[1-9]\\d* in-differ \\d+|\\d+ in-differ [1-9]\\d*) ": {
+        "match": [
+          "recloud: status out 0 reload equal 0 differs 0 pending 0 damaged 0 counters outs 1 in-ok 1 in-differ 0 refused 0"
+        ],
+        "noMatch": [
+          "recloud: status out 1 reload equal 0 differs 0 pending 0 damaged 0 counters outs 1 in-ok 1 in-differ 0 refused 0"
+        ]
+      },
+      "^[Tt]rue$": {
+        "match": [
+          "True",
+          "true"
+        ],
+        "noMatch": [
+          "False",
+          "N/A"
+        ]
+      },
+      "^secondpass .* done=True$": {
+        "match": [
+          "secondpass left 0 done=True"
+        ],
+        "noMatch": [
+          "secondpass left 3 done=False"
+        ]
+      },
+      "\"in_lot\":true": {
+        "match": [
+          "{\"id\":\"4779\",\"in_lot\":true}"
+        ],
+        "noMatch": [
+          "{\"id\":\"4779\",\"in_lot\":false}"
+        ]
+      },
+      "\"pet\":": {
+        "match": [
+          "{\"pet\":\"4780\",\"species\":\"BirdParakeet\"}"
+        ],
+        "noMatch": [
+          "{\"cage\":\"4779\",\"tracked\":3}"
+        ]
+      },
+      "\"tracked\":3": {
+        "match": [
+          "{\"cage\":\"4779\",\"tracked\":3}"
+        ],
+        "noMatch": [
+          "{\"cage\":\"4779\",\"tracked\":2}"
+        ]
+      },
+      "^cagepets: pinged 3$": {
+        "match": [
+          "cagepets: pinged 3"
+        ],
+        "noMatch": [
+          "cagepets: pinged 2"
+        ]
+      },
+      "^cagepets: PASS cages 3 pets 2 alive": {
+        "match": [
+          "cagepets: PASS cages 3 pets 2 alive"
+        ],
+        "noMatch": [
+          "cagepets: FAIL x",
+          "cagepets: PASS cages 2 pets 2 alive"
+        ]
+      },
+      "^recloud: recloud (out lot=0x6C11001CBF267060 objects=|refused lot=0x6C11001CBF267060: object )": {
+        "match": [
+          "recloud: recloud out lot=0x6C11001CBF267060 objects=12",
+          "recloud: recloud refused lot=0x6C11001CBF267060: object 00000000000012AB (id {{loose}}) runs a script task the save would end"
+        ],
+        "noMatch": [
+          "recloud: idle"
+        ]
+      },
+      "^recloud: recloud refused lot=0x6C11001CBF267060: object [0-9A-F]{16} \\(id {{loose}}\\) runs a script task the save would end$": {
+        "match": [
+          "recloud: recloud refused lot=0x6C11001CBF267060: object 00000000000012AB (id {{loose}}) runs a script task the save would end"
+        ],
+        "noMatch": [
+          "recloud: recloud out lot=0x6C11001CBF267060 objects=12",
+          "recloud: recloud refused lot=0x6C11001CBF267060: object 00000000000012AB (id 1) runs a script task the save would end"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs (the agent caps the window at 900 s)"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "sameMaxS": 100
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 100
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600,
+          "sameMaxS": 100
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs (the agent caps the window at 900 s)"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "sameMaxS": 100
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 100
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+        "note": "born lots right after load (game 2 is a born game). left may already be 0: rc1i-rerun1 filled all lots before the check (failed 14 forced 14), the fill must finish anyway for the re-cloud baselines, so marks [1-9] proves the born game"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10,
+        "note": "no hold: the fill pages every born lot in; each passed check records the re-cloud baseline (D3)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "every born lot paged in (bare int answer: path \"\")",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 20,
+          "maxS": 120,
+          "sameMaxS": 100
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "secondpass"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "secondpass"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^secondpass .* done=True$"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "sameMaxS": 300
+        },
+        "note": "the second pass uses the same single job slot and may take this lot itself: let it finish"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001CBF267060"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud:0x6C11001CBF267060$",
+        "note": "control, before the cage: the lot must re-cloud, so an over-broad refusal (or a script-task object already there) FAILs"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-poll"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: recloud out lot=0x6C11001CBF267060 objects="
+            }
+          ],
+          "retryOn": {
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "recloud:0x6C11001CBF267060"
+              ]
+            },
+            "path": "",
+            "matches": "^recloud: (REFUSED frozen lot cancelled \\(guard-E[0-9]+\\)|recloud refused lot=0x6C11001CBF267060: (native begin -7 |route cancel in flight |.*\\(retry\\)))",
+            "maxS": 150
+          },
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "mustMatch": "^recloud: recloud out lot=0x6C11001CBF267060 objects=",
+        "note": "control: paged out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in:0x6C11001CBF267060"
+          ]
+        },
+        "mustMatch": "^recloud: in asked 1 started 1 ",
+        "note": "page the lot back in"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-status"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: status out 0 reload .* in-ok (?:[1-9]\\d* in-differ \\d+|\\d+ in-differ [1-9]\\d*) "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 150
+        },
+        "note": "page-in finished (RcFinish)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedRecloudCagedPets"
+        },
+        "mustMatch": "^[Tt]rue$",
+        "note": "switch read-back"
+      },
+      {
+        "cmd": "buy_object",
+        "args": {
+          "type": "BirdCage",
+          "name": "bird",
+          "max_tries": 20000,
+          "free": true,
+          "must_place": true,
+          "near": "lot:7787005354166349920"
+        },
+        "waitS": 3,
+        "mustMatch": "\"in_lot\":true",
+        "keep": {
+          "cage": "id"
+        },
+        "hollow": "no bird cage on the lot",
+        "note": "bird cage"
+      },
+      {
+        "cmd": "buy_object",
+        "args": {
+          "type": "TerrariumRodent",
+          "name": "rodent",
+          "max_tries": 20000,
+          "free": true,
+          "must_place": true,
+          "near": "lot:7787005354166349920"
+        },
+        "waitS": 3,
+        "mustMatch": "\"in_lot\":true",
+        "keep": {
+          "tank": "id"
+        },
+        "hollow": "no terrarium on the lot",
+        "note": "terrarium"
+      },
+      {
+        "cmd": "buy_object",
+        "args": {
+          "type": "BirdCage",
+          "name": "bird",
+          "max_tries": 20000,
+          "free": true,
+          "must_place": true,
+          "near": "lot:7787005354166349920"
+        },
+        "waitS": 3,
+        "mustMatch": "\"in_lot\":true",
+        "keep": {
+          "empty": "id"
+        },
+        "hollow": "no second bird cage, stays empty on the lot",
+        "note": "second bird cage, stays empty"
+      },
+      {
+        "cmd": "cagepets_put",
+        "args": {
+          "cage": "{{cage}}"
+        },
+        "mustMatch": "\"pet\":",
+        "note": "a bird in the cage; called only now, the world is live"
+      },
+      {
+        "cmd": "cagepets_put",
+        "args": {
+          "cage": "{{tank}}"
+        },
+        "mustMatch": "\"pet\":",
+        "note": "a small pet in the terrarium"
+      },
+      {
+        "cmd": "cagepets_put",
+        "args": {
+          "cage": "{{empty}}",
+          "empty": true
+        },
+        "mustMatch": "\"tracked\":3",
+        "note": "the empty cage is only tracked"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30,
+        "note": "let the cages and pets start their scripts"
+      },
+      {
+        "cmd": "cagepets_proof",
+        "args": {
+          "op": "ping"
+        },
+        "mustMatch": "^cagepets: pinged 3$",
+        "waitS": 90,
+        "note": "before: ask each pet's own script to answer; the wait covers its sleep (sim minutes, 1 per second)"
+      },
+      {
+        "cmd": "cagepets_proof",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "^cagepets: PASS cages 3 pets 2 alive",
+        "note": "before: each pet once, in its cage, script alive (a read uses up its ping, so it is never polled)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001CBF267060"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud:0x6C11001CBF267060$",
+        "note": "switch on: the lot with the caged pets must go out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-poll"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: recloud (out lot=0x6C11001CBF267060 objects=|refused lot=0x6C11001CBF267060: object )"
+            }
+          ],
+          "retryOn": {
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "recloud:0x6C11001CBF267060"
+              ]
+            },
+            "path": "",
+            "matches": "^recloud: (REFUSED frozen lot cancelled \\(guard-E[0-9]+\\)|recloud refused lot=0x6C11001CBF267060: (native begin -7 |route cancel in flight |.*\\(retry\\)))",
+            "maxS": 150
+          },
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150,
+          "hollow": "the lot never went out"
+        },
+        "mustMatch": "^recloud: recloud out lot=0x6C11001CBF267060 objects=",
+        "note": "paged out in play; never clouded = HOLLOW, refused for a script task = FAIL"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in:0x6C11001CBF267060"
+          ]
+        },
+        "mustMatch": "^recloud: in asked 1 started 1 ",
+        "note": "page the lot back in"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-status"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: status out 0 reload .* in-ok (?:[1-9]\\d* in-differ \\d+|\\d+ in-differ [1-9]\\d*) "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 150
+        },
+        "note": "page-in finished (RcFinish)"
+      },
+      {
+        "cmd": "cagepets_proof",
+        "args": {
+          "op": "ping"
+        },
+        "mustMatch": "^cagepets: pinged 3$",
+        "waitS": 90,
+        "note": "after the way back: ask each pet's own script to answer; the wait covers its sleep (sim minutes, 1 per second)"
+      },
+      {
+        "cmd": "cagepets_proof",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "^cagepets: PASS cages 3 pets 2 alive",
+        "note": "after the way back: each pet once, in its cage, script alive (a read uses up its ping, so it is never polled)"
+      },
+      {
+        "cmd": "cagepets_put",
+        "args": {
+          "loose_near": "{{cage}}"
+        },
+        "mustMatch": "\"in_lot\":true",
+        "keep": {
+          "loose": "pet"
+        },
+        "waitS": 15,
+        "note": "control: a loose small pet on the same lot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001CBF267060"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud:0x6C11001CBF267060$",
+        "note": "the lot now holds a loose pet"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-poll"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: recloud refused lot=0x6C11001CBF267060: object [0-9A-F]{16} \\(id {{loose}}\\) runs a script task the save would end$"
+            }
+          ],
+          "retryOn": {
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "recloud:0x6C11001CBF267060"
+              ]
+            },
+            "path": "",
+            "matches": "^recloud: (REFUSED frozen lot cancelled \\(guard-E[0-9]+\\)|recloud refused lot=0x6C11001CBF267060: (native begin -7 |route cancel in flight |.*\\(retry\\)))",
+            "maxS": 150
+          },
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "mustMatch": "^recloud: recloud refused lot=0x6C11001CBF267060: object [0-9A-F]{16} \\(id {{loose}}\\) runs a script task the save would end$",
+        "note": "control: refused, naming the loose pet"
+      }
+    ]
+  },
+  {
+    "id": "recloud-cagepets-fail-sv",
+    "bug": "docs/handoff/recloud-tasklots-1231.md: lots with bird cages and caged small pets never re-cloud",
+    "fix": "ts3fixes CloudedRecloud.cs RcTaskRefusal (cloudedrecloudcagedpets)",
+    "save": "menu",
+    "note": "NOT RUN (2026-12-31). Same lot; the page-out fails behind EA's record call.",
+    "expect": "the lot stays in, each pet once and alive",
+    "regexCases": {
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      },
+      "^recloud: begun recloud:0x6C11001CBF267060$": {
+        "match": [
+          "recloud: begun recloud:0x6C11001CBF267060"
+        ],
+        "noMatch": [
+          "recloud: REFUSED busy with recloud",
+          "recloud: begun recloud"
+        ]
+      },
+      "^recloud: recloud out lot=0x6C11001CBF267060 objects=": {
+        "match": [
+          "recloud: recloud out lot=0x6C11001CBF267060 objects=12"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x6C11001CBF267060: object 00000000000012AB (id 4779) runs a script task the save would end",
+          "recloud: idle"
+        ]
+      },
+      "^recloud: (REFUSED frozen lot cancelled \\(guard-E[0-9]+\\)|recloud refused lot=0x6C11001CBF267060: (native begin -7 |route cancel in flight |.*\\(retry\\)))": {
+        "match": [
+          "recloud: REFUSED frozen lot cancelled (guard-E2)",
+          "recloud: recloud refused lot=0x6C11001CBF267060: page-in check in flight (retry)"
+        ],
+        "noMatch": [
+          "recloud: REFUSED frozen lot cancelled (household)",
+          "recloud: recloud refused lot=0x6C11001CBF267060: object 00000000000012AB (id 4779) runs a script task the save would end"
+        ]
+      },
+      "^recloud: in asked 1 started 1 ": {
+        "match": [
+          "recloud: in asked 1 started 1 pending 1 deferred 0"
+        ],
+        "noMatch": [
+          "recloud: in asked 1 started 0 pending 0 deferred 0"
+        ]
+      },
+      "^recloud: status out 0 reload .* in-ok (?:[1-9]\\d* in-differ \\d+|\\d+ in-differ [1-9]\\d*) ": {
+        "match": [
+          "recloud: status out 0 reload equal 0 differs 0 pending 0 damaged 0 counters outs 1 in-ok 1 in-differ 0 refused 0"
+        ],
+        "noMatch": [
+          "recloud: status out 1 reload equal 0 differs 0 pending 0 damaged 0 counters outs 1 in-ok 1 in-differ 0 refused 0"
+        ]
+      },
+      "^[Tt]rue$": {
+        "match": [
+          "True",
+          "true"
+        ],
+        "noMatch": [
+          "False",
+          "N/A"
+        ]
+      },
+      "^secondpass .* done=True$": {
+        "match": [
+          "secondpass left 0 done=True"
+        ],
+        "noMatch": [
+          "secondpass left 3 done=False"
+        ]
+      },
+      "\"in_lot\":true": {
+        "match": [
+          "{\"id\":\"4779\",\"in_lot\":true}"
+        ],
+        "noMatch": [
+          "{\"id\":\"4779\",\"in_lot\":false}"
+        ]
+      },
+      "\"pet\":": {
+        "match": [
+          "{\"pet\":\"4780\",\"species\":\"BirdParakeet\"}"
+        ],
+        "noMatch": [
+          "{\"cage\":\"4779\",\"tracked\":3}"
+        ]
+      },
+      "\"tracked\":3": {
+        "match": [
+          "{\"cage\":\"4779\",\"tracked\":3}"
+        ],
+        "noMatch": [
+          "{\"cage\":\"4779\",\"tracked\":2}"
+        ]
+      },
+      "^cagepets: pinged 3$": {
+        "match": [
+          "cagepets: pinged 3"
+        ],
+        "noMatch": [
+          "cagepets: pinged 2"
+        ]
+      },
+      "^cagepets: PASS cages 3 pets 2 alive": {
+        "match": [
+          "cagepets: PASS cages 3 pets 2 alive"
+        ],
+        "noMatch": [
+          "cagepets: FAIL x",
+          "cagepets: PASS cages 2 pets 2 alive"
+        ]
+      },
+      "^recloud: failafter armed$": {
+        "match": [
+          "recloud: failafter armed"
+        ],
+        "noMatch": [
+          "recloud: failafter REFUSED not a test save or the harness's own new game"
+        ]
+      },
+      "^recloud: (FAIL write -29 |recloud (out lot=0x6C11001CBF267060 objects=|refused lot=0x6C11001CBF267060: object ))": {
+        "match": [
+          "recloud: FAIL write -29 (lot stays loaded",
+          "recloud: recloud out lot=0x6C11001CBF267060 objects=12",
+          "recloud: recloud refused lot=0x6C11001CBF267060: object 00000000000012AB (id {{loose}}) runs a script task the save would end"
+        ],
+        "noMatch": [
+          "recloud: idle"
+        ]
+      },
+      "^recloud: FAIL write -29 \\(lot stays loaded": {
+        "match": [
+          "recloud: FAIL write -29 (lot stays loaded, script tasks may have ended)"
+        ],
+        "noMatch": [
+          "recloud: FAIL write -20",
+          "recloud: recloud out lot=0x6C11001CBF267060 objects=12"
+        ]
+      },
+      "^recloud: status out 0 ": {
+        "match": [
+          "recloud: status out 0 reload 0 in-ok 1"
+        ],
+        "noMatch": [
+          "recloud: status out 1 reload 0"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs (the agent caps the window at 900 s)"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "sameMaxS": 100
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 100
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600,
+          "sameMaxS": 100
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs (the agent caps the window at 900 s)"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "sameMaxS": 100
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 100
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+        "note": "born lots right after load (game 2 is a born game). left may already be 0: rc1i-rerun1 filled all lots before the check (failed 14 forced 14), the fill must finish anyway for the re-cloud baselines, so marks [1-9] proves the born game"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10,
+        "note": "no hold: the fill pages every born lot in; each passed check records the re-cloud baseline (D3)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "every born lot paged in (bare int answer: path \"\")",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 20,
+          "maxS": 120,
+          "sameMaxS": 100
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "secondpass"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "secondpass"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^secondpass .* done=True$"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "sameMaxS": 300
+        },
+        "note": "the second pass uses the same single job slot and may take this lot itself: let it finish"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001CBF267060"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud:0x6C11001CBF267060$",
+        "note": "control, before the cage: the lot must re-cloud, so an over-broad refusal (or a script-task object already there) FAILs"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-poll"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: recloud out lot=0x6C11001CBF267060 objects="
+            }
+          ],
+          "retryOn": {
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "recloud:0x6C11001CBF267060"
+              ]
+            },
+            "path": "",
+            "matches": "^recloud: (REFUSED frozen lot cancelled \\(guard-E[0-9]+\\)|recloud refused lot=0x6C11001CBF267060: (native begin -7 |route cancel in flight |.*\\(retry\\)))",
+            "maxS": 150
+          },
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "mustMatch": "^recloud: recloud out lot=0x6C11001CBF267060 objects=",
+        "note": "control: paged out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in:0x6C11001CBF267060"
+          ]
+        },
+        "mustMatch": "^recloud: in asked 1 started 1 ",
+        "note": "page the lot back in"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-status"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: status out 0 reload .* in-ok (?:[1-9]\\d* in-differ \\d+|\\d+ in-differ [1-9]\\d*) "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 150
+        },
+        "note": "page-in finished (RcFinish)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedRecloudCagedPets"
+        },
+        "mustMatch": "^[Tt]rue$",
+        "note": "switch read-back"
+      },
+      {
+        "cmd": "buy_object",
+        "args": {
+          "type": "BirdCage",
+          "name": "bird",
+          "max_tries": 20000,
+          "free": true,
+          "must_place": true,
+          "near": "lot:7787005354166349920"
+        },
+        "waitS": 3,
+        "mustMatch": "\"in_lot\":true",
+        "keep": {
+          "cage": "id"
+        },
+        "hollow": "no bird cage on the lot",
+        "note": "bird cage"
+      },
+      {
+        "cmd": "buy_object",
+        "args": {
+          "type": "TerrariumRodent",
+          "name": "rodent",
+          "max_tries": 20000,
+          "free": true,
+          "must_place": true,
+          "near": "lot:7787005354166349920"
+        },
+        "waitS": 3,
+        "mustMatch": "\"in_lot\":true",
+        "keep": {
+          "tank": "id"
+        },
+        "hollow": "no terrarium on the lot",
+        "note": "terrarium"
+      },
+      {
+        "cmd": "buy_object",
+        "args": {
+          "type": "BirdCage",
+          "name": "bird",
+          "max_tries": 20000,
+          "free": true,
+          "must_place": true,
+          "near": "lot:7787005354166349920"
+        },
+        "waitS": 3,
+        "mustMatch": "\"in_lot\":true",
+        "keep": {
+          "empty": "id"
+        },
+        "hollow": "no second bird cage, stays empty on the lot",
+        "note": "second bird cage, stays empty"
+      },
+      {
+        "cmd": "cagepets_put",
+        "args": {
+          "cage": "{{cage}}"
+        },
+        "mustMatch": "\"pet\":",
+        "note": "a bird in the cage; called only now, the world is live"
+      },
+      {
+        "cmd": "cagepets_put",
+        "args": {
+          "cage": "{{tank}}"
+        },
+        "mustMatch": "\"pet\":",
+        "note": "a small pet in the terrarium"
+      },
+      {
+        "cmd": "cagepets_put",
+        "args": {
+          "cage": "{{empty}}",
+          "empty": true
+        },
+        "mustMatch": "\"tracked\":3",
+        "note": "the empty cage is only tracked"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30,
+        "note": "let the cages and pets start their scripts"
+      },
+      {
+        "cmd": "cagepets_proof",
+        "args": {
+          "op": "ping"
+        },
+        "mustMatch": "^cagepets: pinged 3$",
+        "waitS": 90,
+        "note": "before: ask each pet's own script to answer; the wait covers its sleep (sim minutes, 1 per second)"
+      },
+      {
+        "cmd": "cagepets_proof",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "^cagepets: PASS cages 3 pets 2 alive",
+        "note": "before: each pet once, in its cage, script alive (a read uses up its ping, so it is never polled)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-failafter"
+          ]
+        },
+        "mustMatch": "^recloud: failafter armed$",
+        "note": "the next page-out returns -29 behind EA's record call"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001CBF267060"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud:0x6C11001CBF267060$",
+        "note": "this page-out fails"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-poll"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (FAIL write -29 |recloud (out lot=0x6C11001CBF267060 objects=|refused lot=0x6C11001CBF267060: object ))"
+            }
+          ],
+          "retryOn": {
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "recloud:0x6C11001CBF267060"
+              ]
+            },
+            "path": "",
+            "matches": "^recloud: (REFUSED frozen lot cancelled \\(guard-E[0-9]+\\)|recloud refused lot=0x6C11001CBF267060: (native begin -7 |route cancel in flight |.*\\(retry\\)))",
+            "maxS": 150
+          },
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150,
+          "hollow": "the forced write failure never happened"
+        },
+        "mustMatch": "^recloud: FAIL write -29 \\(lot stays loaded",
+        "note": "the lot stays in; refused for a script task or gone out = FAIL"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-status"
+          ]
+        },
+        "mustMatch": "^recloud: status out 0 ",
+        "note": "no lot is out"
+      },
+      {
+        "cmd": "cagepets_proof",
+        "args": {
+          "op": "ping"
+        },
+        "mustMatch": "^cagepets: pinged 3$",
+        "waitS": 90,
+        "note": "after the failed page-out: ask each pet's own script to answer; the wait covers its sleep (sim minutes, 1 per second)"
+      },
+      {
+        "cmd": "cagepets_proof",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "^cagepets: PASS cages 3 pets 2 alive",
+        "note": "after the failed page-out: each pet once, in its cage, script alive (a read uses up its ping, so it is never polled)"
+      }
+    ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",

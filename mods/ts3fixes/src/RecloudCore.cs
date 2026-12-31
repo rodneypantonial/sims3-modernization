@@ -623,6 +623,71 @@ namespace Ts3Fixes
             }
             return null;
         }
+        // docs/370 task lots: why one object's script task refuses its lot (step A census, step B gate). parent: 1 bird cage, 2 other
+        // EA pet terrarium, 0 none. once = Task or OneShot execute type; ea = the runtime type is from EA's gameplay assemblies.
+        public const int kTkCage = 0, kTkTerrarium = 1, kTkLoose = 2, kTkMarine = 3, kTkMod = 4, kTkOnce = 5, kTkOther = 6;
+        public static readonly string[] TkNames = { "bird-cage", "terrarium", "loose-pet", "marine", "mod-class", "task-oneshot", "other" };
+        public static int TaskKind(bool once, bool ea, bool cage, bool pet, bool marine, int parent)
+        {
+            if (once) return kTkOnce;
+            if (!ea) return kTkMod;
+            if (cage) return kTkCage;
+            if (pet) return parent == 1 ? kTkCage : parent == 2 ? kTkTerrarium : kTkLoose;
+            return marine ? kTkMarine : kTkOther;
+        }
+        // step B: only EA's bird cages and EA's caged small pets may lose their task to the lot save (cloudedrecloudcagedpets)
+        public static bool TaskAllowed(int kind, bool on) { return on && (kind == kTkCage || kind == kTkTerrarium || kind == kTkLoose); }
+        // after a failed page-out: `missing` = allowed objects without a script proxy. Managed code cannot see the script's context.
+        public static string TaskAfterFail(ulong lot, int allowed, int missing)
+        {
+            return "recloud tasks-after-fail lot=0x" + lot.ToString("X16") + " allowed=" + allowed + " proxy=" + (allowed - missing) + " missing=" + missing
+                + (missing > 0 ? " FAULT no safe restart (AddObject would change the id), reload the save" : "");
+        }
+        // docs/370 task lots: which objects' scripts refuse which lots, so the allow list can be widened from real logs
+        public delegate string Read();
+        public sealed class ScriptRefusals
+        {
+            readonly int mCap;
+            readonly Dictionary<string, bool> mSeen = new Dictionary<string, bool>();
+            readonly Dictionary<string, int> mObjects = new Dictionary<string, int>(), mLots = new Dictionary<string, int>();
+            readonly Dictionary<string, ulong> mLastLot = new Dictionary<string, ulong>();
+            public ScriptRefusals(int cap) { mCap = cap; }
+            // shortcut: a full memory logs no new objects until world quit (the census counts go on); raise the cap if a log shows it full
+            public bool First(ulong lot, ulong obj)
+            {
+                string key = lot.ToString("X16") + obj.ToString("X16");
+                if (mSeen.Count >= mCap || mSeen.ContainsKey(key)) return false;
+                mSeen[key] = true; return true;
+            }
+            public void Clear() { mSeen.Clear(); CensusClear(); }
+            public void CensusClear() { mObjects.Clear(); mLots.Clear(); mLastLot.Clear(); }
+            // one lot's objects arrive together
+            public void Count(string cls, string reason, ulong lot)
+            {
+                string key = "class=" + cls + " reason=" + reason;
+                int n; ulong last;
+                mObjects.TryGetValue(key, out n); mObjects[key] = n + 1;
+                if (mLastLot.TryGetValue(key, out last) && last == lot) return;
+                mLastLot[key] = lot; mLots.TryGetValue(key, out n); mLots[key] = n + 1;
+            }
+            public List<string> CensusLines()
+            {
+                List<string> r = new List<string>();
+                foreach (KeyValuePair<string, int> e in mObjects) r.Add("recloud-script-refusals " + e.Key + " objects=" + e.Value + " lots=" + mLots[e.Key]);
+                return r;
+            }
+        }
+        public static string Field(Read read)
+        {
+            try { string s = read(); return string.IsNullOrEmpty(s) ? "?" : s; }
+            catch (Exception) { return "?"; }
+        }
+        public static string ScriptRefusalLine(ulong lot, string reason, ulong obj, string cls, string assembly, string origin, string parent, string script, string holder)
+        {
+            return "recloud-script-refusal lot=0x" + lot.ToString("X16") + " reason=" + reason + " object=0x" + obj.ToString("X16") + " class=" + cls
+                + " assembly=" + assembly + " origin=" + origin + " base=" + parent + " script=" + script + " holder=" + holder;
+        }
+
         public static int FxFate(bool ownerValid, bool ownerOnLot) { return !ownerValid ? kFxOrphanDrop : ownerOnLot ? kFxOwned : kFxOwnerOffLot; }
 
         // docs/370 §217.7: a native-only effect slotted to a parent at the page-out (Egypt tomb doors, effect D1E6729E) can come back
@@ -976,6 +1041,45 @@ namespace Ts3Fixes
         // that got there first must not hide a household holder, nor the depth limit a field.
         public static bool StampExpand(int oldDepth, bool oldPlayer, int depth, bool player) { return depth < oldDepth || player && !oldPlayer; }
 
+        public delegate string TargetOn(object o);   // null = not on the lot, else the suffix of its key
+
+        // Objects the stamped walk met off the lot. One that moves onto the lot changes no byte of its holder, so the commit asks
+        // again. Every NPC key counts (the catalogue decides by key); one household key is enough, it refuses.
+        public sealed class StampTargets
+        {
+            readonly Dictionary<object, object[]> last;   // object -> {key, player, earlier entry}
+            public StampTargets(IEqualityComparer<object> byRef) { last = new Dictionary<object, object[]>(byRef); }
+            public int Count { get { return last.Count; } }
+
+            public void Add(object o, string key, bool player)
+            {
+                object[] old;
+                last.TryGetValue(o, out old);
+                for (object[] e = old; e != null; e = (object[])e[2])
+                    if ((bool)e[1] == player && (player || (string)e[0] == key)) return;
+                last[o] = new object[] { key, player, old };
+            }
+
+            // the objects on the lot now: NPC keys join hits, a household or unknown-scope holder refuses. Returns how many.
+            public int Check(TargetOn on, List<string> hits, ref string refuse)
+            {
+                int n = 0;
+                foreach (KeyValuePair<object, object[]> t in last)
+                {
+                    string suffix = on(t.Key);
+                    if (suffix == null) continue;
+                    n++;
+                    for (object[] e = t.Value; e != null; e = (object[])e[2])
+                    {
+                        string key = (string)e[0] + suffix;
+                        if ((bool)e[1]) { if (refuse == null) refuse = "household or unknown Sim holds " + key; }
+                        else if (!hits.Contains(key)) hits.Add(key);
+                    }
+                }
+                return n;
+            }
+        }
+
         // the stage line of RcSliceEnd (what the 173.8 ms tick was spent on); static = "deferred" (scan resumes in slices) or "sync"
         public static string EndLine(ulong lot, double ringMs, double bornMs, double staticMs, bool deferred, double tokMs, double restMs)
         {
@@ -1265,14 +1369,20 @@ namespace Ts3Fixes
             return why.Replace(" in flight", "").Replace("(retry)", "(stays)");
         }
 
+        // cloudedrecloudtiedcancel (free): only heading to the household home or a situation on it holds; off: every tie but romance does
+        public static bool NpcTieHolds(bool free, bool visiting, bool pregnant, bool guest, bool phone, bool opportunity)
+        {
+            return visiting || !free && (pregnant || guest || phone || opportunity);
+        }
+
         // cloudedrecloudnpccancel (docs/handoff/recloud-cancel-npc-1224.md): who the trigger may send EA's cancel to. null = may.
-        // tieHeld = pregnant, or a guest / party / phone tie to the household (romance alone is not acting with it).
-        public static string NpcCancelBlock(bool unknownOrPlayer, bool seen, bool roleOrService, bool tieHeld, bool withHousehold, bool protectedAct, bool otherSituation)
+        // visiting = NpcTieHolds; romance does not block; labour is a protected act.
+        public static string NpcCancelBlock(bool unknownOrPlayer, bool seen, bool roleOrService, bool visiting, bool withHousehold, bool protectedAct, bool otherSituation)
         {
             if (unknownOrPlayer) return "household or unknown scope";
             if (seen) return "seen";
             if (roleOrService) return "service or role Sim";
-            if (tieHeld) return "pregnant or household guest / phone tie";
+            if (visiting) return "visiting the household";
             if (withHousehold) return "acting with a household Sim";
             if (protectedAct) return "protected action";
             return otherSituation ? "situation" : null;
@@ -1280,6 +1390,7 @@ namespace Ts3Fixes
         // interaction type names that are never cancelled (births, deaths, weddings, parties, jobs): by substring, so wide on purpose
         static readonly string[] kNpcProtected = { "Death", "Die", "Kill", "Grim", "Reap", "Birth", "Labor", "Baby", "Marry", "Wedding", "Propos",
             "Funeral", "Mourn", "Party", "Arrest", "Fire", "Extinguish", "Burgl", "Repair", "Repo", "Deliver", "Clean", "Work", "Job", "Perform",
+            "Pregnancy",   // HaveContraction, HaveLitter, GoToHospital, TakeToHospital carry no other word
             "School", "Child", "Toddler", "AgeUp", "Adopt" };
         public static bool NpcProtectedAct(string typeName, bool ea)
         {
@@ -1295,6 +1406,15 @@ namespace Ts3Fixes
         {
             if (!sent || !CancelKept(sinceUs)) return kNcSend;
             return sinceUs < kNcCeilingUs ? kNcWait : kNcTimedOut;
+        }
+        // cloudedrecloudroutecancel: sent = cancels of this Sim for this lot; after kRxMax of them it holds the lot for kRxHoldUs
+        public const int kRxSend = 0, kRxWait = 1, kRxHeld = 2, kRxMax = 3;
+        public const long kRxHoldUs = 600000000L;
+        public static int RouteCancelStep(int sent, long sinceUs)
+        {
+            if (sent <= 0) return kRxSend;
+            if (sent >= kRxMax) return sinceUs < kRxHoldUs ? kRxHeld : kRxSend;
+            return sinceUs < kRtCeilingUs ? kRxWait : kRxSend;
         }
         public const int kNcRoute = 0, kNcUse = 1, kNcTied = 2, kNcSituation = 3;
         public static int NpcCancelReason(bool tied, bool situation, string hold) { return tied ? kNcTied : situation ? kNcSituation : hold == null || hold == "route" ? kNcRoute : kNcUse; }

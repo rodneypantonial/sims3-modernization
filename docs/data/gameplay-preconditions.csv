@@ -260,6 +260,8 @@ footprint_window_verdict,FootprintWindowHandlers,Any,none (reads the tally),harn
 owprobespawn_force,ForceOwProbeSpawnHandlers,Live,"none (forced repro, test set-up): the selected Sim and a fresh lot away from it, a spot on it from EA FindGoodLocation; fails the job when Overwatch OnPostPlan is not patched; EA Sim.IsPointInLotSafelyRoutable(lot, spot) on the selected Sim, the spawn check Service.CreateSim makes",stress,,handler,live
 designercook_force,ForceDesignerCookHandlers,Live,"none (forced repro, test set-up): a Renovation from EA's private constructor whose action list holds one bought, moved non-cheap cooking appliance from the world (read only; EA's InteriorDesigner+Renovation.Metric_Trait_NaturalCook() on that Renovation",stress,,handler,live
 nullsim_force,ForceNullSimHandlers,Live,"none (forced repro, test set-up): which = boat (nothing in the world changed; EA's Boat.AreSimsUsingTheSameBoat({ null }), the list GoHereWithSituation.ReserveFollowers passes after CleanUp",stress,,handler,live
+cagepets_put,CagePetsHandlers,Live,"none (test set-up): a pet put into a given cage as EA's Stock does, or a loose one; Repro- saves and the harness's own new game only, never the home lot",stress,,handler,live
+cagepets_proof,CagePetsHandlers,Live,"none (test read): asks each caged pet's script to answer and counts the pets; Repro- saves and the harness's own new game only",stress,,handler,live
 rakepick_force,ForceRakePickHandlers,Live,"none (forced repro, test set-up): npc: a Sim indoors, 3 outdoor leaf tiles on its lot; npc: EA's autonomous AutonomousRake Test and Run's tile pick; hh: a Sim indoors, 3 outdoor leaf tiles on its lot",stress,,handler,live
 broompickusable_force,ForceBroomPickUsableHandlers,Live,"none (forced repro, test set-up): EA's broom and van for an NPC adult; EA's pick on [broom, van], no bikes; a new broom and van",stress,,handler,live
 technophobegame_force,ForceTechnophobeGameHandlers,Live,"none (forced repro, test set-up): EA's path, switch off; EA's path, switch on",stress,,handler,none
@@ -553,6 +555,11 @@ opp_accept,LotsSpecialHandlers,Live,accepting an adventure / opportunity offered
 opp_state,LotsSpecialHandlers,Any,none (read: the last opp_accept phase and id),harness,,handler,none
 scuba_dive,LotsSpecialHandlers,Live,Go Here to a dive lot then Scuba Dive Here on the buoy,natural,EP Island Paradise; active household Sim; a dive lot with a scuba buoy (docs/370 §59.6),handler + R-HH-4,live
 scuba_state,LotsSpecialHandlers,Any,none (read: Sim on a dive lot; scuba interaction seen),harness,,handler,none
+marine_state,MarineHandlers,Live,none (read: sharks on a dive lot; the NPC diver),harness,,handler,none
+marine_spawn,MarineHandlers,Live,none (EA spawner SpawnObject forced),forced,EP Island Paradise; dive lot with a marine life spawner,handler,live
+marine_diver,MarineHandlers,Live,NPC goes to the dive lot and scuba dives (pushed),forced,non-household grown NPC only; dive lot with a buoy,handler + R-HH-4,live
+marine_attack,MarineHandlers,Live,none (shark AttackInit state request on the NPC diver),forced,non-household NPC on the dive lot; a shark there,handler,live
+marine_recloud,MarineHandlers,Live,none (ts3fixes re-cloud of the dive lot),harness,ts3fixes with the recloud switches,handler,live
 season_settings,HarnessHandlers,Live,Options > Seasons: enable or disable seasons and set their lengths (the same EA options path),cheat,needs Seasons (EP8); never SaveOptions; refuses to disable the last enabled season,handler + docs/408,live
 start_room_fire,StoryHandlers,Live,"none: fires come from cooking at low skill / fireplaces / candles / lightning (a whole room at once is a test setup; docs/629)",cheat,home lot,handler,live
 ungreeted_go_in,UngreetedReproHandlers,Live,"none: picks an adult NPC not greeted on the active home, stands it outdoors on that lot, sets locked home doors to Anybody (restore puts the locks back) and orders it into a household Sim's room (test set-up, docs/185 §5.2)",cheat,"an active household with a home lot; instantiates an adult of another household when none is instantiated (new game)",handler,live

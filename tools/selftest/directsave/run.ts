@@ -81,7 +81,7 @@ const mutants: [string, 'core' | 'game' | 'ud' | 'ds' | 'sb', string, string][] 
   ['duplicate: alarm though the Sim is there', 'core', 'if (hasSim) return kDrop;', ''],
   ['duplicate: armed and made, game side', 'ds', 'gone.RemoveAll(', 'all.RemoveAll('],
   ['missed NPC: lost alarm not made', 'core', 'if (yes) make.Add(id);', ''],
-  ['missed NPC: not rechecked', 'sb', 'string unmade = DvRecheck(travel || ownMove || kind == CloudedSaveGuardCore.kHold, moveOnly, there, kind);', 'string unmade = null;'],
+  ['missed NPC: not rechecked', 'sb', 'string unmade = DvRecheck(ownMove || kind == CloudedSaveGuardCore.kHold, moveOnly, there, kind);', 'string unmade = null;'],
   ['the travel hold is told a save was written', 'game', 'if (kind != CloudedSaveGuardCore.kHold) DsRefuse(names);', 'DsRefuse(names);'],
   ['missed NPC: alarm gone before the claim', 'game', 'DsClaim(d, null);', ''],
   ['missed NPC: unholdable one dropped', 'game', 'if (r == DV.kHoldLater) UdReinstateLater(d, DsHome(d));', ''],

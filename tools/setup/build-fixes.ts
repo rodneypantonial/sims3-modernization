@@ -514,6 +514,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedResortStaff value="True" />
     <kCloudedResortGuests value="True" />
     <kCloudedRecloudFarRoute value="True" />
+    <kCloudedRecloudCagedPets value="False" />
     <kCloudedRecloudMarkerLast value="True" />
     <kCloudedRecloudLotIds value="True" />
     <kCloudedRecloudPageSlice value="True" />
@@ -636,6 +637,9 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedRecloudRouteCross value="True" />
     <kCloudedRecloudRouteSample value="True" />
     <kCloudedRecloudNpcCancel value="True" />
+    <kCloudedRecloudTiedCancel value="False" />
+    <kCloudedRecloudMarine value="False" />
+    <kCloudedRecloudRouteCancel value="False" />
     <kCloudedWholeCheck value="True" />
     <kRecloudRefusalRelease value="True" />
     <kCloudedModGuardLog value="True" />
