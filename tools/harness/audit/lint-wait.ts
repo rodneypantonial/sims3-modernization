@@ -9,6 +9,7 @@ export const rules = [
   { id: 'older-lines', n: 103, moments: 'write,start', source: 'chain-audit-1231 item 7' },
   { id: 'pending-once', n: 104, moments: 'write,start', source: 'chain-audit-1231 item 7' },
   { id: 'same-repro', n: 105, moments: 'write,start', source: 'chain-audit-1231 item 7' },
+  { id: 'require-soft', n: 107, moments: 'write,start', source: 'chain-audit-1231 item 10' },
 ];
 
 type Repro = { id: string; steps?: any[] };
@@ -38,6 +39,15 @@ export function sameRepro(queues: { name: string; json: any; skip?: string[] }[]
   return [...by.values()].filter(v => v.length > 1).map(v => J('same-repro', v[0].split(':')[0], `the same run (repro, save, pins, settings) ${v.length} times: ${v.join(', ')}; drop all but one unless the repeat is the test`));
 }
 
+// the plain text a regex starts with, past its anchor and logger tag: two regexes with the same start read the same log line
+export const lit = (re: string): string => (/^(?:[^\\^$.|?*+()[\]{}]|\\[^\w])*/.exec(re.replace(/^\^?(?:(?:ts3fixes|ts3native|log_match): )?/, ''))?.[0] ?? '').replace(/\\(.)/g, '$1');
+const sameLine = (a: string, b: string) => { const x = lit(a), y = lit(b); return Math.min(x.length, y.length) >= 12 && (x.startsWith(y) || y.startsWith(x)); };
+const regexesOf = (s: any): string[] => [s.args?.match, s.args?.log, s.mustMatch, ...(s.until?.all ?? []).map((c: any) => c.matches), s.until?.args?.match].filter((x): x is string => typeof x === 'string');
+// per logRequire key of the job: the repro steps that read the same line
+export const requireSteps = (job: any, steps: any[]) => Object.keys(job.logRequire ?? {}).map(key => ({ key,
+  hits: steps.flatMap(s => { const res = regexesOf(s).filter(r => sameLine(key, r)); return res.length ? [{ soft: s.soft !== undefined, res }] : []; }) }));
+export const requireSoft = (job: any, steps: any[]): string[] => requireSteps(job, steps).filter(x => x.hits.length && x.hits.every(h => h.soft)).map(x => x.key);
+
 export function check(queue: string, json: any, repros: Map<string, Repro>): Finding[] {
   const out: Finding[] = [];
   for (const id of new Set(jobsOf(json).flatMap(reproIds))) {
@@ -45,6 +55,11 @@ export function check(queue: string, json: any, repros: Map<string, Repro>): Fin
     const o = olderLines(steps), p = pendingOnce(steps);
     if (o.length) out.push(J('older-lines', queue, `repro ${id}: value_check ${o.join(', ')} after a value_mark log "(?!)" accepts a line from before the event (second load, or the same line already read); mark the same log regex, or use beat`));
     if (p.length) out.push(J('pending-once', queue, `repro ${id}: "pending 0" read once (${p.join(', ')}): a good build can still be pending; add until or mustMatchRetryS`));
+  }
+  for (const j of jobsOf(json)) {
+    const steps = reproIds(j).flatMap(id => stepsOf(repros.get(id)?.steps ?? []));
+    const soft = requireSoft(j, steps);
+    if (soft.length) out.push(J('require-soft', queue, `job ${j.id}: logRequire /${soft[0]}/${soft.length > 1 ? ` (+${soft.length - 1})` : ''} fails the job on a line whose repro step is soft; move it to logReport, or prove it in another job`));
   }
   return out;
 }
@@ -67,5 +82,9 @@ if (process.argv.includes('--self-check') && /lint-wait\.ts$/.test(process.argv[
   const job = (id: string, save = 'S') => ({ id, save, run: { repro: 'r' }, note: id });
   assert.equal(sameRepro([{ name: 'a', json: [job('1')] }, { name: 'b', json: [job('2')] }]).length, 1);
   assert.equal(sameRepro([{ name: 'a', json: [job('1')] }, { name: 'b', json: [job('2', 'T')] }]).length, 0, 'other save');
+  const req = { logRequire: { 'cloudedborn: catchup slices=[2-9]': 1 } }, step = { cmd: 'log_match', args: { match: 'cloudedborn: catchup slices=' } };
+  assert.equal(lit('^ts3fixes: recloud: out lot=0x[0-9A-F]'), 'recloud: out lot=0x');
+  assert.equal(requireSoft(req, [{ ...step, soft: 'ok' }]).length, 1);
+  assert.equal(requireSoft(req, [{ ...step, soft: 'ok' }, step]).length, 0, 'a hard step checks it too');
   console.log('lint-wait self-check ok');
 }
