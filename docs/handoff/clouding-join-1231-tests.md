@@ -10,13 +10,11 @@ checkout's selftest.exe. It counted 2936 warm rows before failing. `CiWalk.Hash`
 
 ## oldframes
 allow.txt lines for `Fixes.RcHarness` (v0.3.5-v0.3.7, old): the old body is unchanged as `RcGame`, so the frame
-resolves to the same code. v0.3.5-v0.3.7 enter it only through `CloudedBornCheck`. Run not yet seen.
+resolves to the same code. v0.3.5-v0.3.7 enter it only through `CloudedBornCheck`. oldframes rc 0.
 
 ## Compile
 ts3fixes + ts3agent, Steam 1.67 and EA 1.69: rc 0 (before the two cherry-picks, which are test-only).
 
-## Running
-`bash out-join/tests.sh` (native build + selftest, --monojit, selftests, recloud last; own TEMP `out-join/tmp`).
-Results: `<name> rc=N` lines in its task output, logs in `out-join/t-<name>.log`, `native.log`; ends `ALLDONE`.
-`waitinglocals` red is expected (fix comes from the Alienware). If `savekept` fails with CS0103 `MuDue`, add the
-stub from b16f605d0a in its own commit.
+## Tests done
+Native build + selftest, --monojit, the join's selftests (waitinglocals and recloud included), harness self-checks: all rc 0.
+Not run: selftest-all, gate-check, mutants, game. No build registered.
