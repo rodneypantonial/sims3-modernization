@@ -33,7 +33,7 @@ if (!mp.includes('IsPlayerSim(s)')) fail('household Sims on the lot must force a
 const cb = src('CloudedBorn.cs');
 if (!/try \{ judged = CbFinish\(k, lot\); \} catch \(Exception x\) \{ SgFinishThrew\(k, x\); \}\r?\n\s*FevShown\(k\.Id\);[^\n]*\n\s*if \(!judged\) continue;\r?\n\s*MpQueue\(k\.Id, lot\);/.test(cb) || !/CbJudge\(k, lot, t, t\); \} catch \(Exception x\) \{ SgFinishThrew\(k, x\); \}\r?\n\s*MpQueue\(k\.Id, lot\);/.test(cb)) fail('MpQueue must follow CbFinish in CbRunChecks and the late judge (rc1219 C2)');
 if (!cb.includes('MpStep();')) fail('CbStep must call MpStep');
-if (!/sCbPlaced\.Clear\(\);[^\n]*\r?\n\s*MpReset\(\);/.test(cb)) fail('CbWorldQuit must call MpReset');
+if (!/sCbPlaced\.Clear\(\);[^\n]*\r?\n(\s*(LeReset|CmbReset)\(\);[^\n]*\n)*\s*MpReset\(\);/.test(cb)) fail('CbWorldQuit must call MpReset');
 
 // EA list = AutShadow's kGameModules
 const ea = (s: string, name: string) => {

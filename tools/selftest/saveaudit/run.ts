@@ -221,6 +221,7 @@ static class T {
   static int CbWorldStartReplay(Lot l, uint f) { log += "R"; if (boom) throw new Exception(); return 0; } static void CwtReplay(Lot l) { log += "W"; if (boomW) throw new Exception(); }
   static void CbFinish(CbCheck k, Lot l) { log += k.Replaying ? "!" : "F" + k.ReplayFail; }
   static void SgFinishThrew(CbCheck k, Exception x) {} static void MpQueue(ulong i, Lot l) {} static void SmLateRun(ulong i, string s) {} static void DiagLine(string s) {}
+  static void CmbNote(ulong i) {} static void CmbQueue(ulong i, Lot l) {} static void LeQueue(ulong i, bool b) {}   // cloudedmodevents covers these
   static long CbNowUs() { return 0; } static void MuDue() { log += "M"; }   // a mummy row of the lot can be given back after the check
   ${body}
   static string Run(bool replayed, bool preStart) { log = ""; sCbChecks.Clear(); CbCheck k = new CbCheck(); k.Replayed = replayed; k.PreStart = preStart; sCbChecks.Add(k);
