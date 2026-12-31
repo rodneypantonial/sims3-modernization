@@ -15,6 +15,7 @@ export const rules = [
   { id: 'recloud-refusal', n: 108, moments: 'write,start', source: 'chain-audit-1231 item 16' },
   { id: 'pending-trigger', n: 109, moments: 'write,start', source: 'chain-audit-1231 item 22' },
   { id: 'off-unsaid', n: 110, moments: 'write,start', source: 'chain-audit-1231 item 22' },
+  { id: 'require-stricter', n: 111, moments: 'write,start', source: 'chain-audit-1231 item 27' },
 ];
 
 type Repro = { id: string; steps?: any[] };
@@ -70,6 +71,11 @@ export function offUnsaid(queue: string, json: any, job: any, steps: any[], knam
   return /ships? off|off by default|default(?:s)? off/i.test(note) ? [] : [...new Set(on)].filter(n => !note.includes(n));
 }
 
+// the logRequire demands a number of 1+ or 2+ that the repro's own check of the same line does not: a good build passes the step and fails the job
+const floors = (re: string) => (re.match(/\[[1-9]-9\]/g) ?? []).length;
+export const requireStricter = (job: any, steps: any[]): string[] => requireSteps(job, steps)
+  .filter(x => x.hits.some(h => !h.soft) && x.hits.every(h => h.soft || h.res.every(r => floors(r) < floors(x.key)))).map(x => x.key);
+
 export function check(queue: string, json: any, repros: Map<string, Repro>, tree?: { kname: Map<string, string>; shipped: Set<string> } | null): Finding[] {
   const out: Finding[] = [];
   for (const id of new Set(jobsOf(json).flatMap(reproIds))) {
@@ -82,6 +88,8 @@ export function check(queue: string, json: any, repros: Map<string, Repro>, tree
   }
   for (const j of jobsOf(json)) {
     const steps = reproIds(j).flatMap(id => stepsOf(repros.get(id)?.steps ?? []));
+    const strict = requireStricter(j, steps);
+    if (strict.length) out.push(J('require-stricter', queue, `job ${j.id}: logRequire /${strict[0]}/${strict.length > 1 ? ` (+${strict.length - 1})` : ''} asks for a non-zero count the repro's own check does not; a good build may fail it`));
     if (waitsPendingZero(steps) && recloudAutoFor(j, false, steps, json?.offOnPurpose)) out.push(J('pending-trigger', queue, `job ${j.id}: waits for RecloudPending = 0 with the re-cloud trigger on; the count may never reach 0`));
     const off = tree ? offUnsaid(queue, json, j, steps, tree.kname, tree.shipped) : [];
     if (off.length) out.push(J('off-unsaid', queue, `job ${j.id}: release job turns on ${off.join(', ')}, which ships off; say so in the note`));
@@ -123,5 +131,8 @@ if (process.argv.includes('--self-check') && /lint-wait\.ts$/.test(process.argv[
   assert.deepEqual(offUnsaid('release-x', {}, {}, on, kn, sh), ['newthing']);
   assert.deepEqual(offUnsaid('release-x', {}, { note: 'newthing ships off' }, on, kn, sh), []);
   assert.deepEqual(offUnsaid('proof-x', {}, {}, on, kn, sh), [], 'not a release job');
+  const strictJ = { logRequire: { 'cloudedborn: catchup slices=([2-9])': 1 } };
+  assert.equal(requireStricter(strictJ, [step]).length, 1);
+  assert.equal(requireStricter(strictJ, [{ ...step, mustMatch: 'cloudedborn: catchup slices=([2-9])' }]).length, 0);
   console.log('lint-wait self-check ok');
 }
