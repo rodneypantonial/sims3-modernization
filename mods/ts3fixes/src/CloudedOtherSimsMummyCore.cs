@@ -114,3 +114,10 @@ namespace Ts3Fixes
         }
     }
 }
+// mutant: ["seen mummy taken","if (seen) return \"seen\";",""]
+// mutant: ["body destroyed without a read back","if (!b.ReadBack()) { b.RemoveRow(); return \"row read back\"; }",""]
+// mutant: ["half taken mummy not restored","{ b.Restore(); b.RemoveRow(); }","{ b.RemoveRow(); }"]
+// mutant: ["half made body kept","finally { if (!done) g.Undo(); }","finally { }"]
+// mutant: ["living body not named again","if (hasBody && sarcFound) return taken ? kDrop : kName;",""]
+// mutant: ["tries without limit","if (tries >= kMaxTries) return kEnd;",""]
+// mutant: ["create beside a row","return !hasRow; }","return true; }"]

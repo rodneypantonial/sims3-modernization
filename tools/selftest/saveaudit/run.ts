@@ -32,13 +32,13 @@ static class T {
 
 wiring('a3-drop', (s: string) => {
   const e: string[] = [], o = s.slice(s.indexOf('rc = CloudedIc.OutWrite('), s.indexOf('// ---- sliced drop'));
-  const rec = o.indexOf('sl.Before = before;'), t = o.indexOf('string dropFail = null;'), hull = o.indexOf('RcHullsOut(rkDrop)'), call = o.indexOf('else RcSliceDetach(sl);'), c = o.indexOf('catch (Exception x)\n            {\n                sRcDamaged = true;'), book = o.indexOf('RcDropThrew(sl, x);\n            }');
+  const rec = o.indexOf('sl.Before = before;'), t = o.indexOf('string dropFail = null;'), hull = o.indexOf('RcHullsOut(rkDrop)'), call = o.indexOf('if (sl.GapIds == null) RcSliceDetach(sl);'), c = o.indexOf('catch (Exception x)\n            {\n                sRcDamaged = true;'), book = o.indexOf('RcDropThrew(sl, x);\n            }');
   const d = method(s, 'static bool RcSliceDetach('), ring = d.indexOf('RcRingStart(s);'), emp = d.indexOf('RcEmpty(empty);'), idle = (x: string) => x.replace(/\/\/.*|[\s}]/g, '') === '';
   // docs/370 §114: the detach is RcSliceDetach, the try's last call; after its emptying only the gap's log line and the answer
   const gapLog = 'if (gap) DiagLine("recloud-detach: lot=0x" + s.Id.ToString("X16") + " gap=1 us=" + (CbNowUs() - t0));';
   if (!(rec > 0 && t > rec && hull > t)) e.push('the drop record is whole before the first step that can throw');
   if (!(call > hull && ring > 0 && emp > ring && c > call && book > c)) e.push('the inventories are emptied last inside the try, whose catch books the lot as out');
-  if (!idle(o.slice(call + 'else RcSliceDetach(sl);'.length, c)) || !idle(d.slice(emp + 'RcEmpty(empty);'.length).replace(gapLog, '').replace('return true;', ''))) e.push('nothing runs after the emptying');
+  if (!idle(o.slice(call + 'if (sl.GapIds == null) RcSliceDetach(sl);'.length, c)) || !idle(d.slice(emp + 'RcEmpty(empty);'.length).replace(gapLog, '').replace('return true;', ''))) e.push('nothing runs after the emptying');
   return e;
 }, rc, [
   ['no-book', swap(rc, 'RcDropThrew(sl, x);\n            }', '}')],

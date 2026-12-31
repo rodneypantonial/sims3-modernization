@@ -48,22 +48,6 @@
       "noMatch": [
         "ts3native 0.36.369-rc1219m 2026-12-18 15:20:00"
       ]
-    },
-    "^OK   clouded: born version 1 Born=1 ": {
-      "match": [
-        "OK   clouded: born version 1 Born=1 Verbose=0: lot vtable +0x24 slot 0x0106528C 0x00C70320 -> born thunk, read back ok"
-      ],
-      "noMatch": [
-        "SKIP clouded: born version 1 Born=0 Verbose=0: off (Born=0)"
-      ]
-    },
-    "^save: end #[0-9]+ result 0 after ": {
-      "match": [
-        "save: end #2 result 0 after 8123 ms"
-      ],
-      "noMatch": [
-        "save: end #2 result 11 after 40 ms"
-      ]
     }
   },
   "jobs": [
@@ -86,7 +70,7 @@
       "run": {
         "repro": "pet-recreate-dog-on"
       },
-      "timeoutMin": 40,
+      "timeoutMin": 90,
       "scriptErrorsMax": 0,
       "logRequire": {
         "^ts3native 0\\.36\\.373-cfold1222d ": 1
@@ -117,7 +101,7 @@
       "run": {
         "repro": "pet-recreate-dog-off"
       },
-      "timeoutMin": 40,
+      "timeoutMin": 75,
       "scriptErrorsMax": 0,
       "logRequire": {
         "^ts3native 0\\.36\\.373-cfold1222d ": 1

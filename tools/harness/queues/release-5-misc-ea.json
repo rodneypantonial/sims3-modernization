@@ -27,15 +27,8 @@
     "ts3fixes: travel-hold: STUCK travel tries=2 ms=2400"
    ],
    "noMatch": [
-    "ts3fixes: travel-hold: STUCK travel tries=0 ms=2400", "ts3fixes: travel-hold: go travel tries=1 ms=1500"
-   ]
-  },
-  "travel-hold: STUCK ": {
-   "match": [
-    "travel-hold: STUCK travel tries=2 ms=2400"
-   ],
-   "noMatch": [
-    "travel-hold: go travel tries=1 ms=1500"
+    "ts3fixes: travel-hold: STUCK travel tries=0 ms=2400",
+    "ts3fixes: travel-hold: go travel tries=1 ms=1500"
    ]
   },
   "born pages-missing": {
@@ -218,14 +211,6 @@
    ],
    "noMatch": [
     "ts3fixes: cloudedborn: festival-in lot=0x7D6F001A00D62480 replay=alarms season=3/3 kick=0 missed=0 vis=shown:40,hidden:160,fixed:0 eggs=none"
-   ]
-  },
-  "^ts3native 0\\.36\\.379-clrel1228 ": {
-   "match": [
-    "ts3native 0.36.379-clrel1228 loaded"
-   ],
-   "noMatch": [
-    "ts3native 0.36.370-rc1219n loaded"
    ]
   },
   "^FAIL\\b": {

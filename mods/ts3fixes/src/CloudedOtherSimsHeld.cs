@@ -21,7 +21,8 @@ namespace Ts3Fixes
         static readonly Dictionary<PoliceSituation, double> sOsPtSince = new Dictionary<PoliceSituation, double>();   // sim-minute of the first unseen ask of a call with a teen
         static readonly Dictionary<ulong, double> sOsPtEnded = new Dictionary<ulong, double>();   // officer and teens of an ended call: sim-minute of the end
         static readonly FieldInfo sOsPrankster = typeof(PoliceSituation).GetField("mPickingUpPrankster", BindingFlags.Instance | BindingFlags.NonPublic);
-        internal static void OsHeldReset() { sOsHeldLeft.Clear(); sOsPtSince.Clear(); sOsPtEnded.Clear(); }
+        static readonly Dictionary<PoliceSituation, double> sOsPtLeave = new Dictionary<PoliceSituation, double>();   // sim-minute of the first ask of a leaving officer
+        internal static void OsHeldReset() { sOsHeldLeft.Clear(); sOsPtSince.Clear(); sOsPtEnded.Clear(); sOsPtLeave.Clear(); }
 
         static partial void OsResortFix(ref bool ready);   // the record fix answers; without it resort staff stay
 
@@ -51,7 +52,7 @@ namespace Ts3Fixes
         }
 
         // null = may leave
-        static string OsHeldWhy(int kind, Sim s, Lot lot, ServiceSituation sit)
+        static string OsHeldWhy(int kind, Sim s, Lot lot, ServiceSituation sit, bool act)
         {
             if (kind == HeldSimsCore.kMummy) return "bound to its sarcophagus";
             if (kind == HeldSimsCore.kVehicle) return "in a vehicle";
@@ -61,11 +62,13 @@ namespace Ts3Fixes
             bool caught = p != null && p.Teens != null && p.Teens.Contains(s);   // a caught teen belongs to the call and is asked too
             if ((sit.Worker != s && !caught) || sit.Lot != lot) return "worker or lot differs";
             string state = sit.Child == null ? null : sit.Child.GetType().Name;
+            if (OsCarUsed(p)) return "a Sim is in the police car";   // asked again later, the lot stays
             if (kind == HeldSimsCore.kResort)
             {
                 bool ready = false;
                 OsResortFix(ref ready);
-                bool owns = active == null || lot.EffectiveHousehold == active || active.RealEstateManager.FindProperty(lot) != null;
+                bool owns = active == null || lot.EffectiveHousehold == active || active.RealEstateManager.FindProperty(lot) != null || OsTravel(lot.EffectiveHousehold)
+                    || (Sims3.Gameplay.GameStates.TravelHousehold != null && Sims3.Gameplay.GameStates.TravelHousehold.RealEstateManager.FindProperty(lot) != null);
                 return HeldSimsCore.Resort(ready, owns, sit.GetType() == typeof(ResortWorkerSituation) ? state : null);
             }
             if (kind == HeldSimsCore.kPerformer) return HeldSimsCore.Performer(state);
@@ -74,17 +77,34 @@ namespace Ts3Fixes
             {
                 Type t = sit.GetType();
                 bool known = t == typeof(SocialWorkerAdoptionSituation) || t == typeof(SocialWorkerPetAdoptionSituation) || t == typeof(SocialWorkerPetPutUpSituation);
-                return HeldSimsCore.Social(!known, active == null || lot.EffectiveHousehold == active || lot.Household == active, state);
+                return HeldSimsCore.Social(!known, active == null || lot.EffectiveHousehold == active || lot.Household == active || OsTravel(lot.EffectiveHousehold) || OsTravel(lot.Household), state);
             }
             bool teen = HeldSimsCore.PoliceTeen(p.Teens == null ? 0 : p.Teens.Count, p.IsCurfewSituation, state);
-            return HeldSimsCore.Police(teen, teen ? OsPtWhy(p) : null, p.WasBurglarOnLotWhenCalled || OsBurglarOn(lot), state);
+            // a prank pick-up shows the caller only here until RoundUpTeens
+            string hh;
+            if (!teen && p.RequestingSim != null && CqHousehold(p.RequestingSim, out hh)) return "household caller";
+            return HeldSimsCore.Police(teen, teen ? OsPtWhy(p, act) : null, OsBurglarOn(lot), state, state == "Leave" ? OsPtLeaving(p, act) : 0.0,
+                Instantiator.kCloudedOtherSimsServiceLimitMin);
         }
 
-        static string OsPtWhy(PoliceSituation p)
+        // sim-minutes since the first act step found the officer leaving; a question only reads the clock
+        static double OsPtLeaving(PoliceSituation p, bool act)
+        {
+            double now = SimClock.ElapsedTime(TimeUnit.Minutes), since;
+            if (!sOsPtLeave.TryGetValue(p, out since) || now < since)
+            {
+                if (!act) return 0.0;
+                if (sOsPtLeave.Count >= 16) sOsPtLeave.Clear();   // ended calls; a live one only waits longer
+                sOsPtLeave[p] = since = now;
+            }
+            return now - since;
+        }
+
+        static string OsPtWhy(PoliceSituation p, bool act)
         {
             if (sOsPrankster == null || p.Teens == null) return "teen call not readable";
             string hh;
-            bool none = p.Teens.Count == 0, household = (none || p.RequestingSim != null) && CqHousehold(p.RequestingSim, out hh);
+            bool household = p.RequestingSim != null && CqHousehold(p.RequestingSim, out hh);   // no caller: the limit ends it
             bool seen = !TownieUnseen(p.Worker, null), inCar = p.Worker.Parent != null;
             foreach (Sim t in p.Teens)
             {
@@ -93,11 +113,15 @@ namespace Ts3Fixes
                 if (t.Parent != null) inCar = true;
             }
             double now = SimClock.ElapsedTime(TimeUnit.Minutes), since;
-            if (household || seen) { sOsPtSince.Remove(p); since = now; }
+            if (household || seen) { if (act) sOsPtSince.Remove(p); since = now; }
             else if (!sOsPtSince.TryGetValue(p, out since))
             {
-                if (sOsPtSince.Count >= 16) sOsPtSince.Clear();   // ended calls; a live one only waits longer
-                sOsPtSince[p] = since = now;
+                since = now;
+                if (act)
+                {
+                    if (sOsPtSince.Count >= 16) sOsPtSince.Clear();   // ended calls; a live one only waits longer
+                    sOsPtSince[p] = now;
+                }
             }
             return HeldSimsCore.PtPlan(household, seen, inCar, now - since, Instantiator.kCloudedOtherSimsServiceLimitMin);
         }
@@ -132,16 +156,26 @@ namespace Ts3Fixes
         const BuffNames kOsCaughtBuff = unchecked((BuffNames)0xdf1f0019dfdf1210UL);
         const Origin kOsCaughtOrigin = unchecked((Origin)0x8bfc002118898633UL);
 
+        // Exit of a police call runs CleanUp, which destroys the car; GameObject.Destroy takes the objects in its slots with it
+        static bool OsCarUsed(PoliceSituation p)
+        {
+            if (p == null || p.PoliceCar == null) return false;
+            object car = p.PoliceCar;
+            foreach (Sim x in OsSims())
+                if (x != null && !x.HasBeenDestroyed && OsSliceCore.InCar(car, x.Parent, x.Posture == null ? null : x.Posture.Container)) return true;
+            return false;
+        }
+
         static bool OsDeathOn(Lot lot)
         {
-            foreach (Sim x in Sims3.Gameplay.Queries.GetObjects<Sim>())
+            foreach (Sim x in OsSims())
                 if (x != null && !x.HasBeenDestroyed && x.LotCurrent == lot && x.InteractionQueue != null && x.InteractionQueue.HasInteractionOfType(Urnstone.KillSim.Singleton)) return true;
             return false;
         }
 
         static bool OsBurglarOn(Lot lot)
         {
-            foreach (Sim x in Sims3.Gameplay.Queries.GetObjects<Sim>())
+            foreach (Sim x in OsSims())
             {
                 if (x == null || x.HasBeenDestroyed) continue;
                 BurglarSituation b = ServiceSituation.FindServiceSituationInvolving(x) as BurglarSituation;
@@ -150,15 +184,15 @@ namespace Ts3Fixes
             return false;
         }
 
-        // false = not one of these kinds, the caller's own rule decides. Read-only; the household question came first (OsAskBody)
-        internal static bool OsHeldAsk(Sim s, Lot lot, out OsAnswer a)
+        // false = not one of these kinds, the caller's own rule decides. Only the act step starts or clears a clock; the household question came first (OsAskBody)
+        internal static bool OsHeldAsk(Sim s, Lot lot, bool act, out OsAnswer a)
         {
             a = OsHold(OtherSimsCore.kService, "unknown");
             ServiceSituation sit = ServiceSituation.FindServiceSituationInvolving(s);
             int kind = OsHeldKind(s, sit);
             if (kind == HeldSimsCore.kNone) return false;
             if (kind == HeldSimsCore.kVehicle) a.Type = OtherSimsCore.kVehicle;
-            string name = HeldSimsCore.KindName(kind), why = OsHeldWhy(kind, s, lot, sit);
+            string name = HeldSimsCore.KindName(kind), why = OsHeldWhy(kind, s, lot, sit, act);
             double t;
             if (why == null && HeldSimsCore.HeldBack(kind, Instantiator.kCloudedOtherSimsHeldKinds)) why = "held back";
             if (why == null && sOsHeldLeft.TryGetValue(OsLeftKey(kind, s, lot), out t) && HeldSimsCore.CameBack(SimClock.ElapsedTime(TimeUnit.Minutes) - t)) why = "came back";
@@ -176,7 +210,7 @@ namespace Ts3Fixes
             if (sOsPtEnded.TryGetValue(s.SimDescription.SimDescriptionId, out ended) && ended == SimClock.ElapsedTime(TimeUnit.Minutes)) return true;
             ServiceSituation sit = ServiceSituation.FindServiceSituationInvolving(s);
             int kind = OsHeldKind(s, sit);
-            if (sit == null || kind == HeldSimsCore.kNone || HeldSimsCore.HeldBack(kind, Instantiator.kCloudedOtherSimsHeldKinds) || OsHeldWhy(kind, s, lot, sit) != null) return false;
+            if (sit == null || kind == HeldSimsCore.kNone || HeldSimsCore.HeldBack(kind, Instantiator.kCloudedOtherSimsHeldKinds) || OsHeldWhy(kind, s, lot, sit, false) != null) return false;
             sOsHeldLeft[OsLeftKey(kind, s, lot)] = SimClock.ElapsedTime(TimeUnit.Minutes);
             PoliceSituation p = sit as PoliceSituation;
             if (p != null && p.Teens != null && p.Teens.Count > 0) return OsPoliceEnd(p, s, lot);

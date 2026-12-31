@@ -1,7 +1,7 @@
 // docs/12392 package S: types, holds, exits and the switches. Windows (.NET Framework csc).
 //   node tools/selftest/othersims/run.ts [--mutate]   (--mutate: each mutation must FAIL)
 import { execFileSync, CSC } from '../csc-shim.ts';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..'), SRC = join(ROOT, 'mods', 'ts3fixes', 'src'), out = join(ROOT, 'build', 'selftest');
@@ -61,7 +61,7 @@ const scopeWiring: [string, string][] = [   // [what, the exact line]; with --mu
   ['actor and target of an interaction', 'if (OsSitSide(i.InstanceActor, chain) || OsSitSide(i.Target, chain)) return SC.kHold;'],
   ['chain too long holds', 'if (chain.Count >= SC.kChain) return "unreadable:chain";'],
   ['every part of the chain is read', 'foreach (Situation c in chain)\n                {\n                    string r = SC.Named(c, ask);\n                    if (r != null) return '],
-  ['Sims anywhere in the world', 'foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())'],
+  ['Sims anywhere in the world', 'foreach (Sim s in OsSims())'],
   ['an unread list asks the Sim', 'if ((on || !read) && SC.SimHolds(CqHousehold(s, out why), read, on)) return '],
   ['a throw holds', 'catch (Exception x) { return "unreadable:" + x.GetType().Name; }'],
 ];
@@ -76,6 +76,9 @@ check('visit rules', rules(visit, '-v', 'OsVisitTest.cs'));
 const g = code(rd('CloudedOtherSims.cs'));
 for (const k of ['kCloudedOtherSims', 'kCloudedOtherSimsOwnPass', 'kCloudedScopeLog']) check(k + ' ships off', ins.includes(`bool ${k} = false;`));
 check('household first in OsAsk', /OsAskBody\(Sim s[^\n]*\n\s*\{\n\s*string why;\n\s*if \(CqHousehold\(s, out why\)\) return OsHold/.test(g));
+// every caller of the question, by file: a new one fails here until it is listed as a question
+const askers = Object.fromEntries(readdirSync(SRC).filter(f => f.endsWith('.cs')).map(f => [f, rd(f).split('\n').filter(l => !/^\s*\/\//.test(l)).join('\n').split(/(?<!OsAnswer )\bOsAsk\(/).length - 1]).filter(([, n]) => n));
+check('callers of OsAsk ' + JSON.stringify(askers), JSON.stringify(askers) === '{"CloudedOtherSims.cs":3,"CloudedOtherSimsPairs.cs":1,"CloudedVisitorClear.cs":3}');
 check('household again in OsLeave', /bool OsLeave\([^\n]*\n\s*\{\n\s*string why;\n\s*if \(CqHousehold\(s, out why\)\) \{[^\n]*household-touched[^\n]*return false; \}/.test(g));
 check('slot rule in OsLeave', g.includes('else if (OsInSlot(s, OsCarriers('));
 check('exit noted before it starts', g.indexOf('sOsLeaving[lot.LotId] = OsNow();') < g.indexOf('OsTiedLeave(s, lot) :'));
@@ -95,8 +98,8 @@ const vis = rd('CloudedOtherSimsVisitors.cs');
 check('visitors ship off until proven', ins.includes('bool kCloudedOsVisitors = false;') && readFileSync(join(ROOT, 'tools', 'setup', 'build-fixes.ts'), 'utf8').includes('<kCloudedOsVisitors value="False" />'));
 check('visitor switch first', /out OsAnswer a\)\n\s*\{\n[^\n]*\n\s*if \(!Instantiator\.kCloudedOsVisitors\) return false;/.test(vis));
 check('visitor household before handles', vis.indexOf('CqHousehold(s, out why)') > 0 && vis.indexOf('CqHousehold(s, out why)') < vis.indexOf('string missing = OsVisitHandlesMissing();'));
-check('visitor writes: the D exit and the two settle exits', !/SetState|SetToLeave\(|SetValue/.test(vis) && vis.split('.Exit(').length === 4 && /if \(plan == OsVisitCore\.kNudgeD[^\n]*\n\s*\{[^}]*\.Exit\(\);/.test(vis));
-check('repo settle: scope again, then one call of EA\'s RescheduleRepossessionThenLeave', /OsVisitScope\(lot\) != OsVisitCore\.kScopeOther \|\| lot\.Household == Household\.ActiveHousehold\)\s*\{[^}]*return; \}[^\n]*\n[^\n]*SituationExited[^\n]*\n\s*\(\(MethodInfo\)OsVisitHandle\(typeof\(RepomanSituation\), "RescheduleRepossessionThenLeave"\)\)\.Invoke\(ss, null\);/.test(vis) && vis.split('"RescheduleRepossessionThenLeave")).Invoke(').length === 2);
+check('visitor writes: the D exit, the two settle exits and the two sliced steps', !/SetState|SetToLeave\(|SetValue/.test(vis) && vis.split('.Exit(').length === 6 && /if \(plan == OsVisitCore\.kNudgeD[^\n]*\n\s*\{[^}]*\.Exit\(\);/.test(vis));
+check('repo settle: scope again, then one call of EA\'s RescheduleRepossessionThenLeave', /OsVisitScope\(lot\) != OsVisitCore\.kScopeOther \|\| lot\.Household == Household\.ActiveHousehold \|\| OsTravel\(lot\.Household\)\)\s*\{[^}]*return; \}[^\n]*\n[^\n]*SituationExited[^\n]*\n\s*\(\(MethodInfo\)OsVisitHandle\(typeof\(RepomanSituation\), "RescheduleRepossessionThenLeave"\)\)\.Invoke\(ss, null\);/.test(vis) && vis.split('"RescheduleRepossessionThenLeave")).Invoke(').length === 2);
 check('settle tests scope before any write', vis.indexOf('OsVisitScope(lot) != OsVisitCore.kScopeOther') > 0 && vis.indexOf('OsVisitScope(lot) != OsVisitCore.kScopeOther') < vis.indexOf('m.Verdict = OsVisitCore.Verdict('));
 check('settle never calls EA goods methods', !/"(ReturnStolenGoods|DealWithStolenGoods)"/.test(vis));
 check('held visitor kind: no watch, no settle', /string held = OsHeldBy\(s, OtherSimsCore\.kService\);\n\s*if \(held != null\) [^\n]*\n\s*else OsVisitWatch\(/.test(vis) && vis.split('OsVisitWatch(s,').length === 2);
@@ -117,9 +120,9 @@ const holds: [string, string][] = [
   ['a failed exit holds its Sim', 'if (sOsFailed.ContainsKey(s.SimDescription.SimDescriptionId + "/" + lot.LotId)) return OsHold(a.Type, "an exit failed here");'],
   ['staff kind', 'else if (type == OtherSimsCore.kStaff && s.SimDescription.AssignedRole != null) sub = s.SimDescription.AssignedRole.Type.ToString();'],
   ['only a leave answer leaves', 'if (a.Act != OtherSimsCore.kLeave || !Instantiator.kCloudedOtherSims) no = "not asked to leave";'],
-  ['one household Sim holds the lot', 'if (CqHousehold(s, out why)) { household++; break; }'], ['a pass counts as a hold', 'if (a.Act != OtherSimsCore.kLeave) hold++;'],
+  ['one household Sim holds the lot', 'if (CqHousehold(s, out why)) { st.Household++; return false; }'], ['a pass counts as a hold', 'if (a.Act != OtherSimsCore.kLeave) st.Hold++;'],
   ['a throw in the exit is a failure', 'catch (Exception x) { ok = false; no = "threw " + x.GetType().Name; }'],
-  ['newcomers asked before the exits', 'if (!OsMayClear(lot, RtScan(all), OsCarriers(all), go, null)) return;'],
+  ['newcomers asked before the exits', 'if (!OsMayClear(lot, RtScan(all), OsCarriers(all), go, null, new OsMayState(), long.MaxValue)) return;'],
   ['a waiting exit keeps the lot', 'if (r == OtherSimsCore.kExitWait) { sOsLeaving[e.L.LotId] = OsNow(); continue; }'],
   ['a timed-out exit holds its Sim', 'if (r == OtherSimsCore.kExitTimeout) sOsFailed[e.Id + "/" + e.L.LotId] = true;'],
   ['a carrier is in a slot', 'static bool OsInSlot(Sim s, Dictionary<Sim, bool> carriers) { return s.Parent != null || carriers.ContainsKey(s); }'],
@@ -128,7 +131,7 @@ const holdsMissing = (t: string) => holds.filter(r => !t.includes(r[1])).map(r =
 for (const n of holdsMissing(g)) check('source: ' + n, false);
 // this branch's own checks, kept over the import
 for (const f of [ins, readFileSync(join(ROOT, 'tools', 'setup', 'build-fixes.ts'), 'utf8')]) check('butler held by default', /kCloudedOtherSimsHold( = | value=)"[^"]*\bservice\.butler\b/.test(f));
-check('household queue pass lives one take-out decision', g.includes('sOsQueuedKeep = true;') && g.includes('finally { sRkScan = null; sOsQueuedKeep = false; sOsQueued = null; }'));
+check('household queue pass lives one take-out decision', g.includes('sOsQueuedKeep = true;') && g.includes('finally { sOsSliceSims = null; sRkScan = null; sOsQueuedKeep = false; sOsQueued = null; }'));
 check('a death holds a carried or carrying Sim', rd('CloudedOtherSimsDeath.cs').includes('i.Special = lot.IsDivingLot || d.IsMermaid || OsInSlot(s, OsCarriers('));
 const vcText = rd('CloudedVisitorClear.cs'), tiedAt = vcText.indexOf('if (os.Type == OtherSimsCore.kTied) { why = Core.kTied; return null; }');
 check('a throwing ask answers a held type', g.includes('a = OsHold(OtherSimsCore.kTied, "threw "'));
@@ -143,13 +146,73 @@ const askPure = (t: string) => /if \(!sOsSitActing\) return null;[^\n]*\n(?:(?!s
   && t.split('sOsSitActing = true;').length === 2 && /if \(DhKeeps\(s\)\) return true;\n\s*sOsSitActing = true;\n\s*try \{ return DhKeeps\(s\); \}\n\s*finally \{ sOsSitActing = false; \}/.test(t);
 check('situations: a question changes nothing', askPure(sitScope));
 for (const f of ['UnloadDesim.cs', 'CloudedHousehold.cs', 'FarTake.cs', 'FarSimT4.cs', 'FarScene.cs', 'FarGroup.cs']) check('situations: acts at the commit in ' + f, rd(f).includes('OsSitActHolds(s)'));
+// household caller, a call without a caller, the travel household as our own
+const held = rd('CloudedOtherSimsHeld.cs');
+const pins: [string, string, string, string][] = [
+  ['household caller holds', held, 'if (!teen && p.RequestingSim != null && CqHousehold(p.RequestingSim, out hh)) return "household caller";', ''],
+  ['no caller is not household', held, 'bool household = p.RequestingSim != null && CqHousehold(', 'bool household = CqHousehold('],
+  ['travel scope', vis, '(h == active || OsTravel(h))', 'h == active'],
+  ['travel repo', vis, '|| OsTravel(lot.Household))', ')'],
+  ['travel resort', held, '|| OsTravel(lot.EffectiveHousehold)\n', '\n'],
+  ['travel social', held, '|| OsTravel(lot.EffectiveHousehold) || OsTravel(lot.Household), state)', ', state)'],
+  ['police burglar now, not when called', held, 'teen ? OsPtWhy(p, act) : null, OsBurglarOn(lot)', 'teen ? OsPtWhy(p, act) : null, p.WasBurglarOnLotWhenCalled || OsBurglarOn(lot)'],
+  ['a teen call is not a burglary', vis, '|| OsCurfewCall((PoliceSituation)ss))) return false;', ')) return false;'],
+  // the ask/act split: text pins only, no behaviour test yet
+  ['OsAsk is a question', g, 'OsAsk(Sim s, Lot lot, Dictionary<Sim, bool> carriers) { return OsAskOr(s, lot, carriers, false); }', 'OsAsk(Sim s, Lot lot, Dictionary<Sim, bool> carriers) { return OsAskOr(s, lot, carriers, true); }'],
+  ['a question writes no visit clock', vis, 'if (may) sOsVisitSeen[id] = m;', 'sOsVisitSeen[id] = m;'],
+  ['a question starts no plan', vis, 'if (!may && plan != OsVisitCore.kHold && plan != OsVisitCore.kLive) why +=', 'if (plan == -1) why +='],
+  ['a question clears no teen clock', held, '{ if (act) sOsPtSince.Remove(p); since = now; }', '{ sOsPtSince.Remove(p); since = now; }'],
+  ['a question starts no Leave clock', held, 'if (!act) return 0.0;', ''],
+  ['the exit asks, it does not act', rd('CloudedOtherSimsService.cs'), 'OsVisitorAsk(s, lot, false, out v)) return false;', 'OsVisitorAsk(s, lot, true, out v)) return false;'],
+  ['no act in a save, trip or page-in', g, 'DrHeld() || !RtGate(CbNowUs(), true)) return;', 'false) return;'],
+  ['a household Sim on the lot: nobody touched', g, 'if (player || on.Count == 0) {', 'if (on.Count == 0) {'],
+  ['the trigger scan acts', rd('CloudedRecloudTrigger.cs'), 'occupied = true; if (VcOn()) OsActOn(lot); }', 'occupied = true; }'],
+  ['officer: household, selected or unknown scope stays', vis, 'if (CqHousehold(cop, out hh)) return "officer is household:" + hh;', ''],
+  ['a role Sim who left loses his clock', rd('CloudedOtherSimsRoleHours.cs'), 'OtherSimsRoleHoursCore.DropLeft(sOsRhHere, OsRhWhere, OsRhHolds, CbNowUs(), kOsRhScanUs, kOsRhScans);', ''],
+  ['officer in sight stays', vis, 'return TownieUnseen(cop, null) ? null : "officer in sight";', 'return null;'],
+  ['death: a carried or carrying Sim is held', urn, '|| d.IsMermaid || OsInSlot(s, OsCarriers(', '|| d.IsMermaid || Nothing('],
+  ['death: an orphan urn is seen to', urn, 'if (final && grave != null) OsUrnOrphan(grave, d, lot, pos, settled || (ri != null && grave.InWorld));', ''],
+  ['orphan urn: the home test', urn, 'bool home = Household.ActiveHousehold != null && Household.ActiveHousehold.LotHome == lot;\n            int end', 'bool home = false;\n            int end'],
+  ['orphan urn: a placed or sent urn is left', urn, 'if (end == OtherSimsCore.kUrnDone) return;', ''],
+  ['orphan urn: the grave rule first', urn, 'try { if (OsGraveRule(g, d)) return; }\n                catch', 'try { }\n                catch'],
+  ['orphan urn: else placed', urn, '            OsUrnPlace(g, pos);\n        }', '        }'],
+  ['death test needs its switch', rd('CloudedOtherSimsDeathTest.cs'), '|| !Instantiator.kCloudedOtherSimsDeathTest) return "death-test: switch off";', ') return "death-test: switch off";'],
+  ...['kCloudedOtherSims', 'kCloudedOtherSimsOwnPass', 'kCloudedOtherSimsDeathTest', 'kCloudedScopeLog'].map((k): [string, string, string, string] => [k + ' ships off', ins, `bool ${k} = false;`, `bool ${k} = true;`]),
+  ['travel null guard', vis, 'return t != null && h == t;', 'return h == t;'],
+];
+for (const [n, text, pin] of pins) check(n, text.includes(pin));
+// the held-Sim and burglar rules (pure cores), each mutation must fail them
+const heldCores: Record<string, string> = { 'CloudedOtherSimsHeldCore.cs': rd('CloudedOtherSimsHeldCore.cs'), 'OsVisitCore.cs': rd('OsVisitCore.cs'), 'CloudedOtherSimsRoleHoursCore.cs': rd('CloudedOtherSimsRoleHoursCore.cs'), 'CloudedOtherSimsCore.cs': core };
+const heldRules = (cores: Record<string, string>, tag: string): boolean => {
+  const exe = join(out, `othersims-held${tag}.exe`), stdio = tag ? 'ignore' : 'inherit';
+  const files = Object.entries(cores).map(([n, t]) => { const p = join(out, n.replace('.cs', `${tag}.cs`)); writeFileSync(p, t); return p; });
+  execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${exe}`, join(import.meta.dirname, 'HeldTest.cs'), ...files], { stdio });
+  try { execFileSync(exe, [], { stdio, timeout: 60000 }); return true; } catch { return false; } // selftest-pure-ok: a hang limit only
+};
+check('the officer is asked before the cancel and both settles', vis.split('string stays = OsOfficerStays(cop);\n').length === 4 && vis.split('if (stays != null) { why = stays; return; }').length === 4);
+check('held rules', heldRules(heldCores, ''));
+const heldMutants: [string, string, string][] = [
+  ['OsVisitCore.cs', 'v.Stuck && !v.Nudged ? kCancel : kHold', 'kHold'],
+  ['OsVisitCore.cs', 'v.Stuck && !v.Nudged ? kCancel', 'v.Stuck ? kCancel'],
+  ['OsVisitCore.cs', 'v.Goods == 0 ? kExitEmpty : kHold', 'kExitEmpty'],
+  ['OsVisitCore.cs', '!v.Stuck ? kLive : v.Goods', 'v.Goods'],
+  ['OsVisitCore.cs', 'v.Homeless && !v.Repo', 'v.Homeless'],
+  ['CloudedOtherSimsHeldCore.cs', 'if (teen) return teenPlan;', 'if (burglar) return "burglar"; if (teen) return teenPlan;'],
+  ['CloudedOtherSimsHeldCore.cs', 'return burglar ? "burglar" : null;', 'return null;'],
+  ['CloudedOtherSimsHeldCore.cs', 'state == "Leave" && leaveMinutes < limit', 'state == "Leave"'],
+  ['OsVisitCore.cs', 'return burglarThere && inBurglary;', 'return burglarThere;'],
+  ['CloudedOtherSimsRoleHoursCore.cs', 'if (gone != null) foreach (Key id in gone) d.Remove(id);', ''],
+  ['CloudedOtherSimsRoleHoursCore.cs', 'if (!holds(next.Who, next.Lot))', 'if (false)'],
+];
 if (process.argv.includes('--mutate')) {
+  for (const [f, a, b] of heldMutants) check('SURVIVED held ' + a + ' -> ' + b, heldCores[f].includes(a) && !heldRules({ ...heldCores, [f]: heldCores[f].replace(a, b) }, '-m'));
+  for (const [n, text, pin, bad2] of pins) check('SURVIVED ' + n, !text.replace(pin, bad2).includes(pin));
   check('SURVIVED without the urn ask', !urnGuarded(urn.replace(urnAsk, '\n')));
   check('SURVIVED with the act in the question', !askPure(sitScope.replace(/if \(!sOsSitActing\) return null;[^\n]*/g, '')));
   for (const [n, t] of holds) check('SURVIVED without: ' + n, holdsMissing(g.replace(t, '')).length > 0);
   const lines = core.split('\n').map((l, i) => ({ l, i })).filter(x => /^ {12,16}if \(.*\) return /.test(x.l) && !/IsNullOrEmpty\(holdList\)/.test(x.l));
   for (const { l, i } of lines) check('SURVIVED without: ' + l.trim(), !rules(core.split('\n').filter((_, k) => k !== i).join('\n'), '-m'));
-  console.log(`othersims mutations: ${lines.length + holds.length} tried`);
+  console.log(`othersims mutations: ${lines.length + holds.length + pins.length + heldMutants.length} tried`);
   const muts: [string, string][] = [   // the scope walk
     ["DesimRefsCore.FieldsOf(o.GetType())", "o.GetType().GetFields()"],
     ['catch (Exception x) { r = "unreadable:" + x.GetType().Name; }', 'catch (Exception) { r = null; }'],
@@ -210,8 +273,6 @@ if (process.argv.includes('--mutate')) {
     ['return child == kLeaveOk ? kKeeps : kReturns;', 'return kKeeps;'],
     ['return ranAway() ? kReturns :', 'return ranAway() ? kKeeps :'],
     ['return officerWins() ? kReturns : kKeeps;', 'return officerWins() ? kKeeps : kReturns;'],
-    ['try { if (!give(goods[0])) return false; }', 'try { give(goods[0]); }'],
-    ['goods.RemoveAt(0);\n            }', 'goods.RemoveAt(goods.Count - 1);\n            }'],
     ['if (goodsLeft > 0) return kStepGoods;\n            if (!officer) return kStepBurglarExit;', 'if (!officer) return kStepBurglarExit;\n            if (goodsLeft > 0) return kStepGoods;'],
     ['return officerIsThis && !curfew && teens == 0 ? kStepPoliceExit : kStepHold;', 'return kStepBurglarExit;'],
     ['if (a.Clumsy != t.Clumsy) return t.Clumsy;', 'if (a.Clumsy != t.Clumsy) return a.Clumsy;'],

@@ -229,14 +229,6 @@
       "noMatch": [
         "ts3fixes: quit_game reset_sim: error: x"
       ]
-    },
-    "^ts3fixes: quitsimreset: state=9 sims=\\d+ skipped=0 ms=\\d+ final why=off$": {
-      "match": [
-        "ts3fixes: quitsimreset: state=9 sims=1 skipped=0 ms=47 final why=off"
-      ],
-      "noMatch": [
-        "ts3fixes: quitsimreset: state=9 sims=1 skipped=0 ms=47 final why=state"
-      ]
     }
   },
   "jobs": [

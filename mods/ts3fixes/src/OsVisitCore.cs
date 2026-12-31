@@ -8,7 +8,6 @@ namespace Ts3Fixes
 {
     public static class OsVisitCore
     {
-        public delegate bool Give<T>(T one);          // the game's mscorlib has no Func
         public delegate bool Roll(double p);
         public const int kScopeOther = 0, kScopeOwn = 1, kScopeUnknown = 2, kScopeGuest = 3;
         // lotHousehold: the lot's EffectiveHousehold is set; anything not known counts as unknown, never as another household
@@ -30,6 +29,9 @@ namespace Ts3Fixes
             return scope == kScopeOwn ? "household lot" : "unknown household";
         }
 
+        // police for a burglar is a visitor only while he is still here and burgling
+        public static bool PoliceForBurglar(bool burglarThere, bool inBurglary) { return burglarThere && inBurglary; }
+
         // the visit's child state
         public const int kOtherState = 0, kStealing = 1, kWaitApprehended = 2, kWaitByCar = 3, kWaitFought = 4, kLeaveOk = 5, kLeaveFailed = 6,
                          kRepoRoute = 7, kRepoWhileRouting = 8, kRepoTeleport = 9, kRepoLeave = 10, kReactAlarm = 11;
@@ -50,20 +52,24 @@ namespace Ts3Fixes
             }
         }
 
-        public const int kLive = 0, kHold = 1, kNudgeD = 2, kSettle = 3, kSettleRepo = 4;
+        public const int kLive = 0, kHold = 1, kNudgeD = 2, kSettle = 3, kSettleRepo = 4, kCancel = 5, kExitEmpty = 6;
 
         public struct Visit
         {
             public int Scope, Child;
             public bool Repo, Stuck, QueueEmpty, Fought, StealRunning;     // Stuck: child unchanged for the limit
-            public bool Nudged;                                            // this state had its nudge already: no second one
+            public bool Nudged;                                            // this state had its nudge or cancel already: no second one
+            public bool Homeless;                                          // no household lives there, the active one known and not there
+            public int Goods;                                              // StolenObjects left
         }
 
         // not another household's: never touched, kHold only says it is stuck (the log line)
         public static int Plan(Visit v)
         {
+            // no household to give goods back to: a stuck burglar with none leaves
+            if (v.Homeless && !v.Repo) return !v.Stuck ? kLive : v.Goods == 0 ? kExitEmpty : kHold;
             if (v.Scope != kScopeOther) return v.Stuck ? kHold : kLive;
-            if (!v.Repo) return v.Fought || v.StealRunning ? kHold : kSettle;
+            if (!v.Repo) return !(v.Fought || v.StealRunning) ? kSettle : v.Stuck && !v.Nudged ? kCancel : kHold;
             if (v.Child != kRepoLeave) return v.StealRunning && !v.Stuck ? kHold : kSettleRepo;
             if (!v.Stuck || !v.QueueEmpty) return kLive;                   // with or without a mailbox
             return v.Nudged ? kHold : kNudgeD;
@@ -91,20 +97,6 @@ namespace Ts3Fixes
             if (outcome == kAlarmKeeps) return kKeeps;
             if (outcome == kPoliceRoll) return officerWins() ? kReturns : kKeeps;
             return kTheftThenKeeps;
-        }
-
-        // one object at a time, off the list only after the hand-over. false = hold, the rest stays for the next pass
-        public static string HandOverThrew;   // exception type of the last throw, for the caller to log
-        public static bool HandOver<T>(IList<T> goods, Give<T> give)
-        {
-            HandOverThrew = null;
-            while (goods.Count > 0)
-            {
-                try { if (!give(goods[0])) return false; }
-                catch (Exception x) { HandOverThrew = x.GetType().Name; return false; }
-                goods.RemoveAt(0);
-            }
-            return true;
         }
 
         public const int kStepGoods = 0, kStepPoliceExit = 1, kStepBurglarExit = 2, kStepDone = 3, kStepHold = 4;

@@ -1,6 +1,6 @@
 // Clouded lots, package FV: the homeless service visitor (EA FakeMetaAutonomy). EA sends him only to lots the clouding pass would leave
 // alone, and one who holds a far unseen lot ends his visit by EA's own Situation.Exit. Handoff: docs/handoff/clouded-homeless-visit-1228.md.
-// Nothing here sleeps: both hooks return before EA makes a body, and Exit runs in EA's OneShotFunction, never under a frame of ours.
+// Nothing here sleeps: both hooks return before EA makes a body, and Exit runs in EA's OneShotFunctionTask, never under a frame of ours.
 using System;
 using System.Collections.Generic;
 using Sims3.Gameplay;
@@ -82,22 +82,23 @@ namespace Ts3Fixes
             public static Lot FindHook(Lot current)
             {
                 if (!Instantiator.kCloudedOtherSims || OsFvHeld()) return FindOrig(current);
-                return OsFvPick(current);   // own frame: the view and the enumerator never sit beside EA's body (saved by name)
-            }
-            static Lot OsFvPick(Lot current)
-            {
-                OsFvView v = null;
-                try { v = new OsFvView(); }
-                catch (Exception x) { DiagLine("other-sims: visitor leave filter threw " + x.GetType().Name); }
-                List<Lot> list = new List<Lot>();
-                foreach (Lot lot in LotManager.AllLots)
-                {
-                    if (lot == current || lot.IsWorldLot || !lot.IsResidentialLot || lot.IsNeighborOfPlayer() || lot.IsActive || lot.IsPlayerHomeLot) continue;
-                    if (v == null || OsFvAllowed(v, lot)) list.Add(lot);
-                }
-                return list.Count == 0 ? null : RandomUtil.GetRandomObjectFromList(list);
+                return OsFvFind(current);
             }
             public static Lot FindOrig(Lot current) { return null; }   // receives EA's body
+        }
+        // not in FindHook: a hook frame keeps no view and no enumerator (tools/selftest/waitinglocals), as NeedsHook / OsFvNeeds
+        static Lot OsFvFind(Lot current)
+        {
+            OsFvView v = null;
+            try { v = new OsFvView(); }
+            catch (Exception x) { DiagLine("other-sims: visitor leave filter threw " + x.GetType().Name); }
+            List<Lot> list = new List<Lot>();
+            foreach (Lot lot in LotManager.AllLots)
+            {
+                if (lot == current || lot.IsWorldLot || !lot.IsResidentialLot || lot.IsNeighborOfPlayer() || lot.IsActive || lot.IsPlayerHomeLot) continue;
+                if (v == null || OsFvAllowed(v, lot)) list.Add(lot);
+            }
+            return list.Count == 0 ? null : RandomUtil.GetRandomObjectFromList(list);
         }
         // a held visitor kind keeps EA's own two lot tests
         static bool OsFvHeld() { return OtherSimsCore.HeldBy(OtherSimsCore.kService, "FakeMetaAutonomy", Instantiator.kCloudedOtherSimsHold) != null; }
@@ -138,7 +139,7 @@ namespace Ts3Fixes
             if (sOsFvAsked.Count >= 64) foreach (ServiceSituation o in new List<ServiceSituation>(sOsFvAsked.Keys)) if (o.SituationExited) sOsFvAsked.Remove(o);
             sOsFvAsked[ss] = true;
             sOsFvLast = SimClock.ElapsedTime(TimeUnit.Minutes);
-            Simulator.AddObject(new OneShotFunction(new Function(ss.Exit)));   // EA types only: a save that catches it names nothing of ours
+            Simulator.AddObject(new Sims3.Gameplay.OneShotFunctionTask(ss.Exit));   // a Task, never saved (docs/1043 G5)
             return true;
         }
     }

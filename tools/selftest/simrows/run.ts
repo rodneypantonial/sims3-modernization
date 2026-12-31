@@ -15,6 +15,12 @@ const run = (core: string, exe: string, stdio: 'inherit' | 'ignore') => {
 };
 run(join(SRC, 'SimRowsCore.cs'), join(out, 'simrows-test.exe'), 'inherit');
 
+// the same core against a fake native channel, and ItemIdCore's verdict
+const exe = join(out, 'simrows-rows-test.exe');
+execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${exe}`, join(import.meta.dirname, 'RowsTest.cs'),
+  join(SRC, 'SimRowsCore.cs'), join(SRC, 'ItemIdCore.cs')], { stdio: 'inherit' });
+try { execFileSync(exe, [], { stdio: 'inherit', timeout: 300000 }); } catch { process.exit(1); } // selftest-pure-ok: a hang limit only
+
 const wired: [string, string][] = [
   ['PlayedHouseholds.cs', 'try { RowsOpened(sPlayedStoreReady); }'],
   ['PlayedHouseholds.cs', 'sRows.Quit();'],

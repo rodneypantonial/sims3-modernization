@@ -31,3 +31,7 @@ namespace Ts3Fixes
         }
     }
 }
+// mutant: ["same id of another class kept","if (wasClass[at] == nowClass[i]) kept++;","kept++;"]
+// mutant: ["short list answers","if (items < kMinItems) return \"no answer (no list)\";",""]
+// mutant: ["no reload answers","if (!reloaded) return \"no answer (world was not loaded again)\";",""]
+// mutant: ["changed control answers","if (control != kControl) return \"no answer (control ids changed)\";",""]

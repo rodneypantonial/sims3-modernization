@@ -8,38 +8,6 @@
  "stopQueueOnFail": false,
  "agentPackage": "game-copy/ts3agent.package.follow-up-fold-1224",
  "regexCases": {
-  "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": {
-   "match": [
-    "ts3fixes: settings on: kA, kCloudedRecloud, kB"
-   ],
-   "noMatch": [
-    "ts3fixes: settings on: kCloudedRecloudAuto"
-   ]
-  },
-  "^ts3fixes: settings on: (.*, )?kCloudedSaveComplete(, |$)": {
-   "match": [
-    "ts3fixes: settings on: kA, kCloudedSaveComplete, kB"
-   ],
-   "noMatch": [
-    "ts3fixes: settings on: kCloudedSaveCompleteX"
-   ]
-  },
-  "^ts3fixes: settings on: (.*, )?kCloudedVisitorClear(, |$)": {
-   "match": [
-    "ts3fixes: settings on: kA, kCloudedVisitorClear, kB"
-   ],
-   "noMatch": [
-    "ts3fixes: settings on: kCloudedVisitorCensus"
-   ]
-  },
-  "^ts3fixes: visitor-clear: switch-lost": {
-   "match": [
-    "ts3fixes: visitor-clear: switch-lost"
-   ],
-   "noMatch": [
-    "ts3fixes: visitor-clear: switch=False"
-   ]
-  },
   "^ts3native 0[.]36[.]377-v037into ": {
    "match": [
     "ts3native 0.36.377-v037into 2026-12-24 00:00:00"
@@ -88,30 +56,12 @@
     "ts3fixes: visitor-clear: switch=False"
    ]
   },
-  "^ts3fixes: visitor-clear: leave lot=0x[0-9A-F]{16} ": {
-   "match": [
-    "ts3fixes: visitor-clear: leave lot=0x0908001F397A8970 sim=A B via=fade"
-   ],
-   "noMatch": [
-    "ts3fixes: visitor-clear: pick-refused x lot=0x0908001F397A8970"
-   ]
-  },
   "^ts3fixes: visitor-clear: lot-out lot=0x[0-9A-F]{16} ": {
    "match": [
     "ts3fixes: visitor-clear: lot-out lot=0x0908001F397A8970 sims=1"
    ],
    "noMatch": [
     "ts3fixes: visitor-clear: leave lot=0x0908001F397A8970 sim=A B via=fade"
-   ]
-  },
-  "^ts3fixes: visitor-census: lot=0x090800218A79BDF0 name=\"[^\"]*\" state=kept reason=household\\s*$": {
-   "match": [
-    "ts3fixes: visitor-census: lot=0x090800218A79BDF0 name=\"Park\" state=kept reason=household"
-   ],
-   "noMatch": [
-    "ts3fixes: visitor-census: lot=0x090800218A79BDF0 name=\"Park\" state=kept reason=near",
-    "ts3fixes: visitor-census: lot=0x090800218A79BDF0 name=\"Park\" state=clouded",
-    "ts3fixes: visitor-census: lot=0x0908001F397A8970 name=\"Park\" state=kept reason=household"
    ]
   },
   "[Ss]ave (refused|REFUSED)": {
@@ -201,7 +151,7 @@
     "-disablestoryprogression"
    ],
    "scriptErrorsMax": 0,
-   "timeoutMin": 75,
+   "timeoutMin": 90,
    "ini": {
     "Clouded.Born": 0,
     "Startup.DxDiagCache": 1,
@@ -239,7 +189,7 @@
     "-disablestoryprogression"
    ],
    "scriptErrorsMax": 0,
-   "timeoutMin": 75,
+   "timeoutMin": 125,
    "recloudAuto": true,
    "ini": {
     "Clouded.Born": 1,

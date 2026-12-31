@@ -432539,7 +432539,73 @@
           ]
         }
       }
-    ]
+    ],
+    "regexCases": {
+      "recskip: gatetest join lot=0x[0-9A-F]+ outbefore=[1-9]\\d* outafter=0 gate=allow joined=1 objs=\\S+ refreshed=1 ticked=1 paused=1 buildbuy=0 ringthrew=0": {
+        "match": [
+          "recskip: gatetest join lot=0x00000000000000AB outbefore=12 outafter=0 gate=allow joined=1 objs=3/15/15 refreshed=1 ticked=1 paused=1 buildbuy=0 ringthrew=0"
+        ],
+        "noMatch": [
+          "recskip: gatetest join none"
+        ]
+      },
+      "recskip: gatetest buildmode lot=0x0+ outbefore=0 outafter=0 gate=allow .* ringthrew=0": {
+        "match": [
+          "recskip: gatetest buildmode lot=0x0000000000000000 outbefore=0 outafter=0 gate=allow joined=0 objs=0/0/0 refreshed=0 ticked=0 paused=1 buildbuy=1 ringthrew=0"
+        ],
+        "noMatch": [
+          "recskip: gatetest buildmode none"
+        ]
+      },
+      "recskip: gatetest build lot=0x[0-9A-F]+ outbefore=[1-9]\\d* outafter=0 gate=allow .* refreshed=1 ticked=1 .* buildbuy=1 ringthrew=0": {
+        "match": [
+          "recskip: gatetest build lot=0x00000000000000AB outbefore=12 outafter=0 gate=allow joined=1 objs=3/15/15 refreshed=1 ticked=1 paused=1 buildbuy=1 ringthrew=0"
+        ],
+        "noMatch": [
+          "recskip: gatetest build none"
+        ]
+      },
+      "recskip: gatetest buy lot=0x[0-9A-F]+ outbefore=[1-9]\\d* outafter=0 gate=allow .* refreshed=1 ticked=1 .* buildbuy=1 ringthrew=0": {
+        "match": [
+          "recskip: gatetest buy lot=0x00000000000000AB outbefore=12 outafter=0 gate=allow joined=1 objs=3/15/15 refreshed=1 ticked=1 paused=1 buildbuy=1 ringthrew=0"
+        ],
+        "noMatch": [
+          "recskip: gatetest buy none"
+        ]
+      },
+      "recskip: gatetest pair lot=0x[0-9A-F]+ outbefore=[1-9]\\d* outafter=0 gate=allow .* ringthrew=0 waiting=1 second=allow": {
+        "match": [
+          "recskip: gatetest pair lot=0x00000000000000AB outbefore=12 outafter=0 gate=allow joined=1 objs=3/15/15 refreshed=1 ticked=1 paused=1 buildbuy=0 ringthrew=0 waiting=1 second=allow"
+        ],
+        "noMatch": [
+          "recskip: gatetest pair none"
+        ]
+      },
+      "recskip: gatetest venue lot=0x[0-9A-F]+ outbefore=[1-9]\\d* outafter=0 gate=allow .* ringthrew=0": {
+        "match": [
+          "recskip: gatetest venue lot=0x00000000000000AB outbefore=12 outafter=0 gate=allow joined=1 objs=3/15/15 refreshed=1 ticked=1 paused=1 buildbuy=0 ringthrew=0"
+        ],
+        "noMatch": [
+          "recskip: gatetest venue none"
+        ]
+      },
+      "recskip: gatetest bulldoze lot=0x[0-9A-F]+ outbefore=[1-9]\\d* outafter=0 gate=allow .* ringthrew=0": {
+        "match": [
+          "recskip: gatetest bulldoze lot=0x00000000000000AB outbefore=12 outafter=0 gate=allow joined=1 objs=3/15/15 refreshed=1 ticked=1 paused=1 buildbuy=0 ringthrew=0"
+        ],
+        "noMatch": [
+          "recskip: gatetest bulldoze none"
+        ]
+      },
+      "recskip: gatetest movein lot=0x[0-9A-F]+ outbefore=[1-9]\\d* outafter=0 gate=allow .* ringthrew=0": {
+        "match": [
+          "recskip: gatetest movein lot=0x00000000000000AB outbefore=12 outafter=0 gate=allow joined=1 objs=3/15/15 refreshed=1 ticked=1 paused=1 buildbuy=0 ringthrew=0"
+        ],
+        "noMatch": [
+          "recskip: gatetest movein none"
+        ]
+      }
+    }
   },
   {
     "id": "fsbempty-riders-sv",
@@ -432922,7 +432988,53 @@
         "waitS": 5,
         "mustMatch": "^as expected: riders-off 2 of 2 "
       }
-    ]
+    ],
+    "regexCases": {
+      "^boarded: 2 0x": {
+        "match": [
+          "boarded: 2 0x000000000000002A 0x000000000000002B"
+        ],
+        "noMatch": [
+          "hollow: boarded 1",
+          "hollow: no bus"
+        ]
+      },
+      "^as expected: riders-aboard 2 of 2 ": {
+        "match": [
+          "as expected: riders-aboard 2 of 2 player 0"
+        ],
+        "noMatch": [
+          "hollow: riders-aboard 0 of 2 player 0",
+          "WRONG: riders-aboard 1 of 2"
+        ]
+      },
+      "^as expected: riders-off 2 of 2 ": {
+        "match": [
+          "as expected: riders-off 2 of 2 nobus"
+        ],
+        "noMatch": [
+          "WRONG: riders-off 2 of 2 nobus",
+          "as expected: riders-off 1 of 2"
+        ]
+      },
+      "^as expected: live 0 savedrop [1-9]": {
+        "match": [
+          "as expected: live 0 savedrop 1 player 0 made-onscreen 0 errors 0"
+        ],
+        "noMatch": [
+          "as expected: live 0 savedrop 0 player 0 made-onscreen 0 errors 0",
+          "WRONG: live 0 savedrop 1"
+        ]
+      },
+      "^armed: farschoolbus: status on=1 ": {
+        "match": [
+          "armed: farschoolbus: status on=1 schools=2"
+        ],
+        "noMatch": [
+          "armed: farschoolbus: status on=0 schools=2"
+        ]
+      }
+    }
   },
   {
     "id": "fsbempty-held-sv",
@@ -433406,7 +433518,69 @@
         "mustMatch": "^as expected: riders-off 1 of 1 ",
         "waitS": 1
       }
-    ]
+    ],
+    "regexCases": {
+      "^boarded: 1 0x": {
+        "match": [
+          "boarded: 1 0x000000000000002A"
+        ],
+        "noMatch": [
+          "hollow: boarded 0 household"
+        ]
+      },
+      "^as expected: riders-aboard 1 of 1 ": {
+        "match": [
+          "as expected: riders-aboard 1 of 1 player 0"
+        ],
+        "noMatch": [
+          "hollow: riders-aboard 0 of 1 player 0"
+        ]
+      },
+      "^as expected: held 1 ": {
+        "match": [
+          "as expected: held 1 player 0"
+        ],
+        "noMatch": [
+          "WRONG: held 0 player 0",
+          "hollow: no household Sim boarded"
+        ]
+      },
+      "^armed: farschoolbus: status on=1 ": {
+        "match": [
+          "armed: farschoolbus: status on=1 schools=2"
+        ],
+        "noMatch": [
+          "armed: farschoolbus: status on=0 schools=2"
+        ]
+      },
+      "^as expected: posture sane 1 ": {
+        "match": [
+          "as expected: posture sane 1 player 0"
+        ],
+        "noMatch": [
+          "WRONG: posture sane 0 player 0",
+          "armed: not adopted yet"
+        ]
+      },
+      "^armed: ride off=1/1 drive-ok=[1-9][0-9]* ceiling=0 bus=0 ": {
+        "match": [
+          "armed: ride off=1/1 drive-ok=1 ceiling=0 bus=0 player 0"
+        ],
+        "noMatch": [
+          "armed: ride off=0/1 drive-ok=1 ceiling=0 bus=1 player 0",
+          "armed: ride off=1/1 drive-ok=0 ceiling=0 bus=0 player 0",
+          "armed: ride off=1/1 drive-ok=1 ceiling=1 bus=0 player 0"
+        ]
+      },
+      "^as expected: riders-off 1 of 1 ": {
+        "match": [
+          "as expected: riders-off 1 of 1 player 0"
+        ],
+        "noMatch": [
+          "WRONG: riders-off 0 of 1 player 0"
+        ]
+      }
+    }
   },
   {
     "id": "recloud-boats-vacant",
@@ -503555,7 +503729,35 @@
         "mustMatch": "^\"?\\[[0-9]+, ?[0-9]+, ?[0-9]+,",
         "note": "the call that threw: it must answer the counter array"
       }
-    ]
+    ],
+    "regexCases": {
+      "ts3native gave no answer \\(missing, not loaded or older\\), MOD OFF": {
+        "match": [
+          "native gate: ts3native gave no answer (missing, not loaded or older), MOD OFF for this session"
+        ],
+        "noMatch": [
+          "native gate: ts3native could not be asked, mod left on"
+        ]
+      },
+      "native gate: notice shown": {
+        "match": [
+          "native gate: notice shown"
+        ],
+        "noMatch": [
+          "native gate: ts3native gave no answer (missing, not loaded or older), MOD OFF for this session"
+        ]
+      },
+      "^\"?\\[[0-9]+, ?[0-9]+, ?[0-9]+,": {
+        "match": [
+          "[1,1,0,0,2]",
+          "\"[1, 1, 0, 0, 2]\""
+        ],
+        "noMatch": [
+          "mono jit: Fixes.PatchCounters refused",
+          "\"PatchCounters refused\""
+        ]
+      }
+    }
   },
   {
     "id": "nativegate-boot-on",
@@ -503597,7 +503799,27 @@
         "mustMatch": "^\"?\\[[0-9]+, ?[0-9]+, ?[0-9]+,",
         "note": "the call that threw: it must answer the counter array"
       }
-    ]
+    ],
+    "regexCases": {
+      "GoHome\\.Run: ok": {
+        "match": [
+          "GoHome.Run: ok"
+        ],
+        "noMatch": [
+          "GoHome.Run: REFUSED"
+        ]
+      },
+      "^\"?\\[[0-9]+, ?[0-9]+, ?[0-9]+,": {
+        "match": [
+          "[1,1,0,0,2]",
+          "\"[1, 1, 0, 0, 2]\""
+        ],
+        "noMatch": [
+          "mono jit: Fixes.PatchCounters refused",
+          "\"PatchCounters refused\""
+        ]
+      }
+    }
   },
   {
     "id": "save-own-make-q",
@@ -526728,6 +526950,87 @@
           "ts3fixes: cloudedresort: catch-up lot=0x08F30054A57E8950 missed=2 closed=False\nts3fixes: cloudedresort: catch-up lot=0x08F30054A57E8950 missed=2 closed=False",
           "ts3fixes: cloudedresort: catch-up lot=0x0000000000000001 missed=2 closed=False"
         ]
+      },
+      "^cloudedresort: on=True ": {
+        "match": [
+          "cloudedresort: on=True mark yes 1"
+        ],
+        "noMatch": [
+          "cloudedresort: on=False mark yes 1"
+        ]
+      },
+      "^(?!.*:gone,).*:VIPRoom:": {
+        "match": [
+          "lot=0x0000000000000001 guest=12 checkedin=yes days=7 vip=0 room=3 holder=12 doors=5:VIPRoom:12, rooms=1 closed=False"
+        ],
+        "noMatch": [
+          "lot=0x0000000000000001 guest=12 checkedin=yes days=7 vip=0 room=3 holder=12 doors=5:gone, rooms=1 closed=False"
+        ]
+      },
+      "checkedin=yes": {
+        "match": [
+          "lot=0x0000000000000001 guest=12 checkedin=yes days=7 vip=0 room=3 holder=12 doors=5:VIPRoom:12, rooms=1 closed=False"
+        ],
+        "noMatch": [
+          "guest=12 checkedin=no rooms=0"
+        ]
+      },
+      "^recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9]": {
+        "match": [
+          "recloud: recloud out lot=0x0000000000000001 objects=153 x"
+        ],
+        "noMatch": [
+          "recloud: recloud out lot=0x0000000000000001 objects=0 x"
+        ]
+      },
+      ":gone,": {
+        "match": [
+          "lot=0x0000000000000001 guest=12 checkedin=yes days=7 vip=0 room=3 holder=12 doors=5:gone, rooms=1 closed=False"
+        ],
+        "noMatch": [
+          "lot=0x0000000000000001 guest=12 checkedin=yes days=7 vip=0 room=3 holder=12 doors=5:VIPRoom:12, rooms=1 closed=False"
+        ]
+      },
+      "^cloudedresort: on=True .* caught-up 1 fail 0 ": {
+        "match": [
+          "cloudedresort: on=True mark yes 1 kept 0 skipped 4 caught-up 1 fail 0 pending 2"
+        ],
+        "noMatch": [
+          "cloudedresort: on=True mark yes 1 kept 0 skipped 4 caught-up 0 fail 0 pending 3"
+        ]
+      },
+      "^(?!.*:gone,)": {
+        "match": [
+          "lot=0x0000000000000001 guest=12 checkedin=yes days=7 vip=0 room=3 holder=12 doors=5:VIPRoom:12, rooms=1 closed=False"
+        ],
+        "noMatch": [
+          "lot=0x0000000000000001 guest=12 checkedin=yes days=7 vip=0 room=3 holder=12 doors=5:gone, rooms=1 closed=False"
+        ]
+      },
+      "^\\{\"result\":\"lot=0x[0-9A-F]{16} guest=([1-9][0-9]*) checkedin=yes days=7 .*room=[1-9][0-9]* holder=\\1 doors=[0-9]+:VIPRoom:\\1,": {
+        "match": [
+          "{\"result\":\"lot=0x08F30054A57E8950 guest=12 checkedin=yes days=7 vip=9 room=3 holder=0 doors=5:VIPRoom:0, room=9 holder=12 doors=6:VIPRoom:12, rooms=2 closed=False\"}"
+        ],
+        "noMatch": [
+          "{\"result\":\"lot=0x08F30054A57E8950 guest=12 checkedin=yes days=7 vip=9 room=3 holder=0 doors=5:VIPRoom:0, room=9 holder=0 doors=6:VIPRoom:0, rooms=2 closed=False\"}",
+          "{\"result\":\"lot=0x08F30054A57E8950 guest=12 checkedin=yes days=7 vip=9 room=3 holder=0 doors=5:VIPRoom:0, room=9 holder=7 doors=6:VIPRoom:12, rooms=2 closed=False\"}"
+        ]
+      },
+      "^\\{\"result\":\"same=yes ": {
+        "match": [
+          "{\"result\":\"same=yes guest=12 checkedin=yes\"}"
+        ],
+        "noMatch": [
+          "{\"result\":\"same=no was[a] now[b]\"}"
+        ]
+      },
+      "^\\{\"result\":\"same=yes guest=[1-9][0-9]* checkedin=yes days=7 ": {
+        "match": [
+          "{\"result\":\"same=yes guest=12 checkedin=yes days=7 vip=0\"}"
+        ],
+        "noMatch": [
+          "{\"result\":\"same=yes guest=12 checkedin=no rooms=0\"}"
+        ]
       }
     },
     "steps": [
@@ -527789,7 +528092,58 @@
         "mustMatch": "^\\{\"result\":\"same=yes guest=[1-9][0-9]* checkedin=yes days=7 ",
         "note": "control: after save and reload"
       }
-    ]
+    ],
+    "regexCases": {
+      "^cloudedresort: on=True ": {
+        "match": [
+          "cloudedresort: on=True mark yes 1"
+        ],
+        "noMatch": [
+          "cloudedresort: on=False mark yes 1"
+        ]
+      },
+      "checkedin=yes": {
+        "match": [
+          "lot=0x0000000000000001 guest=12 checkedin=yes days=7 vip=0 room=3 holder=12 doors=5:VIPRoom:12, rooms=1 closed=False"
+        ],
+        "noMatch": [
+          "guest=12 checkedin=no rooms=0"
+        ]
+      },
+      "^(?!.*:gone,)": {
+        "match": [
+          "lot=0x0000000000000001 guest=12 checkedin=yes days=7 vip=0 room=3 holder=12 doors=5:VIPRoom:12, rooms=1 closed=False"
+        ],
+        "noMatch": [
+          "lot=0x0000000000000001 guest=12 checkedin=yes days=7 vip=0 room=3 holder=12 doors=5:gone, rooms=1 closed=False"
+        ]
+      },
+      "^\\{\"result\":\"lot=0x[0-9A-F]{16} guest=([1-9][0-9]*) checkedin=yes days=7 .*room=[1-9][0-9]* holder=\\1 doors=[0-9]+:VIPRoom:\\1,": {
+        "match": [
+          "{\"result\":\"lot=0x08F30054A57E8950 guest=12 checkedin=yes days=7 vip=9 room=3 holder=0 doors=5:VIPRoom:0, room=9 holder=12 doors=6:VIPRoom:12, rooms=2 closed=False\"}"
+        ],
+        "noMatch": [
+          "{\"result\":\"lot=0x08F30054A57E8950 guest=12 checkedin=yes days=7 vip=9 room=3 holder=0 doors=5:VIPRoom:0, room=9 holder=0 doors=6:VIPRoom:0, rooms=2 closed=False\"}",
+          "{\"result\":\"lot=0x08F30054A57E8950 guest=12 checkedin=yes days=7 vip=9 room=3 holder=0 doors=5:VIPRoom:0, room=9 holder=7 doors=6:VIPRoom:12, rooms=2 closed=False\"}"
+        ]
+      },
+      "^\\{\"result\":\"same=yes ": {
+        "match": [
+          "{\"result\":\"same=yes guest=12 checkedin=yes\"}"
+        ],
+        "noMatch": [
+          "{\"result\":\"same=no was[a] now[b]\"}"
+        ]
+      },
+      "^\\{\"result\":\"same=yes guest=[1-9][0-9]* checkedin=yes days=7 ": {
+        "match": [
+          "{\"result\":\"same=yes guest=12 checkedin=yes days=7 vip=0\"}"
+        ],
+        "noMatch": [
+          "{\"result\":\"same=yes guest=12 checkedin=no rooms=0\"}"
+        ]
+      }
+    }
   },
   {
     "id": "far-homewake-on-sv",

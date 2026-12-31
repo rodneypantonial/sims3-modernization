@@ -706,3 +706,5 @@ reachmemofirehh
 # far events (FarEvent.cs, docs/1064), default off, not proven: no lane adapter yet
 #   farevents farevcrowd farevfestival farevfuture farevgather farevguests farevhold farevmisc
 #   farevnight farevnpcparty farevplayerparty farevrecloud farevschool farevshow farevtrouble farevwedding
+# cloudedvisitorclear (docs/12387), cloudedossituations (other-Sims port): clouding switches compiled off, not game-proven:
+#   cloudedvisitorclear cloudedossituations

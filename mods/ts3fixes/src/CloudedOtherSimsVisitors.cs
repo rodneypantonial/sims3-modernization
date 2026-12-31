@@ -25,7 +25,7 @@ namespace Ts3Fixes
         static readonly Dictionary<string, MemberInfo> sOsVisitHandles = new Dictionary<string, MemberInfo>();
         static string sOsVisitMissing; static bool sOsVisitResolved;
         // memory only: a new visit or state object, or a clock that went back (other save), starts the limit again
-        class OsVisitSeen { public ServiceSituation Visit; public Type State; public float Since; public bool Nudged; public int Verdict; }
+        class OsVisitSeen { public ServiceSituation Visit; public Type State; public float Since; public bool Nudged; public int Verdict, Thefts; }
         static readonly Dictionary<ulong, OsVisitSeen> sOsVisitSeen = new Dictionary<ulong, OsVisitSeen>();
 
         // all handles once; the first one missing = null is never returned again, the whole package holds
@@ -75,17 +75,80 @@ namespace Ts3Fixes
             return sOsVisitHandles.TryGetValue(t.FullName + "." + name, out m) ? m : null;
         }
 
+        static bool OsTravel(Household h) { Household t = Sims3.Gameplay.GameStates.TravelHousehold; return t != null && h == t; }
+
         static int OsVisitScope(Lot lot)
         {
             Household h = lot == null ? null : lot.EffectiveHousehold, active = Household.ActiveHousehold;
             bool there = false; string why;
             if (lot != null)
                 foreach (Sim x in lot.GetSims()) if (CqHousehold(x, out why)) { there = true; break; }
-            return OsVisitCore.Scope(h != null, active != null, h != null && h == active, there);
+            return OsVisitCore.Scope(h != null, active != null, h != null && (h == active || OsTravel(h)), there);
         }
 
+        // no household lives there and it is nobody's of ours; asked only with no household Sim on it (scope unknown)
+        static bool OsHomeless(Lot lot)
+        {
+            Household active = Household.ActiveHousehold, travel = Sims3.Gameplay.GameStates.TravelHousehold;
+            return lot != null && lot.EffectiveHousehold == null && lot.Household == null && active != null && OsVisitScope(lot) == OsVisitCore.kScopeUnknown
+                && active.RealEstateManager.FindProperty(lot) == null && (travel == null || travel.RealEstateManager.FindProperty(lot) == null);
+        }
+
+        static PoliceSituation OsOfficerFor(Sim burglar, out Sim cop)
+        {
+            cop = null;
+            foreach (Sim x in OsSims())
+            {
+                PoliceSituation p = ServiceSituation.FindServiceSituationInvolving(x) as PoliceSituation;
+                if (p != null && p.Worker == x && OsVisitValue(typeof(PoliceSituation), "mBurglar", p) == (object)burglar) { cop = x; return p; }
+            }
+            return null;
+        }
+
+        static bool OsForBurglar(ServiceSituation police)
+        {
+            Sim b = OsVisitValue(typeof(PoliceSituation), "mBurglar", police) as Sim;
+            bool there = b != null && !b.HasBeenDestroyed;
+            return OsVisitCore.PoliceForBurglar(there, there && ServiceSituation.FindServiceSituationInvolving(b) is BurglarSituation);
+        }
+
+        static bool OsCurfewCall(PoliceSituation officer)
+        {
+            if (officer == null) return false;
+            System.Collections.ICollection teens = (System.Collections.ICollection)OsVisitValue(typeof(PoliceSituation), "Teens", officer);
+            return (bool)OsVisitValue(typeof(PoliceSituation), "IsCurfewSituation", officer) || (teens != null && teens.Count > 0);
+        }
+
+        // settling a burglar ends his officer's call too, wherever the officer is: the burglar's own questions, asked for the officer.
+        // null = the call may end
+        static string OsOfficerStays(Sim cop)
+        {
+            string hh;
+            if (cop == null) return null;
+            if (CqHousehold(cop, out hh)) return "officer is household:" + hh;
+            return TownieUnseen(cop, null) ? null : "officer in sight";
+        }
+
+        // no goods, no household: police first, then the burglar. Nothing is moved or paid
+        static void OsVisitExitEmpty(Sim s, BurglarSituation bs, ref string act, ref string why)
+        {
+            string hh;
+            if (CqHousehold(s, out hh) || !OsHomeless(bs.Lot) || bs.StolenObjects.Count > 0) { why = "scope changed"; return; }
+            if ((bool)OsVisitValue(typeof(BurglarSituation), "SituationExited", bs)) return;
+            Sim cop;
+            PoliceSituation officer = OsOfficerFor(s, out cop);
+            if (OsCurfewCall(officer)) { why = "officer on a curfew call"; return; }
+            string stays = OsOfficerStays(cop);
+            if (stays != null) { why = stays; return; }
+            if (OsCarUsed(officer)) { why = "a Sim is in the police car"; return; }
+            if (officer != null) officer.Exit();
+            bs.Exit();
+            act = "settle"; why = "no household";
+        }
+
+        // may = the act step (OsActOn). A question reads the clock and the plan and changes nothing.
         // a state unchanged for the limit: logged "stuck"; on another household's lot the repo man's Leave is ended (D)
-        static void OsVisitWatch(Sim s, ServiceSituation ss, int scope, ref string act, ref string why)
+        static void OsVisitWatch(Sim s, ServiceSituation ss, int scope, bool may, ref string act, ref string why)
         {
             Situation child = (Situation)OsVisitValue(typeof(BurglarSituation), "Child", ss);
             if (child == null) return;
@@ -95,8 +158,9 @@ namespace Ts3Fixes
             if (!sOsVisitSeen.TryGetValue(id, out m) || m.Visit != ss || m.State != child.GetType() || now < m.Since)
             {
                 int verdict = m != null && m.Visit == ss && now >= m.Since ? m.Verdict : 0;     // no second roll in one visit
-                m = new OsVisitSeen(); m.Visit = ss; m.State = child.GetType(); m.Since = now; m.Verdict = verdict;
-                sOsVisitSeen[id] = m;
+                int thefts = m != null && m.Visit == ss ? m.Thefts : 0;
+                m = new OsVisitSeen(); m.Visit = ss; m.State = child.GetType(); m.Since = now; m.Verdict = verdict; m.Thefts = thefts;
+                if (may) sOsVisitSeen[id] = m;
             }
             OsVisitCore.Visit v = new OsVisitCore.Visit();
             v.Scope = scope; v.Repo = ss is RepomanSituation; v.Nudged = m.Nudged;
@@ -115,13 +179,27 @@ namespace Ts3Fixes
             }
             v.Stuck = now - m.Since >= Instantiator.kCloudedOtherSimsServiceLimitMin;
             v.QueueEmpty = s.InteractionQueue.Count == 0;
+            v.Homeless = bs != null && OsHomeless(bs.Lot);
+            v.Goods = bs == null ? 0 : bs.StolenObjects.Count;
             int plan = OsVisitCore.Plan(v);
-            if (plan == OsVisitCore.kNudgeD && ss.Worker == s)
+            if (!may && plan != OsVisitCore.kHold && plan != OsVisitCore.kLive) why += ", the act step settles this";
+            else if (plan == OsVisitCore.kNudgeD && ss.Worker == s)
             {
                 m.Nudged = true;
                 child.Exit();                       // ends the whole repo visit, as Leave.OnRoute does
                 act = "nudge"; why = "D";
             }
+            else if (plan == OsVisitCore.kCancel && ss.Worker == s)
+            {
+                Sim cop;
+                OsOfficerFor(s, out cop);           // the fight may be with him
+                string stays = OsOfficerStays(cop);
+                if (stays != null) { why = stays; return; }
+                m.Nudged = true;                    // once: EA sets the next state, a later ask settles
+                if (s.CurrentInteraction != null) s.InteractionQueue.CancelInteraction(s.CurrentInteraction, false);
+                act = "nudge"; why = "cancel fight or theft";
+            }
+            else if (plan == OsVisitCore.kExitEmpty && bs != null && ss.Worker == s) OsVisitExitEmpty(s, bs, ref act, ref why);
             else if (plan == OsVisitCore.kSettle && bs != null && ss.Worker == s) OsVisitSettle(s, bs, child, m, ref act, ref why);
             else if (plan == OsVisitCore.kSettleRepo && ss.Worker == s) OsVisitSettleRepo(s, ss, ref act, ref why);
             else if (scope == OsVisitCore.kScopeOther && (v.Fought || v.StealRunning)) why = "fight, theft or repossession running";
@@ -139,16 +217,13 @@ namespace Ts3Fixes
             Household home = lot.EffectiveHousehold;
             if ((bool)OsVisitValue(typeof(BurglarSituation), "SituationExited", bs)) return;
 
-            PoliceSituation officer = null; Sim cop = null;
-            foreach (Sim x in Sims3.Gameplay.Queries.GetObjects<Sim>())
-            {
-                PoliceSituation p = ServiceSituation.FindServiceSituationInvolving(x) as PoliceSituation;
-                if (p != null && p.Worker == x && OsVisitValue(typeof(PoliceSituation), "mBurglar", p) == (object)s) { officer = p; cop = x; break; }
-            }
-            bool curfew = officer != null && (bool)OsVisitValue(typeof(PoliceSituation), "IsCurfewSituation", officer);
-            System.Collections.ICollection teens = officer == null ? null : (System.Collections.ICollection)OsVisitValue(typeof(PoliceSituation), "Teens", officer);
-            int teenCount = teens == null ? 0 : teens.Count;
-            if (curfew || teenCount > 0) { why = "officer on a curfew call"; return; }
+            Sim cop;
+            PoliceSituation officer = OsOfficerFor(s, out cop);
+            if (OsCurfewCall(officer)) { why = "officer on a curfew call"; return; }
+            string stays = OsOfficerStays(cop);
+            if (stays != null) { why = stays; return; }
+            if (OsCarUsed(officer)) { why = "a Sim is in the police car"; return; }
+            bool curfew = false; int teenCount = 0;   // refused above
 
             if (m.Verdict == 0)
             {
@@ -174,18 +249,21 @@ namespace Ts3Fixes
             if (m.Verdict == OsVisitCore.kTheftThenKeeps)
             {
                 // the rest of EA's theft: its own pick and Stealing.Steal's effects, without the walk
-                if (child.GetType() != (Type)OsVisitHandle(typeof(BurglarSituation), "Stealing")) { m.Verdict = 0; why = "theft not started"; return; }   // ask again next pass
+                if (child.GetType() != (Type)OsVisitHandle(typeof(BurglarSituation), "Stealing")) { why = "theft not started"; if (m.Thefts > 0) m.Verdict = OsVisitCore.kKeeps; else m.Verdict = 0; return; }   // ask again next pass
                 MethodInfo next = (MethodInfo)OsVisitHandle(child.GetType(), "FindNextObjectToSteal");
-                for (int n = 0; n < 100; n++)
+                // a few per tick: the rest in later calls, m keeps the count; a taken object is on StolenObjects, never taken twice
+                bool done = OsSliceCore.Walk(100, ref m.Thefts, OsSliceCore.kLimitUs, CbNowUs, delegate(int n)
                 {
                     GameObject o = (GameObject)next.Invoke(child, null);
-                    if (o == null || bs.StolenObjects.Contains(o)) break;
+                    if (o == null || bs.StolenObjects.Contains(o)) return false;
                     o.UnParent();
                     o.RemoveFromWorld();
                     bs.StolenObjects.Add(o);
                     bs.CurrentValue += o.Value;
                     TraitFunctions.ItemStolenCallback(home, (Origin)0x8bfc002118898641UL);
-                }
+                    return true;
+                });
+                if (!done) { why = "theft going on"; return; }
                 m.Verdict = OsVisitCore.kKeeps;
             }
 
@@ -196,7 +274,8 @@ namespace Ts3Fixes
                 switch (OsVisitCore.Step(false, bs.Worker != null, bs.StolenObjects.Count, officer != null, true, curfew, teenCount))
                 {
                     case OsVisitCore.kStepGoods:
-                        bool all = OsVisitCore.HandOver<GameObject>(bs.StolenObjects, delegate(GameObject o)
+                        // a slice a pass, like the theft. shortcut: a load between slices rolls the verdict again, the rest may go the other way
+                        int gave = OsSliceCore.HandOver<GameObject>(bs.StolenObjects, delegate(GameObject o) { return o == null || o.HasBeenDestroyed; }, delegate(GameObject o)
                         {
                             if (!keeps) return home.SharedFamilyInventory.Inventory.TryToAdd(o);
                             // already listed: EA paid for it (LeaveSuccessful keeps its list), or we did
@@ -205,9 +284,9 @@ namespace Ts3Fixes
                             home.ComeAndSeeOutOfWorldObjects.Add(o);
                             bs.Worker.ModifyFunds(o.Value);
                             return true;
-                        });
-                        if (OsVisitCore.HandOverThrew != null) DiagLine("other-sims: visitor hand-over threw " + OsVisitCore.HandOverThrew);
-                        if (!all) { why = "goods refused"; return; }
+                        }, OsSliceCore.kLimitUs, CbNowUs);
+                        if (OsSliceCore.HandOverThrew != null) DiagLine("other-sims: visitor hand-over threw " + OsSliceCore.HandOverThrew);
+                        if (gave != OsSliceCore.kAllGiven) { why = gave == OsSliceCore.kRefused ? "goods refused" : "goods going over"; return; }
                         if (keeps) foreach (Sim x in home.Sims) EventTracker.SendEvent((EventTypeId)0x91, x);
                         break;
                     case OsVisitCore.kStepPoliceExit:
@@ -231,7 +310,7 @@ namespace Ts3Fixes
             Lot lot = ss.Lot;
             string hh;
             // scope again, in the tick that settles. Init reads Lot.Household, the scope test EffectiveHousehold: test both
-            if (CqHousehold(s, out hh) || OsVisitScope(lot) != OsVisitCore.kScopeOther || lot.Household == Household.ActiveHousehold)
+            if (CqHousehold(s, out hh) || OsVisitScope(lot) != OsVisitCore.kScopeOther || lot.Household == Household.ActiveHousehold || OsTravel(lot.Household))
             { why = "scope changed"; return; }
             if ((bool)OsVisitValue(typeof(BurglarSituation), "SituationExited", ss)) return;
             ((MethodInfo)OsVisitHandle(typeof(RepomanSituation), "RescheduleRepossessionThenLeave")).Invoke(ss, null);
@@ -255,7 +334,7 @@ namespace Ts3Fixes
 
         // false: not a visitor of this package, the caller's own rule decides. Every answer keeps the lot loaded
         // (join: OsServiceAsk and OsServiceLeave call this first)
-        internal static bool OsVisitorAsk(Sim s, Lot lot, out OsAnswer a)
+        internal static bool OsVisitorAsk(Sim s, Lot lot, bool may, out OsAnswer a)
         {
             a = OsHold(OtherSimsCore.kService, "off");
             if (!Instantiator.kCloudedOsVisitors) return false;
@@ -268,7 +347,7 @@ namespace Ts3Fixes
                 else
                 {
                     string missing = OsVisitHandlesMissing();
-                    if (ss is PoliceSituation && missing == null && OsVisitValue(typeof(PoliceSituation), "mBurglar", ss) == null) return false;
+                    if (ss is PoliceSituation && missing == null && (!OsForBurglar(ss) || OsCurfewCall((PoliceSituation)ss))) return false;
                     int scope = OsVisitScope(ss.Lot);
                     why = OsVisitCore.Ask(missing, scope, out act);
                     if (missing == null && !(ss is PoliceSituation))
@@ -276,7 +355,7 @@ namespace Ts3Fixes
                         // the watch settles the burglary (moves objects, sends the police off): not while the kind is held
                         string held = OsHeldBy(s, OtherSimsCore.kService);
                         if (held != null) why = "held back: " + held + ", " + why;
-                        else OsVisitWatch(s, ss, scope, ref act, ref why);
+                        else OsVisitWatch(s, ss, scope, may, ref act, ref why);
                     }
                 }
             }

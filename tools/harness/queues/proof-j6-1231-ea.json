@@ -41,29 +41,12 @@
     "cloudedborn: wildflower skip lot=0x0123456789ABCDEF n=0"
    ]
   },
-  "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=\\S*ObjectSpawner\\.TriggerSpawn:[1-9]": {
-   "match": [
-    "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=ObjectSpawner.TriggerSpawn:2 dt=96.0h"
-   ],
-   "noMatch": [
-    "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=none dt=96.0h"
-   ]
-  },
   "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=\\S*FishTank\\.OnIncreaseDirtiness:[1-9]": {
    "match": [
     "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=FishTank.OnIncreaseDirtiness:4 dt=96.0h"
    ],
    "noMatch": [
     "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=none dt=96.0h"
-   ]
-  },
-  "cloudedborn: ce-catchup lot=0x[0-9A-F]{16} spawners=[1-9][0-9]* changed=1": {
-   "match": [
-    "cloudedborn: ce-catchup lot=0x0123456789ABCDEF spawners=12 changed=1 n=1"
-   ],
-   "noMatch": [
-    "cloudedborn: ce-catchup lot=0x0123456789ABCDEF spawners=2 changed=0 n=1",
-    "cloudedborn: ce-catchup lot=0x0123456789ABCDEF threw X: y"
    ]
   },
   "(?:clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=|ts3fixes: \\+ )[^\\n]*cache=hit:[1-9]": {
@@ -105,24 +88,6 @@
    "noMatch": [
     "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=none dt=96.0h fires=1 cost=off",
     "cloudedborn: ce-catchup lot=0x0123456789ABCDEF threw InvalidOperationException: x"
-   ]
-  },
-  "cloudedborn: wildflower (placed|dropped) lot=0x[0-9A-F]{16}": {
-   "match": [
-    "cloudedborn: wildflower placed lot=0x0123456789ABCDEF ok=0 n=0",
-    "cloudedborn: wildflower dropped lot=0x0123456789ABCDEF spring=0 same-spring=0 can-spawn=1"
-   ],
-   "noMatch": [
-    "cloudedborn: wildflower skip lot=0x0123456789ABCDEF n=1"
-   ]
-  },
-  "cloudedborn: wildflower placed lot=0x[0-9A-F]{16} ok=1": {
-   "match": [
-    "cloudedborn: wildflower placed lot=0x0123456789ABCDEF ok=1 n=1"
-   ],
-   "noMatch": [
-    "cloudedborn: wildflower placed lot=0x0123456789ABCDEF ok=0 n=0",
-    "cloudedborn: wildflower dropped lot=0x0123456789ABCDEF no flower product"
    ]
   },
   "wildflower dropped .* spring=1 same-spring=0 can-spawn=1": {

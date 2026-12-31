@@ -1,6 +1,6 @@
 // Clouded lots, package RH: role Sims in role hours, tourist, bartender. EA ends the role, the body fades, the role stays; EA's own
 // StartRole makes the body again. Handoff: docs/handoff/clouded-held-rh-1228.md. EA line numbers: 1.69 Sims3GameplaySystems.il.
-// EndRole can sleep (RoleSpecialMerchant, outfit switch), so it never runs under a frame of ours: EA's OneShotFunction calls it.
+// EndRole can sleep (RoleSpecialMerchant, outfit switch), so it never runs under a frame of ours: EA's OneShotFunctionTask calls it.
 using System;
 using System.Collections.Generic;
 using System.Reflection;
@@ -17,8 +17,7 @@ namespace Ts3Fixes
 {
     public static partial class Fixes
     {
-        sealed class OsRhHere { public ulong Lot; public double T0; }
-        static readonly Dictionary<ulong, OsRhHere> sOsRhHere = new Dictionary<ulong, OsRhHere>();   // Sim: the lot it is asked on, since when
+        static readonly Dictionary<OtherSimsRoleHoursCore.Key, OtherSimsRoleHoursCore.Stay> sOsRhHere = new Dictionary<OtherSimsRoleHoursCore.Key, OtherSimsRoleHoursCore.Stay>();   // Sim and a lot it is asked on: since when
         static readonly Dictionary<Role, double> sOsRhLeft = new Dictionary<Role, double>();         // role: when we last ended it
         static readonly Dictionary<Role, Sim> sOsRhEnding = new Dictionary<Role, Sim>();             // EA's end asked for, body not faded yet
         static readonly Dictionary<Role, bool> sOsRhOwnPost = new Dictionary<Role, bool>();       // left from the lot of its own post, that lot not out yet
@@ -106,13 +105,45 @@ namespace Ts3Fixes
         static double OsRhMinutesHere(Sim s, Lot lot)
         {
             ulong id = s.SimDescription.SimDescriptionId;
-            OsRhHere h;
-            if (!sOsRhHere.TryGetValue(id, out h) || h.Lot != lot.LotId)
+            if (sOsRhHere.Count >= kCqMemoMax && !sOsRhHere.ContainsKey(new OtherSimsRoleHoursCore.Key(id, lot.LotId))) sOsRhHere.Clear();
+            return OtherSimsRoleHoursCore.MinutesHere(sOsRhHere, id, s, lot.LotId, OsRhMin());
+        }
+
+        // the record runs while the Sim is on the lot or still holds it by the test that asked. On the lot: exact, every step.
+        // Off the lot only that one Sim is scanned: at once when first seen off, then every kOsRhScanUs, at most kOsRhScans a step,
+        // longest overdue first; in between the last answer stands. So a Sim that stopped holding is dropped within
+        // kOsRhScanUs + ceil(records / kOsRhScans) steps (first seen off: ceil(records / kOsRhScans) steps). The scan of one is its
+        // own grouping: a lone passenger reads "no-driver" and holds (the record stays), a lone driver misses its riders (dropped)
+        const long kOsRhScanUs = 2000000;
+        const int kOsRhScans = 2;
+
+        static int OsRhWhere(object who, ulong id)
+        {
+            try
             {
-                if (sOsRhHere.Count >= kCqMemoMax) sOsRhHere.Clear();
-                sOsRhHere[id] = h = new OsRhHere(); h.Lot = lot.LotId; h.T0 = OsRhMin();
+                Sim s = (Sim)who;
+                if (s.HasBeenDestroyed) return OtherSimsRoleHoursCore.kGone;
+                return s.LotCurrent != null && s.LotCurrent.LotId == id ? OtherSimsRoleHoursCore.kOnLot : OtherSimsRoleHoursCore.kOffLot;
             }
-            return OsRhMin() - h.T0;
+            catch (Exception) { return OtherSimsRoleHoursCore.kGone; }   // unreadable: the clock restarts
+        }
+
+        static bool OsRhHolds(object who, ulong id)
+        {
+            bool quiet = sRtNoCount;
+            long walk = sRtWalkUs;
+            Dictionary<object, RecloudTriggerCore.Sampled> own = sRtOwnSamples;
+            sRtNoCount = true;   // the route counters, sample cache and cost lines are the trigger's own questions only
+            sRtOwnSamples = new Dictionary<object, RecloudTriggerCore.Sampled>(new RcByRef());
+            try
+            {
+                Lot lot = LotManager.GetLot(id);
+                if (lot == null) return false;
+                foreach (RtMover x in RtMoversOf(new Sim[] { (Sim)who }).L) return OsHolds(x, lot, OsBox(lot));
+                return false;
+            }
+            catch (Exception) { return false; }   // unreadable: the clock restarts
+            finally { sRtNoCount = quiet; sRtWalkUs = walk; sRtOwnSamples = own; }
         }
 
         internal static bool OsRhLeave(Sim s, Lot lot, int type)
@@ -124,16 +155,18 @@ namespace Ts3Fixes
             sOsRhEnding[r] = s;
             if (OsPostOn(r.RoleGivingObject, lot)) sOsRhOwnPost[r] = true; else sOsRhOwnPost.Remove(r);
             MethodInfo end = typeof(Role).GetMethod("EndRole", BindingFlags.Instance | BindingFlags.NonPublic, null, Type.EmptyTypes, null);
-            Simulator.AddObject(new OneShotFunction((Function)Fixes.Bind(typeof(Function), r, BodyOn(r.GetType(), end))));   // EA types only: a save that catches it names nothing of ours
+            Simulator.AddObject(new Sims3.Gameplay.OneShotFunctionTask((Function)Fixes.Bind(typeof(Function), r, BodyOn(r.GetType(), end))));   // a Task, never saved (docs/1043 G5); OneShotFunction would be
             return true;
         }
 
         // the join: first line of OsStep, before its switch test (the switch turned off gives the roles back)
         static void OsRhStep()
         {
+            if (!Instantiator.kCloudedOtherSims) sOsRhHere.Clear();
             if (sOsRhEnding.Count == 0 && sOsRhLeft.Count == 0 && !Instantiator.kCloudedOtherSims) return;
             try
             {
+                OtherSimsRoleHoursCore.DropLeft(sOsRhHere, OsRhWhere, OsRhHolds, CbNowUs(), kOsRhScanUs, kOsRhScans);   // every step: a round is long enough at high speed to leave and be back
                 OsRhFinish();
                 long now = CbNowUs();
                 if (now < sOsRhNext) return;

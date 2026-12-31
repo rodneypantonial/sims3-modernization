@@ -43,8 +43,8 @@ static class OsVisitTest
         v = V(C.kScopeOther, C.kRepoLeave); v.Nudged = true; Eq("one nudge", C.Plan(v), C.kHold);
 
         Eq("settle", C.Plan(V(C.kScopeOther, C.kStealing)), C.kSettle);
-        v = V(C.kScopeOther, C.kStealing); v.Fought = true; Eq("settle fought", C.Plan(v), C.kHold);
-        v = V(C.kScopeOther, C.kStealing); v.StealRunning = true; Eq("settle stealing", C.Plan(v), C.kHold);
+        v = V(C.kScopeOther, C.kStealing); v.Fought = true; Eq("settle fought", C.Plan(v), C.kCancel);
+        v = V(C.kScopeOther, C.kStealing); v.StealRunning = true; Eq("settle stealing", C.Plan(v), C.kCancel);
         Eq("settle repo", C.Plan(V(C.kScopeOther, C.kRepoTeleport)), C.kSettleRepo);
         v = V(C.kScopeOther, C.kRepoRoute); v.Stuck = false; Eq("settle repo at once", C.Plan(v), C.kSettleRepo);
         v.StealRunning = true; Eq("repossession running", C.Plan(v), C.kHold);
@@ -71,17 +71,6 @@ static class OsVisitTest
         VerdictRoll("police lose", C.kStealing, false, true, false, false, C.kKeeps, 0, 1);
         Verdict("alarm", C.kReactAlarm, false, true, C.kKeeps, 0, 0);
         Verdict("nobody", C.kStealing, false, false, C.kTheftThenKeeps, 0, 0);
-
-        foreach (bool throws in new bool[] { false, true })
-        {
-            List<int> goods = new List<int> { 1, 2, 3, 4 }; List<int> got = new List<int>(); bool fail = true;
-            C.Give<int> give = x => { if (x == 3 && fail) { if (throws) throw new Exception(); return false; } got.Add(x); return true; };
-            Eq("refused holds", C.HandOver(goods, give), false);
-            Eq("rest stays", string.Join(",", goods), "3,4");
-            fail = false;
-            Eq("next pass", C.HandOver(goods, give), true);
-            Eq("none twice", string.Join(",", got), "1,2,3,4");
-        }
 
         Eq("goods first", C.Step(false, true, 1, true, true, false, 0), C.kStepGoods);
         Eq("goods first, no officer", C.Step(false, true, 1, false, false, false, 0), C.kStepGoods);

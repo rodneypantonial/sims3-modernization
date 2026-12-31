@@ -118,6 +118,16 @@ Sim reset and regressions on the final package (`saved-stacks-verify.json`, Erro
 
 Timing is not measured: `final-bundle.json` has the fix in both arms, because nothing here has a switch that a profile can flip (docs/222 §11.9, 2026-11-06). It needs a quiet ABBA only if the bundle regresses: the scan and inventory slices sharing ticks after a load, and the DoRoute saving. Queue `tools/harness/queues/saved-stacks-abba.json` (written, not run: no quiet window was left, ~95 min): BP and IP, ABBA master package vs fix package, same asi and ini pinned in `game-copy/swapfix/`, noise check on; `node tools/harness/arm-ms.ts saved-stacks-abba` gives ms/s per arm.
 
+## Other-Sims port swaps (2026-12-31)
+
+13 swaps added by the other-Sims port, reviewed one by one [verified: call graph for EA's body, source read for the hook bodies; NOT RUN in game].
+
+- Stubs: every one has a stub, so a saved frame of EA's body resumes in it (section 2). A frame resumed there skips the hook's after-work for that one call.
+- EA body can yield (`get_OpportunityTarget`, `ClickedOn`, `TriggerInteraction`, `TombMummyCreate`): `NameHook`, `ClickHook`, `TriggerHook` and `CreateHook` do their own work before the stub call and nothing after it, so a resumed frame loses nothing.
+- EA body cannot yield (the other nine): no EA frame of theirs can be in a save. `TargetHook`, `ResumeHook`, `VisitHook` and `TryingHook` work after the stub call, which therefore always runs in the same tick.
+- Hook bodies and their helpers have no sleep, page-in or dialog of their own, so no frame of ours is saved because of them: no `kHookYields` entry. Helpers read memory and Sim rows; `OppClick` marks the target hot and wakes him (`Ft4Wake`); `OsFvFind` picks a lot.
+- `OsFvNeedsHook` never calls `NeedsOrig` (EA's body is `return true`); its target `t` is named in `TARGET_VARS`.
+
 ## Clouding release build 2026-12-28
 
 The release head carries method bodies that older saves may hold on saved stacks; `oldframes` checks every released frame against it.

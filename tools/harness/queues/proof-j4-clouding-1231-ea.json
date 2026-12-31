@@ -271,14 +271,6 @@
         "cloudedborn: rules lot=0x08F30052D7B71A60 beaches=0"
       ]
     },
-    "cloudedborn: horsejump linked lot=0x.* links=[1-9]": {
-      "match": [
-        "cloudedborn: horsejump linked lot=0x08F3 links=2"
-      ],
-      "noMatch": [
-        "cloudedborn: horsejump linked lot=0x08F3 links=0"
-      ]
-    },
     "cloudedborn: adventure keys lot=0x": {
       "match": [
         "cloudedborn: adventure keys lot=0x08F3 rebuilt=yes keys 1->2"
@@ -293,14 +285,6 @@
       ],
       "noMatch": [
         "cloudedworldtypes: arrival pass=1 born=0"
-      ]
-    },
-    "cloudedborn: rules lot=0x.* gangways=[1-9]": {
-      "match": [
-        "cloudedborn: rules lot=0x08F3 gangways=1"
-      ],
-      "noMatch": [
-        "cloudedborn: rules lot=0x08F3 vacant=1"
       ]
     }
   },

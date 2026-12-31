@@ -90,3 +90,9 @@ namespace Ts3Fixes
         }
     }
 }
+// mutant: ["staff leaves in role hours","if (inHours) return \"role hours\";",""]
+// mutant: ["staff leaves with items","if (itemsLost) return \"carries items\";",""]
+// mutant: ["staff leaves with the player","if (busy) return \"with the player\";",""]
+// mutant: ["inactive animal role ended","if (!active) return \"role not active, body would stay\";",""]
+// mutant: ["unknown item given again","if (k <= kUnknown || k >= kItemKinds) return false;","if (k < kUnknown || k >= kItemKinds) return false;"]
+// mutant: ["one item too many","if (++seen[k] > given[k]) return false;",""]

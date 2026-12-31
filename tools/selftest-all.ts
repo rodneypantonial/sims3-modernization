@@ -394,6 +394,10 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/othersims-visitor/run.ts': CSC,
   'tools/selftest/othersimsdeath/run.ts': CSC,
   'tools/selftest/simrows/run.ts': CSC,
+  'tools/selftest/othersimsbehave/run.ts': CSC,
+  'tools/selftest/visitorclear/run.ts': CSC,
+  'tools/selftest/othersims-mover/run.ts': CSC,
+  'tools/selftest/othersims-core/run.ts': CSC,
   'tools/selftest/frozenpageout/run.ts': CSC,
   'tools/selftest/marine/run.ts': CSC,
   'tools/selftest/cloudedlotjournal/run.ts': CSC,
@@ -577,6 +581,7 @@ const MTS_EXT = 'Chrome extension script (chrome.* APIs); its parsers run in too
 const INTERNAL = ['tools/mts-helper/', '.claude/hooks/']; // hooks: the maintainer's agent rules are not published, only orchestrator-guard.ts is
 const NO_SELF_CHECK: Record<string, string> = {
   'tools/selftest/saveaudit/lib.ts': 'helper of tools/selftest/saveaudit/run.ts, which exercises it',
+  'tools/selftest/recloudtrigger/route-legs.ts': 'helper of the clouded route-leg checks (recloudtrigger/run.ts and the other callers), which exercise it',
   '.claude/hooks/rgb-off.ts': 'spawns the local AlienFX CLI and always exits 0; no logic to check',
   'tools/plugin-claude-autoclear/tools/cache-cold-backtest.ts': 'shipped to users as is; reads their own transcripts, nothing to assert offline',
   'tools/claude-handoff-lab/del.ts': 'live handoff lab helper: needs a real claude session, not run offline',

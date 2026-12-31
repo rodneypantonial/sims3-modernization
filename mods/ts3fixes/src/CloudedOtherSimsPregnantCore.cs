@@ -64,3 +64,8 @@ namespace Ts3Fixes
         }
     }
 }
+// mutant: ["household pregnancy held away","if (player) return \"pregnant:household\";",""]
+// mutant: ["away without a return","if (!returnable) return \"pregnant:no return\";",""]
+// mutant: ["household count changed","if (player || frozen || !Readable(hour) || want <= hour) return hour;","if (frozen || !Readable(hour) || want <= hour) return hour;"]
+// mutant: ["count passes the cap","return want > cap ? cap : (int)want;","return (int)want;"]
+// mutant: ["anchor two hours stale","want - hour <= 1","want - hour <= 2"]
