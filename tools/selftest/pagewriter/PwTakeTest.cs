@@ -9,7 +9,7 @@ class World : IPwGame
     public PwTakeRun T;
     public Dictionary<PwPhase, PwEvent> Say = new Dictionary<PwPhase, PwEvent>();
     public PwPhase At = PwPhase.End, ThrowAt = PwPhase.End; public PwEvent Inside;   // interrupt from inside that step
-    public bool Rec, Nat, Bufs, Job, Released, Row, OldPage = true, Out, Ex, PostNo, CloseThrow, Slow, Posted;
+    public bool Rec, Nat, Bufs, Job, Released, Row, OldPage = true, Out, Ex, PostNo, CloseThrow, Slow, Posted, PollThrow, LiveThrow, Live, DetachOk, Down;   // Live: out with objects still standing; Down: quit or load
     public int UndoMode;             // 0 whole, 1 stays held, 2 dropped, 3 throws
     public long Now, Lost; public int Polls, Calls, Undos, Detached, Dropped; public int LastTake, JobTake;
     public PwEvent Happened = PwEvent.More; public string Cause; public PwFacts F = new PwFacts();
@@ -28,9 +28,10 @@ class World : IPwGame
         if (Slow && mLast != p) { mLast = p; mMore++; return PwEvent.More; }
         PwEvent e; return Say.TryGetValue(p, out e) ? e : PwEvent.Done;
     }
-    public long LiveMs() { return Now; }
+    public int HalfMode, Halves;     // 1 refused, 2 throws
+    public long LiveMs() { if (LiveThrow) throw new InvalidOperationException("clock"); return Now; }
     public bool Exempt(ulong lot) { return Ex; }
-    public PwEvent Poll(ulong lot) { Polls++; return Happened; }
+    public PwEvent Poll(ulong lot) { Polls++; if (PollThrow) throw new InvalidOperationException("poll"); return Happened; }
     public PwEvent Slice(PwPhase p, ulong lot)
     {
         if (p == PwPhase.Open) { Rec = Nat = true; Posted = false; }
@@ -51,11 +52,17 @@ class World : IPwGame
     public PwEvent Swap(int take, ulong lot)
     {
         PwEvent e = Ans(PwPhase.Swap);
-        if (e == PwEvent.Done) { if (!Released || !Job) Bad.Add("swap without ids or files"); Row = true; Out = true; LastTake = take; }
+        if (e == PwEvent.Done) { if (!Released || !Job) Bad.Add("swap without ids or files"); Row = true; Out = Live = true; DetachOk = false; LastTake = take; }
         return e;
     }
-    public PwEvent Detach(ulong lot, bool now) { if (!Row) Bad.Add("detach without row"); Detached++; return Ans(PwPhase.Detach); }
-    public PwEvent Drop(ulong lot, bool now) { if (!Row) Bad.Add("drop without row"); Dropped++; return Ans(PwPhase.Drop); }
+    public PwEvent Detach(ulong lot, bool now) { if (!Row) Bad.Add("detach without row"); Detached++; PwEvent e = Ans(PwPhase.Detach); if (e == PwEvent.Done) DetachOk = true; return e; }
+    public PwEvent Drop(ulong lot, bool now) { if (!Row) Bad.Add("drop without row"); if (!DetachOk) Bad.Add("drop without the detach"); Dropped++; PwEvent e = Ans(PwPhase.Drop); if (e == PwEvent.Done) Live = false; return e; }
+    public bool HalfOut(ulong lot)
+    {
+        Halves++; if (!Row || !Out) Bad.Add("booking of a lot that is in"); if (Dead) Bad.Add("booking in a new world");
+        if (HalfMode == 2) throw new InvalidOperationException("half"); if (HalfMode == 1) return false;
+        Live = false; return true;
+    }
     public PwEvent Compare(int take, out string cause) { cause = Cause; if (!Job) Bad.Add("compare without files"); return Ans(PwPhase.Compare); }
     public int Ctx, Ended;
     public void Tasks(ulong lot, out int ctx, out int ended) { ctx = Ctx; ended = Ended; }
@@ -99,6 +106,7 @@ static class PwTakeTest
         Ok(!w.Rec && !w.Nat, n + ": records or native still open");
         Ok(!w.Bufs, n + ": buffers leaked");
         Ok(w.Row || !w.Job, n + ": files or worker slot left");
+        Ok(!w.Live || w.Down || w.T.HalfOwed == 1, n + ": out with live objects and nobody knows");
         Ok(w.OldPage, n + ": last good page deleted");
         Ok(!w.Released || w.Row || w.Out || worldGone || idsMay && w.T.Owed == 1, n + ": ids left released, owed=" + w.T.Owed);
         Ok(w.Bad.Count == 0, n + ": " + (w.Bad.Count > 0 ? w.Bad[0] : ""));
@@ -127,13 +135,13 @@ static class PwTakeTest
     {
         Dictionary<string, bool> seen = new Dictionary<string, bool>();
         Queue<KeyValuePair<PwPhase, PwState>> q = new Queue<KeyValuePair<PwPhase, PwState>>();
-        bool[] phases = new bool[17];
+        bool[] phases = new bool[18];
         for (int sh = 0; sh < 2; sh++) { PwState s = new PwState(); s.Shadow = sh == 1; q.Enqueue(new KeyValuePair<PwPhase, PwState>(PwPhase.Idle, s)); }
         while (q.Count > 0)
         {
             KeyValuePair<PwPhase, PwState> kv = q.Dequeue();
             PwPhase p = kv.Key; PwState s0 = kv.Value;
-            string key = p + "/" + s0.Held + "/" + s0.Shadow + "/" + s0.Drops + "/" + s0.Answer + "/" + s0.Ending + "/" + s0.Finish + "/" + s0.TaskHits + "/" + s0.TaskHit;
+            string key = p + "/" + s0.Held + "/" + s0.Shadow + "/" + s0.Drops + "/" + s0.Answer + "/" + s0.Ending + "/" + s0.Finish + "/" + s0.TaskHits + "/" + s0.TaskHit + "/" + s0.Tries;
             if (seen.ContainsKey(key)) continue;
             seen[key] = true; phases[(int)p] = true;
             Ok(p != PwPhase.EaWrite || (s0.Held & (PwState.Records | PwState.Native | PwState.Bufs)) == 0, key + ": open things beside EA's writer");
@@ -152,17 +160,19 @@ static class PwTakeTest
                 int gone = s0.Held & ~s.Held;
                 if (to == PwPhase.End)
                 {
-                    Ok((s.Held & ~(PwState.Row | PwState.Ids)) == 0, n + ": held at End " + s.Held);
+                    Ok((s.Held & ~(PwState.Row | PwState.Ids | PwState.Live)) == 0, n + ": held at End " + s.Held);
                     Ok((s.Held & PwState.Ids) == 0 || p == PwPhase.Undo && e != PwEvent.Done, n + ": ids kept without a failed undo");
+                    Ok((s.Held & PwState.Live) == 0 || p == PwPhase.Half && e != PwEvent.Done, n + ": live objects without a failed booking");
                     Ok(s.Ending != PwEnd.None, n + ": no ending");
                 }
                 if ((gone & PwState.Ids) != 0) Ok(e == PwEvent.Load || e == PwEvent.Done && (p == PwPhase.Undo || p == PwPhase.Swap || p == PwPhase.EaWrite), n + ": ids forgotten");
+                if ((gone & PwState.Live) != 0) Ok(e == PwEvent.Load || e == PwEvent.Quit || e == PwEvent.Done && (p == PwPhase.Drop || p == PwPhase.Half), n + ": live objects forgotten");
                 Ok((gone & PwState.Row) == 0, n + ": row lost");
                 Ok((s.Held & PwState.Row) == (s0.Held & PwState.Row) || p == PwPhase.Swap && e == PwEvent.Done, n + ": row from nowhere");
-                if (PwCore.OneCall(p, s0.Finish) && !PwCore.IsInterrupt(e)) Ok(to != p, n + ": stays in a phase that must not rest");
+                if (PwCore.OneCall(p, s0.Finish) && !PwCore.IsInterrupt(e)) Ok(to != p || s.Tries > s0.Tries && s.Tries < 3, n + ": stays in a phase that must not rest");
                 if (PwCore.IsInterrupt(e) && p != PwPhase.Idle)
                 {
-                    bool after = p == PwPhase.Detach || p == PwPhase.Drop;
+                    bool after = p == PwPhase.Detach || p == PwPhase.Drop || p == PwPhase.Half;
                     Ok(to == PwPhase.End || PwCore.OneCall(to, s.Finish) && (after ? to == p : to == PwPhase.Undo && s.Ending == PwEnd.Stopped), n + ": does not end in this call, " + to);
                     Ok(!after || (to == PwPhase.End) == (e == PwEvent.Quit || e == PwEvent.Load), n + ": drop after the swap");
                     if (e == PwEvent.Load) Ok(to == PwPhase.End && (s.Held & PwState.Ids) == 0, n + ": old world");
@@ -171,7 +181,7 @@ static class PwTakeTest
                 q.Enqueue(new KeyValuePair<PwPhase, PwState>(to, s));
             }
         }
-        for (int i = 0; i < 17; i++) Ok(phases[i], "phase never reached: " + (PwPhase)i);
+        for (int i = 0; i < 18; i++) Ok(phases[i], "phase never reached: " + (PwPhase)i);
         Console.WriteLine("core states: " + seen.Count);
     }
 
@@ -201,7 +211,7 @@ static class PwTakeTest
                     // from inside, first alone and then with a step that also fails
                     for (int f = 0; f < 3; f++)
                     {
-                        World w = New(); w.UndoMode = undo; w.CloseThrow = closeThrow; w.Slow = slow; w.At = p; w.Inside = i;
+                        World w = New(); w.UndoMode = undo; w.CloseThrow = closeThrow; w.Slow = slow; w.At = p; w.Inside = i; w.Down = i == PwEvent.Quit || i == PwEvent.Load;
                         if (f == 1) w.Say[p] = PwEvent.Refused; if (f == 2) w.ThrowAt = p;
                         w.T.Begin(L, sh == 1);
                         for (int k = 0; k < 200 && w.At == p && w.T.Phase != PwPhase.Idle; k++) { if (w.T.Phase == PwPhase.EaWrite) { w.Out = true; w.T.EaDone(L, true); } else w.T.Step(); }
@@ -214,7 +224,7 @@ static class PwTakeTest
                     o.T.Begin(L, sh == 1);
                     if (!To(o, p)) continue;
                     int calls = o.Calls, polls = o.Polls, det = o.Detached, drops = o.Dropped;
-                    if (i == PwEvent.Load) o.Dead = true;
+                    if (i == PwEvent.Load) o.Dead = true; o.Down = i == PwEvent.Quit || i == PwEvent.Load;
                     o.T.Abort(L2, i); Ok(o.T.Phase == p, b + " abort of another lot");
                     o.T.Abort(L, i); runs++;
                     string m = b + " outside " + i;
@@ -226,12 +236,60 @@ static class PwTakeTest
                     // the same interrupt found by the poll
                     World r = New(); r.UndoMode = undo; r.Slow = slow; r.T.Begin(L, sh == 1);
                     if (!To(r, p)) continue;
-                    r.Happened = i; if (i == PwEvent.Load) r.Dead = true; r.T.Step(); runs++;
+                    r.Happened = i; if (i == PwEvent.Load) r.Dead = true; r.Down = o.Down; r.T.Step(); runs++;
                     Clean(r, m + " polled", i != PwEvent.Load);
                 }
             }
         }
         Console.WriteLine("driver runs: " + runs);
+    }
+
+    // review 8254210540, finding 1: after the swap only an interrupt may stand in for the step
+    static void AfterSwap()
+    {
+        foreach (PwPhase p in new PwPhase[] { PwPhase.Detach, PwPhase.Drop })
+        {
+            World w = New(); w.T.Begin(L, false); Ok(To(w, p), "rests in " + p); w.Happened = PwEvent.Differs; w.T.Step(); Ok((p == PwPhase.Detach ? w.Detached : w.Dropped) == 1, p + " runs in the step of a poll answer"); w.Happened = PwEvent.More; Finish(w, false);
+            Ok(w.Detached == 1 && w.Dropped == 1 && w.T.LastEnd == PwEnd.Kept, p + " skipped by a poll answer");
+            w = New(); w.T.Begin(L, false); To(w, p); w.PollThrow = true; w.T.Step(); w.PollThrow = false; Finish(w, false);
+            Ok(w.Detached == 1 && w.Dropped == 1, p + " skipped by a poll that threw");
+            // a try that fails is asked again and the page is kept
+            foreach (PwEvent e in new PwEvent[] { PwEvent.Fail, PwEvent.Unknown, PwEvent.Refused })
+            {
+                w = New(); w.T.Begin(L, false); To(w, p); w.Say[p] = e; w.T.Step(); w.T.Step(); Ok(w.T.Phase == p, p + " asked again after " + e);
+                w.Say.Clear(); Finish(w, false); Ok(w.T.LastEnd == PwEnd.Kept && !w.Live && w.Halves == 0, p + " done on the third try"); Clean(w, p + " retried", false);
+            }
+            // it never works: three tries, then the booking; also in the one call of a save, and with a step that throws or a clock that throws
+            for (int m = 0; m < 4; m++)
+            {
+                w = New(); w.T.Begin(L, false); To(w, p); w.Say[p] = PwEvent.Fail; if (m == 1) w.ThrowAt = p; if (m == 3) w.LiveThrow = true;
+                if (m == 2) w.T.Abort(0, PwEvent.Save); else for (int i = 0; i < 3; i++) w.T.Step();
+                string n = p + " never works " + m;
+                Ok(w.T.Phase == PwPhase.Idle && w.T.LastEnd == PwEnd.Half && w.Halves == 1 && w.Row && (p == PwPhase.Detach ? w.Detached : w.Dropped) == 3, n); Clean(w, n, false);
+            }
+            w = New(); w.T.Begin(L, false); To(w, p); w.Say[p] = PwEvent.More; w.LiveThrow = true; w.T.Step(); Ok(w.T.LastEnd == PwEnd.Half && w.T.Phase == PwPhase.Idle, p + " without a clock ends in this call");
+            // a changed lot is not asked twice
+            w = New(); w.Say[p] = PwEvent.Differs; w.T.Begin(L, false); To(w, PwPhase.Idle); Finish(w, false);
+            Ok(w.T.LastEnd == PwEnd.Half && (p == PwPhase.Detach ? w.Detached == 1 && w.Dropped == 0 : w.Dropped == 1), p + " of a changed lot");
+            // the booking fails too: asked again on the next step or before the next save, no take of that lot until then
+            for (int m = 1; m < 3; m++) for (int k = 0; k < 4; k++)
+            {
+                w = New(); w.HalfMode = m; w.Say[p] = PwEvent.Differs; w.T.Begin(L, false); Finish(w, false); string n = p + " booking " + m + "/" + k; Clean(w, n, false);
+                Ok(w.T.HalfOwed == 1 && !w.T.Begin(L, false) && w.T.Why == "half-out", n + ": owed"); int had = w.Halves;
+                if (k == 0) w.T.Step(); if (k == 1) w.T.Abort(0, PwEvent.Save); if (k < 2) { Ok(w.Halves == had + 1 && w.T.HalfOwed == 1, n + ": tried again"); w.HalfMode = 0; }
+                if (k == 0) w.T.Step(); if (k == 1) w.T.Abort(0, PwEvent.Save); if (k == 2) { w.Out = false; w.T.Step(); }
+                if (k == 3) { w.T.Abort(0, PwEvent.Quit); Ok(w.Halves == had, n + ": quit books nothing"); w.Dead = w.Down = true; w.T.Abort(0, PwEvent.Load); w.T.Step(); }
+                Ok(w.T.HalfOwed == 0 && w.Bad.Count == 0 && (k > 1 || !w.Live), n + ": paid");
+            }
+        }
+    }
+
+    // finding 12: a second runner of the process must not cancel the page an earlier one kept
+    static void TakeNumbers()
+    {
+        World w = New(); w.T.Begin(L, false); Finish(w, false); int kept = w.LastTake;
+        w.T = new PwTakeRun(w, new PwCounts()); w.PostNo = true; w.Job = false; w.T.Begin(L2, false); To(w, PwPhase.EaWrite);
+        Ok(w.OldPage && w.JobTake != kept, "take number used again");
     }
 
     static void Special()
@@ -333,7 +391,7 @@ static class PwTakeTest
             w = New(); w.T.Begin(L, true); Finish(w, true); Ok(w.T.Counts.Takes == 1, "before the task");
             if (k < 2) w.Ctx = k == 0 ? 1 : -1; else w.Ended = 1;
             w.Cause = "noise"; if (k == 3) w.Say[PwPhase.Check] = PwEvent.Differs; w.T.Begin(L, true); Finish(w, true);
-            Ok(w.T.Counts.Takes == 0 && w.T.Counts.Resets == 1 && w.Lines.Exists(delegate(string s) { return s.Contains("task-ctx=" + w.Ctx + " task-ended=" + w.Ended) && s.Contains("take=2"); }), "task in shadow is never excused " + k);
+            Ok(w.T.Counts.Takes == 0 && w.T.Counts.Resets == 1 && w.Lines.Exists(delegate(string s) { return s.Contains("task-ctx=" + w.Ctx + " task-ended=" + w.Ended) && s.Contains(" take=" + w.JobTake + " "); }), "task in shadow is never excused " + k);
         }
         // the release never rests between two steps: the ids would stay released over a frame
         w = New(); w.T.Begin(L, false); Ok(!To(w, PwPhase.Release), "release rests");
@@ -380,8 +438,8 @@ static class PwTakeTest
     static int Main()
     {
         Watchdog();
-        Ok(Enum.GetValues(typeof(PwPhase)).Length == 17 && Steps.Length + Ints.Length == Enum.GetValues(typeof(PwEvent)).Length && Ints.Length == 11, "phase and event lists");
-        Core(); Closers(); Drive(); Special(); Count();
+        Ok(Enum.GetValues(typeof(PwPhase)).Length == 18 && Steps.Length + Ints.Length == Enum.GetValues(typeof(PwEvent)).Length && Ints.Length == 11, "phase and event lists");
+        Core(); Closers(); AfterSwap(); TakeNumbers(); Drive(); Special(); Count();
         Console.WriteLine(sFail == 0 ? "pagewriter ok (" + sChecks + " checks)" : "FAIL pagewriter: " + sFail + " of " + sChecks);
         return sFail == 0 ? 0 : 1;
     }
