@@ -9,6 +9,10 @@
 // 0x4A7360; inferred on EA 1.69].
 // Calls of one take: PwPackMeta, PwPackPost, PwPackPoll until it is not 0, then PwPackRow (swap) or PwPackCancel. A failed take
 // has deleted its files already; PwPackCancel after PwPackRow does nothing.
+// Shadow (armed by Mark op 28, one take): EA's page is the one the game uses, ours is only compared offline. Both the take's
+// package and its temp live in <ts3native log folder>\pwpairs, never under EA's names; the job copies EA's page beside ours.
+// mutant: ["PwPackRow accepts a shadow slot", "if (s && s->eaTo[0]) s = NULL;", ""]
+// mutant: ["made is not cleared", "s->made = 0;  // the pair is complete", ";  // the pair is complete"]
 // mutant: ["changed bytes pass the read-back", "if (got != n || memcmp(g_pwBuf, (const BYTE*)part[i].p + o, n))", "if (got != n)"]
 // mutant: ["a longer file passes", "if (got) return PW_E_DIFF;", "if (got > 1) return PW_E_DIFF;"]
 // mutant: ["a short write passes", "|| put != n) return", ") return"]
@@ -30,6 +34,7 @@ struct PwMeta {  // what .hdr and .ids need beside the job, read on the sim thre
     DWORD world, stamp, count, census;
     const ClU64* ids;  // copied
     DWORD idsN;
+    const wchar_t* ea;  // NULL = a normal take. Shadow: EA's page to copy, and dir is the pair folder
 };
 enum { PW_E_NONE = -1, PW_E_EXISTS = -2, PW_E_OPEN = -3, PW_E_WRITE = -4, PW_E_READ = -5, PW_E_DIFF = -6, PW_E_RENAME = -7, PW_E_CANCEL = -8, PW_E_FAULT = -9 };
 static const DWORD PW_JOBS_MAX = 64u << 20;   // buffers of all takes together
@@ -48,6 +53,7 @@ struct PwSlot {
     wchar_t tmp[MAX_PATH];  // not renamed yet
     LONG prunes;    // PW_SWAPPED: prune jobs posted before the swap and not run yet; their row list does not name this page
     int made;       // bit 0 .pkg, 1 .ids, 2 .hdr: renamed into place by this take
+    wchar_t eaSrc[MAX_PATH], eaTo[MAX_PATH];  // shadow only (eaTo[0]): EA's page and our copy of it
 };
 struct PwPart { const void* p; DWORD n; };
 static const wchar_t* const kPwExt[3] = {L"", L".ids", L".hdr"};
@@ -59,6 +65,32 @@ static void* (*g_pwAlloc)(size_t) = malloc;               // selftest: a failed 
 static BOOL(WINAPI* g_pwWrite)(HANDLE, LPCVOID, DWORD, LPDWORD, LPOVERLAPPED) = WriteFile;  // selftest: a full disk
 static void (*g_pwAt)(int);                               // selftest: called at each step (file * 4 + 0 opened, 1 written, 2 compared, 3 renamed)
 
+static const DWORD PW_SHADOW_ARMED = 0x50575348;  // Mark op 28's answer; an older native answers something else
+static const ULONGLONG PW_PAIR_FLOOR = 25ull << 30;
+static int g_pwShadowMax;      // armed: the next PwNatOpen is a shadow take; the most pairs of this session. Sim thread
+static volatile LONG g_pwPairs;  // finished pairs of this session
+static wchar_t g_pwPairDir[MAX_PATH];
+static ULONGLONG PwDiskFree(const wchar_t* dir) {  // 0 = unknown, which stops the pairs
+    ULARGE_INTEGER a;
+    return GetDiskFreeSpaceExW(dir, &a, NULL, NULL) ? a.QuadPart : 0;
+}
+static ULONGLONG (*g_pwFree)(const wchar_t*) = PwDiskFree;  // selftest: a full disk
+// pwpairs beside our module, where ts3native.log is. NULL = no folder
+static const wchar_t* PwPairDir() {
+    if (g_pwPairDir[0]) return g_pwPairDir;
+    wchar_t p[MAX_PATH];
+    HMODULE m = NULL;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCWSTR)PwPairDir, &m);
+    const DWORD n = m ? GetModuleFileNameW(m, p, MAX_PATH) : 0;
+    wchar_t* cut = n && n < MAX_PATH ? wcsrchr(p, L'\\') : NULL;
+    if (!cut) return NULL;
+    *cut = 0;
+    if (_snwprintf_s(g_pwPairDir, MAX_PATH, _TRUNCATE, L"%s\\pwpairs", p) < 0 || (!CreateDirectoryW(g_pwPairDir, NULL) && GetLastError() != ERROR_ALREADY_EXISTS)) g_pwPairDir[0] = 0;
+    return g_pwPairDir[0] ? g_pwPairDir : NULL;
+}
+static bool PwPairName(wchar_t* out, const wchar_t* dir, ClU64 id, DWORD gen, const wchar_t* side) {
+    return _snwprintf_s(out, MAX_PATH - 8, _TRUNCATE, L"%s\\pair.%016I64x.%08lx.%s.%s.pwpage", dir, id, gen, TS3A_PICK(L"steam167", L"ea169", L"retail167"), side) >= 0;  // 8: ".temp"
+}
 static PwSlot* PwFind(uint32_t take) {  // under g_pwLock; a cancelled take is gone for its caller
     for (PwSlot& s : g_pw)
         if (s.state != PW_FREE && s.state != PW_DROP && s.state != PW_SWAPPED && !s.cancel && s.job.take == take) return &s;
@@ -104,6 +136,25 @@ static void PwState(PwSlot* s, int state) {
     ReleaseSRWLockExclusive(&g_pwLock);
 }
 static int PwFail(PwSlot* s, int rc) { return s->err = GetLastError(), rc; }
+// The worker's last shadow step. The pair is whole or absent: a failure or a cancel before the rename leaves made set, so
+// PwUnlink deletes our page too.
+static int PwPairCopy(PwSlot* s) {
+    if (s->cancel) return PW_E_CANCEL;
+    if (_snwprintf_s(s->tmp, MAX_PATH, _TRUNCATE, L"%s.tmp", s->eaTo) < 0) return s->tmp[0] = 0, PW_E_OPEN;
+    if (!CopyFileW(s->eaSrc, s->tmp, TRUE)) return PwFail(s, PW_E_WRITE);
+    if (g_pwAt) g_pwAt(4);
+    if (s->cancel) return PW_E_CANCEL;
+    if (!MoveHeld(s->tmp, s->eaTo, MOVEFILE_WRITE_THROUGH)) return PwFail(s, PW_E_RENAME);
+    s->tmp[0] = 0;
+    s->made = 0;  // the pair is complete: no cancel deletes it
+    return 1;
+}
+static void PwPairLog(const PwSlot* s, int rc) {  // one line per posted pair
+    ClU64 own = 0, ea = 0, t = 0;
+    ClStat(s->page, &own, &t), ClStat(rc > 0 ? s->eaTo : s->eaSrc, &ea, &t);
+    Log("clouded: pwnat pair lot=0x%016I64X gen=%lu own=%lu ea=%lu result=%s rc=%d error=%lu", s->job.lotId, (DWORD)s->job.gen, (DWORD)own, (DWORD)ea,
+        rc > 0 ? "ok" : rc == PW_E_CANCEL ? "cancelled" : "failed", rc, rc > 0 || rc == PW_E_CANCEL ? 0 : s->err);
+}
 static bool PwOpen(PwSlot* s, DWORD access, DWORD share, DWORD how) {
     int held = 0;
     HANDLE h;
@@ -170,6 +221,7 @@ static int PwWork(PwSlot* s) {
     int rc = PwFile(s, 0, part, (int)j.n + 2, &crc, &n);
     if (rc < 0) return rc;
     s->hdr.pkgCrc = crc, s->hdr.pkgLength = n;
+    if (s->eaTo[0]) return PwPairCopy(s);  // no .ids, no .hdr: nothing can take it for a page
     ClHdrSeal(&s->hdr);
     ClIdsHdr* h = (ClIdsHdr*)s->ids;
     *h = {CL_IDS_MAGIC, s->idsN, j.lotId, j.gen, s->hdr.pkgCrc, ClCrc32(s->ids + sizeof *h, s->idsN * sizeof(ClU64)), 0};
@@ -190,7 +242,10 @@ static void PwRunJob(CoJob* cj) {  // worker (CoRun, kind CO_PACK)
     const int rc = PwGuarded(s);
     cj->ok = rc > 0;
     if (rc < 0) PwUnlink(s);
-    if (rc < 0 && rc != PW_E_CANCEL)
+    if (s->eaTo[0]) {
+        if (rc > 0) InterlockedIncrement(&g_pwPairs);
+        PwPairLog(s, rc);
+    } else if (rc < 0 && rc != PW_E_CANCEL)
         Log("clouded: own page failed take=%lu lot=0x%016I64X gen=%lu rc=%d error=%lu", (DWORD)s->job.take, s->job.lotId, (DWORD)s->job.gen, rc, s->err);
     AcquireSRWLockExclusive(&g_pwLock);
     const bool gone = s->cancel != 0;
@@ -203,8 +258,11 @@ static void PwRunJob(CoJob* cj) {  // worker (CoRun, kind CO_PACK)
 static bool PwPackMeta(const PwJob* j, const PwMeta* m) {
     wchar_t name[40], page[MAX_PATH];
     if (!j->take || !j->gen || !m->dir || !m->dir[0] || m->idsN > CL_IDS_MAX || (m->idsN && !m->ids)) return false;
+    wchar_t eaTo[MAX_PATH] = L"";
     ClPageName(name, 40, j->lotId, j->gen);
-    if (_snwprintf_s(page, MAX_PATH - 8, _TRUNCATE, L"%s\\%s", m->dir, name) < 0) return false;  // 8: ".ids.tmp"
+    if (m->ea) {
+        if (!PwPairName(page, m->dir, j->lotId, j->gen, L"own") || !PwPairName(eaTo, m->dir, j->lotId, j->gen, L"ea") || wcslen(m->ea) >= MAX_PATH) return false;
+    } else if (_snwprintf_s(page, MAX_PATH - 8, _TRUNCATE, L"%s\\%s", m->dir, name) < 0) return false;  // 8: ".ids.tmp"
     BYTE* ids = (BYTE*)g_pwAlloc(sizeof(ClIdsHdr) + m->idsN * sizeof(ClU64));
     if (!ids) return false;
     if (m->idsN) memcpy(ids + sizeof(ClIdsHdr), m->ids, m->idsN * sizeof(ClU64));
@@ -218,7 +276,7 @@ static bool PwPackMeta(const PwJob* j, const PwMeta* m) {
     if (ok && s) {
         memset(s, 0, sizeof *s);
         s->state = PW_META, s->job.take = j->take, s->job.lotId = j->lotId, s->job.gen = j->gen, s->ids = ids, s->idsN = m->idsN;
-        wcscpy_s(s->page, page);
+        wcscpy_s(s->page, page), wcscpy_s(s->eaTo, eaTo), wcscpy_s(s->eaSrc, m->ea ? m->ea : L"");
         s->hdr.lotId = j->lotId, s->hdr.generation = j->gen, s->hdr.worldHash = m->world, s->hdr.gameGuid = m->guid, s->hdr.simTicks = m->ticks;
         s->hdr.linkStamp = m->stamp, s->hdr.objectCount = m->count, s->hdr.censusHash = m->census;
     }
@@ -267,6 +325,7 @@ static bool PwPackRow(uint32_t take, bool keeps, ClLot* row) {
     AcquireSRWLockExclusive(&g_pwLock);
     PwSlot* s = PwFind(take);
     if (s && s->state != PW_DONE) s = NULL;
+    if (s && s->eaTo[0]) s = NULL;  // shadow: never a row
     if (s) {
         wchar_t hdr[MAX_PATH];
         _snwprintf_s(hdr, MAX_PATH, _TRUNCATE, L"%s.hdr", s->page);

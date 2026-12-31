@@ -162,6 +162,141 @@ static int TestPwRepack(int argc, char** argv) {
     printf("pwrepack %s\n", !ok ? "failed" : why ? why : "ok");
     return ok && !why ? 0 : 1;
 }
+// Shadow takes: EA's page and temp of gen 4 lie where a normal take would make its own, and must stay byte for byte
+static wchar_t g_tpwOwn[MAX_PATH], g_tpwCopy[MAX_PATH];
+static ULONGLONG g_tpwFree;
+static int g_tpwCancelAt;
+static ULONGLONG TpwDisk(const wchar_t*) { return g_tpwFree; }
+static void TpwCancelAt(int step) {
+    if (step == g_tpwCancelAt) PwPackCancel(g_tpwTake);
+}
+static bool TpwIs(const wchar_t* path, const char* want) {
+    DWORD n = 0;
+    u8* p = ClReadAll(path, &n);
+    const bool ok = p && n == strlen(want) && !memcmp(p, want, n);
+    free(p);
+    return ok;
+}
+static bool TpwEaKept() {
+    wchar_t page[MAX_PATH], temp[MAX_PATH];
+    TpwName(page, 4, L""), TpwName(temp, 4, L".temp");
+    return TpwIs(page, "EA's page") && TpwIs(temp, "EA's temp");
+}
+// armed, opened and named as a shadow take is, with our temp written (the session's part)
+static void TpwShadow() {
+    assert(ClMarkImpl(28, 0, 100, 0, 0, 0) == (int)PW_SHADOW_ARMED && !PwShadowOpen(TPW_ID) && g_pwShadowGen == 4);
+    memset(&g_pwEa, 0, sizeof g_pwEa);
+    g_pwEa.id = TPW_ID, g_pwEa.gen = 4;
+    PwEaNames(g_tpwDir, TPW_ID, 4);
+    wchar_t page[MAX_PATH], temp[MAX_PATH];
+    TpwName(page, 4, L""), TpwName(temp, 4, L".temp");
+    assert(!_wcsicmp(g_pwEa.eaPage, page));
+    assert(_wcsicmp(g_pwEa.page, page) && !wcsncmp(g_pwEa.page, g_pwPairDir, wcslen(g_pwPairDir)));
+    assert(_wcsicmp(g_pwEa.temp, temp) && !wcsncmp(g_pwEa.temp, g_pwPairDir, wcslen(g_pwPairDir)));
+    wcscpy_s(g_tpwOwn, g_pwEa.page), PwPairName(g_tpwCopy, g_pwPairDir, TPW_ID, 4, L"ea");
+    TcoPut(g_pwEa.temp, "ours", 4);
+}
+static void TpwShadowPost(uint32_t take) {
+    TpwShadow();
+    PwJob j = TpwJob(take, 4);
+    PwMeta m = TpwMeta();
+    m.dir = g_pwPairDir, m.ea = g_pwEa.eaPage;
+    g_tpwTake = take;
+    assert(PwPackMeta(&j, &m) && PwPackPost(&j));
+}
+static bool TpwNoPair() {
+    wchar_t tmp[2][MAX_PATH];
+    _snwprintf_s(tmp[0], MAX_PATH, _TRUNCATE, L"%s.tmp", g_tpwOwn), _snwprintf_s(tmp[1], MAX_PATH, _TRUNCATE, L"%s.tmp", g_tpwCopy);
+    return !TcoHas(g_tpwOwn) && !TcoHas(g_tpwCopy) && !TcoHas(tmp[0]) && !TcoHas(tmp[1]);
+}
+static void TpwShadowEnd(uint32_t take) {  // what the session does after its pack job: only our temp goes
+    PwPackCancel(take);
+    PwEaPkgClose(NULL);
+    assert(!TcoHas(g_pwEa.temp) && TpwEaKept() && TpwAllFree());
+}
+static void TestPwShadow() {
+    static ClLot set0;
+    const int setN = g_clSetN;
+    set0 = g_clSet[0];
+    memset(&g_clSet[0], 0, sizeof g_clSet[0]), g_clSet[0].id = TPW_ID, g_clSet[0].gen = 4, g_clSetN = 1;
+    _snwprintf_s(g_pwPairDir, MAX_PATH, _TRUNCATE, L"%s\\pwpairs", g_tpwDir), CreateDirectoryW(g_pwPairDir, NULL);
+    g_pwFree = TpwDisk, g_tpwFree = PW_PAIR_FLOOR, g_pwPairs = 0, g_pwShadowMax = 0, g_pwAt = TpwCancelAt, g_tpwCancelAt = -1;
+    wchar_t page[MAX_PATH], temp[MAX_PATH], hdr[MAX_PATH];
+    TpwName(page, 4, L""), TpwName(temp, 4, L".temp");
+    TcoPut(page, "EA's page", 9), TcoPut(temp, "EA's temp", 9);
+
+    TpwShadowPost(70), TpwRun();  // success
+    uint32_t crc = 0, bytes = 0;
+    DWORD n = 0;
+    assert(PwPackPoll(70, &crc, &bytes) == 1 && g_pwPairs == 1 && TpwIs(g_tpwCopy, "EA's page"));
+    u8* p = ClReadAll(g_tpwOwn, &n);
+    assert(p && n == bytes && ClCrc32(p, n) == crc);
+    free(p);
+    ClLot row = {};
+    _snwprintf_s(hdr, MAX_PATH, _TRUNCATE, L"%s.hdr", g_tpwOwn);
+    assert(!TcoHas(hdr));
+    static const ClPageHdr blank = {};
+    TcoPut(hdr, &blank, sizeof blank);  // all a row looks for is there
+    assert(!PwPackRow(70, false, &row) && !row.id);
+    DeleteFileW(hdr);
+    TpwShadowEnd(70);
+    assert(TcoHas(g_tpwOwn) && TpwIs(g_tpwCopy, "EA's page"));  // the cancel deleted nothing
+    DeleteFileW(g_tpwOwn), DeleteFileW(g_tpwCopy);
+
+    TpwShadowPost(71), PwPackCancel(71), TpwRun();  // cancel while queued
+    TpwShadowEnd(71);
+    assert(TpwNoPair());
+    for (int step : {0, 1, 3, 4}) {  // cancel while the package is written, and between the copy and its rename
+        g_tpwCancelAt = step;
+        TpwShadowPost(72), TpwRun();
+        g_tpwCancelAt = -1;
+        TpwShadowEnd(72);
+        assert(TpwNoPair());
+    }
+    g_tpwWrites = 0, g_tpwFailAt = 0;  // failed write
+    TpwShadowPost(73), TpwRun();
+    g_tpwFailAt = -1;
+    assert(TpwPoll(73) == PW_E_WRITE && TpwNoPair());
+    TpwShadowEnd(73);
+    HANDLE h = CreateFileW(page, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);  // failed copy: EA's page is held
+    assert(h != INVALID_HANDLE_VALUE);
+    TpwShadowPost(74), TpwRun();
+    CloseHandle(h);
+    assert(TpwPoll(74) == PW_E_WRITE && TpwNoPair());
+    TpwShadowEnd(74);
+    TpwShadow(), TcoPut(g_tpwCopy, "old pair", 8);  // failed rename: an old copy is never replaced
+    g_heldSpent = 0;
+    TpwShadowPost(75), TpwRun();
+    assert(TpwPoll(75) == PW_E_RENAME && !TcoHas(g_tpwOwn) && TpwIs(g_tpwCopy, "old pair"));
+    TpwShadowEnd(75);
+    DeleteFileW(g_tpwCopy);
+
+    for (int forget = 0; forget < 2; forget++) {  // abort and forget: the session's own clean-up
+        TpwShadow();
+        g_pwSess = {};
+        g_pwSess.ea.discard = PwEaDiscard, g_pwSess.sealed = true;
+        if (forget) PwNatForget(TPW_ID);
+        else g_pwSess.ea.step[0] = {PwEaPkg, PwEaPkgClose}, g_pwSess.depth = 1, PwNatAbort();
+        assert(!TcoHas(g_pwEa.temp) && TpwEaKept());
+        g_pwSess = {};
+    }
+
+    g_pwPairs = 2;  // the limits
+    g_pwShadowMax = 3, assert(!PwShadowOpen(TPW_ID));
+    g_pwShadowMax = 2, assert(PwShadowOpen(TPW_ID) == kPwNatShadowStop && !g_pwShadowGen);
+    g_pwShadowMax = 3, g_tpwFree = PW_PAIR_FLOOR - 1, assert(PwShadowOpen(TPW_ID) == kPwNatShadowStop);
+    g_tpwFree = PW_PAIR_FLOOR, g_clSetN = 0, g_pwShadowMax = 3, assert(PwShadowOpen(TPW_ID) == kPwNatShadowRow);
+    g_clSetN = 1;
+    assert(!g_pwShadowMax && !PwShadowOpen(TPW_ID) && !g_pwShadowGen);  // every open used up its arm
+    memset(&g_pwEa, 0, sizeof g_pwEa);  // unarmed: EA's names as before
+    PwEaNames(g_tpwDir, TPW_ID, 4);
+    assert(!_wcsicmp(g_pwEa.page, page) && !_wcsicmp(g_pwEa.temp, temp) && !g_pwEa.eaPage[0]);
+
+    memset(&g_pwEa, 0, sizeof g_pwEa);
+    DeleteFileW(page), DeleteFileW(temp);
+    RemoveDirectoryW(g_pwPairDir), g_pwPairDir[0] = 0;
+    g_pwFree = PwDiskFree, g_pwPairs = 0, g_pwAt = TpwAt, g_clSet[0] = set0, g_clSetN = setN, g_heldSpent = 0;
+}
 static void TestPwPack() {
     assert(CoStart());  // a no-op after TestClOffload; EA 1.69 and --pwpack start it here
     GetTempPathW(MAX_PATH, g_tpwDir);
@@ -352,6 +487,7 @@ static void TestPwPack() {
         assert(TpwPrune(NULL, 0) == 1 && !TpwHas(4, L""));                  // and nothing holds the new one by itself
         TpwWipe(), TcoPage(g_tpwDir, TPW_ID, 3, 0x33);
     }
+    TestPwShadow();
     {  // the real worker
         g_pwPost = CoPost;
         TpwPost(60, 4);
@@ -361,5 +497,5 @@ static void TestPwPack() {
     }
     g_pwPost = CoPost, g_pwAt = NULL, g_pwWrite = WriteFile, g_pwAlloc = malloc, g_clKeepAll = keepAll0, g_heldSpent = 0;
     TpwWipe(), RemoveDirectoryW(g_tpwDir);
-    puts("selftest pwpack ok (round trip, refusals, fault and cancel at 12 steps, write failures, read-back, locks, row, prune hold, worker)");
+    puts("selftest pwpack ok (round trip, refusals, fault and cancel at 12 steps, write failures, read-back, locks, row, prune hold, shadow, worker)");
 }

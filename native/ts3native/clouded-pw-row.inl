@@ -7,7 +7,8 @@ static bool PwNatMetaPut(uint32_t take, const u8* doors, DWORD count, DWORD cens
     if (n <= 0 || n > (int)CL_IDS_MAX) return false;  // over the cap: refused
     wchar_t dir[MAX_PATH];
     if (!ClDir(dir)) return false;
-    const PwMeta m = {dir, g_clGuid, g_clTicks, ClWorldHash(), ClStamp(), count, census, ids, (DWORD)n};
+    PwMeta m = {dir, g_clGuid, g_clTicks, ClWorldHash(), ClStamp(), count, census, ids, (DWORD)n};
+    if (g_pwEa.eaPage[0]) m.dir = PwPairDir(), m.ea = g_pwEa.eaPage;  // shadow
     g_pwDoorsLot = 0;
     if (doors) memcpy(g_pwDoors, doors, sizeof g_pwDoors), g_pwDoorsLot = g_pwEa.id;
     return PwPackMeta(&j, &m);

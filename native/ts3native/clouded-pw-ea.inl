@@ -5,14 +5,48 @@ static const DWORD PW_HOST = TS3A(0x007692B0);
 static PwNatSess g_pwSess;
 
 static bool PwEaBusy(void*) { return g_clOut.pkg != 0; }
+// mutant: ["shadow keeps EA's package name", "PwPairName(g_pwEa.page, PwPairDir(), id, gen, L\"own\");", ";"]
+// mutant: ["shadow keeps EA's temp name", "L\"%s.temp\", g_pwEa.page);", "L\"%s.temp\", g_pwEa.eaPage[0] ? g_pwEa.eaPage : g_pwEa.page);"]
+// mutant: ["the pair limit is one late", "g_pwPairs >= max", "g_pwPairs > max"]
+// mutant: ["no disk floor", "free < PW_PAIR_FLOOR", "!free"]
+static DWORD g_pwShadowGen;  // the take being opened: 0 = normal, else the gen of EA's row
+// Consumes the arm of Mark op 28. 0 = go on (normal or shadow), below 0 = refuse the open
+static int PwShadowOpen(ClU64 id) {
+    static bool told;
+    const int max = g_pwShadowMax;
+    g_pwShadowMax = 0, g_pwShadowGen = 0;
+    if (!max) return 0;
+    const wchar_t* dir = PwPairDir();
+    const ULONGLONG free = dir ? g_pwFree(dir) : 0;
+    if (g_pwPairs >= max || free < PW_PAIR_FLOOR) {
+        if (!told) Log("clouded: pwnat pair stop: pairs=%ld max=%d free_mb=%lu", g_pwPairs, max, (DWORD)(free >> 20));
+        told = true;
+        return kPwNatShadowStop;
+    }
+    const int i = ClFind(g_clSet, g_clSetN, id);
+    if (i < 0 || !g_clSet[i].gen) return kPwNatShadowRow;
+    g_pwShadowGen = g_clSet[i].gen;
+    return 0;
+}
+// dir = ClDir. A shadow take gets neither of EA's names: not the package, not the temp
+static void PwEaNames(const wchar_t* dir, ClU64 id, DWORD gen) {
+    wchar_t name[40];
+    ClPageName(name, 40, id, gen);
+    _snwprintf_s(g_pwEa.page, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, name);
+    g_pwEa.eaPage[0] = 0;
+    if (g_pwShadowGen) {
+        wcscpy_s(g_pwEa.eaPage, g_pwEa.page);
+        PwPairName(g_pwEa.page, PwPairDir(), id, gen, L"own");
+    }
+    _snwprintf_s(g_pwEa.temp, MAX_PATH, _TRUNCATE, L"%s.temp", g_pwEa.page);
+}
 static bool PwEaPkg(void*, uint32_t lot, uint64_t id) {
-    wchar_t dir[MAX_PATH], name[40];
+    wchar_t dir[MAX_PATH];
     if (!ClDir(dir)) return false;
-    const DWORD gen = ClNextGenIn(dir, id);
+    const DWORD gen = g_pwShadowGen ? g_pwShadowGen : ClNextGenIn(dir, id);
     if (!gen) return false;
     memset(&g_pwEa, 0, sizeof g_pwEa);
-    ClPageName(name, 40, id, gen);
-    _snwprintf_s(g_pwEa.page, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, name), _snwprintf_s(g_pwEa.temp, MAX_PATH, _TRUNCATE, L"%s.temp", g_pwEa.page);
+    PwEaNames(dir, id, gen);
     DeleteFileW(g_pwEa.temp);
     g_pwEa.id = id, g_pwEa.gen = gen, g_pwEa.lot = lot, g_pwEa.t0 = ClQpc();
     g_pwEa.pkg = ClOpen(g_pwEa.temp, true);
@@ -98,6 +132,8 @@ static void PwNatForget(ClU64 id) {
 // 0 = open: run the managed seed, then PwNatStart(t, &g_pwOps, ids, n). Sim thread.
 // -2 = no world, EA is writing a save, or the lot is not there or has no objects: nothing was opened.
 static int PwNatOpen(ClU64 id) {
+    const int shadow = PwShadowOpen(id);  // first: every open uses up the arm
+    if (shadow) return shadow;
     static const uint32_t rows[] = {CL_NEW_TAGGED, CL_PKG_CTOR,  CL_CTX_CTOR, CL_CTX_DTOR, CL_SET_INIT,  CL_SET_FILL,    CL_SET_DTOR,
                                     CL_WR_CTOR,    CL_WR_INIT,   CL_WR_DTOR,  CL_SET_MODE, CL_TAB_CTOR,  CL_TAB_DTOR,    CL_TAB_SAVE,
                                     CL_SCRIPT_SAVE, CL_SCRIPT_END, PW_RES_OPEN, PW_RES_CLOSE, PW_HT_RESET, PW_SET_VER,  PW_SET_TAB,

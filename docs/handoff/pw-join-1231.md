@@ -153,3 +153,17 @@ Points, none built: 1 safe shadow name, 2 switch, 3 driver, 4 pairing and limits
 - Max pairs: a Tunable, handed to native with the arm; native counts pairs, checks the 25 GB floor with
   GetDiskFreeSpaceExW, deletes no old pair, logs the stop.
 - Output folder: not yet chosen. Find where the native log and dumps go (not looked up).
+
+## Round 9 (pwjoin9): shadow native built, the call sequence for the managed driver
+All in one sim step, after `OutWrite` answered 0 and before `RcDropRecord`. Not run in game.
+1. Ready: ic >= 25 and `Mark(28, 0, 0, count=0, ...)` == 0x50575348 (also disarms). Any other answer: older native.
+2. Arm: `Mark(28, 0, 0, count=maxPairs, ...)` == 0x50575348. Arm only right before Open: the next `PwNatOpen` uses it up.
+3. `PwOpen(lo, hi)`: 0 = open. -29 = no EA row or gen, -30 = pair limit or under 25 GB free, else as a normal take.
+   -1 (not live, not the sim thread) did not reach native open: disarm with count=0.
+4. Start, Slice, Hand, Seal until 0, Post, Poll: as a normal take. `pl.Gates` null.
+5. Poll: 1 = the pair is on disk (`bytes` = our package), 0 = pending (own time bound), below 0 = failed, no pair.
+6. Never `Row` (answers 0). Always `Cancel(take)` at the end: after success it deletes nothing. Before Hand, or on a throw or
+   time-out, `Abort()` and then `Cancel(take)`.
+Files: `<folder of ts3native.log>\pwpairs\pair.<lot>.<gen>.<steam167|ea169|retail167>.{own,ea}.pwpage`.
+Log: `clouded: pwnat pair lot= gen= own= ea= result=ok|cancelled|failed rc= error=` (one per posted take),
+`clouded: pwnat pair stop: pairs= max= free_mb=` (once). A refusal before Post logs no pair line.

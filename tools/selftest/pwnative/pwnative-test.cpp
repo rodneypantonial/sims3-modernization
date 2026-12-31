@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 #define TS3A(a) (a)
+#define TS3A_PICK(steam, ea, retail) (steam)
 typedef uint8_t u8;
 static std::string g_log;
 static void Log(const char* f, ...) { char b[1024]; va_list v; va_start(v, f), vsnprintf(b, sizeof b, f, v), va_end(v); g_log += b, g_log += '\n'; }

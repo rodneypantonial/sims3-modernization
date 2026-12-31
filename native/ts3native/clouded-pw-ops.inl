@@ -16,11 +16,12 @@ static struct PwEaState {
     __declspec(align(16)) u8 wr[0x200];
     __declspec(align(16)) u8 table_[0x100];
     wchar_t page[MAX_PATH], temp[MAX_PATH];
+    wchar_t eaPage[MAX_PATH];  // shadow take only: the page EA wrote, only read
     ClU64 id;
     LONGLONG t0;
     DWORD pkg, script, gen, lot;
     DWORD next;    // lot vector index of the next record
-    DWORD pad[3];  // no tail padding (C4324 is an error under /WX)
+    DWORD pad[1];  // no tail padding (C4324 is an error under /WX)
 } g_pwEa;
 
 static bool PwOpOk(void*) { return g_pwEa.ctx[0x14] != 0; }

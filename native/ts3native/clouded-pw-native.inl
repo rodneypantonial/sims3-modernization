@@ -189,7 +189,8 @@ struct PwNatEa {
 };
 // Open: -10 no address row, -11 busy, -(12 + step) that step failed. Open and Seal: -19 fault. Seal: -20 script session did not end.
 enum { kPwNatRow = -10, kPwNatBusy = -11, kPwNatOpenBase = -12, kPwNatFault = -19, kPwNatScript = -20, kPwNatOff = -21, kPwNatCount = -22,
-       kPwNatTemp = -23, kPwNatLotRes = -24, kPwNatKeys = -25, kPwNatMeta = -26, kPwNatNoScript = -27, kPwNatPack = -28 };  // the third seal step
+       kPwNatTemp = -23, kPwNatLotRes = -24, kPwNatKeys = -25, kPwNatMeta = -26, kPwNatNoScript = -27, kPwNatPack = -28,
+       kPwNatShadowRow = -29, kPwNatShadowStop = -30 };  // the third seal step
 struct PwNatSess {
     PwNatEa ea;
     int depth;  // steps that are open
