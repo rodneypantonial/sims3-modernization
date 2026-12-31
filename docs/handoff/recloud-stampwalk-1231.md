@@ -165,3 +165,12 @@ If the in-game hash is over about 60 ms, the design still wins but the page writ
 - Merged head e42e022649. Suites run by hand on the merged tree, all rc 0: `cloudedalarmcarry`, `frozenpageout`, `recloudstampwalk`, `keepkinds`, `recloud` (full, with its mutations).
 - Not run: selftest-all stamp, gate-check, any game run. The switches stay off.
 - Next: the lane selftest and gate, then the shadow run (section "Shadow run must show").
+
+## Merger stop (2026-12-31 about 23:05 PHT, context limit)
+Done: merge of 9953e8b654 (5403dcd900), recloud suite rc 0 (262/262 mutants), household site 47b421c33e (householdexempt run rc 1: 135/135 mutants killed, but 5 unlisted or changed
+scope sites in CloudedIdentity.cs, log C:\ts3wt\_selftest-logs\hh-stampwalk-1231.log; from the stamp changes, needs review), pushed to dev.
+Builds NOT finished: `C:\ts3wt\_selftest-logs\stampwalk-build.sh` stopped at the Steam `build.cmd` on the selftest timing assert selftest.cpp:1924 (busy PC).
+`native/ts3native/out-gap-steam/ts3native.asi` was built before the selftest. To go on: replace the `cmd //c ... build.cmd` line with nothing and run the script
+(EA asi with /DTS3A_TABLE, inis, ts3fixes and ts3agent per edition into game-copy/*.recloud-gap-detach-1231-{ea169,steam167}). Rerun the native selftest once.
+Left: `builds.ts add` rows (lineage, commit) in docs/data/builds.json; queue pins `<build>`, `gateBranch` and `pinReason` to feature/recloud-stampwalk-1231; dry run; test-audit.ts;
+then gate via detach.ts (rules: memory lanes/main-session-rules.md; also needs PLAN.md, fix-ledger rows, design doc pre-mortem, gameplay-preconditions.csv row for recloud_gap).
