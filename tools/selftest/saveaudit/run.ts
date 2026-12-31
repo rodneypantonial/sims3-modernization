@@ -32,14 +32,17 @@ static class T {
 
 wiring('a3-drop', (s: string) => {
   const e: string[] = [], o = s.slice(s.indexOf('rc = CloudedIc.OutWrite('), s.indexOf('// ---- sliced drop'));
-  const rec = o.indexOf('sl.Before = before;'), t = o.indexOf('string dropFail = null;'), hull = o.indexOf('RcHullsOut(rkDrop)'), ring = o.indexOf('RcRingStart(sl);'), emp = o.indexOf('RcEmpty(empty);'), c = o.indexOf('catch (Exception x)\n            {\n                sRcDamaged = true;'), book = o.indexOf('RcDropThrew(sl, x);\n            }');
+  const rec = o.indexOf('sl.Before = before;'), t = o.indexOf('string dropFail = null;'), hull = o.indexOf('RcHullsOut(rkDrop)'), call = o.indexOf('else RcSliceDetach(sl);'), c = o.indexOf('catch (Exception x)\n            {\n                sRcDamaged = true;'), book = o.indexOf('RcDropThrew(sl, x);\n            }');
+  const d = method(s, 'static bool RcSliceDetach('), ring = d.indexOf('RcRingStart(s);'), emp = d.indexOf('RcEmpty(empty);'), idle = (x: string) => x.replace(/\/\/.*|[\s}]/g, '') === '';
+  // docs/370 §114: the detach is RcSliceDetach, the try's last call; after its emptying only the gap's log line and the answer
+  const gapLog = 'if (gap) DiagLine("recloud-detach: lot=0x" + s.Id.ToString("X16") + " gap=1 us=" + (CbNowUs() - t0));';
   if (!(rec > 0 && t > rec && hull > t)) e.push('the drop record is whole before the first step that can throw');
-  if (!(ring > t && emp > ring && c > emp && book > c)) e.push('the inventories are emptied last inside the try, whose catch books the lot as out');
-  if (o.slice(emp + 'RcEmpty(empty);'.length, c).replace(/\/\/.*|[\s}]/g, '') !== '') e.push('nothing runs after the emptying');
+  if (!(call > hull && ring > 0 && emp > ring && c > call && book > c)) e.push('the inventories are emptied last inside the try, whose catch books the lot as out');
+  if (!idle(o.slice(call + 'else RcSliceDetach(sl);'.length, c)) || !idle(d.slice(emp + 'RcEmpty(empty);'.length).replace(gapLog, '').replace('return true;', ''))) e.push('nothing runs after the emptying');
   return e;
 }, rc, [
   ['no-book', swap(rc, 'RcDropThrew(sl, x);\n            }', '}')],
-  ['empty-early', swap(swap(rc, 'RcEmpty(empty);   //', '//'), 'sl.Detached = RcDetach(kept, empty);', 'sl.Detached = RcDetach(kept, empty); RcEmpty(empty);')],
+  ['empty-early', swap(swap(rc, 'RcEmpty(empty);   //', '//'), 's.Detached = RcDetach(s.Kept, empty);', 's.Detached = RcDetach(s.Kept, empty); RcEmpty(empty);')],
 ]);
 
 // what SbRun names beside its own logic: a per-save object, the name guard and the gate's words
@@ -221,22 +224,23 @@ static class T {
   static int CbWorldStartReplay(Lot l, uint f) { log += "R"; if (boom) throw new Exception(); return 0; } static void CwtReplay(Lot l) { log += "W"; if (boomW) throw new Exception(); }
   static void CbFinish(CbCheck k, Lot l) { log += k.Replaying ? "!" : "F" + k.ReplayFail; }
   static void SgFinishThrew(CbCheck k, Exception x) {} static void MpQueue(ulong i, Lot l) {} static void SmLateRun(ulong i, string s) {} static void DiagLine(string s) {}
-  static long CbNowUs() { return 0; }
+  static long CbNowUs() { return 0; } static void MuDue() { log += "M"; }   // a mummy row of the lot can be given back after the check
   ${body}
   static string Run(bool replayed, bool preStart) { log = ""; sCbChecks.Clear(); CbCheck k = new CbCheck(); k.Replayed = replayed; k.PreStart = preStart; sCbChecks.Add(k);
     RcSaveIn s = new RcSaveIn(); s.K = k; s.Lot = new Lot(); s.R = new RcLot(); try { RcSaveFinish(s); } catch (Exception) { log += "threw"; }   // a throw out of the finish: a wrong answer, not a crash
     return log + (sCbChecks.Count + sCdOwn); }
   static int Main() {
-    if (Run(false, false) != "RWF00" || Run(true, false) != "F00" || Run(false, true) != "F00") return 1;
-    boom = true; if (Run(false, false) != "RWF10") return 2;
-    boom = false; boomT = true; if (Run(false, false) != "RWF10") return 3;
-    boomT = false; boomW = true; return Run(false, false) == "RWF10" ? 0 : 4;
+    if (Run(false, false) != "RWF0M0" || Run(true, false) != "F0M0" || Run(false, true) != "F0M0") return 1;
+    boom = true; if (Run(false, false) != "RWF1M0") return 2;
+    boom = false; boomT = true; if (Run(false, false) != "RWF1M0") return 3;
+    boomT = false; boomW = true; return Run(false, false) == "RWF1M0" ? 0 : 4;
   }
 }`, finish, [
   ['no-replay', swap(finish, 'try { k.ReplayFail += CbWorldStartReplay(lot, k.Flags); }', 'try { }')],
   ['twins-skips-rest', swap(finish, 'k.ReplayFail++; DiagLine("recloud save replay twins', 'throw; DiagLine("recloud save replay twins')],
   ['cwt-escapes', swap(finish, 'k.ReplayFail++; DiagLine("recloud save replay world-types', 'throw; DiagLine("recloud save replay world-types')],
   ['twice', swap(finish, '!k.Replayed && !k.PreStart', '!k.PreStart')],
+  ['no-mummy', swap(finish, 'SmLateRun(k.Id, "finish"); MuDue();', 'SmLateRun(k.Id, "finish");')],
 ]);
 
 // ---- F2: a freeze whose owner died is thawed after kStaleMs, a live owner keeps it ----
@@ -591,7 +595,7 @@ static class T {
   static Quit sPlayedQuit; static Dictionary<ulong, bool> sPlayed = new Dictionary<ulong, bool>(); static bool sPlayedStoreReady, sPlayedComplete, sPlayedKnown;
   static string sPlayedKey; static object sPlayedNear, sPlayedListener; const ulong kPlayedSinceNew = 1;
   static string PlayedSaveKey() { return "K"; } static void MarkPlayed(Household h) {} static int[] PatchCounters() { return new int[512]; }
-  static void DiagLine0() {}
+  static void DiagLine0() {} class Rows { public void Quit() {} } static readonly Rows sRows = new Rows(); static void RowsOpened(bool stored) {}   // SimRows.cs, its own test
   // the file holds household 5 and 6; it is locked until line number clearAt
   static int lines, clearAt; static string last;
   static bool DiagLine(string s) { last = s; lines++; return true; }
