@@ -516,6 +516,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedRecloudFarRoute value="True" />
     <kCloudedRecloudMarkerLast value="True" />
     <kCloudedRecloudLotIds value="True" />
+    <kCloudedRecloudPageSlice value="True" />
+    <kCloudedRecloudStaticsSlice value="True" />
     <kCloudedRecloudGapDetach value="False" />
     <kCloudedTakeoutEndDefer value="True" />
     <kCloudedDesimTied value="True" />

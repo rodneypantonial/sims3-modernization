@@ -126,3 +126,19 @@ Queues: `recloud-commit-sizes-rerun2-1230-ea` (release pins, stamp off) first, t
 - Only the reload case re-clouds; the other cases still save with the lot already paged in.
 - The clouded lot's objects are not compared after reload (open).
 - Also (triage of chain142): `recloudFirst` counted a re-cloud still running at 180 s as refused and asked another lot, so a late success was lost. Now waits 600 s, and a job still running then fails the case with no further lot asked (self-check added). Job timeout 40 min still covers it.
+
+## Statics scan and page set in slices (branch `feature/recloud-slices-1231`, NOT RUN in game)
+
+- Switches, ON: `cloudedrecloudstaticsslice`, `cloudedrecloudpageslice` (0 = one step, no recheck). 5 ms steps, stepped path only.
+- The commit step reads the linked objects again (`RcPageRecheck`: vector, lot ids, first linked ids, chains, slots, inventories); any difference refuses (retry). No yield from there to the write.
+- Not read: the parents of the rest of the world. Assumption docs/51 sec. 888 [inferred].
+- Only linked objects are classified now, so `RcTaskWalk` no longer asks unlinked riding chains elsewhere in the world.
+
+### Static review
+
+- `kinds` readers: `RcSeed` (missing id = household, a token, as before for anything not paged), `RcTaskWalk`, `SmmPageOut` (paged only). Household, selected and unknown-scope rules unchanged.
+
+### Pre-mortem
+
+- A busy lot refuses every round (something linked changes during the slices); backoff not checked.
+- Recheck cost not measured; it may pass 50 ms on a big lot, as may the one `GetObjects` call.

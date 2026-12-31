@@ -1303,30 +1303,77 @@ namespace Ts3Fixes
 
         // ---- page set (RecloudCore, Atlas P1 option B) ----
 
-        static Dictionary<ulong, int> RcPageSet(List<ulong> vector, List<RcKept> kept, out string why)
+        sealed class RcPage
         {
-            why = null;
+            public Dictionary<ulong, RecloudCore.PageNode> Nodes = new Dictionary<ulong, RecloudCore.PageNode>();
+            public Dictionary<ulong, GameObject> Objs = new Dictionary<ulong, GameObject>();
+            public Dictionary<ulong, int> Kinds;
+            public List<string> Lines;
+            public string Why;
+        }
+
+        static void RcPageNode(RcPage p, GameObject o, Dictionary<ulong, bool> vec)
+        {
+            ulong id = o.ObjectId.Value;
+            RecloudCore.PageNode n = new RecloudCore.PageNode(); n.InVector = vec.ContainsKey(id); n.IsSim = o is Sim;
+            Inventory inv = o.ItemComp != null ? o.ItemComp.InventoryParent : null;
+            if (inv != null) n.InvOwner = inv.Owner != null ? inv.Owner.ObjectId.Value : ulong.MaxValue; // no owner: unknown scope
+            else if (o.InInventory) n.InvOwner = ulong.MaxValue; // no item component: a household's shared inventory, unknown scope
+            IGameObject par = o.Parent;
+            if (par != null) n.Parent = par.ObjectId.Value;
+            p.Nodes[id] = n; p.Objs[id] = o;
+        }
+
+        // cloudedrecloudpageslice: the node loop yields every budgetUs (long.MaxValue: one call). The world moves between steps,
+        // so a sliced answer is good only after RcPageRecheck at the commit
+        static IEnumerator<bool> RcPageSet(List<ulong> vector, List<RcKept> kept, RcPage p, long budgetUs)
+        {
+            long t0 = CbNowUs();   // timing line at the end, log only (a refusal has its own line and no timing)
             Dictionary<ulong, bool> vec = new Dictionary<ulong, bool>();
             foreach (ulong id in vector) vec[id] = true;
-            Dictionary<ulong, RecloudCore.PageNode> nodes = new Dictionary<ulong, RecloudCore.PageNode>();
-            Dictionary<ulong, GameObject> objs = new Dictionary<ulong, GameObject>();
-            foreach (GameObject o in Sims3.Gameplay.Queries.GetObjects<GameObject>())
+            GameObject[] world = Sims3.Gameplay.Queries.GetObjects<GameObject>();
+            long t1 = CbNowUs(), part = t1, busy = 0, max = 0;
+            int slices = 0;
+            foreach (GameObject o in world)
             {
                 if (o == null || o.HasBeenDestroyed) continue;
-                ulong id = o.ObjectId.Value;
-                RecloudCore.PageNode n = new RecloudCore.PageNode(); n.InVector = vec.ContainsKey(id); n.IsSim = o is Sim;
-                Inventory inv = o.ItemComp != null ? o.ItemComp.InventoryParent : null;
-                if (inv != null) n.InvOwner = inv.Owner != null ? inv.Owner.ObjectId.Value : ulong.MaxValue; // no owner: unknown scope
-                else if (o.InInventory) n.InvOwner = ulong.MaxValue; // no item component: a household's shared inventory, unknown scope
-                IGameObject par = o.Parent;
-                if (par != null) n.Parent = par.ObjectId.Value;
-                nodes[id] = n; objs[id] = o;
+                RcPageNode(p, o, vec);
+                long us = CbNowUs() - part;
+                if (us < budgetUs) continue;
+                busy += us; if (us > max) max = us; slices++;
+                yield return false;
+                part = CbNowUs();
             }
-            Dictionary<ulong, int> kinds = RecloudCore.ClassifyAll(nodes);
+            busy += CbNowUs() - part;
+            if (slices > 0) yield return false;   // classify, kept and inventories: a step of their own
+            long t2 = CbNowUs();
+            p.Why = RcPageJudge(vector, p, kept);
+            if (p.Why != null) yield break;
+            DiagLine("recloud: page-set us=" + (t1 - t0 + busy + CbNowUs() - t2) + " get-us=" + (t1 - t0) + " nodes-us=" + busy + " slice-max-us=" + max + " slices=" + slices
+                + " judge-us=" + (CbNowUs() - t2) + " world=" + p.Nodes.Count + " linked=" + p.Kinds.Count + " vector=" + vector.Count + " kept=" + kept.Count);
+        }
+
+        // Kinds, kept and Lines from p's nodes; the answer is the refusal or null
+        static string RcPageJudge(List<ulong> vector, RcPage p, List<RcKept> kept)
+        {
+            string why = RcPageRules(vector, p, kept);
+            if (why != null) return why;
+            Dictionary<ulong, uint> slots = new Dictionary<ulong, uint>();
+            foreach (RcKept k in kept) slots[k.Item.ObjectId.Value] = k.Slot;
+            p.Lines = RecloudCore.PageLines(p.Kinds, p.Nodes, slots);
+            return null;
+        }
+
+        static string RcPageRules(List<ulong> vector, RcPage p, List<RcKept> kept)
+        {
+            Dictionary<ulong, RecloudCore.PageNode> nodes = p.Nodes;
+            Dictionary<ulong, GameObject> objs = p.Objs;
+            Dictionary<ulong, int> kinds = p.Kinds = RecloudCore.ClassifyLinked(nodes);
             foreach (KeyValuePair<ulong, int> e in kinds)
             {
                 if (e.Value != RecloudCore.kKeptInventory && e.Value != RecloudCore.kKeptSlotted) continue;
                 RecloudCore.PageNode n = nodes[e.Key];
+                if (objs[e.Key].HasBeenDestroyed) return "object " + e.Key.ToString("X16") + " destroyed while the page set was read (retry)";
                 RcKept k = new RcKept(); k.Item = objs[e.Key]; k.Kind = e.Value; k.Container = e.Value == RecloudCore.kKeptInventory ? n.InvOwner : n.Parent;
                 if (e.Value == RecloudCore.kKeptSlotted)
                 {
@@ -1334,7 +1381,7 @@ namespace Ts3Fixes
                     foreach (Slot s in Slots.GetContainmentSlotNames(new ObjectGuid(k.Container)))
                         foreach (ObjectGuid c in Slots.GetChildren(new ObjectGuid(k.Container), s))
                             if (c.Value == e.Key) { k.Slot = (uint)s; found = true; }
-                    if (!found) { why = "object " + e.Key.ToString("X16") + " (" + k.Item.GetType().Name + ") is parented to a paged object on no containment slot (unknown scope)"; return null; }
+                    if (!found) return "object " + e.Key.ToString("X16") + " (" + k.Item.GetType().Name + ") is parented to a paged object on no containment slot (unknown scope)";
                 }
                 kept.Add(k);
             }
@@ -1342,7 +1389,7 @@ namespace Ts3Fixes
             foreach (ulong id in vector)
             {
                 GameObject g; Inventory inv;
-                if (!objs.TryGetValue(id, out g) || (inv = g.Inventory) == null) continue;
+                if (!objs.TryGetValue(id, out g) || g.HasBeenDestroyed || (inv = g.Inventory) == null) continue;
                 foreach (InventoryStack s in inv.InventoryItems.Values)
                     if (s != null && s.List != null)
                         foreach (InventoryItem it in s.List)
@@ -1350,12 +1397,53 @@ namespace Ts3Fixes
                             int kind;
                             ulong item = it == null || it.Object == null ? 0UL : it.Object.ObjectId.Value;
                             if (item != 0 && kinds.TryGetValue(item, out kind) && (kind == RecloudCore.kPaged || kind == RecloudCore.kKeptInventory)) continue;
-                            why = "object " + item.ToString("X16") + " in the inventory of paged " + g.GetType().Name + " " + id.ToString("X16") + " is "
-                                + (item == 0 ? "empty" : kinds.ContainsKey(item) ? RecloudCore.kNames[kinds[item]] : "not a live object") + " (unknown scope)";
-                            return null;
+                            return "object " + item.ToString("X16") + " in the inventory of paged " + g.GetType().Name + " " + id.ToString("X16") + " is "
+                                + (item == 0 ? "empty" : kinds.ContainsKey(item) ? RecloudCore.kNames[kinds[item]] : nodes.ContainsKey(item) ? "outside" : "not a live object") + " (unknown scope)";
                         }
             }
-            return kinds;
+            return null;
+        }
+
+        // at the commit, no yield before or after: read again the vector, the lot's ids, the first answer's linked objects, their
+        // chains, slot children and inventories, and refuse on any difference, so a stale page set is never committed. Not the whole
+        // world: a child parented to a lot object is in the lot's ids, a slot or an inventory [inferred, docs/51]
+        static string RcPageRecheck(List<ulong> vector, List<ulong> lotIds, RcPage first)
+        {
+            long t0 = CbNowUs();
+            Dictionary<ulong, bool> vec = new Dictionary<ulong, bool>();
+            foreach (ulong id in vector) vec[id] = true;
+            RcPage p = new RcPage();
+            List<ulong> seeds = new List<ulong>(vector); seeds.AddRange(lotIds);
+            string why;
+            try
+            {
+                RecloudCore.RecheckWalk(seeds, first.Kinds,
+                    delegate (ulong id, out RecloudCore.PageNode n)
+                    {
+                        GameObject g = RcObj(id);
+                        if (g == null) { n = new RecloudCore.PageNode(); return false; }   // gone: a linked one is then missing from the lines
+                        RcPageNode(p, g, vec); n = p.Nodes[id]; return true;
+                    },
+                    delegate (ulong id, List<ulong> into) { RcHolds(p.Objs[id], into); });
+                why = RcPageJudge(vector, p, new List<RcKept>());
+            }
+            catch (Exception x) { why = "page recheck threw " + x.GetType().Name + " (unknown scope)"; }
+            int diff = why != null ? 0 : RecloudCore.PageDiff(first.Lines, p.Lines);
+            DiagLine("recloud: page-recheck us=" + (CbNowUs() - t0) + " objects=" + p.Nodes.Count + " diff=" + diff);
+            if (why != null) return why;
+            return diff == 0 ? null : "page set changed while sliced (" + diff + " lines, retry)";
+        }
+
+        // what g holds now: its slot children and its inventory. A child put there between slices is on no list of the first read
+        static void RcHolds(GameObject g, List<ulong> into)
+        {
+            foreach (Slot s in Slots.GetContainmentSlotNames(g.ObjectId))
+                foreach (ObjectGuid c in Slots.GetChildren(g.ObjectId, s)) into.Add(c.Value);
+            Inventory inv = g.Inventory;
+            if (inv == null) return;
+            foreach (InventoryStack s in inv.InventoryItems.Values)
+                if (s != null && s.List != null)
+                    foreach (InventoryItem it in s.List) if (it != null && it.Object != null) into.Add(it.Object.ObjectId.Value);
         }
 
         static Inventory RcContainerInventory(ulong id) { GameObject g = RcObj(id); return g == null ? null : g.Inventory; }
@@ -1913,7 +2001,14 @@ namespace Ts3Fixes
             Dictionary<ulong, int> kinds = null;
             RcStage("pageset");
             if (why == null) why = RcUnitRefusal(lot, rkKept);   // docs/370 §65.11: the §55 ext word (houseboat unit) is not carried through a page row
-            if (why == null) kinds = RcPageSet(sHsKeepPort.ContainsKey(id) ? rkDrop : vector, kept, out why);   // docs/394 §15: a live hull is a token in the page, never a copy
+            List<ulong> pageVec = sHsKeepPort.ContainsKey(id) ? rkDrop : vector;   // docs/394 §15: a live hull is a token in the page, never a copy
+            RcPage page = new RcPage();
+            bool pageSliced = stepped && ShortcutOn("cloudedrecloudpageslice");
+            if (why == null)
+            {
+                for (IEnumerator<bool> ps = RcPageSet(pageVec, kept, page, pageSliced ? RecloudCore.kSliceBudgetUs : long.MaxValue); ps.MoveNext(); ) yield return false;
+                why = page.Why; kinds = page.Kinds;
+            }
             if (stepped && why == null && sRcAskHold && ohSeen.Gen >= 0)
             {
                 sRcAskHold = false; sRcAskState = "holding";
@@ -1940,6 +2035,7 @@ namespace Ts3Fixes
                 RcLapBegin();
                 long genNow = 0;   // 0 = not read in this step
                 List<ulong> now = RcLotIds(id);
+                List<ulong> lotAll = new List<ulong>(now);
                 RkTrim(id, now);   // docs/1003: kept objects are never in the page-out vector
                 if (!FrozenPageOutCore.SameIds(vector, now))   // the freeze held the lot, so a change is a game create / destroy that bypassed it: no row from a stale census
                 {
@@ -1970,6 +2066,8 @@ namespace Ts3Fixes
                     }
                 }
                 RcLap("walkstale");
+                if (why == null && pageSliced) why = RcPageRecheck(pageVec, lotAll, page);   // no yield from here to the write
+                RcLap("pagerecheck");
                 if (why == null) FpoGlobalRelease(id, true);
                 RcLap("globalrelease");
             }

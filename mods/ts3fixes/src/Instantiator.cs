@@ -1316,6 +1316,7 @@ namespace Ts3Fixes
         [Tunable] public static bool kCloudedResortGuests = true;  // cloudedresortguests (CloudedResortGuests.cs): VIP rooms, tower rooms and missed days of a resort survive the lot going out
         [Tunable] public static bool kCloudedRecloudFarRoute = true;  // cloudedrecloudfarroute (CloudedRecloud.cs): a Sim starting or ending a far route does not cancel a re-cloud
         [Tunable] public static bool kCloudedRecloudLotIds = true;  // cloudedrecloudlotids (CloudedRecloud.cs): the re-cloud reads a lot's object ids in one native call; 0 = one call per object
+        [Tunable] public static bool kCloudedRecloudPageSlice = true;  // cloudedrecloudpageslice (CloudedRecloud.cs): the stepped re-cloud reads the page set in 5 ms steps and checks it again at the commit; 0 = one step, no check
         [Tunable] public static bool kCloudedRecloudStaticsSlice = true;  // cloudedrecloudstaticsslice (CloudedRecloud.cs): the first statics scan of a session runs in 5 ms steps
         [Tunable] public static bool kCloudedRecloudGapDetach = false;  // cloudedrecloudgapdetach (CloudedRecloud.cs): a sliced drop detaches in its own step, not in the commit; off until its game run passes
         [Tunable] public static bool kCloudedRecloudMarkerLast = true;  // cloudedrecloudmarkerlast (CloudedRecloud.cs): season and event markers are destroyed last, their lists emptied of dropped ids first (docs/12391)

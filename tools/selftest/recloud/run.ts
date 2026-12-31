@@ -335,6 +335,13 @@ const MUTATIONS: [string, string, string][] = [
   ['npc-cancel no wait', 'return sinceUs < kNcCeilingUs ? kNcWait : kNcTimedOut;', 'return kNcTimedOut;'],
   ['npc-cancel no time limit', 'return sinceUs < kNcCeilingUs ? kNcWait : kNcTimedOut;', 'return kNcWait;'],
   ['npc-cancel cancel again each ask', 'if (!sent || !CancelKept(sinceUs)) return kNcSend;', 'if (!sent || sinceUs >= 0) return kNcSend;'],
+  ['sliced page set: unlinked objects not classified', 'if (Linked(id, nodes)) r[id] = Classify(id, nodes);', 'r[id] = Classify(id, nodes);'],
+  ['sliced page set: a chain is followed to the lot', 'if (n.InVector) return true;', 'if (n.InVector) return hop == 0;'],
+  ['sliced page set: the recheck sees the inventory owner', 'n.InvOwner.ToString("X16") + ":" + n.Parent', 'n.Parent'],
+  ['sliced page set: the recheck sees the slot', 'n.Parent.ToString("X16") + ":" + slot);', 'n.Parent.ToString("X16"));'],
+  ['sliced page set: the recheck reads what an object holds', 'if (n.InVector || firstKinds.ContainsKey(id)) holds(id, todo);', ''],
+  ['sliced page set: the recheck reads what a linked object holds', 'n.InVector || firstKinds.ContainsKey(id)) holds', 'n.InVector) holds'],
+  ['sliced page set: a difference counts both ways', 'Missing(first, now).Count + Missing(now, first).Count', 'Missing(first, now).Count'],
 ];
 const text = readFileSync(core, 'utf8').replace(/^[ \t]*\/\/ mutant:.*\r?\n/gm, '');   // the marker lines of run-mutants.ts repeat the anchors
 let bad = 0;
@@ -470,6 +477,8 @@ const WIRING: [string, (b: string, r: string) => boolean, (b: string, r: string)
     (b, r) => [b, r.replace('try { purged = RcMarkerPurge(g, s); } catch (Exception x) {', 'purged = RcMarkerPurge(g, s); {')]],
   ['§217.7 recording follows the switch', (_b, r) => r.includes('if (!Instantiator.kCloudedReslotFx) return r;'),
     (b, r) => [b, r.replace('if (!Instantiator.kCloudedReslotFx) return r;', '')]],
+  ['page recheck runs at the commit, after the last yield and before the first release', (_b, r) => inOrder(r, ['RcLap("walkstale");', 'if (why == null && pageSliced) why = RcPageRecheck(pageVec, lotAll, page);', 'if (why == null) FpoGlobalRelease(id, true);']),
+    (b, r) => [b, r.replace('if (why == null && pageSliced) why = RcPageRecheck(pageVec, lotAll, page);', '')]],
 ];
 let wbad = 0;
 for (const [name, ok, mutate] of WIRING) {

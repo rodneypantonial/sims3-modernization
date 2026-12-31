@@ -1407,3 +1407,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - `docs/handoff/cvl-make-pick-r2-1230.md` (2026-12-30, visited-lots rerun7: build and queue).
 - `docs/handoff/cvl-make-pick-r3-1230.md` (2026-12-30, visited-lots rerun8: `make` clouds its own NPC home, bed check, visitors sent home).
 - `docs/handoff/visitorclear-check-resume-1230.md` (2026-12-30, re-cloud Sim check reads in one step: what is done, gate and chain steps).
+- `docs/12391-recloud-commit-slice.md` statics scan and page set in slices (2026-12-31, branch `feature/recloud-slices-1231`, NOT RUN): switches `cloudedrecloudstaticsslice`, `cloudedrecloudpageslice` (on), log `recloud: page-recheck us=`.

@@ -117,6 +117,66 @@ namespace Ts3Fixes
             return kHousehold; // chain too long or a cycle: unknown scope
         }
 
+        // id is in the vector, or its inventory / slot-parent chain reaches a vector object: only these can be paged or kept
+        public static bool Linked(ulong id, Dictionary<ulong, PageNode> nodes)
+        {
+            PageNode n;
+            for (int hop = 0; hop <= kMaxHops && nodes.TryGetValue(id, out n); hop++)
+            {
+                if (n.InVector) return true;
+                id = n.InvOwner != 0 ? n.InvOwner : n.Parent;
+                if (id == 0) return false;
+            }
+            return false;
+        }
+
+        // the rest gets no entry: RcSeed reads a missing id as household (a token), the same as any kind but paged
+        public static Dictionary<ulong, int> ClassifyLinked(Dictionary<ulong, PageNode> nodes)
+        {
+            Dictionary<ulong, int> r = new Dictionary<ulong, int>();
+            foreach (ulong id in nodes.Keys) if (Linked(id, nodes)) r[id] = Classify(id, nodes);
+            return r;
+        }
+
+        public delegate bool PageRead(ulong id, out PageNode node);   // false: no live object
+        public delegate void PageHolds(ulong id, List<ulong> into);   // appends id's slot children and inventory items
+
+        // the commit's fresh read: the seeds (vector, lot ids) and the first read's linked ids, up every inventory / parent chain,
+        // and down into whatever a vector or first-linked object holds now
+        public static Dictionary<ulong, PageNode> RecheckWalk(List<ulong> seeds, Dictionary<ulong, int> firstKinds, PageRead read, PageHolds holds)
+        {
+            Dictionary<ulong, PageNode> r = new Dictionary<ulong, PageNode>();
+            List<ulong> todo = new List<ulong>(firstKinds.Keys);
+            todo.AddRange(seeds);
+            for (int i = 0; i < todo.Count; i++)
+            {
+                ulong id = todo[i];
+                PageNode n;
+                if (id == 0 || id == ulong.MaxValue || r.ContainsKey(id) || !read(id, out n)) continue;
+                r[id] = n;
+                todo.Add(n.InvOwner != 0 ? n.InvOwner : n.Parent);
+                if (n.InVector || firstKinds.ContainsKey(id)) holds(id, todo);
+            }
+            return r;
+        }
+
+        // lines the two reads disagree on; anything but 0 refuses the commit
+        public static int PageDiff(List<string> first, List<string> now) { return Missing(first, now).Count + Missing(now, first).Count; }
+
+        // one line per linked object; the commit compares the lines of the sliced read with a fresh one
+        public static List<string> PageLines(Dictionary<ulong, int> kinds, Dictionary<ulong, PageNode> nodes, Dictionary<ulong, uint> slots)
+        {
+            List<string> r = new List<string>();
+            foreach (KeyValuePair<ulong, int> e in kinds)
+            {
+                PageNode n = nodes[e.Key];
+                uint slot;
+                slots.TryGetValue(e.Key, out slot);
+                r.Add(e.Key.ToString("X16") + ":" + e.Value + ":" + n.InvOwner.ToString("X16") + ":" + n.Parent.ToString("X16") + ":" + slot);
+            }
+            return r;
+        }
+
         public static Dictionary<ulong, int> ClassifyAll(Dictionary<ulong, PageNode> nodes)
         {
             Dictionary<ulong, int> r = new Dictionary<ulong, int>();

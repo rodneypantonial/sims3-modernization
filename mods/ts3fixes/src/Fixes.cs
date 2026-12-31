@@ -3035,6 +3035,7 @@ namespace Ts3Fixes
                 case "cloudedrecloudfarroute": return Instantiator.kCloudedRecloudFarRoute;  // CloudedRecloud.cs
                 case "cloudedtakeoutenddefer": return Instantiator.kCloudedTakeoutEndDefer;  // CloudedRecloud.cs
                 case "cloudedrecloudlotids": return Instantiator.kCloudedRecloudLotIds;  // CloudedRecloud.cs
+                case "cloudedrecloudpageslice": return Instantiator.kCloudedRecloudPageSlice;  // CloudedRecloud.cs
                 case "cloudedrecloudstaticsslice": return Instantiator.kCloudedRecloudStaticsSlice;  // CloudedRecloud.cs
                 case "cloudedrecloudgapdetach": return Instantiator.kCloudedRecloudGapDetach;  // CloudedRecloud.cs
                 case "cloudedrecloudmarkerlast": return Instantiator.kCloudedRecloudMarkerLast;  // CloudedRecloud.cs

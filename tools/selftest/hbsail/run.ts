@@ -47,7 +47,7 @@ const rc = src('CloudedRecloud.cs'), live = src('CloudedHbSailLive.cs'), hook = 
 const inst = src('Instantiator.cs'), bfx = read('tools', 'setup', 'build-fixes.ts');
 const NEEDLES: [string, string][] = [
   [rc, 'string kw = RkRegister(id, rkDrop, rkKept.Count) ?? HsRegisterOmit(id, rkDrop);\n                if (kw != null) { CloudedIc.RcKeep(1, lo, hi, 0, 0);'],
-  [rc, 'RcPageSet(sHsKeepPort.ContainsKey(id) ? rkDrop : vector, kept, out why)'],
+  [rc, 'List<ulong> pageVec = sHsKeepPort.ContainsKey(id) ? rkDrop : vector;'],
   [live, 'if (HbSailCore.DropUnsafe(o, k.Hull, k.Gangway, p != null, t != null, t is Houseboat || t is Gangway, g == null ? o : g.ObjectId.Value)) bad++;'],
   [live, 'return w == HbSailCore.kPageOk ? null : '],
   [live, 'foreach (ulong o in k.Kept.Keys) CloudedIc.RcKeep(5, lo, hi, Lo(o), Hi(o));'],
