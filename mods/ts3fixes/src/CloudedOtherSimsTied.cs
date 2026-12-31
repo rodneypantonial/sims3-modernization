@@ -50,22 +50,32 @@ namespace Ts3Fixes
             return job == null && DhKeeps(s);   // a situation that names the Sim without listing it
         }
 
-        // a household Sim (CqHousehold, unknown scope included) has something queued on this Sim.
-        // One pass over the queues; the scope test only on a hit, so nothing is built per Sim
+        // targets of the queues of household Sims (CqHousehold, unknown scope included). Unknown scope is only found by asking,
+        // so the pass is over all actors: once per take-out decision (OsMayClear opens and drops it), never kept across ticks
+        static bool sOsQueuedKeep;
+        static Dictionary<Sim, bool> sOsQueued;
+
         static bool OsQueuedByHousehold(Sim s)
         {
-            foreach (Sim h in LotManager.Actors)
+            Dictionary<Sim, bool> q = sOsQueued;
+            if (q == null)
             {
-                if (h == null || h == s || h.InteractionQueue == null) continue;
-                foreach (InteractionInstance i in h.InteractionQueue.InteractionList)
+                q = new Dictionary<Sim, bool>();
+                foreach (Sim h in LotManager.Actors)
                 {
-                    if (i == null || (i.Target as Sim) != s) continue;
-                    string why;
-                    if (CqHousehold(h, out why)) return true;
-                    break;
+                    if (h == null || h.InteractionQueue == null) continue;
+                    foreach (InteractionInstance i in h.InteractionQueue.InteractionList)
+                    {
+                        Sim t = i == null ? null : i.Target as Sim;
+                        if (t == null || t == h || q.ContainsKey(t)) continue;
+                        string why;
+                        if (!CqHousehold(h, out why)) break;
+                        q[t] = true;
+                    }
                 }
+                if (sOsQueuedKeep) sOsQueued = q;   // only a finished pass is kept
             }
-            return false;
+            return q.ContainsKey(s);
         }
 
         static bool OsQueuedOnHousehold(Sim s)

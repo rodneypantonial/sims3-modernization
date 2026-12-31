@@ -247,6 +247,7 @@ namespace Ts3Fixes
             float[] box = HpBox(lot, out b[0], out b[1], out b[2], out b[3]) ? b : null;
             int holders = 0, hold = 0, household = 0;
             RkScanBegin();
+            sOsQueuedKeep = true;
             try
             {
                 foreach (RtMover x in m.L)
@@ -266,7 +267,7 @@ namespace Ts3Fixes
                     else if (go != null) go.Add(new KeyValuePair<Sim, OsAnswer>(s, a));
                 }
             }
-            finally { sRkScan = null; }
+            finally { sRkScan = null; sOsQueuedKeep = false; sOsQueued = null; }
             if (household > 0 && push != null) push.Clear();   // the lot stays anyway: nobody on it is touched
             return OtherSimsCore.LotMayClear(holders, hold, household);
         }

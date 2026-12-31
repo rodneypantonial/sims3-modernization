@@ -30,8 +30,9 @@ const inMover: Row[] = [
 const inTied: Row[] = [
   ['ride first', 'if (OsRideHold(s, lot, out a)) return a;'],
   ['household queue before the ride', 'if (OsQueuedByHousehold(s)) tie = OtherSimsMoverCore.Tie(false, false, false, false, false, true,'],
-  ['household queue: all actors', 'foreach (Sim h in LotManager.Actors)'], ['household queue: target is the Sim', '(i.Target as Sim) != s) continue;'],
-  ['household queue: scope test', 'if (CqHousehold(h, out why)) return true;'], ['a throw holds', 'catch (Exception) { tie = OtherSimsMoverCore.Tie(true,'],
+  ['household queue: all actors', 'foreach (Sim h in LotManager.Actors)'], ['household queue: every target', 'if (t == null || t == h || q.ContainsKey(t)) continue;'],
+  ['household queue: target is the Sim', 'return q.ContainsKey(s);'], ['household queue: only a finished pass is kept', 'if (sOsQueuedKeep) sOsQueued = q;'],
+  ['household queue: scope test', 'if (!CqHousehold(h, out why)) break;'], ['household queue: entry counted', 'q[t] = true;'], ['a throw holds', 'catch (Exception) { tie = OtherSimsMoverCore.Tie(true,'],
   ['no household holds', 'if (d == null || hh == null) return OtherSimsMoverCore.Tie(true,'], ['a tie holds', 'if (tie != null) return OsHold('],
   ['linked', 'HhLinkedNpc(s, s.CurrentInteraction), OsInSituation(s), TieGuest(s, d, hh), TiePhone(hh)'],
   ['queued, opportunity, pregnant', 'OsQueuedOnHousehold(s), FqOppTie(hh, s), OsPregHolds(d))'],
