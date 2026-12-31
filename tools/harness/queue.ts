@@ -73,6 +73,8 @@
 // logReport: { "<regex>": "<switch>" } report only: verdict shows "proven <switch>" or "not proven <switch>", never a FAIL.
 // expectFailSeen: "<logRequire key>" (with expectFail): the expected FAIL counts only when that proof line was seen, its logRequire miss = HOLLOW FAIL.
 // mutant: ["expectFailSeen ignored", "if (j.expectFailSeen && old.some(", "if (false && old.some("]
+// expectFailOnly: "<regex>" (with expectFail): every FAIL line must match it, so the expected failure cannot hide another one.
+// mutant: ["expectFailOnly ignored", "if (j.expectFailOnly && (", "if (false && ("]
 // expectFail: true: a FAIL row is a PASS as expected, a PASS row a FAIL (expectedFail). agentPackage (queue or job): the
 // ts3agent package copied into build/ts3agent.package before the game starts, put back at the end (night-plan.ts, 2026-11-24).
 // --agent-package <path> sets it on every job without its own (night-plan.ts passes the chain's agent; ignored in vanilla mode).
@@ -559,7 +561,7 @@ function tuningPinMiss(j: { fixesPackage?: string; logRequire?: Record<string, n
 }
 
 // every top-level job key queue.ts reads (Job type plus the optional extras); anything else is a typo or a profile key at the wrong level
-const JOB_KEYS = new Set(['id', 'recloudAuto', 'offOnPurpose', 'foldGroup', 'soloRepro', 'needs', 'lotTypePair', 'memAtLoad', 'sweepRewind', 'sweepResumeOf', 'atlasRequires', 'preflightGone', 'preflightExternal', 'clearUserDirs', 'atlasSet', 'dogfood', 'quitsGame', 'note', 'expectHang', 'asi', 'ini', 'defaultIni', 'optionsIni', 's3ppIni', 's3ssToml', 'apexProfiler', 'apexToml', 'dxvkConf', 'd3d9Dll', 'gameArgs', 'launch', 'fixes', 'fixesBuild', 'fixesPackage', 'iniBase', 'scriptErrorsAllow', 'fixesRequire', 'save', 'content', 'ccSet', 'ccLots', 'modSet', 'callSites', 'run', 'saveMatrix', 'pin', 'pinReason', 'rerunOf', 'shadowCheck', 'timeoutMin', 'minCounters', 'nativeRequire', 'logRequire', 'logForbid', 'logReport', 'neverLogControl', 'apexLogRequire', 'apexLogForbid', 'regexCases', 'noiseCheck', 'earlyGates', 'report', 'routingFailFast', 'scriptErrorsMax', 'scriptErrorsReport', 'scriptErrorsReportBefore', 'stopQueueOnFail', 'crashHunt', 'reuseSession', 'rewind', 'releaseDefaults', 'skipIfMissing', 'ourMods', 'agentArm', 'recordGif', 'rewindRequire', 'rewindAt', 'checkAt', 'expectFail', 'expectFailSeen', 'expectCrash', 'agentPackage', 'extraAsi', 'probeTestSqueeze', 'neverLogAllow', 'pairMismatch', 'stepLimit']);
+const JOB_KEYS = new Set(['id', 'expectFailOnly', 'recloudAuto', 'offOnPurpose', 'foldGroup', 'soloRepro', 'needs', 'lotTypePair', 'memAtLoad', 'sweepRewind', 'sweepResumeOf', 'atlasRequires', 'preflightGone', 'preflightExternal', 'clearUserDirs', 'atlasSet', 'dogfood', 'quitsGame', 'note', 'expectHang', 'asi', 'ini', 'defaultIni', 'optionsIni', 's3ppIni', 's3ssToml', 'apexProfiler', 'apexToml', 'dxvkConf', 'd3d9Dll', 'gameArgs', 'launch', 'fixes', 'fixesBuild', 'fixesPackage', 'iniBase', 'scriptErrorsAllow', 'fixesRequire', 'save', 'content', 'ccSet', 'ccLots', 'modSet', 'callSites', 'run', 'saveMatrix', 'pin', 'pinReason', 'rerunOf', 'shadowCheck', 'timeoutMin', 'minCounters', 'nativeRequire', 'logRequire', 'logForbid', 'logReport', 'neverLogControl', 'apexLogRequire', 'apexLogForbid', 'regexCases', 'noiseCheck', 'earlyGates', 'report', 'routingFailFast', 'scriptErrorsMax', 'scriptErrorsReport', 'scriptErrorsReportBefore', 'stopQueueOnFail', 'crashHunt', 'reuseSession', 'rewind', 'releaseDefaults', 'skipIfMissing', 'ourMods', 'agentArm', 'recordGif', 'rewindRequire', 'rewindAt', 'checkAt', 'expectFail', 'expectFailSeen', 'expectCrash', 'agentPackage', 'extraAsi', 'probeTestSqueeze', 'neverLogAllow', 'pairMismatch', 'stepLimit']);
 // ---- vanilla mode (docs/236): what a job may not ask for without ts3native/ts3fixes, and the checks the row names as N/A
 // results md cell: at most `max` chars, cut at an item boundary (", " / "; " / "<br>") and marked, never inside a number
 // (docs/277 §1: the cut at 400 turned aut_l0_pairn_hh 397 / 3163 into "3" / "316"; full values stay in the jsonl row)
@@ -858,6 +860,7 @@ export function parseQueue(json: unknown): Job[] {
     if (j.expectFail !== undefined && typeof j.expectFail !== 'boolean') throw new Error(`${at}: expectFail must be true or false`);
     if (j.expectCrash !== undefined && !(typeof j.expectCrash === 'string' && j.expectCrash && new RegExp(j.expectCrash) && j.crashHunt === true && !j.expectFail && Object.keys(j.logRequire ?? {}).length)) throw new Error(`${at}: expectCrash needs a crash regex, crashHunt, a logRequire proof line and no expectFail`);
     if (j.expectFailSeen !== undefined && !(j.expectFail && (j.logRequire ?? {})[j.expectFailSeen] >= 1)) throw new Error(`${at}: expectFailSeen needs expectFail and the same key in logRequire`);
+    if (j.expectFailOnly !== undefined && !(j.expectFail && typeof j.expectFailOnly === 'string' && j.expectFailOnly && new RegExp(j.expectFailOnly))) throw new Error(`${at}: expectFailOnly needs expectFail and a regex`);
     if (j.probeTestSqueeze !== undefined && j.probeTestSqueeze !== true) throw new Error(`${at}: probeTestSqueeze must be true (or left out)`);
     if (j.stepLimit !== undefined && !(j.stepLimit.maxMs > 200 && typeof j.stepLimit.why === 'string' && j.stepLimit.why.trim())) throw new Error(`${at}: stepLimit needs maxMs over 200 (the default) and a why text`);
     if (j.recloudAuto !== undefined && j.recloudAuto !== true) throw new Error(`${at}: recloudAuto must be true (or left out)`);
@@ -1382,7 +1385,7 @@ export function expectedCrash(sig: string, row: { timedOut?: boolean; pass?: boo
   row.verdict = [`PASS: REPRODUCED: crashed as expected (expectCrash): ${String(row.crash).split('\n').find(l => new RegExp(sig).test(l))?.trim().slice(0, 160)}`, ...row.verdict.filter(v => !childFail(v)), ...old.map(v => `(crashed as expected) ${v}`)];
   row.crashExpected = row.crash ?? true; delete row.crash; row.crashed = false; row.error = null; row.exitCode = 0; delete row.selfCheckFail; row.pass = true;
 }
-export function expectedFail(j: { expectFail?: boolean; expectFailSeen?: string }, row: { pass?: boolean; crashed?: boolean; killed?: boolean; na?: boolean; knownCause?: string; verdict: string[]; error?: string | null; selfCheckFail?: string; exitCode?: number | null }) {
+export function expectedFail(j: { expectFail?: boolean; expectFailSeen?: string; expectFailOnly?: string }, row: { pass?: boolean; crashed?: boolean; killed?: boolean; na?: boolean; knownCause?: string; verdict: string[]; error?: string | null; selfCheckFail?: string; exitCode?: number | null }) {
   if (!j.expectFail || row.crashed || row.killed || row.na || naRow(row) || row.knownCause) return;
   if (row.pass) { row.verdict.push('FAIL: expectFail job passed (the repro does not separate this arm)'); row.pass = false; return; }
   const old = [...row.verdict.filter(childFail), ...(row.error ? [`error: ${row.error}`] : []), ...(row.selfCheckFail ? [`self-check: ${row.selfCheckFail}`] : [])];
@@ -1391,6 +1394,7 @@ export function expectedFail(j: { expectFail?: boolean; expectFailSeen?: string 
   if (j.expectFailSeen && old.some(v => v.split(`log /${j.expectFailSeen}/ `).slice(1).some(t => /^\d+ lines \(want >= /.test(t)))) { row.verdict.push(`FAIL: HOLLOW control: expectFail needs log /${j.expectFailSeen}/ and it was not seen (the old bug never showed, the fixed arm proves nothing)`); row.pass = false; return; }
   // mutant: ["a HOLLOW-only row fails as expected", "if (!old.length && row.verdict.some(l => /^HOLLOW: /.test(l))) return;", ""]
   if (!old.length && row.verdict.some(l => /^HOLLOW: /.test(l))) return; // nothing failed, nothing proven (eventsLine): stays not passed
+  if (j.expectFailOnly && (!old.length || old.some(v => !new RegExp(j.expectFailOnly!).test(v)) || row.verdict.some(l => /^HOLLOW: /.test(l)))) { row.verdict.push(`FAIL: expectFailOnly /${j.expectFailOnly}/: another failure, or not the expected one`); row.pass = false; return; }
   row.verdict = [`PASS: failed as expected (expectFail): ${(old[0] ?? '').slice(0, 160)}`, ...row.verdict.filter(v => !childFail(v)), ...old.map(v => `(failed as expected) ${v}`)];
   row.error = null; row.exitCode = 0; delete row.selfCheckFail; row.pass = true;
 }
@@ -3708,6 +3712,9 @@ assert.throws(() => parseQueue([{ ...pj('n'), memAtLoad: 'yes' }]), /memAtLoad/)
     const h2 = rs(['FAIL: x', 'FAIL: log rules: log /other/ 0 lines (want >= 1)']); expectedFail(seen, h2); assert.ok(h2.pass, 'another rule missing: still expected-fail');
     const h3 = rs(['FAIL: x']); expectedFail(seen, h3); assert.ok(h3.pass, 'proof line seen: expected-fail');
     const h4 = rs(['FAIL: forbidden log lines: log /a b/ 2 lines (want <= 0)']); expectedFail(seen, h4); assert.ok(h4.pass, 'same regex in logForbid: the proof line was seen');
+    const only = { expectFail: true, expectFailOnly: '^FAIL: x$' }, one = (v: string[]): any => ({ pass: false, verdict: v });
+    const o1 = one(['FAIL: x']); expectedFail(only, o1); assert.ok(o1.pass, 'only the expected FAIL');
+    for (const v of [['FAIL: x', 'FAIL: y'], ['FAIL: y'], ['FAIL: x', 'HOLLOW: z']]) { const o = one(v); expectedFail(only, o); assert.ok(!o.pass, v.join()); }
     const r4 = f(); expectedFail({}, r4); assert.ok(!r4.pass, 'no key: untouched');
     // hollow run (hollowWhy / eventsLine): a logRequire miss of a run that reported its own non-event reads HOLLOW, a real miss FAIL
     const miss = ['log /^ts3fixes: x done/ 0 lines (want >= 1)'], hr = 'FAIL: hollow repro: no Sim left the lot; go_here until [] not met in 60 s';
