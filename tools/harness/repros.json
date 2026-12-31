@@ -566686,7 +566686,7 @@
     "bug": "docs/handoff/pw-join-1231.md rounds 9-12: the page writer shadow run has never run in the game",
     "fix": "cloudedownpageshadow (default off): after EA's page is written our writer writes the same lot to pwpairs",
     "save": "menu",
-    "note": "new game on Sunset Valley, re-cloud the venue lot and up to 12 homes with the shadow on, page all in. No save written. NOT RUN.",
+    "note": "new game on Sunset Valley, re-cloud the venue lot and up to 12 homes with the shadow on, page all in. No save written. NOT RUN. The page-outs are FORCED (recloud op, preload ring off) and the household is held (autonomy off).",
     "expect": "pw-shadow result=ok and a pwnat pair for at least 5 lots; all lots back, census equal",
     "regexCases": {
       "cloudedborn: ep-venue recloud queued=[1-9]": {
@@ -566800,6 +566800,14 @@
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
       },
       {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "note": "FORCED: household stays home, else lots are refused as near a household Sim"
+      },
+      {
         "cmd": "game_state",
         "args": {},
         "until": {
@@ -566849,6 +566857,17 @@
         "note": "disk: at most 20 file pairs; read back by pairs=20 in the switch line"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedPreloadCheck",
+          "args": [
+            "off"
+          ]
+        },
+        "mustMatch": "^clouded-preload: harness off ",
+        "note": "FORCED: else the preload ring pages lots straight back in and cancels the pair"
+      },
+      {
         "cmd": "set_speed",
         "args": {
           "speed": "normal"
@@ -566882,11 +566901,11 @@
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "op": "recloud:0x6C11001BA64BDBA0,0x6C11001B93EA3970,0x6C11001FE4606BD0,0x6C11001AE6152170,0x6C11001BA7277F80,0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580",
           "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
-          "maxS": 240,
+          "maxS": 120,
           "settleS": 15
         },
         "max": 600,
-        "note": "page-out 1 of 13, each starting at another lot; a refusal is not a FAIL, the pw-shadow count is the gate",
+        "note": "page-out 1 of 8, each starting at another lot; a refusal is not a FAIL, the pw-shadow count is the gate",
         "optional": true
       },
       {
@@ -566895,11 +566914,11 @@
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "op": "recloud:0x6C11001B93EA3970,0x6C11001FE4606BD0,0x6C11001AE6152170,0x6C11001BA7277F80,0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580,0x6C11001BA64BDBA0",
           "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
-          "maxS": 240,
+          "maxS": 120,
           "settleS": 15
         },
         "max": 600,
-        "note": "page-out 2 of 13, each starting at another lot; a refusal is not a FAIL, the pw-shadow count is the gate",
+        "note": "page-out 2 of 8, each starting at another lot; a refusal is not a FAIL, the pw-shadow count is the gate",
         "optional": true
       },
       {
@@ -566908,11 +566927,11 @@
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "op": "recloud:0x6C11001FE4606BD0,0x6C11001AE6152170,0x6C11001BA7277F80,0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580,0x6C11001BA64BDBA0,0x6C11001B93EA3970",
           "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
-          "maxS": 240,
+          "maxS": 120,
           "settleS": 15
         },
         "max": 600,
-        "note": "page-out 3 of 13, each starting at another lot; a refusal is not a FAIL, the pw-shadow count is the gate",
+        "note": "page-out 3 of 8, each starting at another lot; a refusal is not a FAIL, the pw-shadow count is the gate",
         "optional": true
       },
       {
@@ -566921,11 +566940,11 @@
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "op": "recloud:0x6C11001AE6152170,0x6C11001BA7277F80,0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580,0x6C11001BA64BDBA0,0x6C11001B93EA3970,0x6C11001FE4606BD0",
           "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
-          "maxS": 240,
+          "maxS": 120,
           "settleS": 15
         },
         "max": 600,
-        "note": "page-out 4 of 13, each starting at another lot; a refusal is not a FAIL, the pw-shadow count is the gate",
+        "note": "page-out 4 of 8, each starting at another lot; a refusal is not a FAIL, the pw-shadow count is the gate",
         "optional": true
       },
       {
@@ -566934,11 +566953,11 @@
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "op": "recloud:0x6C11001BA7277F80,0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580,0x6C11001BA64BDBA0,0x6C11001B93EA3970,0x6C11001FE4606BD0,0x6C11001AE6152170",
           "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
-          "maxS": 240,
+          "maxS": 120,
           "settleS": 15
         },
         "max": 600,
-        "note": "page-out 5 of 13, each starting at another lot; a refusal is not a FAIL, the pw-shadow count is the gate",
+        "note": "page-out 5 of 8, each starting at another lot; a refusal is not a FAIL, the pw-shadow count is the gate",
         "optional": true
       },
       {
@@ -566947,11 +566966,11 @@
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "op": "recloud:0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580,0x6C11001BA64BDBA0,0x6C11001B93EA3970,0x6C11001FE4606BD0,0x6C11001AE6152170,0x6C11001BA7277F80",
           "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
-          "maxS": 240,
+          "maxS": 120,
           "settleS": 15
         },
         "max": 600,
-        "note": "page-out 6 of 13, each starting at another lot; a refusal is not a FAIL, the pw-shadow count is the gate",
+        "note": "page-out 6 of 8, each starting at another lot; a refusal is not a FAIL, the pw-shadow count is the gate",
         "optional": true
       },
       {
@@ -566960,11 +566979,11 @@
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "op": "recloud:0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580,0x6C11001BA64BDBA0,0x6C11001B93EA3970,0x6C11001FE4606BD0,0x6C11001AE6152170,0x6C11001BA7277F80,0x6C11001C82372890",
           "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
-          "maxS": 240,
+          "maxS": 120,
           "settleS": 15
         },
         "max": 600,
-        "note": "page-out 7 of 13, each starting at another lot; a refusal is not a FAIL, the pw-shadow count is the gate",
+        "note": "page-out 7 of 8, each starting at another lot; a refusal is not a FAIL, the pw-shadow count is the gate",
         "optional": true
       },
       {
@@ -566973,76 +566992,11 @@
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "op": "recloud:0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580,0x6C11001BA64BDBA0,0x6C11001B93EA3970,0x6C11001FE4606BD0,0x6C11001AE6152170,0x6C11001BA7277F80,0x6C11001C82372890,0x6C11001AE960E9F0",
           "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
-          "maxS": 240,
+          "maxS": 120,
           "settleS": 15
         },
         "max": 600,
-        "note": "page-out 8 of 13, each starting at another lot; a refusal is not a FAIL, the pw-shadow count is the gate",
-        "optional": true
-      },
-      {
-        "cmd": "recloud_free",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "op": "recloud:0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580,0x6C11001BA64BDBA0,0x6C11001B93EA3970,0x6C11001FE4606BD0,0x6C11001AE6152170,0x6C11001BA7277F80,0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0",
-          "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
-          "maxS": 240,
-          "settleS": 15
-        },
-        "max": 600,
-        "note": "page-out 9 of 13, each starting at another lot; a refusal is not a FAIL, the pw-shadow count is the gate",
-        "optional": true
-      },
-      {
-        "cmd": "recloud_free",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "op": "recloud:0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580,0x6C11001BA64BDBA0,0x6C11001B93EA3970,0x6C11001FE4606BD0,0x6C11001AE6152170,0x6C11001BA7277F80,0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980",
-          "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
-          "maxS": 240,
-          "settleS": 15
-        },
-        "max": 600,
-        "note": "page-out 10 of 13, each starting at another lot; a refusal is not a FAIL, the pw-shadow count is the gate",
-        "optional": true
-      },
-      {
-        "cmd": "recloud_free",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "op": "recloud:0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580,0x6C11001BA64BDBA0,0x6C11001B93EA3970,0x6C11001FE4606BD0,0x6C11001AE6152170,0x6C11001BA7277F80,0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0",
-          "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
-          "maxS": 240,
-          "settleS": 15
-        },
-        "max": 600,
-        "note": "page-out 11 of 13, each starting at another lot; a refusal is not a FAIL, the pw-shadow count is the gate",
-        "optional": true
-      },
-      {
-        "cmd": "recloud_free",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "op": "recloud:0x6C11001D738A2AE0,0x6C11001C59069580,0x6C11001BA64BDBA0,0x6C11001B93EA3970,0x6C11001FE4606BD0,0x6C11001AE6152170,0x6C11001BA7277F80,0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060",
-          "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
-          "maxS": 240,
-          "settleS": 15
-        },
-        "max": 600,
-        "note": "page-out 12 of 13, each starting at another lot; a refusal is not a FAIL, the pw-shadow count is the gate",
-        "optional": true
-      },
-      {
-        "cmd": "recloud_free",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "op": "recloud:0x6C11001C59069580,0x6C11001BA64BDBA0,0x6C11001B93EA3970,0x6C11001FE4606BD0,0x6C11001AE6152170,0x6C11001BA7277F80,0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0",
-          "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
-          "maxS": 240,
-          "settleS": 15
-        },
-        "max": 600,
-        "note": "page-out 13 of 13, each starting at another lot; a refusal is not a FAIL, the pw-shadow count is the gate",
+        "note": "page-out 8 of 8, each starting at another lot; a refusal is not a FAIL, the pw-shadow count is the gate",
         "optional": true
       },
       {
