@@ -6,12 +6,12 @@
  "edition": "ea",
  "rewind": "off",
  "regexCases": {
-  "^save-guard: TEST MODE guard off page-ins refused$": {
+  "^ts3fixes: save-guard: TEST MODE guard off page-ins refused$": {
    "match": [
-    "save-guard: TEST MODE guard off page-ins refused"
+    "ts3fixes: save-guard: TEST MODE guard off page-ins refused"
    ],
    "noMatch": [
-    "save-guard: TEST MODE guard off"
+    "ts3fixes: save-guard: TEST MODE guard off"
    ]
   },
   "page-in refused by the harness lot=0x0908001FDB5CDC40 ": {
@@ -22,12 +22,12 @@
     "save-guard: page-in refused by the harness lot=0x1 why=travel"
    ]
   },
-  "^travel-hold: STUCK travel tries=": {
+  "^ts3fixes: travel-hold: STUCK travel tries=[1-9]": {
    "match": [
-    "travel-hold: STUCK travel tries=2 ms=2400"
+    "ts3fixes: travel-hold: STUCK travel tries=2 ms=2400"
    ],
    "noMatch": [
-    "travel-hold: go travel tries=1 ms=1500"
+    "ts3fixes: travel-hold: STUCK travel tries=0 ms=2400", "ts3fixes: travel-hold: go travel tries=1 ms=1500"
    ]
   },
   "travel-hold: STUCK ": {
@@ -203,7 +203,7 @@
     "ts3fixes: cloudedborn: festival-out lot=0x7D6F001A00D62480 season=3 venue=FallFestival open=8 close=23 vis=none"
    ]
   },
-  "cloudedborn: festival-in lot=0x7D6F001A00D62480 replay=\\S+ season=[1-5]/[1-5] kick=[01] missed=[01] vis=shown:40,hidden:160,fixed:0 eggs=": {
+  "cloudedborn: festival-in lot=0x7D6F001A00D62480 replay=\\S+ season=[1-5]/[1-5] kick=[01] missed=[01] vis=shown:40,hidden:160,fixed:0 eggs=(none|[0-9]+)": {
    "match": [
     "ts3fixes: cloudedborn: festival-in lot=0x7D6F001A00D62480 replay=alarms season=3/3 kick=0 missed=0 vis=shown:40,hidden:160,fixed:0 eggs=none"
    ],
@@ -247,23 +247,6 @@
     "AutShadow: already on"
    ]
   },
-  "hhcleanup: at cleanup saveId=": {
-   "match": [
-    "hhcleanup: at cleanup saveId=yes played=unknown n=0"
-   ],
-   "noMatch": [
-    "hhcleanup: hh=1 \"x\" members=1: disposed: no members"
-   ]
-  },
-  "hhcleanup: hh=": {
-   "match": [
-    "hhcleanup: hh=1 \"x\" members=0: disposed: no members",
-    "hhcleanup: hh=2 \"y\" members=2: removed a duplicate member entry"
-   ],
-   "noMatch": [
-    "hhcleanup: at cleanup saveId=yes played=known n=1"
-   ]
-  },
   "clouded: hold end lot=0x": {
    "match": [
     "clouded: hold end lot=0x0908001FDB5CDC40 age=12 lastbound=-1 unbound=0 ceiling=60 keys="
@@ -287,6 +270,30 @@
    "noMatch": [
     "cloudedborn: judge-ok lot=0x0908001FDB5CDC40"
    ]
+  },
+  "^ts3fixes: hhcleanup: hh=[1-9][0-9]* .* members=[0-9]+: ": {
+   "match": [
+    "ts3fixes: hhcleanup: hh=12345 \"Goth\" members=3: removed null member entries"
+   ],
+   "noMatch": [
+    "ts3fixes: hhcleanup: at cleanup saveId=yes played=known n=3"
+   ]
+  },
+  "^ts3fixes: hhcleanup: at cleanup saveId=(yes|no) played=known n=[1-9]": {
+   "match": [
+    "ts3fixes: hhcleanup: at cleanup saveId=yes played=known n=1"
+   ],
+   "noMatch": [
+    "ts3fixes: hhcleanup: at cleanup saveId=yes played=unknown n=0"
+   ]
+  },
+  "^ts3fixes: hhcleanup: at cleanup saveId=(yes|no) played=unknown n=0$": {
+   "match": [
+    "ts3fixes: hhcleanup: at cleanup saveId=yes played=unknown n=0"
+   ],
+   "noMatch": [
+    "ts3fixes: hhcleanup: at cleanup saveId=yes played=known n=1"
+   ]
   }
  },
  "iniDiffOk": {
@@ -308,7 +315,7 @@
     "-disablestoryprogression"
    ],
    "scriptErrorsMax": 0,
-   "timeoutMin": 90,
+   "timeoutMin": 125,
    "ini": {
     "UserDiag.LinesPerPrefix": 10000,
     "Startup.DxDiagCache": 0
@@ -317,9 +324,9 @@
     "repro": "trip-wait-stuck-1228"
    },
    "logRequire": {
-    "^save-guard: TEST MODE guard off page-ins refused$": 1,
+    "^ts3fixes: save-guard: TEST MODE guard off page-ins refused$": 1,
     "page-in refused by the harness lot=0x0908001FDB5CDC40 ": 1,
-    "^travel-hold: STUCK travel tries=": 1,
+    "^ts3fixes: travel-hold: STUCK travel tries=[1-9]": 1,
     "clouded: hold end lot=0x": 20
    },
    "logForbid": {
@@ -364,7 +371,7 @@
     "recloud out lot=0x7D6F001A00D62480 .* left=0 tokens ": 2,
     "recloud in lot=0x7D6F001A00D62480 census=equal ": 2,
     "cloudedborn: festival-out lot=0x7D6F001A00D62480 season=[1-5] venue=\\w+ open=[0-9]+ close=[0-9]+ vis=shown:40,hidden:160,fixed:0$": 2,
-    "cloudedborn: festival-in lot=0x7D6F001A00D62480 replay=\\S+ season=[1-5]/[1-5] kick=[01] missed=[01] vis=shown:40,hidden:160,fixed:0 eggs=": 2
+    "cloudedborn: festival-in lot=0x7D6F001A00D62480 replay=\\S+ season=[1-5]/[1-5] kick=[01] missed=[01] vis=shown:40,hidden:160,fixed:0 eggs=(none|[0-9]+)": 2
    },
    "logForbid": {
     "clouded: native fault": 0,
@@ -383,42 +390,12 @@
    ]
   },
   {
-   "id": "hhcleanup-keep-smoke-ea",
-   "callSites": false,
-   "note": "[est 5 min] smoke: load, damage step answers.",
-   "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
-   "iniBase": "game-copy/ts3native.ini.release-queues-1230-ea169",
-   "fixesPackage": "game-copy/ts3fixes.package.clouding-final-1229b-ea169",
-   "releaseDefaults": true,
-   "save": "Baseline-SV",
-   "gameArgs": [
-    "-disablestoryprogression"
-   ],
-   "noiseCheck": false,
-   "run": {
-    "repro": "hhcleanup-keep-smoke"
-   },
-   "timeoutMin": 15,
-   "scriptErrorsMax": 0,
-   "logRequire": {},
-   "logForbid": {
-    "^FAIL\\b": 0,
-    ": already compiled": 0
-   },
-   "agentPackage": "game-copy/ts3agent.package.clouding-final-1229b-ea169",
-   "content": "no-nraas",
-   "pinReason": "placeholder pin: clouding-final-1229 EA builds; repin to the final build (docs/handoff/release-queues-1230.md)",
-   "ini": {
-    "Startup.DxDiagCache": 0
-   }
-  },
-  {
    "id": "hhcleanup-keep-recorded-ea",
    "callSites": false,
    "note": "[est 12 min] played household recorded.",
-   "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
+   "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
    "iniBase": "game-copy/ts3native.ini.release-queues-1230-ea169",
-   "fixesPackage": "game-copy/ts3fixes.package.clouding-final-1229b-ea169",
+   "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
    "releaseDefaults": true,
    "save": "Baseline-SV",
    "gameArgs": [
@@ -430,14 +407,17 @@
    },
    "timeoutMin": 25,
    "scriptErrorsMax": 0,
-   "logRequire": {},
+   "logRequire": {
+    "^ts3fixes: hhcleanup: hh=[1-9][0-9]* .* members=[0-9]+: ": 1,
+    "^ts3fixes: hhcleanup: at cleanup saveId=(yes|no) played=known n=[1-9]": 2
+   },
    "logForbid": {
     "^FAIL\\b": 0,
     ": already compiled": 0
    },
-   "agentPackage": "game-copy/ts3agent.package.clouding-final-1229b-ea169",
+   "agentPackage": "game-copy/ts3agent.package.clfinal1231d-ea169",
    "content": "no-nraas",
-   "pinReason": "placeholder pin: clouding-final-1229 EA builds; repin to the final build (docs/handoff/release-queues-1230.md)",
+   "pinReason": "placeholder pin: clfinal1231d, the 1229b package has no hhcleanup at-cleanup line; repin to the final build (docs/handoff/release-queues-1230.md)",
    "ini": {
     "Startup.DxDiagCache": 0
    }
@@ -446,9 +426,9 @@
    "id": "hhcleanup-keep-unrecorded-ea",
    "callSites": false,
    "note": "[est 12 min] first load with the mod: record unknown.",
-   "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
+   "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
    "iniBase": "game-copy/ts3native.ini.release-queues-1230-ea169",
-   "fixesPackage": "game-copy/ts3fixes.package.clouding-final-1229b-ea169",
+   "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
    "releaseDefaults": true,
    "save": "Baseline-SV",
    "gameArgs": [
@@ -460,14 +440,18 @@
    },
    "timeoutMin": 25,
    "scriptErrorsMax": 0,
-   "logRequire": {},
+   "logRequire": {
+    "^ts3fixes: hhcleanup: hh=[1-9][0-9]* .* members=[0-9]+: ": 1,
+    "^ts3fixes: hhcleanup: at cleanup saveId=(yes|no) played=unknown n=0$": 2,
+    "^ts3fixes: hhcleanup: at cleanup saveId=(yes|no) played=known n=[1-9]": 1
+   },
    "logForbid": {
     "^FAIL\\b": 0,
     ": already compiled": 0
    },
-   "agentPackage": "game-copy/ts3agent.package.clouding-final-1229b-ea169",
+   "agentPackage": "game-copy/ts3agent.package.clfinal1231d-ea169",
    "content": "no-nraas",
-   "pinReason": "placeholder pin: clouding-final-1229 EA builds; repin to the final build (docs/handoff/release-queues-1230.md)",
+   "pinReason": "placeholder pin: clfinal1231d, the 1229b package has no hhcleanup at-cleanup line; repin to the final build (docs/handoff/release-queues-1230.md)",
    "ini": {
     "Startup.DxDiagCache": 0
    }

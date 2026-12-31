@@ -695,7 +695,7 @@ namespace Ts3Fixes
             if (first == null || CloudedIc.Mark(0, Lo(first.LotId), Hi(first.LotId), 0, 0, 0, 0) != 0) return;
             sCbBornT0 = SimClock.CurrentTicks;   // §43.6: lots marked now are born from this clock on
             sCbKeepLive.Clear(); CbMarkDataClear(); sCbMarkGuid = CbGameGuid(); sCbMarkWorld = World.GetWorldFileName(); CbSnapClear(); sCbPageIn.Clear(); FpClear(); sCbMsPar.Clear(); sTsHeld.Clear();
-            sCbSumKept = sCbSumHidden = sCbSumTwins = sCbSumUnpaired = sCbSumKeepLots = sCbSumProxy = sCbSumNpcHomes = 0; sCbSumClasses.Clear();
+            sCbSumKept = sCbSumHidden = sCbSumTwins = sCbSumUnpaired = sCbSumKeepLots = sCbSumProxy = sCbSumNpcHomes = sCbTravelKept = 0; sCbSumClasses.Clear();
             Cb2Reset();   // docs/370 §187: a new first mark drops the last one's deferred list
             HbBuildUnits();   // docs/370 §44 lever 2: port + houseboat units (kCloudedHouseboats; nothing when off)
             Lot active = LotManager.ActiveLot;
@@ -880,6 +880,7 @@ namespace Ts3Fixes
         // kinds always (TravelUtil.ChooseHomeLot base camp, owned kEP1_PlayerOwnable vacation home, SU dorm / apartment / empty
         // house via PlayFlowModel.PlayTravelHouseholdScreenMaskedFunc and TravelUtil.MoveIntoUniversityHousehold), and a lot holding
         // household Sims or household-owned objects never. Unknown scope counts as household.
+        static int sCbTravelKept;
         static int CbHomeGate(Lot lot, int r, Household hh, ref int deferred, ref int held)
         {
             if (r != CloudedCore.kCloudable) return r;
@@ -892,6 +893,9 @@ namespace Ts3Fixes
                 bool hhLot = hh != null ? (lot.Household == hh || hh.LotHome == lot || HhDeedHolds(hh, lot.LotId)) : AnyHhDeedHolds(lot.LotId);
                 int inhabited = lot.Household != null ? CloudedCore.kYes : CloudedCore.kNo;   // §216: only an empty home may be born
                 g = CloudedHomesCore.MarkGate(r, Instantiator.kCloudedHomesAtLoad, hh != null, homeCapable, travelHome, hhLot, inhabited);
+                // the only line that names a refused base camp or travel home (d1adeb1dee); queues homes-at-load require it
+                if (travelHome && g == CloudedCore.kHomeUnknownHh && sCbTravelKept++ < kCbRefusedLines)
+                    CbDiag("cloudedborn: travel-home kept lot=0x" + lot.LotId.ToString("X16") + " why=" + (lot.IsBaseCampLotType ? "base-camp" : "travel-home"));
                 if (g == CloudedCore.kCloudable) g = CloudedCore.HeldGate(g, CldHeld(lot, hh));
             }
             catch (Exception) { g = CloudedCore.kUnknownFact; }
@@ -1445,6 +1449,13 @@ namespace Ts3Fixes
             return l;
         }
 
+        // stays live through this lot's page-in: native's keep identity, or the boat set of a houseboat port (docs/1003 sec. 12)
+        static Predicate<ulong> CbKeptLive(ulong id)
+        {
+            Dictionary<ulong, bool> sail = HsSkip(id);
+            return delegate (ulong o) { return CloudedIc.IsKept(id, o) || (sail != null && sail.ContainsKey(o)); };
+        }
+
         // native -7 (objects already on the born lot): when they are only EnsureLotObjects' placeholders on a lot with no household
         // and nobody uses them, destroy them and page in (the world file brings its own; EnsureLotObjects runs after). Terrain
         // ponds (LotPond) are lot content made outside the object layer: kept, and native told to load next to them (Mark 5). A destroy
@@ -1472,6 +1483,7 @@ namespace Ts3Fixes
             int n = CloudedIc.LotCount(Lo(id), Hi(id)), tries;
             sCbFails.TryGetValue(id, out tries);
             List<GameObject> e = CbEnsureObjects(lot), p = CbPonds(lot), sp = SgSpawns(id, CbSpawns(lot));
+            CloudedRhCloudCore.Spare(e, g => g.ObjectId.Value, CbKeptLive(id));   // a kept mailbox or front desk is no placeholder: never destroyed below
             if (half) e.RemoveAll(g => hhLot || SgOnPage(id, g.ObjectId.Value));   // the page's own (native skips them), and nothing of the household's lot is destroyed
             bool any = sSgLastTry == id;   // save guard's last try: a placeholder in use stays, and a destroyed one still listed is no reason to wait
             if (any) e.RemoveAll(g => CbInUse(g, anySim));
@@ -1665,7 +1677,8 @@ namespace Ts3Fixes
             }
             if (w.Count == 0) return;
             List<ulong> lotIds = new List<ulong>();
-            foreach (GameObject g in lot.GetObjects<GameObject>()) if (g != null && !g.HasBeenDestroyed) lotIds.Add(g.ObjectId.Value);
+            foreach (GameObject g in lot.GetObjects<GameObject>()) if (g != null && !(g is Sim) && !g.HasBeenDestroyed) lotIds.Add(g.ObjectId.Value);
+            CloudedRhCloudCore.Spare(lotIds, o => o, o => !live.ContainsKey(o) && CloudedIc.IsKept(id, o));   // kept without a page record: an original, no twin
             ulong[] pair = new ulong[w.Count];
             if (CbSpotPair(w, lotIds, pair) == 0) return;
             for (int i = 0; i < w.Count; i++)
@@ -3309,6 +3322,7 @@ namespace Ts3Fixes
             if (op == "resort-daily") return RzDaily();
             if (op == "resort-staff") return RsfCheck();   // CloudedResortStaff.cs
             if (op == "resort-own") return RzOwn();
+            if (op == "resort-own-staffed" || op == "resort-own-free") return RsfOwn(op == "resort-own-free");
             if (op.StartsWith("resort-hire:") || op.StartsWith("resort-pass:") || op.StartsWith("resort-sell:") || op == "resort-out" || op == "resort-in") return RsfHarness(op);
             if (op.StartsWith("catchup")) return CxCheck(op);   // docs/370 §54 harness
             if (op == "firepick") return CxFireCheck(op);   // test-only (docs/handoff/proof-fireparty-1231)

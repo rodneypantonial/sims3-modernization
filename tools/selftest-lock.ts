@@ -232,7 +232,7 @@ const SCAN_GLOBS: Record<string, string[]> = {
   'tools/harness/build-agent.ts': ['mods/ts3agent/src/**/*.cs'],
   'tools/harness/select-guard.ts': ['mods/ts3agent/src/**/*.cs', 'tools/harness/queues/**/*.json'],
   'tools/harness/fix-repro-check.ts': ['mods/ts3fixes/src/**/*.cs', 'tools/harness/queues/**/*.json'],
-  'tools/harness/repro-wiring-selftest.ts': ['tools/harness/*.ts'],
+  'tools/harness/repro-wiring-selftest.ts': ['tools/harness/*.ts', 'mods/ts3fixes/src/**', 'mods/ts3agent/src/**'],
   'tools/harness/test-audit.ts': ['tools/harness/audit/*.ts', 'tools/harness/queues/**/*.json'],
   'tools/harness/gate-check.ts': ['tools/harness/queues/**/*.json'],
   'tools/gh-token-lint.ts': ['tools/**/*.{ts,mjs,cjs,js}'],
@@ -270,7 +270,7 @@ export const NO_SCAN: Record<string, string[]> = {
   ],
   'reads only paths the caller gives (decompiled code, dumps, other checkouts)': [
     'tools/autonomy-entry-list.ts', 'tools/cc-mesh-scan.ts', 'tools/clouded-asm-behaviour.ts', 'tools/save-has-class.ts', 'tools/clouded-mutation-census.ts', 'tools/clouded-static-coverage.ts', 'tools/ghidra/names/pairing.ts', 'tools/harness/audit/input-exists.ts', 'tools/mod-method-diff.ts', 'tools/mts-helper/cli/mts.ts', 'tools/nraas-source-map.ts', 'tools/save-objs.ts', 'tools/static/ui-subscription-scan.ts', 'tools/world-query-census.ts',
-    'tools/ic-safety-classify.ts', 'tools/static/desc-writer-scan.ts', 'tools/ci/sandbox-run.ts',
+    'tools/ic-safety-classify.ts', 'tools/save-merge-reader.ts', 'tools/static/desc-writer-scan.ts', 'tools/ci/sandbox-run.ts',
   ],
   'reads Claude session, hook state or worktree folders': [
     '.claude/hooks/agent-procs.ts', '.claude/hooks/auto-handoff.ts', '.claude/hooks/pr3-news.ts', '.claude/hooks/questions.ts', 'tools/release/experimental.ts', 'tools/usage-meter.ts', 'tools/worktree-clean.ts',
@@ -280,7 +280,7 @@ export const NO_SCAN: Record<string, string[]> = {
     'tools/autshadow-il-hashes.ts', 'tools/cc-gen-script.ts', 'tools/jit-coverage.ts', 'tools/managed-callgraph.ts', 'tools/port-fingerprints.ts', 'tools/selftest/csc-shim.ts', 'tools/srm3-match.ts',
   ],
   'scans its own temp, cache or clone folder': [
-    'tools/cc-gen.ts', 'tools/local-re/run.ts', 'tools/publish-public.ts', 'tools/selftest-cache.ts', 'tools/selftest-trace.ts',
+    'tools/cc-gen.ts', 'tools/harness/bin-marker.ts', 'tools/local-re/run.ts', 'tools/publish-public.ts', 'tools/selftest-cache.ts', 'tools/selftest-trace.ts',
   ],
   'lists git trees of another clone or remote, not working files': [
     'tools/ci/mod-poller.ts', 'tools/ci/preflight.ts', 'tools/ci/rea-runner.ts', 'tools/ci/test-request.ts', 'tools/release/pre-gate.ts',
@@ -752,7 +752,7 @@ function selfCheck() {
     for (const call of ['readdirSync as ls }', 'await opendir(d)', 'cpSync(a, b)', "git(['grep', 'x'])", 'sh(`git grep x`)']) ok(SCAN_CALL.test(call), `scan call seen: ${call}`);
     const cjs: Record<string, string> = { 'a.ts': "import x from './b.cjs';", 'b.cjs': "const y = require('./c.mjs');", 'c.mjs': '' };
     ok(importClosure('a.ts', p => cjs[p] ?? '').join() === 'a.ts,b.cjs,c.mjs', `cjs/mjs imports: ${importClosure('a.ts', p => cjs[p] ?? '')}`);
-    const stale = Object.keys(SCANS).filter(p => !rdr(p)); // a moved or removed file
+    const stale = Object.keys(SCANS).filter(p => !rdr(p) && !p.startsWith('tools/mts-helper/')); // a moved or removed file (mts-helper is not published: INTERNAL in selftest-all.ts)
     ok(stale.length === 0, `SCANS entry for a missing file: ${stale}`);
     const mem: Record<string, string> = { 's.ts': "import { a } from './h.ts';", 'h.ts': "import { b } from './deep/i.ts';", 'deep/i.ts': 'readdirSync(d)', 'u.ts': "await import('./v.ts')", 'v.ts': "git(['ls-tree', ref])" };
     const mr = (p: string) => mem[p] ?? '', tab = { 'deep/i.ts': ['x/src/*.cs'] };

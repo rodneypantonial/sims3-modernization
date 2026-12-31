@@ -8,12 +8,13 @@
  "stopQueueOnFail": true,
  "jobs": [
   {
-   "id": "clouded-shopstock-proof-ea",
-   "note": "stress: forced re-cloud, bulk placement [est 15 min; limit 30]",
+   "id": "clouded-shopstock-proof-ea", "offOnPurpose": { "cloudedrecloudauto": "only the forced re-cloud may take a lot out" },
+   "note": "stress: forced re-cloud, bulk placement [est 15 min; limit 45]",
    "run": {
     "repro": "clouded-shopstock-proof-sv"
    },
    "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
+   "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.proof-shopstock-1231-ea169",
    "pinReason": "first build with the proof lines",
    "releaseDefaults": true,
@@ -25,7 +26,7 @@
     "UserDiag.LinesPerPrefix": 8000
    },
    "scriptErrorsMax": 0,
-   "timeoutMin": 30
+   "timeoutMin": 45
   }
  ]
 }

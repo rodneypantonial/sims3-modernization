@@ -627,6 +627,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedVisitorCensus value="False" />
     <kCloudedRecloudHomes value="True" />
     <kCloudedRecloudRouteCross value="True" />
+    <kCloudedRecloudRouteSample value="True" />
     <kCloudedRecloudNpcCancel value="True" />
     <kCloudedWholeCheck value="True" />
     <kRecloudRefusalRelease value="True" />

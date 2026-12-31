@@ -57,6 +57,7 @@ const MUTATIONS: [string, string, string][] = [
   ['stereo: a replay wipes every mark', 'else map.Remove(id);', 'else map.Clear();'],
   ['stereo: a tolerated ref on any stereo', '&& switchedOff(id);', '&& (switchedOff(id) || id != 0);'],
   ['stereo: alarm at the page-out counts again', 'if (gap <= 0) gap += 24;', 'if (gap < 0) gap += 24;'],
+  ['counts: a visitor is counted', 'if (!held && type(o) != kEffectType && !skip(o)) lines.Add(line(o));', 'if (type(o) != kEffectType && !skip(o)) lines.Add(line(o));'],
   ['marker-purge: null values not skipped', 'if (l != null) n += l.RemoveAll(dropped);', 'n += l.RemoveAll(dropped);'],
   ['marker-purge: null dictionary not skipped', 'if (d == null) continue;', ''],
   ['marker-purge: only dictionaries of the first field kind', 'if (d == null) continue;', 'if (d == null) break;'],
@@ -341,6 +342,12 @@ const WIRING: [string, (b: string, r: string) => boolean, (b: string, r: string)
     (b, r) => [b, r.replace('new OhSeen()) ?? RcTaskPre(lot.LotId)', 'new OhSeen())')]],
   ['task: the trigger pre-check refuses (no 10 min rewalk)', (b) => b.includes('CbWarpRefusal(lot, false) ?? RcTaskPre(id);'),
     (b, r) => [b.replace(' ?? RcTaskPre(id);', ';'), r]],
+  // what a wish cannot add stays out of the household walk (else a household of eight passes the cap and no lot goes out)
+  ['the household walk leaves the wish index, data lists and idle listeners out', (_b, r) => r.includes('typeof(Sims3.Gameplay.DreamsAndPromises.DreamsAndPromisesManager).GetField("mReferenceList"') && r.includes('if (!lotObjects) WishWalkDrop(e.Key, kids);')
+      && r.includes('l.TargetObject == null && l.CompletionEvent == null'),
+    (b, r) => [b, r.replace('if (!lotObjects) WishWalkDrop(e.Key, kids);', '')]],
+  ['a wish listener with a target or a completion event is walked', (_b, r) => r.includes('if (l != null ? l.TargetObject == null && l.CompletionEvent == null : '),
+    (b, r) => [b, r.replace('l.TargetObject == null && l.CompletionEvent == null', 'true')]],
   // AW33: every queue hand-off (save-complete, ep-venue) starts the take-out wait from its lot's first try; the limit line names the op's lot
   ['AW33 queue hand-offs set the begin state', (b, r) => r.includes('sRcNpcT0 = CloudedLimits.HandT0(firstUs, CbNowUs()); sRcNpcPick = 0; sRcRetryAt = 0; sRcRetries = 0;') && b.includes('RcHand(sEvrJob, sEvrFirst);')
       && !/sRcJob = (sEvrJob = )?"recloud:0x"/.test(b) && readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedSaveAll.cs'), 'utf8').includes('RcHand("recloud:0x" + next.ToString("X16"), sScFirst[next]);'),

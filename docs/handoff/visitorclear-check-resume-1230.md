@@ -1,6 +1,6 @@
 # visitorclear-check-resume-1230: handoff 3 (context cap)
 
-Worktree C:/ts3wt/vcr-1230 (`game-copy` is a junction: unlink, never follow). Design: docs/416 sec. 10.
+Worktree C:/ts3wt/vcr-1230 (`game-copy` is a junction: unlink, never follow). Design: docs/416 sec. 11.
 
 Done:
 - Diff reviewed: the check and the act are one step (VcClearNow, RtNcCancelNow; commit path has no yield from RtNpcHold to OutWrite). Household conditions unchanged. Stale "at most kMaxMs" comment and check label fixed. `RtRouteTo` still takes `until`: with the route cross switch off an unfinished walk holds the lot.

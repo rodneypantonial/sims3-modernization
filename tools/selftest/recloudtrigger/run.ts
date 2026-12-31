@@ -3,9 +3,10 @@
 //   node tools/selftest/recloudtrigger/run.ts            rules + source shape
 //   node tools/selftest/recloudtrigger/run.ts --mutate   each mutation must FAIL (prints which survived)
 import { execFileSync, CSC } from '../csc-shim.ts';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { testPasses, once, killed as isKilled } from '../mutant.ts';
+import { routeLegs } from './route-legs.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const SRC = join(ROOT, 'mods', 'ts3fixes', 'src');
@@ -26,6 +27,7 @@ const born = readFileSync(join(SRC, 'CloudedBorn.cs'), 'utf8').replace(/\r\n/g, 
 const nc = readFileSync(join(SRC, 'CloudedRecloudNpcCancel.cs'), 'utf8').replace(/\r\n/g, '\n');
 const rcl = readFileSync(join(SRC, 'CloudedRecloud.cs'), 'utf8').replace(/\r\n/g, '\n');
 const inst = readFileSync(join(SRC, 'Instantiator.cs'), 'utf8').replace(/\r\n/g, '\n');
+const rc = readFileSync(join(SRC, 'RecloudCore.cs'), 'utf8').replace(/\r\n/g, '\n');
 const fx = readFileSync(join(SRC, 'Fixes.cs'), 'utf8').replace(/\r\n/g, '\n');
 const fpo = readFileSync(join(SRC, 'CloudedFrozenPageOut.cs'), 'utf8').replace(/\r\n/g, '\n');
 const fpoc = readFileSync(join(SRC, 'CloudedFrozenPageOutCore.cs'), 'utf8').replace(/\r\n/g, '\n');
@@ -38,6 +40,10 @@ function shapes(S: Record<string, string>): [string, boolean][] { const { rt, nc
   ['distance: household setting with its ring', /RtDistM\(0, Instantiator\.kCloudedRecloudDistance, RecloudTriggerCore\.kOutM, RecloudTriggerCore\.RingM\(kCldFarM\)\)/.test(rt)],
   ['distance: camera setting with the live ring', /RtDistM\(1, Instantiator\.kCloudedRecloudCamDistance, RecloudTriggerCore\.kCamOutM, RecloudTriggerCore\.CamRingM\(kCldFarM, CldCamNearM\(\)\)\)/.test(rt)],
   ['distance: one line per change when the setting is not the value in use', /float m = RecloudTriggerCore\.DistM\(set, def, ring\);\s*\n\s*if \(sRvQuiet\) return m;[^\n]*\n\s*if \(m != set && m != sRtDist\[i\]\) DiagLine\([^\n]*\n\s*sRtDist\[i\] = m;\s*\n\s*return m;/.test(rt) && /sRtDist\[0\] = sRtDist\[1\] = 0;/.test(rt)],
+  ['game ops: ring gate after the census decision', /r == CloudedCore\.kCloudable && RtGameOp\(id\)\) r = RtRingGate\(lot, r\);/.test(rcl)],
+  ['game ops: ring gate again at the commit, after the last yield, before the native begin', (() => { const g = rcl.indexOf('int rg = RtRingGate(lot, CloudedCore.kCloudable)'), b = rcl.indexOf('CloudedIc.OutBegin(', g); return g > rcl.indexOf('yield return true;   // F step 5 ends here') && b > g && !rcl.slice(g, b).includes('yield return') && /if \(why == null && RtGameOp\(id\)\) \{ int rg = /.test(rcl); })()],
+  ['game ops: unreadable anchors keep the lot', /if \(anchors == null\) return CloudedCore\.kHouseholdNear;/.test(rt)],
+  ['game ops: no harness stamp (only RcHarness sets it)', (rcl.match(/sRtHarnessAt = /g) || []).length === 1 && /static string RcGame\(string op\)\s*\{\s*sRcOp/.test(rcl) && /RcGame\("recloud:0x/.test(stn) && /RcGame\("recloud-unit:0x/.test(hbl) && !/RcHarness\("/.test(stn + hbl)],
   ['distance: read at every scan slice', /float outM = RtOutM\(\), camM = RtCamM\(\);\s*\n\s*while \(p\.At < p\.Lots\.Count\)/.test(rt) && /Far\(dA, CldDist\(p\.Cam, lot\), CldDist\(p\.Eye, lot\), outM, camM\)/.test(rt)],
   ['distance: printed on the start, out and status lines', /" tight=" \+ \(p\.Tight \? 1 : 0\) \+ RtDistText\(\);/.test(rt) && /: ans\) \+ \(a == 0 \? RtDistText\(\) : ""\);/.test(rt) && /sRtCapped \+ RtDistText\(\) \+ " round="/.test(rt)],
   ['distance: the stamp uses the same distances', /Near\(CldDist\(s\.Position, lot\), RtOutM\(\)\)/.test(rcl) && /Near\(CldDist\(e, lot\), RtOutM\(\)\)/.test(rcl)],
@@ -60,7 +66,21 @@ function shapes(S: Record<string, string>): [string, boolean][] { const { rt, nc
   ["route cross for every op but the trigger's (sec. 8b): its own fresh scan of the lot before the routers are asked", rcl.includes("if (cross && !RtOurs(lot.LotId) && sRcRouters.Count > 0) RtFeedScan(lot);") && /static void RtFeedScan\(Lot lot\)\s*\{\s*sRtFresh = null;[\s\S]{0,120}?RtScan\(Sims3\.Gameplay\.Queries\.GetObjects<Sim>\(\)\);[\s\S]{0,200}?m\.LotId = lot\.LotId; sRtFresh = m;/.test(rt)],
   ['route cross off: a tied or situation-kept NPC only near the lot reaches the trigger refusal', (rcl.match(/\(retry\)"; if \(!RtGameOp\(lot\.LotId\) \|\| RtCrossOn\(\)\) continue; \}[^\n]*\n/g) ?? []).length === 2 && /if \(!RecloudCore\.RouteCancelsKeeper\(x\.Household, UhOn\(\)\) && DhKeeps\(x\.S\)\) \{ if \(x\.Reach\) return [^\n]*\n\s*if \(RtGameOp\(lot\.LotId\)\) return "a Sim routes to the lot:"/.test(rcl)],
   ['route cross for every re-cloud op (gap2 rerun13): the trigger asks its last check, other ops one own scan per call, unreadable holds', rt.includes('if (RtOurs(lot.LotId)) return RtCrosses(s, lot);') && rt.includes('if (scan == null)') && rt.includes('catch (Exception) { return true; }') && rt.includes('return x == null ? RtHeld("not in the op scan") : !RtFar(x, scan.Box) && RtCrosses(x, scan.Box);') && rcl.includes('RtMovers scan = null;')],
-  ['route cross: the group is decided for the whole scan, before any distance rule', /foreach \(RtMover x in m\.L\) x\.Hh = g\.Household\(x\.Node\);\s*\n(\s*sRtScanUs[^\n]*\n)?\s*return m;/.test(rt) && rt.includes('g.Add(s != null && RtKeepsLot(s))') && /static bool RtKeepsLot\(Sim s\)\s*\{\s*if \(!UdPlayer\(s\)\) return false;\s*try \{ return s\.SimDescription\.Household != null \|\| !VcOn\(\) \|\| VcPlayer\(s\); \}\s*catch \(Exception\) \{ return true; \}/.test(rt) && rt.includes('BlindHolds(x.At.x, x.At.z, box, x.Hh, kCldFarM)') && rt.includes('RouteHolds(r, box, x.Hh, out st)')],
+  ['route cross: the group is decided for the whole scan, before any distance rule', /foreach \(RtMover x in m\.L\) \{ x\.Hh = g\.Household\(x\.Node\); x\.Anywhere = g\.Unknown\(x\.Node\) \|\| x\.Hh && RtDriven\(x\.V\); \}\s*\n\s*RtPair\(m\.L\);[^\n]*\n(\s*sRtScanUs[^\n]*\n)?\s*return m;/.test(rt) && rt.includes('bool hh = s != null && RtKeepsLot(s);') && rt.includes('BlindHolds(x.At.x, x.At.z, box, x.Hh, kCldFarM)') && rt.includes('RouteHolds(r, box, x.Anywhere || x.Hh && !RtSampleOn(), out st)') && rt.includes('bool hh = s != null && RtKeepsLot(s);') && /static bool RtKeepsLot\(Sim s\)\s*\{\s*if \(!UdPlayer\(s\)\) return false;\s*try \{ return s\.SimDescription\.Household != null \|\| !VcOn\(\) \|\| VcPlayer\(s\); \}\s*catch \(Exception\) \{ return true; \}/.test(rt)],
+  ['route sample: plan, loop, spiral and legs are read from the route, never constants', rt.includes('f.Planned = r.PlanResult.Succeeded();') && rt.includes('f.NotLoop = !r.IsLoop();')
+    && rt.includes('f.NoSpiral = !(x.S.Posture != null && x.S.Posture.Container is StaircaseSpiral) && !(ia != null && ia.Target is StaircaseSpiral);')
+    && /object o = GameObject\.GetObject\(r\.GetPathData\(i\)\.ObjectId\);\s*\n\s*if \(o is StaircaseSpiral\) f\.NoSpiral = false;\s*\n\s*else if \(o == null && \(type == 0x50660D52u \|\| type == 0x443F45CEu\)\) f\.LegsReadable = false;/.test(rt)
+    && ['Planned', 'NotLoop', 'NoSpiral', 'LegsReadable'].map((n) => rt.split(`f.${n} = `).length - 1).join() === '1,1,2,2'],
+  ['route cross: unknown scope is told from a known household; a throw, no selected Sim or a gone Sim = unknown', rt.includes('g.Add(hh, hh && !RtKnownHh(s));') && /static bool RtKnownHh\(Sim s\)\s*\{\s*try\s*\{\s*if \(s\.HasBeenDestroyed \|\| s\.SimDescription == null\) return false;[\s\S]{0,120}?return act != null && \([^\n]*\n\s*\}\s*catch \(Exception\) \{ return false; \}/.test(rt)],
+  ['route sample (docs/416 sec. 9): the reader is used only behind the longer-than-segments rule, household too, never for `anywhere`', rt.split('RtSampled(').length === 3 && rt.includes('if (RtSampleOn() && RecloudTriggerCore.Samples(why, x.Anywhere)) why = RtSampled(x, r, box);') && rt.split('GetPointAtDistanceOnRoute').length === 2],
+  ['route sample: node -1 per call is the core\'s, sampled once per route and scan', core.includes('int node = -1;') && rt.includes('RecloudTriggerCore.SampleOnce(sRtSamples, r,') && rt.includes('if (!sRtSamples.TryGetValue(r, out s))') && rt.split('sRtSamples.Clear();').length === 3],
+  ['route sample: only the single running action of the read route', rt.includes('RecloudTriggerCore.OnlyAction(acts.Count, walk.RouteToBeFollowed, r)')],
+  ['route sample (sec. 9a): a driver is checked before sampling and riders are paired in every scan', rt.includes('f.Drive = RtDriveOwn(x, rc, acts, r);') && rt.includes('RtPair(m.L);')],
+  ['route sample: segment endpoints and leg ends go to the leg-end check', rt.includes('new List<float>(path.Seg);') && rt.includes('foreach (Vector3 e in x.Dests) { ends.Add(e.x); ends.Add(e.z); }') && rt.includes('f.Ends = ends.ToArray();')],
+  ['route sample switch: needs the route cross, default on, from the tuning', rt.includes('RtCrossOn() && ShortcutOn("cloudedrecloudroutesample")') && /kCloudedRecloudRouteSample = true;/.test(inst) && /case "cloudedrecloudroutesample": return Instantiator\.kCloudedRecloudRouteSample;/.test(fx) && /<kCloudedRecloudRouteSample value="True" \/>/.test(xml)],
+  ['route cross: carpool and service vehicles by class', rt.includes('return v is CarpoolWithDriver || v is CarService || v is CarNpcWithNoDriver || v is CarMovingVanWithDriver;')],
+  ['route cross: household destination, the Sim\'s and its vehicle\'s, unreadable = blind', rt.includes('if (x.Hh && !(RtReadDest(x, sr, "sim") & RtReadDest(x, vr, "vehicle")) && blind == null) blind = "dest-unreadable";') && rt.includes('bool ok = RouteEnd(r, out d);') && rt.includes('RouteLegEnd(r, n - 1, out last) && r.GetDestPoint(out d) && d != Vector3.Invalid;') && rt.includes('if (ok) x.Dests.Add(d);')],
+  ['route cross: the destination is asked before the routes', /if \(RecloudTriggerCore\.DestHolds\(d\.x, d\.z, box\)\) why = "dest-lot";\s*\n\s*if \(why == null\) foreach \(RecloudTriggerCore\.RoutePath r in x\.Paths\)/.test(rt)],
   ['route cross: carried, driven and ridden: parent chain, routing parent, posture container', rt.includes('IGameObject up = o.Parent;') && rt.includes('rc.RoutingParent as GameObject') && rt.includes('s.Posture.Container as GameObject') && rt.includes('st != null) up = st.Parent;')],
   ['route cross: a group that cannot be read is household', rt.includes('catch (Exception) { g.Unreadable(x.Node); x.Routing = true; }') && rt.includes('if (o == null || o.HasBeenDestroyed) { g.Unreadable(n); return v; }') && /\n            \}\n            g\.Unreadable\(n\);\n            return v;/.test(rt)],
   ['route cross: a far NPC is answered before its route is read', rt.includes('bool far = r == null && RtFar(x, m.Box);') && rt.includes('if (r == null && !far && RtRouteTo(x, lot, until)) r = "route";')],
@@ -77,7 +97,7 @@ function shapes(S: Record<string, string>): [string, boolean][] { const { rt, nc
   ['summary: refusals, job answers and outs noted, at most one line per kSumS', /RtSumAdd\(why, id\);/.test(rt) && /RtSumAdd\(a == 0 \? null : ans, id\);/.test(rt) && /now - sRtSumAt < \(long\)\(RecloudTriggerCore\.kSumS \* 1e6\)\) return;/.test(rt) && /RtSumStep\(now\);/.test(rt)],
   ['skip tally walks objects only with NPC homes on', /if \(homes && RtSkipAdd\(/.test(rt)],
   ['test counts: residents keep household and home', /h\.LotHome\.LotId == id\) res\[d\.SimDescriptionId\] = h\.HouseholdId;/.test(rt) && /if \(!res\.TryGetValue\(e\.Key, out now\) \|\| now != e\.Value\) moved\+\+;/.test(rt)],
-  ['test counts: lost = snapped objects now missing, so an added object is no failure', /" lost=" \+ RecloudCore\.Missing\(sRtSnapObjs, objs\)\.Count/.test(rt)],
+  ['test counts: lost = snapped objects now missing, so an added object is no failure', /" " \+ RecloudCore\.LossText\(sRtSnapObjs, objs\) \+/.test(rt) && /LossText\(List<string> was, List<string> now\)\s*\{\s*List<string> miss = Missing\(was, now\);[\s\S]{0,240}?return "lost=" \+ \(miss\.Count - jigs\) \+ " jigs=" \+ jigs;/.test(rc)],
   ['test ids-diff: another lot, a lot out or a page-in in flight is HOLLOW, never judged', /if \(sRtSnapObjs != null && sRtSnapLot != id\) return head \+ \"HOLLOW /.test(rt) && /CbIndex\(id\) >= 0 \|\| RcIsOut\(id\) \|\| SpiPipeline\(id\)\) return head \+ \"HOLLOW lot not loaded\";/.test(rt)],
   ['test quitwant: a chosen lot must be out, not household scope, not busy', /if \(CbIndex\(qb\) < 0\) return qh \+ \"not out\";/.test(sli) && /if \(FarLotExempt\(LotManager\.GetLot\(qb\)\)\) return qh \+ /.test(sli) && /if \(SpiPipeline\(qb\) \|\| CbBackedOff\(qb\) \|\| HbUnitBorn\(qb\) > 0\) return qh \+ /.test(sli) && /if \(arg == \"drain\"\) sSpiQuitTicks = 0;/.test(sli)],
   ['no Sim on the lot or heading there: pre-check, before the facts act, at the commit', /string hold = RtNpcHold\(lot, p\.Movers, [^\n]*\); if \(hold != null\) return hold;/.test(rt) && /if \(RtGameOp\(id\)\) why = RtStay\(id, RtNpcHold\(lot\)\);[^\n]*\n\s*if \(why == null && KoOurs\(id\)\) why = KoHold\(lot\);[^\n]*\n\s*if \(why == null && rf\.DesimClear == CloudedCore\.kYes\) why = RcBeforeTakes\(id\);[^\n]*\n(?:\s*if \(why == null && rf\.DesimClear == CloudedCore\.kYes && UhOn\(\)\) RcRouteCancelEarly\(lot\);[^\n]*\n)?\s*if \(why != null\) \{ \}\s*\n\s*else if \([^\n]*!ClearArea\(lot, "recloud"/.test(rcl) && /ans\[0\] = st; yield break; \}\s*\n(?:\s*RcLap\("\w+"\);)*\s*why = RtStay\(id, RtNpcHold\(lot\)\);[^\n]*\n(?:\s*RcLap\("\w+"\);)*\s*\}\s*\n(?:\s*if \(ci != null\)(?:(?!yield return|FpoGlobalRelease)[\s\S])*?)?\s*if \(why == null\) FpoGlobalRelease/.test(rcl)],
@@ -85,8 +105,10 @@ function shapes(S: Record<string, string>): [string, boolean][] { const { rt, nc
   ['our job never cancels an NPC: routes, object users, arrivals', /if \(RtGameOp\(lot\.LotId\)\) return "a Sim routes to the lot:"/.test(rcl) && /if \(RtOurs\(lot\.LotId\)\) foreach \(GameObject g in busy\)/.test(fpo) && /if \(!player && !RtOurs\(lot\.LotId\)\) return false;/.test(fpo) && /if \(RtOurs\(lot\.LotId\) && !IsPlayerSim\(sim\) && FpoArriveCancel\(lot, sim\)\) return;/.test(arr)],
   ['household-scope Sims: an object user refuses before the NPC rule, an arrival ends F, as without the trigger', /if \(IsPlayerSim\(u\)\) \{ c\[kFpo \+ 22\]\+\+; return FrozenPageOutCore\.HouseholdUser[\s\S]*?if \(RtOurs\(lot\.LotId\)\) foreach \(GameObject g in busy\)/.test(fpo) && /FpoFCancel\(lot\.LotId, player \? "household" : "npc arrives \(retry\)"\);/.test(fpo)],
   ['an occupied lot is not ready', /v == RecloudTriggerCore\.kReady && lot\.GetSimsCount\(\) != 0\)[^\n]*\n[^]{0,160}if \(RtOccupied\(lot\) && !VcOnlyLeavers\(lot\)\) \{ v = RecloudTriggerCore\.kWait;/.test(rt)],
-  ['stone feed is a game op before its first drive', /sCb2FeedLot, sScRunning\) \|\| RtFeedOp\(id\)/.test(dr) && /sStRcLot == id \|\|/.test(dr) && /\n\s*sStRcLot = id;[^\n]*\n\s*string a = RcHarness\(/.test(stn)],
-  ['houseboat unit feed is a game op before its first drive, both lots', /id == sHlFeed \|\| id == sRcUnitHb \|\| id == sRcUnitPort/.test(dr) && /\n\s*sHlFeed = dock\.LotId;[^\n]*\n\s*string r = RcHarness\(/.test(hbl)],
+  ['stone feed is a game op before its first drive', /sCb2FeedLot, sScRunning\) \|\| RtFeedOp\(id\)/.test(dr) && /sStRcLot == id \|\|/.test(dr) && /\n\s*sStRcLot = id;[^\n]*\n\s*string a = RcGame\(/.test(stn)],
+  ['EP-venue re-cloud is a game op while its own job runs', /sEvrRunning == id && sRcJob == sEvrJob \|\|/.test(dr)],
+  ['unit: the ring gate reads both lots', /UnitPartner\(lot\.LotId, sRcUnitHb, sRcUnitPort\);\s*if \(other != 0\) \{[^\n]*UnitHold\(h, o == null \? 1 : RtRingOf\(anchors, o\)\); \}/.test(rt)],
+  ['houseboat unit feed is a game op before its first drive, both lots', /id == sHlFeed \|\| id == sRcUnitHb \|\| id == sRcUnitPort/.test(dr) && /\n\s*sHlFeed = dock\.LotId;[^\n]*\n\s*string r = RcGame\(/.test(hbl)],
   ['switch default on (clouding line) and in TUNING_XML', /kCloudedRecloudAuto = true;/.test(inst) && /<kCloudedRecloudAuto value="True" \/>/.test(xml)],
   ['switch gate: switch cloudedrecloudauto + harness off + cloudedrecloud', /ShortcutOn\("cloudedrecloudauto"\) && !sRtHarnessOff && RecloudOn\(\)/.test(rt)],
   ['switch default from the tuning', /case "cloudedrecloudauto": return Instantiator\.kCloudedRecloudAuto;/.test(fx)],
@@ -111,7 +133,8 @@ function shapes(S: Record<string, string>): [string, boolean][] { const { rt, nc
   ['round: a routing household Sim without a routing component = unknown', /if \(rc == null\) \{ p\.Complete = false; continue; \}/.test(rt)],
   ['round: dropped when the gate closes', /if \(!RtGate\(now, p\.Force\)\) \{ sRtRound = null; return; \}/.test(rt)],
   ['pre-check: one lot per step, threw = refused', /int i = p\.Order\[p\.Next\];/.test(rt) && /why == kRtMore\) return;[^\n]*\n\s*p\.Next\+\+;/.test(rt) && /catch \(Exception x\) \{ why = "check threw "/.test(rt)],
-  ['pre-check: RecloudDecide + HeldGate, then the named-warp hold (docs/370 §234)', /r = CloudedCore\.HeldGate\(r, CldHeld\(lot, hh, false\)\);\s*\n\s*if \(r == CloudedCore\.kCloudable && home\)\s*\n\s*\{[^{}]*\}\s*\n\s*if \(r == CloudedCore\.kCloudable\)\s*\{\s*string warp = CbWarpRefusal\(lot, false\) \?\? RcTaskPre\(id\);[^\n]*\n\s*if \(warp == null && p\.Movers\.Vc\.Count > 0\) return VcClearNow\(lot, p\);\s*\n\s*return warp != null \|\| p\.Movers\.Nc\.Count == 0 \? warp : RtNcCancelNow\(lot, p\);[^\n]*\n\s*\}\s*\n\s*return \(home \? "home: " : ""\) \+ CloudedCore\.Name\(r\);/.test(rt) && /int r = CloudedCore\.RecloudDecide\(f\);/.test(rt)],
+  ['pre-check: RecloudDecide + HeldGate, then the named-warp hold (docs/370 §234)', /r = CloudedCore\.HeldGate\(r, CldHeld\(lot, hh, false\)\);\s*\n\s*if \(r == CloudedCore\.kCloudable && home\)\s*\n\s*\{[^{}]*\}\s*\n\s*if \(r == CloudedCore\.kCloudable\)\s*\{\s*string warp = CbWarpRefusal\(lot, false\) \?\? RcTaskPre\(id\);[^\n]*\n\s*if \(warp == null && p\.Movers\.Vc\.Count > 0\)\s*\{ int rg = RtRingGate\(lot, CloudedCore\.kCloudable\); return rg != CloudedCore\.kCloudable \? CloudedCore\.Name\(rg\) : VcClearNow\(lot, p\); \}[^\n]*\s*\n\s*return warp != null \|\| p\.Movers\.Nc\.Count == 0 \? warp : RtNcCancelNow\(lot, p\);[^\n]*\n\s*\}\s*\n\s*return \(home \? "home: " : ""\) \+ CloudedCore\.Name\(r\);/.test(rt) && /int r = CloudedCore\.RecloudDecide\(f\);/.test(rt)],
+  ['lost counts what the snapshot had and is gone now, not what was added', rt.includes('RecloudCore.LossText(sRtSnapObjs, objs)')],
   ['round cost counter 6279 in finally', /finally \{ RtMax\(kRt2, CbNowUs\(\) - t0\); \}/.test(rt)],
   ['job cost counter 6280 around RcStep', /long rt0 = sRtPending != 0 \? CbNowUs\(\) : 0;[^\n]*\n\s*RcStep\(\);[^\n]*\n\s*if \(rt0 != 0\) RtJobCost\(CbNowUs\(\) - rt0\);/.test(born)],
   ['our jobs: 1 ms budget for the F steps and the drop slices', /static long RtBudget\(ulong id, long us\) \{ return RtOurs\(id\) \? RecloudTriggerCore\.kSliceUs : us; \}/.test(rt) && /Drive\(sFpoIt, RtBudget\(id, FrozenPageOutCore\.kFBudgetUs\)/.test(fpo) && /RcSliceTick\(s, RtBudget\(s\.Id, RecloudCore\.kSliceBudgetUs\)\)/.test(rcl)],
@@ -136,7 +159,7 @@ function shapes(S: Record<string, string>): [string, boolean][] { const { rt, nc
   ['stamp: the commit reads the references of a household far route (the far fold rests on it)', rt.includes('if (x.HasEnd ? !(x.Hh && ShortcutOn("cloudedrecloudfarroute")) : RtCrossOn()) return false;') && rt.includes('return !read || lots.ContainsKey(lot);')],
   ['stamp: a stale cancel names the changed part', rcl.includes('if (g == 0 || g != gen) RcStaleLog(id, gen, g);') && rcl.includes('RcStaleLog(id, ci.Gen, ciNow);')],
   ['stamp: queued target and posture container on the lot', /if \(t != null && t\.LotCurrent == lot\) targets = true;/.test(rcl) && /bool on = s\.LotCurrent == lot, posture = pc != null && pc\.LotCurrent == lot;/.test(rcl) && rcl.includes('end, on, targets, posture);')],
-  ['sliced walk: refs step alone, route then house walk as RcRouteLots / RcHouseLots', /phase = 1; return -1;/.test(rcl) && /new RcReacher\(r, 5, 5000, true, mine\)/.test(rcl) && /new RcReacher\(roots, 6, 60000, false, W\.House, W\.HouseVia\)/.test(rcl) && /RcReach\(roots, 6, 60000, false, lots, via\)/.test(rcl)],
+  ['sliced walk: refs step alone, route then house walk as RcRouteLots / RcHouseLots', /phase = 1; return -1;/.test(rcl) && /new RcReacher\(r, 5, 5000, true, mine\)/.test(rcl) && /new RcReacher\(roots, 6, kRcHouseCap, false, W\.House, W\.HouseVia\)/.test(rcl) && /RcReach\(roots, 6, kRcHouseCap, false, lots, via\)/.test(rcl)],
   ['harness status: hh-out counts re-clouded household-scope lots (FarLotExempt)', /" hh-out=" \+ RtHhOut\(\)/.test(rt) && /RcIsOut\(l\.LotId\) && FarLotExempt\(l\)\) n\+\+;/.test(rt)],
   ['Drive: a step that yields false ends the sim step', /if \(!it\.MoveNext\(\)\) return kRunDone;\s*\n\s*if \(!it\.Current\) return kRunMore;/.test(fpoc)],
   ['npc cancel: household, selected, unknown scope is never asked further', /bool unknown = UdPlayer\(s\) \|\| hh == null \|\| [^\n]*;\s*\n\s*if \(unknown\) block = RecloudCore\.NpcCancelBlock\(true,/.test(nc)],
@@ -167,10 +190,19 @@ if (process.argv.includes('--mutate')) {
     ['path: own position ignored', 'if (CloudedHouseholdCore.SegHitsBox(px, pz, px, pz,', 'if (false && CloudedHouseholdCore.SegHitsBox(px, pz, px, pz,'],
     ['path: segments ignored', 'if (CloudedHouseholdCore.SegHitsBox(seg[i], ', 'if (false && CloudedHouseholdCore.SegHitsBox(seg[i], '],
     ['path: gaps ignored', 'if (i > 0 && ', 'if (false && '],
-    ['path: undescribed length is free', 'return household || CloudedHouseholdCore.BoxDist(', 'return false && CloudedHouseholdCore.BoxDist('],
-    ['path: one long route holds every lot', 'return household || CloudedHouseholdCore.BoxDist(', 'return true || CloudedHouseholdCore.BoxDist('],
-    ['path: a household route counts only near', 'return household || CloudedHouseholdCore.BoxDist(', 'return CloudedHouseholdCore.BoxDist('],
-    ['path: reach without the pad', '<= len + kPathPadM ?', '<= len ?'],
+    ['path: undescribed length is free', 'return anywhere || !(CloudedHouseholdCore.BoxDist(', 'return false && !(CloudedHouseholdCore.BoxDist('],
+    ['path: one long route holds every lot', 'return anywhere || !(CloudedHouseholdCore.BoxDist(', 'return true || !(CloudedHouseholdCore.BoxDist('],
+    ['path: an unknown-scope or carpool route counts only near', 'return anywhere || !(CloudedHouseholdCore.BoxDist(', 'return !(CloudedHouseholdCore.BoxDist('],
+    ['dest: never holds', 'return !(CloudedHouseholdCore.BoxDist(x, z,', 'return false && !(CloudedHouseholdCore.BoxDist(x, z,'],
+    ['dest: holds every lot', 'return !(CloudedHouseholdCore.BoxDist(x, z,', 'return true || !(CloudedHouseholdCore.BoxDist(x, z,'],
+    ['dest: pad dropped', '> kPathPadM);', '> 0f);'],
+    ['dest: not a number is free', '!(CloudedHouseholdCore.BoxDist(x, z, box[0], box[1], box[2], box[3]) > kPathPadM)', '(CloudedHouseholdCore.BoxDist(x, z, box[0], box[1], box[2], box[3]) <= kPathPadM)'],
+    ['group: unknown not merged', ' if (unk[b]) unk[a] = true;', ''],
+    ['group: unreadable is a known household', 'hh[Root(i)] = unk[Root(i)] = true;', 'hh[Root(i)] = true;'],
+    ['group: unreadable is an NPC (core)', 'hh[Root(i)] = unk[Root(i)] = true;', 'unk[Root(i)] = true;'],
+    ['group: an unknown Sim is an NPC', 'hh.Add(household || unknown);', 'hh.Add(household);'],
+    ['group: every household group is unknown', 'unk.Add(unknown);', 'unk.Add(household || unknown);'],
+    ['path: reach without the pad', '> len + kPathPadM) ?', '> len) ?'],
     ['summary: names kept in the reason', "new char[] { ':', '(' }", "new char[] { '(' }"],
     ['summary: lots not told apart', '"/" + lots.Count', '"/" + e.Value.Count'],
     ['gate switch', 'return on && live', 'return live'],
@@ -246,6 +278,15 @@ if (process.argv.includes('--mutate')) {
   });
   // wiring mutants (docs/416 §5 slicing + stale abort): each must break a source-shape check
   const wire: [string, string, string, string][] = [
+    ['rt', 'route sample: unknown scope and carpool sampled', 'Samples(why, x.Anywhere)', 'Samples(why, false)'],
+    ['rt', 'route sample: household exempt again', 'Samples(why, x.Anywhere)', 'Samples(why, x.Hh || x.Anywhere)'],
+    ['rt', 'route sample: plan not read', 'f.Planned = r.PlanResult.Succeeded();', 'f.Planned = true;'],
+    ['rt', 'route sample: loop not read', 'f.NotLoop = !r.IsLoop();', 'f.NotLoop = true;'],
+    ['rt', 'route sample: spiral leg ignored', 'if (o is StaircaseSpiral) f.NoSpiral = false;\n                else if', 'if'],
+    ['rt', 'route sample: unreadable portal ignored', 'f.LegsReadable = false;', '{ }'],
+    ['rt', 'drive check not applied to the sample', 'f.Drive = RtDriveOwn(x, rc, acts, r);', ''],
+    ['rt', 'riders not paired in the scan', 'RtPair(m.L);', ''],
+    ['rt', 'route sample: leg ends left out', 'foreach (Vector3 e in x.Dests) { ends.Add(e.x); ends.Add(e.z); }', ''],
     ['rt', 'last check reuses the pre-check scan: a Sim that set off since is missed', 'sRtFresh = RtScan(Sims3.Gameplay.Queries.GetObjects<Sim>());', 'sRtFresh = sRtRound.Movers;'],
     ['rt', 'last check never gets more time', 'sRtSlow[lot.LotId] = late + 1;', ''],
     ['rt', 'more time kept after the lot went out', ' sRtSlow.Remove(id);', ''],
@@ -254,7 +295,7 @@ if (process.argv.includes('--mutate')) {
     ['rt', 'pre-check skips the Sim hold', 'if (hold != null) return hold;', ''],
     ['rt', 'hold ignores a Sim on the lot', 's.LotCurrent == lot ? "on the lot" : RcSimUses(s, lot);', 'RcSimUses(s, lot);'],
     ['rt', 'hold ignores routes', 'if (r == null && !far && RtRouteTo(x, lot, until)) r = "route";', ''],
-    ['rt', 'occupied lot ready', 'if (RtOccupied(lot)) { v = RecloudTriggerCore.kWait;', ''],
+    ['rt', 'occupied lot ready', 'if (RtOccupied(lot) && !VcOnlyLeavers(lot)) { v = RecloudTriggerCore.kWait;', ''],
     ['rt', 'household distance without its ring', 'RecloudTriggerCore.kOutM, RecloudTriggerCore.RingM(kCldFarM))', 'RecloudTriggerCore.kOutM, 0)'],
     ['rt', 'camera distance ignores the live Lot LOD ring', 'RecloudTriggerCore.CamRingM(kCldFarM, CldCamNearM())', 'RecloudTriggerCore.CamRingM(kCldFarM, 0)'],
     ['rt', 'distance line on every read', 'if (m != set && m != sRtDist[i]) DiagLine', 'if (m != set) DiagLine'],
@@ -320,7 +361,7 @@ if (process.argv.includes('--mutate')) {
     ['nc', 'npc cancel: seen Sim passes', '!TownieUnseen(s, null)', 'false'],
     ['nc', 'npc cancel: shared object ignored', 'if (RtNcShares(s, players)) with = true;', ''],
     ['nc', 'npc cancel: linked interaction ignored', 'if (HhLinkedNpc(s, i)) with = true;', ''],
-    ['nc', 'npc cancel: a block still cancels', 'return null;\n        }\n\n        // a household Sim queues', 'return c;\n        }\n\n        // a household Sim queues'],
+    ['nc', 'npc cancel: a block still cancels', '"blocked (" + block + ")"); }\n            return null;', '"blocked (" + block + ")"); }\n            return c;'],
     ['nc', 'npc cancel: sends despite a blocker', 'if (late == 0)', 'if (true)'],
     ['nc', 'npc cancel: household recheck does not block', '(refused)"); late++; continue; }', '(refused)"); continue; }'],
     ['nc', 'npc cancel: a late Sim does not block', '{ late++; if (!c.TimedOut)', '{ if (!c.TimedOut)'],
@@ -329,7 +370,7 @@ if (process.argv.includes('--mutate')) {
     ['rt', 'npc cancel: a second lot cancels', '&& !p.Cancelled;', ';'],
     ['rt', 'npc cancel: job check cancels', 'return RtCheckWhole("commit",', 'sRtFresh.Cancel = true;\n            return RtCheckWhole("commit",'],
     ['rt', 'sim check: the acting check stops on time again', 'if (over != null && !first', 'if (!first'],
-    ['rt', 'sim check: the commit check gets a time answer', 'CloudedSlicedCore.kMaxMs * 1000), null);', 'CloudedSlicedCore.kMaxMs * 1000), kRtMore);'],
+    ['rt', 'sim check: the commit check gets a time answer', 't0 + limit, kRtLate);', 't0 + limit, kRtMore);'],
     ['rt', 'route cross: blind route is free', 'if (x.Blind != null) return RtHeld(x.Blind);', ''],
     ['rt', 'route cross: a route read that threw is free', ' x.Blind = "route threw";', ''],
     ['rt', 'route cross: a far household group is an NPC', 'BlindHolds(x.At.x, x.At.z, box, x.Hh,', 'BlindHolds(x.At.x, x.At.z, box, false,'],
@@ -344,7 +385,15 @@ if (process.argv.includes('--mutate')) {
     ['rt', 'group: boarding Sim left out', 'rc.RoutingParent as GameObject', 'null as GameObject'],
     ['rt', 'group: carried Sim left out', 'IGameObject up = o.Parent;', 'IGameObject up = null;'],
     ['rt', 'group: unreadable is an NPC', 'catch (Exception) { g.Unreadable(x.Node);', 'catch (Exception) {'],
-    ['rt', 'route cross: the scope is not passed on', 'RouteHolds(r, box, x.Hh, out st)', 'RouteHolds(r, box, false, out st)'],
+    ['rt', 'route cross: the scope is not passed on', 'RouteHolds(r, box, x.Anywhere || x.Hh && !RtSampleOn(), out st)', 'RouteHolds(r, box, false, out st)'],
+    ['rt', 'route cross: household holds everywhere', 'RouteHolds(r, box, x.Anywhere || x.Hh && !RtSampleOn(), out st)', 'RouteHolds(r, box, x.Hh, out st)'],
+    ['rt', 'dest: hold removed', 'foreach (Vector3 d in x.Dests) if (RecloudTriggerCore.DestHolds(d.x, d.z, box)) why = "dest-lot";', ''],
+    ['rt', 'dest: unreadable is free', 'if (x.Hh && !(RtReadDest(', 'if (false && !(RtReadDest('],
+    ['rt', 'dest: the vehicle route is left out', ' & RtReadDest(x, vr, "vehicle")', ''],
+    ['rt', 'dest: Vector3.Invalid is a place', 'r.GetDestPoint(out d) && d != Vector3.Invalid;', 'r.GetDestPoint(out d);'],
+    ['rt', 'scope: unknown counts as known household', 'g.Add(hh, hh && !RtKnownHh(s));', 'g.Add(hh, false);'],
+    ['rt', 'scope: no selected Sim is known', 'return act != null && (', 'return ('],
+    ['rt', 'carpool counts as an own car', ' || x.Hh && RtDriven(x.V)', ''],
     ['rt', 'group: own scope only', 'x.Hh = g.Household(x.Node);', 'x.Hh = UdPlayer(x.S);'],
     ['rt', 'pre-check: a half asked lot passes', 'if (why == kRtMore) return;', ''],
     ['arr', 'arrival: the lot stays out', 'CbFirst(lot, "arrive " + why);', ''],
@@ -352,6 +401,8 @@ if (process.argv.includes('--mutate')) {
     ['stn', 'stone feed not marked before the op', 'sStRcLot = id;   // set before', '   // set before'],
     ['hbl', 'houseboat feed not marked before the op', 'sHlFeed = dock.LotId;', ''],
     ['dr', 'a feed op is not a game op', ' || RtFeedOp(id); }', '; }'],
+    ['dr', 'the EP-venue re-cloud is not a game op', 'sEvrRunning == id && sRcJob == sEvrJob || ', ''],
+    ['rt', 'unit: only the own lot gated', 'if (other != 0) { Lot o', 'if (false) { Lot o'],
     ['rcl', 'no hold before the facts act', 'if (RtGameOp(id)) why = RtStay(id, RtNpcHold(lot));', ''],
     ['rcl', 'a game op cancels and fades a router', 'else why = RtStay(id, RcRouteClear(lot)) ??', 'else why = RcRouteClear(lot) ??'],
     ['rcl', 'a game op skips the tied near-only pass', 'a tied Sim routes to the lot:" + who + " (retry)"; if (!RtGameOp(', 'a tied Sim routes to the lot:" + who + " (retry)"; if (!RtOurs('],
@@ -415,7 +466,7 @@ if (process.argv.includes('--mutate')) {
     ['rt', 'hh-out ignores the exemption', 'RcIsOut(l.LotId) && FarLotExempt(l)) n++;', 'RcIsOut(l.LotId)) n++;'],
     ['rt', 'skip tally walks objects with homes off', 'if (homes && RtSkipAdd(', 'if (RtSkipAdd('],
     ['rt', 'a moved resident is not counted', '|| now != e.Value) moved++;', ') moved++;'],
-    ['rt', 'lost counts added objects', 'RecloudCore.Missing(sRtSnapObjs, objs)', 'RecloudCore.Missing(objs, sRtSnapObjs)'],
+    ['rt', 'lost counts added objects', 'RecloudCore.LossText(sRtSnapObjs, objs)', 'RecloudCore.LossText(objs, sRtSnapObjs)'],
     ['rt', 'ids-diff judges a page-in in flight', ' || SpiPipeline(id)) return head', ') return head'],
     ['rt', 'ids-diff judges a snapshot of another lot', 'if (sRtSnapObjs != null && sRtSnapLot != id) return head', 'if (false) return head'],
     ['sli', 'quitwant takes a household lot', 'if (FarLotExempt(LotManager.GetLot(qb))) return qh', 'if (false) return qh'],
@@ -431,10 +482,43 @@ if (process.argv.includes('--mutate')) {
     console.log(`${caught ? 'killed' : 'SURVIVED'} wiring mutation: ${n}`);
     if (!caught) survived++;
   }
-  const total = muts.length + wire.length;
+  // rider behaviour (docs/416 sec. 9a): the route-legs rows run against a mutated copy of the shell
+  const ride: [string, string, string][] = [
+    ['an unknown rider is released', '&& !x.Anywhere && RtRideCar(x.V)', '&& RtRideCar(x.V)'],
+    ['a self-routing car is drive-checked', 'x.V != null && rc == (object)x.S.SimRoutingComponent', 'x.V != null'],
+    ['a rider counts the driver again', 'sRtNoCount = true;', ''],
+    ['UFO rides', '&& !(v is CarUFO)', ''],
+    ['UFO and moving van drop the hold', '!RtRideCar(x.V));', '!RtSelfRouted(x.V));'],
+    ['no sampling keeps the lane household rule', '|| x.Hh && !RtSampleOn()', ''],
+    ['moving van rides', ' && !(v is CarMovingVan)', ''],
+    ['any vehicle rides', 'return RtSelfRouted(v) && !(v is CarUFO)', 'return !(v is CarUFO)'],
+    ['subclass of the drive action', 'a != null && a.GetType() == typeof(VehicleFollowSubPathRouteAction)', 'a is VehicleFollowSubPathRouteAction'],
+    ['another car in the action', 'a != null && a.RoutingObject == x.V', 'a != null'],
+    ['another route in the action', 'a != null && r != null && a.RouteToBeFollowed == r', 'a != null'],
+    ['a parked passenger counts as driver', 'y.V == x.V && y.Routing', 'y.V == x.V'],
+    ['a driver of another car', 'y.V == x.V && y.Routing', 'y.Routing'],
+    ['first of two drivers', 'if (x.Drivers != 1) x.Driver = null;', ''],
+    ['driver not checked', 'no = rc == null ? "no-routing-component" : RtDriveWhy(', 'no = rc == null ? "no-routing-component" : null; if (false) RtDriveWhy('],
+    ['driver answer ignored', 'if (RtCrosses(d, box)) return', 'if (false) return'],
+    ['a self-routing car gets the rider rule', '&& (x.V.RoutingComponent == null || !x.V.RoutingComponent.IsRouting)) return RtRider', ') return RtRider'],
+  ];
+  const mutSrc = resolve(SRC, '..', '..', '..', 'build', 'selftest', 'mutsrc');
+  cpSync(SRC, mutSrc, { recursive: true });
+  // control: the unmutated copy must compile and pass, else a red mutant proves nothing
+  if (!routeLegs('trigger', mutSrc)) { console.log('FAIL rider mutation control'); process.exit(1); }
+  console.log('rider mutation control: passed');
+  for (const [n, a, b] of ride) {
+    if (!rt.includes(a)) { console.log(`FAIL rider mutation anchor missing: ${n}`); survived++; continue; }
+    writeFileSync(join(mutSrc, 'CloudedRecloudTrigger.cs'), rt.replace(a, b));
+    let ok = true;   // a mutant that does not compile is not killed
+    try { ok = routeLegs('trigger', mutSrc); } catch { console.log(`does not compile: ${n}`); }
+    console.log(`${ok ? 'SURVIVED' : 'killed'} rider mutation: ${n}`);
+    if (ok) survived++;
+  }
+  const total = muts.length + wire.length + ride.length;
   console.log(`mutations: ${total - survived} killed, ${survived} survived`);
   process.exit(survived ? 1 : 0);
 }
 
-if (!run(core, '') || bad) process.exit(1);
+if (!run(core, '') || !routeLegs('trigger') || bad) process.exit(1);
 console.log(`recloudtrigger source shape ok (${shape.length} checks)`);

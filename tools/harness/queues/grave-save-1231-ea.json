@@ -1,17 +1,19 @@
 {
- "note": "grave-save-1231 (WRITTEN, NOT RUN): EA, Twinbrook new game, graves on a clouded lot, save with no hand page-in, reload. Pinned to clfinal1231d-ea169: repin to the set made after the fold. Correctness only. About 20 min.",
+ "note": "grave-save-1231 (WRITTEN, NOT RUN): EA, Twinbrook new game, graves on a clouded lot, save with no hand page-in, reload. Pinned to clfinal1231d-ea169: repin to the set made after the fold. Correctness only. About 20 min. BornUrns is a fallback, not active: it is dead by design while KeepUrns ships ON, so the proof line is KeepUrns' keepkind urnstone row.",
  "edition": "ea",
  "agentPackage": "game-copy/ts3agent.package.clfinal1231d-ea169",
  "gateBranch": "merge/clouding-final-1231",
  "rewind": "off",
  "rewindReason": "one job from the baseline save",
  "regexCases": {
-  "bornurn: mark pin obj=0x": {
+  "keepkind: lot=0x[0-9A-F]{16} kind=.*urnstone.* kept=[1-9]": {
    "match": [
-    "ts3fixes: bornurn: mark pin obj=0x8C41002E8A3EC4D0 urnstone: resident"
+    "ts3fixes: keepkind: lot=0x8C41002E8A3EC4D0 kind=urnstone kept=2 clouded=40",
+    "ts3fixes: keepkind: lot=0x8C41002E8A3EC4D0 kind=vehicle+urnstone kept=3 clouded=40"
    ],
    "noMatch": [
-    "ts3fixes: bornurn: mark lifted=2 pinned=0"
+    "ts3fixes: keepkind: lot=0x8C41002E8A3EC4D0 kind=vehicle kept=1 clouded=40",
+    "ts3fixes: keepkind: lot=0x8C41002E8A3EC4D0 kind=urnstone kept=0 clouded=40"
    ]
   },
   "save-guard: ERROR graves": {
@@ -95,10 +97,10 @@
    "run": {
     "repro": "recloud-grave-stay-tb"
    },
-   "timeoutMin": 75,
+   "timeoutMin": 75, "recloudAuto": true,
    "logRequire": {
     "clouded-ids: urn out lot=0x": 1,
-    "bornurn: mark pin obj=0x": 1
+    "keepkind: lot=0x[0-9A-F]{16} kind=.*urnstone.* kept=[1-9]": 1
    },
    "logForbid": {
     "clouded-ids: .* threw": 0,

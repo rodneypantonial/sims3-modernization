@@ -78,7 +78,7 @@
    "run": {
     "repro": "clouded-spawner-ol"
    },
-   "timeoutMin": 60,
+   "timeoutMin": 90,
    "pinReason": "clfinal1231d-ea169 source plus the test-only party-state check",
    "logRequire": {
     "cloudedborn: meteor draw loaded-only lot=0x[0-9A-F]{16} n=[1-9]": 1

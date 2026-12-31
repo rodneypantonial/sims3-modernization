@@ -168,8 +168,29 @@ export async function valueWindowStep(s: { cmd: string; args?: any; hollow?: str
 // without a mustMatch (review-fixes-1203 rf-br-owreset-hh 2026-12-03 passed on "hiddensafespot owreset: N/A (no hidden room
 // with an FGL spot)"). "naOk": true on a step where N/A is a fine answer (a read-only scan).
 export const NA_ANSWER = /^(?:[\w./'-]+(?: [\w./'-]+){0,3}: )?N\/A\b/;
-export function mustMatchFail(s: { cmd: string; mustMatch?: string; hollow?: string; naOk?: boolean }, r: { ok?: boolean; result?: unknown }): string | null {
+// One second lot on a farFrom miss (repro.ts). pick_lot again, at least m farther from the Sim than the lot that missed
+// (camera {lot: "far"} reports no id, so {{name}} could not follow it); the kept value then names the lot the camera is on.
+// null = no retry, the first miss stands: a NaN distance, a lot not taken from the last pick_lot, no second lot, a failed camera.
+// shortcut: m farther from the Sim does not promise more than m from the point; the second check decides.
+export async function farRetry(s: { cmd: string; args?: any; farFrom?: { from: string; m: number } }, lotArg: unknown, fail: string, picked: any, vars: Record<string, string>,
+  ag: (cmd: string, args: object) => Promise<{ ok?: boolean; result?: any }>): Promise<{ res: any; fail: string | null } | null> {
+  const name = /^lot:\{\{(\w+)\}\}$/.exec(String(lotArg))?.[1];
+  if (!s.farFrom || !/^hollow repro: camera lot is \d+ m /.test(fail) || !name || !picked || String(picked.id) !== vars[name]) return null;
+  const next = await ag('pick_lot', { role: picked.role, minDistance: Number(picked.distance) + s.farFrom.m });
+  if (!next?.ok || next.result?.id == null) return null;
+  const res = await ag(s.cmd, { ...s.args, lot: `lot:${next.result.id}` });
+  if (!res?.ok) return null;
+  vars[name] = String(next.result.id);
+  return { res, fail: mustMatchFail(s, res) };
+}
+// "farFrom": {"from": "<x>,<z>", "m": N} on a camera {lot} step: the answer's lot_centre must be more than N m from that point, else HOLLOW
+export function mustMatchFail(s: { cmd: string; mustMatch?: string; hollow?: string; naOk?: boolean; farFrom?: { from: string; m: number } }, r: { ok?: boolean; result?: unknown }): string | null {
   if (!r?.ok) return null;
+  if (s.farFrom) {
+    const [x, z] = s.farFrom.from.split(',').map(Number), c = (r.result as { lot_centre?: { x?: number; z?: number } })?.lot_centre;
+    const d = Math.hypot(Number(c?.x) - x, Number(c?.z) - z);
+    if (!(d > s.farFrom.m)) return `hollow repro: camera lot is ${Math.round(d)} m from ${s.farFrom.from}, want more than ${s.farFrom.m} m`;
+  }
   const na = s.cmd === 'reflect_call' && !s.naOk && typeof r.result === 'string' && NA_ANSWER.test(r.result);
   if (!s.mustMatch) return na ? `hollow repro: ${s.hollow ? `${s.hollow}; ` : ''}repro step reflect_call answered N/A: ${String(r.result).slice(0, 300)}` : null;
   const text = typeof r.result === 'string' ? r.result : JSON.stringify(r.result);
@@ -190,8 +211,9 @@ export function mustMatchOnPoll(s: { cmd: string; args?: unknown; mustMatch?: st
 // "left 0" race (2026-12-11, ~150 repros): a mustMatch that wants `status left 0` can read while a second mark re-clouds lots
 // (left 1..n, the fill still draining). Such a step is re-asked every 3 s for up to 60 s (or "mustMatchRetryS": N, 0 = off)
 // before it FAILs; the assertion keeps its strength (the fill must reach 0), only the read is no longer a single sample.
+// The same for `marks [1-9]` (2026-12-31, 302 steps ask right after picker_play): the mark runs some seconds after the game goes live.
 export const mustMatchRetryS = (s: { mustMatch?: string; mustMatchRetryS?: number }): number =>
-  s.mustMatch ? (s.mustMatchRetryS ?? (/\bleft 0\b/.test(s.mustMatch) ? 60 : 0)) : 0;
+  s.mustMatch ? (s.mustMatchRetryS ?? (/\bleft 0\b|\bmarks \[1-9\]/.test(s.mustMatch) ? 60 : 0)) : 0;
 export async function mustMatchRetry<R extends { ok?: boolean; result?: unknown }>(s: { cmd: string; mustMatch?: string; hollow?: string; mustMatchRetryS?: number }, r: R,
   redo: () => Promise<R>, sleep: (ms: number) => Promise<unknown>, now: () => number = Date.now, everyS = 3): Promise<{ r: R; fail: string | null }> {
   const limit = mustMatchRetryS(s) * 1000, t0 = now();
@@ -217,6 +239,8 @@ export function verdictFail(expect: string | undefined, r: { ok?: boolean; resul
 }
 
 // repro.ts logMatch answer: only the matched text (its last line), so an until or mustMatch on it never sees text outside args.match
+// step "native_log" {match}: the last 20 lines of this run's ts3native.log that match, oldest first
+export const nativeLogAnswer = (text: string, match: string): string[] => { const re = new RegExp(match); return text.replace(/\r/g, '').split('\n').filter(l => re.test(l)).slice(-20); };
 export const logMatchAnswer = (text: string, match: string): string => `log_match: ${text.replace(/\r/g, '').match(new RegExp(match, 'm'))?.[0].split('\n').at(-1) ?? 'none'}`;
 
 // repros.json regex lint (2026-11-24 bp-dmx2s-venueclock-1 FAILed twice on an unescaped mustMatch /"adopted":[{/): every
@@ -320,6 +344,7 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
   // a log_match until / mustMatch is checked on the logMatch answer of its args.match cases (the rerun6 ts3fixes: prefix form is caught)
   const ev = 'cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 (out|stays in: )', evLine = 'ts3fixes: cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 stays in: recloud: refused';
   const evStep = (u: string, cases = true) => [{ id: 'x', regexCases: cases ? { [ev]: { match: [evLine], noMatch: ['ts3fixes: other'] } } : undefined, steps: [{ cmd: 'log_match', args: { match: ev }, until: { cmd: 'log_match', args: { match: ev }, all: [{ path: '', matches: u }] } }] }];
+  assert.deepEqual(nativeLogAnswer('a 1\r\nb\r\na 2\r\n', '^a \\d$'), ['a 1', 'a 2']); assert.deepEqual(nativeLogAnswer('b\n', '^a'), []);
   assert.equal(logMatchAnswer(`a\r\n${evLine}\r\n`, ev), 'log_match: cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 stays in: ');
   assert.deepEqual(reproRegexErrors(evStep('^log_match: cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 (out|stays in: )')), []);
   assert.match(reproRegexErrors(evStep('^log_match: ts3fixes: cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 (out|stays in: )')).join('\n'), /matches no logMatch answer/);
@@ -434,6 +459,9 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
   assert.equal(na('hiddensafespot owresult: Ann Kerr lot Eugi\'s room 0 hidden=False bad=False doing nothing; owresethidden on; FIXED (the Sim stands outside the hidden room)'), null);
   assert.equal(na('goal: lot A\n  entry point outside: teleport ok\nN/A (no closed room on this lot): closed 0'), null);  // N/A not at the start
   assert.equal(na('hiddensafespot owreset: N/A (no hidden room with an FGL spot)', { naOk: true }), null);
+  const far = (x: number) => mustMatchFail({ cmd: 'camera', farFrom: { from: '100,100', m: 700 } }, { ok: true, result: { lot_centre: { x, y: 0, z: 100 } } });
+  assert.equal(far(801), null); assert.match(far(800)!, /^hollow repro: camera lot is 700 m/);
+  assert.match(mustMatchFail({ cmd: 'camera', farFrom: { from: '1,1', m: 700 } }, { ok: true, result: {} })!, /^hollow repro/);
   assert.equal(mustMatchFail({ cmd: 'game_state' }, { ok: true, result: 'N/A' }), null);  // only reflect_call answers
   assert.match(mm('FIXED', 'trap: N/A (lot Air Spray has no hidden room)') ?? '', /^hollow repro: answered N\/A; repro step reflect_call answer does not match/);
   assert.equal(mustMatchFail({ cmd: 'c', mustMatch: 'x' }, { ok: false }), null);
@@ -467,7 +495,7 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
     calls = 0;
     const plain = await mustMatchRetry({ cmd: 'reflect_call', mustMatch: 'left [1-9]' }, { ok: true, result: 'left 0' }, async () => (calls++, { ok: true, result: 'left 0' }), async () => {}, () => 0);
     assert.match(plain.fail ?? '', /does not match/); assert.equal(calls, 0);
-    assert.equal(mustMatchRetryS({ mustMatch: 'x left 0 y' }), 60); assert.equal(mustMatchRetryS({ mustMatch: 'left 0', mustMatchRetryS: 0 }), 0); assert.equal(mustMatchRetryS({ mustMatch: 'left [0-9]+' }), 0);
+    assert.equal(mustMatchRetryS({ mustMatch: 'x left 0 y' }), 60); assert.equal(mustMatchRetryS({ mustMatch: 'left 0', mustMatchRetryS: 0 }), 0); assert.equal(mustMatchRetryS({ mustMatch: 'left [0-9]+' }), 0); assert.equal(mustMatchRetryS({ mustMatch: 'status left [0-9]+ marks [1-9]' }), 60);
   }
   console.log('fixes-require selftest: PASS');
 })();

@@ -228,8 +228,8 @@ namespace Ts3Fixes
 
         // the running op was started by the game, not by a harness step
         static bool RtGameOp(ulong id) { return RecloudCore.GameOp(id, RtOurs(id), sCb2FeedLot, sScRunning) || RtFeedOp(id); }
-        // the stone and docked-houseboat feeds: a unit feed covers its port and houseboat lot
-        static bool RtFeedOp(ulong id) { return id != 0 && (sStRcLot == id || sHlFeed != 0 && (id == sHlFeed || id == sRcUnitHb || id == sRcUnitPort)); }
+        // the stone, EP-venue and docked-houseboat feeds: a unit feed covers its port and houseboat lot
+        static bool RtFeedOp(ulong id) { return id != 0 && (sStRcLot == id || sEvrRunning == id && sRcJob == sEvrJob || sHlFeed != 0 && (id == sHlFeed || id == sRcUnitHb || id == sRcUnitPort)); }
         static string RtStay(ulong id, string why) { return RecloudCore.GameStay(why, !RtOurs(id) && RtGameOp(id)); }
         static bool KoOurs(ulong id) { return KoOn() && RtGameOp(id); }
 

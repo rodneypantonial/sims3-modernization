@@ -77,7 +77,7 @@
 // ts3agent package copied into build/ts3agent.package before the game starts, put back at the end (night-plan.ts, 2026-11-24).
 // --agent-package <path> sets it on every job without its own (night-plan.ts passes the chain's agent; ignored in vanilla mode).
 // recloudAuto: true keeps the in-play re-cloud trigger (switch cloudedrecloudauto, docs/416) on in this job; every other job (no
-//   recloud-auto: repro step either) sets it off after the counter gate and after each mid-job reload, read back
+//   recloud-auto: string in run or repro steps; offOnPurpose.cloudedrecloudauto keeps it off) sets it off after the counter gate and after each mid-job reload, read back
 // probeTestSqueeze: true starts ts3probe with --test-squeeze, the only switch that allows its TEST-ONLY address-space squeeze
 // (docs/51 §635, Atlas docs/040 §8 T1b); every other job's probe refuses it.
 // logForbid: { "<regex>": max lines } over the same copy (0 = the line must not appear, e.g. a replay audit MISMATCH); more turns the row FAIL.
@@ -251,13 +251,16 @@
 // At the end the Bin ts3native.asi and ts3native.ini found at the start are put back as a pair (copies in probe-out/queue/bin-before/;
 // until 2026-10-24 the asi came from native/ts3native/out/, which left an old build next to a job ini in Bin). The restored asi is
 // named from docs/data/builds.json; a WARN line says when it is not a release build. Windows-only by nature (TS3W.exe, taskkill).
+import { recloudAutoFor } from './recloud-auto.ts';
+import { reproIds } from './audit/lint-util.ts';
 import { diskGate, sweepSaves } from './cleanup.ts';
+import { sweepClaimed } from './scratch-files.ts';
 import { backupGate } from './backup-docs.ts';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { appendFileSync, copyFileSync, cpSync, createWriteStream, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readSync, openSync, closeSync, realpathSync, symlinkSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { basename, dirname, join, normalize, resolve, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, normalize, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import { CSV_HEADER, csvLine, summarize, type AgeRow } from './age-report.ts';
 import { ledgerReport } from './mono-ledger-report.ts';
@@ -556,7 +559,7 @@ function tuningPinMiss(j: { fixesPackage?: string; logRequire?: Record<string, n
 }
 
 // every top-level job key queue.ts reads (Job type plus the optional extras); anything else is a typo or a profile key at the wrong level
-const JOB_KEYS = new Set(['id', 'recloudAuto', 'foldGroup', 'soloRepro', 'needs', 'lotTypePair', 'memAtLoad', 'sweepRewind', 'sweepResumeOf', 'atlasRequires', 'preflightGone', 'preflightExternal', 'clearUserDirs', 'atlasSet', 'dogfood', 'quitsGame', 'note', 'expectHang', 'asi', 'ini', 'defaultIni', 'optionsIni', 's3ppIni', 's3ssToml', 'apexProfiler', 'apexToml', 'dxvkConf', 'd3d9Dll', 'gameArgs', 'launch', 'fixes', 'fixesBuild', 'fixesPackage', 'iniBase', 'scriptErrorsAllow', 'fixesRequire', 'save', 'content', 'ccSet', 'ccLots', 'modSet', 'callSites', 'run', 'saveMatrix', 'pin', 'pinReason', 'rerunOf', 'shadowCheck', 'timeoutMin', 'minCounters', 'nativeRequire', 'logRequire', 'logForbid', 'logReport', 'neverLogControl', 'apexLogRequire', 'apexLogForbid', 'regexCases', 'noiseCheck', 'earlyGates', 'report', 'routingFailFast', 'scriptErrorsMax', 'scriptErrorsReport', 'scriptErrorsReportBefore', 'stopQueueOnFail', 'crashHunt', 'reuseSession', 'rewind', 'releaseDefaults', 'skipIfMissing', 'ourMods', 'agentArm', 'recordGif', 'rewindRequire', 'rewindAt', 'checkAt', 'expectFail', 'expectFailSeen', 'expectCrash', 'agentPackage', 'extraAsi', 'probeTestSqueeze', 'neverLogAllow', 'pairMismatch']);
+const JOB_KEYS = new Set(['id', 'recloudAuto', 'offOnPurpose', 'foldGroup', 'soloRepro', 'needs', 'lotTypePair', 'memAtLoad', 'sweepRewind', 'sweepResumeOf', 'atlasRequires', 'preflightGone', 'preflightExternal', 'clearUserDirs', 'atlasSet', 'dogfood', 'quitsGame', 'note', 'expectHang', 'asi', 'ini', 'defaultIni', 'optionsIni', 's3ppIni', 's3ssToml', 'apexProfiler', 'apexToml', 'dxvkConf', 'd3d9Dll', 'gameArgs', 'launch', 'fixes', 'fixesBuild', 'fixesPackage', 'iniBase', 'scriptErrorsAllow', 'fixesRequire', 'save', 'content', 'ccSet', 'ccLots', 'modSet', 'callSites', 'run', 'saveMatrix', 'pin', 'pinReason', 'rerunOf', 'shadowCheck', 'timeoutMin', 'minCounters', 'nativeRequire', 'logRequire', 'logForbid', 'logReport', 'neverLogControl', 'apexLogRequire', 'apexLogForbid', 'regexCases', 'noiseCheck', 'earlyGates', 'report', 'routingFailFast', 'scriptErrorsMax', 'scriptErrorsReport', 'scriptErrorsReportBefore', 'stopQueueOnFail', 'crashHunt', 'reuseSession', 'rewind', 'releaseDefaults', 'skipIfMissing', 'ourMods', 'agentArm', 'recordGif', 'rewindRequire', 'rewindAt', 'checkAt', 'expectFail', 'expectFailSeen', 'expectCrash', 'agentPackage', 'extraAsi', 'probeTestSqueeze', 'neverLogAllow', 'pairMismatch']);
 // ---- vanilla mode (docs/236): what a job may not ask for without ts3native/ts3fixes, and the checks the row names as N/A
 // results md cell: at most `max` chars, cut at an item boundary (", " / "; " / "<br>") and marked, never inside a number
 // (docs/277 §1: the cut at 400 turned aut_l0_pairn_hh 397 / 3163 into "3" / "316"; full values stay in the jsonl row)
@@ -566,8 +569,7 @@ export const mdCell = (x: string, max = 400) => {
   const head = t.slice(0, max), at = Math.max(head.lastIndexOf(', '), head.lastIndexOf('; '), head.lastIndexOf('<br>'));
   return `${at > 0 ? head.slice(0, at) : head} [cut: full row in the jsonl]`;
 };
-// docs/416: the in-play re-cloud trigger re-clouds lots on its own; a job that does not test it runs with it off (job key
-// recloudAuto: true or a "recloud-auto:" harness step anywhere in the job's run turns it on). null = no ts3fixes in the job
+export { recloudAutoFor };
 // save-matrix.ts --script-on names of a job
 export const scriptOnOf = (matrix: unknown): string[] => { const m = Array.isArray(matrix) ? matrix.map(String) : [], i = m.indexOf('--script-on'); return i < 0 ? [] : (m[i + 1] ?? '').split(',').filter(Boolean); };
 // the ON-side reload check restarts the game, so it needs the job's --script-on again
@@ -580,10 +582,6 @@ const SCRIPT_NEEDS: Record<string, { key: string; on: (j: { recloudAuto?: true; 
 // mutant: ["a switch with its trigger off passes", "!SCRIPT_NEEDS[n].on(j)", "false"]
 export const scriptNeedsOff = (j: { recloudAuto?: true; run?: any }): string =>
   scriptOnOf(j.run?.matrix).filter(n => SCRIPT_NEEDS[n] && !SCRIPT_NEEDS[n].on(j)).map(n => `--script-on ${n} needs job key ${SCRIPT_NEEDS[n].key}`).join('; ');
-export function recloudAutoFor(j: { recloudAuto?: true; run?: unknown }, noOurs: boolean): boolean | null {
-  if (noOurs) return null;
-  return j.recloudAuto === true || JSON.stringify(j.run ?? {}).includes('recloud-auto:');
-}
 
 // a `patches` reply can take over 8 s (cvl-townie-1228, at the menu): wait as long as a repro step does, and say when it was slow
 // mutant: ["a slow patches reply is cut off at 8 s", "want }, 60_000)", "want }, 8000)"]
@@ -1287,7 +1285,7 @@ export const savedName = (line: string) => line.match(/^\d\d:\d\d:\d\d saved (\S
 // read made it "Â§" and the early check missed every "§44" rule, bp-vbowner-correct-1 m1124b 2026-11-24)
 // docs/12387: the counter's last sample line (its other lines are not samples)
 function lastVisitorCount(text: string): string | undefined { return text.match(/visitor-count: sample=.*/g)?.pop(); }
-// docs/416 sec. 10: the longest acting Sim check of the job (that step has no time stop)
+// docs/416 sec. 11: the longest acting Sim check of the job (that step has no time stop)
 function simCheckMax(text: string): string | undefined {
   const l = [...text.matchAll(/recloud sim-check caller=.* total-ms=([0-9.]+) worst-ms=([0-9.]+)/g)];
   return l.length ? `recloud sim-check: lines=${l.length} total-ms max=${Math.max(...l.map(m => +m[1]))} worst-ms max=${Math.max(...l.map(m => +m[2]))}` : undefined;
@@ -1899,6 +1897,7 @@ export const missingWorlds = (steps: unknown, has: (f: string) => boolean): stri
 // InstalledWorlds (atlas-born-paged-1126 was refused for Sunset Valley); game root = Bin/../..
 export function worldInstalled(f: string, user: string, gameRoot: string): boolean {
   if (existsSync(join(user, 'InstalledWorlds', f))) return true;
+  if (!isAbsolute(gameRoot)) return false; // off Windows the folder of a C:\ path is '.': that would list the repo
   const shipped = (d: string) => existsSync(join(d, 'GameData', 'Shared', 'NonPackaged', 'Worlds', f));
   if (shipped(gameRoot)) return true;
   try { return readdirSync(gameRoot, { withFileTypes: true }).some(e => e.isDirectory() && shipped(join(gameRoot, e.name))); } catch { return false; }
@@ -2666,7 +2665,7 @@ if (values['self-check']) {
       assert.doesNotThrow(() => parseQueue([{ id: 'v', asi: 'x', save: 'S', neverLogAllow: al, regexCases: rc, run: { soak: { minutes: 1 } } }]));
       assert.throws(() => parseQueue([{ id: 'v', asi: 'x', save: 'S', neverLogAllow: al, regexCases: {}, run: { soak: { minutes: 1 } } }]), /no case for/);
     }
-    const cpp = readFileSync(join(import.meta.dirname, '../../native/ts3native/clouded.cpp'), 'utf8');
+    const cpp = ['clouded.cpp', 'clouded-sliced-ops.inl'].map(f => readFileSync(join(import.meta.dirname, '../../native/ts3native', f), 'utf8')).join('\n');
     const guard = readFileSync(join(import.meta.dirname, '../../mods/ts3fixes/src/CloudedSaveGuard.cs'), 'utf8');
     const guardCore = readFileSync(join(import.meta.dirname, '../../mods/ts3fixes/src/CloudedSaveGuardCore.cs'), 'utf8');
     const recloud = readFileSync(join(import.meta.dirname, '../../mods/ts3fixes/src/CloudedRecloud.cs'), 'utf8');
@@ -3640,6 +3639,7 @@ assert.throws(() => parseQueue([{ ...pj('n'), memAtLoad: 'yes' }]), /memAtLoad/)
       assert.equal(scriptNeedsOff({ run: { matrix: ['--script-on', 'savestackmap'] } }), ''); }
     assert.equal(recloudAutoFor({ recloudAuto: true }, false), true, 'queue key: on');
     assert.equal(recloudAutoFor({ run: { repro: { steps: [{ op: 'recloud-auto:now' }] } } }, false), true, 'a recloud-auto: step: on');
+    assert.equal(recloudAutoFor({}, false, [{ cmd: 'x', args: ['recloud-auto:now'] }]), true, 'the repro steps count too');
     assert.equal(recloudAutoFor({ recloudAuto: true, run: { x: 'recloud-auto:status' } }, true), null, 'vanilla / ourMods false: untouched');
     assert.throws(() => pj({ agentPackage: 'game-copy/x.asi' }), /agentPackage/);
     const adb = [{ name: 'ts3agent.package.t1', kind: 'ts3agent', sha256: 'ab'.repeat(32), created: '' }] as Build[];
@@ -4618,6 +4618,7 @@ if (!values['dry-run'] && !VANILLA) {
 // test saves / worlds this queue names are moved in from the harness stores; queue end (or exit) moves them out and puts configs back
 if (PLAYER_GUARD) {
   if (playerPending()) await closeGame(); // the killed queue's game may still run
+  { const l = sweepClaimed(USER); if (l) log(l); } // a killed job's scratch saves
   try { for (const l of playerGuardStart(resolve(file), ROOT)) log(l); playerHeld = true; } catch (e) { console.error(`player baseline: ${(e as Error).message}`); process.exit(4); }
 }
 // docs/270 §41: Bin state player-rewind once a player record (this queue's or chain.ts's) holds both bridge.conf; refused = fresh starts
@@ -5213,7 +5214,7 @@ for (const [n, j] of jobs.entries()) {
     const gate = counterGate(c0, j.minCounters);
     if (gate) throw new Error(`${gate}; refused, nothing run`);
     // docs/416: the re-cloud trigger off unless this job tests it (a fresh game start reads the tuning default), read back
-    const rcAuto = recloudAutoFor(j, noOurs(j));
+    const rcAuto = recloudAutoFor(j, noOurs(j), reproIds(j).flatMap(id => REPROS.find(r => r.id === id)?.steps ?? []), queueJson?.offOnPurpose);
     const setRecloudAuto = async () => {
       if (rcAuto === null) return;
       const { got, why } = await recloudReadBack(agent, rcAuto, t => log(`${j.id}: ${t}`));
@@ -5468,7 +5469,7 @@ for (const [n, j] of jobs.entries()) {
     const c1 = afterRun?.native ?? await get('native');
     if (j.nativeRequire) row.nativeDelta = nSegs.length ? sumDeltas([...nSegs, flatDelta(nFrom, c1)]) : flatDelta(c0, c1);
     // no world loaded (save "menu", e.g. the dxdiag-cache menu arms 11-17): no route plan can run, so 0 async jobs is no void
-    const idle = j.run.menuMemory || j.run.matrix || noOurs(j) || !j.save || j.save === 'menu' || earlyStopKeepsFail(row.verdict, c1) ? '' : asyncIdle(jobIniText, c0, c1, !!j.quitsGame); // the hook can still fail after the check: plans prove it ran
+    const idle = j.run.menuMemory || j.run.matrix || noOurs(j) || j.pairMismatch /* ts3fixes turned itself off, nothing plans async */ || !j.save || j.save === 'menu' || earlyStopKeepsFail(row.verdict, c1) ? '' : asyncIdle(jobIniText, c0, c1, !!j.quitsGame); // the hook can still fail after the check: plans prove it ran
     if (idle) { row.verdict.push(`FAIL: ${idle}`); row.selfCheckFail = idle; }
     // forced repro loops exercise one path: a default-on feature the job's own ini does not name may idle there (2026-10-25:
     // DeferFootprint voided the boat and Overwatch verify jobs), so it is a note; natural and bundle runs keep the void
@@ -5831,6 +5832,7 @@ for (const b of ledgerBlocks) appendFileSync(md, b);
 if (rwGroups.size && !values['dry-run']) { const l = rewindSummary({ ...rwRun, groups: new Set(rwGroups.values()).size, members: rwGroups.size, jobs: jobs.length }); log(l); appendFileSync(md, `\n${l}\n`); }
 if (stopWhy) appendFileSync(md, `\nStopped: ${stopWhy}.\n`);
 log(`results: ${jsonl}, ${md}`);
+if (!values['dry-run'] && !gameRunning()) { const l = sweepClaimed(USER); if (l) log(l); } // a failed or timed-out job's scratch saves; a running game is never closed for this, the next start sweeps
 if (!values['dry-run'] && !process.env.TS3_SMOKE_PARENT) log(`end sweep: ${sweepSaves()}`); // harness saves, dumps, frames older than 3 d (docs/283)
 publishAtEnd(queueName);
 process.exit(exitCode);

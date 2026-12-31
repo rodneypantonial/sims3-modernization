@@ -1,6 +1,6 @@
 # proof-j6-1231: J6 aged-lot clouding proof
 
-Job `cloud-j6-aged-sv` (tools/harness/repros.json), queue `tools/harness/queues/proof-j6-1231-ea.json`, pin clfinal1231d-ea169. Not run. Job `cloud-j6b-ce-ol` added. About 33 + 15 min (estimate).
+Job `cloud-j6-aged-sv` (tools/harness/repros.json), queue `tools/harness/queues/proof-j6-1231-ea.json`, pin clfinal1231d-ea169. Not run. About 33 min (estimate). Job `cloud-j6b-ce-ol` was added, then cut (release-tests-fix-1231): its checks are HOLLOW steps in `clouded-spawner-ol`, run by `cloud-fp-meteor-ol` (proof-fireparty-1231-ea, fixes package fireparty1231-ea169: same tuning, clfinal1231d source plus party-state check). `ce-catchup` was a queue `logRequire` (FAIL when absent), now HOLLOW. "J6b" below means those steps.
 
 ## Switch to evidence
 | Switch | Evidence |

@@ -94,7 +94,7 @@ namespace Ts3Fixes
 
         // one re-clouded lot of this session
         sealed class RcKept { public ulong Container; public GameObject Item; public int Kind; public uint Slot; }
-        sealed class RcLot { public ulong Id; public List<ulong> Dropped; public long PendT0; public int PendN; public bool PendTold; public List<string> Census; public List<RcKept> Kept; public List<string> KeptLayout; public bool Same; public List<string> Pose; public Dictionary<string, string> Refs, State; public long OutT; public Dictionary<ulong, RecloudCore.FxSlot> FxSlots; public bool RhKept; public Dictionary<ulong, bool> KeepIds; }
+        sealed class RcLot { public ulong Id; public Dictionary<ulong, bool> RhIds; public List<ulong> Dropped; public long PendT0; public int PendN; public bool PendTold; public List<string> Census; public List<RcKept> Kept; public List<string> KeptLayout; public bool Same; public List<string> Pose; public Dictionary<string, string> Refs, State; public long OutT; public Dictionary<ulong, RecloudCore.FxSlot> FxSlots; public bool RhKept; public Dictionary<ulong, bool> KeepIds; }
         static readonly Dictionary<ulong, RcLot> sRcLots = new Dictionary<ulong, RcLot>();
         // D3 baseline: census lines when the lot's born page-in check passed this session
         static readonly Dictionary<ulong, List<string>> sRcBorn = new Dictionary<ulong, List<string>>();
@@ -632,6 +632,29 @@ namespace Ts3Fixes
             if (g != null && !g.HasBeenDestroyed && g.LotCurrent != null) lots[g.LotCurrent] = true;
         }
 
+        // Wishes fill the household walk: about 1,000 active nodes per Sim, 12 walk nodes each, so a household of eight passed the cap and no lot
+        // of the town could go out. Left out is only what cannot name a lot the walk does not reach anyway:
+        // - DreamsAndPromisesManager.mReferenceList: the same nodes as mActiveNodes by their three ids (EA adds and removes both together and
+        //   rebuilds it from mActiveNodes at load);
+        // - a wish's data list (strings and ids);
+        // - a wish's event listener with no target and no completion event: it names the wisher, whom the node names too.
+        const int kRcHouseCap = 100000;   // as the other reference walks (RcDangling, CiStep)
+        static readonly FieldInfo sRcWishIndex = typeof(Sims3.Gameplay.DreamsAndPromises.DreamsAndPromisesManager).GetField("mReferenceList", BindingFlags.Instance | BindingFlags.NonPublic);
+        static void WishWalkDrop(object node, List<object> kids)
+        {
+            if (node is Sims3.Gameplay.DreamsAndPromises.DreamsAndPromisesManager)
+            {
+                object index = sRcWishIndex == null ? null : sRcWishIndex.GetValue(node);
+                for (int i = kids.Count - 1; i >= 0; i--) if (ReferenceEquals(kids[i], index)) kids.RemoveAt(i);
+            }
+            else if (node is Sims3.Gameplay.DreamsAndPromises.ActiveDreamNode)
+                for (int i = kids.Count - 1; i >= 0; i--)
+                {
+                    Sims3.Gameplay.EventSystem.EventListener l = kids[i] as Sims3.Gameplay.EventSystem.EventListener;
+                    if (l != null ? l.TargetObject == null && l.CompletionEvent == null : kids[i] is List<Sims3.Gameplay.DreamsAndPromises.ActiveDreamNode.DataListEntry>) kids.RemoveAt(i);
+                }
+        }
+
         // RcReach as a resumable walk (docs/416 §5: the in-play trigger's pre-check walks it in slices). Step(untilUs) walks until the
         // deadline (read every 64 nodes; long.MaxValue = to the end): 1 = done, 0 = past the cap (incomplete), -1 = more to walk.
         sealed class RcReacher
@@ -654,7 +677,7 @@ namespace Ts3Fixes
                 {
                     if (untilUs != long.MaxValue && (nodes & 63) == 0 && CbNowUs() >= untilUs) return -1;
                     Count = nodes + 1;
-                    if (++nodes > cap) return 0;
+                    if (++nodes > cap) return Over(null);
                     KeyValuePair<object, int> e = q.Dequeue();
                     if (e.Key is Lot && e.Value > 0) { if (lotObjects) lots[e.Key] = true; continue; }
                     if (e.Value > 0)
@@ -671,16 +694,23 @@ namespace Ts3Fixes
                         if (!lotObjects) HwIdLot(e.Key, lots);   // household walks: a wish or opportunity target held only by id
                     }
                     if (e.Value >= maxDepth) continue;
-                    if (!RecloudCore.Children(e.Key, kids, cap - nodes - q.Count)) return 0;
+                    if (!RecloudCore.Children(e.Key, kids, cap - nodes - q.Count)) return Over(e.Key);
                     if (!lotObjects) OppWalkDrop(e.Key, kids);
+                    if (!lotObjects) WishWalkDrop(e.Key, kids);
                     foreach (object v in kids)
                     {
                         RecloudCore.Enqueue(v, e.Value + 1, seen, q);
                     }
                     // every queued node is dequeued and counted: past the cap now = past it at the end (same answer, sooner)
-                    if (nodes + q.Count > cap) return 0;
+                    if (nodes + q.Count > cap) return Over(e.Key);
                 }
                 return 1;
+            }
+            // over the cap no lot can go out at all, so the log names what filled the walk: the object it stopped at and the most frequent types
+            int Over(object at)
+            {
+                if (!lotObjects) DiagLine("recloud: household walk over its cap nodes=" + nodes + " queued=" + q.Count + " cap=" + cap + " at=" + (at == null ? "-" : at.GetType().Name) + " kids=" + kids.Count + " most:" + RecloudCore.TopTypes(seen.Keys, 6));
+                return 0;
             }
         }
 
@@ -751,7 +781,7 @@ namespace Ts3Fixes
                     roots.Add(hh);
                     foreach (Sim sim in hh.AllActors) if (sim != null) roots.Add(sim);
                     foreach (SimDescription d in hh.AllSimDescriptions) if (d != null) roots.Add(d);
-                    cur = new RcReacher(roots, 6, 60000, false, W.House, W.HouseVia);
+                    cur = new RcReacher(roots, 6, kRcHouseCap, false, W.House, W.HouseVia);
                     houseUs0 = SoFar();
                     phase = 3;
                 }
@@ -873,6 +903,7 @@ namespace Ts3Fixes
             List<ulong> now = new List<ulong>();
             int nn = CloudedIc.LotCount(Lo(id), Hi(id));
             for (int k = 0; k < nn; k++) now.Add(CloudedIc.LotObject(Lo(id), Hi(id), k));
+            RkTrim(id, now);   // docs/1003: the census was trimmed by RkBegin; the kept rabbit holes are no change
             g = RcGen(id);
             if (id == sWsLot && !sWsHold && sWsRawEnd == RecloudTriggerCore.kEndFar) sWsFar++;   // test only: sWsLot is set by walk-hold alone
             if (g == 0 || g != gen) RcStaleLog(id, gen, g);
@@ -917,7 +948,7 @@ namespace Ts3Fixes
             foreach (Sim sim in hh.AllActors) if (sim != null) roots.Add(sim);
             foreach (SimDescription d in hh.AllSimDescriptions) if (d != null) roots.Add(d);
             long t0 = CbNowUs();
-            complete = RcReach(roots, 6, 60000, false, lots, via);   // wishes walked with the household: a wish-reached lot always holds (12-10)
+            complete = RcReach(roots, 6, kRcHouseCap, false, lots, via);   // wishes walked with the household: a wish-reached lot always holds (12-10)
             RcCost("rcwalk-house", 0, sRcReachNodes, 0, CbNowUs() - t0);   // docs/389 R2
             RcWalkNote(false, CbNowUs() - t0);   // docs/1056 step 1
             return lots;
@@ -1775,7 +1806,7 @@ namespace Ts3Fixes
             }
             if (stepped) yield return true;
             sRcStageCur = "capture";   // docs/1056 step 1: step label only (pose, refs, Global hold), no line
-            List<string> pose = RcPose(id);
+            List<string> pose = RcPose(id, RkOn(id) ? sRkKeep : null);
             Dictionary<string, string> fieldRefs = RcRefs(vector);
             if (stepped) { FpoGlobalHold(vector); yield return true; }   // F step 3: the census is known, the Global timers of its objects are held
             if (stepped)
@@ -1785,7 +1816,7 @@ namespace Ts3Fixes
                 sRcStageCur = "reset";   // docs/1056 step 1: step label only, no line
                 IEnumerator<bool> rs = FpoResetIter(lot, vector, rw, rn);
                 while (rs.MoveNext()) yield return true;
-                if (rn[0] > 0) { vector.Clear(); before = RcCensus(id, vector); RkTrim(id, vector); pose = RcPose(id); fieldRefs = RcRefs(vector); FpoGlobalHold(vector); }   // a reset may destroy: the census is read again, new timers held
+                if (rn[0] > 0) { vector.Clear(); before = RcCensus(id, vector); RkTrim(id, vector); pose = RcPose(id, RkOn(id) ? sRkKeep : null); fieldRefs = RcRefs(vector); FpoGlobalHold(vector); }   // a reset may destroy: the census is read again, new timers held
                 if (rw[0] != null)
                 {
                     c[kRcRefused]++;
@@ -1806,7 +1837,7 @@ namespace Ts3Fixes
                 rkKinds = "sail";
                 rkWhy = HsKeepPlan(id, vector, out rkKept);
                 if (rkWhy != null) { c[kRcRefused]++; string hl = "recloud refused lot=0x" + id.ToString("X16") + ": " + rkWhy; DiagLine(hl); ans[0] = "recloud: " + hl; yield break; }
-                pose = RcPose(id, rkKept);
+                pose = RcPose(id, CloudedRhCloudCore.Join(rkKept, RkOn(id) ? sRkKeep : null));   // docs/1003 sec. 11: a port may keep rabbit holes too
             }
             List<ulong> rkDrop = rkKept == null ? vector : CloudedCore.RecloudKeepDrop(vector, rkKept);
             string why = null;
@@ -1823,6 +1854,7 @@ namespace Ts3Fixes
                 if (rkKept != null) rf.StoneLot = CloudedCore.RecloudStoneFact(rf.StoneLot, RkStonesKept(lot, rkKept), rkKinds);   // docs/370 §215.3: only a keep op that keeps the live stone
                 if (sRcUnitHb != 0 && id == sRcUnitHb) rf.Houseboat = CloudedCore.kNo;   // docs/370 §78.2: the unit op lifts the houseboat-lot rule
                 int r = CloudedCore.RecloudDecide(rf);
+                if (r == CloudedCore.kCloudable && RtGameOp(id)) r = RtRingGate(lot, r);   // docs/handoff/recloud-gap-1231
                 if (r == CloudedCore.kCloudable) r = CloudedCore.HeldGate(r, CldHeld(lot, Household.ActiveHousehold, false));   // docs/370 §167 hard check; household things: OhRefusal
                 sRcLastReason = r;
                 if (r == CloudedCore.kPendingRoutes) why = CloudedCore.Name(r) + RcHouseholdRouters();
@@ -1945,6 +1977,8 @@ namespace Ts3Fixes
             }
             else RcLapBegin();
             if (stepped && why == null) why = FlRefusal(lot);   // docs/1002 G6: sim time passed over the frozen steps; a festival window, kick or notice that opened meanwhile keeps the lot
+            // the ring again at the commit: the walk, route wait and freeze run over many sim steps, and RcStale only sees the trigger's wider band flip
+            if (why == null && RtGameOp(id)) { int rg = RtRingGate(lot, CloudedCore.kCloudable); if (rg != CloudedCore.kCloudable) { sRcLastReason = rg; why = CloudedCore.Name(rg); } }
             RcLap("festival");
             ohSeen.Write = true;   // cloudedleftovers acts only here, the last owner test
             if (why == null) why = OhRefusal(lot, rkDrop, kept, ohSeen);   // docs/2016: no yield from here to the write; asks only what came since the first answer
@@ -2052,7 +2086,7 @@ namespace Ts3Fixes
                 CbDiag(CloudedCore.KeepKindLine(id, rkKinds, rkKept.Count, rkDrop.Count) + " recloud");   // docs/370 §217.5 (a): once per keep re-cloud
             }
             sl.RkKept = rkKept;
-            sl.Id = id; sl.Lot = lot; sl.RhKept = RkOn(id); sl.Vector = ShortcutOn("cloudedrecloudmarkerlast") ? RecloudCore.MoveLast(rkDrop, RcIsMarker) : rkDrop; sl.NativeOnly = nativeOnly; sl.OrphanFx = orphanFx; sl.Kept = kept; sl.KeptLayout = keptLayout;
+            sl.Id = id; sl.Lot = lot; sl.RhKept = RkOn(id); if (sl.RhKept) sl.RhIds = new Dictionary<ulong, bool>(sRkKeep); sl.Vector = ShortcutOn("cloudedrecloudmarkerlast") ? RecloudCore.MoveLast(rkDrop, RcIsMarker) : rkDrop; sl.NativeOnly = nativeOnly; sl.OrphanFx = orphanFx; sl.Kept = kept; sl.KeptLayout = keptLayout;
             sl.Before = before; sl.Pose = pose; sl.Refs = fieldRefs; sl.Census = census; sl.Same = same; sl.Seeded = seeded; sl.State = rsState;
             sl.FxSlots = fxSlots;   // docs/370 §217.7
             try { sSgDue[id] = !SgOn() ? null : CloudedSpawnGateCore.Owed(vector, CbSpawned(), delegate(ulong o) { GameObject og = RcObj(o); return og != null && SgSpaceRock(og); }); }   // docs/370 sec. 106: gated spawns go only once the attempt is certain, after the page-in of this row
@@ -2106,6 +2140,7 @@ namespace Ts3Fixes
         // ---- sliced drop (docs/370 §114) ----
         class RcSlice
         {
+            public Dictionary<ulong, bool> RhIds;   // docs/1003: its keep set, ids as CloudedRhCloudCore.Content
             public bool RhKept;   // docs/1003: a partial page-out (RabbitHoleCloud), its kept rabbit holes stay on the lot
             public ulong Id; public Lot Lot; public List<ulong> Vector, NativeOnly, OrphanFx; public List<RcKept> Kept; public List<string> KeptLayout, Before, Pose; public Dictionary<ulong, RecloudCore.FxSlot> FxSlots;
             public Dictionary<string, string> Refs, State; public Dictionary<object, bool> OutsideDead; public uint Census; public bool Same; public string Seeded;
@@ -2325,7 +2360,7 @@ namespace Ts3Fixes
 
         static RcLot RcLotOf(RcSlice s)
         {
-            RcLot r = new RcLot(); r.Id = s.Id; r.Census = s.Before; r.Kept = s.Kept; r.KeptLayout = s.KeptLayout; r.Same = s.Same; r.Pose = s.Pose; r.Refs = s.Refs; r.State = s.State; r.FxSlots = s.FxSlots; r.RhKept = s.RhKept; r.KeepIds = s.RkKept;
+            RcLot r = new RcLot(); r.Id = s.Id; r.Census = s.Before; r.Kept = s.Kept; r.KeptLayout = s.KeptLayout; r.Same = s.Same; r.Pose = s.Pose; r.Refs = s.Refs; r.State = s.State; r.FxSlots = s.FxSlots; r.RhKept = s.RhKept; r.RhIds = s.RhIds; r.KeepIds = s.RkKept;
             r.Dropped = new List<ulong>(s.Vector); r.Dropped.AddRange(s.NativeOnly);   // RcDropPending
             return r;
         }
@@ -2380,7 +2415,7 @@ namespace Ts3Fixes
             long e0 = CbNowUs();
             if (s.Seq >= 0 && !RcRingRead(s)) { s.Seq = -1; s.RingLost++; }   // docs/384 §4.1 r2k: the last slice's records
             long m1 = CbNowUs();
-            RcDropBorn(id, s.RkKept == null ? vector : RkWith(vector, s.RkKept));   // docs/370 §112: owner-less effects the drop itself makes (EA teardown) go with the lot
+            RcDropBorn(id, s.RkKept != null || s.RhIds != null ? RkWith(vector, CloudedRhCloudCore.Join(s.RkKept, s.RhIds)) : vector);   // docs/370 §112: owner-less effects the drop itself makes (EA teardown) go with the lot
             int left = CloudedRhCloudCore.Left(CloudedIc.LotCount(lo, hi), s.RhKept ? CloudedIc.KeptOn(id) : 0);   // docs/1003: kept rabbit holes stay live (merge 1212: then §217.6 keep set below)
             if (s.RkKept != null)   // §217.6: the kept objects stay in the lot vector; one that died is a kept loss
             {
@@ -2561,6 +2596,7 @@ namespace Ts3Fixes
                 r.Census = RecloudCore.WithoutIds(r.Census, sail);
                 if (r.Refs != null) foreach (string rk in new List<string>(r.Refs.Keys)) if (sail.ContainsKey(Convert.ToUInt64(rk.Substring(0, 16), 16))) r.Refs.Remove(rk);
             }
+            r.Census = CloudedRhCloudCore.Compared(r.Census, r.RhIds);   // docs/1003: before the save guard and the fx restore read it (null: as it was)
             SgJudge(k, r.Census, null, 0);   // save guard: before anything else changes the lot
             int[] c = PatchCounters();
             string why = null;
@@ -2580,6 +2616,7 @@ namespace Ts3Fixes
             // docs/389 S3 row 16: nothing lost = RcRestoreFx changed nothing, its census is the census now (one walk, not two)
             List<string> nowRaw = fxCensus ?? RcCensus(k.Id, null), was, now;
             if (sail != null) nowRaw = RecloudCore.WithoutIds(nowRaw, sail);
+            nowRaw = CloudedRhCloudCore.Compared(nowRaw, r.RhIds);
             // an effect of a kept owner never paged out; one that ended between out and in is a census gap, not a loss (compare only)
             List<string> wasRaw = r.Census;
             if (r.KeepIds != null) { wasRaw = RecloudCore.WithoutFxOf(wasRaw, r.KeepIds); nowRaw = RecloudCore.WithoutFxOf(nowRaw, r.KeepIds); }
@@ -2601,7 +2638,7 @@ namespace Ts3Fixes
                 sRcGrew.Add(g);
                 DiagLine("recloud: FAIL page-in created objects lot=" + g);
             }
-            List<string> poseNow = RcPose(k.Id, sail);
+            List<string> poseNow = RcPose(k.Id, sail ?? r.RhIds);
             bool poseEq = r.Pose == null || RecloudCore.SameLines(r.Pose, poseNow);
             int nulled, repaired;
             int changed;
@@ -3129,8 +3166,14 @@ namespace Ts3Fixes
 
         static string RcHarness(string op)
         {
-            sRcOp = new RcWalk();
             if (!op.StartsWith("recloud-auto:")) sRtHarnessAt = CbNowUs();   // docs/416: a repro owns the re-cloud job; the in-play trigger waits
+            return RcGame(op);
+        }
+
+        // an op the game starts itself (born second pass, stone and houseboat feeds): no harness stamp, the trigger is not silenced
+        static string RcGame(string op)
+        {
+            sRcOp = new RcWalk();
             try { return RcHarnessOp(op); }
             finally { sRcOp = null; }
         }
@@ -3160,6 +3203,7 @@ namespace Ts3Fixes
             if (op == "recloud-quithold") { sRcQuitHold = true; return "recloud: quithold on"; }
             if (op == "recloud-quitstate") { RcSlice q = sRcSlice; return "recloud: quitstate lot=0x" + (q != null ? q.Id : 0UL).ToString("X16") + " at=" + (q != null ? q.Next : 0) + " hold=" + (sRcQuitHold ? 1 : 0); }
             if (op == "recloud-askhold") { sRcAskHold = true; sRcAskState = "none"; return "recloud: askhold on"; }
+            if (op == "recloud-askrelease") { if (sRcAskState == "holding") sRcAskState = "released"; return "recloud: askrelease state=" + sRcAskState; }
             if (op == "recloud-askstate") return "recloud: askstate armed=" + (sRcAskHold ? 1 : 0) + " state=" + sRcAskState;
             if (op.StartsWith("recloud-would:"))   // gap2-rerun4: read only, would the NPC home pick take this lot (agent choose asks per home)
             {
@@ -3569,7 +3613,7 @@ namespace Ts3Fixes
         {
             List<ulong> ids = new List<ulong>();
             RcCensus(lot.LotId, ids);
-            Dictionary<ulong, bool> keep = sRkKeep; Dictionary<Sim, bool> inside = sRkInside; ulong rk = sRkLot;
+            Dictionary<ulong, bool> keep = sRkKeep; Dictionary<Sim, RabbitHole> inside = sRkInside; ulong rk = sRkLot;
             try
             {
                 string rkWhy = RkBegin(lot, lot.LotId, ids, true);

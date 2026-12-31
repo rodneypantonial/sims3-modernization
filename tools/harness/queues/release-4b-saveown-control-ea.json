@@ -1,57 +1,37 @@
 {
- "note": "Only if save-own a, b or c is unclear: control.",
+ "note": "Only if save-own a, b or c is unclear: control arm on the 1228 set (base2 = no SaveOwn). PASS = the save holds our waiting work-trip class, so the class check can see the fault. It says NOTHING about the release build and is never release evidence. NEVER REPIN: asi, ini and fixesPackage stay out of the final repin.",
  "gateBranch": "merge/clouding-final-1231",
  "agentPackage": "game-copy/ts3agent.package.clouding-final-1229b-ea169",
  "rewind": "off",
  "regexCases": {
-  "save-own: on": {
+  "save-own: ": {
    "match": [
-    "save-own: on"
+    "ts3fixes: save-own: on",
+    "ts3fixes: save-own: off"
    ],
    "noMatch": [
-    "save-own: off",
-    "save-own: out=1 lot-out=0 running-left=0 kept=0"
-   ]
-  },
-  "save-own: out=[1-9]\\d* lot-out=0 running-left=0 kept=0": {
-   "match": [
-    "save-own: out=1 lot-out=0 running-left=0 kept=0"
-   ],
-   "noMatch": [
-    "save-own: out=0 lot-out=1 running-left=0",
-    "save-own: out=1 lot-out=0 running-left=1 kept=0",
-    "save-own: out=1 lot-out=0 running-left=0 kept=1"
-   ]
-  },
-  "save-own: out=\\d+ lot-out=\\d+ running-left=[1-9]": {
-   "match": [
-    "save-own: out=0 lot-out=0 running-left=1"
-   ],
-   "noMatch": [
-    "save-own: out=1 lot-out=0 running-left=0"
-   ]
-  },
-  "save-own: out=": {
-   "match": [
-    "save-own: out=1 lot-out=0 running-left=0"
-   ],
-   "noMatch": [
-    "save-own: queue fields not found"
+    "ts3fixes: savefail: savefail_ours 0"
    ]
   }
  },
  "iniDiffOk": {
-  "CrashReport.Enabled": "harness: crash record of a failed run, written only at a crash (docs/135), added by queue.ts"
+  "CrashReport.Enabled": "harness: crash record of a failed run, written only at a crash (docs/135), added by queue.ts",
+  "RouteSnap.DoorMemoX": "control arm: 1228 ini as built for the old set, never the release ini",
+  "Clouded.PageCopy": "control arm: 1228 ini as built for the old set, never the release ini",
+  "Clouded.StaleRestore": "control arm: 1228 ini as built for the old set, never the release ini",
+  "Clouded.OlderPage": "control arm: 1228 ini as built for the old set, never the release ini",
+  "Clouded.UnboundHoldSteps": "control arm: 1228 ini as built for the old set, never the release ini",
+  "Compaction.Route": "control arm: 1228 ini as built for the old set, never the release ini"
  },
  "jobs": [
   {
    "id": "save-own-control",
    "callSites": false,
-   "note": "[est 12 min] control: base package without SaveOwn, the class check must find our class",
-   "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
-   "iniBase": "game-copy/ts3native.ini.release-queues-1230-ea169",
-   "fixesPackage": "game-copy/ts3fixes.package.clouding-final-1229b-ea169",
-   "pinReason": "placeholder pin: clouding-final-1229 EA builds; repin to the final build (docs/handoff/release-queues-1230.md)",
+   "note": "[est 12 min] control: base2 package (no SaveOwn), save_classes must FIND our class in SvOwnC-1228; NEVER repin",
+   "asi": "game-copy/ts3native.asi.follow-up-fold-1224-ea169",
+   "iniBase": "game-copy/ts3native.ini.follow-up-fold-1224-ea169-eacrash",
+   "fixesPackage": "game-copy/ts3fixes.package.save-own-base2-1228-ea169",
+   "pinReason": "control A/B set (docs/handoff/save-own-interactions-1228.md): NEVER repin to the final build",
    "save": "menu",
    "gameArgs": [
     "-disablestoryprogression"
@@ -60,15 +40,15 @@
    "run": {
     "repro": "save-own-make-c"
    },
-   "timeoutMin": 25,
+   "timeoutMin": 75,
    "scriptErrorsMax": 0,
    "logForbid": {
-    "save-own: out=": 0
+    "save-own: ": 0
    },
-   "releaseDefaults": true,
    "ini": {
     "Startup.DxDiagCache": 0
-   }
+   },
+   "releaseDefaults": true
   }
  ],
  "edition": "ea"

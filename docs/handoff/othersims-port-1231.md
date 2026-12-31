@@ -169,3 +169,18 @@ I not done (read only): OsSitNpcParty / OsSitGoHere run inside DhKeeps -> OsSitM
 Checks after the fixes (EA 1.69): ts3fixes and ts3agent build; othersims, othersims-mover, othersims-off, visitorclear, visitorcount pass; householdexempt fails, see below.
 - householdexempt: 88 FAIL "unlisted or changed scope site" (sites.json was not updated by the port). New lines from these fixes among them: CloudedOtherSimsTied.cs (2), CloudedOtherSimsDeath.cs OsUrnOrphan home test (1). Base count not measured. To do: review the sites and list them.
 - No mutant lines added for the new code; run-mutants and selftest-all not run.
+
+## Release merged into the lane (2026-12-31)
+
+Merged `a263245b75` (merge/clouding-final-1231). Conflicts: PatchHandlers.cs name list (release list plus `clouddesimopp`,
+`cloudedossituations`); CloudedRecloud.cs walk (release `Over`/`WishWalkDrop` plus our `OppWalkDrop`). One test stub
+added: `OsRhBeforeSave` in SaveOverlapTest.cs. played.cpp and simrows.cpp did not change.
+- New release callers: the trigger's ring-gated `VcClearNow` pre-check; it removes through the visitor clear, which already
+  asks `OsAsk` (CloudedVisitorClear.cs:521). `recloud-rheject` (harness op, test saves only) cancels a kept NPC's queue
+  without it. [read from the diff by keyword, not every line]
+- Every tunable present in a263245b75 keeps its value, except kCloudedOtherSimsHold (ours adds entries). The rest of the
+  difference is the lane's own tunables, switches false.
+- Checks: ts3fixes and ts3agent (EA 1.69) and native build with selftest ok; selftests othersims, othersims-mover,
+  othersims-off, visitorclear, visitorcount, recloudtrigger, recloud, savebarrier exit 0.
+- householdexempt FAILS: 87 unlisted sites (88 before) and 1 pinned site, FarSimSearch.cs
+  `Household act = Household.ActiveHousehold;` (the release does not touch that file). sites.json not bulk-edited.

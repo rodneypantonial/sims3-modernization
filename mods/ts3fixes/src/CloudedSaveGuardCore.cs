@@ -60,6 +60,8 @@ namespace Ts3Fixes
     public sealed class SaveRun
     {
         public static SaveRun Cur = new SaveRun();
+        // lots paged in by the settle before a save over an old file (SgCopyFirst): that save's own run starts after it
+        public static readonly Dictionary<ulong, string> Pre = new Dictionary<ulong, string>();
         public static int Saves;   // saves and holds numbered so far
         // The frame that yields may be a Sim's and get saved: it keeps a number, never the run (waitinglocals). Not found (a loaded
         // save) = nothing to hand back.
@@ -72,6 +74,7 @@ namespace Ts3Fixes
         // the hold run as current until Back; the caller keeps a number only
         public static int Hold() { int slot = Yield(); Cur = Cur.ForHold(); return slot; }
 
+        public string NoPageIn;   // test only (saveguard-nopagein): the name EA saves under, "" = unknown; null = a normal save
         public string sCnName;
         public bool sCnCopy;
         public List<ulong> sCnLost = new List<ulong>();
@@ -283,6 +286,12 @@ namespace Ts3Fixes
             int i = save == null ? -1 : save.IndexOf(':');
             if (i >= 0) save = save.Substring(0, i);
             return save != null && save.EndsWith(".sims3", StringComparison.OrdinalIgnoreCase) ? save.Substring(0, save.Length - 6) : save;
+        }
+        // a harness op that destroys things: refused in a loaded save that is not a test save. A new game (world file) passes
+        // mutant: ["a non-test save passes the destructive op", "&& !Bare(load).StartsWith(\"Repro-\", StringComparison.Ordinal)", "&& false"]
+        public static bool SaveNotRepro(string load)
+        {
+            return load != null && load.IndexOf(".sims3", StringComparison.OrdinalIgnoreCase) >= 0 && !Bare(load).StartsWith("Repro-", StringComparison.Ordinal);
         }
         // the file a save request names: the one place its form is made. null = no name
         // mutant: ["a name without its ending is another file", "Bare(save) + \".sims3\"", "save"]

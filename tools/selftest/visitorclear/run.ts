@@ -35,7 +35,7 @@ const SHAPES: [string, string][] = [
   ['Instantiator.cs', 'kCloudedVisitorClear = false;'],
   ['CloudedVisitorClear.cs', 'if (VcPlayer(s) ||'], ['CloudedVisitorClear.cs', 'bool fresh = VcHhFresh(s); string why; return CqHousehold(s, out why) || fresh;'],
   // review fixes: a household-less Sim keeps no lot once it has stayed one; bed list sent only when read; one failed remove
-  ['CloudedRecloudTrigger.cs', 'return nodes[o] = g.Add(s != null && RtKeepsLot(s));'],
+  ['CloudedRecloudTrigger.cs', 'bool hh = s != null && RtKeepsLot(s);'],
   ['CloudedRecloudTrigger.cs', 'try { return s.SimDescription.Household != null || !VcOn() || VcPlayer(s); }'],
   ['CloudedVisitorClear.cs', 'if (d.Household != null) { sVcNoHhSince.Remove(d.SimDescriptionId); return false; }'],
   ['CloudedVisitorClear.cs', 'return Core.NoHhFresh(since, now);'],
@@ -48,7 +48,7 @@ const SHAPES: [string, string][] = [
   ['CloudedVisitorClear.cs', 'tied = OsTiedAsk(s, lot).Act != OtherSimsCore.kPass;'],
   ['CloudedVisitorClear.cs', 'Core.Ask(VcOdd(s, carriers) || other,'],
   ['CloudedVisitorClear.cs', 'return s.Parent != null || carriers.ContainsKey(s) || UdNoReturn(s)'],
-  ['CloudedRecloudTrigger.cs', 'if (warp == null && p.Movers.Vc.Count > 0) return VcClearNow(lot, p);'],
+  ['CloudedRecloudTrigger.cs', 'int rg = RtRingGate(lot, CloudedCore.kCloudable); return rg != CloudedCore.kCloudable ? CloudedCore.Name(rg) : VcClearNow(lot, p);'],
   // animals never pick a clouded lot
   ['CloudedVisitorClear.cs', 'if (lot == null || !ShortcutOn("cloudedvisitorclear") || !HpClouded(lot.LotId)) return false;'],
   ['CloudedVisitorClear.cs', 'catch (Exception) { return false; }\n        }\n        static string VcCounts()'],

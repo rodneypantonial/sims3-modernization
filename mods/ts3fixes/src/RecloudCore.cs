@@ -43,6 +43,8 @@ namespace Ts3Fixes
         // [9377] Play waits for a lot that was not in, [9378] failed queued page-ins that stayed queued, [9379] limits hit,
         // [9380-9382] route check of the recloud trigger: Sims decided by distance / box / segments
         public const int kCtrPlayWait = 9377, kCtrRequeued = 9378, kCtrLimit = 9379, kCtrRtDist = 9380, kCtrRtBox = 9381, kCtrRtSeg = 9382;
+        // [9842-9844] cloudedrecloudroutesample: length holds released / still held / not sampled (fallback)
+        public const int kCtrRtSample = 9842;
 
         public static string Line(string what, ulong id, long ms, long limitMs, string end)
         {
@@ -233,6 +235,49 @@ namespace Ts3Fixes
         public static string RefsLostLine(ulong lot, List<string> keys)
         {
             return "recloud: FAIL refs-lost lot=0x" + lot.ToString("X16") + " lost=" + keys.Count + " [" + string.Join(", ", keys.GetRange(0, Math.Min(8, keys.Count)).ToArray()) + (keys.Count > 8 ? ", +" + (keys.Count - 8) : "") + "]";
+        }
+
+        // docs/1003: EA remakes a rabbit hole's door jigs with new ids at every load (docs/370 §56.6), so their lost lines are a number of their own
+        public static string LossText(List<string> was, List<string> now)
+        {
+            List<string> miss = Missing(was, now);
+            int jigs = 0;
+            foreach (string s in miss) if (ClassOf(s) == "Sims3.Gameplay.Abstracts.RabbitHoleDoorJig") jigs++;
+            return "lost=" + (miss.Count - jigs) + " jigs=" + jigs;
+        }
+
+        // docs/1003: which lines a counts compare lost or gained, door jigs last so they never push a real loss past the bound
+        public static List<string> CountLines(ulong lot, List<string> was, List<string> now)
+        {
+            List<string> r = new List<string>();
+            CountSide(r, "recloud counts-line lot=0x" + lot.ToString("X16") + " missing ", Missing(was, now));
+            CountSide(r, "recloud counts-line lot=0x" + lot.ToString("X16") + " extra ", Missing(now, was));
+            return r;
+        }
+
+        static void CountSide(List<string> r, string head, List<string> side)
+        {
+            List<string> ordered = new List<string>(), jigs = new List<string>();
+            foreach (string s in side) (ClassOf(s) == "Sims3.Gameplay.Abstracts.RabbitHoleDoorJig" ? jigs : ordered).Add(s);
+            ordered.AddRange(jigs);
+            for (int i = 0; i < ordered.Count && i < 8; i++) { string l = head + ordered[i]; r.Add(l.Length < 470 ? l : l.Substring(0, 469)); }
+            if (ordered.Count > 8) r.Add(head + "+" + (ordered.Count - 8) + " more");
+        }
+
+        // docs/1003: the lot-vector lines of a counts compare without Sims, anything under a Sim (parent 0 = none), effects
+        // (product key type; they start and stop on their own) and `skip` objects
+        public static List<string> PlacedLines(List<ulong> ids, Predicate<ulong> sim, Converter<ulong, ulong> parent, Converter<ulong, uint> type, Predicate<ulong> skip, Converter<ulong, string> line)
+        {
+            List<string> lines = new List<string>();
+            foreach (ulong o in ids)
+            {
+                bool held = false;
+                ulong at = o;
+                for (int depth = 0; !held && at != 0 && depth < 8; depth++, at = parent(at)) held = sim(at);   // slot chains are short
+                if (!held && type(o) != kEffectType && !skip(o)) lines.Add(line(o));
+            }
+            lines.Sort(string.CompareOrdinal);
+            return lines;
         }
 
         public static bool SameLines(List<string> a, List<string> b)
@@ -1256,6 +1301,18 @@ namespace Ts3Fixes
                 mFields = r; mAsms = asms.Length; Types = types; Builds++;
                 return r;
             }
+        }
+
+        // " Type xN, Type xN ...": the n most frequent types of a walk (log lines)
+        public static string TopTypes(IEnumerable<object> objs, int n)
+        {
+            Dictionary<Type, int> by = new Dictionary<Type, int>();
+            foreach (object o in objs) { int c; by.TryGetValue(o.GetType(), out c); by[o.GetType()] = c + 1; }
+            List<Type> t = new List<Type>(by.Keys);
+            t.Sort(delegate(Type a, Type b) { return by[b] != by[a] ? by[b] - by[a] : string.CompareOrdinal(a.Name, b.Name); });
+            string s = "";
+            for (int i = 0; i < n && i < t.Count; i++) s += (i == 0 ? " " : ", ") + t[i].Name + " x" + by[t[i]];
+            return s;
         }
 
         // the objects an object refers to: array elements, or the Fields values; false = more than limit children (the

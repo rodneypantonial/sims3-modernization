@@ -7,6 +7,7 @@ using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.Careers;
 using Sims3.Gameplay.Core;
+using Sims3.Gameplay.Objects.RabbitHoles;
 using Sims3.Gameplay.Utilities;
 using Sims3.SimIFace;
 
@@ -291,7 +292,7 @@ namespace Ts3Fixes
         // by CloudedCore.KeepPlan over the native vector) leaves the vector, so kept objects are never reset, judged, detached or
         // destroyed; NPCs inside its rabbit holes stay inside (never judged, desimmed or cancelled: no shift paid twice, docs/1003 §3).
         static Dictionary<ulong, bool> sRkKeep;   // kept ids of the lot paged out now (null: the whole-lot rules)
-        static Dictionary<Sim, bool> sRkInside;   // NPCs inside the kept rabbit holes
+        static Dictionary<Sim, RabbitHole> sRkInside;   // NPCs inside the kept rabbit holes, each with its hole
         static ulong sRkLot;
         // Counters (registry fixes-9236): [9236] keep sets armed / [9237] kept whole: household, selected or unknown-scope Sim inside /
         // [9238] kept whole: unknown scope, map tag or no keep set / [9239] NPCs left inside / [9240] objects kept live /
@@ -311,50 +312,57 @@ namespace Ts3Fixes
             RabbitHole[] rhs;
             try { rhs = lot.GetObjects<RabbitHole>(); } catch (Exception) { return "rabbit-hole cloud: rabbit holes unreadable (unknown scope)"; }
             if (rhs == null || rhs.Length == 0) return null;
-            bool known = true;
+            bool known = true, ceremony = false;
             int player = 0, door = 0;
             Dictionary<ulong, bool> keep = new Dictionary<ulong, bool>();
-            Dictionary<Sim, bool> inside = new Dictionary<Sim, bool>();
+            Dictionary<Sim, RabbitHole> inside = new Dictionary<Sim, RabbitHole>();
             try
             {
-                int n = vector.Count;
-                int[] parent = new int[n];
-                bool[] kind = new bool[n], pins = new bool[n];
-                Dictionary<ulong, int> at = new Dictionary<ulong, int>();
-                for (int i = 0; i < n; i++) at[vector[i]] = i;
-                for (int i = 0; i < n; i++)
-                {
-                    GameObject g = RcObj(vector[i]);
-                    kind[i] = g is RabbitHole || g is Sims3.Gameplay.Abstracts.RabbitHoleDoorJig;   // by type, never by id
-                    ObjectGuid pg = g != null ? (g.Parent != null ? g.Parent.ObjectId : ObjectGuid.InvalidObjectGuid) : Slots.GetParentId(new ObjectGuid(vector[i]));
-                    int pi;
-                    parent[i] = !pg.IsValid ? -1 : at.TryGetValue(pg.Value, out pi) ? pi : -2;   // a parent off the lot: -2 (refuses if kept)
-                }
-                bool[] plan = CloudedCore.KeepPlan(parent, kind, pins);
-                if (plan != null) for (int i = 0; i < n; i++) if (plan[i]) keep[vector[i]] = true;
                 // inside = the rabbit hole's and its proxy's users (RabbitHole.cs:5303 add on entry, :5436 remove on exit)
                 foreach (RabbitHole rh in rhs)
                 {
                     if (rh == null) continue;
+                    // the award jig is a plain object, not in the keep set. Set by CityHall.CreateCelebration, cleared by its cleanup at
+                    // the latest from the persisted 120 sim-minute timer (docs/1003 sec. 14), so the refusal ends
+                    CityHall hall = rh as CityHall;
+                    if (hall != null && hall.AwardJig != null) ceremony = true;
                     foreach (RabbitHole h in new RabbitHole[] { rh, rh.RabbitHoleProxy })
                         if (h != null && h.ActorsUsingMe != null)
                             foreach (Sim s in h.ActorsUsingMe)
                             {
                                 // household, selected or unknown scope keeps the whole lot; HouseholdToo never lifts a page-out (a cut)
                                 if (UdPlayer(s) || s == Sim.ActiveActor) player++;
-                                else if (RkHidden(true, h, s)) inside[s] = true;
+                                else if (RkHidden(true, h, s)) inside[s] = h;
                                 else door++;   // entering or leaving, visible: retry later
                             }
                 }
+                int n = vector.Count;
+                int[] parent = new int[n];
+                bool[] kind = new bool[n], pins = new bool[n], sim = new bool[n];
+                Dictionary<ulong, int> at = new Dictionary<ulong, int>();
+                for (int i = 0; i < n; i++) at[vector[i]] = i;
+                for (int i = 0; i < n; i++)
+                {
+                    GameObject g = RcObj(vector[i]);
+                    ulong pg = RkParent(vector[i]);
+                    kind[i] = g is RabbitHole || g is Sims3.Gameplay.Abstracts.RabbitHoleDoorJig;   // by type, never by id
+                    // an NPC left inside sits in the lot vector too (docs/370 §59): kept, with what it carries, else "a Sim" refuses the lot
+                    sim[i] = g is Sim && inside.ContainsKey((Sim)g);
+                    if (sim[i]) kind[i] = true;
+                    int pi;
+                    parent[i] = pg == 0 ? -1 : at.TryGetValue(pg, out pi) ? pi : -2;   // a parent off the lot: -2 (refuses if kept)
+                }
+                bool[] plan = CloudedCore.KeepPlan(parent, kind, pins);
+                if (plan != null) for (int i = 0; i < n; i++) if (plan[i]) keep[vector[i]] = CloudedRhCloudCore.Content(parent, sim, i);
             }
             catch (Exception) { known = false; PatchCounters()[kRkErrors]++; }
             int carry = 0;
             try { if (MtRecloudRefusal(lot) != null) carry++; } catch (Exception) { known = false; }
-            int d = CloudedRhCloudCore.Decide(true, known, player, carry, keep.Count, door);
+            int d = CloudedRhCloudCore.Decide(true, known, player, carry, keep.Count, door, ceremony);
             int[] c = PatchCounters();
             if (!pick && d != CloudedRhCloudCore.kCloud) c[known && player > 0 ? kRkPlayerInside : kRkKeptOther]++;
             if (d != CloudedRhCloudCore.kCloud)
-                return "rabbit-hole cloud kept: " + (!known ? "unknown scope" : player > 0 ? player + " household, selected or unknown-scope Sim(s) inside" : carry > 0 ? "map tag" : door > 0 ? door + " Sim(s) at the door (retry)" : "no keep set");
+                return "rabbit-hole cloud kept: " + (!known ? "unknown scope" : player > 0 ? player + " household, selected or unknown-scope Sim(s) inside" : carry > 0 ? "map tag" : ceremony ? "award ceremony at City Hall (retry)" : door > 0 ? door + " Sim(s) at the door (retry)" : "no keep set");
             sRkKeep = keep; sRkInside = inside;
             CloudedRhCloudCore.Trim(vector, keep);
             if (pick) return null;
@@ -436,7 +444,8 @@ namespace Ts3Fixes
         static Dictionary<ulong, string> sRhSnapHoles, sRhSnapJobs;
         static Dictionary<ulong, bool> sRhSeen;
         static int sRhSamples, sRhInsideSum;
-        static ulong sRhPick;
+        static ulong sRhPick, sRhOut;
+        static readonly List<ulong> sRhIds = new List<ulong>();   // rhids: the SimDescription ids kept inside at that take-out
         // only values that stay the same while the clock runs: HoursUntilWork / HoursUntilWakeupTime count down, so every job "differed"
         static string RhJob(Sim s)
         {
@@ -542,6 +551,59 @@ namespace Ts3Fixes
                 catch (Exception) { }
                 return "recloud: rhstay lot=0x" + sRhPick.ToString("X16") + " paged=" + (CbIndex(sRhPick) >= 0) + " inside=" + n;
             }
+            // test only (queue rabbithole-cloud-1231): who was kept inside, by id, and are they still there
+            if (op == "recloud-rhids")
+            {
+                sRhIds.Clear(); sRhOut = 0;
+                if (sRkInside != null && sRkLot == sRhPick)
+                    foreach (Sim s in sRkInside.Keys) if (s.SimDescription != null) sRhIds.Add(s.SimDescription.SimDescriptionId);
+                return "recloud: rhids lot=0x" + sRhPick.ToString("X16") + " n=" + sRhIds.Count;
+            }
+            if (op == "recloud-rhwho")
+            {
+                int desc = 0, live = 0, twice = 0;
+                Sim[] all = Sims3.Gameplay.Queries.GetObjects<Sim>();
+                foreach (ulong id in sRhIds)
+                {
+                    int d = 0, l = 0;
+                    foreach (Household h in Household.sHouseholdList)
+                        foreach (SimDescription x in h.AllSimDescriptions) if (x != null && x.SimDescriptionId == id) d++;
+                    foreach (Sim s in all) if (s != null && !s.HasBeenDestroyed && s.SimDescription != null && s.SimDescription.SimDescriptionId == id) l++;
+                    if (d > 0) desc++;
+                    if (l > 0) live++;
+                    if (d > 1 || l > 1) twice++;
+                    DiagLine("recloud: rhwho id=0x" + id.ToString("X16") + " desc=" + d + " live=" + l);
+                }
+                return "recloud: rhwho n=" + sRhIds.Count + " desc=" + desc + " live=" + live + " twice=" + twice;
+            }
+            if (op == "recloud-rheject")
+            {
+                // one kept NPC leaves while the take-out holds (recloud-askhold), by EA's own interaction cancel; a test save or a new game only
+                if (CloudedSaveGuardCore.SaveNotRepro(Sims3.Gameplay.GameStates.LoadFileName)) return "recloud: rheject REFUSED the loaded save is not named Repro-*";
+                if (sRcAskState != "holding" || sRkInside == null || sRkLot != sRhPick) return "recloud: rheject REFUSED no take-out holding";
+                foreach (Sim s in sRkInside.Keys)
+                {
+                    if (s.SimDescription == null || UdPlayer(s) || s == Sim.ActiveActor || !RkStays(sRkLot, s)) continue;
+                    sRhOut = s.SimDescription.SimDescriptionId;
+                    s.InteractionQueue.CancelAllInteractions();
+                    return "recloud: rheject id=0x" + sRhOut.ToString("X16");
+                }
+                return "recloud: rheject REFUSED no kept NPC";
+            }
+            if (op == "recloud-rhout")
+            {
+                // the ejected NPC now: how many Sim objects carry its id, and is it in a rabbit hole's users and hidden
+                int sims = 0; bool hidden = false;
+                foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
+                {
+                    if (s == null || s.HasBeenDestroyed || s.SimDescription == null || s.SimDescription.SimDescriptionId != sRhOut) continue;
+                    sims++;
+                    foreach (RabbitHole rh in Sims3.Gameplay.Queries.GetObjects<RabbitHole>())
+                        foreach (RabbitHole h in new RabbitHole[] { rh, rh.RabbitHoleProxy })
+                            if (h != null && h.ActorsUsingMe != null && h.ActorsUsingMe.Contains(s) && RkHidden(true, h, s)) hidden = true;
+                }
+                return "recloud: rhout id=0x" + sRhOut.ToString("X16") + " sims=" + sims + " outside=" + (sims > 0 && !hidden ? 1 : 0);
+            }
             if (op == "recloud-rhwork")
             {
                 if (sRhSeen == null) sRhSeen = new Dictionary<ulong, bool>();
@@ -561,8 +623,25 @@ namespace Ts3Fixes
         }
 
         static bool RkOn(ulong id) { return sRkKeep != null && sRkLot == id; }
-        static void RkTrim(ulong id, List<ulong> vector) { if (RkOn(id)) CloudedRhCloudCore.Trim(vector, sRkKeep); }
-        static bool RkStays(ulong id, Sim s) { return s != null && RkOn(id) && sRkInside != null && sRkInside.ContainsKey(s); }
+        static void RkTrim(ulong id, List<ulong> vector) { if (RkOn(id)) { CloudedRhCloudCore.Grow(vector, sRkKeep, RkLateParent); CloudedRhCloudCore.Trim(vector, sRkKeep); } }
+        // what an object hangs on: its parent, else the owner of the inventory it is in; 0 = nothing
+        static ulong RkParent(ulong id)
+        {
+            GameObject g = RcObj(id);
+            if (g == null) { ObjectGuid p = Slots.GetParentId(new ObjectGuid(id)); return p.IsValid ? p.Value : 0; }
+            if (g.Parent != null) return g.Parent.ObjectId.Value;
+            GameObject o = g.ItemComp != null && g.ItemComp.InventoryParent != null ? g.ItemComp.InventoryParent.Owner as GameObject : null;
+            return o != null ? o.ObjectId.Value : 0;
+        }
+        // a Sim that went in after RkBegin never joins the keep set: its scope was not asked, it stays in the vector and refuses
+        static ulong RkLateParent(ulong id) { return RcObj(id) is Sim ? 0 : RkParent(id); }
+        // asked again on every walk: an NPC that came out during a sliced page-out is judged like any other Sim
+        static bool RkStays(ulong id, Sim s)
+        {
+            RabbitHole h;
+            if (s == null || !RkOn(id) || sRkInside == null || !sRkInside.TryGetValue(s, out h)) return false;
+            return CloudedRhCloudCore.Stays(h.ActorsUsingMe != null && RkHidden(h.ActorsUsingMe.Contains(s), h, s));
+        }
         static Sim[] RkSims(ulong id, Sim[] all) { return RkOn(id) && sRkInside.Count > 0 ? Array.FindAll(all, delegate (Sim s) { return !RkStays(id, s); }) : all; }   // the page-out's own walk
         // a reference to a kept object (or a career location of a kept rabbit hole) is no page holder: the object stays live
         static bool RkKeptRef(GameObject g, CareerLocation cl)

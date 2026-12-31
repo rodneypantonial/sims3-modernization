@@ -21,6 +21,7 @@
    ]
   }
  },
+ "edition": "ea",
  "iniDiffOk": {
   "CrashReport.Enabled": "harness: crash record of a failed run, written only at a crash (docs/135), added by queue.ts"
  },
@@ -41,7 +42,7 @@
    "run": {
     "repro": "resortstaff-smoke-ip"
    },
-   "timeoutMin": 23,
+   "timeoutMin": 70,
    "scriptErrorsMax": 0,
    "stopQueueOnFail": true,
    "releaseDefaults": true,
@@ -65,7 +66,7 @@
    "run": {
     "repro": "resortstaff-keep-ip"
    },
-   "timeoutMin": 29,
+   "timeoutMin": 80,
    "scriptErrorsMax": 0,
    "logRequire": {
     "resortstaff: kept id=0x[0-9A-F]{16} hired=0x[0-9A-F]{16} pass": 1

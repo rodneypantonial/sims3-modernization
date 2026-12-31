@@ -28,6 +28,7 @@ tools/dump-locks.ts
 tools/ea-ini.ts
 tools/frame-readers.ts
 tools/harness/addr-budget.ts
+tools/harness/alarmcarry-check.ts
 tools/harness/clock-hour-core.ts
 tools/harness/clouded-objdiff.ts
 tools/harness/deterministic-dll.ts
@@ -83,6 +84,7 @@ tools/release/atlas-kit.ts
 tools/retail-port-check.ts
 tools/rea/launch-mcp.ts
 tools/rtdata-decode.ts
+tools/save-merge-reader.ts
 tools/selftest/ageupabort/run.ts
 tools/selftest/ageupswap/run.ts
 tools/selftest/algosweep/run.ts
@@ -157,7 +159,6 @@ tools/selftest/savestackb/run.ts
 tools/selftest/fireleftover/run.ts
 tools/selftest/firenre/run.ts
 tools/selftest/focusrules/run.ts
-tools/selftest/acceptall/run.ts
 tools/selftest/switchdialog/run.ts TIMING
 tools/selftest/fooddata/run.ts
 tools/selftest/foodfix/run.ts
@@ -743,6 +744,7 @@ tools/selftest-cache.ts TIMING
 tools/selftest-trace.ts TIMING
 tools/harness/apply-queue.ts SLOW
 tools/harness/audit/split.ts
+tools/harness/audit/time-limit.ts
 tools/harness/audit/input-exists.ts SLOW
 tools/harness/log-lines.ts TIMING
 tools/harness/log-request.ts TIMING
@@ -909,3 +911,10 @@ tools/selftest/resortworkermotive/run.ts
 tools/selftest/ghostlife/run.ts
 tools/selftest/bornreview/run.ts SLOW
 tools/spawnclear-order-selftest.ts
+tools/selftest/acceptall/run.ts TIMING
+tools/save-page-merge.ts PURE
+tools/harness/listed-dialogs.ts PURE
+tools/harness/new-game.ts SLOW
+tools/harness/alarmcarry-check.ts PURE
+tools/harness/audit/dead-switch.ts PURE
+tools/harness/recloud-auto.ts PURE
