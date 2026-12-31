@@ -441600,7 +441600,7 @@
         "cmd": "value_check",
         "args": {
           "name": "filled",
-          "log": "born pagein-native [^\\n]*vanilla=([0-9]+) [^\\n]*left=0\\b",
+          "log": "born pagein-native lot=0x0908001[^\\n]*vanilla=([0-9]+) [^\\n]*left=0\\b",
           "atLeast": 1,
           "untilS": 60,
           "since": "home-live"
@@ -441698,6 +441698,15 @@
           "cloudedborn: status left 0 marks 12 ok 46 failed 0 refills 0 forced 0 manifests 1 unknown 0 differs 0 sitpending 0 checks 3 deferred 0 holds 0 heldpost 0 loadnow 0 savefail 0",
           "cloudedborn: status left 07 marks 12 ok 46 failed 0 refills 0 forced 0 manifests 1 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 0 heldpost 0 loadnow 0 savefail 0",
           "cloudedborn: status left 2 marks 12 ok 46 failed 0 refills 0 forced 0 manifests 1 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 0 heldpost 0 loadnow 0 savefail 0"
+        ]
+      },
+      "born pagein-native lot=0x0908001[^\\n]*vanilla=([0-9]+) [^\\n]*left=0\\b": {
+        "match": [
+          "clouded: born pagein-native lot=0x0908001FDB5CDC40 rc=0 objects=10 vanilla=12 census=ok defer=0x0 left=0"
+        ],
+        "noMatch": [
+          "clouded: born pagein-native lot=0xB128002ADF784A80 rc=0 objects=10 vanilla=12 census=ok defer=0x0 left=0",
+          "clouded: born pagein-native lot=0x0908001FDB5CDC40 rc=0 objects=10 vanilla=12 census=ok defer=0x0 left=1"
         ]
       }
     }
