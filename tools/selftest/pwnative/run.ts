@@ -103,31 +103,28 @@ const muts: [string, string, string][] = [
   ['chunk off thread ends the take', 'int total) {\n    if (!PwNatMine()) return false;', 'int total) {'],
   ['partial buffer sealed', ' || s->got != s->total : t->phase', ' : t->phase'],
   ['partial buffer handed out', ' || s->got != s->total) return NULL;', ') return NULL;'],
-  ['unsealed buffer handed out', '!s->sealed || s->stage', 's->stage'],
+  ['unsealed buffer handed out', '!s->sealed || !s->script', '!s->script'],
   ['close keeps the buffer', 'PwNatPop(s, 0), PwNatFree(s), ', 'PwNatPop(s, 0), '],
-  ['seal runs in one step', 'if (++s->stage < 3) return kPwNatMore;', 'if (++s->stage < 3) return PwNatSeal(s, t);'],
-  ['no rename', '} else if (!s->ea.rename(s->ea.g)) rc = kPwNatStream;', '}'],
-  ['failed rename is a page', 'else if (!s->ea.rename(s->ea.g)) rc = kPwNatStream;', 'else s->ea.rename(s->ea.g);'],
-  ['failed rename leaves the temp', 'if (rc) return PwNatClose(s), PwNatDiscard(s), ', 'if (rc) return PwNatClose(s), '],
+  ['seal runs in one step', 'if (++s->stage < 2) return kPwNatMore;', 'if (++s->stage < 2) return PwNatSeal(s, t);'],
   ['abort between steps leaves the temp', 'return PwNatClose(s), PwNatDiscard(s), t->phase = kPwNatDropped;', 'return PwNatClose(s), t->phase = kPwNatDropped;'],
-  ['open between steps', 's->depth || s->stage', 's->depth'],
   ['chunk between steps', '!s->stage && p', 'p'],
-  ['buffer handed out between steps', '|| s->stage || !s->script', '|| !s->script'],
   ['close keeps the step', 'PwNatFree(s), s->stage = 0; }', 'PwNatFree(s); }'],
-  ['discard keeps the step', 's->sealed = false, s->stage = 0;', 's->sealed = false;'],
   ['lost objects pass', 'else if (!s->ea.objectsOk(s->ea.g)) rc = kPwNatCount;', ''],
-  ['deleted twice', 's->sealed = false, s->stage = 0;\n    s->ea.discard', 's->ea.discard'],
+  ['deleted twice', 's->sealed = false;\n    s->ea.discard', 's->ea.discard'],
   ['unsealed file deleted', 'if (!s->sealed) return;', ''],
 ];
-if (process.argv.includes('--mutate')) {
+const only = process.argv.find((a) => a.startsWith('--only='))?.slice(7).split(',');  // mutant names
+if (process.argv.includes('--mutate') && !bad) {  // on a failing base every mutant would look killed
+  const list = muts.filter((m) => !only || only.includes(m[0]));
+  if (only && list.length !== only.length) throw new Error('unknown mutant name in --only');
   let killed = 0;
-  for (const [name, from, to] of muts) {
+  for (const [name, from, to] of list) {
     const hits = SRC.split(from).length - 1, r = run(SRC.replace(from, () => to));
     // only a failed check counts, not a crash or a time-out
     if (hits === 1 && r.built && r.rc === 1 && r.text.includes('FAIL line')) { killed++; continue; }
     bad++;
     console.log(`${hits !== 1 ? `BAD PATTERN (${hits})` : !r.built ? 'DOES NOT BUILD' : `SURVIVED rc=${r.rc}`}: ${name}`);
   }
-  console.log(`pwnative mutants: ${killed}/${muts.length} killed`);
+  console.log(`pwnative mutants: ${killed}/${list.length} killed`);
 }
 process.exit(bad ? 1 : 0);

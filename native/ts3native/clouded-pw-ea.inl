@@ -80,9 +80,8 @@ static bool PwEaCommit(void*) {
 // shortcut: nothing is read yet, so every take refuses (-22). Calibrate on the script resource 06B981ED/0/1 (u32 at offset 12 of
 // the persist header, not checked against code) against an empty writer's count, then compare here.
 static bool PwEaObjectsOk(void*) { return Log("clouded: pwnat script objects=unknown"), false; }
-static bool PwEaRename(void*) { return MoveFileExW(g_pwEa.temp, g_pwEa.page, MOVEFILE_WRITE_THROUGH) != 0; }
 static void PwEaNote(void*, uint32_t us) { Log("clouded: pwnat script-end lot=0x%016I64X us=%u", g_pwEa.id, us); }
-static void PwEaDiscard(void*) { DeleteFileW(g_pwEa.temp); }  // our own name; gone already when the page was renamed
+static void PwEaDiscard(void*) { DeleteFileW(g_pwEa.temp); }  // our own name
 static bool PwPackScript(uint32_t take, const uint8_t* p, int n, int total) { return PwPackScript(&g_pwSess, take, p, n, total); }
 static bool PwNatOpenNow() { return g_pwSess.depth != 0 || g_pwSess.stage != 0; }
 static void PwNatAbort() { PwNatDrop(&g_pwSess); }
@@ -102,7 +101,7 @@ static int PwNatOpen(ClU64 id) {
     static const PwNatEa ea = {NULL, rows, sizeof rows / sizeof *rows, PwEaBusy,
                                {{PwEaPkg, PwEaPkgClose}, {PwEaSet, PwEaSetClose}, {PwEaCtx, PwEaCtxClose}, {PwEaTable, PwEaTableClose},
                                 {PwEaScript, PwEaScriptClose}, {PwEaRes, PwEaNone}},
-                               PwEaScriptOpen, PwEaScriptBegin, PwEaScriptLeft, PwEaScriptEnd, PwEaFinish, PwEaCommit, PwEaObjectsOk, PwEaRename, PwEaNote,
+                               PwEaScriptOpen, PwEaScriptBegin, PwEaScriptLeft, PwEaScriptEnd, PwEaFinish, PwEaCommit, PwEaObjectsOk, PwEaNote,
                                PwEaDiscard};
     for (int i = 0; i < 3; i++)  // a wrong row would let a Sim, Model or Animation object through
         if (!PW_SAVE_FN[i] || !Matches((const u8*)(uintptr_t)PW_SAVE_FN[i], PW_SAVE_SIG[i], 7)) return kPwNatRow;
@@ -113,4 +112,4 @@ static int PwNatOpen(ClU64 id) {
     if (!lot || !CL_RD(lot + 0x2D0) || ClLotObjects(lot) <= 0) return kPwNatLot;
     return PwNatOpen(&g_pwSess, &ea, lot, id);
 }
-static int PwNatSeal(PwNat* t) { return PwNatSeal(&g_pwSess, t); }  // 1 = again next slice; 0 = the page is g_pwEa.page
+static int PwNatSeal(PwNat* t) { return PwNatSeal(&g_pwSess, t); }  // 1 = again next slice; 0 = g_pwEa.temp is complete, a source for the pack job and never a page

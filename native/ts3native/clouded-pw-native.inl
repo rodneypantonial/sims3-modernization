@@ -180,7 +180,6 @@ struct PwNatEa {
     bool (*finish)(void* g);  // close the lot resource, save the resource table
     bool (*commit)(void* g);  // close the private package with commit
     bool (*objectsOk)(void* g);  // the closed temp queued no object into EA's script writer; unknown = false
-    bool (*rename)(void* g);  // the temp file to its page name
     void (*note)(void* g, uint32_t us);
     void (*discard)(void* g);  // deletes the temp file of the last good seal; this writer made it
 };
@@ -196,7 +195,7 @@ struct PwNatSess {
     bool sealed;  // the last take's temp file is there and nothing has asked for it to go
     uint8_t* script;  // our packed script resource, collected chunk by chunk
     uint32_t total, got, take;
-    int stage;  // seal steps done: 1 = script session over, 2 = package committed
+    int stage;  // seal steps done: 1 = script session over
 };
 static const int PW_SCRIPT_CHUNK = 1 << 18;  // largest chunk the managed side sends
 static const int PW_SCRIPT_MAX = 0x1000000;  // as PW_PAGE_MAX: ClReadAll reads below this only
@@ -217,7 +216,7 @@ static void PwNatClose(PwNatSess* s) { PwNatPop(s, 0), PwNatFree(s), s->stage = 
 static void PwNatDiscard(PwNatSess* s) {
     PwNatFree(s);
     if (!s->sealed) return;
-    s->sealed = false, s->stage = 0;
+    s->sealed = false;
     s->ea.discard(s->ea.g);
 }
 // Abort, from any state: a world load, a page-in, a save, quit, or the page is not wanted. From another thread or from inside EA's
@@ -267,7 +266,7 @@ static bool PwPackScript(PwNatSess* s, uint32_t take, const uint8_t* p, int n, i
 }
 // The complete buffer of a sealed take, once: the caller frees it (it becomes a PwJob.res[]). NULL = none.
 static uint8_t* PwNatTakeScript(PwNatSess* s, uint32_t* len) {
-    if (!s->sealed || s->stage || !s->script || s->got != s->total) return NULL;
+    if (!s->sealed || !s->script || s->got != s->total) return NULL;
     uint8_t* p = s->script;
     *len = s->total, s->script = NULL;
     PwNatFree(s);
@@ -283,7 +282,8 @@ static bool PwNatSections(void* g) {  // EA's section writer ends the script ses
     return r;
 }
 // After PwNatStep returned 0, one step per call: kPwNatMore = call again. 1: script session begin to end and the sections,
-// 2: resource table and commit, 3: rename. 0 = the page file is in place; < 0 = everything is closed and thrown away
+// 2: resource table and commit. 0 = the temp file is complete, NOT a page: it holds EA's own script resource, so it never gets
+// the page name; only the pack job makes a page. < 0 = everything is closed and thrown away
 // (-1 = wrong phase, nothing touched).
 // shortcut: EA writes all managed data in one call, replace it when the logged time goes over 200 ms
 static int PwNatSeal(PwNatSess* s, PwNat* t) {
@@ -307,14 +307,14 @@ static int PwNatSeal(PwNatSess* s, PwNat* t) {
             }
             if (!rc && s->ea.scriptOpen(s->ea.g)) rc = kPwNatScript;
             if (!rc && s->ea.scriptLeft(s->ea.g)) rc = kPwNatScript;
-        } else if (s->stage == 1) {
+        } else {
             if (!s->ea.finish(s->ea.g)) rc = kPwNatStream;
             if (!rc) {
                 PwNatPop(s, kPwOpenPkg + 1);
                 if (!s->ea.commit(s->ea.g)) rc = kPwNatStream;
                 else if (!s->ea.objectsOk(s->ea.g)) rc = kPwNatCount;
             }
-        } else if (!s->ea.rename(s->ea.g)) rc = kPwNatStream;
+        }
     } __except (EXCEPTION_EXECUTE_HANDLER) { rc = kPwNatFault; }
     g_pwNatIn = false;
     if (!rc && g_pwNatDrop) rc = kPwNatDropped;  // the pkg step is still counted, its close deletes the file
@@ -323,9 +323,9 @@ static int PwNatSeal(PwNatSess* s, PwNat* t) {
         if (s->ended) s->ea.note(s->ea.g, s->endUs);
     }
     if (rc == kPwNatScript || rc == kPwNatFault) s->off = true;
-    if (rc) return PwNatClose(s), PwNatDiscard(s), t->phase = rc;
+    if (rc) return PwNatClose(s), t->phase = rc;
     if (s->stage == 1) s->depth = 0, s->sealed = true;  // the commit closed the package
-    if (++s->stage < 3) return kPwNatMore;
+    if (++s->stage < 2) return kPwNatMore;
     s->stage = 0;
     return 0;
 }
