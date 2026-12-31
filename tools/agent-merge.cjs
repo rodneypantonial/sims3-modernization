@@ -143,6 +143,11 @@ function selfCheck(){
         ok(/side is not pushed to dev \(dev has /.test(unpushed('side',d2)),'local commits past the dev tip refused');
         fs.rmSync(bare,{recursive:true,force:true});
       }finally{fs.rmSync(d2,{recursive:true,force:true})} }
+    { const P={HEAD:'# Plan\na\n',p1:'# Plan\na\n',p2:'# Plan\n'},fake=(head,parents)=>(...a)=>a[0]==='rev-list'?['h',...parents].join(' '):a[2].startsWith('HEAD:')?head:P[a[2].split(':')[0]];
+      ok(!planDoubled(fake('# Plan\na\nb\n',['p1','p2'])),'normal PLAN.md merge passes');
+      ok(/2 "# Plan" headings/.test(planDoubled(fake('# Plan\r\na\r\n# Plan\r\n',['p1','p2']))||''),'repeated # Plan refused');
+      ok(/1\.5 times/.test(planDoubled(fake('# Plan\n'+'x\n'.repeat(20),['p1','p2']))||''),'oversized merged PLAN.md refused');
+      ok(!planDoubled(fake('# Plan\n'+'x\n'.repeat(20),['p1'])),'a plain commit has no size limit'); }
     const re=/^Merge (?:remote-tracking )?branch '([^']+)'/;ok(("Merge branch 'bugfix/mandatory-cleanup-1117' into merge/master-1117c".match(re)||[])[1]==='bugfix/mandatory-cleanup-1117'&&!re.test("Merge commit 'abc123'"),'MERGE_MSG branch regex: real match + non-match'); }
   if(bad)process.exit(1);
 }
@@ -158,12 +163,23 @@ function unpushed(b,cwd){
   if(tip!==local)return `finish: ${b} is not pushed to dev (${tip?'dev has '+tip.slice(0,10):'not on dev'}, local ${local.slice(0,10)}; ${how}): push it with the token helper first`;
   return '';
 }
+// docs/12399: a whole-file conflict resolved by keeping every side leaves whole copies of PLAN.md in the merge
+// mutant: ["finish ignores doubled PLAN.md", "if(n>1)return", "if(false)return"]
+function planDoubled(g){
+  const at=r=>{try{return g('cat-file','blob',r+':PLAN.md')}catch{return ''}};
+  const t=at('HEAD'),n=(t.match(/^# Plan\r?$/gm)||[]).length;
+  if(n>1)return `finish: PLAN.md has ${n} "# Plan" headings (whole copies): node tools/plan-dedupe.ts PLAN.md --write, commit, rerun finish`;
+  const size=s=>s.replace(/\r/g,'').length,ps=g('rev-list','--parents','-n','1','HEAD').split(' ').slice(1),max=Math.max(0,...ps.map(p=>size(at(p))));
+  if(ps.length>1&&max&&size(t)>1.5*max)return `finish: merged PLAN.md is ${size(t)} characters, more than 1.5 times its larger parent (${max}): redo the PLAN.md merge`;
+}
+
 // finish: merged + committed, then the branch's worktree goes (cleanup.ts: clean, pushed/merged, not used by a chain, junction-safe)
 function finish(b,cwd=process.cwd()){
   const g=(...a)=>execFileSync('git',a,{ windowsHide: true, cwd,encoding:'utf8',stdio:['ignore','pipe','pipe'],timeout:300000}).trim();
   if(!b){console.error('usage: node tools/agent-merge.cjs finish <branch>');return 2}
   if(fs.existsSync(path.join(g('rev-parse','--absolute-git-dir'),'MERGE_HEAD'))){console.error('finish: a merge is in progress: commit it first');return 1}
   try{execFileSync('git',['merge-base','--is-ancestor',b,'HEAD'],{ windowsHide: true, cwd,stdio:'ignore',timeout:300000})}catch{console.error(`finish: ${b} is not merged into HEAD (${g('rev-parse','--abbrev-ref','HEAD')})`);return 1}
+  const pd=planDoubled(g);if(pd){console.error(pd);return 1}
   const up=unpushed(b,cwd);if(up){console.error(up);return 1}
   const r=require('child_process').spawnSync(process.execPath,[path.join(__dirname,'harness','cleanup.ts'),'worktrees','--apply','--branch',b,'--target',g('rev-parse','HEAD')],{cwd,stdio:'inherit',timeout:1800000});
   if(r.status!==0){console.error(`finish: worktree cleanup for ${b} failed (exit ${r.status ?? r.signal}): see the keep/REFUSED line above; fix it, then rerun finish`);return 1}

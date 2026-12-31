@@ -16,6 +16,7 @@ Gate first (every input branch; exit 2 = refuse and report): `node tools/harness
 Merge an agent branch into master:
 ```
 git merge-tree --write-tree --quiet HEAD <branch> >/dev/null && echo clean
+# PLAN.md: never just delete the conflict markers (that keeps whole copies, docs/12399); `finish` refuses a doubled one
 git merge --no-edit <branch>        # on conflict:
 node tools/agent-merge.cjs          # resolves counters arrays, switch lists, tuning lines, registry rows, ledger § (incoming renumbered past reserved §, refs fixed)
 ```
