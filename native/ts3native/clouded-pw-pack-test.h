@@ -1,7 +1,6 @@
 // TestPwPack: the own page writer's packer (clouded-pw-pack.inl, docs/handoff/pw-wp2-1231.md). Included by clouded-test.h after
 // clouded-offload-test.h (TcoPut, TcoPage, TcoHas), run by TestClouded after TestClOffload (the worker thread exists there).
 // Jobs run on this thread through g_pwPost, except the last one, which goes to the real worker.
-#ifndef TS3A_TABLE
 static const ClU64 TPW_ID = 0x31, TPW_IDS[3] = {11, 22, 33};
 static const DWORD TPW_LEN[3] = {300, 200000, 70001};  // the last two span several write chunks
 static wchar_t g_tpwDir[MAX_PATH];
@@ -164,7 +163,7 @@ static int TestPwRepack(int argc, char** argv) {
     return ok && !why ? 0 : 1;
 }
 static void TestPwPack() {
-    assert(g_coThread);
+    assert(CoStart());  // a no-op after TestClOffload; EA 1.69 and --pwpack start it here
     GetTempPathW(MAX_PATH, g_tpwDir);
     wchar_t t[40];
     _snwprintf_s(t, 40, _TRUNCATE, L"ts3pw-%lu", GetCurrentProcessId()), wcscat_s(g_tpwDir, t), CreateDirectoryW(g_tpwDir, NULL);
@@ -364,4 +363,3 @@ static void TestPwPack() {
     TpwWipe(), RemoveDirectoryW(g_tpwDir);
     puts("selftest pwpack ok (round trip, refusals, fault and cancel at 12 steps, write failures, read-back, locks, row, prune hold, worker)");
 }
-#endif

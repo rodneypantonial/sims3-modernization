@@ -2,7 +2,6 @@
 // Host checks on a temp folder: table CRC-32 = the old bit loop; each worker step run directly (flush + its verify, snapshot
 // copy + pin, page check verdict + stable flag, prune dry run = run); the verdict cache rules (every input and both files'
 // size / time); then the real worker: FIFO apply order, drain, the page-flush hold, counters, sync and offload writes equal.
-#ifndef TS3A_TABLE
 static DWORD TcoCrcBits(const u8* p, size_t n) {  // the CRC-32 bit loop clouded.cpp had before the table
     DWORD c = 0xFFFFFFFF;
     for (size_t i = 0; i < n; i++) {
@@ -27,8 +26,6 @@ static void TcoTouch(const wchar_t* p) {  // a write time one second later, same
     assert(SetFileTime(f, NULL, NULL, &t));
     CloseHandle(f);
 }
-static int g_tcoOrder[8], g_tcoOrderN;
-static void TcoSnapApply(CoJob* j) { g_tcoOrder[g_tcoOrderN++] = (int)j->size; }
 // a valid page (100 bytes) and header for lot 0x31 gen 4, game 0x77, world 0xAB, stamp 0x52DEC247
 static void TcoPage(const wchar_t* dir, ClU64 id, DWORD gen, u8 fill) {
     wchar_t name[40], page[MAX_PATH], hdr[MAX_PATH];
@@ -42,6 +39,9 @@ static void TcoPage(const wchar_t* dir, ClU64 id, DWORD gen, u8 fill) {
     ClHdrSeal(&h);
     TcoPut(page, pkg, sizeof pkg), TcoPut(hdr, &h, sizeof h);
 }
+#ifndef TS3A_TABLE  // the offload checks; the file helpers above also serve TestPwPack on EA 1.69
+static int g_tcoOrder[8], g_tcoOrderN;
+static void TcoSnapApply(CoJob* j) { g_tcoOrder[g_tcoOrderN++] = (int)j->size; }
 static LONG g_tcoSum, g_tcoOk, g_tcoDiff, g_tcoFail, g_tcoTimeout, g_tcoPool, g_tcoNet, g_tcoWaits, g_tcoSaved, g_tcoFull;
 static char g_tcoNetLine[400];
 static void TcoTap(const char* l) {  // counts the offload's log lines (the cadence and caps are behaviour the queue's regexes rely on)
