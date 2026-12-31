@@ -122,3 +122,24 @@ namespace Ts3Fixes
         public static void OkRoute() { var r = new Sims3.SimIFace.Route(); r.PlanFromPoint(1); }
     }
 }
+
+// Planted OneShotFunction shapes (run.ts osfOffenders): the two types stand in for EA's, so they sit outside our namespace.
+public delegate void Function();
+public class OneShotFunction { public OneShotFunction(Function f) { } }
+namespace Ts3Fixes
+{
+    public static class Fixes
+    {
+        public static Delegate Bind(Type t, object target, System.Reflection.MethodInfo m) { return Delegate.CreateDelegate(t, target, m); }
+        public static System.Reflection.MethodInfo BodyOn(Type t, System.Reflection.MethodInfo m) { return m; }
+    }
+    public static class PlantedShot
+    {
+        static void Mine() { }
+        public static object OkDirect(List<int> l) { return new OneShotFunction(new Function(l.Clear)); }
+        public static object OkBound(List<int> l) { return new OneShotFunction((Function)Fixes.Bind(typeof(Function), l, Fixes.BodyOn(l.GetType(), typeof(List<int>).GetMethod("Clear")))); }
+        public static object BadBoundOwn(object o) { return new OneShotFunction((Function)Fixes.Bind(typeof(Function), o, Fixes.BodyOn(o.GetType(), typeof(OwnC).GetMethod("ToString")))); }
+        public static object BadClosure(int k) { return new OneShotFunction(new Function(() => k++)); }
+        public static object BadOwnMethod() { return new OneShotFunction(new Function(Mine)); }
+    }
+}

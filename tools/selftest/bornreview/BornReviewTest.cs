@@ -79,6 +79,7 @@ namespace Ts3Fixes
         // re-cloud census
         static ulong sRcSavedGuid;
         // mark lists
+        static readonly Dictionary<ulong, Dictionary<ulong, ulong>> sCbMsPar = new Dictionary<ulong, Dictionary<ulong, ulong>>();
         static readonly List<int> sCbMarkClasses = new List<int>(), sCbMarkIds = new List<int>(), sCbMarkLv = new List<int>(), sCbMarkOut = new List<int>(), sCbMarkNoScript = new List<int>(), sCbMarkGate = new List<int>();
         static void CiMarkClear() { } static void FpClear() { }
         // page all

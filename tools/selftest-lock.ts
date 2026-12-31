@@ -186,7 +186,7 @@ const SCAN_GLOBS: Record<string, string[]> = {
   'tools/selftest/saveguard/run.ts': ['mods/ts3fixes/src/**/*.cs'],
   'tools/selftest/swapinvoke/run.ts': ['mods/ts3fixes/src/**/*.cs'],
   'tools/selftest/switchcache/run.ts': ['mods/ts3fixes/src/**/*.cs'],
-  'tools/selftest/waitinglocals/run.ts': ['mods/ts3fixes/src/**/*.cs'],
+  'tools/selftest/waitinglocals/run.ts': ['mods/ts3fixes/src/**/*.cs', 'mods/portalplan-test/src/**/*.cs'],
   'tools/setup/tuning-defaults.ts': ['mods/ts3fixes/src/**/*.cs'],
   'tools/harness/audit/dead-switch.ts': ['mods/ts3fixes/src/*.cs'],
   'tools/selftest/recloudtrigger/run.ts': ['mods/ts3fixes/src/**'], // --mutate copies the whole folder
@@ -256,7 +256,7 @@ const SCAN_GLOBS: Record<string, string[]> = {
   'tools/check-log-paths.ts': ['native/ts3native/**/*.{cpp,h}'],
   'tools/harness/meteor-target-core.ts': ['**', '.claude/**'], // git grep over the whole repo
   'tools/local-re/prep.ts': ['docs/*.md'],
-  'tools/selftest/oldframes/run.ts': ['mods/ts3fixes/src/*.cs'],
+  'tools/selftest/oldframes/run.ts': ['mods/ts3fixes/src/*.cs', 'mods/portalplan-test/src/**/*.cs'],
   'tools/selftest/cloudedcache/native-mutate.ts': ['native/ts3native/**'],
   'tools/selftest/rhcloud/native-mutate.ts': ['native/ts3native/**'],
   'tools/claude-clear-probe/driver/drive.ts': ['.claude/hooks/*.ts', '.claude/skills/**'],

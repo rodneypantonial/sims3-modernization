@@ -591,3 +591,9 @@ Part 2 (teens) and part 3: NOT BUILT, no code changed. Read so far, for the next
   (steps over 50 ms, docs/handoff/clouding-steplimit-1231.md @ e759623f83 on feature/clouding-steplimit-1231) is not in this
   branch, so fold that branch in before the game run. The job key `stepLimit` is rejected by queue.ts today: do not use it.
 - Queue: none exists for this lane. No queue file to name.
+
+## Selftest fixes (2027-01-01)
+
+- Committed: selftest-all / selftest-lock SCANS, oldframes allow list, waitinglocals plant, cloudedtwinslot and bornreview test fixes, proven-fixes set.
+- `selftest-all.ts --failed` on these edits: 467 PASS, 0 FAIL (oldframes SCANS glob was the last red).
+- Open: full incremental `selftest-all.ts` on the new head (lane stamp), then gate-check from the main checkout. Native selftest not rerun for this commit.
