@@ -569,13 +569,13 @@ namespace Ts3Fixes
                 return r;
             }
 
-            static void Hash(List<object[]> es, int from, out int[] sz, out long[] h, out int[] st)
+            static void Hash(List<object[]> es, int from, out int[] sz, out long[] h, out int[] st, int threads)
             {
                 int n = es.Count - from;
                 object[] o = new object[n];
                 for (int i = 0; i < n; i++) o[i] = es[from + i][0];
                 sz = new int[n]; h = new long[n]; st = new int[n];
-                if (n > 0 && CloudedIc.RecHash(o, new int[n], h, st, sz, new int[n], 0, n, 1) != 0)
+                if (n > 0 && CloudedIc.RecHash(o, new int[n], h, st, sz, new int[n], 0, n, threads) != 0)
                     for (int i = 0; i < n; i++) st[i] = -1;   // no native, or an odd class: unreadable
             }
 
@@ -584,9 +584,22 @@ namespace Ts3Fixes
                 if (!Stamped) return;
                 long t0 = CbNowUs();
                 int[] sz, st; long[] h;
-                Hash(hashed, done_, out sz, out h, out st);
+                Hash(hashed, done_, out sz, out h, out st, 1);
                 size.AddRange(sz); hash.AddRange(h); status.AddRange(st); done_ = hashed.Count;
                 RecordUs += CbNowUs() - t0;
+            }
+
+            // Log only: the same nodes hashed with 1, 8 and again 1 thread (the first pass also warms the caches)
+            public string HashTimes()
+            {
+                int[] sz, st, sz8, st8; long[] h, h8;
+                long t0 = CbNowUs(); Hash(hashed, 0, out sz, out h, out st, 1);
+                long t1 = CbNowUs(); Hash(hashed, 0, out sz8, out h8, out st8, 8);
+                long t2 = CbNowUs(); Hash(hashed, 0, out sz, out h, out st, 1);
+                long t3 = CbNowUs(), bytes = 0; int bad = 0, diff = 0;
+                for (int i = 0; i < h.Length; i++) { bytes += sz[i]; if (st[i] != 0) bad++; if (h[i] != h8[i] || sz[i] != sz8[i] || st[i] != st8[i]) diff++; }
+                return "nodes=" + h.Length + " bytes=" + bytes + " unreadable=" + bad + " differ=" + diff + " ms1=" + ((t1 - t0) / 1000.0).ToString("F1")
+                    + " ms8=" + ((t2 - t1) / 1000.0).ToString("F1") + " ms1again=" + ((t3 - t2) / 1000.0).ToString("F1");
             }
 
             // At the commit: the re-walk (not yet stepped), or null = doubt
@@ -600,7 +613,7 @@ namespace Ts3Fixes
                     if (doubt != null) return null;
                 }
                 int[] sz, st; long[] h;
-                Hash(hashed, 0, out sz, out h, out st);
+                Hash(hashed, 0, out sz, out h, out st, 1);
                 List<int> changed = RecloudCore.StampChanged(size.ToArray(), hash.ToArray(), status.ToArray(), sz, h, st, out doubt);
                 if (changed == null) return null;
                 changedCount = changed.Count;
@@ -736,6 +749,9 @@ namespace Ts3Fixes
                 w.Refuse = late.Refuse;
                 foreach (string k in late.Hits) if (!w.Hits.Contains(k)) w.Hits.Add(k);
             }
+            if (shadow && w.Stamped)
+                try { CbDiag("recloud-hash: lot=0x" + lot.LotId.ToString("X16") + " " + w.HashTimes()); }
+                catch (Exception x) { CbDiag("recloud-hash: threw " + x.GetType().Name); }
             if (again == null && doubt != null)
                 CbDiag("recloud-stamp: lot=0x" + lot.LotId.ToString("X16") + " result=doubt:" + doubt + " nodes=" + nodes + " stamp-ms=" + (stampUs / 1000.0).ToString("F1") + " walk-ms=" + (walkUs / 1000.0).ToString("F1"));
             else if (!old)

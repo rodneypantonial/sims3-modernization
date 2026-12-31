@@ -5045,23 +5045,24 @@ static unsigned ClRwhGcRoom(const void* p) {
     }
 }
 // Re-cloud byte stamp (CloudedIdentity CiWalk): records [from, to) of objs hashed on the calling thread plus threads - 1 more.
-// Returns the rank / type mismatches seen, -1 on a bad range. Writes only into the four managed value arrays given.
+// Returns the rank / type mismatches seen, -1 on a bad range or no memory. Writes only into the four managed value arrays given.
 static int __cdecl ClIcRecHash(const u8* objs, const u8* fmts, u8* hashes, u8* status, u8* bytes, u8* arrlen, int from, int to, int threads) {
     const u8* all[] = {objs, fmts, hashes, status, bytes, arrlen};
     for (const u8* a : all)
         if (!a || from < 0 || to < from || (unsigned)to > *(const unsigned*)(a + 8)) return -1;
-    static ClRwhOut out[256];
+    const int n = to - from;
+    // one batch, so one set of threads per call
+    ClRwhOut* out = (ClRwhOut*)HeapAlloc(GetProcessHeap(), 0, (size_t)(n ? n : 1) * sizeof(ClRwhOut));
+    if (!out) return -1;
     g_clRwhRoom = ClRwhGcRoom, g_clRwhOdd = 0;
-    for (int at = from; at < to; at += 256) {
-        const int n = to - at < 256 ? to - at : 256;
-        ClRwhHashAll((const u8* const*)(objs + 16) + at, (const int*)(fmts + 16) + at, n, out, threads);
-        for (int i = 0; i < n; i++) {
-            ((ClRwhU64*)(hashes + 16))[at + i] = out[i].hash;
-            ((int*)(status + 16))[at + i] = out[i].status;
-            ((int*)(bytes + 16))[at + i] = (int)out[i].bytes;
-            ((int*)(arrlen + 16))[at + i] = out[i].arrlen;
-        }
+    ClRwhHashAll((const u8* const*)(objs + 16) + from, (const int*)(fmts + 16) + from, n, out, threads);
+    for (int i = 0; i < n; i++) {
+        ((ClRwhU64*)(hashes + 16))[from + i] = out[i].hash;
+        ((int*)(status + 16))[from + i] = out[i].status;
+        ((int*)(bytes + 16))[from + i] = (int)out[i].bytes;
+        ((int*)(arrlen + 16))[from + i] = out[i].arrlen;
     }
+    HeapFree(GetProcessHeap(), 0, out);
     return (int)g_clRwhOdd;
 }
 #include "clouded-journal.inl"  // docs/389 N2 [Clouded] LotJournal: the create ring (object event 4 node) and its icalls

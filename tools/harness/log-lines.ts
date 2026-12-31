@@ -1,12 +1,12 @@
 // Matching lines of one job's logs with a hard cap, so agents need no raw log read (AGENTS.md Token discipline (7)).
 //   node tools/harness/log-lines.ts --job <job substring> --match <regex> [--max 40] [--dir probe-out/queue]
-// Hard limits: --max <= 40 lines, 300 chars per line, 30 calls per hour (counter in the temp dir). No back door: it prints only matches.
+// Hard limits: --max <= 40 lines, 400 chars per line (a recloud-commit lap line is about 312), 30 calls per hour (counter in the temp dir). No back door: it prints only matches.
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
-export const MAX_LINES = 40, MAX_CHARS = 300;
+export const MAX_LINES = 40, MAX_CHARS = 400;
 export function matchLines(text: string, re: RegExp, max: number): string[] {
   const out: string[] = [];
   for (const l of text.split(/\r?\n/)) { if (re.test(l)) { out.push(l.slice(0, MAX_CHARS)); if (out.length >= Math.min(max, MAX_LINES)) break; } }
@@ -36,7 +36,8 @@ function main(a: string[]) {
 }
 function selfCheck() {
   const t = 'a\nERR one\n' + 'ERR x'.repeat(100) + '\n' + Array(60).fill('ERR y').join('\n');
-  const r = matchLines(t, /ERR/, 99); assert.equal(r.length, 40); assert.ok(r.every(l => l.length <= 300));
+  const r = matchLines(t, /ERR/, 99); assert.equal(r.length, 40); assert.ok(r.every(l => l.length <= MAX_CHARS));
+  const lap = 'ts3fixes: recloud-commit: lot=0x6C11001BA64BDBA0 ms ' + 'nativewrite=100.0 '.repeat(14) + 'detach=12.3'; assert.ok(lap.length > 300); assert.equal(matchLines(lap, /detach/, 1)[0], lap); // the last lap is not cut off
   assert.equal(matchLines(t, /ERR/, 3).length, 3); assert.equal(matchLines(t, /nomatch/, 5).length, 0);
   const now = 1e9, calls = Array(30).fill(now - 1000);
   assert.equal(allowCall(calls, now, 30), null); assert.ok(allowCall(calls, now + 3600_001, 30)); assert.ok(allowCall(calls.slice(1), now, 30));
