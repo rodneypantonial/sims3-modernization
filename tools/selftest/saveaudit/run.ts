@@ -658,7 +658,7 @@ wiring('bu-write', (s: string[]) => s[0].split('SgWriteJudge(travel, kind, notSe
 // ---- the marked urns go only in SgKeepWrite, after the judge: never on the copy-only path ----
 const wr = ((m) => m.slice(m.indexOf('write = delegate {'), m.indexOf('uint r = 1;')))(method(sbs, SB_RUN_ONCE));
 behaviour('bu-destroy', (body) => `static class T {
-  delegate uint W(); static string log; static int no; static bool live = true; static System.Collections.Generic.List<int> sDsWatch = new System.Collections.Generic.List<int>();
+  delegate uint W(); static string log; static int no; static bool live = true;
   static bool CbLive() { return live; } static void RsSaveCheck() {} static void SgWriteJudge(bool t, string k, bool n) { log += "J"; }
   static uint SgManifestWrite(bool t, string k, W w) { return w(); } static uint SgKeepWrite(bool t, string k, W w) { log += "K"; return w(); } static uint FcL1SaveWrite(W w) { return w(); } static uint CnCopy(W w) { log += "C"; return 11; } class SaveRun { public static SaveRun Cur = new SaveRun(); public string NoPageIn; } static uint SgSampleWrite(bool t, string k, string n, W w) { log += "S"; return w(); } static string warn = null; static bool kept = false; static int copied; static bool blocked; static void SgNotWritten() {} static int SbCopyOld(bool t) { return 1; } static string sSgName = "a"; static class CloudedSaveGuardCore { public static bool TargetGone; public const string kHold = "h"; }
   static string Run(bool travel, bool copy) { log = ""; bool notSettled = false, asked = false; string kind = "x"; W write; W ea = delegate { log += "W"; return 0; };
@@ -669,7 +669,7 @@ ${body}
     if (Run(true, true) != "11JC" || Run(false, true) != "11JC") return 3;
     live = false; if (Run(false, false) != "0KW" || Run(true, true) != "11") return 2;
     return 0;
-  } }`, wr, [['unjudged', swap(wr, 'if (CbLive()) SgWriteJudge(travel, kind, notSettled); if ((warn != null || kept || sDsWatch.Count > 0) && kind != CloudedSaveGuardCore.kHold) { copied = SbCopyOld(travel); if (blocked = (warn != null || kept) && copied == -1 && !travel && CbLive() && sSgName.Length > 0 && !CloudedSaveGuardCore.TargetGone) { SgNotWritten(); return 11; } } return SgKeepWrite', 'return SgKeepWrite')], ['keep-on-copy', swap(wr, 'return CnCopy(ea);', 'return SgKeepWrite(travel, kind, ea);')]]);
+  } }`, wr, [['unjudged', swap(wr, 'if (CbLive()) SgWriteJudge(travel, kind, notSettled); if ((warn != null || kept) && kind != CloudedSaveGuardCore.kHold) { copied = SbCopyOld(travel); if (blocked = copied == -1 && !travel && CbLive() && sSgName.Length > 0 && !CloudedSaveGuardCore.TargetGone) { SgNotWritten(); return 11; } } return SgKeepWrite', 'return SgKeepWrite')], ['keep-on-copy', swap(wr, 'return CnCopy(ea);', 'return SgKeepWrite(travel, kind, ea);')]]);
 wiring('bu-destroy-only', (s: string) => (s.match(/BuDestroyAtWrite\(\);/g) || []).length === 0 && (fix('CloudedSaveGuard.cs').match(/BuDestroyAtWrite\(\);/g) || []).length === 1 && !fix('CloudedTravelHold.cs').includes('BuDestroy') ? [] : ['one call, in SgKeepWrite'], sbs,
   [['second-call', sbs + '\nBuDestroyAtWrite();']]);
 

@@ -31,3 +31,16 @@ All 150 killed, 0 survived: 33 on 6e51f7b794 (taken as 0-32, log not reread), 33
 - Mutants of the lane suites on the joined head, ts3agent compile for both games (sharks added a handler), selftest-all, gate-check.
 - `petsettle` is not listed in `tools/selftest-pure.txt` or `selftest-all.ts`: check whether selftest-all finds it.
 - Register the builds, PLAN.md and docs/index.md lines, game tests. The new switches stay off until those pass.
+
+## Save copy for a far NPC body lost at the write (review F4, 2027-01-01)
+923d0105b0 copied the old save whenever any body was watched. Replaced: `DsWriteLinked` (`DesimSave.cs`) puts watched links back,
+then checks them right before EA's write, and copies only when one is still missing. Nothing yields between the check and the write,
+and EA's write is synchronous (`savewrite.cpp`), while the late Dispose needs a script tick (`DesimSave.cs`, `DsHasSim` comment).
+By reading, not seen in game.
+- This copy has no rename aside fallback: a failed copy writes on and the notice says no copy could be made.
+- "One more try" is the relink only. A full remake waits for frames, which would put a gap between check and write.
+- A check after the write stays, for a case not expected: notice without any word about a copy.
+- Unchanged: kept names and Sims known lost before the write still copy, with the rename aside fallback.
+
+Checks: savebarrier, directsave, unloaddesim, saveguard, householdexempt, saveaudit, clearnpc rc 0
+(`C:\ts3wt\_selftest-logs\npcl6-*.log`); ts3fixes compiles against `assemblies` and `assemblies-ea169`. No game run.

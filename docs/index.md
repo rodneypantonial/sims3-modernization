@@ -1408,3 +1408,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - `docs/handoff/cvl-make-pick-r2-1230.md` (2026-12-30, visited-lots rerun7: build and queue).
 - `docs/handoff/cvl-make-pick-r3-1230.md` (2026-12-30, visited-lots rerun8: `make` clouds its own NPC home, bed check, visitors sent home).
 - `docs/handoff/visitorclear-check-resume-1230.md` (2026-12-30, re-cloud Sim check reads in one step: what is done, gate and chain steps).
+- `docs/handoff/npc-lanes-1231.md` (2026-12-31, NPC hold, sharks and NPC routes in one branch; save copy only for a far NPC without a body).

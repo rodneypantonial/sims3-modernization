@@ -47,9 +47,11 @@ const cnThere = perSave.match(/^ *static bool CnThere\(string name\)\n[^]*?^ {8}
 if (!cnThere) { console.log('FAIL overlap test: CnThere not found'); process.exit(1); }
 const kept = perSave.match(/^ *const string kSgNotSaved = .*$/m), keepOld = perSave.match(/^ *static int SbKeepOld\(string file, uint aside\)\r?\n[^]*?^ {8}\}$/m);
 if (!kept || !keepOld) { console.log('FAIL overlap test: kSgNotSaved / SbKeepOld not found'); process.exit(1); }
+const linked = perSave.match(/^ *delegate void DsLostFn\(\);\n *static uint DsWriteLinked\([^]*?^ {8}static bool DsNoLink\([^]*?^ {8}\}$/m);
+if (!linked) { console.log('FAIL overlap test: DsWriteLinked not found'); process.exit(1); }
 const saveSleep = perSave.match(/^ *static void SaveSleep\(.*$/m);
 if (!saveSleep) { console.log('FAIL overlap test: SaveSleep not found'); process.exit(1); }
-const real = [...lines, carryOn[0], cnThere[0], saveSleep[0], kept[0], keepOld[0], 'static void SgSay(string t) { }', '        static ulong sSgMoveRedo;', 'static string SgRenamed(string f) { return f; }', 'static void SgSplit(string f) { }'].join('\n');
+const real = [...lines, carryOn[0], cnThere[0], saveSleep[0], kept[0], keepOld[0], linked[0], 'static void SgSay(string t) { }', '        static ulong sSgMoveRedo;', 'static string SgRenamed(string f) { return f; }', 'static void SgSplit(string f) { }'].join('\n');
 function overlap(src: string, tag: string, acc = real, rules = core): boolean | null {   // null: does not compile, never a kill
   const from = src.indexOf('        static int sSbWrote;'), to = src.indexOf('        // one settle pass (docs/412');
   if (from < 0 || to < from) { console.log('FAIL overlap test: SbRun block not found'); process.exit(1); }
@@ -205,8 +207,10 @@ over.push(
   ['a trip whose write step throws is not told', 'sb', 'if (travel) DsTripLost(warn, SbWho(warn), SbCopyText(copied), copied, r);\n                    else if', 'if'],
   ['a game save whose write step throws is not told', 'sb', 'else if (wrote0) SgNotice', 'else if (false) SgNotice'],
   ['a late trip says no copy could be made', 'sb', 'if (travel) copied = 3;', ''],
-  ['a watched body gets no copy', 'sb', ' || sDsWatch.Count > 0', ''],
-  ['a failed copy refuses a save with only watched bodies', 'sb', '(warn != null || kept) && copied == -1', 'copied == -1'],
+  ['watched bodies alone copy the save', 'sb', '(warn != null || kept) && kind', '(warn != null || kept || sDsWatch.Count > 0) && kind'],
+  ['a missing body gets no copy', 'sb', 'if (copied != 1) copied = SbCopyOld(travel, false); }', '}'],
+  ['a failed copy renames the old save away', 'sb', 'SbCopyOld(travel, false)', 'SbCopyOld(travel, true)'],
+  ['a loss seen after the write claims a failed copy', 'sb', 'if (!lostSeen && warn == null) copied = 2;', ''],
   ['a late unlink names a Sim twice', 'sb', '.IndexOf(", " + n + ", ") < 0) late', '.IndexOf(", " + n + ", ") > -2) late'],
   ['a late unlink on a trip is silent', 'sb', 'if (travel || warn != null && r == 0) warn', 'if (warn != null && r == 0) warn'],
   ['a late unlink makes a second notice', 'sb', 'if (travel || warn != null && r == 0) warn', 'if (travel) warn'],

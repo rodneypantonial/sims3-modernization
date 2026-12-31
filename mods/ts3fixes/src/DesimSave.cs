@@ -264,14 +264,35 @@ namespace Ts3Fixes
         }
 
         // EA's write, every path (CloudedSaveBarrier.cs): the steps before it may yield, so a late Dispose can come after the last
-        // tick there. Nothing here throws into the save
-        static uint DsWriteLinked(SaveBarrierCore.Write write, List<string> unlinked)
+        // tick there. From the tick here to the write nothing yields and EA's write is synchronous, so a lost link is known before it
+        // (F4): lost() runs then, while the old save is whole. Nothing here throws into the save
+        delegate void DsLostFn();
+        static uint DsWriteLinked(SaveBarrierCore.Write write, List<string> unlinked, DsLostFn lost)
         {
             try { DsWatchTick(false); } catch (Exception x) { ShortcutLog("desimsave: watch threw " + x.GetType().Name); }
+            if (DsNoLink(unlinked, "before"))
+                try { lost(); } catch (Exception x) { ShortcutLog("desimsave: copy for a lost link threw " + x.GetType().Name); }
             uint r = write();
-            try { foreach (SimDescription d in sDsWatch.Keys) if (d.CreatedSim == null) { unlinked.Add(DsName(d)); ShortcutLog("desimsave: no link after the write sim=" + DsName(d)); } }
-            catch (Exception x) { ShortcutLog("desimsave: link check threw " + x.GetType().Name); }
+            DsNoLink(unlinked, "after");   // not expected: told all the same
             return r;
+        }
+
+        static bool DsNoLink(List<string> unlinked, string when)
+        {
+            bool any = false;
+            try
+            {
+                foreach (SimDescription d in sDsWatch.Keys)
+                    if (d.CreatedSim == null)
+                    {
+                        string n = DsName(d);
+                        any = true;
+                        if (!unlinked.Contains(n)) unlinked.Add(n);   // a write run twice names a Sim once
+                        ShortcutLog("desimsave: no link " + when + " the write sim=" + n);
+                    }
+            }
+            catch (Exception x) { ShortcutLog("desimsave: link check threw " + x.GetType().Name); }
+            return any;
         }
 
         static Lot DsHome(SimDescription d) { return d.LotHome ?? (d.Household == null ? null : d.Household.LotHome); }
