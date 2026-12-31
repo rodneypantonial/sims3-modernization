@@ -1,0 +1,63 @@
+// Offline test of the page writer's adapter. node tools/selftest/pagewriter/adapter.ts [--mutate]
+import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { execFileSync, CSC } from '../csc-shim.ts';
+
+const ROOT = join(import.meta.dirname, '..', '..', '..'), SRC = join(ROOT, 'mods', 'ts3fixes', 'src'), out = join(ROOT, 'build', 'pw-adapter');
+mkdirSync(out, { recursive: true });
+const src = readFileSync(join(SRC, 'CloudedPwAdapterCore.cs'), 'utf8').replace(/\r\n/g, '\n');
+const read = (f: string) => readFileSync(join(SRC, f), 'utf8').replace(/\r\n/g, '\n');
+
+function run(text: string, tag: string): string {   // 'pass', 'killed', else why nothing is proven
+  const c = join(out, `core${tag}.cs`), exe = join(out, `test${tag}.exe`);
+  rmSync(exe, { force: true });
+  writeFileSync(c, text);
+  try {
+    execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', '/nowarn:649,169,414', '/define:TS3_PAGEWRITER', `/out:${exe}`, join(import.meta.dirname, 'PwAdapterTest.cs'), c,
+      ...['CloudedPwTake.cs', 'CloudedPwCheckCore.cs',].map(f => join(SRC, f))], { stdio: 'pipe', timeout: 180_000 });
+  } catch (e: any) { return `compile: ${String(e.stdout ?? e.message).split('\n').filter(l => /error/.test(l)).slice(0, 6).join('\n')}`; }
+  try { const o = String(execFileSync(exe, [], { stdio: 'pipe', timeout: 30_000 })); if (!tag) console.log(o.trim()); return 'pass'; }
+  catch (e: any) { const o = String(e.stdout ?? ''); if (!tag) console.log(o); return e.status === 1 && /^FAIL /m.test(o) ? 'killed' : `run: status ${e.status}`; }
+}
+
+// wiring: the switch ships 0, every end of the frozen steps closes the take, no way on to EA's writer behind the switch
+const R = read('CloudedRecloud.cs'), F = read('CloudedFrozenPageOut.cs');
+const wires: [string, boolean][] = [
+  ['ships 0', /bool kCloudedOwnPage = false;/.test(read('Instantiator.cs')) && readFileSync(join(ROOT, 'tools/setup/build-fixes.ts'), 'utf8').includes('<kCloudedOwnPage value="False" />')],
+  ['clear closes the take', F.includes('static void FpoFClear() { PwLeave(')], ['cancel names its reason', F.includes('PwLeave(id, w); FpoFClear();')],
+  ['world load', F.includes('static void FpoReset() { PwWorldLoad();')],
+  ['no fallback to EA', /while \(PwStep\(\)\) yield return true;[^]{0,500}?yield break;\n/.test(R)],
+];
+let bad = 0;
+for (const [n, ok] of wires) if (!ok) { bad++; console.log(`FAIL wiring: ${n}`); }
+const base = run(src, '');
+if (base !== 'pass') { bad++; console.log(`FAIL adapter: ${base}`); }
+
+if (process.argv.includes('--mutate') && !bad) {
+  const muts: [string, string, string][] = [
+    ['scripts allowed', 'ScriptAllowed(PwScript s) { return false; }', 'ScriptAllowed(PwScript s) { return true; }'],
+    ['unknown scripts pass', 'No(PwEvent.TaskCtx, "script-unknown"); return true;', 'return false;'],
+    ['refusal said each time', 'mSaid[key] = true;', ''],
+    ['no script gate at the seal', 'if (ScriptHit(lot)) return PwEvent.TaskCtx;\n                    if (', 'if ('],
+    ['unknown doors pass', 'if (d < 0)', 'if (d < -9)'],
+    ['empty doors stored', 'd == 0 ? null : doors', 'doors'],
+    ['no stamp', '!PwCheckCore.Stamp(mWorld, mSnap, first, n)', 'false'],
+    ['second write keeps the old stamp', 'if (n == 1) {', 'if (n == -1) {'],
+    ['records after the seal not counted', '+ P.RecCount() - mSealed', ''],
+    ['no final check', 'return Final(lot);   // last', 'return PwEvent.Done;   // last'],
+    ['gate ignored', 'string no = P.Gates(lot);', 'P.Gates(lot); string no = null;'],
+    ['changed forgotten', 'mChanged = true; return', 'return'],
+    ['drop without detach', 'if (!mDetached) return No(PwEvent.Fail, "drop-before-detach");', ''],
+    ['dirty ignored', 'P.Dirty(lot) ? PwEvent.EditTown : PwEvent.More', 'PwEvent.More'],
+    ['no pause', 'mHold[mLot] = h;', ''],
+    ['bytes lost', 'Bytes = bytes;', ''],
+    ['longest step lost', 'if (now - t > mLongest) mLongest = now - t;', ''],
+  ];
+  let killed = 0;
+  for (const [n, a, b] of muts) {
+    const r = src.split(a).length === 2 ? run(src.replace(a, () => b), '-mut') : 'anchor not found once';
+    if (r === 'killed') killed++; else { bad++; console.log(`FAIL mutant ${n}: ${r === 'pass' ? 'survived' : `not proven, ${r}`}`); }
+  }
+  console.log(`mutants: ${killed} of ${muts.length} killed`);
+}
+process.exit(bad ? 1 : 0);

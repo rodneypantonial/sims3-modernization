@@ -1,0 +1,150 @@
+#if TS3_PAGEWRITER
+// Game side of our own page writer's adapter (CloudedPwAdapterCore.cs). Switch cloudedownpage / kCloudedOwnPage, 0 as shipped.
+using System;
+using System.Collections.Generic;
+using Sims3.Gameplay.Abstracts;
+using Sims3.Gameplay.Core;
+
+namespace Ts3Fixes
+{
+    public static partial class Fixes
+    {
+        delegate string PwGateAsk();
+
+        // what RcOutIter knows about the lot at the end of its frozen steps
+        sealed class PwLot { public Lot Lot; public List<ulong> Vector; public PwGateAsk Gates, Release, Confirm; public RcSlice Slice; }
+
+        sealed class PwPort : IPwPort
+        {
+            public PwLot L;
+            public long Live, LastUs;
+
+            public long LiveMs() { return Live / 1000; }
+            public long NowUs() { return CbNowUs(); }
+            public bool Exempt(ulong lot) { Lot l = LotManager.GetLot(lot); return l == null || FarLotExempt(l); }   // not known = household
+            public bool Gone(ulong lot) { Lot l = LotManager.GetLot(lot); return l == null || l.HasBeenDestroyed; }
+            public bool Dirty(ulong lot) { return sFpoDirty.ContainsKey(lot); }
+
+            // Also missing on this side: the record writer (PwRecords, pw-wp3 "Not done" 3) and the drop record of the swap (PwLot.Slice).
+            public string Ready(ulong lot)
+            {
+                if (L == null || L.Lot == null || L.Lot.LotId != lot) return "no-lot";
+                if (!PwNat.Ready()) return PwNat.kMissing;
+                if (!PwPackNat.Ready()) return "pack-icalls-missing";
+                return "records-not-wired";
+            }
+
+            public IPwWorld World(ulong lot, PwSnapCount count) { PwGameWorld w = new PwGameWorld(); w.Lot = lot; w.Contexts = PwNat.TaskCtx; w.Records = delegate { return count(); }; return w; }
+            public object BaseRecord(ulong lot) { return L.Lot; }
+            public ulong[] PageIds(ulong lot) { return L.Vector.ToArray(); }
+
+            public PwScript[] Scripts(ulong lot)
+            {
+                List<PwScript> all = new List<PwScript>();
+                foreach (ulong id in L.Vector)
+                {
+                    GameObject g = RcObj(id);
+                    if (g == null) return null;
+                    string x = g.GetScriptExecuteType().ToString();
+                    int ctx = PwNat.TaskCtx(new ulong[] { id });
+                    if (ctx == 0 && (x == "None" || x == "InitFailed")) continue;
+                    Type t = g.GetType();
+                    PwScript s = new PwScript();
+                    s.Id = id; s.Class = t.FullName; s.Assembly = t.Assembly.GetName().Name; s.Base = t.BaseType == null ? "-" : t.BaseType.FullName; s.Script = x;
+                    s.Ea = s.Assembly.StartsWith("Sims3GameplaySystems") || s.Assembly.StartsWith("Sims3GameplayObjects") || s.Assembly.StartsWith("Sims3StoreObjects");
+                    s.Reason = ctx < 0 ? "context-unknown" : ctx > 0 ? "context" : "execute-type";
+                    all.Add(s);
+                }
+                return all.ToArray();
+            }
+
+            public int Doors(ulong lot, byte[] into) { return PwDoorsNat.Take(lot, into); }
+            public int NatOpen(ulong lot, ulong[] ids) { return PwNat.Open(lot, ids); }
+            public int NatSlice() { return PwNat.Slice(RecloudCore.kSliceBudgetUs); }
+            public int NatSeal() { return PwNat.Seal(); }
+            public void NatClose() { PwNat.Close(); }
+            public string RecOpen(ulong lot, RwsHasher hash) { return "records-not-wired"; }
+            public bool RecStep(out string refused) { refused = "records-not-wired"; return false; }
+            public string RecSeal(ulong lot) { return "records-not-wired"; }
+            public int RecCount() { return -1; }
+            public void RecClose() { }
+            public void FreeBuffers() { PwNat.Close(); }
+            public bool PackPost(int take, ulong lot, byte[] doors) { return PwPackNat.Post(take, lot, doors); }
+            public int PackPoll(int take, out int bytes) { return PwPackNat.Poll(take, out bytes); }
+            public void PackCancel(int take) { PwPackNat.Cancel(take); }
+            public string Gates(ulong lot) { return L.Gates(); }
+            public string Release(ulong lot) { return L.Release(); }
+            public string ConfirmGate(ulong lot) { return L.Slice == null ? "no-drop-record" : L.Confirm(); }   // before the swap: a lot that is out needs one
+            public bool Swap(int take, ulong lot) { return PwPackNat.Row(take, lot); }
+            public int Detach(ulong lot) { return L.Slice == null ? -1 : RcSliceDetach(L.Slice) ? 1 : 0; }
+
+            public int Drop(ulong lot, bool now)
+            {
+                if (L.Slice == null) return -1;
+                if (!RcSliceTick(L.Slice, now ? long.MaxValue : RecloudCore.kSliceBudgetUs)) return 0;
+                RcSliceEnd(L.Slice);
+                return 1;
+            }
+
+            public bool HalfOut(ulong lot)
+            {
+                if (L == null || L.Slice == null || L.Slice.Id != lot) return false;
+                RcDropThrew(L.Slice, new InvalidOperationException("own page: half out"));
+                return true;
+            }
+
+            public PwEvent Compare(int take, out string cause) { cause = null; return PwEvent.Unknown; }   // shadow is not wired: nothing may count as equal
+            public PwFacts Facts(ulong lot) { PwFacts f = new PwFacts(); f.Objects = L.Vector.Count; return f; }
+            public void Tasks(ulong lot, out int ctx, out int ended) { ctx = ended = -1; }
+            public void Reattach(ulong lot) { CiReattach(lot); }
+            public int IdsHeld(ulong lot) { List<CloudedIdentityCore.Ref> r; return (sCiOut.TryGetValue(lot, out r) ? r.Count : 0) + (CiUrnsHeld(lot) ? 1 : 0); }
+            public long IdsLost() { return sCiDangling; }
+            public bool LotOut(ulong lot) { return CbIndex(lot) >= 0; }
+            public void Log(string line) { DiagLine(line); }
+        }
+
+        static PwPort sPwPort;
+        static PwPlay sPwPlay;
+        static bool sPwSaid;
+
+        static bool PwOn()
+        {
+            bool on = ShortcutOn("cloudedownpage");
+            if (!sPwSaid) { sPwSaid = true; DiagLine("pw-own switch cloudedownpage=" + (on ? 1 : 0) + " native=" + (PwNat.Ready() ? 1 : 0) + " pack=" + (PwPackNat.Ready() ? 1 : 0)); }
+            return on;
+        }
+
+        // null: the take runs, PwStep until it is false
+        static string PwBegin(PwLot l)
+        {
+            if (sPwPlay == null) { sPwPort = new PwPort(); sPwPlay = new PwPlay(sPwPort); }
+            if (sPwPlay.Open) return "busy";
+            sPwPort.L = l;
+            return sPwPlay.Begin(l.Lot.LotId);
+        }
+
+        static bool PwStep() { sPwPlay.Step(); return sPwPlay.Open; }
+
+        // every step in which the game runs: not paused, no save. Outside a take it pays what an earlier one owes.
+        static void PwTick()
+        {
+            if (sPwPlay == null) return;
+            long now = CbNowUs();
+            sPwPort.Live += Math.Max(0, Math.Min(now - sPwPort.LastUs, 100000));
+            sPwPort.LastUs = now;
+            if (!sPwPlay.Open) sPwPlay.Step();
+        }
+
+        // every way out of the frozen steps; after a take that ended it does nothing
+        static void PwLeave(ulong id, string why)
+        {
+            if (sPwPlay == null || !sPwPlay.Open) return;
+            PwEvent e = why == "save" ? PwEvent.Save : why == "travel" ? PwEvent.Travel : why == "household" ? PwEvent.Household
+                : why == "quit" ? PwEvent.Quit : why == "lot-gone" ? PwEvent.LotGone : PwEvent.Arrive;
+            sPwPlay.Abort(id, e, why ?? "cancelled");
+        }
+
+        static void PwWorldLoad() { if (sPwPlay != null) sPwPlay.Abort(0, PwEvent.Load, "load"); if (sPwPort != null) sPwPort.L = null; }
+    }
+}
+#endif

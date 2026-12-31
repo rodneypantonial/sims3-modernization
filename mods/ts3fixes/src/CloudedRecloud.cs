@@ -1938,6 +1938,20 @@ namespace Ts3Fixes
             if (stepped && why == null)
             {
                 yield return true;   // F step 5 ends here; the rest (gates, native begin, seed, write, detach) is one step: the native write is S7
+                if (why == null && PwOn())
+                {
+                    // our own page writer: the lot goes out through it or stays loaded, EA's writer is not its fallback
+                    PwLot pl = new PwLot();
+                    pl.Lot = lot; pl.Vector = vector;
+                    pl.Gates = delegate { ohSeen.Write = true; int pr = RtGameOp(id) ? RtRingGate(lot, CloudedCore.kCloudable) : CloudedCore.kCloudable; return RcStale(id, vector, swGen) ?? FlRefusal(lot) ?? (pr == CloudedCore.kCloudable ? null : CloudedCore.Name(pr)) ?? OhRefusal(lot, rkDrop, kept, ohSeen) ?? RcTaskRefusal(id, kinds, sHsKeepPort.ContainsKey(id) ? rkKept : null); };
+                    pl.Release = delegate { return RhRecloudGate(lot) ?? CiOutGate(lot, ci); };
+                    pl.Confirm = delegate { return AcRunning(lot, vector); };
+                    string pw = PwBegin(pl);
+                    if (pw == null) { while (PwStep()) yield return true; pw = sPwPlay.Result; }
+                    if (pw != "written") c[kRcRefused]++;
+                    ans[0] = "recloud: " + (pw == "written" ? "own page" : "recloud refused") + " lot=0x" + id.ToString("X16") + ": own-page " + pw;
+                    yield break;
+                }
                 RcLapBegin();
                 long genNow = 0;   // 0 = not read in this step
                 List<ulong> now = new List<ulong>();
@@ -3413,6 +3427,7 @@ namespace Ts3Fixes
 
         static void RcStep()
         {
+            if (!RcPaused() && !sSaveBarrier && !SaveInProgress()) PwTick();
             // no sim-state work while paused; none during a save or our pre-save page-in (R5, docs/370 §66): the job waits
             if (!RecloudCore.StepRuns(sRcJob != null, RcPaused(), sSaveBarrier || SaveInProgress()))
             {

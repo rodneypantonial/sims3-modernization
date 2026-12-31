@@ -516,6 +516,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedRecloudFarRoute value="True" />
     <kCloudedRecloudMarkerLast value="True" />
     <kCloudedRecloudGapDetach value="False" />
+    <kCloudedOwnPage value="False" />
     <kCloudedTakeoutEndDefer value="True" />
     <kCloudedDesimTied value="True" />
     <kDesimRefs value="True" />
@@ -2227,7 +2228,7 @@ const refPath = (r: string) => {
   return pub;
 };
 const compile = (srcDir: string, out: string, extraRefs: string[] = []) => (lintStatics(srcDir),
-  execFileSync(CSC, ['/nologo', '/nostdlib+', '/noconfig', '/target:library', '/optimize+', '/langversion:5', '/warn:4',
+  execFileSync(CSC, ['/nologo', '/nostdlib+', '/noconfig', '/target:library', '/optimize+', '/langversion:5', '/warn:4', '/define:TS3_PAGEWRITER',
     '/nowarn:414,169,649', `/out:${out}`, ...REFS.map(r => `/reference:${refPath(r)}`), ...extraRefs.map(r => `/reference:${r}`),
     // file names relative to cwd: absolute paths from a worktree overflow Windows' 32 K command line
     ...readdirSync(srcDir).filter(f => f.endsWith('.cs'))], { windowsHide: true, stdio: 'inherit', cwd: srcDir }));

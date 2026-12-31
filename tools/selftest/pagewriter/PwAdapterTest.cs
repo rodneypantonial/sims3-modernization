@@ -1,0 +1,121 @@
+// Offline test of the adapter (CloudedPwAdapterCore.cs) with the real take and the real final check on a fake game.
+using System;
+using System.Collections.Generic;
+using Ts3Fixes;
+
+namespace Ts3Fixes { public delegate int RwsHasher(object[] objs, int[] fmts, long[] hashes, int[] status, int[] bytes, int[] arrlen, int from, int to, int threads); }   // as in RecloudWriteSliceRecords.cs, which needs the game
+
+sealed class Port : IPwPort, IPwWorld
+{
+    public List<string> Calls = new List<string>(), Lines = new List<string>();
+    public long Ms, Sim = 5; public bool Out, House, IsDirty, NoScripts, Slow, SeedTwice; public string NotReady, GateNo, RecNo, SealNo, ReleaseNo;
+    public PwScript[] Script = new PwScript[0];
+    public int DoorsRc = 1, NatRc, DetachRc = 1, DropLeft = 1, DropRc, PackRc = 1, Ids, StampRc, Ctx, Extra, Halves;
+    public byte[] Packed; public ulong HashOf = 7; public Action InGates, InRec;
+    RwsHasher mHash; PwSnapCount mCount; int mRec; bool mOpen;
+    readonly object[] mObjs = { "a", "b", "c" };
+    void C(string s) { Calls.Add(s); }
+    public long LiveMs() { return Ms; } public long NowUs() { return Ms * 1000; }
+    public bool Exempt(ulong l) { return House; } public bool Gone(ulong l) { return false; } public bool Dirty(ulong l) { return IsDirty; }
+    public string Ready(ulong l) { return NotReady; }
+    public IPwWorld World(ulong l, PwSnapCount c) { mCount = c; return this; }
+    public object BaseRecord(ulong l) { return this; } public ulong[] PageIds(ulong l) { return new ulong[] { 11 }; }
+    public PwScript[] Scripts(ulong l) { C("scripts"); return NoScripts ? null : Script; }
+    public int Doors(ulong l, byte[] b) { C("doors"); b[0] = 5; return DoorsRc; }
+    public int NatOpen(ulong l, ulong[] i) { C("natopen"); return NatRc; } public int NatSlice() { Ms += 3; return 1; } public int NatSeal() { return 0; }
+    public void NatClose() { C("natclose"); }
+    public string RecOpen(ulong l, RwsHasher h) { C("recopen"); mHash = h; mRec = 0; mOpen = true; return RecNo; }
+    public int H(object o) { int[] st = new int[1]; long[] hs = new long[1]; return mHash(new object[] { o }, new int[1], hs, st, null, null, 0, 1, 1); }
+    public bool RecStep(out string no) { C("read"); no = H(mObjs[mRec]) == 0 ? null : "stamp"; mRec++; if (InRec != null) InRec(); return mRec == mObjs.Length; }
+    public string RecSeal(ulong l) { if (SeedTwice) { HashOf = 8; H(mObjs[1]); } return SealNo; }
+    public int RecCount() { return mRec + 1 + Extra; } public void RecClose() { if (mOpen) C("recclose"); mOpen = false; }
+    public void FreeBuffers() { C("free"); }
+    public bool PackPost(int t, ulong l, byte[] d) { Packed = d; return true; }
+    public int PackPoll(int t, out int b) { b = 1234; return PackRc; } public void PackCancel(int t) { C("packcancel"); }
+    public string Gates(ulong l) { C("gates"); if (InGates != null) InGates(); return GateNo; }
+    public string Release(ulong l) { C("release"); Ids = 2; return ReleaseNo; } public string ConfirmGate(ulong l) { return null; }
+    public bool Swap(int t, ulong l) { C("swap"); Out = true; return true; }
+    public int Detach(ulong l) { C("detach"); return DetachRc; }
+    public int Drop(ulong l, bool now) { C("drop"); return DropRc != 0 ? DropRc : now || DropLeft-- <= 0 ? 1 : 0; }
+    public bool HalfOut(ulong l) { Halves++; return true; }
+    public PwEvent Compare(int t, out string c) { c = null; return PwEvent.Unknown; }
+    public PwFacts Facts(ulong l) { return new PwFacts(); } public void Tasks(ulong l, out int a, out int b) { a = b = -1; }
+    public void Reattach(ulong l) { C("reattach"); Ids = 0; } public int IdsHeld(ulong l) { return Ids; } public long IdsLost() { return 0; } public bool LotOut(ulong l) { return Out; }
+    public void Log(string s) { Lines.Add(s); }
+    // the world of the final check
+    public ulong[] LastWas;
+    public int IcVersion() { return 23; } public string ExecuteType(ulong id) { return "None"; } public int TaskContexts(ulong[] ids) { return Ctx; }
+    public int RecordCount() { return mCount(); } public long SimStamp() { C("base"); return Sim; } public long RecloudGen() { return 7; }
+    public IntPtr[] Statics(out IntPtr[] s) { s = new IntPtr[] { (IntPtr)1 }; return new IntPtr[] { (IntPtr)2 }; } public object[] TaskStates() { return new object[0]; }
+    public int Stamp(object[] r, byte[] f, ulong[] was, ulong[] loc, int from, int n) { C("stamp"); for (int i = from; i < from + n; i++) was[i] = HashOf; return StampRc; }
+    public int StaticsDiffer(IntPtr[] a, IntPtr[] b) { return 0; }
+    public int Hash(object[] r, byte[] f, ulong[] was, ulong[] loc, int t, int[] info) { LastWas = was; return 0; }
+    public ulong LotId() { return 1; } public ulong[] LotIds() { return new ulong[] { 11 }; } public int ArmCreates() { return 1; }
+    public int CreateHead() { return 0; } public int DestroyHead() { return 0; } public ulong CreatedId(int s) { return 0; } public ulong DestroyedId(int s) { return 0; }
+    public ulong Holder(ulong i) { return 0; } public ulong LotOf(ulong i) { return 0; }
+}
+
+static class T
+{
+    static int sBad, sN;
+    static void Ok(bool b, string what) { sN++; if (!b) { sBad++; Console.WriteLine("FAIL " + what); } }
+    static PwPlay Run(Port p) { PwPlay y = new PwPlay(p); Ok(y.Begin(1) == null, "begin"); for (int i = 0; i < 60 && y.Open; i++) { p.Ms += 10; y.Step(); } Ok(!y.Open, "ends"); return y; }
+    static string Last(Port p) { return p.Lines.FindLast(delegate(string s) { return s.StartsWith("pw-own "); }) ?? ""; }
+    static void Stays(Port p, string reason, string what)
+    {
+        PwPlay y = Run(p);
+        Ok(y.Result == "stays" && Last(p).Contains(" reason=" + reason), what + ": " + Last(p));
+        Ok(!p.Calls.Contains("swap") && p.Ids == 0, what + ": nothing out");
+    }
+
+    static int Main()
+    {
+        Port p = new Port(); PwPlay y = Run(p);
+        Ok(y.Result == "written", "whole take: " + Last(p));
+        Ok(Last(p).StartsWith("pw-own lot=0x0000000000000001 result=written reason=- longest=3.0 total=") && Last(p).EndsWith(" bytes=1234"), "log line " + Last(p));
+        int at = p.Calls.IndexOf("base");
+        Ok(at >= 0 && at < p.Calls.IndexOf("doors") && at < p.Calls.IndexOf("natopen") && at < p.Calls.IndexOf("recopen"), "baseline before the first read");
+        int n = 0; for (int i = 0; i < p.Calls.Count; i++) if (p.Calls[i] == "read") { n++; Ok(p.Calls[i + 1] == "stamp", "stamp right after its read"); }
+        Ok(n == 3 && p.LastWas.Length == 3 && p.LastWas[2] == 7, "every record in the check");
+        Ok(p.Calls.LastIndexOf("gates") < p.Calls.IndexOf("release") && p.Calls.IndexOf("base", p.Calls.IndexOf("gates")) < p.Calls.IndexOf("release"), "check after the gates, before the release");
+        Ok(p.Packed != null && p.Packed[0] == 5, "doors packed");
+        Ok(p.Calls.FindAll(delegate(string s) { return s == "detach"; }).Count == 1, "one detach");
+
+        p = new Port(); p.DoorsRc = 0; Run(p); Ok(p.Packed == null, "no doors, no resource");
+        p = new Port(); p.DoorsRc = -1; Stays(p, "doors-unknown", "doors"); Ok(!p.Calls.Contains("natopen"), "doors refuse before the writer");
+        p = new Port(); p.NotReady = "x"; Stays(p, "x", "not ready"); Ok(!p.Calls.Contains("base"), "ready first");
+        p = new Port(); p.NatRc = -1; Stays(p, "native-open -1", "native");
+        p = new Port(); p.RecNo = "seed"; Stays(p, "seed", "records"); Ok(p.Calls.Contains("natclose"), "native closed");
+        p = new Port(); p.StampRc = 1; Stays(p, "stamp", "failed stamp");
+        p = new Port(); p.SealNo = "changed"; Stays(p, "changed", "changed at the seal");
+        p = new Port(); p.PackRc = -5; Stays(p, "pack -5", "pack"); Ok(p.Calls.Contains("packcancel"), "pack cancelled");
+        p = new Port(); p.GateNo = "festival"; Stays(p, "festival", "gate"); Ok(!p.Calls.Contains("release"), "gate before release");
+        Port q = new Port(); q.InGates = delegate { q.Sim++; }; Stays(q, "check sim-stamp", "a gate that changes the lot"); Ok(!q.Calls.Contains("release"), "no release when changed");
+        Port m = new Port(); m.InGates = delegate { m.Extra = 1; }; Stays(m, "check record-count", "record after the seal");
+        p = new Port(); p.ReleaseNo = "ids"; Stays(p, "ids", "release refused"); Ok(p.Calls.Contains("reattach"), "undone");
+        p = new Port(); p.IsDirty = true; Stays(p, "", "dirty");
+
+        p = new Port(); p.NoScripts = true; Stays(p, "script-unknown", "unknown scripts");
+        PwScript s1 = new PwScript(); s1.Id = 11; s1.Class = "X.BirdCage"; s1.Assembly = "A"; s1.Base = "B"; s1.Script = "Task"; s1.Reason = "context"; s1.Ea = true;
+        p = new Port(); p.Script = new PwScript[] { s1 }; y = Run(p);
+        string want = "recloud-script-refusal lot=0x0000000000000001 reason=context object=0x000000000000000B class=X.BirdCage assembly=A origin=EA base=B script=Task";
+        Ok(y.Result == "stays" && p.Lines.Contains(want), "script refusal line");
+        Ok(y.Begin(1) == "pause", "pause after EA's writer was asked for");
+        p.Ms += 700000; Ok(y.Begin(1) == null, "tried again"); y.Step();
+        Ok(p.Lines.FindAll(delegate(string s) { return s == want; }).Count == 1, "said once");
+        Port r = new Port(); r.InRec = delegate { r.Script = new PwScript[] { s1 }; }; Stays(r, "script class=X.BirdCage", "script at the seal");
+
+        p = new Port(); p.SeedTwice = true; y = Run(p); Ok(y.Result == "written" && p.LastWas.Length == 3 && p.LastWas[1] == 8 && p.LastWas[0] == 7, "a second write stamps its record again");
+        p = new Port(); p.DetachRc = 0; y = Run(p); Ok(y.Result == "half" && p.Halves == 1 && !p.Calls.Contains("drop") && Last(p).Contains("changed-before-detach"), "changed before detach");
+        p = new Port(); p.DropRc = -1; y = Run(p); Ok(y.Result == "half" && p.Halves == 1, "failed drop");
+        PwAdapter a = new PwAdapter(p); p.DetachRc = 0; p.Calls.Clear();
+        Ok(a.Detach(1, false) == PwEvent.Differs && a.Detach(1, true) == PwEvent.Differs && a.Drop(1, true) == PwEvent.Differs && p.Calls.Count == 1, "differs every time, asked once");
+        a = new PwAdapter(new Port()); Ok(a.Drop(1, true) == PwEvent.Fail, "no drop before the detach");
+
+        p = new Port(); y = new PwPlay(p); y.Begin(1); y.Step(); y.Step(); y.Step(); y.Abort(1, PwEvent.Save, "save");
+        Ok(!y.Open && y.Result == "stays" && Last(p).Contains("reason=save") && p.Calls.Contains("natclose") && !p.Calls.Contains("swap"), "save ends a take");
+        Ok(y.Begin(1) == null, "no pause after a save");
+        p = new Port(); p.House = true; y = new PwPlay(p); Ok(y.Begin(1) == "household", "household");
+        Console.WriteLine(sBad == 0 ? "pagewriter adapter ok " + sN : "FAILED " + sBad); return sBad == 0 ? 0 : 1;
+    }
+}

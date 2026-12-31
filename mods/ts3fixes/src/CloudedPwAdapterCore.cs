@@ -9,13 +9,15 @@ namespace Ts3Fixes
 {
     public sealed class PwScript { public ulong Id; public string Class = "?", Assembly = "?", Base = "?", Script = "?", Reason = "?"; public bool Ea; }
 
+    public delegate int PwSnapCount();
+
     // What the adapter needs from the game. A string answer is the reason of a refusal, null = go on.
     public interface IPwPort
     {
         long LiveMs(); long NowUs();
         bool Exempt(ulong lot); bool Gone(ulong lot); bool Dirty(ulong lot);
         string Ready(ulong lot);                    // everything a take needs is built and here; asked first, reads no object
-        IPwWorld World(ulong lot, PwCount count);   // of the final check; its RecordCount must answer count()
+        IPwWorld World(ulong lot, PwSnapCount count);   // of the final check; its RecordCount must answer count()
         object BaseRecord(ulong lot);               // any object of the page: Seal wants one record
         ulong[] PageIds(ulong lot);
         PwScript[] Scripts(ulong lot);              // objects of the page with a script task or context; null = unknown
