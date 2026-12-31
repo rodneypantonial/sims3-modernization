@@ -318190,9 +318190,7 @@
             "status"
           ]
         },
-        "note": "born lots after Play (Play Flow paged every vacant born home in)",
-        "mustMatch": "cloudedborn: status left [1-9]",
-        "hollow": "no lot was clouded at load in game 2"
+        "note": "report only: Play Flow and the live fill may already have every born lot in (left 0 is valid); born and paged back are held by logRequire born-deferred and pagein why=play flow"
       },
       {
         "cmd": "reflect_call",
@@ -318559,9 +318557,7 @@
             "status"
           ]
         },
-        "mustMatch": "cloudedborn: status left [1-9]",
-        "hollow": "no lot was clouded at load in game 2",
-        "note": "born lots right after the load"
+        "note": "report only: Play Flow and the live fill may already have every born lot in (left 0 is valid); born and paged back are held by logRequire born-deferred and pagein why=play flow"
       },
       {
         "cmd": "reflect_call",
@@ -318572,8 +318568,8 @@
           ]
         },
         "mustMatch": "cloudedborn: npcpick lot 0x[0-9A-F]{16} forced [1-9]",
-        "hollow": "no vacant home was clouded at load in game 2 (npcpick paged nothing in)",
-        "note": "EA NPC move-in pick: every vacant born home pages in whole first"
+        "note": "report only: EA NPC move-in pick; forced 0 is valid after Play Flow paged every vacant born home in",
+        "soft": "ok"
       },
       {
         "cmd": "set_speed",
@@ -319074,9 +319070,7 @@
             "status"
           ]
         },
-        "mustMatch": "cloudedborn: status left [1-9]",
-        "hollow": "no lot was clouded at load in game 2",
-        "note": "born lots right after the load"
+        "note": "report only: Play Flow and the live fill may already have every born lot in (left 0 is valid); born and paged back are held by logRequire born-deferred and pagein why=play flow"
       },
       {
         "cmd": "reflect_call",
@@ -319087,8 +319081,8 @@
           ]
         },
         "mustMatch": "cloudedborn: npcpick lot 0x[0-9A-F]{16} forced [1-9]",
-        "hollow": "no vacant home was clouded at load in game 2 (npcpick paged nothing in)",
-        "note": "EA NPC move-in pick: every vacant born home pages in whole first"
+        "note": "report only: EA NPC move-in pick; forced 0 is valid after Play Flow paged every vacant born home in",
+        "soft": "ok"
       },
       {
         "cmd": "set_speed",
@@ -319555,9 +319549,7 @@
             "status"
           ]
         },
-        "mustMatch": "cloudedborn: status left [1-9]",
-        "hollow": "no lot was clouded at load in game 2",
-        "note": "born lots right after the load"
+        "note": "report only: Play Flow and the live fill may already have every born lot in (left 0 is valid); born and paged back are held by logRequire born-deferred and pagein why=play flow"
       },
       {
         "cmd": "reflect_call",
@@ -319568,8 +319560,8 @@
           ]
         },
         "mustMatch": "cloudedborn: npcpick lot 0x[0-9A-F]{16} forced [1-9]",
-        "hollow": "no vacant home was clouded at load in game 2 (npcpick paged nothing in)",
-        "note": "EA NPC move-in pick: every vacant born home pages in whole first"
+        "note": "report only: EA NPC move-in pick; forced 0 is valid after Play Flow paged every vacant born home in",
+        "soft": "ok"
       },
       {
         "cmd": "travel_university",
