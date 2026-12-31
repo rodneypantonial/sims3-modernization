@@ -215,3 +215,40 @@ then gate via detach.ts (rules: memory lanes/main-session-rules.md; also needs P
 - Worktree game-copy was a real directory: files moved to the main game-copy, directory renamed to `C:\ts3wt\_aside-game-copy-fold4-1231` (holds copies of the game assemblies; delete by hand), junction created.
 - Queue dry run rc 0 after removing two regexCases in `recloud-gap-destroy-sv` that no step asserted. test-audit --at write rc 0.
 - Gap-cancel check is job `recloud-gap-destroy-sv-ea-1231`: HOLLOW when the gap never opened; Global timers only checked as non-zero after the cancel, not compared with the count before (no command returns one lot's timer count; needs an agent change under mods/).
+
+## Review findings on the gap detach (2027-01-01, context cap): judged, NOT fixed yet
+Source: Duet's review, PR #3 comment 8259214361, of d6ced54257. No code was changed. The gate for d6ced54257 was stopped, because findings 1 and 2 need a
+source change. The registered `recloud-gap-detach-1231-*` ts3fixes builds are out of date once that change lands.
+All verdicts come from reading the code; nothing was built or run.
+
+1. CONFIRMED, loses timers. `RcSliceStep` runs `RcSliceGapStep` (CloudedRecloud.cs:3459) before `FpoDropGate` (3462), and `RcSliceDetach` compares only ids
+   and the kept layout. Sequence: commit of an NPC lot, the lot becomes the active household's home (or no active household) in the gap, the detach passes,
+   `AcCapture` stops at `AcScopeOk` (CloudedAlarmCarry.cs:195) with captured=0, the destroys run, the timers go with the objects. A flush in the gap takes the same path.
+   Which game action flips the scope in that one step was not looked up.
+2. CONFIRMED, loses timers. The page is written before the gap and `AcCapture` runs after it. In between, `AlarmManager.Global` simulates. Not held there:
+   Global timers added after the last `FpoGlobalHold` (1812, 1820), owner-less timers whose anchor is a paged object (CloudedFrozenPageOut.cs:606 skips them,
+   `CloudedAlarmCarryCore.Mine` captures them), and every Global timer when the op was not stepped (state 0, so `FpoGlobalRehold` does nothing).
+   Sequence: a one-time timer fires in the gap, its effect is not in the page, the timer is not in the capture. A repeating timer loses that tick.
+   Lot timers: skipped while frozen, except on an exempt lot (`FpoSkip`), so fix 1 covers them unless the scope flips back within the gap.
+3. PARTLY CONFIRMED, no timer lost. A throw in `RcGapCancel` after `CloudedIc.Done` (2166) reaches the catch at 3473 or 2422, and `RcDropThrew` books out a lot that is in.
+   Possible sources there: `RcDropTokensIdle`, `CiUrnsGone`, `FpoRelease`; most of their bodies catch by themselves, no concrete throw was found.
+   A throw before `Done` leaves the row, so booking it out is right and `sCiOut` still has the references; that they reach a save as null is not shown.
+4. UNCLEAR. A partial `FpoGlobalShift` does leave timers a day off (catches at 659, 667 and 678; `FpoGlobalHold` has the same gap: a throw at 614 leaves pushed handles
+   out of `sFpoHeld`). But EA 1.69 `UpdateAlarmTime` is TryGetValue, Clone, Clear, `PriorityQueue.Add` and a dictionary set: no throw seen on a normal
+   path. `PriorityQueue.Add` and Steam 1.67 were not read.
+
+Fix design (one shared path, `RcSliceDetach`, which the step and every flush use):
+- Scope: in the `gap` branch, before the compare, `FarLotExempt(s.Lot) || !AcScopeOk(s.Lot)` gives diff "household" and `RcGapCancel`. Not the freeze cap: that one still drops.
+- Timers: `AcStamp(lot, vector)` in CloudedAlarmCarry.cs = handle, due ticks and callback of each timer `AcCapture` would take, from the lot manager and Global. Share the
+  "mine" test with `AcScan`, do not copy it. Take it at the commit after `FpoGlobalRehold` (into `sl.GapTimers`), take it again in the gap branch BEFORE
+  `RcSliceTimers` releases the hold, and cancel on any difference. Carry off: an empty stamp. Stamp fails at the commit: no gap, detach in that step as at
+  switch 0. Stamp fails at the detach: cancel. No second hold is needed, a fired timer cancels and the lot stays in with the effect applied.
+- `RcGapCancel`: guard `CiUrnsBack` and `CiReattach` one by one (log, count as lost, so the answer is a FAIL), always reach `Done`, set `GapIn` right after it, `FpoRelease` in a finally.
+  Both catches (3473, 2422) skip `RcDropThrew` when `s.GapIn`.
+- Finding 4, if taken: keep the pushed ticks per handle and move each handle to a wanted offset (hold K, release 0, end dt, day handle 0), with a try per handle.
+- `RcSliceDetach` callers: commit (2110, no gap), `RcSliceGapStep`, `RcSliceTick`. `RcSliceFlush` callers already handle a cancel (`GapIn`, returns false).
+
+Tests: `gap.ts` + `GapStub.cs` (stub needs `FarLotExempt`, `AcScopeOk`, `AcStamp`; cases: scope flip in the step and in a flush, timer fired, stamp unreadable, throw after `Done`),
+each with a mutant; `AcStamp` itself in `cloudedalarmcarry`. `recloud/run.ts:58-62`, `frozenpageout/run.ts:144-146` and `cloudedalarmcarry/run.ts:31-34` pin these lines by regex.
+Left: the fix, those tests, suites recloud, cloudedalarmcarry, frozenpageout and householdexempt, compile EA 1.69 and Steam 1.67, docs/12391 pre-mortem, fix ledger,
+PLAN.md, push, one PR #3 answer (first line "## From the Lenovo, for Duet (re 8259214361)"; not posted yet), then new build rows, queue pins and a new gate.
