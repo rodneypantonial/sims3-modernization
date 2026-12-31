@@ -45,3 +45,21 @@ Open:
 - `docs/51-inference-ledger.md` I-118-7: 0xEA82D0 is `mono_assembly_get_object`, not `mono_type_get_object`.
 - `docs/2014-clouded-lot-events.md:40` fails `check-docs-code.ts`.
 - All end checks (logs `C:\ts3wt\_selftest-logs\join4-*`; native build script `join4-native.cmd steam|ea|retail`): ts3fixes + ts3agent 1.67/1.69; native EA/Steam/retail with selftest; recloud recloudtrigger recloudstampwalk savebarrier saveguard cloudedcensus householdexempt resortstaff hookbodies costlines cloudinggates + changed suites; queue --self-check; fix-repro-check; check-docs-code. Warm-list hashes not refreshed.
+
+## Part 1 done, lane 1 merge analyzed and aborted (2027-01-01, newest)
+Done: `3fbc5be5d4` (Sim check budget: `t1 + limit` in `RtCheckWhole`, selftest pin + mutant; ledger I-118-7 refuted; docs-code marker). `tools/selftest/recloudtrigger/run.ts` rc 0, `check-docs-code.ts` ok.
+Open: Part 2 (merge), Part 3 (CsBegin/CsEnd timers), 1.67/1.69 compiles, warm-list hashes, queue --self-check, fix-repro-check.
+
+Part 2 facts: `git merge c63c6184e0` is right (63 commits, all in `a71324fbe3..c63c6184e0`; merge base fd7f8bae7b is in HEAD; acdc672516 not in it). Commit fetched from `dev bugfix/othersims-review-0101`. 18 conflicts (diff3 style). Decisions so far (read from the hunks, none applied or tested):
+- `CloudedOtherSimsVisitor.cs`: take theirs (`OsFvFind`, the same frame fix as HEAD's `OsFvPick`; drop `OsFvPick`).
+- `selftest-all.ts`, `selftest-lock.ts`, `proven-fixes.txt`: union (one `simrows` line).
+- `cloudedtwinslot/run.ts`: keep both pins (`CloudedBorn.cs` has both lines, 671 and 706); give the second another name.
+- `saveaudit/run.ts`, `oldframes/allow.txt`: keep ours (same content, other wording).
+- `waitinglocals/run.ts`: keep ours (stricter `SAVED_KIND`, `OneShotFunctionWithName`, `SHOTS`).
+- `householdexempt/sites.json`: take theirs (the `CloudedOtherSims.cs` site texts changed).
+- `gameplay-preconditions.csv`: union by key: `recloud_gap`, one `os_role` (ours has it twice), `opp_target`, `npc_visit`.
+- `swap-stack-audit.csv`: same keys both sides; theirs has the reviewed notes (or regenerate with `tools/swap-stack-audit.ts`).
+- the three `lot-*-1228-steam167.json` queues: larger `timeoutMin` of the two; check with queue --self-check.
+- `simrows/run.ts` (add/add): two different tests (`SimRowsTest.cs` ours, `RowsTest.cs` theirs, both exist): one run.ts that runs both.
+- `othersims/run.ts`: keep ours (it has the lane's pins, held rules and mutants already, plus the imported checks), then add from `git diff fd7f8bae7b c63c6184e0 -- tools/selftest/othersims/run.ts`: the `readdirSync` import and the "callers of OsAsk" check; `sOsSliceSims = null; ` in the "household queue pass" needle; `urn` declared before use; add `pins.length + heldMutants.length` to the tried count and run the held/pins mutants under `--mutate` if ours lacks them. Ours declares `g`, `vis` its own way: check for duplicate names.
+- Not looked at: `PLAN.md` (one hunk, ~56k lines, likely both sides appended: union), `tools/harness/repros.json` (523 hunks, check line endings/indent first; resolve by parsing the three stages as JSON and merging by entry, not by hand).
