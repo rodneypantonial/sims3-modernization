@@ -1,23 +1,21 @@
-# Merge 50a797763 (bugfix/buff-carry-fix2-1223) into feature/pagein-native-1231: ABORTED, not done
+# Merge 50a797763 (bugfix/buff-carry-fix2-1223) into feature/pagein-native-1231: NOT done (second attempt)
 
-Stopped by the context budget guard. `git merge --abort` run; no merge content is kept. Ticket: `probe-out/propagate/pagein-maxreq-1231-ea-50a797763.md`.
+Stopped by the context budget guard; merge aborted. Code conflicts are solved and scripted, the rest is listed below. Ticket: `probe-out/propagate/pagein-maxreq-1231-ea-50a797763.md`.
+In the final merge commit: `git rm docs/handoff/merge-buff-carry-into-pagein-1231.md docs/handoff/merge-buff-carry-resolve.cjs docs/handoff/merge-buff-carry-eol.cjs`.
 
-## Steps
-1. `git merge --no-edit 50a7977630985a021b82a3ffae24a1d4e600d93b`, then `node tools/agent-merge.cjs` (resolves PatchHandlers.cs, registry.md, parts of PLAN.md and docs/51).
-2. Still conflicted: PLAN.md, docs/{405,51,ai-usage,index}, docs/data/change-ledger/2026-12.jsonl, ts3fixes CloudedRecloud, DesimSave, DirectSave, FarBuff, FarSimRebuild, FarTake, Fixes, RecloudCore, UnloadDesim, repros.json, save-matrix.ts, selftest-all.ts, selftest-clock-trap.mjs, selftest/farsimbuffs/run.ts.
-3. `git checkout --conflict=diff3 -- <files>` shows the base.
+## Steps (from the worktree root)
+1. `git merge --no-edit 50a7977630985a021b82a3ffae24a1d4e600d93b`, `node tools/agent-merge.cjs`.
+2. `git -C . checkout --conflict=diff3 -- mods/ts3fixes/src docs tools/selftest-all.ts tools/selftest-clock-trap.mjs tools/harness/save-matrix.ts tools/selftest/farsimbuffs/run.ts PLAN.md` (undoes agent-merge's work on PLAN.md, registry.md, docs/51: union for those; leaves PatchHandlers.cs resolved).
+3. `node docs/handoff/merge-buff-carry-eol.cjs --fix mods/ts3fixes/src/Fixes.cs mods/ts3fixes/src/DesimSave.cs docs/405-native-event-reentry-audit.md` (line-ending conflicts: Fixes.cs then merges clean, +5 lines).
+4. `node docs/handoff/merge-buff-carry-resolve.cjs`: resolves CloudedRecloud, DesimSave, DirectSave, FarSimRebuild, FarTake, UnloadDesim, RecloudCore, FarBuff. Ran OK on all; NOT compiled, result not reviewed after writing.
 
-## Code resolutions worked out (not compiled)
-- Fixes.cs: whole-file conflict (line endings). Take ours (`git cat-file blob :2`), add theirs' only 5 lines: the `[9664-9667]` comment before `[6036-6038]`, and cases desimbuffrefuse, reinstouter, desimbuffcarry, desimstatecarry before `case "farsimbuffs"`.
-- CloudedRecloud.cs: RcLot = ours (`RhIds`) plus theirs `public int SeasonOut = -1;`. RcRouteClear: keep ours, add `if (EtSimGone(x.S)) continue;` after the `cross` line.
-- DesimSave.cs: keep ours; add `if (names.Length == 0 || travel || sCnGo) RiStateSettle();` before the matching `HeldSaveEnd()` line.
-- DirectSave.cs: ours `special` line plus `|| RiHolds(id)`.
-- FarSimRebuild.cs: `s = RiMake(d, at); OppResume(d, s);`.
-- FarTake.cs: ours lines (teen test, `UhPlaced`), with `Sim s = RiMake(d, lot.EntryPoint());`.
-- UnloadDesim.cs: UdRsInstantiate = ours with both `d.Instantiate(...)` calls replaced by `RiMake(d, ...)`. Tick: keep `DsBedsTick` line and add `RiStateTick();`. UdReset: ours plus `RiReset();` after `FcReset();`.
-- RecloudCore.cs: two independent additions, keep both blocks.
-- FarBuff.cs: keep theirs `FbTake(s, -1)` / `FbTake(s, held)` next to ours `FbRead(s, plainOnly)`; give FbRead a third arg `held` (FbTake(s,-1) and FbTake(s) call `FbRead(s, false, -1)`; `FbRead(s, true)` callers pass -1; CloudedVisitorCheck.cs:159 too). Loop: ours endless filter, then theirs `held >= 0 && !ReinstStateCore.Carry(...)` line. Note ours drops non-carried endless buffs while theirs carries an endless state (ReinstState.cs line 70 builds its own `Endless = true` record). FbBack: `bool endless = r.Endless || r.B.mTimeoutCount == -1f; float left = endless ? r.Left : FB.LeftAtBack(...)`, keep ours `if (!endless)` write (check that theirs' endless record, Left=-1, then needs no write; after ReinstState.cs:481 sets Endless=false it must write 1f, so test `r.Endless` alone there is wrong if mTimeoutCount is still -1: verify).
+## Left
+- selftest-clock-trap.mjs: ours (copies all property descriptors, so keeps theirs' `ts3Hidden`).
+- selftest-all.ts (1 hunk): ours (same `supersede` on both sides; only ours' mutant comment matches the line).
+- farsimbuffs/run.ts: theirs' `has(...)` line (with `|| RiFarRefuses(s)`), keep ours' proof-line assert above it.
+- save-matrix.ts (7 hunks): union. #0, #2 both sides; #1 ours' option lines plus `held: { type: 'string' },`; #6 ours' block plus theirs' `if (p.held) {...}` block (check `p` is in scope: ours renamed the neighbour line to `at.`). Hunks 3-5 not looked at. Then `--self-check`.
+- PLAN.md, docs/51, ai-usage, index, change-ledger jsonl: union (change-ledger hunk has a non-empty base: do not duplicate its 8 base lines). docs/405: one hunk after step 3, keep both sections.
+- repros.json (1 hunk, ours 179134 / base 6 / theirs 2493 lines): merge driver refused the keyed merge (ours not in writer's format). Merge by repro id from stages 1/2/3, keep ours' format.
 
-## Open
-- agent-merge reported counter collisions in ts3fixes: slots 9680-9687 vs 9684-9689, and 9684-9689 vs 9688-9690. Must be renumbered or explained before the merge is committed.
-- Docs, repros.json (merge driver refused keyed merge: ours not in writer's format), save-matrix.ts (7 hunks) and the other tools files not looked at.
+## Counter collision: real
+docs/registry.md (merged) lists 9680-9687 lostsim-recreate (DesimSave.cs kDsRe), 9684-9689 buff-carry-1222 (ReinstState.cs), 9688-9690 save-trip-hold-1222. Overlap 9684-9687 and 9688-9689: the features write the same PatchCounters slots, so readings mix. Renumber the incoming buff-carry block (kRs) to a free 6-slot range (registry rows, ReinstState.cs, any queue/harness/selftest reading 9684-9689). Readers not checked.
