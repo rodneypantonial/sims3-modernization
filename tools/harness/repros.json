@@ -397318,7 +397318,7 @@
         },
         "note": "census = vanilla minus skipped on each picked lot",
         "mustMatch": "^recskip: census lots=[1-9][0-9]* equal=[1-9][0-9]* differs=0$",
-        "hollow": "census differs on a picked lot (step 14)"
+        "hollow": "census differs on a picked lot (step 17)"
       },
       {
         "cmd": "reflect_call",
@@ -397343,7 +397343,7 @@
         },
         "note": "census after the page-in settled: differs 0",
         "mustMatch": "^recskip: census lots=[1-9][0-9]* equal=[1-9][0-9]* differs=0$",
-        "hollow": "census differs on a picked lot (step 16)"
+        "hollow": "census differs on a picked lot (step 19)"
       },
       {
         "cmd": "reflect_call",
@@ -397368,7 +397368,7 @@
         },
         "note": "census after the destroy settled: vanilla minus 1 = equal",
         "mustMatch": "^recskip: census lots=[1-9][0-9]* equal=[1-9][0-9]* differs=0$",
-        "hollow": "census differs after pageout (step 18)"
+        "hollow": "census differs after pageout (step 21)"
       },
       {
         "cmd": "reflect_call",
@@ -397393,7 +397393,7 @@
         },
         "note": "census after pageout + pagein settled: differs 0",
         "mustMatch": "^recskip: census lots=[1-9][0-9]* equal=[1-9][0-9]* differs=0$",
-        "hollow": "census differs on a picked lot (step 20)"
+        "hollow": "census differs on a picked lot (step 23)"
       },
       {
         "cmd": "reflect_call",
