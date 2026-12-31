@@ -30,10 +30,10 @@ kill('off still queues', !!runs(need(le, 'if (!LeOn()) return;', ''), 'm4'));
 // both queues after CbFinish and MpQueue at all three finish sites; the dropped ids are read before CbFinish forgets them
 const cb = src('CloudedBorn.cs'), rc = src('CloudedRecloud.cs'), mb = src('CloudedModBought.cs');
 const wired = (b: string, c: string) =>
-  /CmbNote\(k\.Id\);[^\n]*\n\s*try \{ judged = CbFinish\(k, lot\); \}/.test(b)
+  /CmbNote\(k\.Id\);[^\n]*\n(?:\s*int csf = CsBegin\(\);\n)?\s*(?:sCbFinishing = k\.Id; )?try \{ judged = CbFinish\(k, lot\); \}/.test(b)
   && (b.match(/MpQueue\(k\.Id, lot\);[^\n]*\n\s*CmbQueue\(k\.Id, lot\);[^\n]*\n\s*if \(lot != null\) LeQueue\(k\.Id, true\);/g) ?? []).length === 2
   && /LeReset\(\);[^\n]*\n\s*CmbReset\(\);/.test(b) && b.includes(' LeStep();') && b.includes(' CmbStep();')
-  && /CmbNote\(k\.Id\); try \{ CbFinish\(k, lot\); \}.*MpQueue\(k\.Id, lot\); CmbQueue\(k\.Id, lot\); if \(lot != null\) LeQueue\(k\.Id, true\);/.test(c)
+  && /CmbNote\(k\.Id\); (?:sCbFinishing = k\.Id; )?try \{ CbFinish\(k, lot\); \}.*MpQueue\(k\.Id, lot\); CmbQueue\(k\.Id, lot\); if \(lot != null\) LeQueue\(k\.Id, true\);/.test(c)
   && /return "recloud: FAIL drop " \+ line;\n\s*\}\n\s*LeQueue\(id, false\);/.test(c);
 if (!wired(cb, rc)) { console.log('FAIL page-in / page-out sites not wired'); process.exit(1); }
 kill('no note before the finish', !wired(need(cb, 'CmbNote(k.Id);', ''), rc));
