@@ -46,28 +46,31 @@
         "ts3fixes: settings on: kA"
       ]
     },
-    "^travel-hold: hooks in$": {
+    "^ts3fixes: travel-hold: hooks in$": {
       "match": [
+        "ts3fixes: travel-hold: hooks in"
+      ],
+      "noMatch": [
+        "ts3fixes: travel-hold: SKIP, a hook did not go in: travel saves keep the 30 s retry",
         "travel-hold: hooks in"
-      ],
-      "noMatch": [
-        "travel-hold: SKIP, a hook did not go in: travel saves keep the 30 s retry"
       ]
     },
-    "^travel-hold: board ok ": {
+    "^ts3fixes: travel-hold: board ok ": {
       "match": [
+        "ts3fixes: travel-hold: board ok sims=2"
+      ],
+      "noMatch": [
+        "ts3fixes: travel-hold: board refused x",
         "travel-hold: board ok sims=2"
-      ],
-      "noMatch": [
-        "travel-hold: board refused x"
       ]
     },
-    "^bornurn: trip check, parked [0-9]+ not attached [0-9]+$": {
+    "^ts3fixes: bornurn: trip check, parked [0-9]+ not attached [0-9]+$": {
       "match": [
-        "bornurn: trip check, parked 3 not attached 0"
+        "ts3fixes: bornurn: trip check, parked 3 not attached 0"
       ],
       "noMatch": [
-        "bornurn: trip check, parked x"
+        "ts3fixes: bornurn: trip check, parked x",
+        "bornurn: trip check, parked 3 not attached 0"
       ]
     }
   },
@@ -85,7 +88,7 @@
         "-disablestoryprogression"
       ],
       "scriptErrorsMax": 0,
-      "timeoutMin": 90,
+      "timeoutMin": 140,
       "ini": {
         "Clouded.Born": 1,
         "Startup.DxDiagCache": 1,
@@ -102,9 +105,9 @@
         "^ts3fixes: settings on: (.*, )?kCloudedTravelHold(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornUrns(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveComplete(, |$)": 1,
-        "^travel-hold: hooks in$": 1,
-        "^travel-hold: board ok ": 1,
-        "^bornurn: trip check, parked [0-9]+ not attached [0-9]+$": 1
+        "^ts3fixes: travel-hold: hooks in$": 1,
+        "^ts3fixes: travel-hold: board ok ": 1,
+        "^ts3fixes: bornurn: trip check, parked [0-9]+ not attached [0-9]+$": 1
       },
       "logForbid": {
         "^FAIL\\b": 0

@@ -1373,3 +1373,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [handoff/release-tests-fix3-1231](handoff/release-tests-fix3-1231.md): audit fixes to clouding release queues and repros (recloudAuto, lot-repair, reload-world regex, resort-guests), what is left.
 - [handoff/release-tests-fix2-1231.md](handoff/release-tests-fix2-1231.md): audit fixes to the clouding release must-pass queues; release-5 done, the rest listed with verified facts.
 - [handoff/release-tests-fix4-1231.md](handoff/release-tests-fix4-1231.md): which save warning the player gets (overwrite, Save As, second save), must-pass keys for release-1, 2, 3.
+- [handoff/release-tests-fix5-1231.md](handoff/release-tests-fix5-1231.md): audit fixes to six release test queues (queues 1-2 done, 3-6 left)
