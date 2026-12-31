@@ -22,7 +22,8 @@ namespace Ts3Fixes
             {
                 if (UdPlayer(s) || s.SimDescription == null || FevClaimed(s.SimDescription.SimDescriptionId)) return false;
                 // the NPC cancel guards: household / unknown scope, on screen, role / service, household tie, protected action, situation
-                if (RtNcAsk(s, "route", lot.LotId) == null) return false;
+                RtNc c = RtNcAsk(s, "route", lot.LotId);
+                if (c == null) return false;
                 string key = s.SimDescription.SimDescriptionId.ToString("X") + ":" + lot.LotId.ToString("X16");
                 RxTry e;
                 if (!sRx.TryGetValue(key, out e)) { if (sRx.Count >= 512) sRx.Clear(); sRx[key] = e = new RxTry(); }
@@ -41,14 +42,17 @@ namespace Ts3Fixes
                 {
                     InteractionInstance i = s.InteractionQueue.GetCurrentInteraction();
                     if (i != null) act = i.GetType().Name;
+                    TrCapture(s, c.Errand, lot.LotId);
                     s.InteractionQueue.CancelAllInteractions();
                     ok = true;
                 }
+                catch (Sims3.SimIFace.ResetException) { throw; }
                 catch (Exception) { }
                 e.N++; e.At = t0;   // a failed cancel counts too: it is tried again at a later scan, not for ever
                 DiagLine("recloud route-cancel-npc" + who + " interaction=" + act + " try=" + e.N + " cancel=" + (ok ? "ea" : "failed") + " ms=" + (CbNowUs() - t0) / 1000.0);
                 return true;
             }
+            catch (Sims3.SimIFace.ResetException) { throw; }
             catch (Exception) { return false; }   // unreadable: counts as household
         }
     }

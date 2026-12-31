@@ -3117,6 +3117,7 @@ namespace Ts3Fixes
             RcStep();   // a queued harness re-cloud (docs/370 §29), before the fill: it needs no born lot left
             if (rt0 != 0) RtJobCost(CbNowUs() - rt0); ScCost(sc0);
             RtStep();   // docs/416: the in-play re-cloud trigger reads its ended job, else may queue the next one
+            TrStep();   // cloudedrecloudtiedcancel: give back a cancelled visit (docs/handoff/tied-resume-0101.md)
             OsStep();   // docs/12392: the other Sims leave a far unseen lot (off: one bool)
             MuStep();   // tomb mummies waiting in a row come back; not under the other-Sims switch
             RvStep();   // docs/12387: visitor counter, read-only (off: one bool)

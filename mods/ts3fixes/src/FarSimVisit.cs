@@ -170,13 +170,13 @@ namespace Ts3Fixes
         }
 
         // EA's own visit interaction at autonomous priority; InteractionQueue.Add runs its Test (EA refuses what EA would not do).
-        static bool FsvPush(Sim s, Lot lot)
+        static bool FsvPush(Sim s, Lot lot, bool resume = false)
         {
             int[] k = PatchCounters();
             string no = s == null || s.HasBeenDestroyed || s.SimDescription == null ? "Sim gone" : lot == null ? "no lot" : null;
             if (no == null && IsPlayerSim(s)) { k[kFsv + 11]++; no = "household, selected or unknown scope"; }
             if (no == null && lot.IsCommunityLot && lot.Household != null) no = "a household owns the lot";
-            if (no == null && !lot.IsCommunityLot) no = FsvHhGate(s.SimDescription, lot);
+            if (no == null && !lot.IsCommunityLot) no = FsvHhGate(s.SimDescription, lot, resume);
             bool ok = false;
             if (no == null)
             {
@@ -186,19 +186,19 @@ namespace Ts3Fixes
                 catch (Exception) { }
                 if (!ok) no = "EA's test refused";
             }
-            k[ok ? kFsv + 9 : kFsv + 10]++;
+            if (!resume) k[ok ? kFsv + 9 : kFsv + 10]++;   // FS-12 visit counts only
             if (sFsvLines++ < kFsvLogCap)
                 ShortcutLog("farsimvisitlive: " + (s != null && !s.HasBeenDestroyed ? s.FullName : "?") + (ok ? " visits " : " does not visit ") + (lot != null ? lot.Name : "-") + (no != null ? " (" + no + ")" : ""));
             return ok;
         }
 
         // A residential lot: the gates of EA's score that VisitLot's Test does not run (docs/347 §2.3 steps 4 and 6).
-        static string FsvHhGate(SimDescription sd, Lot lot)
+        static string FsvHhGate(SimDescription sd, Lot lot, bool resume = false)
         {
             Household h = lot.Household;
             if (h == null) return "no household on the lot";
             float need = h == Household.ActiveHousehold ? FsvTunable("kMinTimeSinceLastVisitForActiveLot", 24f) : FsvTunable("kMinTimeSinceLastVisitForNPCLot", 3f);
-            if (SimClock.ElapsedTime(TimeUnit.Hours, lot.TimeOfLastVisit, SimClock.CurrentTime()) < need) return "lot visited within " + need + " h";
+            if (!resume && SimClock.ElapsedTime(TimeUnit.Hours, lot.TimeOfLastVisit, SimClock.CurrentTime()) < need) return "lot visited within " + need + " h";
             foreach (SimDescription m in h.SimDescriptions)
             {
                 Relationship rel = m != null ? Relationship.Get(sd, m, false) : null;

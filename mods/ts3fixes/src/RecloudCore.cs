@@ -1375,6 +1375,27 @@ namespace Ts3Fixes
             return visiting || !free && (pregnant || guest || phone || opportunity);
         }
 
+        // cloudedrecloudtiedcancel (docs/handoff/tied-resume-0101.md): the visit a re-cloud cancelled for a guest or opportunity target.
+        // Dest = where the Sim was going, Lot = the lot being re-clouded.
+        public class TripRec { public ulong Dest, Lot; public long At; public bool WasOut, Done; }
+        public const int kTrWait = 0, kTrResume = 1, kTrGone = 2, kTrPlayer = 3, kTrExpired = 4, kTrBusy = 5, kTrDone = 6;
+        public const long kTrGiveUpUs = 60000000L;   // the lot never went out; the trigger asks a "(retry)" lot again after 30 s
+        // cancelling = a cancelled interaction is still queued; attempt = a re-cloud job runs. Any answer but wait ends the record.
+        public static int TripStep(TripRec r, bool gone, bool player, bool cancelling, bool busy, bool lotOut, bool attempt, long now)
+        {
+            if (r.Done) return kTrDone;
+            r.WasOut |= lotOut;
+            long age = now - r.At;
+            int a;
+            if (gone) a = kTrGone;
+            else if (player) a = kTrPlayer;
+            else if (age >= kCancelKeptUs) a = kTrExpired;
+            else if (cancelling || lotOut && r.Dest == r.Lot || !(r.WasOut || !attempt && age >= kTrGiveUpUs)) return kTrWait;
+            else a = busy ? kTrBusy : kTrResume;
+            r.Done = true;
+            return a;
+        }
+
         // cloudedrecloudnpccancel (docs/handoff/recloud-cancel-npc-1224.md): who the trigger may send EA's cancel to. null = may.
         // visiting = NpcTieHolds; romance does not block; labour is a protected act.
         public static string NpcCancelBlock(bool unknownOrPlayer, bool seen, bool roleOrService, bool visiting, bool withHousehold, bool protectedAct, bool otherSituation)

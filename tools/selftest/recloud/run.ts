@@ -67,6 +67,9 @@ for (const [name, re] of [
 
 // one mutation per rule: [name, exact text in RecloudCore.cs, replacement]
 const MUTATIONS: [string, string, string][] = [
+  ['tied resume: the lot that never goes out loses the trip', '!(r.WasOut || !attempt && age >= kTrGiveUpUs)', '!r.WasOut'],
+  ['tied resume: pushed to the lot while it is out', 'lotOut && r.Dest == r.Lot || ', ''],
+  ['tied resume: resumed again', 'if (r.Done) return kTrDone;', ''],
   ['ids-diff: a lost object passes', '(lost + added == 0 ? "PASS"', '(added == 0 ? "PASS"'],
   ['ids-diff: a new object passes', '(lost + added == 0 ? "PASS"', '(lost == 0 ? "PASS"'],
   ['ids-diff: loose objects are judged', 'if (l) loose++; else lost++;', 'lost++;'],
