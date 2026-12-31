@@ -412,7 +412,7 @@ static class PwTakeTest
     static void OwedLimit()
     {
         World w = New(); w.UndoMode = 1; w.T.Begin(L, false); w.At = PwPhase.Release; w.Inside = PwEvent.Save; To(w, PwPhase.Idle);
-        Ok(w.T.Owed == 1 && w.Undos == 1, "owed");
+        Ok(w.T.Owed == 1 && w.Undos == 2, "owed");
         for (int i = 0; i < 100; i++) w.T.Begin(L, false);
         Ok(w.Undos <= 2, "every take attempt asks for owed ids");
         for (int s = 0; s < 600; s++) { w.Now += 1000; w.T.Step(); }
@@ -430,7 +430,7 @@ static class PwTakeTest
         foreach (PwEvent e in new PwEvent[] { PwEvent.Load, PwEvent.Save })
         {
             World w = New(); w.UndoMode = 1; w.T.Begin(L, false); w.At = PwPhase.Release; w.Inside = PwEvent.Save; To(w, PwPhase.Idle);
-            w.InPay = e; w.T.Step(); Ok(e != PwEvent.Load || w.T.Owed == 0, "load inside a reattach keeps the owed ids");
+            w.InPay = e; w.Now += 1000; w.T.Step(); Ok(e != PwEvent.Load || w.T.Owed == 0, "load inside a reattach keeps the owed ids");
             w.T.Begin(L2, false); Finish(w, false); Ok(w.T.LastEnd == PwEnd.Kept, e + " inside a reattach cancels the next take");
             w = New(); w.UndoMode = 1; w.T.Begin(L, false); w.At = PwPhase.Release; w.Inside = PwEvent.Save; To(w, PwPhase.Idle);
             w.UndoMode = 0; w.InPay = e; w.Now += 100000; Ok(!w.T.Begin(L, false) && w.T.Phase == PwPhase.Idle, e + " inside the reattach of a begin: no take");
@@ -438,6 +438,21 @@ static class PwTakeTest
             Ok(w.T.HalfOwed == 2, "two bookings owed"); w.Say.Clear(); w.InPay = e; int had = w.Halves; w.T.Step();
             if (e == PwEvent.Load) Ok(w.Halves == had + 1 && w.T.HalfOwed == 0, "a load inside a booking: the next lot is not booked");
             w.HalfMode = 0; w.T.Step(); w.Row = w.Released = false; w.Job = false; w.T.Begin(L2 + 1, false); Finish(w, false); Ok(w.T.LastEnd == PwEnd.Kept, e + " inside a booking cancels the next take");
+        }
+    }
+
+    // a save or trip from inside a step pays when the step is back
+    static void SaveInStep()
+    {
+        foreach (PwEvent e in new PwEvent[] { PwEvent.Save, PwEvent.Travel })
+        {
+            World w = New(); w.UndoMode = 1; w.T.Begin(L, false); w.At = PwPhase.Release; w.Inside = PwEvent.Save; To(w, PwPhase.Idle);
+            w.UndoMode = 0; w.T.Begin(L2, false); w.At = PwPhase.Check; w.Inside = e; To(w, PwPhase.Idle);
+            Ok(w.T.Owed == 0, e + " inside a step leaves owed ids");
+            w = New(); w.HalfMode = 1; w.Say[PwPhase.Detach] = PwEvent.Differs; w.T.Begin(L, false); w.At = PwPhase.Detach; w.Inside = e; To(w, PwPhase.Idle);
+            Ok(w.Halves == 2, e + " inside a detach does not try the booking: " + w.Halves);
+            w = New(); w.UndoMode = 2; w.T.Begin(L, false); w.At = PwPhase.Confirm; w.Inside = e; To(w, PwPhase.Idle);
+            Ok(!w.T.Broken(L) && w.T.LostRefs == 1, e + " inside a step leaves a lost ref");
         }
     }
 
@@ -530,12 +545,12 @@ static class PwTakeTest
         }
         // owed ids: tried on the next step, then once a second, no take until paid
         w = New(); w.UndoMode = 1; w.At = PwPhase.Release; w.Inside = PwEvent.Save; w.T.Begin(L, false); To(w, PwPhase.EaWrite);
-        Ok(w.T.Owed == 1 && w.Undos == 1, "owed after a save inside the release");
-        w.T.Step(); Ok(w.Undos == 2, "next step tries"); w.T.Step(); Ok(w.Undos == 2, "not every step");
+        Ok(w.T.Owed == 1 && w.Undos == 2, "owed after a save inside the release");
+        w.Now += 1000; w.T.Step(); Ok(w.Undos == 3, "a due step tries"); w.T.Step(); Ok(w.Undos == 3, "not every step");
         Ok(!w.T.Begin(L, false) && w.T.Why == "ids-owed", "no take of a lot that owes");
-        w.UndoMode = 0; w.Now += 1000; w.T.Step(); Ok(w.T.Owed == 0 && !w.Released, "paid");
+        w.UndoMode = 0; w.Now += 2000; w.T.Step(); Ok(w.T.Owed == 0 && !w.Released, "paid");
         w = New(); w.UndoMode = 1; w.At = PwPhase.Release; w.Inside = PwEvent.Save; w.T.Begin(L, false); To(w, PwPhase.EaWrite);
-        w.Out = true; int un = w.Undos; w.T.Step(); Ok(w.T.Owed == 1 && w.Undos == un + 1, "a booked lot is reattached, out or not");
+        w.Out = true; int un = w.Undos; w.Now += 1000; w.T.Step(); Ok(w.T.Owed == 1 && w.Undos == un + 1, "a booked lot is reattached, out or not");
         w.T.Whole(L); w.T.Step(); Ok(w.T.Owed == 1 && w.T.Broken(L) && w.Undos == un + 2, "a page-in forgets owed ids, or they are not tried at once");
         w.UndoMode = 0; w.T.Whole(L); w.T.Step(); Ok(w.T.Owed == 0 && !w.T.Broken(L) && !w.Released, "a page-in makes it due");
         w = New(); w.UndoMode = 1; w.At = PwPhase.Release; w.Inside = PwEvent.Save; w.T.Begin(L, false); To(w, PwPhase.EaWrite);
@@ -626,7 +641,7 @@ static class PwTakeTest
     {
         Watchdog();
         Ok(Enum.GetValues(typeof(PwPhase)).Length == 18 && Steps.Length + Ints.Length == Enum.GetValues(typeof(PwEvent)).Length && Ints.Length == 11, "phase and event lists");
-        Core(); Closers(); AfterSwap(); TakeNumbers(); OwedLimit(); PayInterrupts(); NoRelease(); InStep(); Compared(); Drive(); Special(); InPlay(); FailedUndo(); Count();
+        Core(); Closers(); AfterSwap(); TakeNumbers(); OwedLimit(); PayInterrupts(); NoRelease(); SaveInStep(); InStep(); Compared(); Drive(); Special(); InPlay(); FailedUndo(); Count();
         Console.WriteLine(sFail == 0 ? "pagewriter ok (" + sChecks + " checks)" : "FAIL pagewriter: " + sFail + " of " + sChecks);
         return sFail == 0 ? 0 : 1;
     }
