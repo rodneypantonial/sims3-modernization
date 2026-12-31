@@ -853,5 +853,6 @@
  {"file": "FarSimRebuild.cs", "text": "try { return FqOppTie(Household.ActiveHousehold, s) || UdTieWhy(s) != 0; }", "cls": "exempt", "test": "opportunity tie, unknown scope or a throw holds (othersims port review 12-31, read at source; no covering case)"},
  {"file": "FarSimSearch.cs", "text": "&& !IsPlayerDesc(d) && !OppHot(d.SimDescriptionId);", "cls": "exempt", "test": "player-scope target may not leave (othersims port review 12-31, read at source; no covering case)"},
  {"file": "FarSimSearch.cs", "text": "if (!OppFixOn() || d == null || IsPlayerDesc(d) || OppSuspended(d).Count == 0) return false;", "cls": "exempt", "test": "player-scope target never waits early (othersims port review 12-31, read at source; no covering case)"},
- { "file": "CloudedModBought.cs", "text": "Sim actor = Sim.ActiveActor;", "cls": "read", "test": "cloudedmodevents (CmbStep wiring): actor of the listener call only; no teleport, fake or save change" }
+ { "file": "CloudedModBought.cs", "text": "Sim actor = Sim.ActiveActor;", "cls": "read", "test": "cloudedmodevents (CmbStep wiring): actor of the listener call only; no teleport, fake or save change" },
+ {"file":"CloudedSliced.cs","text":"string l = \"sliced-pagein: \" + (op[2] == 'q' ? \"request lot=0x\" + id.ToString(\"X16\") + \" answer=\" + (SpiRequest(id, CloudedSlicedCore.kPrioHousehold, 0, 0, \"harness\") ?? \"accepted\")","cls":"harness","test":"pin (harness): test op SlicedPageInCheck request/result; page-in only, no teleport, fake or save change (docs/1024)"}
 ]

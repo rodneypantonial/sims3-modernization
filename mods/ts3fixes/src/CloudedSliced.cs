@@ -695,10 +695,26 @@ namespace Ts3Fixes
                 SpiWantLot(id, CloudedSlicedCore.kPrioHousehold, CbNowUs(), 0, false, "harness");
                 return "sliced-pagein: want lot=0x" + id.ToString("X16");
             }
-            // request:<hex> = a household-priority SpiRequest; result:<hex> = how it ended (asks = records held)
+            // request:<hex|venue> = a household-priority SpiRequest (venue: the biggest clouded community lot not under way);
+            // result:<hex|last> = how it ended (asks = records held)
             if (op != null && (op.StartsWith("request:") || op.StartsWith("result:")))
             {
-                ulong id; if (!ulong.TryParse(op.Substring(op.IndexOf(':') + 1).Replace("0x", ""), System.Globalization.NumberStyles.HexNumber, null, out id)) return "sliced-pagein: REFUSED bad id";
+                string arg = op.Substring(op.IndexOf(':') + 1);
+                ulong id = arg == "last" ? sSpiLast : 0;
+                if (arg == "venue")
+                {
+                    uint bn = 0;
+                    for (int i = 0; i < CloudedIc.Count(); i++)
+                    {
+                        ulong v = CloudedIc.Id(i); Lot vl = LotManager.GetLot(v);
+                        if (vl == null || !vl.IsCommunityLot || SpiPipeline(v) || CbBackedOff(v) || HbUnitBorn(v) > 0) continue;
+                        uint n = CloudedIc.Expect(Lo(v), Hi(v), 0);
+                        if (n > bn) { bn = n; id = v; }
+                    }
+                    if (id == 0) return "sliced-pagein: REFUSED no clouded venue";
+                    sSpiLast = id;
+                }
+                else if (arg != "last" && !ulong.TryParse(arg.Replace("0x", ""), System.Globalization.NumberStyles.HexNumber, null, out id)) return "sliced-pagein: REFUSED bad id";
                 string l = "sliced-pagein: " + (op[2] == 'q' ? "request lot=0x" + id.ToString("X16") + " answer=" + (SpiRequest(id, CloudedSlicedCore.kPrioHousehold, 0, 0, "harness") ?? "accepted")
                     : "result lot=0x" + id.ToString("X16")) + " result=" + SpiResult(id) + " clouded=" + (CbIndex(id) >= 0 ? 1 : 0) + " speed=" + Sims3.Gameplay.Gameflow.CurrentGameSpeed + " asks=" + sSpiAsk.Count;
                 DiagLine(l);

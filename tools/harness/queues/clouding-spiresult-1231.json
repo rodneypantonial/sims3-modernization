@@ -1,0 +1,76 @@
+{
+  "note": "C3 repro for SpiResult (feature/clouding-pageall-1231). NOT RUN. Before: build + register ts3fixes, stage game-copy/ts3fixes.package.spiresult-1231, replace asi / iniBase (1207r2e) with the current build set.",
+  "gateBranch": "feature/clouding-pageall-1231",
+  "jobs": [
+    {
+      "id": "spiresult-sv-1231",
+      "note": "C3: one household-priority page-in request at normal speed, result finished; one refused request with its reason.",
+      "asi": "game-copy/ts3native.asi.clouded-1207r2e",
+      "iniBase": "game-copy/ts3native.ini.clouded-1207r2e",
+      "fixesPackage": "game-copy/ts3fixes.package.spiresult-1231",
+      "releaseDefaults": true,
+      "noiseCheck": false,
+      "save": "menu",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "scriptErrorsMax": 0,
+      "timeoutMin": 45,
+      "ini": {
+        "Clouded.Born": 1,
+        "Startup.DxDiagCache": 1,
+        "Clouded.Verbose": 0,
+        "Clouded.ReserveIds": 1,
+        "Clouded.KeepScriptState": 1,
+        "UserDiag.LinesPerPrefix": 8000
+      },
+      "run": {
+        "repro": "clouded-spiresult-sv"
+      },
+      "logRequire": {
+        "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSlicedPageIn(, |$)": 1,
+        "^sliced-pagein: request lot=0x[0-9A-F]{16} answer=accepted result=pending clouded=1 speed=Normal": 1,
+        "^sliced-pagein: activated lot=0x[0-9A-F]{16} ": 1,
+        "^sliced-pagein: result lot=0x[0-9A-F]{16} result=finished clouded=0 ": 1,
+        "^sliced-pagein: request lot=0x[0-9A-F]{16} answer=not-clouded result=failed:not-clouded ": 1
+      },
+      "logForbid": {
+        "clouded: native fault": 0,
+        "clouded: fault in": 0,
+        "cloudedborn: .* threw": 0,
+        "clouded: born manifest-fail": 0,
+        "clouded: born mark-fail": 0,
+        "[/]Users[/][^<]": 0,
+        "cloudedborn: roundtrip .* differs [1-9]": 0,
+        "clouded: born mark-refused": 0,
+        "^ts3fixes: cloudedborn: differs lot=": 0,
+        "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* census=differs": 0,
+        "^ts3fixes: cloudedborn: foreign lot=": 0,
+        "clouded: born manifest-read .* world file changed": 0,
+        "cloudedborn: pagein lot=0x[0-9A-F]{16} why=must-load: tomb room or apartment shell": 0,
+        "^ts3fixes: cloudedborn: kept-settle lot=0x[0-9A-F]{16} .* twins=[1-9]": 0,
+        "^ts3fixes: cloudedborn: arch-twins lot=0x[0-9A-F]{16} .* busy=[1-9]": 0,
+        "^ts3fixes: cloudedborn: household-born lot=0x": 0,
+        "^ts3fixes: cloudedhooks: disagree ": 0,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecordSkip(, |$)": 0,
+        "cloudedborn: roundtrip-diff lot=0x[0-9A-F]{16} objects [0-9]+/[0-9]+ native [0-9]+ sims [0-9]+ diff ": 0,
+        "cloudedborn: spawner \\S+ (threw|FAIL)": 0,
+        "cloudedborn: (ce-catchup|wildflower|meteor draw) .*threw": 0,
+        "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=differs": 0,
+        "^ts3fixes: recloud: FAIL slice": 0,
+        "^ts3fixes: recloud: drop lot=0x[0-9A-F]{16} FAIL": 0,
+        "sliced-pagein: activated .* path=hard-cap": 0,
+        "cloudedborn: step threw": 0,
+        "sliced-pagein: hh-ceiling": 0,
+        "^ts3fixes: sliced-pagein: pausewant REFUSED": 0,
+        "^ts3fixes: sliced-pagein: hidden lot=0x[0-9A-F]{16} state=3 parked=1 objects=[0-9]+ still-hidden=[0-9]+ paused=0$": 0
+      },
+      "clearUserDirs": [
+        "ts3native/lw/clouded/skip"
+      ],
+      "agentPackage": "game-copy/ts3agent.package.clouded-1207r2e"
+    }
+  ]
+}
