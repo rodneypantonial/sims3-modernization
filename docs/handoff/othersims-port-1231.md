@@ -445,3 +445,4 @@ Clocks written by a question, read in code:
   the act can leave a Sim in the car slot. The IL named there (game-copy/othersims-port-1231-scratch/pSystems.il) is not on this
   machine; disassemble Sims3GameplaySystems.dll to answer. The "tell" result is carried out only where `act` is true.
 - EA 1.69 compile: not possible on this machine, no game-copy/assemblies-ea169 and no EA install registered (Steam only).
+- Checked on 7be44d3d61: ts3fixes Steam 1.67 compile, othersims --mutate, othersims-off, othersims-mover, visitorclear, recloudtrigger, rhcloud, householdexempt, waitinglocals all rc 0 (68 no-sleep proofs not re-verified in waitinglocals: callgraph index or assemblies absent). No gate, no selftest-all, no game run.
