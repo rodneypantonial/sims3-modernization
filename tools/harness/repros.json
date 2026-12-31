@@ -535519,7 +535519,7 @@
           ],
           "everyS": 2,
           "maxS": 330,
-          "sameMaxS": 330
+          "oneFlip": "auto_dialog gives no title until the Mod Scripts Found dialog is up at the main menu, then the wait is met"
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -536092,7 +536092,7 @@
           ],
           "everyS": 5,
           "maxS": 240,
-          "sameMaxS": 240
+          "oneFlip": "RcIsOut of the camera's home is one bool: it turns false once, when the camera page-in of that lot ends"
         }
       },
       {
@@ -536294,7 +536294,7 @@
           ],
           "everyS": 10,
           "maxS": 900,
-          "sameMaxS": 900,
+          "oneFlip": "the owned-hold state line stays at out=0 until the trigger takes this one park out, the flip waited for",
           "hollow": "the trigger never took the park out (too near, held or refused): leftovers not tested"
         }
       },
@@ -536324,7 +536324,7 @@
           ],
           "everyS": 10,
           "maxS": 600,
-          "sameMaxS": 600
+          "oneFlip": "family= stays 0 until the taken-out park's guitar reaches the family inventory, then the wait is met"
         }
       },
       {
