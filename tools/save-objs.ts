@@ -14,7 +14,7 @@ const PRIM: Record<string, number> = { Boolean: 2, Byte: 3, Char: 4, DateTime: 5
 
 export type Type = { name: string; args: Type[] };
 export type Cls = { name: string; type: Type; fields: { name: string; code: number }[] | null; raw?: Buffer }; // raw = the class table entry's bytes
-export type Objs = { o: Buffer; classes: Cls[]; n: number; off: (i: number) => number; offTab: number; keys: number };
+export type Objs = { o: Buffer; classes: Cls[]; n: number; off: (i: number) => number; offTab: number; keys: number; end?: (i: number) => number }; // end: where a page's records are not back to back
 export const show = (t: Type): string => t.args.length ? `${t.name}<${t.args.map(show).join(',')}>` : t.name;
 
 export function openObjs(o: Buffer): Objs {
@@ -44,14 +44,16 @@ export function openObjs(o: Buffer): Objs {
 
 export type Site = { at: number; kind: 'ref' | 'cls' | 'vcls' | 'key' | 'native' | 'len'; v: number; big?: true; f?: string }; // f = the record's own field a reference belongs to
 class Bad extends Error {}
+// where a field of a record starts; guess = the body was read as a delegate only because it fits
+export type Mark = { at: number; f?: string; guess?: boolean };
 
 export type Task = { state: 'failed' | 'awake' } | { state: 'asleep'; sleep: number; native: number; method: number };
 
 // where the parts of a TaskStateCollection record sit (absolute positions in the stream)
 export type TscLayout = { bodies: ([number, number] | number)[]; methodAt: number[][]; table: number; methods: number };
 // the index sites of record i; throws Bad with the reason. tasks receives the entries of a TaskStateCollection (docs/1060 section 11.8).
-export function parseRecord(S: Objs, i: number, tasks?: Task[], tsc?: TscLayout): Site[] {
-  const { o, classes } = S; const end = S.off(i + 1); let p = S.off(i); const sites: Site[] = [];
+export function parseRecord(S: Objs, i: number, tasks?: Task[], tsc?: TscLayout, marks?: Mark[]): Site[] {
+  const { o, classes } = S; const end = S.end ? S.end(i) : S.off(i + 1); let p = S.off(i); const sites: Site[] = [];
   const need = (k: number) => { if (k < 0 || p + k > end) throw new Bad('overrun'); };
   const i32 = () => { need(4); p += 4; return o.readInt32LE(p - 4); };
   const ref = () => { const v = i32(); if (v < 0 || v > S.n) throw new Bad('ref range'); sites.push({ at: p - 4, kind: 'ref', v, ...(cur && { f: cur }) }); return v; }; let cur: string | undefined;
@@ -179,9 +181,10 @@ export function parseRecord(S: Objs, i: number, tasks?: Task[], tsc?: TscLayout)
       case 'System.IntPtr': return; // in a task frame: class number only, no value
       case 'ScriptCore.TaskStateCollection': taskStates(depth); return;
     }
-    if (c.fields?.length) { for (const f of c.fields) { if (!depth) cur = f.name; field(f.code, depth + 1); } return; }
+    if (c.fields?.length) { for (const f of c.fields) { if (!depth) cur = f.name, marks?.push({ at: p, f: f.name }); field(f.code, depth + 1); } return; }
     if (p === end) return;
     // no fields but bytes follow: a delegate = count, then {target, method} pairs whose method must be a method record
+    marks?.push({ at: p, guess: true });
     const k = vu();
     if (end - p < 8 * k || k < 1) throw new Bad('formatter ' + c.name);
     for (let j = 0; j < k; j++) { ref(); const m = ref(); if (m && o[S.off(m - 1)] !== TAG.Method) throw new Bad('formatter ' + c.name); }
