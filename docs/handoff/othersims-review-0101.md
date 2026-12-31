@@ -40,3 +40,17 @@ Branch `bugfix/othersims-review-0101` from 1d64ed9d02. No game run, gate or self
 `CloudedOtherSimsMummy.cs:117` skips `TombMummyCreate` while a mummy row waits. To follow "never stop a player action": let EA create the mummy, then after it repair: drop the waiting row and, if the old
 `SimDescription` is a second mummy of this sarcophagus, remove it (never a household one). Cost: about half a day, plus a game repro (open a sarcophagus while its row waits). Risk: the old mummy's
 identity is lost, unless the hook instead hands the stored description to EA's create path (not checked).
+
+## Joined with the tests and queues (2027-01-01)
+- dd320aa9a8 = ea74def088 + merge/othersims-port-1231 @b2d2e86dee. No conflicts, no file changed on both sides.
+- 403b838234: 62 `// mutant:` lines in the 11 pure cores, NOT run (merger). Checks: `node tools/selftest/othersims-core/run.ts`; SimRowsCore and ItemIdCore: `simrows/run.ts`; DeathCore needs `othersims-core` and `othersims-slice` both (leftover rows).
+- Same commit: 20 queue-level regexCases in 9 queues removed (no job log rule; includes the 4 that were open). `queueRegexGaps` over the 147 queues changed against master a71324fbe3: 0.
+- ts3fixes compiles against Steam 1.67 (`game-copy/assemblies`). EA 1.69 NOT compiled: no `game-copy/assemblies-ea169` on this machine. Native not rebuilt.
+- No gate, selftest-all or game run.
+
+## Timer places for the Lenovo (CsBegin/CsEnd), mods/ts3fixes/src
+- `OsStep` CloudedOtherSims.cs:201 (call: CloudedBorn.cs:3092); `OsActStep` :65; `OsPass` :230 (`OsActOn` :59 only queues).
+- Per-Sim: the act queue tick inside `OsActStep`; `OsMayClear` walk CloudedOtherSims.cs:346; theft step CloudedOtherSimsVisitors.cs:255; goods hand-over :278 (both in `OsVisitSettle` :211).
+
+## Second reviewer has not read
+The pure cores (the 11 with new mutant lines and the other `CloudedOtherSims*Core.cs`), `SimRowsCore.cs`, `native/ts3native/simrows.cpp`, `CloudedScope*`.
