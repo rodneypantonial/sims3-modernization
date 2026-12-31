@@ -15462,6 +15462,7 @@ int main(int argc, char** argv) {
     assert(UdKeyLen("01234567890123456789: longwordpastthekeylength") == kUdKeyLen);   // never past the key buffer
     static DWORD noSimTid;  // the game global 0x11D8A8C does not exist here
     g_rtSimTidSlot = &noSimTid;
+    if (argc > 1 && !strcmp(argv[1], "--floorowner")) return TestFloorOwner(), 0;  // FloorOwnerScrub alone (mutation runs)
     if (argc > 1 && !strcmp(argv[1], "--snapskip")) return QueryPerformanceFrequency(&g_qpf), TestSnapSkipDead(), 0;  // docs/94 §25 alone (mutation runs)
     // PatchImm32: all sites match -> written; one differs -> nothing written.
     // 16-aligned: never across a page boundary (Readable takes one region; the pages of .data split by write history)

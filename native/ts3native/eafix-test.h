@@ -486,7 +486,7 @@ static void TestVbDelay() {
     assert(k.aliases == 9 && k.aliasFull == 0);
     g_alN = 0, g_alPtr = NULL, g_alCopy = copy0;
     VqDrain(GetTickCount() + 20000, kVqCap);
-#ifndef TS3A_TABLE  // VbGuard is Steam 1.67 only
+#ifndef TS3A_RETAIL  // VbGuard is Steam 1.67 and EA 1.69
     // VbGuard: the owner from a 0xA84D00 frame, nothing from another caller
     DWORD item[2] = {0x1111, 0x22334450}, sp[9] = {kVbDrawRet, 0, 0, 0, 0, 0, 0, TS3A(0x7A0AD9), (DWORD)(uintptr_t)item};
     assert(VbOwnerOf(sp) == 0x22334450);
@@ -499,6 +499,181 @@ static void TestVbDelay() {
     printf("EaCrashFixes VbFreeDelay + VbOwnerDelay: owner dtor run without its free, +0x70 cleared (ours when EA keeps it), "
            "owners queued unpinned, wrappers pinned, freed after the delay oldest first, ring full frees early (cap %lu), "
            "flush frees all due; VbGuard owner from the 0xA84D00 frame: ok\n", kVqCap);
+}
+
+// [EaCrashFixes] FloorOwnerScrub (floorowner.h): fake geometry, maps and originals
+struct FotNode { u8* k; DWORD pad; u8* own; DWORD pad2; FotNode* next; };
+struct FotMap { u8 geom[0x400]; u8* b278[2]; u8* b298[2]; };
+static u8* g_fotFreed[2];  // owners the fake original takes out of map +0x278 / +0x298
+static int g_fotDraws;
+static void FotDrop(u8* map) { *(DWORD*)(map + 0xC) = 0, (*(FotNode***)(map + 4))[0] = NULL; }
+static DWORD __cdecl FotFreeMap(u8* map) { FotDrop(map); return 7; }
+static DWORD __fastcall FotReload(u8*) { return 8; }  // new owners at the freed addresses: the map reads the same
+static DWORD __fastcall FotOne(u8* g, void*, DWORD a, DWORD b) {  // a: 1 = every owner goes, 2 = all but the first
+    if (a == 1) FotDrop(g + 0x278);
+    if (a == 2) (*(FotNode***)(g + 0x27C))[0]->next = NULL, --*(DWORD*)(g + 0x284);
+    return b;
+}
+static void __fastcall FotDraw(u8*, void*, DWORD, DWORD) { g_fotDraws++; }
+static int g_fotFail;  // the n-th write from now fails once
+static bool FotWrite(void* a, const void* b, size_t n) { return --g_fotFail && Write(a, b, n); }
+static int g_fotThread;
+static DWORD WINAPI FotThread(void*) { return g_fotThread = FoThread("test"), 0; }
+static void TestFloorOwnerThreads() {
+    memset((void*)g_foTid, 0, sizeof(g_foTid));
+    const int first = FoThread("test"), again = FoThread("test");
+    assert((first == 1 && again == 0) && "floor owner threads: one thread logged once");
+    HANDLE const h = CreateThread(NULL, 0, FotThread, NULL, 0, NULL);
+    WaitForSingleObject(h, INFINITE), CloseHandle(h);
+    assert((g_fotThread == 2) && "floor owner threads: second thread");
+}
+static void TestFloorOwner() {
+    TestFloorOwnerThreads();
+    static u8 g[0x400], a[0x80], b[0x80], al[0x80];
+    static FotNode na, nb, nal;
+    static FotNode *bk278[2], *bk298[2];
+    static DWORD byIdx[4], seq[3];
+    g_foVt = 0x1234, g_foFreeMap = FotFreeMap, g_foReload = FotReload, g_foOne = FotOne, g_foDraw = FotDraw;
+    g_foFix = true;
+    na.own = a, nb.own = b, nal.own = al, na.next = &nb;
+    auto reset = [&]() {
+        memset(g, 0, sizeof(g)), *(DWORD*)g = 0x1234, na.next = &nb;
+        *(DWORD*)(a + 0x70) = 0x1111, *(DWORD*)(b + 0x70) = 0x2222;  // al borrows a's vertex buffer
+        al[0] = 1, *(DWORD*)(al + 0x70) = 0x1111, *(DWORD*)(al + 0x78) = 5;
+        bk278[0] = &na, bk298[0] = &nal;
+        *(void**)(g + 0x27C) = bk278, *(DWORD*)(g + 0x280) = 1, *(DWORD*)(g + 0x284) = 2;
+        *(void**)(g + 0x29C) = bk298, *(DWORD*)(g + 0x2A0) = 1, *(DWORD*)(g + 0x2A4) = 1;
+        byIdx[0] = (DWORD)(uintptr_t)a, byIdx[1] = (DWORD)(uintptr_t)al, byIdx[2] = (DWORD)(uintptr_t)b, byIdx[3] = 0;
+        seq[0] = (DWORD)(uintptr_t)al, seq[1] = (DWORD)(uintptr_t)a, seq[2] = (DWORD)(uintptr_t)b;
+        *(DWORD**)(g + 0x2E0) = byIdx, *(DWORD**)(g + 0x2E4) = *(DWORD**)(g + 0x2E8) = byIdx + 4;
+        *(DWORD**)(g + 0x268) = seq, *(DWORD**)(g + 0x26C) = seq + 3;
+    };
+    const DWORD none = (DWORD)(uintptr_t)g_foNone;
+    reset();  // alias clear: only the alias entry goes, the index order stays
+    assert((FoAliasMapHook(g + 0x298) == 7) && "floor owner: alias clear return");
+    assert((byIdx[0] == (DWORD)(uintptr_t)a && byIdx[1] == none && byIdx[2] == (DWORD)(uintptr_t)b && !byIdx[3]) && "floor owner: alias entry replaced");
+    assert((*(DWORD**)(g + 0x26C) == seq + 2 && seq[0] == (DWORD)(uintptr_t)a && seq[1] == (DWORD)(uintptr_t)b) && "floor owner: +0x268 compacted");
+    assert((ts3native_floorowner.clear == 2 && *(DWORD*)(g_foNone + 0x78) == 0) && "floor owner: counted, count 0 owner");
+    g_fotDraws = 0;
+    FoDrawHook(g, NULL, 0, 0), assert((ts3native_floorowner.staleDraws == 0) && "floor owner: live draw not counted");
+    FoDrawHook(g, NULL, 1, 0), assert((ts3native_floorowner.staleDraws == 1 && g_fotDraws == 2) && "floor owner: stale draw counted, original called");
+    FoAliasMapHook(g + 0x298), assert((ts3native_floorowner.clear == 2) && "floor owner: second scrub removes nothing");
+    reset();  // an index at or past the count: not drawn with the fix on (the tail is not scrubbed), drawn and logged with it off
+    *(DWORD**)(g + 0x2E4) = byIdx + 2, g_fotDraws = 0;
+    FoDrawHook(g, NULL, 1, 0), FoDrawHook(g, NULL, 2, 0), FoDrawHook(g, NULL, 3, 0);
+    assert((g_fotDraws == 1 && ts3native_floorowner.pastDraws == 2) && "floor owner: past count skipped");
+    g_ffNext = FoDrawHook;
+    FfDrawHook(g, NULL, 2, 0);
+    assert((g_fotDraws == 1 && ts3native_floorfreed.past == 1 && !ts3native_floorfreed.checked) && "floor freed: past count, fix on, not checked");
+    g_foFix = false;
+    FfDrawHook(g, NULL, 2, 0);
+    assert((g_fotDraws == 2 && ts3native_floorfreed.past == 2 && ts3native_floorfreed.checked == 1) && "floor freed: past count inside the block, fix off, looked up");
+    // an index whose entry would be at address 0x10: a read past the count faults
+    FfDrawHook(g, NULL, (0x40000004u - (DWORD)(uintptr_t)byIdx / 4) & 0x3FFFFFFF, 0);
+    assert((g_fotDraws == 3 && ts3native_floorfreed.checked == 1) && "floor freed: past the block, entry not read");
+    g_foFix = true, ts3native_floorfreed.checked = 0;
+    reset();  // owner clear (reset path): primaries go, and the aliases of their buffers with them
+    FoOwnerMapHook(g + 0x278);
+    assert((byIdx[0] == none && byIdx[1] == none && byIdx[2] == none && *(DWORD**)(g + 0x26C) == seq) && "floor owner: owner map");
+    reset();  // reload: everything goes BEFORE the call, whose new owners reuse the freed addresses
+    assert((FoReloadHook(g) == 8 && ts3native_floorowner.reload == 6) && "floor owner: reload");
+    assert((byIdx[0] == none && byIdx[1] == none && byIdx[2] == none && *(DWORD**)(g + 0x26C) == seq) &&
+           "floor owner: address reused by the reload, stale entry gone");
+    assert((!*(DWORD*)(al + 0x70) && !*(DWORD*)(al + 0x78)) && "floor owner: reload, alias of a freed base draws nothing");
+    reset();  // single delete: no change of the map size = no scrub
+    const LONG scrubs = ts3native_floorowner.scrubs;
+    assert((FoOneHook(g, NULL, 0, 9) == 9 && ts3native_floorowner.scrubs == scrubs && byIdx[0] == (DWORD)(uintptr_t)a) && "floor owner: nothing deleted");
+    FoOneHook(g, NULL, 1, 0);
+    // the base a goes (node na unlinked): its alias goes with it, b stays drawn
+    assert((byIdx[0] == none && byIdx[2] == none && ts3native_floorowner.single == 6) && "floor owner: single delete");
+    assert((byIdx[1] == none && !*(DWORD*)(al + 0x70) && !*(DWORD*)(al + 0x78)) && "floor owner: alias of a freed base not drawn");
+    assert((*(DWORD**)(g + 0x26C) == seq) && "floor owner: last owner deleted, +0x268 keeps no freed entry");
+    reset();  // only b goes: a and its alias stay drawn
+    FoOneHook(g, NULL, 2, 0);
+    assert((byIdx[0] == (DWORD)(uintptr_t)a && byIdx[1] == (DWORD)(uintptr_t)al && byIdx[2] == none && *(DWORD*)(al + 0x78) == 5 &&
+            *(DWORD**)(g + 0x26C) == seq + 2) && "floor owner: not freed stays drawn");
+    reset();  // another class: left alone
+    *(DWORD*)g = 0x999;
+    FoAliasMapHook(g + 0x298);
+    assert((byIdx[1] == (DWORD)(uintptr_t)al && ts3native_floorowner.other == 1) && "floor owner: other vtable untouched");
+    // FloorFreedDrawCheck: not freed = no hit; freed = hit on both paths; freed address back in a map = reuse, no hit
+    {
+        FloorFreedCounters& f = ts3native_floorfreed;
+        g_ffNext = FotDraw;
+        reset();
+        const DWORD item[2] = {(DWORD)(uintptr_t)g, (DWORD)(uintptr_t)b};
+        VbRecordTo(g_vbOwnRing, &g_vbOwnSeq, (DWORD)(uintptr_t)a, 0, item);  // another owner freed: not b
+        g_fotDraws = 0;
+        bk278[0] = NULL, bk298[0] = NULL;  // b in neither map, not in the ring: not freed as far as the ring knows
+        FfDrawHook(g, NULL, 2, 0), FfSeqTap(item);
+        assert((f.checked == 2 && !f.hitIdx && !f.hitSeq && !f.reused && g_fotDraws == 1) && "floor freed: not freed, no hit");
+        VbRecordTo(g_vbOwnRing, &g_vbOwnSeq, (DWORD)(uintptr_t)b, 0, item);
+        bk278[0] = NULL, bk298[0] = NULL;  // b is in neither map
+        FfDrawHook(g, NULL, 2, 0), FfSeqTap(item);
+        assert((f.hitIdx == 1 && f.hitSeq == 1 && !f.reused && g_fotDraws == 2) && "floor freed: freed then drawn = hit");
+        // the freed b sits in a slot past the count: past the block not read; inside it a hit with the fix off, none with it on
+        *(DWORD**)(g + 0x2E4) = *(DWORD**)(g + 0x2E8) = byIdx + 2;
+        g_foFix = false, FfDrawHook(g, NULL, 2, 0);
+        assert((f.hitIdx == 1 && !f.hitPast) && "floor freed: past the block, stale owner not read");
+        *(DWORD**)(g + 0x2E8) = byIdx + 4;
+        FfDrawHook(g, NULL, 2, 0);
+        assert((f.hitIdx == 2 && f.hitPast == 1) && "floor freed: past count inside the block, stale owner found");
+        g_foFix = true, FfDrawHook(g, NULL, 2, 0);
+        assert((f.hitIdx == 2 && f.hitPast == 1) && "floor freed: past count, fix on, skipped");
+        // buffers, control run (fix off): alias of a live base = no hit; drawn after the base was freed = hit
+        g_foFix = false, g_ffOn = true;
+        reset();
+        FfDrawHook(g, NULL, 1, 0);
+        assert((!f.hitBuf && !f.bufReused) && "floor freed: alias, nothing released");
+        FoReloadHook(g);  // records the bases' buffers; the fake's new owners hold the same addresses
+        assert((byIdx[0] == (DWORD)(uintptr_t)a) && "floor freed: fix off, lists untouched");
+        FfDrawHook(g, NULL, 1, 0);
+        assert((!f.hitBuf && f.bufReused == 1) && "floor freed: alias of a live base = no hit");
+        memset(g_ffBuf, 0, sizeof(g_ffBuf));
+        FoOwnerMapHook(g + 0x278);
+        FfDrawHook(g, NULL, 1, 0);
+        assert((f.hitBuf == 1 && f.hitIdx == 2) && "floor freed: alias drawn after its base was freed");
+        memset(g_ffBuf, 0, sizeof(g_ffBuf));
+        VbRecordTo(g_vbOwnRing, &g_vbOwnSeq, 0x5150, 0x1111, item);  // the single delete's record
+        FfDrawHook(g, NULL, 1, 0);
+        assert((f.hitBuf == 2) && "floor freed: buffer of a singly deleted base");
+        memset(g_vbOwnRing, 0, sizeof(g_vbOwnRing)), g_vbOwnSeq = 0, g_ffOn = false, g_foFix = true;
+        VbRecordTo(g_vbOwnRing, &g_vbOwnSeq, (DWORD)(uintptr_t)b, 0, item);
+        reset();  // b is in map +0x278 again
+        FfSeqTap(item), FfSeqTap(item);
+        assert((f.hitSeq == 1 && f.reused == 1) && "floor freed: freed, reused, drawn = no hit");
+    }
+    {  // an unmapped address or vtable, or a slot that is not the vtable's: no install
+        const DWORD on[2] = {1, 1}, off[2] = {1, 0};
+        assert((FoMapped(on, 2, 0x1000, 0x1018)) && "floor owner: mapped");
+        assert((!FoMapped(on, 2, 0, 0x18)) && "floor owner: unmapped vtable = no install");
+        assert((!FoMapped(on, 2, 0x1000, 0x1014) && !FoMapped(off, 2, 0x1000, 0x1018)) && "floor owner: wrong slot / address");
+    }
+    // install: a wrong slot or one wrong call writes nothing; FloorDrawCheck's sites are none of ours, so the order cannot matter
+    u8* const code = (u8*)VirtualAlloc(NULL, 64, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+    const DWORD t = (DWORD)(uintptr_t)code + 32;
+    CallSite s[2];
+    for (int i = 0; i < 2; i++) {
+        s[i] = {(DWORD)(uintptr_t)code + i * 8, t, (void*)FoReloadHook};
+        code[i * 8] = 0xE8, *(LONG*)(code + i * 8 + 1) = (LONG)(t - (s[i].site + 5));
+    }
+    u8 was[16];
+    memcpy(was, code, 16);
+    DWORD slot = 0x555;
+    assert((!FoPatch(s, 2, &slot, 0x556) && !memcmp(was, code, 16) && slot == 0x555) && "floor owner: wrong slot");
+    code[8] = 0x90, was[8] = 0x90;
+    assert((!FoPatch(s, 2, &slot, 0x555) && !memcmp(was, code, 16) && slot == 0x555) && "floor owner: wrong bytes");
+    code[8] = 0xE8, was[8] = 0xE8;
+    g_foWrite = FotWrite;
+    for (int fail = 2; fail <= 3; fail++) {  // the middle call site, then the slot
+        g_fotFail = fail;
+        assert((!FoPatch(s, 2, &slot, 0x555) && !memcmp(was, code, 16) && slot == 0x555) && "floor owner: failed write put back");
+    }
+    g_foWrite = Write;
+    assert((FoPatch(s, 2, &slot, 0x555) && slot == (DWORD)(uintptr_t)FoDrawHook && memcmp(was, code, 8)) && "floor owner: installed");
+    VirtualFree(code, 0, MEM_RELEASE);
+    printf("EaCrashFixes FloorOwnerScrub: freed owners out of both floor draw lists (draw index kept), stale draws counted, "
+           "other class untouched, wrong slot / bytes write nothing, a failed write is put back: ok\n");
 }
 
 static void TestEaCrashFixes() {
@@ -893,4 +1068,5 @@ static void TestEaCrashFixes() {
            "table patched once: ok\n");
     TestSlaveLink();
     TestVbDelay();
+    TestFloorOwner();
 }

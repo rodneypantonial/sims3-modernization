@@ -533,7 +533,7 @@ static void CdInstall() {
     if (CfJmp(kCdFxAt, kCdFxPro, sizeof(kCdFxPro), (void*)CdFxStub)) k.cdReady |= 4, Log("OK   crash forensics draw guard effect 0x71D562 (check only)");
 }
 
-// [CrashForensics] VbGuard=1 (docs/67 §44, default off, Steam 1.67 only): the 2026-11-21 Buy-mode crashes on Apex 4.0.13 + the RTX
+// [CrashForensics] VbGuard=1 (docs/67 §44, default off, Steam 1.67 + EA 1.69): the 2026-11-21 Buy-mode crashes on Apex 4.0.13 + the RTX
 // Remix bridge fault inside the bridge's SetStreamSource, called from the game's stream wrapper Device_SetStreamSource 0x60F020
 // (thiscall: stream, VB wrapper, offset, stride; D3D VB = wrapper +0x14) with a VB wrapper that is gone (+0x14 = 0x11) or whose
 // D3D VB is gone. Check-only detours: the two D3D VB release helpers every VB wrapper class reaches from its destructor,
@@ -543,11 +543,14 @@ static void CdInstall() {
 // vtable (inside the device's module) and logs a bad one with the ring entries before the game's code runs unchanged. At any
 // later access violation the registers are looked up.
 static volatile LONG g_fdOn;  // FloorDrawCheck installed (below); clouded.cpp keeps its veto ring only then
-#ifndef TS3A_TABLE
-static const DWORD kVbSsAt = 0x0060F020, kVbRelA = 0x00619E10, kVbRelB = 0x00619F10, kVbVtBase = 0x00FF39F8;
+// floorowner.h FloorFreedDrawCheck reads the ring, so the retail build declares it too (empty: VbGuard is never on there)
+struct VbEnt { LONG seq; DWORD w, vb, tid; LONGLONG qpc; DWORD code[8]; };
+static const DWORD kVbRing = 2048;  // power of two
+#ifndef TS3A_RETAIL  // Steam 1.67 and EA 1.69
+static const DWORD kVbSsAt = TS3A(0x0060F020), kVbRelA = TS3A(0x00619E10), kVbRelB = TS3A(0x00619F10), kVbVtBase = TS3A(0x00FF39F8);
 // docs/67 §44.1: the draw owner. 0xA84D00 (return 0xA84D2E) reads [owner+0x70] from its item [arg+4]; 0xA85DF0(owner, 1)
 // is its deleting dtor, called only at 0xA891CA (rel32 scan of .text)
-static const DWORD kVbDrawRet = 0x00A84D2E, kVbOwnDtor = 0x00A85DF0, kVbOwnSite = 0x00A891CA;
+static const DWORD kVbDrawRet = TS3A(0x00A84D2E), kVbOwnDtor = TS3A(0x00A85DF0), kVbOwnSite = TS3A(0x00A891CA);
 static const u8 kVbSsPro[] = {0x53, 0x8B, 0x5C, 0x24, 0x14, 0x57};         // push ebx ; mov ebx,[esp+14h] ; push edi
 static const u8 kVbRelProA[] = {0x56, 0x8B, 0xF1, 0x8D, 0x4E, 0x08};        // push esi ; mov esi,ecx ; lea ecx,[esi+8]
 static const u8 kVbRelProB[] = {0x56, 0x8B, 0xF1, 0x83, 0x7E, 0x14, 0x00};  // push esi ; mov esi,ecx ; cmp dword ptr [esi+14h],0
@@ -555,8 +558,6 @@ typedef void(__fastcall* VbDelFn)(u8* self, void* edx);
 typedef HRESULT(__fastcall* VbSsFn)(u8* dev, void* edx, DWORD stream, u8* w, DWORD off, DWORD stride);
 static VbDelFn g_vbDelOrig[2];
 static VbSsFn g_vbSsOrig;
-struct VbEnt { LONG seq; DWORD w, vb, tid; LONGLONG qpc; DWORD code[8]; };
-static const DWORD kVbRing = 2048;  // power of two
 static VbEnt g_vbRing[kVbRing], g_vbOwnRing[kVbRing];  // owner ring: w = owner, vb = its +0x70 before the dtor
 static volatile LONG g_vbSeq, g_vbBadN, g_vbOn, g_vbOwnSeq, g_vbLateN;
 static DWORD g_vbModLo[8], g_vbModHi[8], g_vbModN, g_vbDevLo, g_vbDevHi;
@@ -569,7 +570,7 @@ static void VbAddMod(const void* p) {
 }
 // cheap code filter for the record path: TS3W.exe .text or one of the mod images found at install (no VirtualQuery per word)
 static bool VbIsCode(DWORD v) {
-    if (v >= 0x00401000 && v < 0x00F95000) return true;
+    if (v >= 0x00401000 && v < TS3A_PICK(0x00F95000, 0x00FDF000, 0x00F95000)) return true;
     for (DWORD i = 0; i < g_vbModN; i++) if (v >= g_vbModLo[i] && v < g_vbModHi[i]) return true;
     return false;
 }
@@ -713,7 +714,7 @@ static void VbInstall() {
     Log("crash forensics: VB guard (docs/67 §44) %s: release ring %lu, owner delete ring %lu, %lu mod images for the release stacks",
         g_vbOn ? "on" : "PARTIAL", kVbRing, kVbRing, g_vbModN);
 }
-// [CrashForensics] FloorDrawCheck=1 (docs/67 §44, default off, log only, Steam 1.67 only): the lot floor draw callback 0xA84D00
+// [CrashForensics] FloorDrawCheck=1 (docs/67 §44, default off, log only, Steam 1.67 + EA 1.69): the lot floor draw callback 0xA84D00
 // binds its owner's declaration at 0xA84D16 (-> 0x60EFB0); the wrapper must be NULL or one of the four the geometry holds
 // (+0x304..+0x310). The two owner frees that bypass 0xA85DF0 (0xA886C3, 0xA89D4F -> 0x4E3F70) go into the owner ring.
 static const DWORD kFdSite = TS3A(0x00A84D16), kFdBind = TS3A(0x0060EFB0), kFdFreeA = TS3A(0x00A886C3),
@@ -722,6 +723,7 @@ static volatile LONG g_fdChecked, g_fdBad, g_fdOther, g_fdFrees;
 static volatile DWORD g_fdLogAt;
 static void ClImpRingDump();             // clouded.cpp
 static DWORD ClDrSinceRecloudDestroy();  // clouded-destroyrec.inl
+static void (*g_fdDrawTap)(const DWORD* item);  // floorowner.h FloorFreedDrawCheck
 static void FdCheck(DWORD w, const DWORD* sp) {
     __try {
         const DWORD* item = (const DWORD*)(uintptr_t)sp[5];
@@ -765,6 +767,7 @@ static void FdCheck(DWORD w, const DWORD* sp) {
 }
 static void __fastcall FdBindHook(u8* dev, void* edx, DWORD w) {
     FdCheck(w, (const DWORD*)_AddressOfReturnAddress());
+    if (g_fdDrawTap) g_fdDrawTap((const DWORD*)(uintptr_t)((const DWORD*)_AddressOfReturnAddress())[5]);
     ((void(__fastcall*)(u8*, void*, DWORD))(uintptr_t)kFdBind)(dev, edx, w);
 }
 // the owner ring entry's first code word is this call's return address, which names the site
@@ -797,9 +800,13 @@ static void VbOnFault(const EXCEPTION_POINTERS* x) {
             hits++, Log("crash forensics: VB guard: %s 0x%08lX: %s", g.n, g.v, d);
     if (hits) Log("crash forensics: VB guard at AV eip 0x%08lX: %d register hits, %ld VB BAD before, %ld VB releases", c->Eip, hits, g_vbBadN, g_vbSeq);
 }
-#else
-static void VbInstall() { Log("SKIP crash forensics VB guard: Steam 1.67 only"); }
-static void FdInstall() { Log("SKIP crash forensics floor draw check: Steam 1.67 only"); }
+#endif
+#ifdef TS3A_RETAIL  // not #else: tools/ea-ini.ts drops only #ifdef TS3A_RETAIL blocks
+static VbEnt g_vbOwnRing[kVbRing];
+static volatile LONG g_vbOn, g_vbOwnSeq;
+static void (*g_fdDrawTap)(const DWORD* item);
+static void VbInstall() { Log("SKIP crash forensics VB guard: Steam 1.67 and EA 1.69 only"); }
+static void FdInstall() { Log("SKIP crash forensics floor draw check: Steam 1.67 and EA 1.69 only"); }
 static void VbOnFault(const EXCEPTION_POINTERS*) {}
 #endif
 

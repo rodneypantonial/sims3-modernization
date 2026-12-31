@@ -71,7 +71,6 @@ export const EA_SKIP_KEYS: Record<string, [string, string]> = {
     "EaCrashFixes.SlaveUnlink": ["SKIP ea fix SlaveUnlink / DeadSlaveTrip: no EA 1.69 address", "eafix.cpp ApplySlaveLink: ts3a_noaddr return on EA (docs/232 §8)"],
     "EaCrashFixes.DeadSlaveTrip": ["SKIP ea fix SlaveUnlink / DeadSlaveTrip: no EA 1.69 address", "eafix.cpp ApplySlaveLink: ts3a_noaddr return on EA (docs/232 §8)"],
     "EaCrashFixes.VbFreeDelayMs": ["Steam 1.67 only, no EA 1.69 rows", "eafix.cpp ApplyVbFreeDelay: #ifndef TS3A_TABLE (docs/67 §44)"],
-    "CrashForensics.VbGuard": ["SKIP crash forensics VB guard: Steam 1.67 only", "crashfx.cpp VbInstall: #ifndef TS3A_TABLE (docs/67 §44)"],
     "WaterGrid.Prof": ["SKIP water grid prof: Steam 1.67 only", "watergrid.cpp ApplyWaterGrid: #ifdef TS3A_TABLE SKIP"],
 };
 // EA_SKIP_KEYS entries whose SKIP text is in the given source text
@@ -257,7 +256,7 @@ function selfCheck() {
     const L = load(), z = (s: string, k: string) => L.off.has(s + "." + k) || L.skip.has(s + "." + k);
     ok(L.skip.has("Startup.DxDiagCache") && L.skip.has("ResourceCache.TrimEveryMin"), "scan finds the named SKIP keys");
     const eaFix = render(L.ini, () => false, () => false, (s, k) => rcZeroKey(s, k) || z(s, k), EA_SET).split("\r\n[EaCrashFixes]\r\n")[1].split("\r\n[")[0];
-    ok(handSkipKeys('Log("SKIP crash forensics VB guard: Steam 1.67 only");').join() === "CrashForensics.VbGuard", "hand list follows its SKIP text");
+    ok(handSkipKeys('Log("SKIP water grid prof: Steam 1.67 only");').join() === "WaterGrid.Prof", "hand list follows its SKIP text");
     ok(handSkipKeys("mapped now, no SKIP line").length === 0, "hand list retires once the SKIP line is gone");
     for (const k of ["SlaveUnlink", "DeadSlaveTrip", "VbFreeDelayMs"]) if (L.skip.has("EaCrashFixes." + k)) ok(new RegExp("^" + k + "=0\\s*$", "m").test(eaFix), "EA rc ini [EaCrashFixes] " + k + " must be 0");
     ok(badFiles("// unresolved: 0x00869360 (docs/51 I-604-8: EA 0x8680B0 likely, inferred) no-ea-1.69-address native/ts3native/n.cpp (docs/670)\n", "", new Map()).has("n.cpp"), "trailer with a note before the kind");

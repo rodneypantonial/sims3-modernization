@@ -1180,6 +1180,8 @@ static bool ApplyVbFreeDelay(const wchar_t* ini) {
     return ok || own;
 }
 
+#include "floorowner.h"     // [EaCrashFixes] FloorOwnerScrub (Build mode floor draw use-after-free)
+
 static bool ApplyEaCrashFixes(const wchar_t* ini) {
     bool keep = ApplyConformActor(ini);
     ApplyThumbPose(ini);
@@ -1190,6 +1192,7 @@ static bool ApplyEaCrashFixes(const wchar_t* ini) {
     keep = ApplyMintDivGuard(ini) || keep;
     keep = ApplySlaveLink(ini) || keep;
     keep = ApplyVbFreeDelay(ini) || keep;
+    keep = ApplyFloorOwnerScrub(ini) || keep;
     keep = ApplySimNoTexture(ini) || keep;
     keep = ApplySimNoTextureAtlas(ini) || keep;
     return keep;

@@ -33,3 +33,15 @@ Red: `recloud` check `lotids` ("ids differ, too many calls, or a reader asks per
   crashfx.cpp, both addr headers, ts3native.ini).
 - Not done: the two `ea169-overrides.csv` rows (go with the floor merge), `feature/pagein-native-1231` (a dry merge conflicts only in
   `tools/harness/queue.ts`).
+
+## Pagein-native and floor owner merged (2027-01-01, newest)
+Done:
+- Part 1: `feature/pagein-native-1231` @ bc01ca1696 (bee888d9c2). Job `pagein-stonefx-cycle` is expected to FAIL in game. queue self-check, fx167/169, native compile rc 0.
+- Part 2: floor owner fix, two commits: the log-only `FloorDrawCheck` base (native parts of ba60ec3b64 + 5dfff4c066), then one squash of 8c63ad9e08..70662bf819 (20 commits). Two ea169 override rows added; ledger §886 of that branch is §1061 here. Native Steam and EA asi compile rc 0 (no selftest run).
+- `bugfix/floor-owner-fixrun-0101` @ c4c5d0ac7c adds no native code over d342ea4626; nothing taken from it.
+Left out (large dependency, decide): the `floor-owner-scrub*` and `buildmode-decl-crash*` queues. They need the `bm-loop` save-matrix case and agent changes from the 173 commits (save-matrix.ts +983 lines), so the fix has no repro queue on this branch. Also the fixrun builds.json row and save-matrix screenshot lines.
+Open:
+- Part 3: cherry-pick the behaviour of b39996553d (8 ms Sim check budget starts after the Sim scan) inside `RtCheckWhole` timing; the scan stays timed and logged (200 ms per step rule); add or adapt the selftest.
+- `docs/51-inference-ledger.md` I-118-7: 0xEA82D0 is `mono_assembly_get_object`, not `mono_type_get_object`.
+- `docs/2014-clouded-lot-events.md:40` fails `check-docs-code.ts`.
+- All end checks (logs `C:\ts3wt\_selftest-logs\join4-*`; native build script `join4-native.cmd steam|ea|retail`): ts3fixes + ts3agent 1.67/1.69; native EA/Steam/retail with selftest; recloud recloudtrigger recloudstampwalk savebarrier saveguard cloudedcensus householdexempt resortstaff hookbodies costlines cloudinggates + changed suites; queue --self-check; fix-repro-check; check-docs-code. Warm-list hashes not refreshed.
