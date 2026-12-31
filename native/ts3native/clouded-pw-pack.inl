@@ -9,6 +9,20 @@
 // 0x4A7360; inferred on EA 1.69].
 // Calls of one take: PwPackMeta, PwPackPost, PwPackPoll until it is not 0, then PwPackRow (swap) or PwPackCancel. A failed take
 // has deleted its files already; PwPackCancel after PwPackRow does nothing.
+// mutant: ["changed bytes pass the read-back", "if (got != n || memcmp(g_pwBuf, (const BYTE*)part[i].p + o, n))", "if (got != n)"]
+// mutant: ["a longer file passes", "if (got) return PW_E_DIFF;", "if (got > 1) return PW_E_DIFF;"]
+// mutant: ["a short write passes", "|| put != n) return", ") return"]
+// mutant: ["an existing page is not refused", "return PW_E_EXISTS;", "{}"]
+// mutant: ["a fault leaves the files", "if (rc < 0) PwUnlink(s);", "if (rc == PW_E_CANCEL) PwUnlink(s);"]
+// mutant: ["the .hdr is not counted as made", "s->made |= 1 << f;", "s->made |= 1 << (f & 1);"]
+// mutant: ["a cancel during the write is lost", "const bool gone = s->cancel != 0;", "const bool gone = s->cancel == 2;"]
+// mutant: ["a done page is not held", "s.state == PW_DONE || s.state == PW_SWAPPED) && !_wcsicmp", "s.state == PW_SWAPPED) && !_wcsicmp"]
+// mutant: ["the swap frees at once", "s->state = s->prunes > 0 ? PW_SWAPPED : PW_FREE;", "s->state = PW_FREE;"]
+// mutant: ["the first prune frees", "--s.prunes <= 0", "--s.prunes <= 1"]
+// mutant: ["a row for a page of another size", "size != h.pkgLength || ", ""]
+// mutant: ["a double key is packed", " || (j->type[k] == j->type[i] && j->group[k] == j->group[i] && j->inst[k] == j->inst[i])", ""]
+// mutant: ["a page at the size bound", "j->n * 32 >= PW_PAGE_MAX", "j->n * 32 > PW_PAGE_MAX"]
+// mutant: ["two takes share a page", "!_wcsicmp(x.page, page)) ok = false;", "!_wcsicmp(x.page, page) && x.state == PW_BUSY) ok = false;"]
 struct PwJob { uint32_t take; uint64_t lotId; uint32_t gen; const uint8_t* res[8]; uint32_t len[8]; uint32_t type[8]; uint32_t group[8]; uint64_t inst[8]; uint32_t n; };
 struct PwMeta {  // what .hdr and .ids need beside the job, read on the sim thread
     const wchar_t* dir;  // ClDir
