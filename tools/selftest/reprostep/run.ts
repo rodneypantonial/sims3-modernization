@@ -55,12 +55,12 @@ const home = tw.findIndex((s: any) => s.cmd === 'travel_home'), after = tw.slice
 const checks = ['read', 'filled'].map(n => after.find((s: any) => s.cmd === 'value_check' && s.args.name === n));
 const left0 = after.find((s: any) => s.until?.all[0]?.matches?.startsWith('status left 0'));
 // [second after the home world is live, lots]; done = when "left 0 ... checks 0" starts to answer
-async function returned(pre: string, lots: number, done: number): Promise<string> {
+async function returned(pre: string, lots: number, done: number, fill = Math.min(done, 3)): Promise<string> {
   const realNow = Date.now; let now = 0; Date.now = () => now;
   try {
     const marks = new Map<string, number>([['home-live', 0]]);
     let live = false;
-    const post = () => [[2, `clouded: born manifest-read lots=${lots} of 46`], [Math.min(done, 3), 'born pagein-native lot=0x0908001FDB5CDC40 vanilla=7 x left=0']]
+    const post = () => [[2, `clouded: born manifest-read lots=${lots} of 46`], [fill, 'born pagein-native lot=0x0908001FDB5CDC40 vanilla=7 x left=0']]
       .filter(([at]) => live && now >= (at as number) * 1000).map(x => x[1]);
     const io = { log: () => { now += 100; return [pre, ...post()].join('\n'); }, ag: async () => ({ ok: true }) };
     for (const s of tw.slice(0, home).filter((s: any) => s.cmd === 'value_mark' && ['read', 'filled'].includes(s.args.name))) await valueWindowStep(s, io, marks, 0);
@@ -72,6 +72,7 @@ async function returned(pre: string, lots: number, done: number): Promise<string
   } finally { Date.now = realNow; }
 }
 assert.equal(await returned('', 20, 45), 'FAIL', 'old fault: lots half loaded for 45 s');
+assert.equal(await returned('', 20, 45, 45), 'FAIL', 'fill line at 45 s');
 assert.equal(await returned('', 5, 6), 'HOLLOW', 'only 5 lots back');
 assert.notEqual(await returned('clouded: born manifest-read lots=46 of 46\nborn pagein-native lot=0x0908001FDB5CDC40 vanilla=7 x left=0', 0, 999), 'PASS', 'pre-trip lines only');
 assert.equal(await returned('', 20, 6), 'PASS', '20 lots in 6 s');

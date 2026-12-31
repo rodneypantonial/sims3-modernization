@@ -441586,7 +441586,7 @@
           "name": "home-live",
           "clock": true
         },
-        "note": "start of the 60 s: the loading screen before this is not counted"
+        "note": "start of the 30 s: the loading screen before this is not counted"
       },
       {
         "cmd": "clock_state",
@@ -441615,10 +441615,10 @@
           "name": "filled",
           "log": "born pagein-native lot=0x0908001[^\\n]*vanilla=([0-9]+) [^\\n]*left=0\\b",
           "atLeast": 1,
-          "untilS": 60,
+          "untilS": 30,
           "since": "home-live"
         },
-        "note": "the background fill brings every out lot back (no forced page-in); 60 s from the home world being live is the limit (loading screen left out), later = FAIL; tookS shows the real time (seen at the first poll, so an upper bound)"
+        "note": "the background fill brings every out lot back (no forced page-in); 30 s from the home world being live is the limit (loading screen left out), later = FAIL; tookS shows the real time (seen at the first poll, so an upper bound)"
       },
       {
         "cmd": "reflect_call",
@@ -441629,7 +441629,7 @@
           ]
         },
         "mustMatch": "cloudedborn: status left 0\\b.* checks 0\\b",
-        "note": "every out lot came in; a page-in check can still be queued after the last fill line (the 60 s limit is the fill step before)",
+        "note": "every out lot came in; a page-in check can still be queued after the last fill line (the 30 s limit is the fill step before)",
         "until": {
           "cmd": "reflect_call",
           "args": {
