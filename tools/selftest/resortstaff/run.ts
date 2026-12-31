@@ -31,7 +31,7 @@ const wiring = (s: Src): [string, boolean][] => {
     ['the shift ends before any answer, so EA\'s body finds none', before(unreg, 'RsfEndShift(w, info);', 'bool keep = dispose')],
     ['switch off: EA only, no shift ended and no record touched by us', before(unreg, '!RsfOn() ||', 'RsfEndShift(w, info);') && rs.includes('if (!RsfOn()) { DisposeOrig(ownerObject); return; }')],
     ['the Sim leaves in EA\'s one-shot task, never in our frame', rs.includes('OneShotFunctionTask(s.SetToLeave)') && !rs.includes('SetToLeave()') && rs.split('DisposeOrig(ownerObject);').length === 2],
-    ['ids noted before the drop', before(rc, 'sRsf.Out(id, vector);', 'else RcSliceDetach(sl);')],
+    ['ids noted before the drop', before(rc, 'sRsf.Out(id, vector);', 'if (sl.GapIds == null) RcSliceDetach(sl);')],
     ['a broken drop names what stayed', rc.includes('sRsf.StillLive(s.Id, s.Vector.FindAll(o => RcObj(o) != null));')],
     ['only the page-in that passed is whole', id.includes('RsfPageIn(id, false);') && /CiResPageIn\(id\);[^\n]*\n\s*RsfPageIn\(id, true\);/.test(id)],
     ['records move with the collision pairs', id.includes('RsfMove(o, nu);')],
