@@ -87,3 +87,24 @@ The pure cores (the 11 with new mutant lines and the other `CloudedOtherSims*Cor
 - `OsVhEmptyPolice` removed: `git log -S` shows no commit ever called it; police cars hold while used (`OsCarUsed`).
 - Open: no timers (Lenovo adds them); no game run. [inferred] A new route with as many legs to the same point, queue unchanged,
   reads as the old one. The first scan of a step and `RtScan` itself are not under the deadline.
+
+## Review FAIL of f944eb723e, fixed 2027-01-01
+
+Supersedes the "Time" and the [inferred] route bullets above.
+
+- Starvation: `OsSliceCore.LotWalk` (replaces `Memo`). Every step walks every Sim of a fresh scan; a step stops for time only
+  after it worked out at least one new route verdict, so the scan and the cheap checks cannot starve it. After `kTries` = 40
+  unfinished steps the lot is given up for this round (nothing done to it). A step's first far lot is always walked.
+- Stale facts: the finishing step reads membership, household, scope, lot, uses, asks and the household anchors anew. A kept
+  verdict is reused only while its sign matches: Hh, unknown scope, vehicle, route handle and segments (a replan keeps the
+  handle), the driver's for a rider, and the queue.
+- Step cost: `RtScan` + linear cheap checks + an ask per holder + route verdicts up to 50 ms, at least one (one route walk may
+  run its `kSliceUs` minimum past the deadline). `RtScan` is not sliced: per Sim it reads no route and walks no references,
+  parent links are capped at 8 (`RtMoversOf`, `RtLinkUp`); its milliseconds in a big town are [inferred], not measured.
+- [inferred] A kept "does not hold" stays right while a Sim only advances along the same segments; an interaction changing its
+  target in place does not change the queue sign.
+- Mutants: core lines in `CloudedOtherSimsSliceCore.cs` (read by `othersims-slice/run.ts --mutate`), not run.
+- Open: `RtGate` false (a trigger job pending) still drops the whole round, as before; no timers; no game run.
+
+Pre-mortem: many routes changing every step give a lot up each round (stays loaded, logged "given up"); a very big town makes
+every step cost its scan.

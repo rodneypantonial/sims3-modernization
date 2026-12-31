@@ -25,15 +25,38 @@ static class SliceTest
         Check(calls == 8, "no step after the end, calls " + calls);
         // a finished walk does nothing more
         Check(OsSliceCore.Walk(100, ref next, OsSliceCore.kLimitUs, delegate { return t; }, delegate(int n) { Check(false, "after end"); return true; }), "finished stays finished");
-        // a walk over more ticks restarts at 0 and keeps the verdicts: 7 Sims, 20 ms each new one; done only in a tick that reached all
-        OsSliceCore.Memo<int> memo = new OsSliceCore.Memo<int>();
-        int asks = 0, passes = 0, at = 0;
-        bool all = false;
-        OsSliceCore.Item<int> route = delegate(int s) { asks++; t += 20000; return s == 3; };
-        while (!all && passes < 20) { passes++; at = 0; all = OsSliceCore.Walk(7, ref at, OsSliceCore.kLimitUs, delegate { return t; }, delegate(int i) { memo.Get(i, "a", route); return true; }); }
-        Check(all && asks == 7 && passes == 3, "resumes from the kept verdicts, got " + asks + " in " + passes);
-        Check(memo.Get(3, "a", route) && asks == 7, "same sign keeps the verdict");
-        Check(memo.Get(3, "b", route) && asks == 8, "a changed sign asks again");
+        // a big town where one step cannot finish: 100 dear verdicts of 20 ms in 50 ms steps, then a household Sim and a new route
+        OsSliceCore.LotWalk<int> walk = new OsSliceCore.LotWalk<int>();
+        List<int> town = new List<int>(); for (int i = 0; i < 100; i++) town.Add(i);
+        int asks = 0, steps = 0, home = -1, moved = -1;
+        bool refused = false, all = false;
+        long until = 0;
+        OsSliceCore.Clock clk = delegate { return t; };
+        OsSliceCore.Item<int> route = delegate(int s) { asks++; t += 20000; return false; };
+        OsSliceCore.Item<int> one = delegate(int i)
+        {
+            if (town[i] == home) { refused = true; return false; }
+            walk.Verdict(town[i], town[i] == moved ? "new" : "a", until, clk, route);
+            return !walk.Late;
+        };
+        while (!all && steps < 100) { steps++; until = t + OsSliceCore.kLimitUs; long t0 = t; all = walk.Step(town.Count, one); Check(t - t0 <= 60000, "step cost " + (t - t0)); }
+        Check(all && asks == 100 && steps <= 34, "ends in a bounded number of steps, got " + asks + " in " + steps);
+        until = t; moved = 7;
+        Check(walk.Step(town.Count, one) && asks == 101, "a changed route is asked again, only it");
+        moved = 8; town.Add(100);
+        Check(!walk.Step(town.Count, one) && asks == 102, "changed back and changed route: not known yet");
+        until = t + OsSliceCore.kLimitUs;
+        Check(walk.Step(town.Count, one) && asks == 104, "then known");
+        home = 100;
+        Check(walk.Step(town.Count, one) && refused, "a household Sim that came is seen by the finishing step");
+        // the scan alone used the whole budget: still one verdict a step
+        walk = new OsSliceCore.LotWalk<int>(); home = moved = -1; town.RemoveRange(5, town.Count - 5); asks = steps = 0; all = false;
+        while (!all && steps < 100) { steps++; until = t - 1; all = walk.Step(town.Count, one); }
+        Check(all && asks == 5 && steps == 5, "one verdict a step, got " + asks + " in " + steps);
+        // signs that change every step: given up after kTries
+        walk = new OsSliceCore.LotWalk<int>(); steps = 0; all = false;
+        while (!all && !walk.GiveUp && steps < 100) { steps++; until = t; all = walk.Step(2, delegate(int i) { walk.Verdict(i, steps.ToString(), until, clk, route); return !walk.Late; }); }
+        Check(!all && walk.GiveUp && steps == OsSliceCore.LotWalk<int>.kTries, "gives the lot up, steps " + steps);
         // act pass: 7 Sims, 20 ms each; one tick each asks 3, a Sim that left or came is seen by the next scan
         OsSliceCore.ActQueue<string, int> q = new OsSliceCore.ActQueue<string, int>();
         q.Add("a"); q.Add("b"); q.Add("a");

@@ -253,7 +253,11 @@ namespace Ts3Fixes
                 sOsRound = r;
                 return;
             }
-            else { r.Cam = CameraController.GetTarget(); r.Eye = CameraController.GetPosition(); }   // the round goes on: the camera may have moved
+            else
+            {   // the round goes on: the camera and the household may have moved
+                r.Cam = CameraController.GetTarget(); r.Eye = CameraController.GetPosition(); r.Anchors = RtAnchors();
+                if (r.Anchors == null) { sOsRound = null; return; }
+            }
             long until = now + RecloudTriggerCore.kSliceUs;
             RtMovers m = null;   // one scan for the lots of this step
             while (r.Next < r.Lots.Count)
@@ -266,11 +270,15 @@ namespace Ts3Fixes
                 if (far)
                 {
                     if (r.May == null) r.May = new OsMayState();
-                    if (CbNowUs() >= sOsUntil) return;   // the lot waits for the next step
+                    if (m != null && CbNowUs() >= sOsUntil) return;   // waits for the next step; a step's first far lot is always walked
                     if (m == null) { Sim[] all = Sims3.Gameplay.Queries.GetObjects<Sim>(); m = RtScan(all); r.Carriers = OsCarriers(all); }
-                    clear = OsMayClear(lot, m, r.Carriers, go, push, r.May, sOsUntil - CbNowUs());
+                    clear = OsMayClear(lot, m, r.Carriers, go, push, r.May);
                     // not known yet: nothing is done to the lot, the next step walks it anew and keeps only the route verdicts
-                    if (!r.May.Finished) return;
+                    if (!r.May.Finished)
+                    {
+                        if (r.May.Walk.GiveUp) { DiagLine("other-sims: lot=" + lot.LotId.ToString("X") + " given up for this round"); r.May = null; r.Next++; }
+                        return;
+                    }
                 }
                 r.May = null; r.Next++;
                 if (far && !clear) OsActOn(lot);
@@ -311,15 +319,15 @@ namespace Ts3Fixes
 
         // the holder test: who is asked about the lot, and what keeps a role Sim's hour record running (OsRhHolds)
         static bool OsHolds(RtMover x, Lot lot, float[] box) { return OsHolds(x, lot, box, null); }
-        // memo: the route verdicts of a walk over more steps; everything cheaper is read anew every time
-        static bool OsHolds(RtMover x, Lot lot, float[] box, OsSliceCore.Memo<Sim> memo)
+        // walk: the route verdicts of a walk over more steps; everything cheaper is read anew every time
+        static bool OsHolds(RtMover x, Lot lot, float[] box, OsSliceCore.LotWalk<Sim> walk)
         {
             Sim s = x.S;
             if (CloudedRhCloudCore.StaysInside(RkHiddenOn(s, lot), false, RkStays(lot.LotId, s))) return false;
             if (s.LotCurrent == lot || RcSimUses(s, lot) != null) return true;
             if (box != null && (x.Routing || x.V != null) && !RecloudTriggerCore.BlindHolds(x.At.x, x.At.z, box, x.Hh, kCldFarM)) return false;   // too far to hold
-            if (memo == null) return OsRouteHolds(x, lot, box);
-            return memo.Get(s, OsRouteSign(x), delegate { return OsRouteHolds(x, lot, box); });
+            if (walk == null) return OsRouteHolds(x, lot, box);
+            return walk.Verdict(s, OsRouteSign(x), sOsUntil, CbNowUs, delegate { return OsRouteHolds(x, lot, box); });
         }
 
         static bool OsRouteHolds(RtMover x, Lot lot, float[] box)
@@ -330,38 +338,37 @@ namespace Ts3Fixes
 
 
         // a lot's holder walk: the counts of the last step and the route verdicts kept between steps
-        sealed class OsMayState { public int Holders, Hold, Household; public bool Finished; public readonly OsSliceCore.Memo<Sim> Routes = new OsSliceCore.Memo<Sim>(); }
+        sealed class OsMayState { public bool Finished; public readonly OsSliceCore.LotWalk<Sim> Walk = new OsSliceCore.LotWalk<Sim>(); }
 
         // every holder is asked, by RtNpcHold's holder tests; one hold, one pass or one household Sim and nobody is asked to leave.
         // st.Finished false = time was up, not known yet (answer false)
-        static bool OsMayClear(Lot lot, RtMovers m, Dictionary<Sim, bool> carriers, List<KeyValuePair<Sim, OsAnswer>> go, List<Sim> push, OsMayState st, long limitUs)
+        static bool OsMayClear(Lot lot, RtMovers m, Dictionary<Sim, bool> carriers, List<KeyValuePair<Sim, OsAnswer>> go, List<Sim> push, OsMayState st)
         {
             float[] box = OsBox(lot);
-            int next = 0;
-            st.Holders = st.Hold = st.Household = 0;
+            int holders = 0, hold = 0, household = 0;
             RkScanBegin();
             sOsQueuedKeep = true;
             try
             {
                 sOsSliceSims = Sims3.Gameplay.Queries.GetObjects<Sim>();
-                st.Finished = OsSliceCore.Walk(m.L.Count, ref next, limitUs, CbNowUs, delegate(int i)
+                st.Finished = st.Walk.Step(m.L.Count, delegate(int i)
                 {
                     RtMover x = m.L[i];
                     Sim s = x.S;
-                    if (s.HasBeenDestroyed || !OsHolds(x, lot, box, st.Routes)) return true;
-                    st.Holders++;
+                    if (s.HasBeenDestroyed || !OsHolds(x, lot, box, st.Walk)) return !st.Walk.Late;
+                    holders++;
                     string why;
-                    if (CqHousehold(s, out why)) { st.Household++; return false; }
+                    if (CqHousehold(s, out why)) { household++; return false; }
                     OsAnswer a = OsAsk(s, lot, carriers);
                     if (a.Act == OtherSimsCore.kPush && push != null) push.Add(s);
-                    if (a.Act != OtherSimsCore.kLeave) st.Hold++;   // kPass: the visitor clear's Sim, a hold here
+                    if (a.Act != OtherSimsCore.kLeave) hold++;   // kPass: the visitor clear's Sim, a hold here
                     else if (go != null) go.Add(new KeyValuePair<Sim, OsAnswer>(s, a));
                     return true;
                 });
             }
             finally { sOsSliceSims = null; sRkScan = null; sOsQueuedKeep = false; sOsQueued = null; }
-            if (st.Household > 0 && push != null) push.Clear();   // the lot stays anyway: nobody on it is touched
-            return st.Finished && OtherSimsCore.LotMayClear(st.Holders, st.Hold, st.Household);
+            if (household > 0 && push != null) push.Clear();   // the lot stays anyway: nobody on it is touched
+            return st.Finished && OtherSimsCore.LotMayClear(holders, hold, household);
         }
 
         // one line per decision that changes, one per exit
@@ -428,11 +435,9 @@ namespace Ts3Fixes
 // mutant: ["failed exit tried again","if (sOsFailed.ContainsKey(s.SimDescription.SimDescriptionId + \"/\" + lot.LotId)) return OsHold(a.Type, \"an exit failed here\");",""]
 // mutant: ["staff kind not read","else if (type == OtherSimsCore.kStaff && s.SimDescription.AssignedRole != null) sub = s.SimDescription.AssignedRole.Type.ToString();",""]
 // mutant: ["a hold answer leaves","if (a.Act != OtherSimsCore.kLeave || !Instantiator.kCloudedOtherSims) no","if (!Instantiator.kCloudedOtherSims) no"]
-// mutant: ["household Sim does not hold the lot","{ st.Household++; return false; }","{ return false; }"]
-// mutant: ["a pass is not a hold","if (a.Act != OtherSimsCore.kLeave) st.Hold++;","if (a.Act == OtherSimsCore.kHold) st.Hold++;"]
+// mutant: ["household Sim does not hold the lot","{ household++; return false; }","{ return false; }"]
+// mutant: ["a pass is not a hold","if (a.Act != OtherSimsCore.kLeave) hold++;","if (a.Act == OtherSimsCore.kHold) hold++;"]
 // mutant: ["a throw in the exit counts as started","catch (Exception x) { ok = false; no = ","catch (Exception x) { ok = true; no = "]
-// mutant: ["half-finished walk commits","if (!r.May.Finished) return;",""]
-// mutant: ["counts carried into the next step","st.Holders = st.Hold = st.Household = 0;",""]
 // mutant: ["waiting exit frees the lot","{ sOsLeaving[e.L.LotId] = OsNow(); continue; }","{ continue; }"]
 // mutant: ["timed-out exit not held","if (r == OtherSimsCore.kExitTimeout) sOsFailed[e.Id + \"/\" + e.L.LotId] = true;",""]
 // mutant: ["rider or carrier not in a slot","return s.Parent != null || carriers.ContainsKey(s);","return s.Parent != null;"]

@@ -44,16 +44,34 @@ namespace Ts3Fixes
             return refused ? kRefused : walked ? kAllGiven : kMoreLater;
         }
 
-        // a verdict kept over the ticks of one walk, good while what it was read from (sign) is the same
-        public sealed class Memo<S>
+        // a lot's holder walk over more steps. Every step walks every Sim again, so all cheap facts are from the step that
+        // finishes; only the dear verdicts are kept, each good while what it was read from (sign) is the same. A step stops for
+        // time only after it has worked out one new verdict, so no scan or cheap work can starve it, and after kTries steps the
+        // lot is given up (signs that keep changing)
+        public sealed class LotWalk<S>
         {
+            public const int kTries = 40;
             readonly Dictionary<S, KeyValuePair<string, bool>> mSaid = new Dictionary<S, KeyValuePair<string, bool>>();
-            public bool Get(S one, string sign, Item<S> ask)
+            int mTries, mAsked;
+            public bool Late;   // this step is out of time: not known yet, nothing may be done
+            public bool GiveUp { get { return mTries >= kTries; } }
+
+            // one = false: this lot needs no more Sims (or Late). true = walked to the end, the verdicts hold now
+            public bool Step(int count, Item<int> one)
+            {
+                mTries++; mAsked = 0; Late = false;
+                for (int i = 0; i < count && one(i); i++) { }
+                return !Late;
+            }
+
+            public bool Verdict(S s, string sign, long until, Clock now, Item<S> ask)
             {
                 KeyValuePair<string, bool> v;
-                if (mSaid.TryGetValue(one, out v) && v.Key == sign) return v.Value;
-                bool a = ask(one);
-                mSaid[one] = new KeyValuePair<string, bool>(sign, a);
+                if (mSaid.TryGetValue(s, out v) && v.Key == sign) return v.Value;
+                if (mAsked > 0 && now() >= until) { Late = true; return false; }
+                mAsked++;
+                bool a = ask(s);
+                mSaid[s] = new KeyValuePair<string, bool>(sign, a);
                 return a;
             }
         }
@@ -90,7 +108,11 @@ namespace Ts3Fixes
 // mutant: ["throw counts as given","HandOverThrew = x.GetType().Name; refused = true;","HandOverThrew = x.GetType().Name;"]
 // mutant: ["unfinished counts as done","walked ? kAllGiven : kMoreLater","kAllGiven"]
 // mutant: ["changed sign keeps the old verdict","&& v.Key == sign) return v.Value;",") return v.Value;"]
-// mutant: ["verdict not kept","mSaid[one] = new KeyValuePair<string, bool>(sign, a);",""]
+// mutant: ["verdict not kept","mSaid[s] = new KeyValuePair<string, bool>(sign, a);",""]
+// mutant: ["half-finished walk commits","return !Late;","return true;"]
+// mutant: ["no guaranteed verdict","mAsked > 0 && now() >= until","now() >= until"]
+// mutant: ["no deadline","mAsked > 0 && now() >= until","false"]
+// mutant: ["lot never given up","return mTries >= kTries;","return false;"]
 // mutant: ["lot queued twice","if (!Lots.Contains(lot)) Lots.Add(lot);","Lots.Add(lot);"]
 // mutant: ["asked Sim asked again","if (!mDone.ContainsKey(s)) todo.Add(s);","todo.Add(s);"]
 // mutant: ["done set kept for the next lot","Lots.RemoveAt(0); mDone.Clear();","Lots.RemoveAt(0);"]

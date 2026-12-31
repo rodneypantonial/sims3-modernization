@@ -773,21 +773,28 @@ namespace Ts3Fixes
             if (x.Hh && !(RtReadDest(x, sr, "sim") & RtReadDest(x, vr, "vehicle")) && blind == null) blind = "dest-unreadable";
             x.Blind = blind;
         }
-        // what a route verdict was read from: the Sim's and the vehicle's route and the queue
-        // shortcut: a new route with as many legs to the same point reads as the old one [inferred harmless]
+        // what a route verdict was read from: scope (it decides whether RtCrosses runs), the Sim's and the vehicle's route (and the
+        // driver's, for a rider) and the queue. A route is replanned in place under the same handle, so its segments are the identity
         static string OsRouteSign(RtMover x)
         {
-            SimRoutingComponent rc = x.S.SimRoutingComponent;
             int q = 0;
             if (x.S.InteractionQueue != null) foreach (object i in x.S.InteractionQueue.InteractionList) q = q * 31 + (i == null ? 0 : i.GetHashCode());
-            return OsLegs(rc != null && rc.IsRouting ? rc.GetCurrentRoute() : null) + "/"
-                + OsLegs(x.V != null && x.V.RoutingComponent != null && x.V.RoutingComponent.IsRouting ? x.V.RoutingComponent.GetCurrentRoute() : null) + "/" + q;
+            SimRoutingComponent rc = x.S.SimRoutingComponent;
+            return (x.Hh ? "h" : "-") + (x.Anywhere ? "a" : "-") + (x.V == null ? 0 : x.V.GetHashCode()) + "/"
+                + OsRoute(rc != null && rc.IsRouting ? rc.GetCurrentRoute() : null) + "/"
+                + OsRoute(x.V != null && x.V.RoutingComponent != null && x.V.RoutingComponent.IsRouting ? x.V.RoutingComponent.GetCurrentRoute() : null) + "/" + q
+                + (x.Driver == null || x.Driver == x ? "" : "/" + OsRouteSign(x.Driver));
         }
-        static string OsLegs(Route r)
+        static string OsRoute(Route r)
         {
-            Vector3 d;
             if (r == null) return "-";
-            return r.GetNumPaths() + (r.GetDestPoint(out d) ? "@" + d.x + "," + d.y + "," + d.z : "");
+            Vector3 d, a, b;
+            uint n = r.GetNumSegments();
+            long h = r.GetNumPaths();
+            if (r.GetDestPoint(out d)) h = h * 31 + d.GetHashCode();
+            for (uint i = 0; i < n; i++)
+                if (r.GetSegmentStartPoint(i, out a) && r.GetSegmentEndPoint(i, out b)) h = (h * 31 + a.GetHashCode()) * 31 + b.GetHashCode();
+            return r.RouteHandle + ":" + n + ":" + h;
         }
         // where the whole route ends (docs/51): the segment calls see one leg only, so a car, boat or portal route needs the path calls.
         // false = unknown: GetDestPoint names an earlier leg's end when a later leg has no nodes, so the last leg must be readable too
