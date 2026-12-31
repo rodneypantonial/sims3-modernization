@@ -334052,6 +334052,7 @@
     "note": "NOT RUN (2026-12-11). New game Sunset Valley (every lot loads), Play; the trigger (on for this job: queue key recloudAuto) is asked for a scan now; it must re-cloud at least one far idle unseen lot through the frozen sliced page-out, never a household-scope lot (hh-out=0); save (the save pages the auto-out lots in), reload, re-cloud status differs 0.",
     "expect": "status on=1, outs >= 1, hh-out=0 before and after the reload, recloud status differs 0 pending 0 damaged 0",
     "regexCases": {
+      "reload equal [0-9]+ (differs [1-9]|differs [0-9]+ pending 0 )": {"match":["recloud: status out 1 reload equal 2 differs 0 pending 0 damaged 0","recloud: status out 1 reload equal 1 differs 1 pending 2 damaged 0"],"noMatch":["recloud: status out 1 reload equal 2 differs 0 pending 1 damaged 0 pose equal 1 differs 1"]},
       "^recloud-auto: on=1 ": {
         "match": [
           "recloud-auto: on=1 scans=4 starts=1 outs=1 refused=0 cool=0 tight=0 pre-refused=2 tight-early=0 tight-scans=0 max-step-us=980 job-max-step-us=1450 stale=0 round=none pending=0x0000000000000000 hh-out=0 last lot=0x0908001F397A8970 out answer=recloud: ok"
@@ -334121,7 +334122,7 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
           "all_seconds": 1800
         },
@@ -334295,6 +334296,7 @@
           ]
         },
         "mustMatch": "^recloud: status out [0-9]+ reload equal [0-9]+ differs 0 pending 0 damaged 0",
+        "until": {"cmd": "reflect_call", "args": {"path": "Ts3Fixes.Fixes.CloudedBornCheck", "args": ["recloud-status"]}, "all": [{"path": "", "matches": "reload equal [0-9]+ (differs [1-9]|differs [0-9]+ pending 0 )"}], "everyS": 5, "sameMaxS": 210, "maxS": 240},
         "note": "every re-clouded lot reloads equal to the save"
       },
       {
@@ -335861,6 +335863,7 @@
     "note": "NOT RUN (2026-12-12). Sunset Valley, Alto: library, suburban park, beach (library and park go out), library again, home (beach goes out), save, reload. Nothing is asked from the trigger.",
     "expect": "each visited lot loaded while visited and out after the household left; second library page-in census equal; recloud status differs 0 after the reload",
     "regexCases": {
+      "reload equal [0-9]+ (differs [1-9]|differs [0-9]+ pending 0 )": {"match":["recloud: status out 1 reload equal 2 differs 0 pending 0 damaged 0","recloud: status out 1 reload equal 1 differs 1 pending 2 damaged 0"],"noMatch":["recloud: status out 1 reload equal 2 differs 0 pending 1 damaged 0 pose equal 1 differs 1"]},
       "^true$": {
         "match": [
           "true"
@@ -335924,14 +335927,14 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "sameMaxS": 290, "maxS": 330
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
           "all_seconds": 1800
         },
@@ -335958,7 +335961,7 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "sameMaxS": 800, "maxS": 900
         },
         "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
       },
@@ -336303,7 +336306,7 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900,
+          "sameMaxS": 800, "maxS": 900,
           "hollow": "the trigger took no lot that came back equal"
         },
         "note": "any lot the trigger took out comes back with an equal census"
@@ -336378,6 +336381,7 @@
           ]
         },
         "mustMatch": "^recloud: status out [0-9]+ reload equal [0-9]+ differs 0 pending 0 damaged 0",
+        "until": {"cmd": "reflect_call", "args": {"path": "Ts3Fixes.Fixes.CloudedBornCheck", "args": ["recloud-status"]}, "all": [{"path": "", "matches": "reload equal [0-9]+ (differs [1-9]|differs [0-9]+ pending 0 )"}], "everyS": 5, "sameMaxS": 210, "maxS": 240},
         "note": "every lot reloads equal to the save"
       },
       {
@@ -418686,7 +418690,7 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
           "all_seconds": 1800
         },
@@ -561747,7 +561751,7 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
           "all_seconds": 1800
         },
@@ -561862,7 +561866,7 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 2400,
+          "seconds": 900,
           "accept_all": true,
           "all_seconds": 2400
         },
@@ -581070,6 +581074,547 @@
         },
         "mustMatch": "^cagepets: PASS cages 3 pets 2 alive",
         "note": "after the failed page-out: each pet once, in its cage, script alive (a read uses up its ping, so it is never polled)"
+      }
+    ]
+  },
+  {
+    "id": "recloud-auto-visits-sv-scanfull",
+    "memory": true,
+    "save": "menu",
+    "bug": "docs/416 in-play re-cloud trigger: lots the household visited must go out again and come back the same",
+    "fix": "ts3fixes integration-1212d (kCloudedRecloudAuto, kCloudedRecloudHomes)",
+    "note": "NOT RUN (2026-12-12). Sunset Valley, Alto: library, suburban park, beach (library and park go out), library again, home (beach goes out), save, reload. Nothing is asked from the trigger.",
+    "expect": "each visited lot loaded while visited and out after the household left; second library page-in census equal; recloud status differs 0 after the reload",
+    "regexCases": {
+      "reload equal [0-9]+ (differs [1-9]|differs [0-9]+ pending 0 )": {"match":["recloud: status out 1 reload equal 2 differs 0 pending 0 damaged 0","recloud: status out 1 reload equal 1 differs 1 pending 2 damaged 0"],"noMatch":["recloud: status out 1 reload equal 2 differs 0 pending 1 damaged 0 pose equal 1 differs 1"]},
+      "^true$": {
+        "match": [
+          "true"
+        ],
+        "noMatch": [
+          "false"
+        ]
+      },
+      "^false$": {
+        "match": [
+          "false"
+        ],
+        "noMatch": [
+          "true"
+        ]
+      },
+      "\"queued\":true": {
+        "match": [
+          "{\"queued\":true,\"lot\":\"x\"}"
+        ],
+        "noMatch": [
+          "{\"queued\":false,\"test\":\"Def_TestFailed\"}"
+        ]
+      },
+      "recloud-auto: lot=(0x[0-9A-F]{16}) out [^]*recloud in lot=\\1 census=equal ": {
+        "match": [
+          "ts3fixes: recloud-auto: lot=0x0908001F397A8970 out home=0\nts3fixes: recloud in lot=0x0908001F397A8970 census=equal objects=8/8"
+        ],
+        "noMatch": [
+          "ts3fixes: recloud-auto: lot=0x0908001F397A8970 out home=0\nts3fixes: recloud in lot=0x090800218A79BDF0 census=equal objects=8/8"
+        ]
+      },
+      "census=equal": {
+        "match": [
+          "log_match: ts3fixes: recloud in lot=0x0908001F397A8970 census=equal "
+        ],
+        "noMatch": [
+          "log_match: no match"
+        ]
+      },
+      "^recloud: status out [0-9]+ reload equal [0-9]+ differs 0 pending 0 damaged 0": {
+        "match": [
+          "recloud: status out 0 reload equal 2 differs 0 pending 0 damaged 0 pose equal 1 differs 0"
+        ],
+        "noMatch": [
+          "recloud: status out 0 reload equal 1 differs 1 pending 0 damaged 0"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "sameMaxS": 290, "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "sameMaxS": 800, "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "waitS": 1,
+        "note": "the others stay at home, the visitor stays where he is sent"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "normal speed throughout: the day runs from Sunday 08:04 to early Monday, before work"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RtOn",
+          "args": []
+        },
+        "mustMatch": "^true$",
+        "note": "switch read back in game: RtOn is true"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RtHomesOn",
+          "args": []
+        },
+        "mustMatch": "^false$",
+        "note": "switch read back in game: RtHomesOn is false"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "rcauto-start"
+        },
+        "waitS": 3,
+        "optional": true,
+        "note": "information only, no limit"
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "sim": "active",
+          "lot": "lot:7787005354294925872",
+          "autonomous": false
+        },
+        "mustMatch": "\"queued\":true",
+        "waitS": 5,
+        "until": {
+          "cmd": "reflect_get",
+          "args": {
+            "path": "@sim.LotCurrent.LotId"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 7787005354294926000
+            }
+          ],
+          "everyS": 5,
+          "maxS": 420,
+          "hollow": "the selected Sim never reached library",
+          "progress": {
+            "cmd": "sim_where",
+            "args": {
+              "sim": "active"
+            },
+            "maxS": 180
+          }
+        },
+        "note": "the selected Sim travels to library 0x6C11001CC6D05A30 (438 m from home)"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "lot": "lot:7787005354294925872"
+        },
+        "waitS": 2,
+        "note": "camera goes with the household: its own ring (390 m, wider at a high lot LOD) must not hold a lot the Sim has left"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RcIsOut",
+          "args": [
+            "7787005354294925872"
+          ]
+        },
+        "mustMatch": "^false$",
+        "note": "library 0x6C11001CC6D05A30 is loaded: the Sim stands on it",
+        "waitS": 30
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "sim": "active",
+          "lot": "lot:650770290212191728",
+          "autonomous": false
+        },
+        "mustMatch": "\"queued\":true",
+        "waitS": 5,
+        "until": {
+          "cmd": "reflect_get",
+          "args": {
+            "path": "@sim.LotCurrent.LotId"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 650770290212191700
+            }
+          ],
+          "everyS": 5,
+          "maxS": 420,
+          "hollow": "the selected Sim never reached suburban park",
+          "progress": {
+            "cmd": "sim_where",
+            "args": {
+              "sim": "active"
+            },
+            "maxS": 180
+          }
+        },
+        "note": "the selected Sim travels to suburban park 0x090800218A79BDF0 (501 m from home)"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "lot": "lot:650770290212191728"
+        },
+        "waitS": 2,
+        "note": "camera goes with the household: its own ring (390 m, wider at a high lot LOD) must not hold a lot the Sim has left"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RcIsOut",
+          "args": [
+            "650770290212191728"
+          ]
+        },
+        "mustMatch": "^false$",
+        "note": "suburban park 0x090800218A79BDF0 is loaded: the Sim stands on it",
+        "waitS": 30
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "sim": "active",
+          "lot": "lot:650770280263354736",
+          "autonomous": false
+        },
+        "mustMatch": "\"queued\":true",
+        "waitS": 5,
+        "until": {
+          "cmd": "reflect_get",
+          "args": {
+            "path": "@sim.LotCurrent.LotId"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 650770280263354800
+            }
+          ],
+          "everyS": 5,
+          "maxS": 420,
+          "hollow": "the selected Sim never reached Sunnyside Strand",
+          "progress": {
+            "cmd": "sim_where",
+            "args": {
+              "sim": "active"
+            },
+            "maxS": 180
+          }
+        },
+        "note": "the selected Sim travels to Sunnyside Strand 0x0908001F397A8970 (493 m from home)"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "lot": "lot:650770280263354736"
+        },
+        "waitS": 2,
+        "note": "camera goes with the household: its own ring (390 m, wider at a high lot LOD) must not hold a lot the Sim has left"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RcIsOut",
+          "args": [
+            "650770280263354736"
+          ]
+        },
+        "mustMatch": "^false$",
+        "note": "Sunnyside Strand 0x0908001F397A8970 is loaded: the Sim stands on it"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "rcauto-beach"
+        },
+        "waitS": 3,
+        "optional": true,
+        "note": "information only, no limit"
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "sim": "active",
+          "lot": "lot:7787005354294925872",
+          "autonomous": false
+        },
+        "mustMatch": "\"queued\":true",
+        "waitS": 5,
+        "until": {
+          "cmd": "reflect_get",
+          "args": {
+            "path": "@sim.LotCurrent.LotId"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 7787005354294926000
+            }
+          ],
+          "everyS": 5,
+          "maxS": 420,
+          "hollow": "the selected Sim never reached library",
+          "progress": {
+            "cmd": "sim_where",
+            "args": {
+              "sim": "active"
+            },
+            "maxS": 180
+          }
+        },
+        "note": "the selected Sim travels to library 0x6C11001CC6D05A30 (438 m from home)"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "lot": "lot:7787005354294925872"
+        },
+        "waitS": 2,
+        "note": "camera goes with the household: its own ring (390 m, wider at a high lot LOD) must not hold a lot the Sim has left"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RcIsOut",
+          "args": [
+            "7787005354294925872"
+          ]
+        },
+        "mustMatch": "^false$",
+        "note": "library 0x6C11001CC6D05A30 is loaded: second visit",
+        "waitS": 30
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "active"
+        },
+        "mustMatch": "\"queued\":true",
+        "waitS": 5,
+        "until": {
+          "cmd": "reflect_get",
+          "args": {
+            "path": "@sim.LotCurrent.LotId"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 7787005350115304000
+            }
+          ],
+          "everyS": 5,
+          "maxS": 420,
+          "hollow": "the selected Sim never reached home",
+          "progress": {
+            "cmd": "sim_where",
+            "args": {
+              "sim": "active"
+            },
+            "maxS": 180
+          }
+        },
+        "note": "the selected Sim travels to home"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "lot": "home"
+        },
+        "waitS": 2,
+        "note": "camera goes with the household: its own ring (390 m, wider at a high lot LOD) must not hold a lot the Sim has left"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "recloud-auto: lot=(0x[0-9A-F]{16}) out [^]*recloud in lot=\\1 census=equal "
+        },
+        "waitS": 480,
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "recloud-auto: lot=(0x[0-9A-F]{16}) out [^]*recloud in lot=\\1 census=equal "
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "census=equal"
+            }
+          ],
+          "everyS": 10,
+          "sameMaxS": 800, "maxS": 900,
+          "hollow": "the trigger took no lot that came back equal"
+        },
+        "note": "any lot the trigger took out comes back with an equal census"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "rcauto-home"
+        },
+        "waitS": 3,
+        "optional": true,
+        "note": "information only, no limit"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Rtvisits-full"
+        },
+        "waitS": 60,
+        "note": "the save pages every changed out lot in"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        }
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Rtvisits-full.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-status"
+          ]
+        },
+        "mustMatch": "^recloud: status out [0-9]+ reload equal [0-9]+ differs 0 pending 0 damaged 0",
+        "until": {"cmd": "reflect_call", "args": {"path": "Ts3Fixes.Fixes.CloudedBornCheck", "args": ["recloud-status"]}, "all": [{"path": "", "matches": "reload equal [0-9]+ (differs [1-9]|differs [0-9]+ pending 0 )"}], "everyS": 5, "sameMaxS": 210, "maxS": 240},
+        "note": "every lot reloads equal to the save"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "rcauto-reload"
+        },
+        "waitS": 3,
+        "optional": true,
+        "note": "information only, no limit"
       }
     ]
   },

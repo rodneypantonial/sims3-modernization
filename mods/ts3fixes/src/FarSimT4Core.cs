@@ -103,6 +103,7 @@ namespace Ts3Fixes
         public long HeldAt(ulong id) { long t; return mPh.TryGetValue(id, out t) ? t : -1; }
         public bool Ended(ulong id, long heldAt) { return heldAt >= 0 && HeldAt(id) != heldAt; }
         public List<ulong> Ids() { return new List<ulong>(mPh.Keys); }
+        public List<ulong> Ids(List<ulong> into) { into.Clear(); into.AddRange(mPh.Keys); return into; }
         public void Held(ulong id, long now) { if (!mPh.ContainsKey(id)) { mPh[id] = now; Demotes++; } }
         public void Refuse(int r) { if (r > ROk && r < kR) Refused[r]++; }
 

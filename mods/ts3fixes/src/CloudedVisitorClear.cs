@@ -573,8 +573,8 @@ namespace Ts3Fixes
             if (VcLotTried(lot)) { sVcScanWhy = Core.kAgain; return false; }
             try
             {
-                Sim[] all = Sims3.Gameplay.Queries.GetObjects<Sim>();
-                Dictionary<Sim, bool> carriers = VcCarriers(all);
+                Sim[] all = RtSliceSims();   // one read a scan slice
+                Dictionary<Sim, bool> carriers = sSliceCar.Get(delegate { return VcCarriers(all); });
                 int n = 0;
                 foreach (Sim s in all)
                 {
