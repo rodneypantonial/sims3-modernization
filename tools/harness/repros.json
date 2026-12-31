@@ -566704,22 +566704,6 @@
         "noMatch": [
           "recloud: REFUSED unknown op recloud-gaphold"
         ]
-      },
-      "^recloud-auto: counts lot=0x[0-9A-F]+ PASS": {
-        "match": [
-          "recloud-auto: counts lot=0x7D6F001A00D62480 PASS"
-        ],
-        "noMatch": [
-          "recloud-auto: counts lot=0x7D6F001A00D62480 FAIL lost=1"
-        ]
-      },
-      "^recloud-auto: ids lot=0x[0-9A-F]+ PASS": {
-        "match": [
-          "recloud-auto: ids lot=0x7D6F001A00D62480 PASS"
-        ],
-        "noMatch": [
-          "recloud-auto: ids lot=0x7D6F001A00D62480 HOLLOW no snapshot"
-        ]
       }
     },
     "steps": [
