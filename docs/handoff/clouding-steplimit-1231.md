@@ -80,3 +80,13 @@ it lands): `"stepLimit": { "maxMs": 300, "why": "reason text" }`; no key = 200.
 ## Open (unchanged)
 Rest of item 2: visitor check, far-Sim frame and scans, far take and return, direct page-ins; native flush lines. Also `cloudedcensus`
 red, mutants of items 1 and 2, gate, PLAN.md and docs/index.md entries.
+
+## Fifth agent (2027-01-01): far frame timed (replaces the far-frame plan line above)
+- `far-frame` = the whole `FsFrame()` in `FsTask` (via `CsRoot`, so a far-only world writes summaries); inner `far-t4` (Ft4Frame)
+  and `far-scan` (FsOne slice + FsPassEnd, or pending poll). Path codes 13 and 14 added.
+- Checked: `build-fixes.ts` rc 0 on EA 1.69 and Steam 1.67; selftests costlines, farview, farsimshells, farsimown, worldquitreset,
+  farschoolbus, farsimbuffs, farsimsearch rc 0. Not run in game.
+- Serial run of the anchored suites before this change: 83 green, 1 red: `cloudedcensus` (§220.4, movie-set mark tables).
+  It is the open red above; `selftest-all` is therefore NOT at 0 FAIL and this is a WIP commit.
+- Still open: item 4 (b) to (e), rest of item 2 (visitor check, far take and return, direct page-ins, flush), mutants, gate,
+  PLAN.md and docs/index.md entries.
