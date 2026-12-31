@@ -18,7 +18,7 @@ export function switchProblems(src: Map<string, string>, cpp: string): string[] 
   only(/CloudedIc\.Pw/, 'CloudedPwNat.cs');
   only(/\bPwNat\.(Open|Start|Slice|Abort|TaskCtx)\b/, 'CloudedPwAdapter.cs');
   const all = [...src.values()].join('\n');
-  if (!/bool Ready\(\) \{ return false; \}/.test(src.get('CloudedPwNat.cs') ?? '')) bad.push('PwNat.Ready is not a constant refusal: PwOn logs it with the switch at 0');
+  if ([...(src.get('CloudedPwNat.cs') ?? '').matchAll(/bool Ready\(\) \{ return false; \}/g)].length !== 2) bad.push('PwNat.Ready is not a constant refusal: PwOn logs it with the switch at 0');
   if (!/if \(why == null && PwOn\(\)\)[\s\S]{0,2000}?PwBegin\(/.test(src.get('CloudedRecloud.cs') ?? '')) bad.push('PwBegin is not behind PwOn');
   if ((all.match(/\bPwBegin\(/g) ?? []).length !== 2) bad.push('PwBegin has another caller');
   if ((all.match(/\bnew Pw(Port|Play)\(/g) ?? []).length !== 2) bad.push('PwPort or PwPlay is made elsewhere');
