@@ -54,3 +54,11 @@ identity is lost, unless the hook instead hands the stored description to EA's c
 
 ## Second reviewer has not read
 The pure cores (the 11 with new mutant lines and the other `CloudedOtherSims*Core.cs`), `SimRowsCore.cs`, `native/ts3native/simrows.cpp`, `CloudedScope*`.
+
+## Selftests and dry-runs on the joined head
+- 48 selftests ok, 0 fail (othersims*, simrows, visitorclear, recloud*, rhcloud, householdexempt, waitinglocals, festivalcloud, errortrapcloud, oldframes, cloud*, born*; `cloudwarm` has no run.ts). Not run: selftest-all, native selftest.
+- `queue.ts --dry-run`: run for all 147 non-archive queues changed against master a71324fbe3 (not-run list: none). Green: 0.
+  - rc 1, parse (3): resort-guests-1231-ea, retry-refs-1231-steam167, visit-home-rerun1-1231-ea (`agentPackage` not a package path).
+  - rc 2 (144): 119 print `preflight: FAIL`, 110 of them only `pin ... not reachable` (this worktree's game-copy lacks the builds). The others include missing harness saves (save guard), "ts3native.log require ... matches no format in the pinned build" (desim / far repro rules) and one old rewind-spike.exe. Not triaged one by one.
+  - To do by the merger: repeat where the pinned builds exist. Logs: build/dry/, summary build/dry-summary.txt (not committed).
+- Stray file from this session: C:/ts3wt/osp-fix-0101-mut.mjs (delete refused by the guard); safe to delete.
