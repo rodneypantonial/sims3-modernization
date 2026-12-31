@@ -240,6 +240,7 @@ namespace Ts3Fixes
             {
                 if (CloudedCore.FutureReplaysLift) CbFutureReplay(lot);
             });
+            CbReplayStep(id, "tree restart", ref fail, delegate { CbTreeRestart(lot); });
             CbReplayStep(id, "small replays", ref fail, delegate
             {
                 if (CloudedCore.SmallReplaysLift) CbSmallReplay(lot);

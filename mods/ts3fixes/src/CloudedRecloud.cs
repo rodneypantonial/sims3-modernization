@@ -268,7 +268,7 @@ namespace Ts3Fixes
             Assembly a = g.GetType().Assembly;
             bool ea = a == typeof(MinorPet).Assembly || a == typeof(BirdCage).Assembly;
             int parent = g.Parent is BirdCage ? 1 : g.Parent is MinorPetTerrarium ? 2 : 0;
-            return RecloudCore.TaskKind(once, ea, g.GetType() == typeof(BirdCage), g is MinorPet, g is MarineLifeBase, parent);
+            return RecloudCore.TaskKind(once, ea, g.GetType() == typeof(BirdCage) || g.GetType() == typeof(Sims3.Gameplay.Objects.Decorations.BirdTree), g is MinorPet, g is MarineLifeBase, parent);
         }
 
         // step A census, read only: once per world load (RtStep, 2 ms a step) and "recloud-tasks?". Counts LOTS per cause over every
@@ -1909,8 +1909,8 @@ namespace Ts3Fixes
             List<string> before = RcCensus(id, vector);
             string rkWhy = RkBegin(lot, id, vector);   // docs/1003 RabbitHoleCloud: kept rabbit holes + door jigs leave the vector (off: null, nothing trimmed)
             if (rkWhy != null) { c[kRcRefused]++; string rkl = "recloud refused lot=0x" + id.ToString("X16") + ": " + rkWhy; DiagLine(rkl); ans[0] = "recloud: " + rkl; yield break; }
-            // before any side effect (freeze reset, ClearArea)
-            string taskWhy = RcTaskPre(id);
+            // pets and cages to rest first; then before any other side effect (freeze reset, ClearArea)
+            string taskWhy = RcPetSettle(id, lot) ?? RcTaskPre(id);
             if (taskWhy != null) { c[kRcTask]++; c[kRcRefused]++; string tsl = "recloud refused lot=0x" + id.ToString("X16") + ": " + taskWhy; DiagLine(tsl); ans[0] = "recloud: " + tsl; yield break; }
             OhSeen ohSeen = new OhSeen();
             if (stepped)
@@ -2110,7 +2110,7 @@ namespace Ts3Fixes
             ohSeen.Write = true;   // cloudedleftovers acts only here, the last owner test
             if (why == null) why = OhRefusal(lot, rkDrop, kept, ohSeen);   // docs/2016: no yield from here to the write; asks only what came since the first answer
             RcLap("owner");
-            if (why == null && (why = RcTaskRefusal(id, kinds, sHsKeepPort.ContainsKey(id) ? rkKept : null)) != null) c[kRcTask]++;   // same step as OutBegin / OutWrite
+            if (why == null && (why = RcPetSettle(id, lot) ?? RcTaskRefusal(id, kinds, sHsKeepPort.ContainsKey(id) ? rkKept : null)) != null) c[kRcTask]++;   // same step as OutBegin / OutWrite
             RcLap("task");
             if (why == null) why = RhRecloudGate(lot);   // docs/370 sec. 159 (G5): refusal + job detach before any rabbit hole is destroyed (a refused later step: the parked jobs rebind in RhTick)
             RcLap("rhgate");
