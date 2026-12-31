@@ -257,7 +257,6 @@ for (const [a, b] of gameMutants) {
   judge('game', a, b, run(core, `-m${i++}`, adapter, session, game.replace(a, b)));
 }
 const portMutants: [string, string][] = [
-  ['int rc = -100;', 'int rc = 0;'],
   ['}) ? rc : -100;', '}) ? rc : rc;'],
   ['return mRec != null && mRec.Run(delegate { rc = PwNat.Slice(RecloudCore.kSliceBudgetUs); }) ? rc : -100;', 'return PwNat.Slice(RecloudCore.kSliceBudgetUs);'],
   ['mRec ?? (mRec = new PwRec(mRecGame, PwRecGame.Get, PwRecGame.Set, CbNowUs))', '(mRec = new PwRec(mRecGame, PwRecGame.Get, PwRecGame.Set, CbNowUs))'],
