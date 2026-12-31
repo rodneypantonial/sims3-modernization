@@ -508,6 +508,11 @@ This is the "exclude Sims with items" answer to the stash question: no item of o
 missing after save and load. A homeless Sim with items is held until EA's own autonomy sends it home, which loses the
 same items in the normal game.
 
+**No reset (package P, 2026-12-28; replaces every "one reset after 120 sim-minutes" in this section).** `Sim.DoReset` can place the
+Sim on its home lot while that lot is not loaded (S:297282-297340). Rider: EA's `PushRiderToDismount` after 120 sim-minutes. Carried
+child: EA's put-down. Carried pet, driver, passenger: hold. Built in `CloudedOtherSimsPairs.cs`, see
+`docs/handoff/clouded-held-p-1228.md`. The next sentences are history.
+
 The stuck resets are in the default hold list (`vehicle,rider,carrier` in `kCloudedOtherSimsHold` means: hold only, never
 reset). They are built and tested offline, and turned on per type after game proof.
 
@@ -758,3 +763,221 @@ of about 10-15 min each plus save, load, second load and one no-mod load per pac
 State at the last commit of this branch: design complete for the four groups; no code, no build, no queue, no game
 run, no gate. The four static agents ended at their context limit with the gaps named in "not read" above. Nothing of
 this is in PLAN.md yet (the first builder adds the row with package S). No background run is alive.
+
+## 14. Item id probe (package I, 2026-12-28, built, NOT RUN)
+
+Question: do objects inside a shared family inventory keep their object id over save, load, save, load? The homeless leave
+rule depends on it. `Fixes.ItemIdCheck` (`ItemIdCheck.cs`, pure part `ItemIdCore.cs`) is called only by `reflect_call` from
+repro `itemid-saveload-bp`; queue `itemid-saveload-1228-ea169` (RUN FIRST). `put` adds three tomatoes (a stack), a goldfish
+and an emerald to the empty shared inventory of one non-household family; `print` is read-only.
+
+- Answer: the end of the two `itemid: result` lines, "ids stable" or "ids changed". Both are a pass.
+- Fail: a missing line, a control id that changed, items that vanished without a new one, or no real load in between.
+- Control: three objects of the active household's lot, doors first. Their ids are kept (docs/344 §2.2).
+
+Pre-mortem (the job gave a wrong or no answer; why?)
+
+1. The load did nothing and the same objects were read again. Guard: the control object must be another managed object.
+2. The static list did not live through the load. Then items=0, "no answer (no list)", FAIL. That statics live on is stated
+   in `CloudedCarry.cs`, not measured here [inferred].
+3. A control object was removed before the save. Doors are taken first; the job fails, it does not answer wrongly.
+4. EA empties the family inventory at load: "items gone", FAIL. That would be a finding of its own; read the item lines.
+5. No other family has a home and an empty shared inventory in Baseline-BP: `put` refuses and the job fails.
+
+Static review: no switch, no hook, no caller in play. `put` refuses the active household, special households and any family
+with a player Sim; a Sim that cannot be read counts as player. It writes only the scratch saves Repro-ItemId1 and 2.
+Families whose Sims all have no body are accepted, since no Sim is there to test. No teleport and no faked result.
+
+## 15. recloud-first asks further lots (2026-12-30, harness only, NOT RUN in game)
+
+Change (9fd9a51ee9, carried from 50c6dc0ba8): when the re-cloud of the first pick is refused, `recloud-first` asks up to
+4 further lots one by one (`tools/harness/save-matrix.ts:112-139`): homes `recloud-would` accepts, then community lots.
+Why: a removed resident with GoHome kept the picked lot (household cancel), and that one refusal ended every case.
+
+### Pre-mortem (the test passed, yet the save is broken; how?)
+
+1. The first lot can never be re-clouded (the product fault the refusal shows) and a later lot passes. The verdict is
+   then PASS and does not name the refusal. Catch: only the log line `recloud-first: refused (n): ...`. Read it in every
+   run; a household refusal that repeats is a finding of its own, not noise.
+2. The lot that passes is a community lot with no Sim near it. `objects>=1` proves a lot with objects went out, not that
+   a household home did. Catch: the PASS line names the lot; compare it with `list_lots`.
+3. `other-left` accepts an `act=left` line of any lot (`save-matrix.ts:87`), so the Sim that left need not belong to the
+   lot that went out. True before this change; more likely now. Catch: compare the two `lot=` values in the log.
+4. An ask that times out leaves its job running; the next ask waits while the mod answers busy, and the first lot may go
+   out unreported. This cannot make a PASS: the PASS needs the next ask's own `recloud out` answer.
+
+### Static review (diff b687877be2..9fd9a51ee9 and the code it calls)
+
+- PASS still needs `recloudFree` ok, which needs `^recloud: recloud out lot=... objects>=1` (`save-matrix.ts:111`, `:138`).
+  All refused gives `FAIL: hollow repro` with every reason, and no case runs (`:1274-1283`).
+- Bound: at most 5 asks (first pick and `RECLOUD_MORE` = 4), each at most 180 s; each listed lot once (`shift`).
+- `list_lots` gives decimal ids, `household` only when set, `type` `community:...`
+  (`mods/ts3agent/src/plugin/Handlers/ControlHandlers.cs:289-308`, `Util.cs:28`); `BigInt` and the hex padding match.
+- `recloud-would:<id>` is read only and answers `... accept` or `... refuse <why>`
+  (`mods/ts3fixes/src/CloudedRecloud.cs:2934-2941`, `RcHomeRefusal` `:3329-3340`, refuses the active household).
+- `recloud:<id>` goes through `RcOutList` to `RcOut` (`CloudedRecloud.cs:3112`, `:3147-3170`), so the product's own
+  refusals apply to community lots too. The household cancel text is `CloudedFrozenPageOut.cs:546`.
+- `recloud pick lot=` is written at `CloudedRecloud.cs:3411`. The harness takes the last one in the log tail; a stale
+  one only skips or repeats one lot, never changes the verdict rule.
+- Self-check (`save-matrix.ts:463-471`) covers pick skipped, second lot passes, all refused. Not covered: the bound of 4,
+  the `recloud-would` filter for household homes, the order homes before community.
+- Result: no fault that gives PASS without a lot out. The limits are pre-mortem 1 to 3. Not run in game.
+
+## 16. Save matrix asked for a line that cannot appear (2026-12-30, `bugfix/othersims-matrix-keepline-1230`, harness only, NOT RUN)
+
+- Cause [verified]: `RecloudCore.Unchanged` returns false (docs/370 §75.10), so every re-clouded lot is a page row and `RcSaveLoad` pages it in before a save. `recloud save keep` is never written.
+- Second fault [verified]: no job armed the Sims-gone-at-load census, so the reload case failed with "save_census gave no armed counter".
+- Fix: queue `othersims-savematrix-rerun1-ea169-1230` requires `recloud save page-in`; `save-matrix.ts` arms `sim_gone_load` and re-clouds before the reload case's ON save, failing by name when no lot is out. No shipped code, switch or default changes.
+
+### 16.1 Static review
+
+- Diff: `tools/harness/save-matrix.ts`, the new queue, docs. Test-only; no game-side code. The re-cloud runs only with `recloud-first` set and reuses the put-out step the run already starts with.
+
+### 16.2 Pre-mortem
+
+- No lot can be put out again after the save (visitor, reservation): the job fails by name, not hollow.
+- Only the reload case re-clouds; the other cases still save with the lot already paged in.
+- The clouded lot's objects are not compared after reload (open).
+- Also (triage of chain142): `recloudFirst` counted a re-cloud still running at 180 s as refused and asked another lot, so a late success was lost. Now waits 600 s, and a job still running then fails the case with no further lot asked (self-check added). Job timeout 40 min still covers it.
+
+## 17. The EA pin was a Steam build (2026-12-30, chain141, NOT RUN)
+
+- [verified] `ts3native.asi.clouded-sims-join-1228-ea169` (c9c06b09679e) holds the Steam host refusal string and no EA string: built without `/DTS3A_TABLE`. On EA it logs `SKIP all` and nothing runs.
+- Replacement `ts3native.asi.clouded-sims-join-1228r2-ea169` (300c6566e4e0): same native source (`git diff ccf3d9c8f -- native` empty), `CL=/DTS3A_TABLE`, holds `EA app 1.69.47`, no Steam string; `ts3addr-check.ts` ok. Repinned: `kinds`, `kinds2`, `savematrix-rerun1`. The superseded `othersims-savematrix-ea169-1229` keeps the old pin and is now refused.
+- Guard (`queue.ts` preflight): launch or queue `edition` ea with a Steam asi fails "Steam asi on EA launch"; steam with an EA asi fails "EA asi on Steam launch". Selftest cases in `queue.ts --self-check`. Static review: reads the pinned file only; `tested` and `none` skipped; no shipped code or switch changed.
+- Pre-mortem: a queue without `edition`, run without `TS3_LAUNCH`, is not checked; an asi older than the host-name refusal line (EA builds before 2026-11-15) would read as Steam.
+
+## Handoff: forcing the situation for the save matrix (2026-12-30, branch bugfix/othersims-place-1230)
+
+Not built. No harness code changed. The HOLD on `tools/harness/queues/othersims-savematrix-rerun2-ea169-1230.json` stays.
+
+### Facts
+
+- `visitorclear make` and `put` are not on this branch (they are on `dev/bugfix/cvl-make-pick-1230`) and not in the pinned `ts3fixes.package.clouded-sims-join-1228r4-ostest-ea169` (no `VcPut` name in the decompressed assembly).
+- The pinned package has `CbIndex`, `RcIsOut`, `PlHeld`, `FarLotExempt`, `RtSeen`, `CldDist`, `RtOutM`, `RtCamM`, `OsDeathPass` and `CqHousehold`. The pinned agent `ts3agent.package.clouded-sims-join-1228r3-ea169` has `PlaceSim`, `ListSims`, `CameraView` and `ReflectCall`. No new build is needed for these.
+
+### Proposed setup step (between recloud-first and otherLeft in `tools/harness/save-matrix.ts`)
+
+1. Pick an NPC from `list_sims {scope:"world"}`: in world, not selectable, not in `list_sims {scope:"household"}`, human, teen or older.
+2. Move it with `place_sim {sim, x, z}`. `reflect_call` reaches private statics, and a string argument `@obj:<object id>.LotCurrent` resolves to the lot.
+3. Read back, all required, else HOLLOW with the reason:
+   - `CqHousehold(@obj:<npc>, null)` is false (true covers household and unknown scope).
+   - `LotCurrent.LotId` is the target and is not the recloud-first lot.
+   - `CbIndex(id)` is -1; `RcIsOut(id)` and `PlHeld(id)` are false.
+   - `FarLotExempt(lot)`, `RtSeen(lot)` and `OsDeathPass(lot)` are false.
+   - `CldDist(@obj:<household sim>.Position, lot) >= RtOutM()` for every household Sim in the world.
+   - Camera: `reflect_call Sims3.SimIFace.CameraController.GetTarget` and `GetPosition`, x/z distance to the Sim minus 91 m >= `RtCamM()` (91 m is the 64 x 64 lot diagonal).
+
+### Open
+
+- Where x/z of an empty target lot comes from: `list_lots` returns no position. Check either an indexer path to the lot in `ReflectHandlers.ResolveOwner`, or the lot teleport in `setup_sims` (`ReproHandlers.SetupSimsAt`).
+- Self-check cases (good, household Sim, clouded lot, no answer), one `// mutant:` row per guard, then the queue HOLD.
+
+### Pre-mortem
+
+- The Sim routes home before the own pass runs (120 s harness quiet): read back again when the wait starts; a Sim that is gone makes the job HOLLOW.
+- A household Sim is routing toward the lot: the far check above uses positions only, so the product may keep the lot and `otherLeft` reports hollow.
+- No loaded lot is far enough in the world: HOLLOW, not FAIL.
+
+### Static review
+
+Read from source only, not run in game: `OsPass`, `OsFarUnseen`, `OsMayClear`, `PlaceSim`, `ReflectCall`, `ConvertTo`. The argument resolution and the Vector3 result shape are inferred.
+
+### Open question settled (source read only)
+
+`place_sim` x/z comes from `reflect_get Sims3.Gameplay.Core.LotManager.AllLots[n].Position`: the path indexer takes any enumerable, and the same path without `.Position` passes the lot to the product predicates. No new build. Not used: `setup_sims` takes a lot by name only together with `near` or x/z, and `camera {lot}` would move the camera that the far check reads.
+
+### Built (NOT RUN in game)
+
+`placeOther` in `tools/harness/save-matrix.ts` runs between recloud-first and `otherLeft`; a failed step is a HOLLOW `other-place` row. Self-check and the queue dry-run passed; the queue HOLD is removed. Mutant rows added, mutants not run.
+
+Inferred until a game run: `Lot.Position` lands the Sim on the lot; the `{x,y,z}` shape of a Vector3 answer; the `@obj:` and `AllLots[n]` argument resolution; `null` for the `out` parameter of `CqHousehold`; a 64-bit lot id read as a JSON number matching its `list_lots` string by rounding; the Sim is still there when the own pass runs (no second read-back at that time).
+
+## 18. The placed tourist was held by the shipped hold list (2026-12-30, `8fc6050806`, harness only, NOT PROVEN IN GAME)
+
+`16e98d136f..8fc6050806` changes `tools/harness/save-matrix.ts`, adds the queue `othersims-savematrix-rerun3-ea169-1230`, and adds the rerun2 result rows. No mod code, shipped switch or default changes.
+
+- `placeOther` now places a tourist with the agent's `os_role` on the chosen lot, in place of picking a world NPC and `place_sim` (this supersedes steps 1 and 2 of the handoff above).
+- `holdWithoutTourist` takes `tourist` out of `kCloudedOtherSimsHold` for the run, reads it back, and restores it after the cases or on an uncaught error.
+- The raw answers for `kCloudedOtherSims` and `kCloudedOtherSimsOwnPass` are logged after set, after `placeOther` and at the end.
+
+Verified: the shipped list holds `tourist` (`Instantiator.cs:1205`); the run of 2026-12-30 09:06 UTC (build `16e98d136f+dirty`) was hollow in `other-left`, and both switches were reported "not on at the end" (`docs/data/results/2026-12-30-save-matrix.md`). Inferred (chain197 triage, not rechecked here): the hold list is why the placed tourist stayed.
+
+### 18.1 Pre-mortem (how the test can still mislead)
+
+- The tourist is held again: the list change did not reach the pass, or another hold word or predicate applies to it. `other-left` then reports hollow, which says nothing about the product.
+- A PASS shows a tourist leaving with `tourist` taken out of the list. The shipped list still keeps tourists, so it does not show that a tourist leaves in a release.
+- The two switches did not read True at the end of that run. The cause is open; the raw values are only logged. If they were off during the cases, the cases did not test the feature.
+- A killed harness process does not restore the list; the changed value lasts as long as that game process.
+
+### 18.2 Static review
+
+- `tools/harness/save-matrix.ts:121`: an unread list is not written; the change is read back and a mismatch makes the job hollow.
+- `tools/harness/save-matrix.ts:138`: restore on an uncaught error; `:1544`: restore after the cases, a failure is its own `hold-restore` row.
+- `tools/harness/save-matrix.ts:211`: a lot from `os_role` other than the target is hollow.
+- Read from the diff only. Self-checks and mutant rows are in the file; mutants were not run for this section. Not proven in game.
+
+## 19. The matrix now follows the placed Sim and its lot (2026-12-30, harness only, NOT PROVEN IN GAME)
+
+`tools/harness/save-matrix.ts` changes, and the queue `othersims-savematrix-rerun4-ea169-1230` replaces rerun3:
+
+- `other-left` counts only the placed Sim leaving the placed lot, in lines after the placement. A hold over 60 s places again on another lot.
+- The placed lot is clouded before the first case and before the ON save (the same lot again on a refusal, objects at least 1).
+- The stable objects of that lot and the Sim's household are compared after reload. No stable object is HOLLOW; a Sim gone from its household FAILs.
+- Both switches must read `True` after the placement, after the leave and before each case.
+- The travel case is out of the queue and the claim (`release-0-trip-smoke` covers the trip).
+
+Claim on PASS: a far, unseen lot with a tourist lets the Sim leave, is clouded and saved, and its stable objects and the Sim's household membership survive the reload.
+
+Open: why the switches read not `True` at the end of chain197 is not known. `os_role` always picks the first tourist, so a held Sim is moved, not replaced; another Sim needs a new agent package.
+
+### 19.1 Pre-mortem (how the test can still mislead)
+
+- The only stable objects may be fixed build objects; they show the lot's records survive, not every item.
+- A tourist may leave the game for its own reasons; the household check then FAILs without a product fault.
+
+### 19.2 Static review
+
+- Read from the diff only. `save-matrix.ts --self-check` covers the placed-Sim filter, the retry on the same lot, the census and Sim checks, and the switch check. Mutants were not run. Not proven in game.
+
+## 20. The placed Sim no longer depends on a tourist being in town (2026-12-30, `fc53a398a5`, test agent and harness, NOT RUN in game)
+
+Rerun4 was hollow: `os_role` found no tourist (`docs/data/results/2026-12-30-save-matrix.md`, 12:25 UTC). This section supersedes the tourist-only placement of sections 18 and 19. No product mod code, shipped switch or default changes.
+
+- `mods/ts3agent/src/plugin/Handlers/OsRoleHandlers.cs`: `os_role place` takes `skip` (ids of refused candidates), and its hollow answer carries the candidate counts.
+- `tools/harness/save-matrix.ts` (`placeOther`): the placed Sim is a staff role Sim, a tourist when no staff Sim passes. A candidate is accepted only if `OtherSimsCheck` says the product lets it leave; each refused one is logged.
+- `holdWithoutTourist` takes `tourist` and `staff` out of `kCloudedOtherSimsHold` for the run and restores the list after the cases.
+- Queue `othersims-savematrix-rerun5-ea169-1230`: new agent package `ts3agent.package.othersims-tie-1230-ea169`; asi, ini and the `kCloudedOtherSims` test fixes package as rerun4.
+
+### 20.1 Pre-mortem (how the test can still mislead)
+
+- A PASS is for a hold list without `tourist` and `staff`. It does not show that either leaves in a release.
+- It proves the role Sim exit only. A plain resident of another household is held by the test pass and stays unproven.
+- No candidate passes (none in town, all refused, or 24 Sims tried): the job is hollow and says nothing about the product.
+- A refused Sim stays on the lot it was put on. One candidate per lot keeps it from holding the next try.
+- A killed harness process does not restore the list; the changed value lasts as long as that game process.
+
+### 20.2 Static review
+
+- `OsRoleHandlers.cs`: `skip` and the returned `id` use the same `ToString("X")` form; household and selectable Sims are still excluded before the skip test; held types are still never picked.
+- `save-matrix.ts` `placeOther`: at most 24 skipped Sims and 600 lot indexes; an `os_role` error drops that role, so the loop ends.
+- Read from the diff only. Mutants were not run for this section. Not proven in game.
+
+## 21. The tourist leaves, the lot goes out, the save reloads (2026-12-31, Steam 1.67, PASS)
+
+Run on a played Bridgeport save with a Steam 1.67 build of this branch, `kCloudedOtherSims` and `kCloudedOtherSimsOwnPass` on for the test. The build also held the cancelled-newspaper fix (#2309) and the household walk fix (#2324).
+
+| Job | Result |
+|---|---|
+| reload: saves with the fixes off and on, both loaded | PASS. The placed tourist left (`act=left why=off the lot`), its lot of 89 objects went out, objects and Sim record equal after the reload |
+| control, identical | PASS, 3 of 3 cases |
+
+Five faults of the test had to go first. No product code changed for them.
+
+- The target lot could be one the household itself refers to (a science lab and a subway). It can never go out. `placeOther` now asks `RcPickOk` first.
+- Role Sims of a played town carry books, umbrellas and cameras, and 5.2 keeps such a Sim. EA hands them out itself (`Sim.SeedNPCInventory`, `Photography.OnSkillAddition`). `os_role` with `strip` takes them from the placed Sim.
+- `os_role` took only young adults; adults hold the same roles.
+- A tourist that goes home is no longer in a household: EA ends the role and packs the Sim into a `MiniSimDescription` (`SendTouristHome`). `simHome` looks there too. A Sim with no record at all still fails.
+- A page-in put off until after the save (`rc-fail`, then `census=equal`; docs/405) counted as "was not out". The save wrote the lot from its page, so `assertPagedIn` takes `recloud save paged ... page=N` as well, and rerun5 forbids `threw` only, as the other queues do.
+
+Not shown: a staff role Sim (30 of 38 role Sims were on duty at 12:00, none was free), a resident of another household, EA 1.69. In a played Icopolis save 27 of 39 role Sims carried a book, 20 a camera and 17 an umbrella, and 5.2 keeps each of those; the feature acts rarely there.

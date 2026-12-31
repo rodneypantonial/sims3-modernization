@@ -50,3 +50,5 @@ Finished, replaced or old-build queues. Table with class and proof: docs/data/qu
 - 2026-12-30: clouded-visited-lots-1228a-rerun10-20261230.json, clouded-visited-lots-1228a-census-rerun9-20261230.json, clouded-visited-lots-1228a-vcr-1230.json: superseded by clouded-visited-lots-1228a-combined-1230.json (one combined pin), never run from this branch.
 - 2026-12-30: clouded-visited-lots-1228a-rerun9-20261230.json: its `cvl-townie-1228` is in clouded-visited-lots-1228a-combined-1230.json, never run.
 - 2026-12-31: clouded-visited-lots-1228a-combined-1230.json: run, townie setup failed with `unloaddesimhomewake` off; replaced by clouded-visited-lots-1228a-rerun11-20261231.json.
+
+- `clouded-lot-visitors-1227.json` (2026-12-29): replaced by `../clouded-lot-visitors-ea-1228-ea169.json` (same repros `visitor-count-ap` / `-bp`, same ini and log rules, EA 1.69). Its pin `ts3fixes.package.clouded-lot-visitors-1227c` is not on the test PC. It was never run; a Steam 1.67 run needs a new queue file.

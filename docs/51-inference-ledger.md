@@ -10964,6 +10964,15 @@ Nothing of the cancel has run in the game. Verified offline only: the cause in c
 - [inferred] A quit right after the script drain queues managed Dispose for the destroyed objects. Test: repro with `quitwant:drain`, no managed exception.
 - [inferred] Outside references by the fresh ids (inventory, ownership, Sim state) point at the abandoned objects, then at nothing after a restart if saved. Test: the repro's save and reload.
 - [inferred] The `counts-snap` statics of ts3fixes survive `main_menu` + `load_world` (measured only over a save reload, docs/370). Test: slcancel-leftover-drain-sv; `ids-diff` answers `HOLLOW no snapshot` if not.
+- [verified, Steam 1.67] A `Threaded` task that never started has no script context (made at its first run in `0xD7F8B0`), so a save writes it as "no state" (offset -1) and a load runs it from the top; only a failed write (offset 0) is invalid. docs/handoff/clouded-role-save-1228.md.
+- [inferred] No simulation step runs between `OsRhBeforeSave` and the write of the global object group, and the loaded one-shot is in the ThreadedObjects map before the first step. Check: save with a pending role start, load without the mod, the Sim comes to work.
+
+## 886. A plain Task's stack is never saved (clouded other Sims join, 12-28)
+
+| id | doc § | claim | how to test | repro | expected if true | rule | verdict |
+|---|---|---|---|---|---|---|---|
+| I-886-1 | handoff clouded-sims-join-1228 | A save writes no stack of a plain `Task` (`CbTask`, `OneShotFunctionTask`): only `AddTaskState` fills `mTasks` (callers `SaveObjectStack`, `TestTaskSave`); `SaveObjectStack` returns -1 when `Simulator.GetProxy(id)` is null (`isinst IScriptProxy`); `AddObject` wraps only `IScriptLogic`. Native `0xD74540`, `0xD83DD0`. `OneShotFunction` (no "Task") is a `ScriptObject` with `ISaveScriptObjectStack` and is saved with its delegate. | save with `CbTask` asleep, read the saved task list | - | no entry for `CbTask` | static | verified in the 1.67 IL; the native call site and the frame copier `0xD74940` inferred |
+| I-886-2 | handoff clouded-sims-join-1228 | [inferred] Our InternalCall natives `CloudedNative::Version`, `CloudedNative::LodDist` and `UnseenTableNative::PosUnseen` never yield the calling task (the `OsFvFindHook::FindHook` allow lines of 32d6299cc rest on this). Version returns a constant and LodDist reads one float [verified in source]. PosUnseen ends in `UfSphereUnseen` (unseenfb.cpp), which calls the game camera and frustum natives through pointers; those were not read. | read `UfCamFresh`, `g_unFrustum` and `g_unInFrustum` targets for any scheduler call | - | no path to a task switch | static | open |
 
 ## 887. Page-in hold of 60 simulate steps: script start-up drain and short-lot guard (2026-12-31, static only, no run; docs/handoff/pagein-hold-1231.md)
 

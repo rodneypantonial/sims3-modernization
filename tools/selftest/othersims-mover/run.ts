@@ -26,6 +26,8 @@ const inMover: Row[] = [
   ['ridden', 'kRider) return OsHold('], ['carrying', 'kCarrier) return OsHold('], ['vehicle', 'kVehicle) return OsHold('],
   ['parent vehicle', 's.Parent is Vehicle'], ['vehicle posture', 's.Posture is SittingInVehicle'], ['getting in', 'rc.RoutingParent is Vehicle'],
   ['riding posture', 's.IsInRidingPosture'], ['on a horse', 'on.SimDescription.IsHorse'], ['carried', 'rides, on != null, out type'],
+  ['a ride answers', ': OsHold(type, why);\n            return why != null;'], ['the unicorn refusal holds', 'if (no != null) return OsHold(type, no);'],
+  ['homeless holds', 'return OsHold(type, "not proven that EA makes the body again");'], ['the despawn counts as started', 'UnicornPool.DespawnNPCUnicorn();\n            return true;'],
 ];
 const inTied: Row[] = [
   ['ride first', 'if (OsRideHold(s, lot, out a)) return a;'],
@@ -37,10 +39,15 @@ const inTied: Row[] = [
   ['linked', 'HhLinkedNpc(s, s.CurrentInteraction), OsInSituation(s), TieGuest(s, d, hh), TiePhone(hh)'],
   ['queued, opportunity, pregnant', 'OsQueuedOnHousehold(s), FqOppTie(hh, s), OsPregHolds(d))'],
   ['own service job', 'SituationHolds(x == job, x is GroupInteractionSituation)) return true;'], ['naming situation', 'return job == null && DhKeeps(s);'], ['queue target', 't != s && IsPlayerSim(t)) return true;'],
+  ['the situations are read', 'foreach (Situation x in s.Autonomy.SituationComponent.Situations)'], ['a null situation is skipped', 'if (x != null && OtherSimsMoverCore.SituationHolds('],
+  ['the queue is read', 'foreach (InteractionInstance i in s.InteractionQueue.InteractionList)'], ['the queue target', 'Sim t = i == null ? null : i.Target as Sim;'],
+  ['a null target is skipped', 'if (t != null && t != s && IsPlayerSim(t)) return true;'], ['no tie passes', 'a.Act = OtherSimsCore.kPass; a.Why = "no tie";'],
 ];
 const source = (m: string, t: string): string[] => [
   ...inMover.filter(r => !code(m).includes(r[1])).map(r => r[0]), ...inTied.filter(r => !code(t).includes(r[1])).map(r => r[0]),
   ...(/FadeOut\(|\.Destroy\(|SetObjectToReset|SharedFamilyInventory/.test(code(m) + code(t)) ? ['a fade, destroy or reset of ours'] : []),
+  // a leave answer: the unicorn's alone, and never in the tie test
+  ...((code(m).match(/OtherSimsCore\.kLeave/g) ?? []).length !== 1 || /kLeave/.test(code(t)) ? ['a leave besides the unicorn'] : []),
   ...(/UdTie|UdTied|RvTied|TieRomance|FsExcl|AreRomantic|Relationship|Coworkers|\.Boss/.test(code(t)) ? ['a relationship holds'] : []),
 ];
 check('rules', rules(core, ''));
