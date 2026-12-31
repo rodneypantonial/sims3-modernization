@@ -65,7 +65,8 @@ namespace Ts3Fixes
             return why;
         }
 
-        void Run(Work w)
+        // game code that calls LoadSaveManager (the native object records) between two of ours: its roots go into our writer
+        public void Run(Work w)
         {
             if (Refused != null || !statics.IsOpen) return;
             try { statics.Enter(); }
@@ -80,5 +81,90 @@ namespace Ts3Fixes
             while (x is System.Reflection.TargetInvocationException && x.InnerException != null) x = x.InnerException;
             return x.GetType().Name + " " + x.Message;
         }
+    }
+
+    // The game parts of one write (CloudedPwRecGame.cs).
+    public interface IPwRecGame
+    {
+        object[] Make(RwsHasher hash, out IRwsRecords records);    // private writer, stream, native writer, task states
+        int Seed(object[] ours);        // header and RcSeed; returns the task states' record number
+        bool Stale();                   // unknown = true
+        int[] PreSave(object[] ours);   // null: a PersistPreSave type that is not allowed
+        int[] TaskCodes(object[] ours); // null: not known
+        byte[] Bytes(object[] ours);
+        void Free(object[] ours);       // any state, parts may be missing
+    }
+
+    // IPwPort.Rec*: one write at a time, statics ours only inside a call
+    public sealed class PwRec
+    {
+        readonly IPwRecGame game;
+        readonly RwsGet get;
+        readonly RwsSet set;
+        readonly RwsClock clock;
+        object[] ours;
+        IRwsRecords records;
+        PwRecordWrite write;
+        public byte[] Page;             // the script resource after a good Seal
+
+        public PwRec(IPwRecGame g, RwsGet staticGet, RwsSet staticSet, RwsClock us) { game = g; get = staticGet; set = staticSet; clock = us; }
+
+        public int Count { get { return records == null ? -1 : records.Count; } }
+
+        public string Open(RwsHasher hash)
+        {
+            if (ours != null) return "records-open";
+            Page = null;
+            try
+            {
+                ours = game.Make(hash, out records);
+                write = new PwRecordWrite(new RwsDriver(records, clock), new RwsStatics(get, set), set);
+                if (write.Open(ours, delegate { return game.Seed(ours); })) return null;
+                return No(write.Refused ?? "statics-busy");
+            }
+            catch (Exception x) { return No("records-open " + x.GetType().Name + " " + x.Message); }
+        }
+
+        public bool Step(long budgetUs, out string refused)
+        {
+            refused = "records-closed";
+            if (write == null) return false;
+            bool done = write.Step(budgetUs);
+            refused = write.Refused;
+            return done && refused == null;
+        }
+
+        // false: not run, or it failed; no page from this write
+        public bool Run(PwRecordWrite.Work w)
+        {
+            if (write == null || write.Refused != null) return false;
+            write.Run(w);
+            return write.Refused == null;
+        }
+
+        public string Seal()
+        {
+            if (write == null) return "records-closed";
+            try
+            {
+                int[] pre = game.PreSave(ours);
+                if (pre == null) return "presave-type";
+                if (!write.Seal(game.Stale, pre, game.TaskCodes(ours))) return write.Refused ?? "records-closed";
+                Page = game.Bytes(ours);
+                return Page == null ? "records-bytes" : null;
+            }
+            catch (Exception x) { return "records-seal " + x.GetType().Name + " " + x.Message; }
+        }
+
+        public void Close()
+        {
+            if (ours == null) return;
+            if (write != null) write.Abort(1);   // ends an open write; theirs are already in the statics
+            object[] o = ours;
+            ours = null; records = null; write = null;
+            game.Free(o);
+        }
+
+        string No(string why) { Close(); return why; }
     }
 }

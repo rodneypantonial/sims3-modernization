@@ -28,8 +28,51 @@ static partial class SliceTest
     }
     static bool Theirs() { return (statics[0] as string) == "ea0" && (statics[1] as string) == "ea1" && (statics[2] as string) == "ea2"; }
 
+    sealed class RecGame : IPwRecGame
+    {
+        public Fake F = new Fake(); public int Freed; public bool Old, NoType, NoBytes, Throws;
+        public object[] Make(RwsHasher h, out IRwsRecords r) { F.Objs[7] = 1; r = F; return new object[] { 10, 11, 12 }; }
+        public int Seed(object[] o) { if (Throws) throw new InvalidOperationException("seed"); return 10; }
+        public bool Stale() { return Old; }
+        public int[] PreSave(object[] o) { return NoType ? null : new int[0]; }
+        public int[] TaskCodes(object[] o) { return new int[] { -1 }; }
+        public byte[] Bytes(object[] o) { return NoBytes ? null : new byte[] { 1 }; }
+        public void Free(object[] o) { Freed++; }
+    }
+    static PwRec Rec(RecGame g)
+    {
+        statics = new object[] { "ea0", "ea1", "ea2" };
+        return new PwRec(g, i => statics[i], (i, v) => statics[i] = v, () => g.F.Now);
+    }
+    static void Recs()
+    {
+        RecGame g = new RecGame(); PwRec p = Rec(g); string no;
+        Check("rec: closed", p.Count == -1 && p.Seal() == "records-closed" && !p.Run(() => { }) && !p.Step(1, out no) && no == "records-closed");
+        Check("rec: open, theirs in the statics", p.Open(null) == null && Theirs() && p.Open(null) == "records-open" && g.Freed == 0);
+        bool mine = false;
+        Check("rec: run has ours", p.Run(() => mine = statics[1].Equals(11)) && mine && Theirs());
+        while (!p.Step(30, out no)) Check("rec: between steps", no == null && Theirs());
+        Check("rec: sealed with a page", p.Seal() == null && p.Page != null && Theirs() && p.Count == g.F.Count);
+        p.Close(); p.Close();
+        Check("rec: freed once", g.Freed == 1 && p.Count == -1);
+        g = new RecGame(); g.Throws = true; p = Rec(g);
+        Check("rec: failed seed frees", p.Open(null) != null && g.Freed == 1 && Theirs());
+        g.Throws = false; g.F = new Fake();
+        Check("rec: opens after a failure", p.Open(null) == null);
+        Check("rec: failed run", !p.Run(() => { throw new InvalidOperationException("native"); }) && Theirs() && p.Seal() != null);
+        foreach (string want in new string[] { "presave-type", "changed", "records-bytes" })
+        {
+            g = new RecGame(); g.NoType = want == "presave-type"; g.Old = want == "changed"; g.NoBytes = want == "records-bytes"; p = Rec(g);
+            p.Open(null);
+            while (!p.Step(1000, out no) && no == null) { }
+            string got = p.Seal(); p.Close();
+            Check("rec: " + want, got == want && p.Page == null && Theirs() && g.Freed == 1);
+        }
+    }
+
     static void Pw()
     {
+        Recs();
         int[] none = { -1, -1 };
         RwsDriver d; Fake f = new Fake(); bool ours = true, between = true;
         PwRecordWrite p = Pw(f, 10, out d);

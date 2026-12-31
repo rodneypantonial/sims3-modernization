@@ -153,6 +153,13 @@ for (const [a, b] of recordMutants) {
   judge('records', a, b, run(core, `-m${i++}`, adapter.replace(a, b)));
 }
 const pwMutants: [string, string][] = [
+  ['if (ours != null) return "records-open";', ''],
+  ['if (write == null || write.Refused != null) return false;\n            write.Run(w);', 'if (write == null) return false;\n            write.Run(w);'],
+  ['if (pre == null) return "presave-type";', ''],
+  ['write.Seal(game.Stale,', 'write.Seal(delegate { return false; },'],
+  ['return Page == null ? "records-bytes" : null;', 'return null;'],
+  ['game.Free(o);', ''],
+  ['string No(string why) { Close(); return why; }', 'string No(string why) { return why; }'],
   ['driver.Strict = true;', ''],
   ['driver.Late = seed();', 'seed();'],
   ['driver.Late < 0 || ', ''],

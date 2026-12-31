@@ -3,6 +3,19 @@
 Continues "Second half: the adapter" in docs/handoff/pw-wp5-1231.md, which has the design, the switch and the list of what is missing.
 The take's contract is the list "WP5's adapter must" in docs/handoff/pw-take-review-1231.md on bugfix/pw-take-review-1231 (0b6a4ba473, not merged here).
 
+## Start here: fourth session (2026-12-31)
+Step 5a partly built: `PwRec` + `IPwRecGame` in CloudedPwRecords.cs (IPwPort.Rec* logic, `Run` for the native step), tests and mutants in
+tools/selftest/recloudwriteslice (not the adapter test: it does not compile the record writer). Bytes equal to EA's writer: NOT shown, `PersistWriter` needs the game.
+`PwPort.Rec*` still answers records-not-wired. Left:
+1. `IPwRecGame` for the game (CloudedPwRecGame.cs): `Make` = `new PersistWriter()` + `Begin()`, `new FastStreamWriter()` into its `mWriter`, native writer from
+   `LoadSaveManager_CreateNativeWriter()` (internal static, reflection; `Free` calls `..DestroyNativeWriter`), `new TaskStateCollection()`, then `new RwsWriterRecords(..)` with `Checked` on.
+   `Seed`: header as `End` writes it (int 1280, int 1397375567, five int 0), `RcSeed(kinds, tm)` (put `kinds` in `PwLot`), then `AddObject(taskStates)` (its number is returned).
+   `PreSave`: allow `VisualEffect`, `PersistableStopWatch`. `TaskCodes`: ids in `TaskStateCollection.mTasks`; none, or `PwNat.TaskCtx` 0 = all -1, else null.
+   `Stale`: true (unknown) until statics (step 6). `Free` also runs `RcDropTokensIdle`.
+2. `PwPort`: Rec* over one `PwRec`; `NatSlice` inside `PwRec.Run`, so the roots from 0x939220 go into our writer, in EA's order [inferred].
+3. **Design gap, blocks a written page:** `PwNatSeal` ends the script session through 0x94F3D0, which writes the script resource with the session writer in one
+   unsliced call (pw-wp1 "Script session"). Nothing native takes our `PwRec.Page` bytes. WP1 needs a seal that takes the bytes (session ended with +0x41 = 0, resource written by us).
+
 ## Start here: third session (2026-12-31)
 Done: `PwNatOpen` -2 is "not now" (77e6380158; the signature already matched WP1 @ 65882cbac0). Step 5 is NOT built: the session ended at its context limit after reading.
 Owed before `Open` (from `ClOutBeginImpl`, clouded.cpp:2963), not checked by the adapter: list owed (`g_clOwed`), copy pending, bad lot (`ClBad`), already clouded or page-in in flight, prune running (`CoDrain`).
