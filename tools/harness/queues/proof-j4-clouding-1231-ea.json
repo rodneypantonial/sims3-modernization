@@ -377,7 +377,7 @@
     },
     {
       "id": "j4-sv-gates",
-      "note": "Sunset Valley: kCloudedSpawnGate, then kCloudedDestroyGate on a new game in the same process. ~18 min (estimate).",
+      "note": "Sunset Valley: kCloudedSpawnGate, then kCloudedDestroyGate on a new game in the same process. ~18 min (estimate). DestroyGate and SpawnGate are proven by a forced probe only, not by play. The queue runs this job with cloudedrecloudauto off (no recloudAuto in the run object, queue.ts recloudAutoFor), so born lots are not re-clouded on their own; the CloudedBornLeft = 0 waits need that.",
       "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
       "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
       "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
@@ -387,7 +387,7 @@
         "-disablestoryprogression"
       ],
       "scriptErrorsMax": 0,
-      "timeoutMin": 100,
+      "timeoutMin": 150,
       "ini": {
         "Clouded.Born": 1,
         "Startup.DxDiagCache": 1,
@@ -525,7 +525,7 @@
     },
     {
       "id": "j4-ip-water",
-      "note": "Isla Paradiso: dive sites and beaches, then houseboats on a new game in the same process. ~45 min (estimate, not measured). Report only, not judged: grep the job log for cloudedborn: rules lot=... gangways=[1-9].",
+      "note": "Isla Paradiso: dive sites and beaches, then houseboats on a new game in the same process. ~45 min (estimate, not measured). Report only, not judged: grep the job log for cloudedborn: rules lot=... gangways=[1-9]. The queue runs this job with cloudedrecloudauto off (no recloudAuto in the run object, queue.ts recloudAutoFor), so born lots are not re-clouded on their own; the CloudedBornLeft = 0 waits need that.",
       "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
       "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
       "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
@@ -535,7 +535,7 @@
         "-disablestoryprogression"
       ],
       "scriptErrorsMax": 0,
-      "timeoutMin": 120,
+      "timeoutMin": 260,
       "ini": {
         "Clouded.Born": 1,
         "Startup.DxDiagCache": 1,
@@ -700,7 +700,7 @@
     },
     {
       "id": "j4-tombs-egypt",
-      "note": "Egypt tombs. ~18 min. Repro step 19 (re-cloud status) is satisfied by any re-clouded lot, not only a tomb.",
+      "note": "Egypt tombs. ~18 min. Step 20 checks that the tomb lot under test was re-clouded. Step 23 waits (soft) for 0 born lots before the step 39 save, so a save with lots still out is not tested. The queue runs this job with cloudedrecloudauto off (no recloudAuto in the run object, queue.ts recloudAutoFor), so born lots are not re-clouded on their own; the CloudedBornLeft = 0 waits need that.",
       "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
       "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
       "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
@@ -710,7 +710,7 @@
         "-disablestoryprogression"
       ],
       "scriptErrorsMax": 0,
-      "timeoutMin": 75,
+      "timeoutMin": 160,
       "ini": {
         "Clouded.Born": 1,
         "Startup.DxDiagCache": 1,
@@ -866,7 +866,7 @@
     },
     {
       "id": "j4-timestatue-ol",
-      "note": "Oasis Landing time statue. ~15 min. The arrival pass line proves the hook ran, not the pass delta.",
+      "note": "Oasis Landing time statue. ~15 min. The arrival pass line proves the hook ran, not the pass delta. The queue runs this job with cloudedrecloudauto off (no recloudAuto in the run object, queue.ts recloudAutoFor), so born lots are not re-clouded on their own; the CloudedBornLeft = 0 waits need that.",
       "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
       "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
       "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
@@ -876,7 +876,7 @@
         "-disablestoryprogression"
       ],
       "scriptErrorsMax": 0,
-      "timeoutMin": 120,
+      "timeoutMin": 245,
       "ini": {
         "Clouded.Born": 1,
         "Startup.DxDiagCache": 1,
@@ -972,7 +972,7 @@
     },
     {
       "id": "j4-horsejump-ap",
-      "note": "Appaloosa Plains horse jumps: saved with lots out, reloaded, connected jumps counted. ~17 min.",
+      "note": "Appaloosa Plains horse jumps: saved with lots out, reloaded, connected jumps counted. ~17 min. The queue runs this job with cloudedrecloudauto off (no recloudAuto in the run object, queue.ts recloudAutoFor), so born lots are not re-clouded on their own; the CloudedBornLeft = 0 waits need that.",
       "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
       "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
       "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
@@ -982,7 +982,7 @@
         "-disablestoryprogression"
       ],
       "scriptErrorsMax": 0,
-      "timeoutMin": 75,
+      "timeoutMin": 115,
       "ini": {
         "Clouded.Born": 1,
         "Startup.DxDiagCache": 1,

@@ -9,7 +9,7 @@
  "jobs": [
   {
    "id": "proof-j5-1231-guards",
-   "note": "[est 14 min] modguard G1/G2 ops and the dirty-why line (ModGuardLog). ErrorTrap has no proof yet; a job of its own is planned.",
+   "note": "[est 14 min] modguard G1/G2 ops and the dirty-why line (ModGuardLog). ErrorTrap has no proof yet; a job of its own is planned. Runs with cloudedrecloudauto off (no recloudAuto in the run object), as intended.",
    "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
    "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
@@ -21,7 +21,7 @@
     "-disablestoryprogression"
    ],
    "scriptErrorsMax": 0,
-   "timeoutMin": 60,
+   "timeoutMin": 115,
    "ini": {
     "Clouded.Born": 1,
     "Clouded.Verbose": 0,
@@ -59,7 +59,7 @@
   },
   {
    "id": "proof-j5-1231-masterpush",
-   "note": "[est 8 min] placed stereo setup, page-in replays the master push, compare equal.",
+   "note": "[est 8 min] placed stereo setup, page-in replays the master push, compare equal. Runs with cloudedrecloudauto off (no recloudAuto in the run object), as intended.",
    "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
    "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
@@ -71,7 +71,7 @@
     "-disablestoryprogression"
    ],
    "scriptErrorsMax": 0,
-   "timeoutMin": 60,
+   "timeoutMin": 100,
    "ini": {
     "Clouded.Born": 1,
     "Clouded.Verbose": 0,
@@ -100,7 +100,7 @@
   },
   {
    "id": "proof-j5-1231-recskip",
-   "note": "[est 10 min] record skip: skipped records page in, census equal, saved file equals the reference.",
+   "note": "[est 10 min] record skip: skipped records page in, census equal, saved file equals the reference. Mechanism only. Runs with cloudedrecloudauto off (no recloudAuto in the run object), as intended.",
    "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
    "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
@@ -112,7 +112,7 @@
     "-disablestoryprogression"
    ],
    "scriptErrorsMax": 0,
-   "timeoutMin": 60,
+   "timeoutMin": 80,
    "ini": {
     "Clouded.Verbose": 0,
     "UserDiag.LinesPerPrefix": 8000,

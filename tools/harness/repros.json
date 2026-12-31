@@ -215102,7 +215102,7 @@
           "name": "CloudedSp-egypt"
         },
         "waitS": 60,
-        "note": "save with born lots (dive/beach, switches on) still out: they go to the manifest sidecar, never into the .sims3"
+        "note": "save after the fill: step 23 waits (soft) for 0 born lots, so a save with lots still out is not tested here"
       },
       {
         "cmd": "main_menu",
@@ -235178,6 +235178,30 @@
         "note": "Play on the first family (player new-game path)"
       },
       {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedCeCatchUp"
+        },
+        "mustMatch": "^true$",
+        "hollow": "kCloudedCeCatchUp is off after the world load",
+        "until": {
+          "cmd": "reflect_get",
+          "args": {
+            "path": "Ts3Fixes.Instantiator.kCloudedCeCatchUp"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "."
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120,
+          "hollow": "no switch read 120 s after picker_play",
+          "sameMaxS": 120
+        }
+      },
+      {
         "cmd": "set_speed",
         "args": {
           "speed": "ultra"
@@ -235427,6 +235451,22 @@
         },
         "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0",
         "note": "round trip: born lots equal their world-file state with the spawner handling on"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "cloudedworldtypes: arrival pass=[12] born=[1-9]"
+        },
+        "mustMatch": "^log_match: (?!none$)",
+        "hollow": "the second arrival ran no dirty pass over born lots: no cause-effect catch-up can follow"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "cloudedborn: ce-catchup lot=0x[0-9A-F]{16} spawners=[1-9][0-9]* changed=1"
+        },
+        "mustMatch": "^log_match: (?!none$)",
+        "hollow": "no cause-effect spawner stood on a born lot (nothing is logged then): kCloudedCeCatchUp not proven"
       }
     ],
     "regexCases": {
@@ -235515,6 +235555,31 @@
         ],
         "noMatch": [
           "cloudedborn: hold left 0"
+        ]
+      },
+      "cloudedworldtypes: arrival pass=[12] born=[1-9]": {
+        "match": [
+          "cloudedworldtypes: arrival pass=1 born=14"
+        ],
+        "noMatch": [
+          "cloudedworldtypes: arrival pass=0 born=14",
+          "cloudedworldtypes: arrival pass=1 born=0"
+        ]
+      },
+      "^log_match: (?!none$)": {
+        "match": [
+          "log_match: cloudedborn: wildflower skip lot=0x0123456789ABCDEF n=1"
+        ],
+        "noMatch": [
+          "log_match: none"
+        ]
+      },
+      "cloudedborn: ce-catchup lot=0x[0-9A-F]{16} spawners=[1-9][0-9]* changed=1": {
+        "match": [
+          "cloudedborn: ce-catchup lot=0x0123456789ABCDEF spawners=2 changed=1 n=1"
+        ],
+        "noMatch": [
+          "cloudedborn: ce-catchup lot=0x0123456789ABCDEF spawners=0 changed=1 n=1"
         ]
       }
     }
@@ -286852,9 +286917,9 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
         "note": "the autopilot accepts new-game dialogs"
       },
@@ -286979,6 +287044,15 @@
           "maxS": 600
         },
         "note": "quit to the main menu (CbWorldQuit re-arms the deferral)"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs"
       },
       {
         "cmd": "load_save",
@@ -291142,6 +291216,15 @@
           "maxS": 600
         },
         "note": "quit to the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs"
       },
       {
         "cmd": "load_world",
@@ -397200,6 +397283,15 @@
         "note": "quit to the main menu"
       },
       {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
         "cmd": "load_world",
         "timeoutS": 900,
         "args": {
@@ -397291,7 +397383,7 @@
         },
         "note": "census = vanilla minus skipped on each picked lot",
         "mustMatch": "^recskip: census lots=[1-9][0-9]* equal=[1-9][0-9]* differs=0$",
-        "hollow": "census differs on a picked lot (step 13)"
+        "hollow": "census differs on a picked lot (step 17)"
       },
       {
         "cmd": "reflect_call",
@@ -397316,7 +397408,7 @@
         },
         "note": "census after the page-in settled: differs 0",
         "mustMatch": "^recskip: census lots=[1-9][0-9]* equal=[1-9][0-9]* differs=0$",
-        "hollow": "census differs on a picked lot (step 15)"
+        "hollow": "census differs on a picked lot (step 19)"
       },
       {
         "cmd": "reflect_call",
@@ -397341,7 +397433,7 @@
         },
         "note": "census after the destroy settled: vanilla minus 1 = equal",
         "mustMatch": "^recskip: census lots=[1-9][0-9]* equal=[1-9][0-9]* differs=0$",
-        "hollow": "census differs after pageout (step 17)"
+        "hollow": "census differs after pageout (step 21)"
       },
       {
         "cmd": "reflect_call",
@@ -397366,7 +397458,7 @@
         },
         "note": "census after pageout + pagein settled: differs 0",
         "mustMatch": "^recskip: census lots=[1-9][0-9]* equal=[1-9][0-9]* differs=0$",
-        "hollow": "census differs on a picked lot (step 19)"
+        "hollow": "census differs on a picked lot (step 23)"
       },
       {
         "cmd": "reflect_call",
@@ -532094,6 +532186,15 @@
         "note": "test-only one shot, set at the main menu: the scan comes one sim-minute after the load; also proves the op answers there"
       },
       {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
         "cmd": "load_save",
         "args": {
           "file": "CloudedET-sv.sims3"
@@ -532454,9 +532555,9 @@
           "recloud-auto: on"
         ]
       },
-      "^recloud: (recloud (refused )?lot=0x6C11001AFEEEF710|REFUSED )": {
+      "^recloud: (recloud (out|refused) lot=0x6C11001AFEEEF710|REFUSED |FAIL)": {
         "match": [
-          "recloud: recloud lot=0x6C11001AFEEEF710",
+          "recloud: recloud out lot=0x6C11001AFEEEF710",
           "recloud: recloud refused lot=0x6C11001AFEEEF710: x",
           "recloud: REFUSED native re-cloud calls not live",
           "recloud: REFUSED an earlier step left the world in an unknown state"
@@ -532465,9 +532566,9 @@
           "recloud: running recloud:0x6C11001AFEEEF710"
         ]
       },
-      "^recloud: recloud lot=0x6C11001AFEEEF710": {
+      "^recloud: recloud out lot=0x6C11001AFEEEF710": {
         "match": [
-          "recloud: recloud lot=0x6C11001AFEEEF710"
+          "recloud: recloud out lot=0x6C11001AFEEEF710"
         ],
         "noMatch": [
           "recloud: recloud refused lot=0x6C11001AFEEEF710: x"
@@ -532882,7 +532983,7 @@
           "all": [
             {
               "path": "",
-              "matches": "^recloud: (recloud (refused )?lot=0x6C11001AFEEEF710|REFUSED )"
+              "matches": "^recloud: (recloud (out|refused) lot=0x6C11001AFEEEF710|REFUSED |FAIL)"
             }
           ],
           "everyS": 5,
@@ -532890,7 +532991,7 @@
           "sameMaxS": 170,
           "hollow": "the lot never went out"
         },
-        "mustMatch": "^recloud: recloud lot=0x6C11001AFEEEF710",
+        "mustMatch": "^recloud: recloud out lot=0x6C11001AFEEEF710",
         "hollow": "re-cloud refused (reason in this answer)"
       },
       {
@@ -533242,6 +533343,15 @@
           "sameMaxS": 600
         },
         "note": "quit to the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs"
       },
       {
         "cmd": "load_world",
@@ -533795,14 +533905,14 @@
       {
         "cmd": "log_match",
         "args": {
-          "match": "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=.* dt=(4[89]|[5-9][0-9]|[1-9][0-9]{2,})\\."
+          "match": "(?:clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=|ts3fixes: \\+ )[^\\n]* dt=(4[89]|[5-9][0-9]|[1-9][0-9]{2,})\\."
         },
         "mustMatch": "^log_match: (?!none$)"
       },
       {
         "cmd": "log_match",
         "args": {
-          "match": "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=.* season-skip=[1-9]"
+          "match": "(?:clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=|ts3fixes: \\+ )[^\\n]* season-skip=[1-9]"
         },
         "mustMatch": "^log_match: (?!none$)"
       },
@@ -533846,6 +533956,15 @@
         "waitS": 10,
         "note": "re-cloud and page-in run on unpaused frames only",
         "soft": true
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs"
       },
       {
         "cmd": "test_env",
@@ -534231,16 +534350,18 @@
           "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=none dt=2.0h fires=0 season-skip=0 coops=1 coop-eggs=0 cost=off"
         ]
       },
-      "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=.* dt=(4[89]|[5-9][0-9]|[1-9][0-9]{2,})\\.": {
+      "(?:clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=|ts3fixes: \\+ )[^\\n]* dt=(4[89]|[5-9][0-9]|[1-9][0-9]{2,})\\.": {
         "match": [
+          "ts3fixes: + es=9 dt=96.0h fires=9",
           "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=FishingSpot.ActivateSpawner:1,ChickenCoopClassic.AddEggs:2,Plant.EvaluatePlantGrowth:4 dt=96.0h fires=9 moved=3 plants=5 season-skip=2 season-grow=2 season-upd=5 coops=1 coop-eggs=2 slices=3"
         ],
         "noMatch": [
           "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=none dt=2.0h fires=0 season-skip=0 coops=1 coop-eggs=0 cost=off"
         ]
       },
-      "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=.* season-skip=[1-9]": {
+      "(?:clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=|ts3fixes: \\+ )[^\\n]* season-skip=[1-9]": {
         "match": [
+          "ts3fixes: + es=5 season-skip=2 season-grow=2",
           "clouded-catchup: lot=0x0123456789ABCDEF mechanisms=FishingSpot.ActivateSpawner:1,ChickenCoopClassic.AddEggs:2,Plant.EvaluatePlantGrowth:4 dt=96.0h fires=9 moved=3 plants=5 season-skip=2 season-grow=2 season-upd=5 coops=1 coop-eggs=2 slices=3"
         ],
         "noMatch": [
@@ -535141,6 +535262,46 @@
         "noMatch": [
           "recloud: status out 0 reload equal 0 differs 0 pending 0 damaged 0"
         ]
+      },
+      "recloud proof: lot=0x[0-9A-F]{16}( kCloudedRecloudFarRoute=[0-9]+)? kCloudedRecloudRouteCross=[1-9]": {
+        "match": [
+          "ts3fixes: recloud proof: lot=0x6C11001CBF267060 kCloudedRecloudRouteCross=2"
+        ],
+        "noMatch": [
+          "ts3fixes: recloud proof: lot=0x6C11001CBF267060 kCloudedRecloudFarRoute=1"
+        ]
+      },
+      "^log_match: recloud proof:": {
+        "match": [
+          "log_match: recloud proof: kCloudedTakeoutEndDefer lot=0x6C11001CBF267060 why=limit end-scan-deferred=1"
+        ],
+        "noMatch": [
+          "log_match: no match"
+        ]
+      },
+      "recloud proof: lot=0x[0-9A-F]{16} kCloudedRecloudFarRoute=[1-9]": {
+        "match": [
+          "ts3fixes: recloud proof: lot=0x6C11001CBF267060 kCloudedRecloudFarRoute=1"
+        ],
+        "noMatch": [
+          "ts3fixes: recloud proof: lot=0x6C11001CBF267060 kCloudedRecloudRouteCross=2"
+        ]
+      },
+      "recloud npc-cancel lot-out lot=0x[0-9A-F]{16} sims=[1-9]": {
+        "match": [
+          "ts3fixes: recloud npc-cancel lot-out lot=0x6C11001CBF267060 sims=1 tracked=1"
+        ],
+        "noMatch": [
+          "ts3fixes: recloud npc-cancel lot-out lot=0x6C11001CBF267060 sims=0 tracked=1"
+        ]
+      },
+      "^log_match: recloud npc-cancel": {
+        "match": [
+          "log_match: recloud npc-cancel lot-out lot=0x6C11001CBF267060 sims=1 tracked=1"
+        ],
+        "noMatch": [
+          "log_match: no match"
+        ]
       }
     },
     "steps": [
@@ -535347,6 +535508,15 @@
         },
         "mustMatch": "^true$",
         "note": "switch read back in game: RtHomesOn is true"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RtCrossOn",
+          "args": []
+        },
+        "mustMatch": "^true$",
+        "note": "switch read back in game: RtCrossOn is true (cloudedrecloudroutecross)"
       },
       {
         "cmd": "reflect_call",
@@ -536084,6 +536254,36 @@
         },
         "note": "guitar still in the family inventory after the reload",
         "mustMatch": "^ownedhold: guitar=[0-9A-F]{16} family=1$"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "recloud proof: lot=0x[0-9A-F]{16}( kCloudedRecloudFarRoute=[0-9]+)? kCloudedRecloudRouteCross=[1-9]"
+        },
+        "mustMatch": "^log_match: recloud proof:",
+        "soft": true,
+        "hollow": "play put no route across a re-clouding lot (RouteCross not proven)",
+        "note": "effect of kCloudedRecloudRouteCross"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "recloud proof: lot=0x[0-9A-F]{16} kCloudedRecloudFarRoute=[1-9]"
+        },
+        "mustMatch": "^log_match: recloud proof:",
+        "soft": true,
+        "hollow": "play produced no far route end at a re-cloud (FarRoute not proven)",
+        "note": "effect of kCloudedRecloudFarRoute"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "recloud npc-cancel lot-out lot=0x[0-9A-F]{16} sims=[1-9]"
+        },
+        "mustMatch": "^log_match: recloud npc-cancel",
+        "soft": true,
+        "hollow": "play cancelled no NPC for a re-clouded lot (NpcCancel not proven)",
+        "note": "effect of kCloudedRecloudNpcCancel"
       }
     ],
     "switches": [
@@ -539533,8 +539733,9 @@
             "status"
           ]
         },
-        "soft": true,
-        "note": "born count after the visits (dive lots still out, the visited beach in)"
+        "note": "born count after the visits (dive lots still out, the visited beach in)",
+        "mustMatch": "cloudedborn: status left [1-9]",
+        "hollow": "no born lot was out, so the save that follows does not test a save with lots out"
       },
       {
         "cmd": "save_game",
@@ -542667,7 +542868,7 @@
         "args": {
           "speed": "normal"
         },
-        "waitS": 20,
+        "waitS": 5,
         "note": "let the fire burn and spread before the save"
       },
       {

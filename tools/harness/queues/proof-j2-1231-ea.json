@@ -93,7 +93,7 @@
         "^ts3fixes: clouded-desim: far state .*save-keep=True kept=[1-9]": 1,
         "^ts3fixes: liveness (hour|now): checks [1-9].* wake(T4|T3) [1-9]": 1,
         "^ts3fixes: liveness (hour|now): .* vDraws [1-9]": 1,
-        "^ts3fixes: liveaway: brought sim=0x[0-9A-F]{16} for=": 1,
+        "^ts3fixes: liveaway: brought sim=0x[0-9A-F]{16} for=[a-z]": 1,
         "^ts3fixes: farscene: shown ms=[0-9]+ ia=\\S+ sim=0x[0-9A-F]{16} lot=0x[0-9A-F]{16}$": 1
       },
       "logReport": {
@@ -160,11 +160,12 @@
             "ts3fixes: liveness hour: checks 5 short 0 wakeT4 0 wakeT3 0 push 0 pushNo 0 vDraws 0 vWakes 0"
           ]
         },
-        "^ts3fixes: liveaway: brought sim=0x[0-9A-F]{16} for=": {
+        "^ts3fixes: liveaway: brought sim=0x[0-9A-F]{16} for=[a-z]": {
           "match": [
             "ts3fixes: liveaway: brought sim=0x0123456789ABCDEF for=venue src=take"
           ],
           "noMatch": [
+    "ts3fixes: liveaway: brought sim=0x0123456789ABCDEF for=0",
             "ts3fixes: liveaway: state on=1 lists=0",
             "log_match: none"
           ]
@@ -1039,7 +1040,7 @@
         "^ts3fixes: farscene check: as expected: farscene off, nothing cast \\(expect broken\\)$": 1,
         "^ts3fixes: farscenelease: lease kind=(scene|walker) sim=0x[0-9A-F]{16} lot=0x[0-9A-F]{16}$": 1,
         "^ts3fixes: farscenelease: far kind=(scene|walker) sim=0x[0-9A-F]{16} lot=0x[0-9A-F]{16}$": 1,
-        "^ts3fixes: farscenegroup: member age=[0-9]+ of=0x[0-9A-F]{16} sim=0x[0-9A-F]{16} lot=0x[0-9A-F]{16} n=[12]$": 1,
+        "^ts3fixes: farscenegroup: member age=[0-9]+ of=0x[0-9A-F]{16} sim=0x[0-9A-F]{16} lot=0x[0-9A-F]{16} n=[1-2]$": 1,
         "^ts3fixes: farscenelease check: as expected: switches off leased 0 .* \\(expect broken\\)$": 1,
         "^ts3fixes: farscenelease check: as expected: lease .* \\(lease expect fixed\\)$": 1,
         "^ts3fixes: farscenelease check: as expected: group .* \\(group expect fixed\\)$": 1,
@@ -1111,11 +1112,12 @@
             "ts3fixes: farscenelease: kept why=take-refused sim=0x0908001D21C2C960 lot=0x7D6F001A00D62480"
           ]
         },
-        "^ts3fixes: farscenegroup: member age=[0-9]+ of=0x[0-9A-F]{16} sim=0x[0-9A-F]{16} lot=0x[0-9A-F]{16} n=[12]$": {
+        "^ts3fixes: farscenegroup: member age=[0-9]+ of=0x[0-9A-F]{16} sim=0x[0-9A-F]{16} lot=0x[0-9A-F]{16} n=[1-2]$": {
           "match": [
             "ts3fixes: farscenegroup: member age=3 of=0x0908001D21C2C960 sim=0x0908001D21C2C961 lot=0x7D6F001A00D62480 n=1"
           ],
           "noMatch": [
+    "ts3fixes: farscenegroup: member age=3 of=0x0908001D21C2C960 sim=0x0908001D21C2C961 lot=0x7D6F001A00D62480 n=0",
             "ts3fixes: farscenegroup: member age=3 of=0x0908001D21C2C960 sim=0x0908001D21C2C961 lot=0x7D6F001A00D62480 n=3"
           ]
         },

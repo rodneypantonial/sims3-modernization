@@ -1380,3 +1380,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - `docs/handoff/save-no-page-in-step2-1226.md` (2026-12-26): `tools/save-page-merge.ts` handoff, docs/1060 §11.4 step 2
 - `docs/handoff/save-nobj-1226.md` (2026-12-26): `NOBJ` trailing section of a lot record
 - `docs/handoff/save-nobj-merge-step3-1226.md` (2026-12-26): offline merge of real pages into `saveload-source.nhd`, docs/1060 §11.11
+- [handoff/release-tests-fix-1231.md](handoff/release-tests-fix-1231.md): audit fixes to the clouding proof queues J3, J4, J5 and save-queue (timeouts, dialog re-arm, proof lines); second batch A-G left.
