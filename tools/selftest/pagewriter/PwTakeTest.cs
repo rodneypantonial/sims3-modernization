@@ -20,6 +20,7 @@ class World : IPwGame
     PwEvent Ans(PwPhase p)
     {
         Calls++;
+        if (Calls > 10000) { Console.WriteLine("FAIL a step is asked for ever: " + p); Environment.Exit(1); }   // the loop inside one call has no other end
         if (T.Phase != p) Bad.Add("asked " + p + " in " + T.Phase);
         if (Dead) Bad.Add("old world touched in " + p);
         if (At == p) { PwEvent i = Inside; At = PwPhase.End; T.Abort(0, i); if (T.Phase != p) Bad.Add("inner abort changed the phase in " + p); }
@@ -334,8 +335,16 @@ static class PwTakeTest
             w.Cause = "noise"; if (k == 3) w.Say[PwPhase.Check] = PwEvent.Differs; w.T.Begin(L, true); Finish(w, true);
             Ok(w.T.Counts.Takes == 0 && w.T.Counts.Resets == 1 && w.Lines.Exists(delegate(string s) { return s.Contains("task-ctx=" + w.Ctx + " task-ended=" + w.Ended) && s.Contains("take=2"); }), "task in shadow is never excused " + k);
         }
-        // closers that throw
-        w = New(); w.CloseThrow = true; w.PostNo = true; w.T.Begin(L, false); To(w, PwPhase.EaWrite); Ok(w.T.CloseErrors == 4 && !w.Rec && !w.Nat && !w.Bufs && !w.Job, "all four closers run");
+        // the release never rests between two steps: the ids would stay released over a frame
+        w = New(); w.T.Begin(L, false); Ok(!To(w, PwPhase.Release), "release rests");
+    }
+
+    // runs before Drive, so a closer's throw that leaves the take is a failed check and not a crash
+    static void Closers()
+    {
+        World w = New(); w.CloseThrow = true; w.PostNo = true;
+        try { w.T.Begin(L, false); To(w, PwPhase.EaWrite); } catch (InvalidOperationException) { Ok(false, "a closer threw out of the take"); Environment.Exit(1); }   // Drive would crash on the same throw
+        Ok(w.T.CloseErrors == 4 && !w.Rec && !w.Nat && !w.Bufs && !w.Job, "all four closers run");
     }
 
     static void Count()
@@ -372,7 +381,7 @@ static class PwTakeTest
     {
         Watchdog();
         Ok(Enum.GetValues(typeof(PwPhase)).Length == 17 && Steps.Length + Ints.Length == Enum.GetValues(typeof(PwEvent)).Length && Ints.Length == 11, "phase and event lists");
-        Core(); Drive(); Special(); Count();
+        Core(); Closers(); Drive(); Special(); Count();
         Console.WriteLine(sFail == 0 ? "pagewriter ok (" + sChecks + " checks)" : "FAIL pagewriter: " + sFail + " of " + sChecks);
         return sFail == 0 ? 0 : 1;
     }
