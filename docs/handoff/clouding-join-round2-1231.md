@@ -53,7 +53,7 @@ Worktree C:\ts3wt\clouding-join-1231, branch merge/clouding-join-1231.
   travel through RcSliceFlushAny; the page set walks an array snapshot and RcPageRecheck runs at the commit with no yield before the
   write; the statics scan reads no lot state; RcStep's CsBegin / CsEnd times each step (one step can hold more than one slice).
 - ts3fixes EA 1.69 and Steam 1.67 rc 0 (TS3_REF_DIR must be an absolute path to the main checkout's game-copy/assemblies*).
-  interaction-sweep-report and repro-wiring --self-check rc 0. ts3agent not compiled (one string list changed).
-- Left: queue-wiring --self-check (no result yet); recloud (alone, limit 1200 s), recloudtrigger, frozenpageout, hbsail,
+  interaction-sweep-report, repro-wiring and queue-wiring --self-check rc 0. ts3agent not compiled (one string list changed).
+- Left: recloud (alone, limit 1200 s), recloudtrigger, frozenpageout, hbsail,
   cloudedspawngate, cloudedalarmcarry, keepkinds; suites that read PatchHandlers.cs, CloudedIdentity*, Fixes.cs or Instantiator.cs;
   ts3agent compile. Logs: C:\ts3wt\_selftest-logs\join-slices-0101\.
