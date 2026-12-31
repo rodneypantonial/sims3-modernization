@@ -30,6 +30,9 @@ namespace Ts3Fixes
             return scope == kScopeOwn ? "household lot" : "unknown household";
         }
 
+        // police for a burglar is a visitor only while he is still here and burgling
+        public static bool PoliceForBurglar(bool burglarThere, bool inBurglary) { return burglarThere && inBurglary; }
+
         // the visit's child state
         public const int kOtherState = 0, kStealing = 1, kWaitApprehended = 2, kWaitByCar = 3, kWaitFought = 4, kLeaveOk = 5, kLeaveFailed = 6,
                          kRepoRoute = 7, kRepoWhileRouting = 8, kRepoTeleport = 9, kRepoLeave = 10, kReactAlarm = 11;

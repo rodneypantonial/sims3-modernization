@@ -105,6 +105,13 @@ namespace Ts3Fixes
             return null;
         }
 
+        static bool OsForBurglar(ServiceSituation police)
+        {
+            Sim b = OsVisitValue(typeof(PoliceSituation), "mBurglar", police) as Sim;
+            bool there = b != null && !b.HasBeenDestroyed;
+            return OsVisitCore.PoliceForBurglar(there, there && ServiceSituation.FindServiceSituationInvolving(b) is BurglarSituation);
+        }
+
         static bool OsCurfewCall(PoliceSituation officer)
         {
             if (officer == null) return false;
@@ -313,7 +320,7 @@ namespace Ts3Fixes
                 else
                 {
                     string missing = OsVisitHandlesMissing();
-                    if (ss is PoliceSituation && missing == null && OsVisitValue(typeof(PoliceSituation), "mBurglar", ss) == null) return false;
+                    if (ss is PoliceSituation && missing == null && !OsForBurglar(ss)) return false;
                     int scope = OsVisitScope(ss.Lot);
                     why = OsVisitCore.Ask(missing, scope, out act);
                     if (missing == null && !(ss is PoliceSituation))

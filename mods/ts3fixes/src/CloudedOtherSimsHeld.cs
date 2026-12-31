@@ -81,7 +81,7 @@ namespace Ts3Fixes
             // a prank pick-up shows the caller only here until RoundUpTeens
             string hh;
             if (!teen && p.RequestingSim != null && CqHousehold(p.RequestingSim, out hh)) return "household caller";
-            return HeldSimsCore.Police(teen, teen ? OsPtWhy(p) : null, p.WasBurglarOnLotWhenCalled || OsBurglarOn(lot), state);
+            return HeldSimsCore.Police(teen, teen ? OsPtWhy(p) : null, OsBurglarOn(lot), state);
         }
 
         static string OsPtWhy(PoliceSituation p)

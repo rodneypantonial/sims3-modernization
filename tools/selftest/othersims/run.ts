@@ -53,6 +53,7 @@ const pins: [string, string, string, string][] = [
   ['travel repo', vis, '|| OsTravel(lot.Household))', ')'],
   ['travel resort', held, '|| OsTravel(lot.EffectiveHousehold)\n', '\n'],
   ['travel social', held, '|| OsTravel(lot.EffectiveHousehold) || OsTravel(lot.Household), state)', ', state)'],
+  ['police burglar now, not when called', held, 'teen ? OsPtWhy(p) : null, OsBurglarOn(lot)', 'teen ? OsPtWhy(p) : null, p.WasBurglarOnLotWhenCalled || OsBurglarOn(lot)'],
   ['travel null guard', vis, 'return t != null && h == t;', 'return h == t;'],
 ];
 for (const [n, text, pin] of pins) check(n, text.includes(pin));
@@ -71,6 +72,7 @@ const heldMutants: [string, string, string][] = [
   ['OsVisitCore.cs', 'v.Goods == 0 ? kExitEmpty : kHold', 'kExitEmpty'],
   ['OsVisitCore.cs', '!v.Stuck ? kLive : v.Goods', 'v.Goods'],
   ['OsVisitCore.cs', 'v.Homeless && !v.Repo', 'v.Homeless'],
+  ['OsVisitCore.cs', 'return burglarThere && inBurglary;', 'return burglarThere;'],
 ];
 if (process.argv.includes('--mutate')) {
   for (const [f, a, b] of heldMutants) check('SURVIVED held ' + a + ' -> ' + b, heldCores[f].includes(a) && !heldRules({ ...heldCores, [f]: heldCores[f].replace(a, b) }, '-m'));

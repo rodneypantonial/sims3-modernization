@@ -36,6 +36,9 @@ static class HeldTest
         Eq("no household, not stuck", OsVisitCore.Plan(h), OsVisitCore.kLive);
         h.Stuck = true; h.Repo = true;
         Eq("no household, repo man: hold", OsVisitCore.Plan(h), OsVisitCore.kHold);
+        Eq("burglar still burgling", OsVisitCore.PoliceForBurglar(true, true), true);
+        Eq("burglar gone", OsVisitCore.PoliceForBurglar(false, false), false);
+        Eq("no longer a burglar", OsVisitCore.PoliceForBurglar(true, false), false);
         return bad == 0 ? 0 : 1;
     }
 }
