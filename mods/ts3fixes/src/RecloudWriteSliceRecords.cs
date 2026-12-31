@@ -227,11 +227,14 @@ namespace Ts3Fixes
             fWriter.SetValue(writer, null);
         }
 
-        // 0 plain, 1 string, 2 a checked container formatter, 3 a formatter that was not read (the hasher refuses it)
+        // 0 plain, 1 string, 2 a checked container formatter, 3 a formatter that was not read (the hasher refuses it),
+        // 4 a type, 5 a method (records of their own, tags 26 and 24): the hasher reads what their runtime handle points to
         int Format(object o)
         {
             if (o is string) return 1;
             if (o is Array) return 0;
+            if (o is Type) return 4;
+            if (o is MethodInfo) return 5;
             if (o is Delegate || o is ArrayList || o is Hashtable) return 2;
             Type t = o.GetType();
             if (t.IsGenericType)

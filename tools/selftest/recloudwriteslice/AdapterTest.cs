@@ -68,6 +68,7 @@ static partial class SliceTest
         for (int i = from; i < to; i++)
         {
             if (objs[i] is Bad) { status[i] = 3; continue; }
+            if (fmts[i] < 0 || fmts[i] == 3 || fmts[i] > 5) { status[i] = 1; continue; }   // as ClRwhHashBody
             long h = 17;
             foreach (FieldInfo f in objs[i].GetType().GetFields())
             {
@@ -96,6 +97,9 @@ static partial class SliceTest
     static bool Sliced(Writer w, Stream1 s, RwsStale stale, Action between)
     {
         RwsWriterRecords r = new RwsWriterRecords(w, s, FakeHash, 1);
+        MethodInfo format = typeof(RwsWriterRecords).GetMethod("Format", BindingFlags.Instance | BindingFlags.NonPublic);
+        Check("adapter: a type and a method have a format the hasher reads", (int)format.Invoke(r, new object[] { typeof(Obj) }) == 4 && (int)format.Invoke(r, new object[] { format }) == 5);
+        Check("adapter: a class not in the table stays refused", (int)format.Invoke(r, new object[] { new Version(1, 2) }) == 3 && (int)format.Invoke(r, new object[] { typeof(Obj).GetConstructor(Type.EmptyTypes) }) == 3);
         r.OwnToken = typeof(Token);
         long now = 0;
         RwsDriver d = new RwsDriver(r, () => now++);

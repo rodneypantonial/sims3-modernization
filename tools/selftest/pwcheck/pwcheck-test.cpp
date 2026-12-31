@@ -110,6 +110,52 @@ static void Tests() {
     Put(g_objs[5], 0, vtB); CHECK(Now() == 0);
     // unreadable, unknown, unsupported
     g_objs[4] = NULL; CHECK(Now() == 1 && g_first == 4 && g_clPwLast.why == kPwStatus); g_objs[4] = bytes;
+    {   // type and method records (EA's tags 26 and 24): what the runtime handle points to counts too
+        u8 *vtType = Class(8, 0, 0x12), *vtMethod = Class(16, 0, 0x12), *vtShort = Class(12, 0, 0x12);
+        static unsigned klass[4], sig[4], type[2] = {(unsigned)(uintptr_t)klass, 0x120000}, method[10] = {0x60086, 0x06000001, (unsigned)(uintptr_t)klass, (unsigned)(uintptr_t)sig};
+        static char name[] = "OnAlarm";
+        method[6] = (unsigned)(uintptr_t)name;
+        u8 *ty = Alloc(8, vtType), *me = Alloc(16, vtMethod), *str = Alloc(12, vtStr);
+        Put(ty, 4, type), Put(me, 4, method), Put(me, 12, ty);
+        void* recs[] = {ty, me};
+        u8 f[] = {kRwhFmtType, kRwhFmtMethod};
+        uint64_t was[2], loc[2];
+        uint32_t first = 9;
+        auto same = [&] { return PwCheckHash(recs, f, was, 2, 1, &first); };
+        CHECK(PwCheckStamp(recs, f, was, loc, 2, 1) == 0 && same() == 0);
+        name[2] = 'B'; CHECK(same() == 1 && first == 1 && g_clPwLast.why == kPwChanged); name[2] = 'A';
+        name[6] = 0; CHECK(same() == 1); name[6] = 'm';
+        method[2] += 4; CHECK(same() == 1 && first == 1); method[2] -= 4;
+        method[1]++; CHECK(same() == 1 && first == 1); method[1]--;  // the token alone tells
+        method[3] = 0; CHECK(PwCheckStamp(recs, f, was, loc, 2, 1) == 0 && same() == 0);  // no signature before first use
+        method[3] = (unsigned)(uintptr_t)sig; CHECK(same() == 0);  // filled in later
+        {   // an overload (other token), and a second instance of one generic method (only the handle address differs)
+            static unsigned over[10], inst[10];
+            memcpy(over, method, sizeof(over)), memcpy(inst, method, sizeof(inst)), over[1]++;
+            u8 *meOver = Alloc(16, vtMethod), *meInst = Alloc(16, vtMethod);
+            Put(meOver, 4, over), Put(meOver, 12, ty), Put(meInst, 4, inst), Put(meInst, 12, ty);
+            void* three[] = {me, meOver, meInst};
+            u8 fm[] = {kRwhFmtMethod, kRwhFmtMethod, kRwhFmtMethod};
+            uint64_t h[3], l3[3];
+            CHECK(PwCheckStamp(three, fm, h, l3, 3, 1) == 0 && h[0] != h[1] && h[0] != h[2] && h[1] != h[2]);
+        }
+        method[5] = 77; CHECK(same() == 0);  // the interpreter's cache is no content
+        type[0] += 4; CHECK(same() == 1 && first == 0 && g_clPwLast.why == kPwChanged); type[0] -= 4;
+        type[1] ^= 0x10000; CHECK(same() == 1 && first == 0); type[1] ^= 0x10000;
+        *(unsigned*)(str + 4) = 2, Put(me, 8, str); CHECK(PwCheckStamp(recs, f, was, loc, 2, 1) == 0 && same() == 0);
+        str[8]++; CHECK(same() == 1 && first == 1); str[8]--;
+        *(unsigned*)(str + 4) = 40; CHECK(same() == 1 && g_clPwLast.status == kRwhUnreadable); *(unsigned*)(str + 4) = 2;
+        // cut short: the object, the handle, the name
+        Put(me, 0, vtShort); CHECK(same() == 1 && g_clPwLast.status == kRwhType); Put(me, 0, vtMethod);
+        recs[1] = Alloc(32, vtMethod) + 24, memcpy(recs[1], me, 8); CHECK(same() == 1 && g_clPwLast.status == kRwhUnreadable); recs[1] = me;
+        Put(me, 4, NULL); CHECK(same() == 1 && g_clPwLast.status == kRwhUnreadable);
+        u8* page = (u8*)VirtualAlloc(NULL, 0x2000, MEM_RESERVE, PAGE_NOACCESS);
+        VirtualAlloc(page, 0x1000, MEM_COMMIT, PAGE_READWRITE);
+        memcpy(page + 0xFF0, method, 16), Put(me, 4, page + 0xFF0); CHECK(same() == 1 && g_clPwLast.status == kRwhUnreadable); Put(me, 4, method);
+        memcpy(page + 0xFFC, "OnAl", 4), method[6] = (unsigned)(uintptr_t)(page + 0xFFC); CHECK(same() == 1 && g_clPwLast.status == kRwhUnreadable);
+        method[6] = (unsigned)(uintptr_t)name; CHECK(same() == 0);
+        for (int bad = 3; bad < 256; bad += bad == 3 ? 3 : 1) { f[1] = (u8)bad; CHECK(PwCheckStamp(recs, f, was, loc, 2, 1) == 1 && g_clPwLast.status == kRwhFormatter); }
+    }
     g_fmts[5] = 3; CHECK(Now() == 1 && g_first == 5 && g_clPwLast.status == kRwhFormatter); g_fmts[5] = kRwhFmtChecked;
     g_fmts[2] = kRwhFmtNone; CHECK(Now() == 1 && g_first == 2 && g_clPwLast.status == kRwhFormatter);
     uint64_t w, l;

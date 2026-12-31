@@ -4,7 +4,7 @@
 // Layout: object +0 vtable, vtable +0 class; class +0x10 rank, +0x34 name, +0x38 namespace, +0x54 instance_size, +0x5C element
 // size [verified, docs/207, monojit.cpp]; class +0xA6 MonoType.type [verified, arenatail.cpp]; array +8 length, +16 data.
 typedef unsigned __int64 ClRwhU64;
-enum { kRwhFmtNone = 0, kRwhFmtString = 1, kRwhFmtChecked = 2 };  // anything else = an unread formatter: refused
+enum { kRwhFmtNone = 0, kRwhFmtString = 1, kRwhFmtChecked = 2, kRwhFmtType = 4, kRwhFmtMethod = 5 };  // anything else (3) = an unread formatter: refused
 enum { kRwhOk = 0, kRwhFormatter = 1, kRwhType = 2, kRwhUnreadable = 3, kRwhTooBig = 4 };
 static const unsigned kRwhMaxArrays = 1024, kRwhMaxBytes = 16u << 20, kRwhMaxInstance = 1u << 20;
 struct ClRwhOut { ClRwhU64 hash; unsigned bytes; int status; int arrlen; };  // arrlen: the record itself read as an array, else -1
@@ -50,13 +50,49 @@ static ClRwhU64 ClRwhMix(ClRwhU64 h, const u8* p, unsigned n) {
     for (; n; n--, p++) h = (h ^ *p) * 0x100000001B3ull;
     return h;
 }
+// A System.Type (MonoType: _impl +4) or a method (MonoMethod: mhandle +4, name +8, reftype +12) holds a runtime handle, and EA
+// writes what is behind it: the class of a type; the declaring class, name, parameter types and generic arguments of a method.
+// MonoMethod +8 class, +0xC signature, +0x18 name [verified, docs/104]; +0x14 is a cache made on first use, so it stays out.
+// The class counts by address: the runtime makes it once and never moves it. +0xC stays out too: the runtime fills it on first use
+// (mono_method_signature), so it can be 0 and change later. Token, class and name tell overloads apart; instances of one generic
+// method share all three and differ by the handle address, which is hashed with the object's own fields.
+// These addresses hold for one session only: never store the hash on disk.
+static int ClRwhHandle(const u8* obj, int fmt, unsigned size, ClRwhOut& o, ClRwhPages& pages) {
+    if (size != (fmt == kRwhFmtType ? 8u : 16u)) return kRwhType;  // another layout than the one above
+    const u8* h = *(const u8* const*)(obj + 4);
+    const unsigned head = fmt == kRwhFmtType ? 8 : 12;  // MonoType: data, attributes and kind; MonoMethod: flags, token, class
+    if (!h || !ClRwhReadable(pages, h, fmt == kRwhFmtType ? 8 : 0x1C)) return kRwhUnreadable;
+    o.hash = ClRwhMix(o.hash, h, head), o.bytes += head;
+    if (fmt == kRwhFmtType) return kRwhOk;
+    if (!*(const unsigned*)(h + 8)) return kRwhUnreadable;
+    const u8* name = *(const u8* const*)(h + 0x18);
+    unsigned n = 0;
+    for (;; n++) {
+        if (n == 1024) return kRwhTooBig;
+        if ((!n || !((uintptr_t)(name + n) & 0xFFF)) && !ClRwhReadable(pages, name + n, 1)) return kRwhUnreadable;
+        if (!name[n]) break;
+    }
+    if (!n) return kRwhUnreadable;
+    o.hash = ClRwhMix(o.hash, name, n + 1), o.bytes += n + 1;
+    const u8* str = *(const u8* const*)(obj + 8);  // get_Name answers this string when it is set
+    if (!str) return kRwhOk;
+    if (!ClRwhReadable(pages, str, 8)) return kRwhUnreadable;
+    const unsigned len = *(const unsigned*)(str + 4);
+    if (len > 1024) return kRwhTooBig;
+    if (!ClRwhReadable(pages, str, 8 + 2 * len) || !ClRwhInBlock(str, 8 + 2 * len)) return kRwhUnreadable;
+    o.hash = ClRwhMix(o.hash, str + 4, 4 + 2 * len), o.bytes += 4 + 2 * len;
+    return kRwhOk;
+}
 static int ClRwhHashBody(const u8* obj, int fmt, ClRwhOut& o, ClRwhPages& pages) {
     const u8* seen[kRwhMaxArrays];
     unsigned count = 0, next = 0;
-    if (fmt < kRwhFmtNone || fmt > kRwhFmtChecked) return kRwhFormatter;
+    if (fmt != kRwhFmtNone && fmt != kRwhFmtString && fmt != kRwhFmtChecked && fmt != kRwhFmtType && fmt != kRwhFmtMethod) return kRwhFormatter;
     if (!obj || !ClRwhReadable(pages, obj, 8)) return kRwhUnreadable;
     const u8* k = *(const u8* const*)*(const u8* const*)obj;
-    if (ClRwhArray(pages, (uintptr_t)obj)) seen[count++] = obj;
+    if (ClRwhArray(pages, (uintptr_t)obj)) {
+        if (fmt == kRwhFmtType || fmt == kRwhFmtMethod) return kRwhType;
+        seen[count++] = obj;
+    }
     else {
         unsigned size;
         if (fmt == kRwhFmtString) {
@@ -69,6 +105,10 @@ static int ClRwhHashBody(const u8* obj, int fmt, ClRwhOut& o, ClRwhPages& pages)
         }
         if (!ClRwhReadable(pages, obj, size) || !ClRwhInBlock(obj, size)) return kRwhUnreadable;
         o.hash = ClRwhMix(o.hash, obj + 4, size - 4), o.bytes = size - 4;
+        if (fmt == kRwhFmtType || fmt == kRwhFmtMethod) {
+            const int st = ClRwhHandle(obj, fmt, size, o, pages);
+            if (st != kRwhOk) return st;
+        }
         if (fmt != kRwhFmtString)
             for (unsigned at = 4; at + 4 <= size; at += 4) {
                 const uintptr_t w = *(const unsigned*)(obj + at);
