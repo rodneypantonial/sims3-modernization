@@ -25,3 +25,13 @@ Branch `test/release-tests-new-1231` from `merge/clouding-final-1231` @ 69f78429
 - Jobs: `clouded-carrysave-a` to `-e-1211` (9 jobs, never run). Run e first (live proof of the post-pick abort), then a (writes the save), then b2, b3, c, d; b1 dropped. Then one save matrix with CarrySaveArmed=1.
 - Checks: ini `[Clouded] CarrySaveArmed=1` with its own ini, read back (`SKIP clouded: carry-save ... CarrySaveArmed=0` must be absent); a deferred lot really out at the save (carried>0, else HOLLOW); lot census equal after reload; household untouched (`CarryExempt`); `scriptErrorsMax` 0.
 - Conditions: A5 PASS, `node tools/harness/backup-docs.ts --full` first, own queue behind a smoke job that stops the queue, EA L5 about 55 min.
+
+## Audit pass (2026-12-31, nothing run)
+Done: homes-at-load npcpick soft, play-flow page-in required; China/France/SU require the travel world's `npc-homes world <W> marked` line, born-deferred count 3 (SV twice + at least one travel mark), and a new `travel-home kept lot=.. why=base-camp|travel-home` line (CbHomeGate); France markworld typo; limits 145/145/195 (naive sum of every until/timeout is about 158 and 192, only reached by a failing run); farwake regex takes `wake-home` (also applied to the 27 copies of the old pattern in repros.json), job labelled forced setup, real wake.
+
+Left: homewake-matrix setup repro (audit item 7), not written. Without it both jobs likely end HOLLOW (no NPC held). Plan: repro with a `Repro-` save name: `farnpc`, `recloud-npc`, `recloud-poll` until `recloud out`, `recloud-in`, wait for `wake-home=True/[1-9]`; add `"--setup-repro", "<id>"` to both lists in homewake-matrix-1231-ea.json (lines 62, 123).
+
+Not verified (code reading only): that the base camp reaches CbHomeGate as cloudable on China and France (inferred from d1adeb1dee, which says China's was born); homes-at-load `status left [1-9]` in game 2 needs born lots left after Play Flow (venues); China `status left 0` after the mark assumes no venue is born there.
+
+L2 older queue: `tools/harness/queues/ea-homes-at-load-1211.json` on origin/preview/far-sim-fs16 (NOT ARMED, 12-11 build); not used. Its forbids are already in ours.
+L5 starting point: `clouded-carrysave-a` to `-e-1211.json` (a says NOT RUN; b to e not opened by the auditor).
