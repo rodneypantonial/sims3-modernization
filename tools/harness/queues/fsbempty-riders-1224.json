@@ -4,42 +4,6 @@
  "stopQueueOnFail": false,
  "agentPackage": "game-copy/ts3agent.package.follow-up-fold-1224-ea169",
  "regexCases": {
-  "^boarded: 2 0x": {
-   "match": [
-    "boarded: 2 0x000000000000002A 0x000000000000002B"
-   ],
-   "noMatch": [
-    "hollow: boarded 1",
-    "hollow: no bus"
-   ]
-  },
-  "^as expected: riders-aboard 2 of 2 ": {
-   "match": [
-    "as expected: riders-aboard 2 of 2 player 0"
-   ],
-   "noMatch": [
-    "hollow: riders-aboard 0 of 2 player 0",
-    "WRONG: riders-aboard 1 of 2"
-   ]
-  },
-  "^as expected: riders-off 2 of 2 ": {
-   "match": [
-    "as expected: riders-off 2 of 2 nobus"
-   ],
-   "noMatch": [
-    "WRONG: riders-off 2 of 2 nobus",
-    "as expected: riders-off 1 of 2"
-   ]
-  },
-  "^as expected: live 0 savedrop [1-9]": {
-   "match": [
-    "as expected: live 0 savedrop 1 player 0 made-onscreen 0 errors 0"
-   ],
-   "noMatch": [
-    "as expected: live 0 savedrop 0 player 0 made-onscreen 0 errors 0",
-    "WRONG: live 0 savedrop 1"
-   ]
-  },
   "clouded: native fault": {
    "match": [
     "clouded: native fault 0xC0000005 at 0x00000000, step 'x'."
@@ -111,66 +75,6 @@
    ],
    "noMatch": [
     "ts3fixes: farschoolbus: end why=removed secs=95 seen=1 drive=ok"
-   ]
-  },
-  "^boarded: 1 0x": {
-   "match": [
-    "boarded: 1 0x000000000000002A"
-   ],
-   "noMatch": [
-    "hollow: boarded 0 household"
-   ]
-  },
-  "^as expected: riders-aboard 1 of 1 ": {
-   "match": [
-    "as expected: riders-aboard 1 of 1 player 0"
-   ],
-   "noMatch": [
-    "hollow: riders-aboard 0 of 1 player 0"
-   ]
-  },
-  "^as expected: held 1 ": {
-   "match": [
-    "as expected: held 1 player 0"
-   ],
-   "noMatch": [
-    "WRONG: held 0 player 0",
-    "hollow: no household Sim boarded"
-   ]
-  },
-  "^armed: farschoolbus: status on=1 ": {
-   "match": [
-    "armed: farschoolbus: status on=1 schools=2"
-   ],
-   "noMatch": [
-    "armed: farschoolbus: status on=0 schools=2"
-   ]
-  },
-  "^as expected: posture sane 1 ": {
-   "match": [
-    "as expected: posture sane 1 player 0"
-   ],
-   "noMatch": [
-    "WRONG: posture sane 0 player 0",
-    "armed: not adopted yet"
-   ]
-  },
-  "^armed: ride off=1/1 drive-ok=[1-9][0-9]* ceiling=0 bus=0 ": {
-   "match": [
-    "armed: ride off=1/1 drive-ok=1 ceiling=0 bus=0 player 0"
-   ],
-   "noMatch": [
-    "armed: ride off=0/1 drive-ok=1 ceiling=0 bus=1 player 0",
-    "armed: ride off=1/1 drive-ok=0 ceiling=0 bus=0 player 0",
-    "armed: ride off=1/1 drive-ok=1 ceiling=1 bus=0 player 0"
-   ]
-  },
-  "^as expected: riders-off 1 of 1 ": {
-   "match": [
-    "as expected: riders-off 1 of 1 player 0"
-   ],
-   "noMatch": [
-    "WRONG: riders-off 0 of 1 player 0"
    ]
   }
  },

@@ -202,53 +202,12 @@
     "ts3fixes: save-guard: repair lot=0x6C11001CBF267060 no usable older page, pages kept"
    ]
   },
-  "diag: ts3native 0\\.36\\.376-lotrepair1228 \\(built": {
-   "match": [
-    "ts3native: diag: ts3native 0.36.376-lotrepair1228 (built Dec 28 2026), send this whole file"
-   ],
-   "noMatch": [
-    "diag: ts3native 0.36.376-copyfirst1227 (built Dec 28 2026)"
-   ]
-  },
   "clouded: older page lot=0x6C11001CBF267060 object=0x[0-9A-F]{16} is live off the lot, its record is skipped": {
    "match": [
     "ts3native: clouded: older page lot=0x6C11001CBF267060 object=0x00000000ABCDEF01 is live off the lot, its record is skipped"
    ],
    "noMatch": [
     "clouded: older page lot=0x6C11001CBF267060 object=0x00000000ABCDEF01 belongs to a lot that is out, its record is skipped"
-   ]
-  },
-  "cloudedborn: world load travelling=yes": {
-   "match": [
-    "ts3fixes: cloudedborn: world load travelling=yes"
-   ],
-   "noMatch": [
-    "ts3fixes: cloudedborn: world load travelling=no"
-   ]
-  },
-  "cloudedborn: world load travelling=no": {
-   "match": [
-    "ts3fixes: cloudedborn: world load travelling=no"
-   ],
-   "noMatch": [
-    "ts3fixes: cloudedborn: world load travelling=yes"
-   ]
-  },
-  "clouded: page history carried over the trip pages=[1-9]\\d* ": {
-   "match": [
-    "ts3native: clouded: page history carried over the trip pages=2 clock=00000000000ABCDE"
-   ],
-   "noMatch": [
-    "ts3native: clouded: page history not carried over the trip: no trip save of this world",
-    "clouded: page history carried over the trip pages=0 clock=1"
-   ]
-  },
-  "save keep: full copy of the old save made .*Repro-RepairTrip-1": {
-   "match": [
-    "save keep: full copy of the old save made Repro-RepairTrip-1.sims3 -> Repro-RepairTrip-1.sims3.keep-20261228-000000 (err 0)"
-   ],
-   "noMatch": [
-    "save keep: full copy of the old save FAILED Repro-RepairTrip-1.sims3 -> x (err 112)"
    ]
   },
   "save keep: full copy of the old save made .*Repro-RepairMid-1": {

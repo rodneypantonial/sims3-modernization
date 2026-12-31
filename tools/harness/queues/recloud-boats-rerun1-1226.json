@@ -235,48 +235,6 @@
         "ts3fixes: recloud in lot=0x0908001F397A8970 census=equal objects=13/13 same=0 kept=0/0 tokens=40 byref=0 ms=1.0 passes=2 pose=equal"
       ]
     },
-    "Plant\\.StartVFX": {
-      "match": [
-        "ScriptError at Sims3.Gameplay.Objects.Gardening.Plant.StartVFX"
-      ],
-      "noMatch": [
-        "ts3fixes: recloud in lot=0x0908001F397A8970 census=equal"
-      ]
-    },
-    "^ts3native 0\\.36\\.312-lb3hb1205 ": {
-      "match": [
-        "ts3native 0.36.312-lb3hb1205 2026-12-05 18:02:11"
-      ],
-      "noMatch": [
-        "ts3native 0.36.312-c1205b 2026-12-05 18:02:11",
-        "ts3native 0.36.312-lb1205 2026-12-05 18:02:11"
-      ]
-    },
-    "^hbsail: pairs hulls=10 ok=10 bad=0$": {
-      "match": [
-        "hbsail: pairs hulls=10 ok=10 bad=0"
-      ],
-      "noMatch": [
-        "hbsail: pairs hulls=9 ok=9 bad=0",
-        "hbsail: pairs hulls=10 ok=9 bad=1 [hull=0x1]"
-      ]
-    },
-    "^hbsail: pairs hulls=9 ok=9 bad=0$": {
-      "match": [
-        "hbsail: pairs hulls=9 ok=9 bad=0"
-      ],
-      "noMatch": [
-        "hbsail: pairs hulls=10 ok=10 bad=0"
-      ]
-    },
-    "^recloud: status out [1-9][0-9]* reload ": {
-      "match": [
-        "recloud: status out 2 reload equal 0 differs 0"
-      ],
-      "noMatch": [
-        "recloud: status out 0 reload equal 2 differs 0"
-      ]
-    },
     "^ts3native 0\\.36\\.376-followfold1224b ": {
       "match": [
         "ts3native 0.36.376-followfold1224b loaded"
@@ -307,31 +265,6 @@
       ],
       "noMatch": [
         "ts3fixes: recloud-auto: pre-refused lot=0x0908001F397A8A10 x"
-      ]
-    },
-    "^recloud-auto: on=1 .* unit-outs=[1-9][0-9]* hh-out=0 last ": {
-      "match": [
-        "recloud-auto: on=1 scans=9 unit-outs=1 hh-out=0 last x"
-      ],
-      "noMatch": [
-        "recloud-auto: on=1 scans=9 unit-outs=0 hh-out=0 last x",
-        "recloud-auto: on=1 scans=9 unit-outs=1 hh-out=1 last x"
-      ]
-    },
-    "^recloud-auto: off$": {
-      "match": [
-        "recloud-auto: off"
-      ],
-      "noMatch": [
-        "recloud-auto: on"
-      ]
-    },
-    "^recloud-auto: on$": {
-      "match": [
-        "recloud-auto: on"
-      ],
-      "noMatch": [
-        "recloud-auto: on=1 x"
       ]
     },
     "^(?!jit: ).*Plant\\.StartVFX": {

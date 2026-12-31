@@ -141,73 +141,6 @@
   }
  ],
  "regexCases": {
-  "^ts3fixes: settings on: (.*, )?kCloudedLotRepair(, |$)": {
-   "match": [
-    "ts3fixes: settings on: kCloudedBorn, kCloudedLotRepair, kCloudedRecloud",
-    "ts3fixes: settings on: kCloudedLotRepair"
-   ],
-   "noMatch": [
-    "ts3fixes: settings off: kCloudedBorn, kCloudedLotRepair",
-    "ts3fixes: settings on: kCloudedLotRepairX"
-   ]
-  },
-  "clouded: recloud page-refused lot=0x6C11001CBF267060 ": {
-   "match": [
-    "ts3native: clouded: recloud page-refused lot=0x6C11001CBF267060 gen=1: page crc"
-   ],
-   "noMatch": [
-    "clouded: recloud page-refused lot=0x6C11001D27D24720 gen=1: x"
-   ]
-  },
-  "cloudedsaveload: save retry tries=\\d+ left=[1-9]\\d* ms=\\d+": {
-   "match": [
-    "ts3fixes: cloudedsaveload: save retry tries=190 left=1 ms=10012"
-   ],
-   "noMatch": [
-    "ts3fixes: cloudedsaveload: save retry tries=3 left=0 ms=1012"
-   ]
-  },
-  "save keep: full copy of the old save made .*Repro-MatrixDamaged-1": {
-   "match": [
-    "save keep: full copy of the old save made Repro-MatrixDamaged-1.sims3 -> Repro-MatrixDamaged-1.sims3.keep-20261228-000000 (err 0)"
-   ],
-   "noMatch": [
-    "save keep: full copy of the old save FAILED Repro-MatrixDamaged-1.sims3 -> x (err 112)"
-   ]
-  },
-  "save-guard: ERROR written with lots still out: .*\\(full copy first\\)": {
-   "match": [
-    "ts3fixes: save-guard: ERROR written with lots still out: 1 Lot (full copy first)"
-   ],
-   "noMatch": [
-    "save-guard: ERROR written with lots still out: 1 Lot (no copy)"
-   ]
-  },
-  "save-guard: notice: Saved with lots that could not be loaded back": {
-   "match": [
-    "save-guard: notice: Saved with lots that could not be loaded back: x."
-   ],
-   "noMatch": [
-    "save-guard: notice: Saved without a Sim for x."
-   ]
-  },
-  "save-guard: repaired lot=0x6C11001CBF267060 from an older page rc=0$": {
-   "match": [
-    "ts3fixes: save-guard: repaired lot=0x6C11001CBF267060 from an older page rc=0"
-   ],
-   "noMatch": [
-    "ts3fixes: save-guard: repaired lot=0x6C11001CBF267060 from an older page rc=-21",
-    "ts3fixes: save-guard: repair lot=0x6C11001CBF267060 no usable older page, pages kept"
-   ]
-  },
-  "clouded: older page lot=0x6C11001CBF267060 object=0x[0-9A-F]{16} is live off the lot, its record is skipped": {
-   "match": [
-    "ts3native: clouded: older page lot=0x6C11001CBF267060 object=0x00000000ABCDEF01 is live off the lot, its record is skipped"
-   ],
-   "noMatch": [
-    "clouded: older page lot=0x6C11001CBF267060 object=0x00000000ABCDEF01 belongs to a lot that is out, its record is skipped"
-   ]
-  },
   "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
    "match": [
     "ts3fixes: settings on: kA, kCloudedBorn, kZ"
@@ -337,62 +270,6 @@
    ],
    "noMatch": [
     "OK   clouded: born version 1 Born=1 SaveLoad=1 "
-   ]
-  },
-  "^ts3fixes: settings on: (.*, )?kCloudedAlarmCarry(, |$)": {
-   "match": [
-    "ts3fixes: settings on: kCloudedAlarmCarry",
-    "ts3fixes: settings on: kA, kCloudedAlarmCarry, kB"
-   ],
-   "noMatch": [
-    "ts3fixes: settings off: kCloudedAlarmCarry",
-    "ts3fixes: settings on: kCloudedAlarmCarryHh"
-   ]
-  },
-  "^ts3fixes: settings on: (.*, )?kCloudedAlarmCarryAll(, |$)": {
-   "match": [
-    "ts3fixes: settings on: kCloudedAlarmCarryAll",
-    "ts3fixes: settings on: kA, kCloudedAlarmCarryAll, kB"
-   ],
-   "noMatch": [
-    "ts3fixes: settings off: kCloudedAlarmCarryAll",
-    "ts3fixes: settings on: kCloudedAlarmCarryAllHh"
-   ]
-  },
-  "clouded-alarmcarry: out lot=0x[0-9A-F]{16} timers=[0-9]+ captured=[1-9][0-9]* global=[1-9]": {
-   "match": [
-    "clouded-alarmcarry: out lot=0x0123456789ABCDEF timers=20 captured=12 global=2 stale-removed=2 left=0"
-   ],
-   "noMatch": [
-    "ts3fixes: clouded-alarmcarry: out lot=0x0908001FDB5CDC40 timers=900 captured=3 global=0 stale-removed=0 left=0",
-    "clouded-alarmcarry: out lot=0x0123456789ABCDEF timers=20 captured=12",
-    "clouded-alarmcarry: out lot=0x0123456789ABCDEF captured=0 scope=unknown"
-   ]
-  },
-  "recloud save page-in lot=0x[0-9A-F]{16} objects=[1-9]": {
-   "match": [
-    "recloud save page-in lot=0x0908001D21C2C960 objects=153 ms=12.0"
-   ],
-   "noMatch": [
-    "recloud save page-in lot=0x0908001D21C2C960 objects=0 ms=1.0 rc-fail",
-    "recloud save page-in lot=0x0908001D21C2C960 threw X"
-   ]
-  },
-  "save-guard: page-in refused by the harness lot=": {
-   "match": [
-    "save-guard: page-in refused by the harness lot=0x6C11001CBF267060 why=save"
-   ],
-   "noMatch": [
-    "save-guard: TEST MODE page-ins refused"
-   ]
-  },
-  "cloudedsaveload: save retry tries=[1-9]\\d* left=0 ms=\\d+ pagein-first paged=[1-9]": {
-   "match": [
-    "ts3fixes: cloudedsaveload: save retry tries=3 left=0 ms=1012 pagein-first paged=1"
-   ],
-   "noMatch": [
-    "ts3fixes: cloudedsaveload: save retry tries=3 left=0 ms=1012",
-    "ts3fixes: cloudedsaveload: save retry tries=570 left=1 ms=30012 pagein-first paged=1"
    ]
   },
   "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": {

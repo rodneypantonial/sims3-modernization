@@ -93,14 +93,6 @@
     "ts3fixes: recloud in lot=0x7D6F001A00D62480 census=equal objects=726/726 same=0"
    ]
   },
-  "^ts3fixes: recloud.* (FAIL|fail) ": {
-   "match": [
-    "ts3fixes: recloud: FAIL catch-up lot=0x7D6F001A00D62480 (x)"
-   ],
-   "noMatch": [
-    "ts3fixes: recloud in lot=0x7D6F001A00D62480 census=equal objects=726/726 same=0"
-   ]
-  },
   "^ts3fixes: recloud refused lot=0x[0-9A-F]{16}: (active lot|household|unknown fact)": {
    "match": [
     "ts3fixes: recloud refused lot=0x7D6F001A00D62480: household"
@@ -173,15 +165,6 @@
     "ts3fixes: farsimt4: golive sim=Susan Wainwright kind=3 wakes=1 held=36min onscreen=False cam=577m household=570m rfar=300m"
    ]
   },
-  "recloud tolerated lot=0x[0-9A-F]{16} ponds-liquid=1 extreme-cold=0 fx=[1-9]": {
-   "match": [
-    "ts3fixes: recloud tolerated lot=0x7D6F001A00D62480 ponds-liquid=1 extreme-cold=0 fx=24 [FishingSpawner6x12]"
-   ],
-   "noMatch": [
-    "ts3fixes: recloud tolerated lot=0x7D6F001A00D62480 ponds-liquid=0 extreme-cold=1 fx=24 [FishingSpawner6x12]",
-    "ts3fixes: recloud tolerated lot=0x7D6F001A00D62480 ponds-liquid=1 extreme-cold=0 fx=0 []"
-   ]
-  },
   "recloud: FAIL refs-lost lot=0x\\w+ lost=[1-9]": {
    "match": [
     "ts3fixes: recloud: FAIL refs-lost lot=0x08F3005501B73BF0 lost=3 [28590055179217A0:Stereo.mSoundHandle, 28590055179217A0:Stereo.mPlayingStationsData, 28590055179217A0:Stereo.mSoundBroadcaster]"
@@ -215,93 +198,12 @@
     "ts3fixes: recloud: FAIL refs-lost lot=0x08F3005501B73BF0 lost=3 [28590055179217A0:Stereo.mPlayingStationsData, 28590055179217A0:Stereo.mSoundBroadcaster, 28590055179217A0:Stereo.mSoundHandle]"
    ]
   },
-  "recloud: sliced lot=0x08F3005501B73BF0 ticks=\\d+ total-ms=\\d{1,4}\\.": {
-   "match": [
-    "ts3fixes: recloud: sliced lot=0x08F3005501B73BF0 ticks=15 total-ms=688.4 busy-ms=230.8 max-tick-ms=155.0 max-slice-ms=6.6 max-absorb-ms=0.8 budget-ms=5 item-ms=2.06"
-   ],
-   "noMatch": [
-    "ts3fixes: recloud: sliced lot=0x08F3005501B73BF0 ticks=15 total-ms=15245.0 busy-ms=230.8 max-tick-ms=155.0 max-slice-ms=6.6 max-absorb-ms=0.8 budget-ms=5 item-ms=2.06"
-   ]
-  },
-  "recloud: sliced lot=0x08F3005501B73BF0 .*total-ms=\\d{5,}": {
-   "match": [
-    "ts3fixes: recloud: sliced lot=0x08F3005501B73BF0 ticks=15 total-ms=15245.0 busy-ms=230.8 max-tick-ms=155.0 max-slice-ms=6.6 max-absorb-ms=0.8 budget-ms=5 item-ms=2.06"
-   ],
-   "noMatch": [
-    "ts3fixes: recloud: sliced lot=0x08F3005501B73BF0 ticks=15 total-ms=688.4 busy-ms=230.8 max-tick-ms=155.0 max-slice-ms=6.6 max-absorb-ms=0.8 budget-ms=5 item-ms=2.06"
-   ]
-  },
-  "recloud: sliced lot=0x08F3005501B73BF0 .*flushed-by=(limit|frozen-timeout)": {
-   "match": [
-    "ts3fixes: recloud: sliced lot=0x08F3005501B73BF0 ticks=15 total-ms=688.4 busy-ms=230.8 max-tick-ms=155.0 max-slice-ms=6.6 max-absorb-ms=0.8 budget-ms=5 item-ms=2.06 flushed-by=limit",
-    "ts3fixes: recloud: sliced lot=0x08F3005501B73BF0 ticks=15 total-ms=688.4 busy-ms=230.8 max-tick-ms=155.0 max-slice-ms=6.6 max-absorb-ms=0.8 budget-ms=5 item-ms=2.06 flushed-by=frozen-timeout"
-   ],
-   "noMatch": [
-    "ts3fixes: recloud: sliced lot=0x08F3005501B73BF0 ticks=15 total-ms=688.4 busy-ms=230.8 max-tick-ms=155.0 max-slice-ms=6.6 max-absorb-ms=0.8 budget-ms=5 item-ms=2.06"
-   ]
-  },
-  "lot-limit: take-out lot=0x08F3005501B73BF0": {
-   "match": [
-    "ts3fixes: lot-limit: take-out lot=0x08F3005501B73BF0 ms=15030 limit-ms=15000 end=finished"
-   ],
-   "noMatch": [
-    "ts3fixes: recloud: sliced lot=0x08F3005501B73BF0 ticks=15 total-ms=688.4 busy-ms=230.8 max-tick-ms=155.0 max-slice-ms=6.6 max-absorb-ms=0.8 budget-ms=5 item-ms=2.06"
-   ]
-  },
   "clouded: destroy record DestroyRecord=1": {
    "match": [
     "OK   clouded: destroy record DestroyRecord=1 (0xD745A0 detoured, ring 4096, ours = sim thread inside the drop window)"
    ],
    "noMatch": [
     "clouded: born version 1 Born=1"
-   ]
-  },
-  "^ts3fixes: recloud: sliced lot=0x08F3005501B73BF0 .* flushed-by=(limit|frozen-timeout)": {
-   "match": [
-    "ts3fixes: recloud: sliced lot=0x08F3005501B73BF0 ticks=441 max-tick-ms=240.3 budget-ms=5 flushed-by=limit"
-   ],
-   "noMatch": [
-    "ts3fixes: recloud: sliced lot=0x08F3005501B73BF0 ticks=441 max-tick-ms=12.0 budget-ms=5"
-   ]
-  },
-  "^ts3fixes: settings on: (.*, )?kCloudedTakeoutEndDefer(, |$)": {
-   "match": [
-    "ts3fixes: settings on: kCloudedRecloud, kCloudedTakeoutEndDefer, kX"
-   ],
-   "noMatch": [
-    "ts3fixes: settings on: kCloudedRecloud, kCloudedTakeoutEndDeferX"
-   ]
-  },
-  "^ts3fixes: recloud: sliced-end lot=0x08F3005501B73BF0 .* static=deferred ": {
-   "match": [
-    "ts3fixes: recloud: sliced-end lot=0x08F3005501B73BF0 ring-ms=0.0 dropborn-ms=1.2 static-ms=2.0 static=deferred tokscan-ms=1.0"
-   ],
-   "noMatch": [
-    "ts3fixes: recloud: sliced-end lot=0x08F3005501B73BF0 ring-ms=0.0 dropborn-ms=1.2 static-ms=2.0 static=sync tokscan-ms=1.0"
-   ]
-  },
-  "^ts3fixes: clouded-ids: static scan lot=0x08F3005501B73BF0 ": {
-   "match": [
-    "ts3fixes: clouded-ids: static scan lot=0x08F3005501B73BF0 fields=3200"
-   ],
-   "noMatch": [
-    "ts3fixes: clouded-ids: static scan threw X"
-   ]
-  },
-  "recloud: sliced-end lot=0x08F3005501B73BF0 .* static=sync ": {
-   "match": [
-    "ts3fixes: recloud: sliced-end lot=0x08F3005501B73BF0 ring-ms=0.0 dropborn-ms=1.0 static-ms=156.6 static=sync tokscan-ms=1.0 rest-ms=1.0 total-ms=159.6"
-   ],
-   "noMatch": [
-    "ts3fixes: recloud: sliced-end lot=0x08F3005501B73BF0 ring-ms=0.0 dropborn-ms=1.0 static-ms=0.1 static=deferred tokscan-ms=1.0 rest-ms=1.0 total-ms=3.1"
-   ]
-  },
-  "destroy record DestroyRecord=1": {
-   "match": [
-    "OK   clouded: destroy record DestroyRecord=1 (0xD745A0 detoured, ring 4096, ours = sim thread inside the drop window)"
-   ],
-   "noMatch": [
-    "OK   clouded: destroy record DestroyRecord=0"
    ]
   },
   "^ts3fixes: cloudedborn: mark lists kept n=[1-9]": {
