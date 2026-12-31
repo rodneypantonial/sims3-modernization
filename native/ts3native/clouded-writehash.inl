@@ -53,15 +53,18 @@ static ClRwhU64 ClRwhMix(ClRwhU64 h, const u8* p, unsigned n) {
 // A System.Type (MonoType: _impl +4) or a method (MonoMethod: mhandle +4, name +8, reftype +12) holds a runtime handle, and EA
 // writes what is behind it: the class of a type; the declaring class, name, parameter types and generic arguments of a method.
 // MonoMethod +8 class, +0xC signature, +0x18 name [verified, docs/104]; +0x14 is a cache made on first use, so it stays out.
-// Class and signature count by address: the runtime makes them once and never moves them.
+// The class counts by address: the runtime makes it once and never moves it. +0xC stays out too: the runtime fills it on first use
+// (mono_method_signature), so it can be 0 and change later. Token, class and name tell overloads apart; instances of one generic
+// method share all three and differ by the handle address, which is hashed with the object's own fields.
+// These addresses hold for one session only: never store the hash on disk.
 static int ClRwhHandle(const u8* obj, int fmt, unsigned size, ClRwhOut& o, ClRwhPages& pages) {
     if (size != (fmt == kRwhFmtType ? 8u : 16u)) return kRwhType;  // another layout than the one above
     const u8* h = *(const u8* const*)(obj + 4);
-    const unsigned head = fmt == kRwhFmtType ? 8 : 16;  // MonoType: data, attributes and kind
+    const unsigned head = fmt == kRwhFmtType ? 8 : 12;  // MonoType: data, attributes and kind; MonoMethod: flags, token, class
     if (!h || !ClRwhReadable(pages, h, fmt == kRwhFmtType ? 8 : 0x1C)) return kRwhUnreadable;
     o.hash = ClRwhMix(o.hash, h, head), o.bytes += head;
     if (fmt == kRwhFmtType) return kRwhOk;
-    if (!*(const unsigned*)(h + 8) || !*(const unsigned*)(h + 0xC)) return kRwhUnreadable;
+    if (!*(const unsigned*)(h + 8)) return kRwhUnreadable;
     const u8* name = *(const u8* const*)(h + 0x18);
     unsigned n = 0;
     for (;; n++) {
