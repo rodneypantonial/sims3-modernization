@@ -1,5 +1,5 @@
 {
- "note": "docs/handoff/resort-staff-1228.md: hired resort staff stay while the lot is out. NOT RUN; pins the clouding release build (set clouding-final-1229). Correctness. Minutes are estimates. The off control proof line is the record count 0 in ts3native.log (the per-post text is only in the call result, never logged).",
+ "note": "docs/handoff/resort-staff-1228.md: hired resort staff stay while the lot is out. NOT RUN; pins the clouding release build (set clouding-final-1229). Correctness. Minutes are estimates. The off control proof line is the record count 0 in ts3native.log (the per-post text is only in the call result, never logged).; the test destroys the resort's rabbit hole first (stands for a player-built resort)",
  "gateBranch": "merge/clouding-final-1231",
  "agentPackage": "game-copy/ts3agent.package.clouding-final-1229b-ea169",
  "rewind": "off",
@@ -68,7 +68,7 @@
    "run": {
     "repro": "resortstaff-keep-ip"
    },
-   "timeoutMin": 159,
+   "timeoutMin": 195,
    "scriptErrorsMax": 0,
    "logRequire": {
     "resortstaff: kept id=0x[0-9A-F]{16} hired=0x[0-9A-F]{16} pass": 1

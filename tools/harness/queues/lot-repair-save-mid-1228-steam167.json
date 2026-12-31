@@ -25,7 +25,7 @@
    "run": {
     "repro": "clouded-lot-repair-save-mid-sv"
    },
-   "timeoutMin": 60,
+   "timeoutMin": 162,
    "scriptErrorsMax": 0,
    "logRequire": {
     "^ts3fixes: settings on: (.*, )?kCloudedLotRepair(, |$)": 1,

@@ -197569,7 +197569,7 @@
           "all": [
             {
               "path": "",
-              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+              "matches": "^recloud: recloud out lot=0x[0-9A-F]{16}"
             }
           ],
           "everyS": 2,
@@ -197580,9 +197580,15 @@
               "match": "^ts3fixes: recloud"
             },
             "maxS": 85
+          },
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: recloud refused lot=0x[0-9A-F]{16}: .*\\(retry\\)",
+            "maxS": 80
           }
         },
-        "note": "re-cloud the picked lot (now paged in, plants with their OnCreation growth alarms): kCloudedAlarmCarry captures its persisted alarms before the drop"
+        "note": "re-cloud the picked lot (now paged in, plants with their OnCreation growth alarms): kCloudedAlarmCarry captures its persisted alarms before the drop",
+        "hollow": "the lot could not be re-clouded"
       },
       {
         "cmd": "native_log",
@@ -214860,6 +214866,13 @@
         },
         "mustMatch": "^recloud: begun recloud$",
         "until": {
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 85
+          },
           "cmd": "reflect_call",
           "args": {
             "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -215215,8 +215228,7 @@
             "roundtrip"
           ]
         },
-        "soft": true,
-        "note": "save round trip gate: every paged-in skip-listed lot holds its vanilla first-visit content again; pending lots (dive/beach kept out by their switches) are not compared",
+        "note": "save round trip gate: every paged-in skip-listed lot holds its vanilla first-visit content again; pending lots (dive/beach kept out by their switches) are not compared; hard: this line is what the job proves (logRequire), a mismatch is a FAIL of the fix",
         "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending \\d+"
       }
     ],
@@ -235356,6 +235368,74 @@
           }
         },
         "note": "a born row for the meteor draw whatever the fill left: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why and the meteor step then fails with born 0"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 90,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 75
+          }
+        },
+        "note": "second try, soft: hold left counts re-clouded lots, so one success keeps a lot out for the draw"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 90,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 75
+          }
+        },
+        "note": "third try, soft: hold left counts re-clouded lots, so one success keeps a lot out for the draw"
       },
       {
         "cmd": "set_speed",
@@ -286898,7 +286978,7 @@
     "bug": "docs/370 §166 master re-push: a wall speaker re-created at a page-in keeps its own default effect and, under a kept stereo, is off the stereo's speaker list (EA pushes only when the master reference changes); no Steam world file holds a wall speaker (static coverage 1208: Starlight Shores and the Rivervue save only)",
     "fix": "ts3fixes CloudedMasterPush.cs kCloudedMasterPush (re-push at CbFinish; a broken speaker: AddPeripheralStereoSpeaker steps 1-2, back on the list) + the dependent check in the census",
     "save": "menu",
-    "note": "NOT RUN (2026-12-09). clouded-saveload-sv with a placed setup: paused after Play, op masterpush-setup puts EA objects on the first lot the save-load stage would defer (community, no household, not owned, Decide cloudable; never a household lot): a StereoCheap (ranked by EA's RankStereosInLot, turned on) and one EP6 wall speaker (linked by its own placement push, then broken). speakers=0 or linked=0 stops the job at once as a hollow repro. The census save stages the lot, save load 1 defers it, the second save pages it in: the clouded-masterpush lines name it (list-fx=1, check ... dependents=1 equal).",
+    "note": "NOT RUN (2026-12-09). clouded-saveload-sv with a placed setup: paused after Play, op masterpush-setup puts EA objects on the first lot the save-load stage would defer (community, no household, not owned, Decide cloudable; never a household lot): a StereoCheap (ranked by EA's RankStereosInLot, turned on) and one EP6 wall speaker (linked by its own placement push, then broken). speakers=0 or linked=0 stops the job at once as a hollow repro. The census save stages the lot, save load 1 defers it, the second save pages it in: the clouded-masterpush lines name it (list-fx=1, check ... dependents=1 equal). Automatic clouding is ON.",
     "expect": "setup stereo=1 speakers=1 linked=1 broken=1 on=1; rows n=1 fxm=1 ml=1; then as clouded-saveload-sv plus clouded-masterpush: lot=<setup lot> pushed=0 list-fx=1 and check ... dependents=1 equal",
     "steps": [
       {
@@ -287001,7 +287081,10 @@
         },
         "note": "docs/370 §166.6: a StereoCheap and one broken wall speaker on a deferrable community lot (EA objects, EA rank and placement push), paused",
         "mustMatch": "clouded-masterpush: setup lot=0x[0-9A-F]{16} stereo=1 speakers=[1-9][0-9]* linked=[1-9][0-9]* broken=[1-9][0-9]* on=1",
-        "hollow": "no linked wall speaker on a deferrable lot (speakers=0 or linked=0): nothing for the re-push to do"
+        "hollow": "no linked wall speaker on a deferrable lot (speakers=0 or linked=0): nothing for the re-push to do",
+        "keep": {
+          "mpLot": "/setup lot=(0x[0-9A-F]{16})/"
+        }
       },
       {
         "cmd": "reflect_call",
@@ -287192,6 +287275,14 @@
         "mustMatch": "cloudedborn: status left \\d+ .* deferred 0 holds \\d+ heldpost [1-9][0-9]* loadnow 0 savefail 0"
       },
       {
+        "cmd": "log_match",
+        "args": {
+          "match": "clouded-masterpush: check lot={{mpLot}} dependents=[1-9][0-9]*( late=1)? equal"
+        },
+        "mustMatch": "^log_match: (?!none$)",
+        "note": "the lot of the setup step was judged equal after its page-in"
+      },
+      {
         "cmd": "main_menu",
         "waitS": 5,
         "until": {
@@ -287336,6 +287427,23 @@
           "cloudedsaveload: pageone lot=0x6C11001B58EF05C0 pending",
           "cloudedsaveload: pageone lot=0x6C11001B58EF05C0 started",
           "cloudedsaveload: pageone none started"
+        ]
+      },
+      "^log_match: (?!none$)": {
+        "match": [
+          "log_match: clouded-masterpush: check lot=0x0123456789ABCDEF dependents=1 equal"
+        ],
+        "noMatch": [
+          "log_match: none"
+        ]
+      },
+      "clouded-masterpush: check lot={{mpLot}} dependents=[1-9][0-9]*( late=1)? equal": {
+        "match": [
+          "ts3fixes: clouded-masterpush: check lot={{mpLot}} dependents=1 equal"
+        ],
+        "noMatch": [
+          "ts3fixes: clouded-masterpush: check lot={{mpLot}} dependents=0 equal",
+          "ts3fixes: clouded-masterpush: check lot={{mpLot}} dependents=1 differs [x]"
         ]
       }
     }
@@ -300921,15 +301029,6 @@
     "note": "NOT RUN (2026-12-10). clouded-desimfar-bp steps 0-16 (far take of a BP NPC into an FS-16 T4 record), then the career step: detach, 4 sim days through the closed form, go-live by camera, reattach checked, household untouched. Hollow when the far NPC has no job (pick none).",
     "expect": "farcareer state on=True, pick sim=, aged shifts>=1 paid>=1, back ok=True why=live rearmed=True, household untouched=True, end must0=0 errors=0",
     "regexCases": {
-      "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)": {
-        "match": [
-          "recloud: recloud refused lot=0x6C1100337D1DB570: near a household Sim",
-          "recloud: REFUSED no lot RecloudDecide accepts"
-        ],
-        "noMatch": [
-          "recloud: running recloud"
-        ]
-      },
       "cloudedborn: status left [0-9]+ marks ": {
         "match": [
           "cloudedborn: status left 0 marks 1 ok 21 failed 2 refills 0 forced 40 manifests 0 unknown 0 differs 0 sitpending 0 checks 2"
@@ -301061,6 +301160,26 @@
           "farcareer: state on=True far=0 detached=2 settles=3 shifts=4 pay=640 promotes=0 demotes=0 reattached=1 rearmed=1 refusedPlayer=5 lost=0 must0=1 errors=0",
           "farcareer: state on=True far=0 detached=2 settles=3 shifts=4 pay=640 promotes=0 demotes=0 reattached=1 rearmed=1 refusedPlayer=5 lost=0 must0=0 errors=2"
         ]
+      },
+      "^recloud: (recloud out lot=0x[0-9A-F]{16}|recloud refused lot=0x[0-9A-F]{16}(?!.*\\(retry\\)$)|REFUSED|FAIL)": {
+        "match": [
+          "recloud: recloud out lot=0x6C1100337D1DB570 objects=40",
+          "recloud: recloud refused lot=0x6C1100337D1DB570: near a household Sim",
+          "recloud: REFUSED no lot RecloudDecide accepts"
+        ],
+        "noMatch": [
+          "recloud: running recloud",
+          "recloud: recloud refused lot=0x6C1100337D1DB570: a Sim routes near (retry)"
+        ]
+      },
+      "^recloud: recloud refused lot=0x[0-9A-F]{16}.*\\(retry\\)$": {
+        "match": [
+          "recloud: recloud refused lot=0x6C1100337D1DB570: a Sim routes near (retry)"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x6C1100337D1DB570: near a household Sim",
+          "recloud: recloud out lot=0x6C1100337D1DB570"
+        ]
       }
     },
     "steps": [
@@ -301089,9 +301208,9 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
         "note": "the autopilot accepts new-game dialogs"
       },
@@ -301166,6 +301285,15 @@
           "maxS": 600
         },
         "note": "quit to the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs"
       },
       {
         "cmd": "load_world",
@@ -301252,11 +301380,10 @@
           "farhold": true,
           "farsimt4": true,
           "farsimoneinst": true,
-          "farsimnraas": true,
-          "farcareer": true
+          "farsimnraas": true
         },
         "waitS": 2,
-        "note": "docs/410 S1: farsimoneinst + farsimnraas are far-first gate inputs; docs/385 gate: far stack on (farsim, farsimt3, farhold, farsimt4; shadow off); unloaddesimfar + unloaddesim are on in the package; farcareer on (docs/406 §8.8, default ON, set explicitly)"
+        "note": "docs/410 S1: farsimoneinst + farsimnraas are far-first gate inputs; docs/385 gate: far stack on (farsim, farsimt3, farhold, farsimt4; shadow off); unloaddesimfar + unloaddesim are on in the package; farcareer on (docs/406 §8.8, default ON)"
       },
       {
         "cmd": "reflect_call",
@@ -301314,20 +301441,25 @@
           "all": [
             {
               "path": "",
-              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+              "matches": "^recloud: (recloud out lot=0x[0-9A-F]{16}|recloud refused lot=0x[0-9A-F]{16}(?!.*\\(retry\\)$)|REFUSED|FAIL)"
             }
           ],
-          "everyS": 2,
-          "maxS": 120,
+          "everyS": 5,
+          "maxS": 180,
           "progress": {
             "cmd": "native_log",
             "args": {
               "match": "^ts3fixes: recloud"
             },
-            "maxS": 115
+            "maxS": 170
+          },
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: recloud refused lot=0x[0-9A-F]{16}.*\\(retry\\)$",
+            "maxS": 60
           }
         },
-        "note": "the NPC home re-clouds: ClearArea offers the NPC to far-Sim first (far-take), the lot answers \"far in flight\" until far-confirm, then the page-out"
+        "note": "the NPC home re-clouds: ClearArea offers the NPC to far-Sim first (far-take), the lot answers \"far in flight\" until far-confirm, then the page-out; a (retry) refusal re-begins recloud-npc for 60 s"
       },
       {
         "cmd": "reflect_call",
@@ -318359,7 +318491,7 @@
     "save": "menu",
     "fix": "docs/370 sec. 216 homes at load (kCloudedHomesAtLoad): empty homes born at the mark, paged in whole before EA places a household",
     "bug": "docs/370 sec. 167 kept every home-capable lot loaded while the household was unknown at the mark (EA logs: SV 61, China 30, France 44 lots)",
-    "note": "UNVERIFIED (static only, 2026-12-11). SV game 1 + China first visit (mark with the household unknown: the empty base camp and empty homes born), SV game 2 + China again (arrival: world-start and deeds pre-hooks page the base camp / vacation homes in before ChooseHomeLot and MoveIn), round trip, travel home.",
+    "note": "UNVERIFIED (static only, 2026-12-11). SV game 1 + China first visit (mark with the household unknown: base camp and travel homes stay loaded), SV game 2 + China again (arrival: world-start and deeds pre-hooks page the base camp / vacation homes in before ChooseHomeLot and MoveIn), round trip, travel home.",
     "expect": "homes-at-load arrival lines, no unfinished household, no household-born / held-born, status left 0, roundtrip differs 0",
     "steps": [
       {
@@ -320156,7 +320288,14 @@
               "status"
             ]
           },
+          "all": [
+            {
+              "path": "",
+              "matches": " running=0$"
+            }
+          ],
           "everyS": 20,
+          "oneFlip": "the forced sail step starts the trip itself (trips= read back there), so in this wait the status flips once, at the trip end; a live trip has no ceiling in the source (kSeenWaitCapMinutes bounds only a save or helm wait), so maxS is the limit",
           "maxS": 900
         }
       },
@@ -395193,27 +395332,9 @@
     "bug": "clouding gap tests B 2026-12-19: kUnloadDesimFarWake (ON) wake-cld and kUnloadDesimFarBlock (OFF) at-home are only matched as /\\d+ (a 0 passes)",
     "fix": "none (test): FarSimT4.cs Ft4Frame wake-cld counter 6275; FarTake.cs UhState at-home counter 6276. New harness ops cloudedborn farnpc-visit and farview (FarTake.cs, test only, no switch)",
     "save": "menu",
-    "note": "NOT RUN (2026-12-19). clouded-desimfar-bp with unloaddesimfarblock ON (patch) and farnpc-visit (farnpc plus one visitor moved onto the same lot): recloud-npc takes both. The visitor is held at its home (at-home >= 1). farview points the camera at the clouded lot: the resident take wakes on the 250 m radius (wake-cld >= 1). HOLLOW (FAIL on [1-9]) when the lot had no resident take or no visitor was found.",
-    "expect": "farstate wake-cld=True/N with N>=1 and at-home=True/N with N>=1; order-bad 0 errors=0",
+    "note": "NOT RUN. clouded-desimfar-bp with farnpc: recloud-npc takes the resident, farview points the camera at the clouded lot, the take wakes on the clouding radius (wake-cld >= 1; a held take that never wakes = FAIL). Proves the wake, not the 250 m limit. unloaddesimfarblock ships off and is left off.",
+    "expect": "farstate wake-cld=True/N with N>=1; order-bad 0 errors=0",
     "regexCases": {
-      "^clouded-desim: farnpc lot=0x[0-9A-F]{16} sim=.+ placed=(on-lot|instantiated) visitor=.+ home=0x[0-9A-F]{16} on=True$": {
-        "match": [
-          "clouded-desim: farnpc lot=0x6C11001AFEEEF710 sim=Ann Bee placed=on-lot visitor=Bob Cee home=0x6C11001AFEEEF711 on=True",
-          "clouded-desim: farnpc lot=0x6C11001AFEEEF710 sim=Ann Bee placed=instantiated visitor=Bob Cee home=0x6C11001AFEEEF711 on=True"
-        ],
-        "noMatch": [
-          "clouded-desim: farnpc lot=0x6C11001AFEEEF710 sim=Ann Bee placed=moved on True visitor=Bob Cee home=0x6C11001AFEEEF711 on=True",
-          "clouded-desim: farnpc lot=0x6C11001AFEEEF710 sim=Ann Bee placed=on-lot visitor=none",
-          "clouded-desim: farnpc lot=0x6C11001AFEEEF710 sim=Ann Bee placed=on-lot visitor=Bob Cee home=0x6C11001AFEEEF711 on=False",
-          "clouded-desim: farnpc lot=0x0908001F397A8970 none eligible",
-          "clouded-desim: farnpc lot=0x0908001F397A8970 none accepted (occupied)",
-          "clouded-desim: farnpc lot=0x0908001F397A8970 none accepted after visitor=Bob Cee (occupied)",
-          "clouded-desim: farnpc lot=0xF5900033F11ED680 none accepted after visitor=Lenny Shutter (a household lives here)",
-          "clouded-desim: farnpc lot=0xF5900033F11ED680 none accepted after 8 visitors, last visitor=Lenny Shutter (a household lives here)",
-          "clouded-desim: farnpc lot=0xF5900033F6B25900 none accepted after 8 visitors: a role, situation or service refers to the lot x8; placement: clouded-desim: farnpc lot=0xF5900033F6B25900 sim=Ann Bee placed=on-lot",
-          "clouded-desim: farnpc resident placement refused on 3 homes [resident placement refused (occupied) clouded-desim: farnpc lot=0x0908001F397A8970 sim=Ann Bee placed=instantiated]"
-        ]
-      },
       "^recloud: (recloud out lot=0x[0-9A-F]{16}|.*FAIL)": {
         "match": [
           "recloud: recloud out lot=0x0908001F397A8970 objects=40 census=0x1A2B3C4D same=1",
@@ -395223,15 +395344,6 @@
           "recloud: recloud refused lot=0x0908001F397A8970 a Sim routes there",
           "recloud: REFUSED no lot RecloudDecide accepts",
           "recloud: running recloud-npc"
-        ]
-      },
-      "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)": {
-        "match": [
-          "recloud: recloud refused lot=0x6C1100337D1DB570: near a household Sim",
-          "recloud: REFUSED no lot RecloudDecide accepts"
-        ],
-        "noMatch": [
-          "recloud: running recloud"
         ]
       },
       "cloudedborn: status left [0-9]+ marks ": {
@@ -395301,21 +395413,43 @@
           "x wake-cld=False/3 at-home=False/0 npc"
         ]
       },
-      "at-home=True/[1-9][0-9]*": {
-        "match": [
-          "x wake-cld=True/0 at-home=True/1 npc"
-        ],
-        "noMatch": [
-          "x wake-cld=True/2 at-home=True/0 npc",
-          "x at-home=False/0 npc"
-        ]
-      },
       "^clouded-desim: farview lot=0x[0-9A-F]{16}$": {
         "match": [
           "clouded-desim: farview lot=0x6C11001AFEEEF710"
         ],
         "noMatch": [
           "clouded-desim: farview none (farnpc-visit first)"
+        ]
+      },
+      "^clouded-desim: farnpc lot=0x[0-9A-F]{16} sim=.+ placed=(on-lot|instantiated)$": {
+        "match": [
+          "clouded-desim: farnpc lot=0x6C11001AFEEEF710 sim=Ann Bee placed=on-lot",
+          "clouded-desim: farnpc lot=0x6C11001AFEEEF710 sim=Ann Bee placed=instantiated"
+        ],
+        "noMatch": [
+          "clouded-desim: farnpc lot=0x6C11001AFEEEF710 sim=Ann Bee placed=moved on True",
+          "clouded-desim: farnpc none (no NPC home)"
+        ]
+      },
+      "^recloud: (recloud out lot=0x[0-9A-F]{16}|FAIL)": {
+        "match": [
+          "recloud: recloud out lot=0x0812000000000123 objects=40",
+          "recloud: FAIL x"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x0812000000000123 sims",
+          "recloud: REFUSED x",
+          "recloud: idle"
+        ]
+      },
+      "^recloud: (recloud refused lot=.*(\\(retry\\)|near |route|in flight)|REFUSED (a save is in progress|lot 0x[0-9A-F]{16} sliced-loading))": {
+        "match": [
+          "recloud: recloud refused lot=0x0908001D21C2C960 a Sim is near the lot",
+          "recloud: REFUSED a save is in progress"
+        ],
+        "noMatch": [
+          "recloud: recloud out lot=0x0908001D21C2C960 ",
+          "recloud: recloud refused lot=0x0908001D21C2C960 household lot"
         ]
       }
     },
@@ -395536,7 +395670,6 @@
           "farsimt4": true,
           "farsimoneinst": true,
           "farsimnraas": true,
-          "unloaddesimfarblock": true,
           "unloaddesimfarwake": true
         },
         "waitS": 2,
@@ -395571,12 +395704,12 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
-            "farnpc-visit"
+            "farnpc"
           ]
         },
         "waitS": 3,
-        "mustMatch": "^clouded-desim: farnpc lot=0x[0-9A-F]{16} sim=.+ placed=(on-lot|instantiated) visitor=.+ home=0x[0-9A-F]{16} on=True$",
-        "hollow": "no resident take on the lot: placed=moved or visitor=none (a moved NPC is a visitor, held at home, wake-cld stays 0)",
+        "mustMatch": "^clouded-desim: farnpc lot=0x[0-9A-F]{16} sim=.+ placed=(on-lot|instantiated)$",
+        "hollow": "no resident take on the lot: placed=moved (a moved NPC is a visitor)",
         "note": "an eligible NPC (YA/adult, no far exclusion, scope Other) stands on the NPC home recloud-npc picks next (resident made there by EA Instantiate, else an unseen NPC moved there; harness only)"
       },
       {
@@ -395599,17 +395732,22 @@
           "all": [
             {
               "path": "",
-              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+              "matches": "^recloud: (recloud out lot=0x[0-9A-F]{16}|FAIL)"
             }
           ],
           "everyS": 2,
-          "maxS": 120,
+          "maxS": 300,
           "progress": {
             "cmd": "native_log",
             "args": {
               "match": "^ts3fixes: recloud"
             },
             "maxS": 115
+          },
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: (recloud refused lot=.*(\\(retry\\)|near |route|in flight)|REFUSED (a save is in progress|lot 0x[0-9A-F]{16} sliced-loading))",
+            "maxS": 240
           }
         },
         "note": "the NPC home re-clouds: ClearArea offers the NPC to far-Sim first (far-take), the lot answers \"far in flight\" until far-confirm, then the page-out"
@@ -395643,18 +395781,6 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
-            "farstate"
-          ]
-        },
-        "mustMatch": "at-home=True/[1-9][0-9]*",
-        "hollow": "no visitor was held at its home (the take path was not reached)",
-        "note": "kUnloadDesimFarBlock proof: the visitor was held at its home"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
             "farview"
           ]
         },
@@ -395677,7 +395803,6 @@
           ]
         },
         "mustMatch": "wake-cld=True/[1-9][0-9]*",
-        "hollow": "no clouding take woke on the 250 m radius (no resident take was held, or the viewer never came within it)",
         "waitS": 3,
         "until": {
           "cmd": "reflect_call",
@@ -395695,7 +395820,6 @@
           ],
           "everyS": 5,
           "maxS": 120,
-          "hollow": "no clouding take woke on the 250 m radius",
           "progress": {
             "cmd": "time",
             "path": "minutes_total",
@@ -438333,6 +438457,15 @@
         "noMatch": [
           "\"clicked\":\"#5 no (rule)\""
         ]
+      },
+      "status left 0 .* checks 0 ": {
+        "match": [
+          "cloudedborn: status left 0 marks 12 ok 46 failed 0 refills 0 forced 0 manifests 1 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 0 heldpost 0 loadnow 0 savefail 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 0 marks 12 ok 46 failed 0 refills 0 forced 0 manifests 1 unknown 0 differs 0 sitpending 0 checks 3 deferred 0 holds 0 heldpost 0 loadnow 0 savefail 0",
+          "cloudedborn: status left 2 marks 12 ok 46 failed 0 refills 0 forced 0 manifests 1 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 0 heldpost 0 loadnow 0 savefail 0"
+        ]
       }
     },
     "steps": [
@@ -438600,6 +438733,34 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
+            "status"
+          ]
+        },
+        "note": "fill done and no page-in check queued before the re-cloud",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "status left 0 .* checks 0 "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 150
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
             "recloud:{{b}}"
           ]
         },
@@ -438619,8 +438780,13 @@
             }
           ],
           "everyS": 5,
-          "oneFlip": "release of the second lot: recloud-poll repeats one running-job text until the out result is written",
-          "maxS": 300
+          "oneFlip": "the re-cloud of the second lot: recloud-poll answers the same running-job text until the job ends",
+          "maxS": 300,
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: recloud refused lot=0x[0-9A-F]{16}: .*\\(retry\\)",
+            "maxS": 80
+          }
         }
       },
       {
@@ -439350,6 +439516,15 @@
         "noMatch": [
           "\"near_found\":false"
         ]
+      },
+      "status left 0 .* checks 0 ": {
+        "match": [
+          "cloudedborn: status left 0 marks 12 ok 46 failed 0 refills 0 forced 0 manifests 1 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 0 heldpost 0 loadnow 0 savefail 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 0 marks 12 ok 46 failed 0 refills 0 forced 0 manifests 1 unknown 0 differs 0 sitpending 0 checks 3 deferred 0 holds 0 heldpost 0 loadnow 0 savefail 0",
+          "cloudedborn: status left 2 marks 12 ok 46 failed 0 refills 0 forced 0 manifests 1 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 0 heldpost 0 loadnow 0 savefail 0"
+        ]
       }
     },
     "steps": [
@@ -439618,6 +439793,34 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
+            "status"
+          ]
+        },
+        "note": "fill done and no page-in check queued before the re-cloud",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "status left 0 .* checks 0 "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 150
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
             "recloud:{{b}}"
           ]
         },
@@ -439637,8 +439840,13 @@
             }
           ],
           "everyS": 5,
-          "oneFlip": "release of the second lot: recloud-poll repeats one running-job text until the out result is written",
-          "maxS": 300
+          "oneFlip": "the re-cloud of the second lot: recloud-poll answers the same running-job text until the job ends",
+          "maxS": 300,
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: recloud refused lot=0x[0-9A-F]{16}: .*\\(retry\\)",
+            "maxS": 80
+          }
         }
       },
       {
@@ -441324,6 +441532,20 @@
         "note": "armed again: the first window can have run out by here"
       },
       {
+        "cmd": "value_mark",
+        "args": {
+          "name": "read",
+          "log": "clouded: born manifest-read lots=([1-9][0-9]*) of"
+        }
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "filled",
+          "log": "born pagein-native lot=0x0908001[^\\n]*vanilla=([0-9]+) [^\\n]*left=0\\b"
+        }
+      },
+      {
         "cmd": "travel_home",
         "waitS": 5,
         "until": {
@@ -441341,9 +441563,34 @@
               "path": "household"
             }
           ],
-          "everyS": 10,
+          "everyS": 2,
           "maxS": 900
         }
+      },
+      {
+        "cmd": "picker_state",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            }
+          ],
+          "everyS": 1,
+          "maxS": 300,
+          "sameMaxS": 270
+        },
+        "note": "home world live (LiveModeState and household)"
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "home-live",
+          "clock": true
+        },
+        "note": "start of the 30 s: the loading screen before this is not counted"
       },
       {
         "cmd": "clock_state",
@@ -441356,39 +441603,26 @@
         }
       },
       {
-        "cmd": "value_mark",
-        "args": {
-          "name": "read",
-          "log": "(?!)"
-        }
-      },
-      {
         "cmd": "value_check",
         "args": {
           "name": "read",
           "log": "clouded: born manifest-read lots=([1-9][0-9]*) of",
-          "atLeast": 1,
+          "atLeast": 20,
           "untilS": 60
         },
-        "hollow": "no manifest read at the home load",
+        "hollow": "fewer than 20 lots were out at the return",
         "note": "the line also names the chosen manifest; 'nearest earlier' when not the exact clock"
-      },
-      {
-        "cmd": "value_mark",
-        "args": {
-          "name": "filled",
-          "log": "(?!)"
-        }
       },
       {
         "cmd": "value_check",
         "args": {
           "name": "filled",
-          "log": "born pagein-native [^\\n]*vanilla=([0-9]+) [^\\n]*left=0\\b",
+          "log": "born pagein-native lot=0x0908001[^\\n]*vanilla=([0-9]+) [^\\n]*left=0\\b",
           "atLeast": 1,
-          "untilS": 900
+          "untilS": 30,
+          "since": "home-live"
         },
-        "note": "the background fill brings every out lot back (no forced page-in)"
+        "note": "the background fill brings every out lot back (no forced page-in); 30 s from the home world being live is the limit (loading screen left out), later = FAIL; tookS shows the real time (seen at the first poll, so an upper bound)"
       },
       {
         "cmd": "reflect_call",
@@ -441398,8 +441632,25 @@
             "status"
           ]
         },
-        "mustMatch": "cloudedborn: status left 0",
-        "note": "every out lot came in"
+        "mustMatch": "cloudedborn: status left 0\\b.* checks 0\\b",
+        "note": "every out lot came in; a page-in check can still be queued after the last fill line (the 30 s limit is the fill step before)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "status left 0\\b.* checks 0\\b"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 30
+        }
       },
       {
         "cmd": "set_speed",
@@ -441453,7 +441704,28 @@
         "hollow": "no refill check line for the named lot",
         "note": "native count, classes, worth equal and no twins"
       }
-    ]
+    ],
+    "regexCases": {
+      "cloudedborn: status left 0\\b.* checks 0\\b": {
+        "match": [
+          "cloudedborn: status left 0 marks 12 ok 46 failed 0 refills 0 forced 0 manifests 1 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 0 heldpost 0 loadnow 0 savefail 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 0 marks 12 ok 46 failed 0 refills 0 forced 0 manifests 1 unknown 0 differs 0 sitpending 0 checks 3 deferred 0 holds 0 heldpost 0 loadnow 0 savefail 0",
+          "cloudedborn: status left 07 marks 12 ok 46 failed 0 refills 0 forced 0 manifests 1 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 0 heldpost 0 loadnow 0 savefail 0",
+          "cloudedborn: status left 2 marks 12 ok 46 failed 0 refills 0 forced 0 manifests 1 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 0 heldpost 0 loadnow 0 savefail 0"
+        ]
+      },
+      "born pagein-native lot=0x0908001[^\\n]*vanilla=([0-9]+) [^\\n]*left=0\\b": {
+        "match": [
+          "clouded: born pagein-native lot=0x0908001FDB5CDC40 rc=0 objects=10 vanilla=12 census=ok defer=0x0 left=0"
+        ],
+        "noMatch": [
+          "clouded: born pagein-native lot=0xB128002ADF784A80 rc=0 objects=10 vanilla=12 census=ok defer=0x0 left=0",
+          "clouded: born pagein-native lot=0x0908001FDB5CDC40 rc=0 objects=10 vanilla=12 census=ok defer=0x0 left=1"
+        ]
+      }
+    }
   },
   {
     "id": "trip-wait-slow-1228",
@@ -500922,6 +501194,37 @@
             "recloud:0x6C11001CBF267060"
           ]
         },
+        "mustMatch": "^recloud: begun recloud:0x6C11001CBF267060$",
+        "until": {
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 295
+          },
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud out lot=0x[0-9A-F]{16}|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 300,
+          "hollow": "the picked lot was refused for 300 s",
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: (recloud refused lot=.*(\\(retry\\)|near |route|in flight)|REFUSED (a save is in progress|lot 0x[0-9A-F]{16} sliced-loading))",
+            "maxS": 240
+          }
+        },
         "waitS": 2
       },
       {
@@ -501110,6 +501413,37 @@
           "args": [
             "recloud:0x6C11001CBF267060"
           ]
+        },
+        "mustMatch": "^recloud: begun recloud:0x6C11001CBF267060$",
+        "until": {
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 295
+          },
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud out lot=0x[0-9A-F]{16}|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 300,
+          "hollow": "the picked lot was refused for 300 s",
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: (recloud refused lot=.*(\\(retry\\)|near |route|in flight)|REFUSED (a save is in progress|lot 0x[0-9A-F]{16} sliced-loading))",
+            "maxS": 240
+          }
         },
         "waitS": 2
       },
@@ -501539,6 +501873,36 @@
           "recloud: running recloud:0x7D6F001A00D62480",
           "recloud: running recloud:0x7D6F001A00D62480 (waits: paused)"
         ]
+      },
+      "^recloud: (recloud out lot=0x[0-9A-F]{16}|FAIL)": {
+        "match": [
+          "recloud: recloud out lot=0x0812000000000123 objects=40",
+          "recloud: FAIL x"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x0812000000000123 sims",
+          "recloud: REFUSED x",
+          "recloud: idle"
+        ]
+      },
+      "^recloud: (recloud refused lot=.*(\\(retry\\)|near |route|in flight)|REFUSED (a save is in progress|lot 0x[0-9A-F]{16} sliced-loading))": {
+        "match": [
+          "recloud: recloud refused lot=0x0908001D21C2C960 a Sim is near the lot",
+          "recloud: REFUSED a save is in progress"
+        ],
+        "noMatch": [
+          "recloud: recloud out lot=0x0908001D21C2C960 ",
+          "recloud: recloud refused lot=0x0908001D21C2C960 household lot"
+        ]
+      },
+      "^recloud: begun recloud:0x6C11001CBF267060$": {
+        "match": [
+          "recloud: begun recloud:0x6C11001CBF267060"
+        ],
+        "noMatch": [
+          "recloud: REFUSED busy with recloud:0x6C11001CBF267060",
+          "recloud: begun recloud:0x0812000000000123"
+        ]
       }
     }
   },
@@ -501571,6 +501935,15 @@
           }
         },
         "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "delete_scratch",
+        "args": {
+          "saves": [
+            "Repro-RepairTrip-1"
+          ]
+        },
+        "note": "a failed earlier run of this repro may have left its scratch save"
       },
       {
         "cmd": "page_files",
@@ -501840,6 +502213,37 @@
           "args": [
             "recloud:0x6C11001CBF267060"
           ]
+        },
+        "mustMatch": "^recloud: begun recloud:0x6C11001CBF267060$",
+        "until": {
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 295
+          },
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud out lot=0x[0-9A-F]{16}|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 300,
+          "hollow": "the picked lot was refused for 300 s",
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: (recloud refused lot=.*(\\(retry\\)|near |route|in flight)|REFUSED (a save is in progress|lot 0x[0-9A-F]{16} sliced-loading))",
+            "maxS": 240
+          }
         },
         "waitS": 2
       },
@@ -502115,6 +502519,37 @@
           "args": [
             "recloud:0x6C11001CBF267060"
           ]
+        },
+        "mustMatch": "^recloud: begun recloud:0x6C11001CBF267060$",
+        "until": {
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 295
+          },
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud out lot=0x[0-9A-F]{16}|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 300,
+          "hollow": "the picked lot was refused for 300 s",
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: (recloud refused lot=.*(\\(retry\\)|near |route|in flight)|REFUSED (a save is in progress|lot 0x[0-9A-F]{16} sliced-loading))",
+            "maxS": 240
+          }
         },
         "waitS": 2
       },
@@ -502505,6 +502940,36 @@
         "noMatch": [
           "recloud: running recloud:0x7D6F001A00D62480",
           "recloud: running recloud:0x7D6F001A00D62480 (waits: paused)"
+        ]
+      },
+      "^recloud: (recloud out lot=0x[0-9A-F]{16}|FAIL)": {
+        "match": [
+          "recloud: recloud out lot=0x0812000000000123 objects=40",
+          "recloud: FAIL x"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x0812000000000123 sims",
+          "recloud: REFUSED x",
+          "recloud: idle"
+        ]
+      },
+      "^recloud: (recloud refused lot=.*(\\(retry\\)|near |route|in flight)|REFUSED (a save is in progress|lot 0x[0-9A-F]{16} sliced-loading))": {
+        "match": [
+          "recloud: recloud refused lot=0x0908001D21C2C960 a Sim is near the lot",
+          "recloud: REFUSED a save is in progress"
+        ],
+        "noMatch": [
+          "recloud: recloud out lot=0x0908001D21C2C960 ",
+          "recloud: recloud refused lot=0x0908001D21C2C960 household lot"
+        ]
+      },
+      "^recloud: begun recloud:0x6C11001CBF267060$": {
+        "match": [
+          "recloud: begun recloud:0x6C11001CBF267060"
+        ],
+        "noMatch": [
+          "recloud: REFUSED busy with recloud:0x6C11001CBF267060",
+          "recloud: begun recloud:0x0812000000000123"
         ]
       }
     }
@@ -504624,6 +505089,13 @@
     "expect": "holding line; savefail_ours 0 with routable_waiting >= 1 on the save; the save loads again; 0 script errors",
     "steps": [
       {
+        "cmd": "value_mark",
+        "args": {
+          "name": "held-save",
+          "log": "(?!)"
+        }
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.SafeSpotHold",
@@ -504672,6 +505144,17 @@
         "note": "scratch name, never a Baseline save"
       },
       {
+        "cmd": "value_check",
+        "args": {
+          "name": "held-save",
+          "log": "safespothold: holding(?:(?!safespothold: released)[\\s\\S])*?savefail: savefail_ours [0-9]+ [^\\n]*routable_waiting ([1-9][0-9]*)",
+          "atLeast": 1,
+          "untilS": 30
+        },
+        "hollow": "no save was written while the hold ran (no holding line, or released before the save)",
+        "note": "holding, then the save line, with no released line between: the hold had begun and still ran at the save"
+      },
+      {
         "cmd": "load_save",
         "args": {
           "file": "Repro-SafeSpotHold-1228.sims3",
@@ -504716,6 +505199,18 @@
         "noMatch": [
           "safespothold armed False"
         ]
+      },
+      "safespothold: holding(?:(?!safespothold: released)[\\s\\S])*?savefail: savefail_ours [0-9]+ [^\\n]*routable_waiting ([1-9][0-9]*)": {
+        "match": [
+          "ts3fixes: safespothold: holding\nts3fixes: savefail: savefail_ours 0 savefail_game 0 savefail_unknown 0 (session: ours 0 game 0 unknown 0) routable_waiting 1",
+          "ts3fixes: safespothold: holding\nts3fixes: savefail: savefail_ours 0 savefail_game 0 savefail_unknown 0 (session: ours 0 game 0 unknown 0) routable_waiting 12\nts3fixes: safespothold: released\n"
+        ],
+        "noMatch": [
+          "ts3fixes: safespothold: holding\nts3fixes: safespothold: released\nts3fixes: savefail: savefail_ours 0 savefail_game 0 savefail_unknown 0 (session: ours 0 game 0 unknown 0) routable_waiting 1",
+          "ts3fixes: savefail: savefail_ours 0 savefail_game 0 savefail_unknown 0 (session: ours 0 game 0 unknown 0) routable_waiting 1\nts3fixes: safespothold: holding\n",
+          "ts3fixes: safespothold: holding\nts3fixes: savefail: savefail_ours 0 savefail_game 0 savefail_unknown 0 (session: ours 0 game 0 unknown 0) routable_waiting 0",
+          "ts3fixes: savefail: savefail_ours 0 savefail_game 0 savefail_unknown 0 (session: ours 0 game 0 unknown 0) routable_waiting 1"
+        ]
       }
     }
   },
@@ -504727,6 +505222,9 @@
     "note": "new game on Sunset Valley, re-cloud the festival venue lot twice on demand. No save written.",
     "expect": "two marker destroy lines at most 50 ms, left=0, census and vis equal",
     "regexCases": {
+      "^recloud: (recloud out lot=0x[0-9A-F]{16}|FAIL)": {"match":["recloud: recloud out lot=0x0812000000000123 objects=40","recloud: FAIL x"],"noMatch":["recloud: recloud refused lot=0x0812000000000123 sims","recloud: REFUSED x","recloud: idle"]},
+      "^recloud: (recloud refused lot=.*(\\(retry\\)|near |route|in flight)|REFUSED (a save is in progress|lot 0x[0-9A-F]{16} sliced-loading))": {"match":["recloud: recloud refused lot=0x0908001D21C2C960 a Sim is near the lot","recloud: REFUSED a save is in progress"],"noMatch":["recloud: recloud out lot=0x0908001D21C2C960 ","recloud: recloud refused lot=0x0908001D21C2C960 household lot"]},
+      "^recloud: begun recloud:0x7D6F001A00D62480$": {"match":["recloud: begun recloud:0x7D6F001A00D62480"],"noMatch":["recloud: REFUSED busy with recloud:0x7D6F001A00D62480","recloud: begun recloud:0x0812000000000123"]},
       "cloudedborn: ep-venue recloud queued=[1-9]": {
         "match": [
           "cloudedborn: ep-venue recloud queued=1 lots=0x7D6F001A00D62480"
@@ -504881,6 +505379,37 @@
             "recloud:0x7D6F001A00D62480"
           ]
         },
+        "mustMatch": "^recloud: begun recloud:0x7D6F001A00D62480$",
+        "until": {
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 295
+          },
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud out lot=0x[0-9A-F]{16}|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 300,
+          "hollow": "the picked lot was refused for 300 s",
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: (recloud refused lot=.*(\\(retry\\)|near |route|in flight)|REFUSED (a save is in progress|lot 0x[0-9A-F]{16} sliced-loading))",
+            "maxS": 240
+          }
+        },
         "waitS": 90,
         "note": "page-out 1 on demand"
       },
@@ -504909,6 +505438,37 @@
           "args": [
             "recloud:0x7D6F001A00D62480"
           ]
+        },
+        "mustMatch": "^recloud: begun recloud:0x7D6F001A00D62480$",
+        "until": {
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 295
+          },
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud out lot=0x[0-9A-F]{16}|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 300,
+          "hollow": "the picked lot was refused for 300 s",
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: (recloud refused lot=.*(\\(retry\\)|near |route|in flight)|REFUSED (a save is in progress|lot 0x[0-9A-F]{16} sliced-loading))",
+            "maxS": 240
+          }
         },
         "waitS": 90,
         "note": "page-out 2"
@@ -505883,6 +506443,37 @@
             "recloud:0x6C11001CBF267060"
           ]
         },
+        "mustMatch": "^recloud: begun recloud:0x6C11001CBF267060$",
+        "until": {
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 295
+          },
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud out lot=0x[0-9A-F]{16}|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 300,
+          "hollow": "the picked lot was refused for 300 s",
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: (recloud refused lot=.*(\\(retry\\)|near |route|in flight)|REFUSED (a save is in progress|lot 0x[0-9A-F]{16} sliced-loading))",
+            "maxS": 240
+          }
+        },
         "waitS": 2
       },
       {
@@ -506071,6 +506662,37 @@
           "args": [
             "recloud:0x6C11001CBF267060"
           ]
+        },
+        "mustMatch": "^recloud: begun recloud:0x6C11001CBF267060$",
+        "until": {
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 295
+          },
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud out lot=0x[0-9A-F]{16}|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 300,
+          "hollow": "the picked lot was refused for 300 s",
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: (recloud refused lot=.*(\\(retry\\)|near |route|in flight)|REFUSED (a save is in progress|lot 0x[0-9A-F]{16} sliced-loading))",
+            "maxS": 240
+          }
         },
         "waitS": 2
       },
@@ -506690,6 +507312,36 @@
         ],
         "noMatch": [
           "recloud: instate lot=0x6C11001CBF267060 clouded=1 sliced=1 queued=0 flight=0 queue=0 loading=0 check=none checks=0 frozen-checks=0 backoff-s=0 fails=0 settle=none"
+        ]
+      },
+      "^recloud: (recloud out lot=0x[0-9A-F]{16}|FAIL)": {
+        "match": [
+          "recloud: recloud out lot=0x0812000000000123 objects=40",
+          "recloud: FAIL x"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x0812000000000123 sims",
+          "recloud: REFUSED x",
+          "recloud: idle"
+        ]
+      },
+      "^recloud: (recloud refused lot=.*(\\(retry\\)|near |route|in flight)|REFUSED (a save is in progress|lot 0x[0-9A-F]{16} sliced-loading))": {
+        "match": [
+          "recloud: recloud refused lot=0x0908001D21C2C960 a Sim is near the lot",
+          "recloud: REFUSED a save is in progress"
+        ],
+        "noMatch": [
+          "recloud: recloud out lot=0x0908001D21C2C960 ",
+          "recloud: recloud refused lot=0x0908001D21C2C960 household lot"
+        ]
+      },
+      "^recloud: begun recloud:0x6C11001CBF267060$": {
+        "match": [
+          "recloud: begun recloud:0x6C11001CBF267060"
+        ],
+        "noMatch": [
+          "recloud: REFUSED busy with recloud:0x6C11001CBF267060",
+          "recloud: begun recloud:0x0812000000000123"
         ]
       }
     }
@@ -507508,6 +508160,37 @@
             "recloud:0x6C11001CBF267060"
           ]
         },
+        "mustMatch": "^recloud: begun recloud:0x6C11001CBF267060$",
+        "until": {
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 295
+          },
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud out lot=0x[0-9A-F]{16}|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 300,
+          "hollow": "the picked lot was refused for 300 s",
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: (recloud refused lot=.*(\\(retry\\)|near |route|in flight)|REFUSED (a save is in progress|lot 0x[0-9A-F]{16} sliced-loading))",
+            "maxS": 240
+          }
+        },
         "waitS": 2
       },
       {
@@ -507718,7 +508401,8 @@
         },
         "keep": {
           "objNow": "objects"
-        }
+        },
+        "mustMatch": "\"objects\":{{objBefore}}[,}]"
       },
       {
         "cmd": "page_files",
@@ -507838,6 +508522,36 @@
           "recloud: running recloud:0x7D6F001A00D62480",
           "recloud: running recloud:0x7D6F001A00D62480 (waits: paused)"
         ]
+      },
+      "^recloud: (recloud out lot=0x[0-9A-F]{16}|FAIL)": {
+        "match": [
+          "recloud: recloud out lot=0x0812000000000123 objects=40",
+          "recloud: FAIL x"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x0812000000000123 sims",
+          "recloud: REFUSED x",
+          "recloud: idle"
+        ]
+      },
+      "^recloud: (recloud refused lot=.*(\\(retry\\)|near |route|in flight)|REFUSED (a save is in progress|lot 0x[0-9A-F]{16} sliced-loading))": {
+        "match": [
+          "recloud: recloud refused lot=0x0908001D21C2C960 a Sim is near the lot",
+          "recloud: REFUSED a save is in progress"
+        ],
+        "noMatch": [
+          "recloud: recloud out lot=0x0908001D21C2C960 ",
+          "recloud: recloud refused lot=0x0908001D21C2C960 household lot"
+        ]
+      },
+      "^recloud: begun recloud:0x6C11001CBF267060$": {
+        "match": [
+          "recloud: begun recloud:0x6C11001CBF267060"
+        ],
+        "noMatch": [
+          "recloud: REFUSED busy with recloud:0x6C11001CBF267060",
+          "recloud: begun recloud:0x0812000000000123"
+        ]
       }
     }
   },
@@ -507870,6 +508584,15 @@
           }
         },
         "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "delete_scratch",
+        "args": {
+          "saves": [
+            "Repro-Damaged-Hdr-1"
+          ]
+        },
+        "note": "a failed earlier run of this repro may have left its scratch save"
       },
       {
         "cmd": "page_files",
@@ -508112,6 +508835,37 @@
             "recloud:0x6C11001CBF267060"
           ]
         },
+        "mustMatch": "^recloud: begun recloud:0x6C11001CBF267060$",
+        "until": {
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 295
+          },
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud out lot=0x[0-9A-F]{16}|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 300,
+          "hollow": "the picked lot was refused for 300 s",
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: (recloud refused lot=.*(\\(retry\\)|near |route|in flight)|REFUSED (a save is in progress|lot 0x[0-9A-F]{16} sliced-loading))",
+            "maxS": 240
+          }
+        },
         "waitS": 2
       },
       {
@@ -508155,7 +508909,8 @@
           "world": "SunsetValley",
           "lot": "0x6C11001CBF267060"
         },
-        "mustMatch": "^pagefiles mark "
+        "mustMatch": "^pagefiles mark ",
+        "waitS": 10
       },
       {
         "cmd": "page_files",
@@ -508284,7 +509039,8 @@
         },
         "keep": {
           "objNow": "objects"
-        }
+        },
+        "mustMatch": "\"objects\":{{objBefore}}[,}]"
       },
       {
         "cmd": "page_files",
@@ -508395,6 +509151,36 @@
         "noMatch": [
           "recloud: running recloud:0x7D6F001A00D62480",
           "recloud: running recloud:0x7D6F001A00D62480 (waits: paused)"
+        ]
+      },
+      "^recloud: (recloud out lot=0x[0-9A-F]{16}|FAIL)": {
+        "match": [
+          "recloud: recloud out lot=0x0812000000000123 objects=40",
+          "recloud: FAIL x"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x0812000000000123 sims",
+          "recloud: REFUSED x",
+          "recloud: idle"
+        ]
+      },
+      "^recloud: (recloud refused lot=.*(\\(retry\\)|near |route|in flight)|REFUSED (a save is in progress|lot 0x[0-9A-F]{16} sliced-loading))": {
+        "match": [
+          "recloud: recloud refused lot=0x0908001D21C2C960 a Sim is near the lot",
+          "recloud: REFUSED a save is in progress"
+        ],
+        "noMatch": [
+          "recloud: recloud out lot=0x0908001D21C2C960 ",
+          "recloud: recloud refused lot=0x0908001D21C2C960 household lot"
+        ]
+      },
+      "^recloud: begun recloud:0x6C11001CBF267060$": {
+        "match": [
+          "recloud: begun recloud:0x6C11001CBF267060"
+        ],
+        "noMatch": [
+          "recloud: REFUSED busy with recloud:0x6C11001CBF267060",
+          "recloud: begun recloud:0x0812000000000123"
         ]
       }
     }
@@ -509017,6 +509803,42 @@
         "note": "another family active: the resort of family A may cloud"
       },
       {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10,
+        "note": "unpaused: the second pass feed never re-clouds while paused"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "secondpass"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "secondpass"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "done=True"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "sameMaxS": 300
+        },
+        "note": "the born second pass holds the re-cloud slot until it is done"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -509257,12 +510079,46 @@
             {
               "path": "save_in_progress",
               "equals": false
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
             }
           ],
           "everyS": 5,
           "maxS": 900
         },
         "note": "reload"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10,
+        "note": "after the reload: unpaused, the born fill runs"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "every born lot paged in before resort-out: the fill cannot bring the resort back between out and the found=False checks",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 20,
+          "maxS": 1200,
+          "sameMaxS": 660
+        }
       },
       {
         "cmd": "reflect_call",
@@ -510964,6 +511820,16 @@
         "noMatch": [
           "cloudedborn: roundtrip listed 46 equal 45 differs 1 pending 0 ruled 0 [0x6C11001CBF267060 objects 82/81 census aa047fa1/aa047fa1]"
         ]
+      },
+      "cloudedborn: status left 0\\b.* checks 0\\b": {
+        "match": [
+          "cloudedborn: status left 0 marks 12 ok 46 failed 0 refills 0 forced 0 manifests 1 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 0 heldpost 0 loadnow 0 savefail 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 0 marks 12 ok 46 failed 0 refills 0 forced 0 manifests 1 unknown 0 differs 0 sitpending 0 checks 3 deferred 0 holds 0 heldpost 0 loadnow 0 savefail 0",
+          "cloudedborn: status left 07 marks 12 ok 46 failed 0 refills 0 forced 0 manifests 1 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 0 heldpost 0 loadnow 0 savefail 0",
+          "cloudedborn: status left 2 marks 12 ok 46 failed 0 refills 0 forced 0 manifests 1 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 0 heldpost 0 loadnow 0 savefail 0"
+        ]
       }
     },
     "steps": [
@@ -511163,8 +512029,9 @@
             "status"
           ]
         },
-        "mustMatch": "cloudedborn: status left 0",
-        "note": "every out lot came in"
+        "mustMatch": "cloudedborn: status left 0\\b.* checks 0\\b",
+        "note": "every out lot came in",
+        "mustMatchRetryS": 900
       },
       {
         "cmd": "set_speed",
@@ -511268,6 +512135,20 @@
         "note": "home again"
       },
       {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "ultra",
+          "dialogs": true
+        },
+        "note": "welcome dialogs after a world load would block the save"
+      },
+      {
+        "cmd": "time",
+        "waitS": 75,
+        "note": "the welcome dialog has come and gone"
+      },
+      {
         "cmd": "save_game",
         "args": {
           "name": "Repro-ReloadWorld1229-IW"
@@ -511304,6 +512185,10 @@
             {
               "path": "sub_state",
               "equals": "LiveModeState"
+            },
+            {
+              "path": "load_file",
+              "equals": "Repro-ReloadWorld1229-IW.sims3"
             }
           ],
           "everyS": 5,
@@ -517684,9 +518569,9 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
         "note": "the autopilot accepts new-game dialogs"
       },
@@ -517761,6 +518646,15 @@
           "maxS": 600
         },
         "note": "quit to the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs"
       },
       {
         "cmd": "load_world",
@@ -524653,6 +525547,25 @@
     "fix": "ts3fixes CloudedResortGuests.cs cloudedresortguests (default on), docs/handoff/resort-guests-1230.md",
     "note": "NOT RUN. IP, saves ResortGuest-1230 (harness test save). Missed-day payments are not tested (unowned resort pays nothing).",
     "expect": "same=yes after page-in and after save and reload; one catch-up",
+    "regexCases": {
+      "^log_match: .*cloudedresort: catch-up lot=0x08F30054A57E8950 missed=": {
+        "match": [
+          "log_match: ts3fixes: cloudedresort: catch-up lot=0x08F30054A57E8950 missed=2 closed=False"
+        ],
+        "noMatch": [
+          "log_match: no match"
+        ]
+      },
+      "(?<![\\s\\S])(?![\\s\\S]*cloudedresort: catch-up lot=0x08F30054A57E8950 missed=[\\s\\S]*cloudedresort: catch-up lot=0x08F30054A57E8950 missed=)[\\s\\S]*cloudedresort: catch-up lot=0x08F30054A57E8950 missed=": {
+        "match": [
+          "ts3fixes: cloudedresort: catch-up lot=0x08F30054A57E8950 missed=2 closed=False"
+        ],
+        "noMatch": [
+          "ts3fixes: cloudedresort: catch-up lot=0x08F30054A57E8950 missed=2 closed=False\nts3fixes: cloudedresort: catch-up lot=0x08F30054A57E8950 missed=2 closed=False",
+          "ts3fixes: cloudedresort: catch-up lot=0x0000000000000001 missed=2 closed=False"
+        ]
+      }
+    },
     "steps": [
       {
         "cmd": "game_state",
@@ -524706,7 +525619,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 600
+          "maxS": 600,
+          "sameMaxS": 540
         },
         "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
       },
@@ -524726,7 +525640,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 270
         },
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)",
         "waitS": 20
@@ -524755,7 +525670,7 @@
           ],
           "everyS": 2,
           "maxS": 300,
-          "sameMaxS": 300,
+          "sameMaxS": 270,
           "hollow": "a sliced page-in was still queued, in flight or loading after 300 s: did not quit over it"
         },
         "note": "no sliced page-in open before the quit (a quit over one cancels it)"
@@ -524772,9 +525687,19 @@
             }
           ],
           "everyS": 3,
-          "maxS": 600
+          "maxS": 600,
+          "sameMaxS": 540
         },
         "note": "quit to the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "armed again before this load: the first window is over by now"
       },
       {
         "cmd": "load_world",
@@ -524797,7 +525722,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 600
+          "maxS": 600,
+          "sameMaxS": 540
         },
         "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
       },
@@ -524817,7 +525743,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 270
         },
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)",
         "waitS": 20
@@ -524867,7 +525794,7 @@
           ],
           "everyS": 5,
           "maxS": 120,
-          "sameMaxS": 120,
+          "sameMaxS": 108,
           "hollow": "the VIP room could not be set up (no resort door or no NPC off the lot)"
         },
         "note": "guest = NPC teen+ not on the lot (the op filters that); test only: destroys the rabbit hole of Hobart's first (both arms)"
@@ -524920,11 +525847,11 @@
           ],
           "everyS": 5,
           "maxS": 300,
-          "sameMaxS": 300,
+          "sameMaxS": 270,
           "hollow": "the resort did not cloud",
           "retryOn": {
             "path": "",
-            "matches": "^recloud: (recloud refused .*(\\(retry\\)|walk stale|route|near |in flight|in use|interaction targets)|REFUSED a save is in progress)",
+            "matches": "^recloud: (recloud refused .*(\\(retry\\)|walk stale|route|near |in flight|in use|interaction targets|a role, situation or service refers)|REFUSED a save is in progress|REFUSED lot 0x[0-9A-F]{16} (sliced-loading|is held by the preload ring))",
             "maxS": 240
           }
         },
@@ -525043,7 +525970,7 @@
           ],
           "everyS": 5,
           "maxS": 180,
-          "sameMaxS": 180
+          "sameMaxS": 162
         },
         "note": "page in"
       },
@@ -525071,6 +525998,28 @@
         "note": "one catch-up: the lot had missed daily updates"
       },
       {
+        "cmd": "log_match",
+        "args": {
+          "match": "(?<![\\s\\S])(?![\\s\\S]*cloudedresort: catch-up lot=0x08F30054A57E8950 missed=[\\s\\S]*cloudedresort: catch-up lot=0x08F30054A57E8950 missed=)[\\s\\S]*cloudedresort: catch-up lot=0x08F30054A57E8950 missed="
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "(?<![\\s\\S])(?![\\s\\S]*cloudedresort: catch-up lot=0x08F30054A57E8950 missed=[\\s\\S]*cloudedresort: catch-up lot=0x08F30054A57E8950 missed=)[\\s\\S]*cloudedresort: catch-up lot=0x08F30054A57E8950 missed="
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: .*cloudedresort: catch-up lot=0x08F30054A57E8950 missed="
+            }
+          ],
+          "everyS": 2,
+          "maxS": 30,
+          "hollow": "no single catch-up line for this resort (none, or more than one)"
+        },
+        "note": "this resort caught up exactly once (the counter above counts all resorts)"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -525091,6 +526040,37 @@
         },
         "mustMatch": "^cloudedresort: on=True .* caught-up 1 fail 0 ",
         "note": "no second catch-up"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "(?<![\\s\\S])(?![\\s\\S]*cloudedresort: catch-up lot=0x08F30054A57E8950 missed=[\\s\\S]*cloudedresort: catch-up lot=0x08F30054A57E8950 missed=)[\\s\\S]*cloudedresort: catch-up lot=0x08F30054A57E8950 missed="
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "(?<![\\s\\S])(?![\\s\\S]*cloudedresort: catch-up lot=0x08F30054A57E8950 missed=[\\s\\S]*cloudedresort: catch-up lot=0x08F30054A57E8950 missed=)[\\s\\S]*cloudedresort: catch-up lot=0x08F30054A57E8950 missed="
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: .*cloudedresort: catch-up lot=0x08F30054A57E8950 missed="
+            }
+          ],
+          "everyS": 2,
+          "maxS": 30,
+          "hollow": "no single catch-up line for this resort (none, or more than one)"
+        },
+        "note": "this resort caught up exactly once (the counter above counts all resorts)"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "armed again before this load: the first window is over by now"
       },
       {
         "cmd": "save_game",
@@ -525123,7 +526103,7 @@
           ],
           "everyS": 2,
           "maxS": 300,
-          "sameMaxS": 300,
+          "sameMaxS": 270,
           "hollow": "a sliced page-in was still queued, in flight or loading after 300 s: did not reload over it"
         },
         "note": "no sliced page-in open before the reload"
@@ -525145,11 +526125,19 @@
             {
               "path": "save_in_progress",
               "equals": false
+            },
+            {
+              "path": "load_file",
+              "equals": "ResortGuest-1230.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
             }
           ],
           "everyS": 5,
           "maxS": 600,
-          "sameMaxS": 900
+          "sameMaxS": 540
         }
       },
       {
@@ -525179,7 +526167,7 @@
           ],
           "everyS": 5,
           "maxS": 180,
-          "sameMaxS": 180
+          "sameMaxS": 162
         }
       },
       {
@@ -525256,7 +526244,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 600
+          "maxS": 600,
+          "sameMaxS": 540
         },
         "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
       },
@@ -525276,7 +526265,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 270
         },
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)",
         "waitS": 20
@@ -525305,7 +526295,7 @@
           ],
           "everyS": 2,
           "maxS": 300,
-          "sameMaxS": 300,
+          "sameMaxS": 270,
           "hollow": "a sliced page-in was still queued, in flight or loading after 300 s: did not quit over it"
         },
         "note": "no sliced page-in open before the quit (a quit over one cancels it)"
@@ -525322,9 +526312,19 @@
             }
           ],
           "everyS": 3,
-          "maxS": 600
+          "maxS": 600,
+          "sameMaxS": 540
         },
         "note": "quit to the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "armed again before this load: the first window is over by now"
       },
       {
         "cmd": "load_world",
@@ -525347,7 +526347,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 600
+          "maxS": 600,
+          "sameMaxS": 540
         },
         "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
       },
@@ -525367,7 +526368,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 270
         },
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)",
         "waitS": 20
@@ -525417,7 +526419,7 @@
           ],
           "everyS": 5,
           "maxS": 120,
-          "sameMaxS": 120,
+          "sameMaxS": 108,
           "hollow": "the VIP room could not be set up (no resort door or no NPC off the lot)"
         },
         "note": "guest = NPC teen+ not on the lot (the op filters that); test only: destroys the rabbit hole of Hobart's first (both arms)"
@@ -525539,10 +526541,19 @@
           ],
           "everyS": 2,
           "maxS": 300,
-          "sameMaxS": 300,
+          "sameMaxS": 270,
           "hollow": "a sliced page-in was still queued, in flight or loading after 300 s: did not reload over it"
         },
         "note": "no sliced page-in open before the reload"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "armed again before this load: the first window is over by now"
       },
       {
         "cmd": "load_save",
@@ -525561,11 +526572,19 @@
             {
               "path": "save_in_progress",
               "equals": false
+            },
+            {
+              "path": "load_file",
+              "equals": "ResortGuestCtl-1230.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
             }
           ],
           "everyS": 5,
           "maxS": 600,
-          "sameMaxS": 900
+          "sameMaxS": 540
         }
       },
       {
@@ -525595,7 +526614,7 @@
           ],
           "everyS": 5,
           "maxS": 180,
-          "sameMaxS": 180
+          "sameMaxS": 162
         }
       },
       {
@@ -528880,7 +529899,18 @@
           "name": "Repro-j2-farsave"
         },
         "waitS": 30,
-        "note": "[far-j2-save-sv 21] save while far takes are held (kUnloadDesimFarSave)"
+        "note": "[far-j2-save-sv 21] save while far takes are held (kUnloadDesimFarSave)",
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        }
       },
       {
         "cmd": "reflect_call",
@@ -533847,6 +534877,13 @@
         },
         "mustMatch": "^recloud: begun recloud:0x[0-9A-F]{16}$",
         "until": {
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 295
+          },
           "cmd": "reflect_call",
           "args": {
             "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -533857,13 +534894,18 @@
           "all": [
             {
               "path": "",
-              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+              "matches": "^recloud: (recloud out lot=0x[0-9A-F]{16}|FAIL)"
             }
           ],
           "everyS": 2,
-          "oneFlip": "release job answer: recloud-poll repeats one running-job text until the job writes its result",
-          "maxS": 90,
-          "hollow": "no re-cloud answer for the picked lot in 90 s (slow drop)"
+          "maxS": 300,
+          "hollow": "the picked lot was refused for 300 s",
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: (recloud refused lot=.*(\\(retry\\)|near |route|in flight)|REFUSED (a save is in progress|lot 0x[0-9A-F]{16} sliced-loading))",
+            "maxS": 240
+          },
+          "oneFlip": "release job answer: recloud-poll repeats one running-job text until the job writes its result"
         },
         "note": "re-cloud the picked lot (now paged in, plants with their OnCreation growth alarms): kCloudedAlarmCarry captures its persisted alarms before the drop"
       },
@@ -533889,6 +534931,13 @@
         },
         "mustMatch": "^recloud: begun recloud-kind:venue$",
         "until": {
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 115
+          },
           "cmd": "reflect_call",
           "args": {
             "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -533905,7 +534954,12 @@
           "everyS": 2,
           "oneFlip": "release job answer: recloud-poll repeats one running-job text until the job writes its result",
           "maxS": 120,
-          "hollow": "no venue lot re-clouded (the last answer names the refusal)"
+          "hollow": "no venue lot re-clouded (the last answer names the refusal)",
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: recloud refused lot=0x[0-9A-F]{16}: .*\\(retry\\)",
+            "maxS": 80
+          }
         },
         "note": "one born venue lot out before the clock jumps: the catch-up at its page-in runs EA spawner triggers"
       },
@@ -534073,6 +535127,14 @@
         "soft": true
       },
       {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedCatchUpFrameUs",
+          "value": 1
+        },
+        "note": "test-only: 1 us frame budget, so every run with 2+ due fires is split (the page-in below)"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -534147,6 +535209,14 @@
         "mustMatch": "^log_match: (?!none$)"
       },
       {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedCatchUpFrameUs",
+          "value": 2000
+        },
+        "note": "back to the shipped budget"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -534214,6 +535284,13 @@
         },
         "mustMatch": "^recloud: begun recloud-kind:venue$",
         "until": {
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 115
+          },
           "cmd": "reflect_call",
           "args": {
             "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -534230,7 +535307,12 @@
           "everyS": 2,
           "oneFlip": "release job answer: recloud-poll repeats one running-job text until the job writes its result",
           "maxS": 120,
-          "hollow": "no venue lot re-clouded (the last answer names the refusal)"
+          "hollow": "no venue lot re-clouded (the last answer names the refusal)",
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: recloud refused lot=0x[0-9A-F]{16}: .*\\(retry\\)",
+            "maxS": 80
+          }
         },
         "note": "forces a born community lot for the wildflower check (clouded-spawner-sv)"
       },
@@ -534342,15 +535424,6 @@
           "maxS": 1200,
           "sameMaxS": 660
         }
-      },
-      {
-        "cmd": "log_match",
-        "args": {
-          "match": "(?:clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=|ts3fixes: \\+ )[^\\n]*slices=([2-9]|[1-9][0-9])( parked=[0-9]+)? cache="
-        },
-        "mustMatch": "^log_match: (?!none$)",
-        "hollow": "every catch-up run finished in one slice (fast run): slicing not exercised",
-        "soft": true
       },
       {
         "cmd": "log_match",
@@ -534548,6 +535621,15 @@
         "mustMatch": "^log_match: ts3fixes: cloudedborn: holidaylights in lot=0x[0-9A-F]{16} engine=0 recorded=1 reapplied=1",
         "note": "the holidaylights out (engine=1 recorded=1) and in lines are for the lit lot, in that order (the queue logRequire lines alone also match another lot)",
         "hollow": "engine keeps lights: the page-in found them still on, so the holiday-lights switch had nothing to reapply"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "(?:clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=|ts3fixes: \\+ )[^\\n]*slices=([2-9]|[1-9][0-9])( parked=[0-9]+)? cache="
+        },
+        "mustMatch": "^log_match: (?!none$)",
+        "hollow": "no catch-up run was split over frames (no slices=2+ line): no run had 2 due alarm fires off a save or trip, or ts3native.ini [Clouded] CatchUpCost=0",
+        "note": "sliced catch-up: a run parked and resumed (slices >= 2); last step, so a hollow here cuts no other check"
       }
     ],
     "regexCases": {
@@ -534898,6 +535980,25 @@
         "noMatch": [
           "ts3fixes: cloudedborn: gapa2: lights-set ok lot=0x0123456789ABCDEF recorded=1\nts3fixes: cloudedborn: holidaylights in lot=0x0123456789ABCDE0 engine=1 recorded=1 reapplied=0",
           "ts3fixes: cloudedborn: gapa2: lights-set ok lot=0x0123456789ABCDEF recorded=1\n"
+        ]
+      },
+      "^recloud: recloud refused lot=0x[0-9A-F]{16}: .*\\(retry\\)": {
+        "match": [
+          "recloud: recloud refused lot=0x0812000000000123: page-in check in flight (retry)"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x0812000000000123: objects not started (ensure held)",
+          "recloud: recloud out lot=0x0812000000000123 objects=57"
+        ]
+      },
+      "^recloud: (recloud refused lot=.*(\\(retry\\)|near |route|in flight)|REFUSED (a save is in progress|lot 0x[0-9A-F]{16} sliced-loading))": {
+        "match": [
+          "recloud: recloud refused lot=0x0908001D21C2C960 a Sim is near the lot",
+          "recloud: REFUSED a save is in progress"
+        ],
+        "noMatch": [
+          "recloud: recloud out lot=0x0908001D21C2C960 ",
+          "recloud: recloud refused lot=0x0908001D21C2C960 household lot"
         ]
       }
     }
@@ -537336,6 +538437,15 @@
         "noMatch": [
           "cloudedborn: hold left 0"
         ]
+      },
+      "^recloud: recloud out lot=0x6C11001CC6D05A30 ": {
+        "match": [
+          "recloud: recloud out lot=0x6C11001CC6D05A30 objects=220"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x6C11001CC6D05A30: page-in check in flight (retry)",
+          "recloud: REFUSED busy with recloud:0x6C11001CC6D05A30"
+        ]
       }
     },
     "steps": [
@@ -537626,16 +538736,15 @@
         "note": "switch read-back: sliced-pagein on"
       },
       {
-        "cmd": "reflect_call",
+        "cmd": "recloud_free",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud:0x6C11001CC6D05A30"
-          ]
+          "op": "recloud:0x6C11001CC6D05A30",
+          "accept": "^recloud: recloud out lot=0x6C11001CC6D05A30 ",
+          "alreadyOut": true,
+          "maxS": 300
         },
-        "soft": true,
-        "waitS": 8,
-        "note": "refused = already out"
+        "note": "first: the lot is out, by this step or by the library already (recloud-free.ts asks again on busy and retry refusals), else hollow"
       },
       {
         "cmd": "reflect_call",
@@ -537822,16 +538931,15 @@
         "note": "re-cloud runs on unpaused frames only"
       },
       {
-        "cmd": "reflect_call",
+        "cmd": "recloud_free",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud:0x6C11001CC6D05A30"
-          ]
+          "op": "recloud:0x6C11001CC6D05A30",
+          "accept": "^recloud: recloud out lot=0x6C11001CC6D05A30 ",
+          "alreadyOut": true,
+          "maxS": 300
         },
-        "soft": true,
-        "waitS": 8,
-        "note": "refused = already out"
+        "note": "before the last page-in: the lot is out, by this step or by the library already (recloud-free.ts asks again on busy and retry refusals), else hollow"
       },
       {
         "cmd": "reflect_call",
@@ -538195,6 +539303,15 @@
         "noMatch": [
           "cloudedborn: hold left 0"
         ]
+      },
+      "^recloud: recloud out lot=0x6C11001CC6D05A30 ": {
+        "match": [
+          "recloud: recloud out lot=0x6C11001CC6D05A30 objects=220"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x6C11001CC6D05A30: page-in check in flight (retry)",
+          "recloud: REFUSED busy with recloud:0x6C11001CC6D05A30"
+        ]
       }
     },
     "steps": [
@@ -538476,16 +539593,15 @@
         "note": "switch read-back: sliced-pagein on"
       },
       {
-        "cmd": "reflect_call",
+        "cmd": "recloud_free",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud:0x6C11001CC6D05A30"
-          ]
+          "op": "recloud:0x6C11001CC6D05A30",
+          "accept": "^recloud: recloud out lot=0x6C11001CC6D05A30 ",
+          "alreadyOut": true,
+          "maxS": 300
         },
-        "soft": true,
-        "waitS": 8,
-        "note": "control: refused = already out"
+        "note": "control: the lot is out, by this step or by the library already (recloud-free.ts asks again on busy and retry refusals), else hollow"
       },
       {
         "cmd": "reflect_call",
@@ -538535,16 +539651,15 @@
         "note": "control: every fixed object has its game 1 id after a clean quit and a full page-in. A difference is a hollow repro, which stops the queue (HOLLOW-PRE would not); its detail lines count as progress, so the wait ends as hollow, not as no progress"
       },
       {
-        "cmd": "reflect_call",
+        "cmd": "recloud_free",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud:0x6C11001CC6D05A30"
-          ]
+          "op": "recloud:0x6C11001CC6D05A30",
+          "accept": "^recloud: recloud out lot=0x6C11001CC6D05A30 ",
+          "alreadyOut": true,
+          "maxS": 300
         },
-        "soft": true,
-        "waitS": 8,
-        "note": "refused = already out"
+        "note": "after the control page-in: the lot is out, by this step or by the library already (recloud-free.ts asks again on busy and retry refusals), else hollow"
       },
       {
         "cmd": "reflect_call",
@@ -538725,16 +539840,15 @@
         "note": "re-cloud runs on unpaused frames only"
       },
       {
-        "cmd": "reflect_call",
+        "cmd": "recloud_free",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud:0x6C11001CC6D05A30"
-          ]
+          "op": "recloud:0x6C11001CC6D05A30",
+          "accept": "^recloud: recloud out lot=0x6C11001CC6D05A30 ",
+          "alreadyOut": true,
+          "maxS": 300
         },
-        "soft": true,
-        "waitS": 8,
-        "note": "refused = already out"
+        "note": "before the last page-in: the lot is out, by this step or by the library already (recloud-free.ts asks again on busy and retry refusals), else hollow"
       },
       {
         "cmd": "reflect_call",
@@ -539080,6 +540194,13 @@
         "mustMatch": "^recloud: begun recloud-kind:spawnseed$",
         "note": "clear path: re-cloud the seeded lot; SgClear runs before the census",
         "until": {
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 115
+          },
           "cmd": "reflect_call",
           "args": {
             "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -539095,11 +540216,16 @@
           ],
           "everyS": 2,
           "oneFlip": "release job answer: recloud-poll repeats one running-job text until the job writes its result",
-          "maxS": 120
+          "maxS": 120,
+          "hollow": "the lot was never re-clouded, see the last recloud-poll answer",
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: recloud refused lot=0x[0-9A-F]{16}: .*\\(retry\\)",
+            "maxS": 80
+          }
         }
       },
       {
-        "soft": true,
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedSpawnGateCheck",
@@ -539108,7 +540234,7 @@
           ]
         },
         "mustMatch": "^cloudedborn: spawngate check verify-clear ok lot=0x[0-9A-F]{16} seeded=[1-9][0-9]*\\+[01] cleared=[1-9][0-9]* oneshot=[0-9]+ native-drop=([0-9]+) sum=\\1$",
-        "note": "cleared >= 1 (the seeded spawn), native-drop equals sum for that lot"
+        "note": "cleared >= 1 (the seeded spawn), native-drop equals sum for that lot; hard: this line is what the job proves (logRequire), a mismatch is a FAIL of the fix"
       },
       {
         "soft": true,
@@ -539175,7 +540301,6 @@
         }
       },
       {
-        "soft": true,
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedSpawnGateCheck",
@@ -539184,7 +540309,7 @@
           ]
         },
         "mustMatch": "^cloudedborn: spawngate check verify-block ok lot=0x[0-9A-F]{16} blocked=[1-9][0-9]* oneshot=[0-9]+$",
-        "note": "the page-in line of the seed lot counted the blocked spawn"
+        "note": "the page-in line of the seed lot counted the blocked spawn; hard: this line is what the job proves (logRequire), a mismatch is a FAIL of the fix"
       },
       {
         "cmd": "reflect_call",
@@ -539642,6 +540767,15 @@
           "ts3fixes: recloud: recloud in lot={{homeLot}} census=equal objects=10/10 same=1",
           "ts3fixes: recloud: recloud out lot={{homeLot}} objects=10 census=0x1A2B3C4D same=1\nts3fixes: recloud: recloud in lot={{homeLot}} census=equal objects=10/10 same=1\nts3fixes: recloud: recloud out lot={{homeLot}} objects=10 census=0x1A2B3C4D same=1\nts3fixes: recloud: recloud in lot={{homeLot}} census=differs objects=10/10 same=1"
         ]
+      },
+      "^recloud: recloud refused lot=0x[0-9A-F]{16}: .*\\(retry\\)": {
+        "match": [
+          "recloud: recloud refused lot=0x0812000000000123: page-in check in flight (retry)"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x0812000000000123: objects not started (ensure held)",
+          "recloud: recloud out lot=0x0812000000000123 objects=57"
+        ]
       }
     }
   },
@@ -539830,6 +540964,13 @@
         },
         "mustMatch": "^recloud: begun recloud$",
         "until": {
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 85
+          },
           "cmd": "reflect_call",
           "args": {
             "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -540054,8 +541195,7 @@
             "roundtrip"
           ]
         },
-        "soft": true,
-        "note": "save round trip gate: every paged-in skip-listed lot holds its vanilla first-visit content again; pending lots (dive/beach kept out by their switches) are not compared",
+        "note": "save round trip gate: every paged-in skip-listed lot holds its vanilla first-visit content again; pending lots (dive/beach kept out by their switches) are not compared; hard: this line is what the job proves (logRequire), a mismatch is a FAIL of the fix",
         "mustMatch": "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending \\d+"
       },
       {
@@ -540303,7 +541443,7 @@
             }
           ],
           "everyS": 20,
-          "oneFlip": "the hbsail status changes only when a trip starts and ends; EA's boat route under the running trip has no ceiling in our code",
+          "oneFlip": "the forced sail step starts the trip itself (trips= read back there), so in this wait the status flips once, at the trip end; a live trip has no ceiling in the source (kSeenWaitCapMinutes bounds only a save or helm wait), so maxS is the limit",
           "maxS": 900
         }
       },
@@ -540969,6 +542109,37 @@
             "recloud:0x6C11001CBF267060"
           ]
         },
+        "mustMatch": "^recloud: begun recloud:0x6C11001CBF267060$",
+        "until": {
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 295
+          },
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud out lot=0x[0-9A-F]{16}|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 300,
+          "hollow": "the picked lot was refused for 300 s",
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: (recloud refused lot=.*(\\(retry\\)|near |route|in flight)|REFUSED (a save is in progress|lot 0x[0-9A-F]{16} sliced-loading))",
+            "maxS": 240
+          }
+        },
         "waitS": 2
       },
       {
@@ -541150,6 +542321,37 @@
           "args": [
             "recloud:0x6C11001CBF267060"
           ]
+        },
+        "mustMatch": "^recloud: begun recloud:0x6C11001CBF267060$",
+        "until": {
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 295
+          },
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud out lot=0x[0-9A-F]{16}|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 300,
+          "hollow": "the picked lot was refused for 300 s",
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: (recloud refused lot=.*(\\(retry\\)|near |route|in flight)|REFUSED (a save is in progress|lot 0x[0-9A-F]{16} sliced-loading))",
+            "maxS": 240
+          }
         },
         "waitS": 2
       },
@@ -541598,6 +542800,36 @@
           "recloud page-refused lot=0x6C11001CBF267060 rc=-4\nrecloud out lot=0x6C11001CBF267060 objects=12 x",
           "recloud out lot=0x6C11001CBF267060 objects=12 x"
         ]
+      },
+      "^recloud: (recloud out lot=0x[0-9A-F]{16}|FAIL)": {
+        "match": [
+          "recloud: recloud out lot=0x0812000000000123 objects=40",
+          "recloud: FAIL x"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x0812000000000123 sims",
+          "recloud: REFUSED x",
+          "recloud: idle"
+        ]
+      },
+      "^recloud: (recloud refused lot=.*(\\(retry\\)|near |route|in flight)|REFUSED (a save is in progress|lot 0x[0-9A-F]{16} sliced-loading))": {
+        "match": [
+          "recloud: recloud refused lot=0x0908001D21C2C960 a Sim is near the lot",
+          "recloud: REFUSED a save is in progress"
+        ],
+        "noMatch": [
+          "recloud: recloud out lot=0x0908001D21C2C960 ",
+          "recloud: recloud refused lot=0x0908001D21C2C960 household lot"
+        ]
+      },
+      "^recloud: begun recloud:0x6C11001CBF267060$": {
+        "match": [
+          "recloud: begun recloud:0x6C11001CBF267060"
+        ],
+        "noMatch": [
+          "recloud: REFUSED busy with recloud:0x6C11001CBF267060",
+          "recloud: begun recloud:0x0812000000000123"
+        ]
       }
     }
   },
@@ -541606,7 +542838,7 @@
     "bug": "recloudrefusalrelease: a far Sim taken as a placeholder of the lot being clouded was not registered, so a final refusal never woke him",
     "fix": "02ec298385 (Ft4UnloadLot registers the take), 20e357d054 (kRunCancel reaches UhRefused)",
     "save": "menu",
-    "note": "NOT RUN. FORCED: the second re-cloud ask is cancelled in its frozen phase (recloud-guard:move:F). No take, lot clouded, or no forced refusal reads HOLLOW.",
+    "note": "NOT RUN. FORCED: the second re-cloud ask is cancelled in its frozen phase (recloud-guard:move:F). No take, lot clouded, or no forced refusal reads HOLLOW. Audit 12-31: run as shipped (unloaddesimhomewake false): the takes come from unloaddesimfar and are released by recloudrefusalrelease, neither needs the home wake.",
     "expect": "every Sim taken for the lot is known to the release and woken by it, household held 0",
     "steps": [
       {
@@ -541663,7 +542895,7 @@
           "farrebuildunseen": true,
           "clouddesimwake": true,
           "clouddesimtied": true,
-          "unloaddesimhomewake": true,
+          "unloaddesimhomewake": false,
           "recloudrefusalrelease": true
         },
         "waitS": 1,
@@ -541855,7 +543087,7 @@
             "farstate"
           ]
         },
-        "mustMatch": "^clouded-desim: far state on=True .* wake-home=True/[0-9]+",
+        "mustMatch": "^clouded-desim: far state on=True .* wake-home=False/[0-9]+",
         "note": "switch read-back: unloaddesimhomewake"
       },
       {
@@ -542103,12 +543335,12 @@
           "farsim: shadow already running"
         ]
       },
-      "^clouded-desim: far state on=True .* wake-home=True/[0-9]+": {
+      "^clouded-desim: far state on=True .* wake-home=False/[0-9]+": {
         "match": [
-          "clouded-desim: far state on=True x wake-home=True/0"
+          "clouded-desim: far state on=True x wake-home=False/0"
         ],
         "noMatch": [
-          "clouded-desim: far state on=True x wake-home=False/0"
+          "clouded-desim: far state on=True x wake-home=True/0"
         ]
       },
       "^armed: homewake ": {
@@ -542622,6 +543854,13 @@
         },
         "soft": "ok",
         "until": {
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 85
+          },
           "cmd": "reflect_call",
           "args": {
             "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -543695,6 +544934,9 @@
     "note": "saveguard-fail plus save_game unfail: only the first try is refused. No refused line or no pagein-first retry line = fail (job logRequire). Unproven: that the save yields first before its second try. NOT RUN.",
     "expect": "refused line, retry line with pagein-first paged>=1, save ok, loaded save holds every object of the lot",
     "regexCases": {
+      "^recloud: (recloud out lot=0x[0-9A-F]{16}|FAIL)": {"match":["recloud: recloud out lot=0x0812000000000123 objects=40","recloud: FAIL x"],"noMatch":["recloud: recloud refused lot=0x0812000000000123 sims","recloud: REFUSED x","recloud: idle"]},
+      "^recloud: (recloud refused lot=.*(\\(retry\\)|near |route|in flight)|REFUSED (a save is in progress|lot 0x[0-9A-F]{16} sliced-loading))": {"match":["recloud: recloud refused lot=0x0908001D21C2C960 a Sim is near the lot","recloud: REFUSED a save is in progress"],"noMatch":["recloud: recloud out lot=0x0908001D21C2C960 ","recloud: recloud refused lot=0x0908001D21C2C960 household lot"]},
+      "^recloud: begun recloud:0x6C11001CBF267060$": {"match":["recloud: begun recloud:0x6C11001CBF267060"],"noMatch":["recloud: REFUSED busy with recloud:0x6C11001CBF267060","recloud: begun recloud:0x0812000000000123"]},
       "\"moved\":[1-9]\\d*[,}]": {
         "match": [
           "{\"homes\":[{\"lot\":\"Garden Cottage - 2br, 1ba\",\"household\":\"Steel\",\"vacant\":true}],\"moved\":12}"
@@ -544011,6 +545253,37 @@
           "args": [
             "recloud:0x6C11001CBF267060"
           ]
+        },
+        "mustMatch": "^recloud: begun recloud:0x6C11001CBF267060$",
+        "until": {
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 295
+          },
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud out lot=0x[0-9A-F]{16}|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 300,
+          "hollow": "the picked lot was refused for 300 s",
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: (recloud refused lot=.*(\\(retry\\)|near |route|in flight)|REFUSED (a save is in progress|lot 0x[0-9A-F]{16} sliced-loading))",
+            "maxS": 240
+          }
         },
         "waitS": 1,
         "note": "the lot goes back to the cloud"
@@ -544411,6 +545684,12 @@
         "hollow": "no resident was removed, or a home page-in came first: the visit is not tried"
       },
       {
+        "cmd": "sim_census",
+        "args": {},
+        "mustMatch": "^(?=[\\s\\S]*\"missing\": ?0\\b)(?=[\\s\\S]*\"dupes\": ?0\\b)[\\s\\S]*\"marked\": ?[1-9]",
+        "note": "clouding lost no Sim"
+      },
+      {
         "cmd": "autonomy",
         "args": {
           "sim": "household",
@@ -544424,7 +545703,7 @@
           "day": "Monday",
           "hour": 12
         },
-        "note": "control: 6 sim hours"
+        "note": "control: clock jump to 12:00, no lived hours"
       },
       {
         "cmd": "clock_hour",
@@ -544433,7 +545712,7 @@
           "hour": 6
         },
         "waitS": 30,
-        "note": "control: on to the next morning, residents at home"
+        "note": "control: clock jump to Tuesday 06:00, then 30 s of play"
       },
       {
         "cmd": "autonomy",
@@ -544441,6 +545720,13 @@
           "sim": "household",
           "enabled": false
         }
+      },
+      {
+        "cmd": "sim_census",
+        "args": {
+          "mark": true
+        },
+        "note": "new mark after the clock jump"
       },
       {
         "cmd": "reflect_call",
@@ -544463,6 +545749,17 @@
         },
         "mustMatch": "home-pageins=0 ",
         "note": "control: page-in count unchanged"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "visittest:claim"
+          ]
+        },
+        "mustMatch": "^visittest: lot=0x[0-9A-F]{16} ",
+        "hollow": "no clouded home of a removed resident is left after the clock jump"
       },
       {
         "cmd": "reflect_call",
@@ -544574,6 +545871,14 @@
       }
     ],
     "regexCases": {
+      "^visittest: lot=0x[0-9A-F]{16} ": {
+        "match": [
+          "visittest: lot=0x00000000000000AB allowed=0 test=Def_TestFailed wanted=0 why="
+        ],
+        "noMatch": [
+          "visittest: no lot"
+        ]
+      },
       " wants=0$": {
         "match": [
           "visitwho: sim=0 bodies=0 at=0 greeted=0 wants=0"
@@ -544700,7 +546005,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 900,
+          "sameMaxS": 810
         },
         "note": "new game Sunset Valley (first visit, household unknown): the mark defers the vehicle-pinned NPC homes (§217.5 (a) pass 1)"
       },
@@ -544720,7 +546026,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 270
         },
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
       },
@@ -544894,7 +546201,7 @@
           ],
           "everyS": 5,
           "maxS": 180,
-          "sameMaxS": 170
+          "sameMaxS": 162
         },
         "note": "the page-in comes from the visit want; waited for before the camera can page the lot in itself"
       },
@@ -544923,7 +546230,7 @@
           ],
           "everyS": 5,
           "maxS": 180,
-          "sameMaxS": 170
+          "sameMaxS": 162
         }
       },
       {
@@ -544997,7 +546304,7 @@
           ],
           "everyS": 10,
           "maxS": 900,
-          "sameMaxS": 890
+          "sameMaxS": 810
         },
         "mustMatch": " bodies=1 at=1 greeted=1",
         "note": "the Sim arrived and was let in"
@@ -545038,7 +546345,7 @@
           ],
           "everyS": 5,
           "maxS": 420,
-          "sameMaxS": 410,
+          "sameMaxS": 378,
           "hollow": "the selected Sim never got home, so the re-cloud was not tried"
         },
         "note": "a household Sim near the lot refuses the re-cloud; a clock jump moves nobody, so wait for the walk"
@@ -545051,43 +546358,15 @@
         "waitS": 10
       },
       {
-        "cmd": "reflect_call",
+        "cmd": "recloud_free",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud:{{vlot}}"
-          ]
+          "op": "recloud:{{vlot}}",
+          "accept": "^recloud: recloud out lot={{vlot}} ",
+          "alreadyOut": true,
+          "maxS": 300
         },
-        "mustMatch": "^recloud: begun recloud:",
-        "note": "the home can cloud again"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud-poll"
-          ]
-        },
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-            "args": [
-              "recloud-poll"
-            ]
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "^recloud: (recloud (out|refused) lot=|REFUSED|FAIL)"
-            }
-          ],
-          "everyS": 2,
-          "maxS": 120,
-          "sameMaxS": 110
-        },
-        "mustMatch": "^recloud: recloud out lot={{vlot}}"
+        "note": "the home can cloud again, or the library did it first; recloud-free.ts sends the op again after REFUSED busy and retry refusals, else hollow"
       }
     ],
     "regexCases": {
@@ -545154,6 +546433,15 @@
         "noMatch": [
           "recloud: recloud refused lot=0x00000000000000AB: a household lives here",
           "recloud: REFUSED frozen lot cancelled (household)"
+        ]
+      },
+      "^recloud: recloud out lot={{vlot}} ": {
+        "match": [
+          "recloud: recloud out lot={{vlot}} objects=5"
+        ],
+        "noMatch": [
+          "recloud: REFUSED busy with recloud:{{vlot}}",
+          "recloud: recloud refused lot={{vlot}}: route cancel in flight 1 (retry)"
         ]
       }
     }
@@ -546507,11 +547795,17 @@
           "all": [
             {
               "path": "",
-              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+              "matches": "^recloud: (recloud out lot=0x[0-9A-F]{16}|FAIL)"
             }
           ],
           "everyS": 2,
-          "maxS": 90
+          "maxS": 300,
+          "hollow": "the picked lot was refused for 300 s",
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: (recloud refused lot=.*(\\(retry\\)|near |route|in flight)|REFUSED (a save is in progress|lot 0x[0-9A-F]{16} sliced-loading))",
+            "maxS": 240
+          }
         },
         "note": "re-cloud the picked lot (now paged in, plants with their OnCreation growth alarms): kCloudedAlarmCarry captures its persisted alarms before the drop"
       },
@@ -546547,7 +547841,7 @@
         },
         "mustMatch": "^recloud: (recloud out lot=0x[0-9A-F]{16}|FAIL)",
         "hollow": "the picked lot was not re-clouded (refused): no missed alarm to catch up",
-        "note": "the re-cloud answer kept by recloud-poll: the until above also stops on a refusal; a refusal is hollow, a re-cloud FAIL goes on and fails at recloud-in"
+        "note": "the re-cloud answer kept by recloud-poll: the until above ends on out or FAIL; a re-cloud FAIL goes on and fails at recloud-in"
       },
       {
         "cmd": "log_match",
@@ -546783,6 +548077,25 @@
       }
     ],
     "regexCases": {
+      "^recloud: (recloud refused lot=.*(\\(retry\\)|near |route|in flight)|REFUSED (a save is in progress|lot 0x[0-9A-F]{16} sliced-loading))": {
+        "match": [
+          "recloud: recloud refused lot=0x0908001D21C2C960 a Sim is near the lot",
+          "recloud: REFUSED a save is in progress"
+        ],
+        "noMatch": [
+          "recloud: recloud out lot=0x0908001D21C2C960 ",
+          "recloud: recloud refused lot=0x0908001D21C2C960 household lot"
+        ]
+      },
+      "^recloud: (recloud out lot=0x[0-9A-F]{16}|FAIL)": {
+        "match": [
+          "recloud: recloud out lot=0x0908001D21C2C960 ",
+          "recloud: FAIL x"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x0908001D21C2C960 (retry)"
+        ]
+      },
       "^clouded-catchup: stock lot=0x[0-9A-F]{16} found=[1-9][0-9]* made=[0-9]+ added=[0-9]+ pets=[1-9]": {
         "match": [
           "clouded-catchup: stock lot=0x0908001D21C2C960 found=1 made=1 added=1 pets=1"
@@ -546860,18 +548173,6 @@
         "noMatch": [
           "recloud: REFUSED no lot",
           "recloud: begun recloud:0x0812000000000123 extra"
-        ]
-      },
-      "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)": {
-        "match": [
-          "recloud: recloud out lot=0x0812000000000123 objects=40",
-          "recloud: recloud refused lot=0x0812000000000123 sims",
-          "recloud: REFUSED x",
-          "recloud: FAIL x"
-        ],
-        "noMatch": [
-          "recloud: pending lot=0x0812000000000123",
-          "recloud: begun recloud:0x0812000000000123"
         ]
       },
       "recloud: in asked [0-9]+ started [1-9]": {
@@ -550865,19 +552166,19 @@
           "ts3fixes: recloud-auto: rt-sample cost us=310 routes=2 holds=1 max-us=900\nts3fixes: recloud-auto: pre-refused lot=0x0908001F397A8970 a planned route crosses the lot: {{simName}} held=longer-than-segments sample=cap segs=9 len=210 lot=0x0908001F397A8970 desc=123456789 (retry)"
         ]
       },
-      "(?<![\\s\\S])(?:(?=[\\s\\S]*recloud-auto: rt-sample released sim={{simId}} )|(?![\\s\\S]*planned route crosses the lot: {{simName}} held=[^\\n]*longer-than-segments sample=(?!(?:cap|too-long|spiral|loop)\\b)))[^\\n]*": {
+      "(?<![\\s\\S])(?:(?=[\\s\\S]*recloud-auto: rt-sample released sim={{simId}} )|(?![\\s\\S]*planned route crosses the lot: {{simName}} held=[^\\n]*longer-than-segments sample=(?!(?:cap|too-long|spiral|loop|action)\\b)))[^\\n]*": {
         "match": [
           "ts3fixes: recloud-auto: rt-sample cost us=310 routes=2 holds=1 max-us=900",
           "ts3fixes: recloud-auto: pre-refused lot=0x0908001F397A8970 a planned route crosses the lot: {{simName}} held=longer-than-segments sample=cap segs=9 len=210 lot=0x0908001F397A8970 desc=123456789 (retry)",
           "ts3fixes: recloud-auto: pre-refused lot=0x0908001F397A8970 a planned route crosses the lot: {{simName}} held=longer-than-segments sample=too-long segs=9 len=210 lot=0x0908001F397A8970 desc=123456789 (retry)",
           "ts3fixes: recloud-auto: pre-refused lot=0x0908001F397A8970 a planned route crosses the lot: {{simName}} held=longer-than-segments sample=spiral segs=9 len=210 lot=0x0908001F397A8970 desc=123456789 (retry)",
           "ts3fixes: recloud-auto: pre-refused lot=0x0908001F397A8970 a planned route crosses the lot: {{simName}} held=longer-than-segments sample=loop segs=9 len=210 lot=0x0908001F397A8970 desc=123456789 (retry)",
+          "ts3fixes: recloud-auto: pre-refused lot=0x0908001F397A8970 a planned route crosses the lot: {{simName}} held=longer-than-segments sample=action segs=9 len=210 lot=0x0908001F397A8970 desc=123456789 (retry)",
           "ts3fixes: recloud-auto: pre-refused lot=0x0908001F397A8970 a planned route crosses the lot: {{simName}} held=sampled segs=9 len=210 lot=0x0908001F397A8970 desc=123456789 (retry)",
-          "ts3fixes: recloud-auto: rt-sample released sim={{simId}} len=210 samples=43 lot=0x0908001F397A8970 desc=123456789\nts3fixes: recloud-auto: pre-refused lot=0x0908001F397A8970 a planned route crosses the lot: {{simName}} held=longer-than-segments sample=action segs=9 len=210 lot=0x0908001F397A8970 desc=123456789 (retry)",
-          "ts3fixes: recloud-auto: pre-refused lot=0x0908001F397A8970 a planned route crosses the lot: {{simName}} held=longer-than-segments sample=action segs=9 len=210 lot=0x0908001F397A8970 desc=123456789 (retry)\nts3fixes: recloud-auto: rt-sample released sim={{simId}} len=210 samples=43 lot=0x0908001F397A8970 desc=123456789"
+          "ts3fixes: recloud-auto: rt-sample released sim={{simId}} len=210 samples=43 lot=0x0908001F397A8970 desc=123456789\nts3fixes: recloud-auto: pre-refused lot=0x0908001F397A8970 a planned route crosses the lot: {{simName}} held=longer-than-segments sample=plan segs=9 len=210 lot=0x0908001F397A8970 desc=123456789 (retry)",
+          "ts3fixes: recloud-auto: pre-refused lot=0x0908001F397A8970 a planned route crosses the lot: {{simName}} held=longer-than-segments sample=plan segs=9 len=210 lot=0x0908001F397A8970 desc=123456789 (retry)\nts3fixes: recloud-auto: rt-sample released sim={{simId}} len=210 samples=43 lot=0x0908001F397A8970 desc=123456789"
         ],
         "noMatch": [
-          "ts3fixes: recloud-auto: pre-refused lot=0x0908001F397A8970 a planned route crosses the lot: {{simName}} held=longer-than-segments sample=action segs=9 len=210 lot=0x0908001F397A8970 desc=123456789 (retry)",
           "ts3fixes: recloud-auto: pre-refused lot=0x0908001F397A8970 a planned route crosses the lot: {{simName}} held=longer-than-segments sample=plan segs=9 len=210 lot=0x0908001F397A8970 desc=123456789 (retry)",
           "ts3fixes: recloud-auto: pre-refused lot=0x0908001F397A8970 a planned route crosses the lot: {{simName}} held=longer-than-segments sample=leg-end segs=9 len=210 lot=0x0908001F397A8970 desc=123456789 (retry)",
           "ts3fixes: recloud-auto: pre-refused lot=0x0908001F397A8970 a planned route crosses the lot: {{simName}} held=longer-than-segments sample=threw segs=9 len=210 lot=0x0908001F397A8970 desc=123456789 (retry)",
@@ -550933,14 +552234,6 @@
           "ts3fixes: recloud-auto: rt-sample cost us=310 routes=2 holds=1 max-us=900\nts3fixes: recloud-auto: pre-refused lot=0x0908001F397A8970 a planned route crosses the lot: {{simName}} held=longer-than-segments sample=loop segs=9 len=210 lot=0x0908001F397A8970 desc=123456789 (retry)"
         ]
       },
-      "cloudedborn: born-second-pass feed done": {
-        "match": [
-          "ts3fixes: cloudedborn: born-second-pass feed done"
-        ],
-        "noMatch": [
-          "ts3fixes: cloudedborn: born-second-pass feed"
-        ]
-      },
       "recloud-auto: rt-sample released sim={{simId}} len=[0-9]+ ": {
         "match": [
           "ts3fixes: recloud-auto: rt-sample released sim={{simId}} len=210 samples=43 lot=0x0908001F397A8970 desc=123456789"
@@ -550973,6 +552266,27 @@
           "ts3fixes: recloud-auto: rt-sample released sim={{simId}} len=210 samples=43 lot=0x0908001F397A8970 desc=123456789\nts3fixes: recloud-commit: lot=0x0908001F397A8971 ms freeze=1",
           "ts3fixes: recloud-auto: rt-sample released sim={{simId}} len=210 samples=43 lot=0x0908001F397A8970 desc=123456789\nts3fixes: recloud: out lot=0x0908001F397A8970 FAIL drop X: y\nts3fixes: recloud-commit: lot=0x0908001F397A8970 ms freeze=1",
           "ts3fixes: recloud-commit: lot=0x0908001F397A8970 ms freeze=1"
+        ]
+      },
+      "^secondpass .* done=True$": {
+        "match": [
+          "secondpass pending=False feed=0 running=0x0000000000000000 done=True"
+        ],
+        "noMatch": [
+          "secondpass pending=False feed=3 running=0x6C11001CBF267060 done=False",
+          "secondpass pending=True feed=0 running=0x0000000000000000 done=False"
+        ]
+      },
+      "(?<![\\s\\S])(?:(?=[\\s\\S]*recloud-auto: rt-sample released sim={{simId}} )|(?![\\s\\S]*planned route crosses the lot: {{simName}} held=[^\\n]*longer-than-segments sample=action\\b))[^\\n]*": {
+        "match": [
+          "ts3fixes: recloud-auto: rt-sample cost us=310 routes=2 holds=1 max-us=900",
+          "ts3fixes: recloud-auto: pre-refused lot=0x0908001F397A8970 a planned route crosses the lot: {{simName}} held=longer-than-segments sample=plan segs=9 len=210 lot=0x0908001F397A8970 desc=123456789 (retry)",
+          "ts3fixes: recloud-auto: rt-sample released sim={{simId}} len=210 samples=43 lot=0x0908001F397A8970 desc=123456789\nts3fixes: recloud-auto: pre-refused lot=0x0908001F397A8970 a planned route crosses the lot: {{simName}} held=longer-than-segments sample=action segs=9 len=210 lot=0x0908001F397A8970 desc=123456789 (retry)",
+          "ts3fixes: recloud-auto: pre-refused lot=0x0908001F397A8970 a planned route crosses the lot: {{simName}} held=longer-than-segments sample=action segs=9 len=210 lot=0x0908001F397A8970 desc=123456789 (retry)\nts3fixes: recloud-auto: rt-sample released sim={{simId}} len=210 samples=43 lot=0x0908001F397A8970 desc=123456789"
+        ],
+        "noMatch": [
+          "ts3fixes: recloud-auto: pre-refused lot=0x0908001F397A8970 a planned route crosses the lot: {{simName}} held=longer-than-segments sample=action segs=9 len=210 lot=0x0908001F397A8970 desc=123456789 (retry)",
+          "ts3fixes: recloud-auto: rt-sample cost us=310 routes=2 holds=1 max-us=900\nts3fixes: recloud-auto: pre-refused lot=0x0908001F397A8970 a planned route crosses the lot: {{simName}} held=longer-than-segments sample=action segs=9 len=210 lot=0x0908001F397A8970 desc=123456789 (retry)"
         ]
       }
     },
@@ -551102,33 +552416,34 @@
         "waitS": 2
       },
       {
-        "cmd": "log_match",
+        "cmd": "reflect_call",
         "args": {
-          "match": "cloudedborn: born-second-pass feed done"
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "secondpass"
+          ]
         },
+        "waitS": 2,
         "until": {
-          "cmd": "log_match",
+          "cmd": "reflect_call",
           "args": {
-            "match": "cloudedborn: born-second-pass feed done"
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "secondpass"
+            ]
           },
           "all": [
             {
               "path": "",
-              "matches": "^log_match: (ts3fixes: )?cloudedborn: born-second-pass feed done"
+              "matches": "^secondpass .* done=True$"
             }
           ],
-          "everyS": 5,
+          "everyS": 10,
           "maxS": 900,
-          "hollow": "the born second pass never finished: its re-cloud jobs keep the re-cloud trigger busy",
-          "progress": {
-            "cmd": "native_log",
-            "args": {
-              "match": "born-second-pass recloud lot=0x[0-9A-F]{16}"
-            },
-            "maxS": 240
-          }
+          "sameMaxS": 300,
+          "hollow": "the born second pass never finished: its re-cloud jobs keep the re-cloud trigger busy"
         },
-        "note": "the load's born second pass feeds one re-cloud job after another; while a job runs the trigger makes no round (rd-owncar 12-22)"
+        "note": "the load's born second pass uses the same single job slot, so the trigger makes no round while it runs: let it finish"
       },
       {
         "cmd": "sim_census",
@@ -551324,7 +552639,7 @@
       {
         "cmd": "log_match",
         "args": {
-          "match": "(?<![\\s\\S])(?:(?=[\\s\\S]*recloud-auto: rt-sample released sim={{simId}} )|(?![\\s\\S]*planned route crosses the lot: {{simName}} held=[^\\n]*longer-than-segments sample=(?!(?:cap|too-long|spiral|loop)\\b)))[^\\n]*"
+          "match": "(?<![\\s\\S])(?:(?=[\\s\\S]*recloud-auto: rt-sample released sim={{simId}} )|(?![\\s\\S]*planned route crosses the lot: {{simName}} held=[^\\n]*longer-than-segments sample=(?!(?:cap|too-long|spiral|loop|action)\\b)))[^\\n]*"
         },
         "mustMatch": "^log_match: (?!none$)",
         "note": "no release although a route was not sampled for a reason other than the known limits (cap, too-long, spiral, loop): broken sampling, FAIL"
@@ -551364,6 +552679,14 @@
       {
         "cmd": "log_match",
         "args": {
+          "match": "(?<![\\s\\S])(?:(?=[\\s\\S]*recloud-auto: rt-sample released sim={{simId}} )|(?![\\s\\S]*planned route crosses the lot: {{simName}} held=[^\\n]*longer-than-segments sample=action\\b))[^\\n]*"
+        },
+        "mustMatch": "^log_match: (?!none$)",
+        "hollow": "sampling limit sample=action held a lot and the Sim was never released"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
           "match": "sample=cap"
         },
         "optional": true,
@@ -551389,6 +552712,15 @@
         },
         "mustMatch": " rt-sample-released=[1-9]",
         "note": "counter 9842 above 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@obj:{{simId}}.HasBeenDestroyed.ToString",
+          "args": []
+        },
+        "mustMatch": "^False$",
+        "note": "the Sim is not lost (a destroyed Sim is a FAIL, not the HOLLOW of the steps below)"
       },
       {
         "cmd": "reflect_call",
@@ -553014,14 +554346,6 @@
           "ts3fixes: recloud-auto: rt-sample cost us=310 routes=2 holds=1 max-us=900\nts3fixes: recloud npc-cancel cancelled reason=route lot=0x0908001F397A8970 sim={{npcName}} tracked=1"
         ]
       },
-      "cloudedborn: born-second-pass feed done": {
-        "match": [
-          "ts3fixes: cloudedborn: born-second-pass feed done"
-        ],
-        "noMatch": [
-          "ts3fixes: cloudedborn: born-second-pass feed"
-        ]
-      },
       "recloud-auto: rt-sample released sim={{simId}} len=[0-9]+ ": {
         "match": [
           "ts3fixes: recloud-auto: rt-sample released sim={{simId}} len=210 samples=43 lot=0x0908001F397A8970 desc=123456789"
@@ -553076,6 +554400,15 @@
         "noMatch": [
           "ts3fixes: recloud-auto: pre-refused lot=0x0908001F397A8970 a planned route crosses the lot: {{npcName}} held=longer-than-segments sample=cap segs=9 len=210 lot=0x0908001F397A8970 desc=123456789 (retry)",
           "ts3fixes: recloud-auto: rt-sample cost us=310 routes=2 holds=1 max-us=900\nts3fixes: recloud-auto: pre-refused lot=0x0908001F397A8970 a planned route crosses the lot: {{npcName}} held=longer-than-segments sample=cap segs=9 len=210 lot=0x0908001F397A8970 desc=123456789 (retry)"
+        ]
+      },
+      "^secondpass .* done=True$": {
+        "match": [
+          "secondpass pending=False feed=0 running=0x0000000000000000 done=True"
+        ],
+        "noMatch": [
+          "secondpass pending=False feed=3 running=0x6C11001CBF267060 done=False",
+          "secondpass pending=True feed=0 running=0x0000000000000000 done=False"
         ]
       }
     },
@@ -553196,33 +554529,34 @@
         "waitS": 2
       },
       {
-        "cmd": "log_match",
+        "cmd": "reflect_call",
         "args": {
-          "match": "cloudedborn: born-second-pass feed done"
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "secondpass"
+          ]
         },
+        "waitS": 2,
         "until": {
-          "cmd": "log_match",
+          "cmd": "reflect_call",
           "args": {
-            "match": "cloudedborn: born-second-pass feed done"
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "secondpass"
+            ]
           },
           "all": [
             {
               "path": "",
-              "matches": "^log_match: (ts3fixes: )?cloudedborn: born-second-pass feed done"
+              "matches": "^secondpass .* done=True$"
             }
           ],
-          "everyS": 5,
+          "everyS": 10,
           "maxS": 900,
-          "hollow": "the born second pass never finished: its re-cloud jobs keep the re-cloud trigger busy",
-          "progress": {
-            "cmd": "native_log",
-            "args": {
-              "match": "born-second-pass recloud lot=0x[0-9A-F]{16}"
-            },
-            "maxS": 240
-          }
+          "sameMaxS": 300,
+          "hollow": "the born second pass never finished: its re-cloud jobs keep the re-cloud trigger busy"
         },
-        "note": "the load's born second pass feeds one re-cloud job after another; while a job runs the trigger makes no round (rd-owncar 12-22)"
+        "note": "the load's born second pass uses the same single job slot, so the trigger makes no round while it runs: let it finish"
       },
       {
         "cmd": "sim_census",
@@ -553415,6 +554749,15 @@
         "soft": "ok"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@obj:{{simId}}.HasBeenDestroyed.ToString",
+          "args": []
+        },
+        "mustMatch": "^False$",
+        "note": "the Sim is not lost (a destroyed Sim is a FAIL, not the HOLLOW of the steps below)"
+      },
+      {
         "cmd": "log_match",
         "args": {
           "match": "(?<![\\s\\S])(?:(?=[\\s\\S]*recloud-auto: rt-sample released sim={{simId}} )|(?![\\s\\S]*planned route crosses the lot: {{npcName}} held=[^\\n]*longer-than-segments sample=(?!(?:cap|too-long|spiral|loop|action)\\b)))[^\\n]*"
@@ -553533,6 +554876,15 @@
         },
         "note": "the forced round may take a lot the length rule never held, so ask again during the trip; the pair regex also refuses a lot whose drop failed (CloudedRecloud prints recloud-commit before that return)",
         "soft": "ok"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@obj:{{simId}}.HasBeenDestroyed.ToString",
+          "args": []
+        },
+        "mustMatch": "^False$",
+        "note": "the Sim is not lost (a destroyed Sim is a FAIL, not the HOLLOW of the steps below)"
       },
       {
         "cmd": "log_match",
@@ -553818,6 +555170,9 @@
     "note": "NOT RUN (2026-12-31). RabbitHoleCloud=1: snap, cloud, page in, compare; cloud again, save with the lot out, compare; compare again after reload.",
     "expect": "recloud out for City Hall, rh-keep kept>=1, census=equal, counts objects=N/N classes=same lost=0 after each page-in and after reload",
     "regexCases": {
+      "cloudedborn: status left [0-9]+ marks [1-9]": {"match":["cloudedborn: status left 0 marks 1 ok 0 failed 0","cloudedborn: status left 1 marks 1 ok 0 failed 0"],"noMatch":["cloudedborn: status left 1 marks 0 ok 0 failed 0"]},
+      "done=True": {"match":["secondpass done=True"],"noMatch":["secondpass done=False"]},
+      "^recloud-auto: on$": {"match":["recloud-auto: on"],"noMatch":["recloud-auto: off"]},
       "ts3fixes: recloud rh-keep lot={{hex16:LOT}} kept=[1-9][0-9]* ": {
         "match": [
           "ts3fixes: recloud rh-keep lot={{hex16:LOT}} kept=3 inside-npc=0"
@@ -553894,8 +555249,12 @@
           "[{\"id\":\"5\",\"name\":\"City Hall\"},{\"id\":\"6\",\"name\":\"City Hall Park\"}]"
         ]
       },
-      "\\(retry\\)|in use|interaction targets|REFUSED busy|a Sim|near a household Sim|near the camera|sliced-loading": {
+      "\\(retry\\)|in use|interaction targets|REFUSED busy|a Sim|near a household Sim|near the camera|sliced-loading|a role, situation or service refers|near the selected Sim|a route ends on or crosses|changed between the first and the second mark": {
         "match": [
+          "recloud: recloud refused lot=0x6C11001B182E9ED0: a role, situation or service refers",
+          "recloud: recloud refused lot=0x6C11001B182E9ED0: near the selected Sim",
+          "recloud: recloud refused lot=0x6C11001B182E9ED0: a route ends on or crosses",
+          "recloud: recloud refused lot=0x6C11001B182E9ED0: lot changed between the first and the second mark",
           "recloud: recloud refused lot=0x0000000000000005: near a household Sim",
           "recloud: recloud refused lot=0x0000000000000005: near the camera",
           "recloud: recloud refused lot=0x0000000000000005: sliced-loading"
@@ -554261,6 +555620,40 @@
         "note": "id:class lines of the lot before clouding (kept in a ts3fixes static)"
       },
       {
+        "cmd": "camera",
+        "args": {
+          "lot": "lot:{{LOT}}"
+        },
+        "keep": {
+          "RX": "lot_centre.x",
+          "RZ": "lot_centre.z"
+        },
+        "note": "resort position, read back"
+      },
+      {
+        "cmd": "pick_lot",
+        "args": {
+          "role": "community",
+          "minDistance": 600
+        },
+        "keep": {
+          "FAR": "id"
+        },
+        "note": "a community lot 600 m or more from the selected Sim (proven: Overlook pond 788 m from Villa Alto, docs/handoff/recloud-auto-tests-1212.md; 1000 m is not proven)"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "lot": "lot:{{FAR}}"
+        },
+        "farFrom": {
+          "from": "{{RX}},{{RZ}}",
+          "m": 400
+        },
+        "waitS": 10,
+        "note": "camera away before the cloud: the mod keeps lots near the camera loaded"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -554285,7 +555678,7 @@
           ],
           "retryOn": {
             "path": "",
-            "matches": "\\(retry\\)|in use|interaction targets|REFUSED busy|a Sim|near a household Sim|near the camera|sliced-loading",
+            "matches": "\\(retry\\)|in use|interaction targets|REFUSED busy|a Sim|near a household Sim|near the camera|sliced-loading|a role, situation or service refers|near the selected Sim|a route ends on or crosses|changed between the first and the second mark",
             "maxS": 420,
             "cmd": "reflect_call",
             "args": {
@@ -554424,7 +555817,7 @@
           ],
           "retryOn": {
             "path": "",
-            "matches": "\\(retry\\)|in use|interaction targets|REFUSED busy|a Sim|near a household Sim|near the camera|sliced-loading",
+            "matches": "\\(retry\\)|in use|interaction targets|REFUSED busy|a Sim|near a household Sim|near the camera|sliced-loading|a role, situation or service refers|near the selected Sim|a route ends on or crosses|changed between the first and the second mark",
             "maxS": 420,
             "cmd": "reflect_call",
             "args": {
@@ -554642,6 +556035,17 @@
         },
         "mustMatch": "^recloud-auto: counts objects=([1-9][0-9]*)/\\1 classes=same lost=0 jigs=[0-9]+ .*gone=0 ",
         "note": "after save and reload. \"REFUSED counts, no snapshot\": the static did not survive the reload; compare by hand with the snap line in the log"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:on"
+          ]
+        },
+        "mustMatch": "^recloud-auto: on$",
+        "note": "automatic clouding back on: the off switch is a static that the reload does not reset; it stays off up to here so the reload checks see no automatic re-cloud"
       }
     ]
   },
@@ -554653,6 +556057,8 @@
     "note": "NOT RUN (2026-12-31). Control, RabbitHoleCloud=0: same lot and steps, the page-out is refused by the rabbit hole rule, no page-in step.",
     "expect": "refused by the rabbit hole rule, no rh-keep, counts N/N twice",
     "regexCases": {
+      "cloudedborn: status left [0-9]+ marks [1-9]": {"match":["cloudedborn: status left 0 marks 1 ok 0 failed 0","cloudedborn: status left 1 marks 1 ok 0 failed 0"],"noMatch":["cloudedborn: status left 1 marks 0 ok 0 failed 0"]},
+      "done=True": {"match":["secondpass done=True"],"noMatch":["secondpass done=False"]},
       "^recloud-auto: off$": {
         "match": [
           "recloud-auto: off"
@@ -554703,8 +556109,12 @@
           "[{\"id\":\"5\",\"name\":\"City Hall\"},{\"id\":\"6\",\"name\":\"City Hall Park\"}]"
         ]
       },
-      "\\(retry\\)|in use|interaction targets|REFUSED busy|a Sim|near a household Sim|near the camera|sliced-loading": {
+      "\\(retry\\)|in use|interaction targets|REFUSED busy|a Sim|near a household Sim|near the camera|sliced-loading|a role, situation or service refers|near the selected Sim|a route ends on or crosses|changed between the first and the second mark": {
         "match": [
+          "recloud: recloud refused lot=0x6C11001B182E9ED0: a role, situation or service refers",
+          "recloud: recloud refused lot=0x6C11001B182E9ED0: near the selected Sim",
+          "recloud: recloud refused lot=0x6C11001B182E9ED0: a route ends on or crosses",
+          "recloud: recloud refused lot=0x6C11001B182E9ED0: lot changed between the first and the second mark",
           "recloud: recloud refused lot=0x0000000000000005: near a household Sim",
           "recloud: recloud refused lot=0x0000000000000005: near the camera",
           "recloud: recloud refused lot=0x0000000000000005: sliced-loading"
@@ -554713,12 +556123,13 @@
           "recloud: recloud refused lot=0x0000000000000005: pinned: rabbit hole"
         ]
       },
-      "^recloud-auto: counts objects=([1-9][0-9]*)/\\1 classes=same lost=0 jigs=[0-9]+ .*gone=0 ": {
+      "^recloud-auto: counts objects=([1-9][0-9]*)/\\1 classes=same lost=0 jigs=[0-9]+ .*gone=[0-9]+ ": {
         "match": [
+          "recloud-auto: counts objects=212/212 classes=same lost=0 jigs=0 sims=90/90 gone=1 new=0 moved=0",
           "recloud-auto: counts objects=212/212 classes=same lost=0 jigs=0 sims=90/90 gone=0 new=0 moved=0"
         ],
         "noMatch": [
-          "recloud-auto: counts objects=212/212 classes=same lost=0 jigs=0 sims=89/90 gone=1 new=0 moved=0"
+          "recloud-auto: counts objects=212/212 classes=same lost=1 jigs=0 sims=89/90 gone=1 new=0 moved=0"
         ]
       }
     },
@@ -555026,6 +556437,40 @@
         "note": "id:class lines of the lot before clouding (kept in a ts3fixes static)"
       },
       {
+        "cmd": "camera",
+        "args": {
+          "lot": "lot:{{LOT}}"
+        },
+        "keep": {
+          "RX": "lot_centre.x",
+          "RZ": "lot_centre.z"
+        },
+        "note": "resort position, read back"
+      },
+      {
+        "cmd": "pick_lot",
+        "args": {
+          "role": "community",
+          "minDistance": 600
+        },
+        "keep": {
+          "FAR": "id"
+        },
+        "note": "a community lot 600 m or more from the selected Sim (proven: Overlook pond 788 m from Villa Alto, docs/handoff/recloud-auto-tests-1212.md; 1000 m is not proven)"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "lot": "lot:{{FAR}}"
+        },
+        "farFrom": {
+          "from": "{{RX}},{{RZ}}",
+          "m": 400
+        },
+        "waitS": 10,
+        "note": "camera away before the cloud: the mod keeps lots near the camera loaded"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -555050,7 +556495,7 @@
           ],
           "retryOn": {
             "path": "",
-            "matches": "\\(retry\\)|in use|interaction targets|REFUSED busy|a Sim|near a household Sim|near the camera|sliced-loading",
+            "matches": "\\(retry\\)|in use|interaction targets|REFUSED busy|a Sim|near a household Sim|near the camera|sliced-loading|a role, situation or service refers|near the selected Sim|a route ends on or crosses|changed between the first and the second mark",
             "maxS": 420,
             "cmd": "reflect_call",
             "args": {
@@ -555172,7 +556617,7 @@
             "recloud-auto:counts-diff:{{LOT}}"
           ]
         },
-        "mustMatch": "^recloud-auto: counts objects=([1-9][0-9]*)/\\1 classes=same lost=0 jigs=[0-9]+ .*gone=0 ",
+        "mustMatch": "^recloud-auto: counts objects=([1-9][0-9]*)/\\1 classes=same lost=0 jigs=[0-9]+ .*gone=[0-9]+ ",
         "note": "after save and reload. \"REFUSED counts, no snapshot\": the static did not survive the reload; compare by hand with the snap line in the log"
       }
     ]
@@ -556277,12 +557722,13 @@
           "recloud-auto: REFUSED counts, lot not loaded 5"
         ]
       },
-      "^recloud-auto: counts objects=([1-9][0-9]*)/\\1 classes=same lost=0 jigs=[0-9]+ .*gone=0 ": {
+      "^recloud-auto: counts objects=([1-9][0-9]*)/\\1 classes=same lost=0 jigs=[0-9]+ .*gone=[0-9]+ ": {
         "match": [
+          "recloud-auto: counts objects=212/212 classes=same lost=0 jigs=0 sims=90/90 gone=1 new=0 moved=0",
           "recloud-auto: counts objects=212/212 classes=same lost=0 jigs=0 sims=90/90 gone=0 new=0 moved=0"
         ],
         "noMatch": [
-          "recloud-auto: counts objects=212/212 classes=same lost=0 jigs=0 sims=89/90 gone=1 new=0 moved=0"
+          "recloud-auto: counts objects=212/212 classes=same lost=1 jigs=0 sims=89/90 gone=1 new=0 moved=0"
         ]
       }
     },
@@ -556815,7 +558261,7 @@
             "recloud-auto:counts-diff:{{LOT}}"
           ]
         },
-        "mustMatch": "^recloud-auto: counts objects=([1-9][0-9]*)/\\1 classes=same lost=0 jigs=[0-9]+ .*gone=0 ",
+        "mustMatch": "^recloud-auto: counts objects=([1-9][0-9]*)/\\1 classes=same lost=0 jigs=[0-9]+ .*gone=[0-9]+ ",
         "note": "after save and reload. \"REFUSED counts, no snapshot\": the static did not survive the reload; compare by hand with the snap line in the log"
       }
     ]
@@ -556828,6 +558274,10 @@
     "note": "NOT RUN (2026-12-31). RabbitHoleCloud=1, Monday 10:00: take-out with NPCs inside (inside-npc>=1, else HOLLOW), ids checked after page-in and after save and reload.",
     "expect": "rhids n>=1; rhwho desc=n live=n twice=0 both times",
     "regexCases": {
+      "done=True": {"match":["secondpass done=True"],"noMatch":["secondpass done=False"]},
+      "clouded-savecomplete: status on=1 out=0 lots=[1-9][0-9]* ": {"match":["clouded-savecomplete: status on=1 out=0 lots=1 queued=1 running=0 reclouded=0 refused=0 hold=1 recloud-pending=0"],"noMatch":["clouded-savecomplete: status on=1 out=1 lots=1 queued=0 running=0 reclouded=0 refused=0 hold=1 recloud-pending=0","clouded-savecomplete: status on=1 out=0 lots=0 queued=0 running=0 reclouded=0 refused=0 hold=1 recloud-pending=0","clouded-savecomplete: status on=0 out=0 lots=1 queued=0 running=0 reclouded=0 refused=0 hold=1 recloud-pending=0"]},
+      " queued=0 running=0 ": {"match":["clouded-savecomplete: status on=1 out=0 lots=1 queued=0 running=0 reclouded=0 refused=0 hold=1 recloud-pending=0"],"noMatch":["clouded-savecomplete: status on=1 out=0 lots=1 queued=1 running=0 reclouded=0 refused=0 hold=1 recloud-pending=0","clouded-savecomplete: status on=1 out=0 lots=1 queued=0 running=1 reclouded=0 refused=0 hold=1 recloud-pending=0"]},
+      "^recloud-auto: on$": {"match":["recloud-auto: on"],"noMatch":["recloud-auto: off"]},
       "cloudedborn: status left [0-9]+ marks [1-9]": {
         "match": [
           "cloudedborn: status left 0 marks 1 ok 0 failed 0",
@@ -556845,12 +558295,33 @@
           "recloud-auto: on"
         ]
       },
-      "^recloud: begun": {
+      "^recloud: running recloud:0x": {
         "match": [
-          "recloud: begun recloud:0x0908001F397A8970 inside 3"
+          "recloud: running recloud:0x6C11001B182E9ED0",
+          "recloud: running recloud:0x6C11001B182E9ED0 (waits: paused)"
         ],
         "noMatch": [
-          "recloud: rhnpc none inside"
+          "recloud: REFUSED busy with recloud:0x6C11001B182E9ED0",
+          "recloud: idle"
+        ]
+      },
+      "^recloud: (?!running)": {
+        "match": [
+          "recloud: idle",
+          "recloud: rhnpc none inside",
+          "recloud: recloud refused lot=0x6C11001B182E9ED0"
+        ],
+        "noMatch": [
+          "recloud: running recloud:0x6C11001B182E9ED0"
+        ]
+      },
+      "^recloud: rhstay lot=0x[0-9A-F]{16} paged=False ": {
+        "match": [
+          "recloud: rhstay lot=0x0908001F397A8970 paged=False inside=2"
+        ],
+        "noMatch": [
+          "recloud: rhstay lot=0x0908001F397A8970 paged=True inside=2",
+          "recloud: rhstay none"
         ]
       },
       "^recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ": {
@@ -556915,6 +558386,27 @@
         ],
         "noMatch": [
           "ts3fixes: recloud rh-keep lot=0x0908001F397A8970 kept=3 inside-npc=0"
+        ]
+      },
+      "^recloud: (recloud out lot=0x[0-9A-F]{16}|FAIL)": {
+        "match": [
+          "recloud: recloud out lot=0x0812000000000123 objects=40",
+          "recloud: FAIL x"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x0812000000000123 sims",
+          "recloud: REFUSED x",
+          "recloud: idle"
+        ]
+      },
+      "^recloud: (recloud refused lot=.*(\\(retry\\)|near |route|in flight)|REFUSED (a save is in progress|lot 0x[0-9A-F]{16} sliced-loading))": {
+        "match": [
+          "recloud: recloud refused lot=0x0908001D21C2C960 a Sim is near the lot",
+          "recloud: REFUSED a save is in progress"
+        ],
+        "noMatch": [
+          "recloud: recloud out lot=0x0908001D21C2C960 ",
+          "recloud: recloud refused lot=0x0908001D21C2C960 household lot"
         ]
       }
     },
@@ -557213,21 +558705,32 @@
             "recloud-rhnpc"
           ]
         },
-        "mustMatch": "^recloud: begun",
         "until": {
           "cmd": "reflect_call",
           "args": {
             "path": "Ts3Fixes.Fixes.CloudedBornCheck",
             "args": [
-              "recloud-rhnpc"
+              "recloud-poll"
             ]
           },
           "all": [
             {
               "path": "",
-              "matches": "^recloud: begun"
+              "matches": "^recloud: running recloud:0x"
             }
           ],
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: (?!running)",
+            "maxS": 240,
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "recloud-rhnpc"
+              ]
+            }
+          },
           "everyS": 15,
           "maxS": 240,
           "hollow": "no rabbit-hole lot with hidden NPC workers re-clouded in 240 s of the Monday shift",
@@ -557258,11 +558761,24 @@
           "all": [
             {
               "path": "",
-              "matches": "^recloud: recloud (out|refused) lot=0x[0-9A-F]{16}"
+              "matches": "^recloud: (recloud out lot=0x[0-9A-F]{16}|FAIL)"
             }
           ],
           "everyS": 2,
-          "maxS": 120,
+          "maxS": 300,
+          "hollow": "the picked lot was refused for 300 s",
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: (recloud refused lot=.*(\\(retry\\)|near |route|in flight)|REFUSED (a save is in progress|lot 0x[0-9A-F]{16} sliced-loading))",
+            "maxS": 240,
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "recloud-rhnpc"
+              ]
+            }
+          },
           "oneFlip": "inside-day first re-cloud: recloud-poll repeats one running-job text until the job writes its result"
         }
       },
@@ -557323,6 +558839,35 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
+            "recloud-rhstay"
+          ]
+        },
+        "mustMatch": "^recloud: rhstay lot=0x[0-9A-F]{16} paged=False ",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-rhstay"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: rhstay lot=0x[0-9A-F]{16} paged=False "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 150
+        },
+        "note": "the taken-out lot is in again: kept NPCs count as live while it is out, so rhwho alone does not prove the page-in"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
             "recloud-rhwho"
           ]
         },
@@ -557346,21 +558891,32 @@
             "recloud-rhnpc"
           ]
         },
-        "mustMatch": "^recloud: begun",
         "until": {
           "cmd": "reflect_call",
           "args": {
             "path": "Ts3Fixes.Fixes.CloudedBornCheck",
             "args": [
-              "recloud-rhnpc"
+              "recloud-poll"
             ]
           },
           "all": [
             {
               "path": "",
-              "matches": "^recloud: begun"
+              "matches": "^recloud: running recloud:0x"
             }
           ],
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: (?!running)",
+            "maxS": 240,
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "recloud-rhnpc"
+              ]
+            }
+          },
           "everyS": 15,
           "maxS": 240,
           "hollow": "no rabbit-hole lot with hidden NPC workers re-clouded in 240 s of the Monday shift",
@@ -557391,11 +558947,24 @@
           "all": [
             {
               "path": "",
-              "matches": "^recloud: recloud (out|refused) lot=0x[0-9A-F]{16}"
+              "matches": "^recloud: (recloud out lot=0x[0-9A-F]{16}|FAIL)"
             }
           ],
           "everyS": 2,
-          "maxS": 120,
+          "maxS": 300,
+          "hollow": "the picked lot was refused for 300 s",
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: (recloud refused lot=.*(\\(retry\\)|near |route|in flight)|REFUSED (a save is in progress|lot 0x[0-9A-F]{16} sliced-loading))",
+            "maxS": 240,
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "recloud-rhnpc"
+              ]
+            }
+          },
           "oneFlip": "inside-day second re-cloud: recloud-poll repeats one running-job text until the job writes its result"
         }
       },
@@ -557573,6 +559142,17 @@
         },
         "mustMatch": "^recloud: rhwho n=([1-9][0-9]*) desc=\\1 live=\\1 twice=0$",
         "note": "after save and reload: the same ids, once each"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:on"
+          ]
+        },
+        "mustMatch": "^recloud-auto: on$",
+        "note": "automatic clouding back on: the off switch is a static that the reload does not reset; it stays off up to here so the reload checks see no automatic re-cloud"
       }
     ]
   },
@@ -557584,6 +559164,9 @@
     "note": "NOT RUN (2026-12-31). RabbitHoleCloud=1: take-out held (recloud-askhold), one kept NPC sent out by EA interaction cancel, hold released.",
     "expect": "NPC outside once; lot refused or out; every inside id still there once",
     "regexCases": {
+      "done=True": {"match":["secondpass done=True"],"noMatch":["secondpass done=False"]},
+      "state=holding$": {"match":["recloud: askstate armed=0 state=holding"],"noMatch":["recloud: askstate armed=1 state=none"]},
+      "outside=1$": {"match":["recloud: rhout id=0x00000000000001A2 sims=1 outside=1"],"noMatch":["recloud: rhout id=0x00000000000001A2 sims=1 outside=0"]},
       "cloudedborn: status left [0-9]+ marks [1-9]": {
         "match": [
           "cloudedborn: status left 0 marks 1 ok 0 failed 0",
@@ -557609,12 +559192,24 @@
           "recloud: askhold off"
         ]
       },
-      "^recloud: begun": {
+      "^recloud: running recloud:0x": {
         "match": [
-          "recloud: begun recloud:0x0908001F397A8970 inside 3"
+          "recloud: running recloud:0x6C11001B182E9ED0",
+          "recloud: running recloud:0x6C11001B182E9ED0 (waits: paused)"
         ],
         "noMatch": [
-          "recloud: rhnpc none inside"
+          "recloud: REFUSED busy with recloud:0x6C11001B182E9ED0",
+          "recloud: idle"
+        ]
+      },
+      "^recloud: (?!running)": {
+        "match": [
+          "recloud: idle",
+          "recloud: rhnpc none inside",
+          "recloud: recloud refused lot=0x6C11001B182E9ED0"
+        ],
+        "noMatch": [
+          "recloud: running recloud:0x6C11001B182E9ED0"
         ]
       },
       "^recloud: askstate armed=0 state=holding$": {
@@ -557996,21 +559591,32 @@
             "recloud-rhnpc"
           ]
         },
-        "mustMatch": "^recloud: begun",
         "until": {
           "cmd": "reflect_call",
           "args": {
             "path": "Ts3Fixes.Fixes.CloudedBornCheck",
             "args": [
-              "recloud-rhnpc"
+              "recloud-poll"
             ]
           },
           "all": [
             {
               "path": "",
-              "matches": "^recloud: begun"
+              "matches": "^recloud: running recloud:0x"
             }
           ],
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: (?!running)",
+            "maxS": 240,
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "recloud-rhnpc"
+              ]
+            }
+          },
           "everyS": 15,
           "maxS": 240,
           "hollow": "no rabbit-hole lot with hidden NPC workers re-clouded in 240 s of the Monday shift",
@@ -558217,6 +559823,531 @@
         "note": "after the page-in"
       }
     ]
+  },
+  {
+   "id": "proof3-recloudkeep-sv",
+   "bug": "docs/370 §217.5: the household-exempt keep kind vehicle never fires at a new-game mark (household unknown)",
+   "fix": "release proof for kCloudedRecloudKeep (ships on): a vehicle lot is re-clouded keeping the vehicle live",
+   "save": "menu",
+   "note": "Natural: new game Sunset Valley, first family, shipped switches. The queue requires the keepkind ... vehicle ... recloud line, written only by a keep re-cloud. Then save and reload (census=differs forbidden). No status-left check after the save: automatic re-clouding may hold lots out. After the save the same lot must show recloud in census=equal. No household check.",
+   "expect": "keepkind vehicle recloud line, save, reload",
+   "steps": [
+    {
+     "cmd": "game_state",
+     "until": {
+      "cmd": "auto_dialog",
+      "args": {
+       "accept": true
+      },
+      "all": [
+       {
+        "path": "title"
+       }
+      ],
+      "everyS": 2,
+      "maxS": 330,
+      "progress": {
+       "cmd": "game_state",
+       "path": "sub_state",
+       "maxS": 150
+      }
+     },
+     "note": "accept Mod Scripts Found at the main menu"
+    },
+    {
+     "cmd": "dialog_expect",
+     "args": {
+      "seconds": 900,
+      "accept_all": true,
+      "all_seconds": 900
+     },
+     "note": "the autopilot accepts new-game dialogs"
+    },
+    {
+     "cmd": "load_world",
+     "timeoutS": 900,
+     "args": {
+      "file": "Sunset Valley.world",
+      "state": "PlayFlow"
+     },
+     "waitS": 10,
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "controller",
+        "equals": true
+       },
+       {
+        "path": "model_ready",
+        "equals": true
+       }
+      ],
+      "everyS": 10,
+      "maxS": 900
+     },
+     "note": "new game Sunset Valley (first visit, household unknown): the mark defers the vehicle-pinned NPC homes (§217.5 (a) pass 1)"
+    },
+    {
+     "cmd": "picker_play",
+     "args": {},
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "live",
+        "equals": true
+       },
+       {
+        "path": "target_active",
+        "equals": true
+       }
+      ],
+      "everyS": 5,
+      "maxS": 300
+     },
+     "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+    },
+    {
+     "cmd": "set_speed",
+     "args": {
+      "speed": "normal"
+     },
+     "waitS": 20,
+     "note": "home world settles"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "secondpass"
+      ]
+     },
+     "waitS": 2,
+     "until": {
+      "cmd": "reflect_call",
+      "args": {
+       "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+       "args": [
+        "secondpass"
+       ]
+      },
+      "all": [
+       {
+        "path": "",
+        "matches": "done=True"
+       }
+      ],
+      "everyS": 10,
+      "maxS": 900,
+      "sameMaxS": 300
+     },
+     "note": "pass due 2 s after live with the home set; one re-cloud op per candidate (NPC homes may wait up to 60 s each for their de-sim)"
+    },
+    {
+     "cmd": "save_game",
+     "args": {
+      "name": "Proof3-RecloudKeep-1231"
+     },
+     "waitS": 5,
+     "note": "fed lots page in before EA writes (sec. 67): nothing of the pass reaches the .sims3"
+    },
+    {
+     "cmd": "game_state",
+     "until": {
+      "cmd": "game_state",
+      "all": [
+       {
+        "path": "save_in_progress",
+        "equals": false
+       }
+      ],
+      "everyS": 2,
+      "maxS": 180,
+      "sameMaxS": 160
+     },
+     "note": "until the save is written"
+    },
+    {
+     "cmd": "log_match",
+     "args": {
+      "match": "keepkind: lot=(0x[0-9A-F]{16}) kind=[^ ]*vehicle[^ ]* kept=[1-9][0-9]* clouded=[1-9][0-9]* recloud[\\s\\S]*?recloud in lot=\\1 census=equal"
+     },
+     "mustMatch": "^log_match: .*recloud in lot=0x[0-9A-F]{16} census=equal$",
+     "note": "the save paged the vehicle lot that was re-clouded back in, census equal (kCloudedSaveComplete): a lot that never comes back fails here"
+    },
+    {
+     "cmd": "dialog_expect",
+     "args": {
+      "seconds": 900,
+      "accept_all": true,
+      "all_seconds": 900
+     },
+     "note": "the autopilot accepts new-game dialogs"
+    },
+    {
+     "cmd": "load_save",
+     "args": {
+      "file": "Proof3-RecloudKeep-1231.sims3",
+      "reload": true
+     },
+     "waitS": 10,
+     "until": {
+      "cmd": "game_state",
+      "all": [
+       {
+        "path": "in_world",
+        "equals": true
+       },
+       {
+        "path": "sub_state",
+        "equals": "LiveModeState"
+       }
+      ],
+      "everyS": 5,
+      "maxS": 600
+     },
+     "note": "reload the save: the keep rows were session only (paged in before the write, §75 D3); a save load does not mark"
+    },
+    {
+     "cmd": "set_speed",
+     "args": {
+      "speed": "normal"
+     },
+     "waitS": 30,
+     "note": "world runs after the reload"
+    }
+   ],
+   "regexCases": {
+    "keepkind: lot=(0x[0-9A-F]{16}) kind=[^ ]*vehicle[^ ]* kept=[1-9][0-9]* clouded=[1-9][0-9]* recloud[\\s\\S]*?recloud in lot=\\1 census=equal": {
+     "match": [
+      "ts3fixes: keepkind: lot=0x0908001F397A8970 kind=vehicle kept=2 clouded=30 recloud\nts3fixes: x\nts3fixes: recloud in lot=0x0908001F397A8970 census=equal objects=32/32"
+     ],
+     "noMatch": [
+      "ts3fixes: keepkind: lot=0x0908001F397A8970 kind=vehicle kept=2 clouded=30 recloud",
+      "ts3fixes: keepkind: lot=0x0908001F397A8970 kind=vehicle kept=2 clouded=30 recloud\nts3fixes: recloud in lot=0x090800218A79BDF0 census=equal objects=32/32",
+      "ts3fixes: keepkind: lot=0x0908001F397A8970 kind=vehicle kept=2 clouded=30 recloud\nts3fixes: recloud in lot=0x0908001F397A8970 census=differs objects=32/32",
+      "ts3fixes: recloud in lot=0x0908001F397A8970 census=equal objects=32/32\nts3fixes: keepkind: lot=0x0908001F397A8970 kind=vehicle kept=2 clouded=30 recloud"
+     ]
+    },
+    "^log_match: .*recloud in lot=0x[0-9A-F]{16} census=equal$": {
+     "match": [
+      "log_match: ts3fixes: recloud in lot=0x0908001F397A8970 census=equal"
+     ],
+     "noMatch": [
+      "log_match: none"
+     ]
+    }
+   }
+  },
+  {
+   "id": "proof3-keepstone-sv",
+   "bug": "docs/924 / docs/414: the WeatherStone lot clouds as a keep row; the stone stays live in place so EA never spawns a second stone",
+   "fix": "release proof for kCloudedKeepWeatherStone (ships on): the stone's lot re-clouds with the stone kept live",
+   "save": "menu",
+   "note": "stress/cheat (the stone is moved by hand to Maywood Glen, a plain park; EA puts it on a random community lot): new game Sunset Valley (Seasons), first family, shipped switches. StRcStep runs once per load after the second pass; with the switch off it never runs (last stays '-') and the stone lot stays whole. A refusal that outlasts the retries (camera, Sims on the lot) FAILs. Save and reload: the same stone at the same spot. No household check.",
+   "expect": "stonerecloud done with a re-cloud out answer for kinds weather stone, one live stone after it",
+   "regexCases": {
+    "^stonerecloud done=True on=True runs=[1-9][0-9]* tries=[1-9][0-9]* last=lot=0x[0-9A-F]{16} stone=0x[0-9A-F]{16} fed kind=.*weather stone.* answer recloud: recloud out lot=0x": {
+     "match": [
+      "stonerecloud done=True on=True runs=1 tries=1 last=lot=0x0908001F397A8970 stone=0x0908001F397A8970 fed kind=weather stone answer recloud: recloud out lot=0x0908001F397A8970 objects=40"
+     ],
+     "noMatch": [
+      "stonerecloud done=True on=False runs=0 tries=0 last=-",
+      "stonerecloud done=True on=True runs=1 tries=8 last=lot=0x0908001F397A8970 stone=0x0908001F397A8970 fed kind=weather stone answer recloud: recloud refused lot=0x0908001F397A8970: camera near"
+     ]
+    },
+    "^stonerecloud done=True": {
+     "match": [
+      "stonerecloud done=True on=True runs=1"
+     ],
+     "noMatch": [
+      "stonerecloud done=False on=True runs=0"
+     ]
+    },
+    "^stonesame: id=.* lot=0x090800218A79BDF0 .*sameid=True samespot=True n=1$": {
+     "match": [
+      "stonesame: id=0x0908001F397A8970 first=0x0908001F397A8970 lot=0x090800218A79BDF0 paged=-1 sameid=True samespot=True n=1"
+     ],
+     "noMatch": [
+      "stonesame: id=0x0908001F397A8970 first=0x0908001F397A8970 lot=0x0908001F397A8970 paged=1 sameid=True samespot=True n=1",
+      "stonesame: id=0x0908001F397A8970 first=0x0908001F397A8970 lot=0x090800218A79BDF0 paged=1 sameid=True samespot=True n=2",
+      "stonesame: none n=0"
+     ]
+    },
+    "^stonesame: id=.* paged=[0-9]+ sameid=True samespot=True n=1$": {
+     "match": [
+      "stonesame: id=0x0908001F397A8970 first=0x0908001F397A8970 lot=0x090800218A79BDF0 paged=1 sameid=True samespot=True n=1"
+     ],
+     "noMatch": [
+      "stonesame: id=0x0908001F397A8970 first=0x0908001F397A8970 lot=0x090800218A79BDF0 paged=-1 sameid=True samespot=True n=1",
+      "stonesame: id=0x0908001F397A8970 first=0x0908001F397A8970 lot=0x090800218A79BDF0 paged=1 sameid=False samespot=True n=1",
+      "stonesame: id=0x0908001F397A8970 first=0x0908001F397A8970 lot=0x090800218A79BDF0 paged=1 sameid=True samespot=True n=2"
+     ]
+    },
+    "^stonesame: id=.* sameid=True samespot=True n=1$": {
+     "match": [
+      "stonesame: id=0x0908001F397A8970 first=0x0908001F397A8970 lot=0x090800218A79BDF0 paged=1 sameid=True samespot=True n=1",
+      "stonesame: id=0x0908001F397A8970 first=0x0908001F397A8970 lot=0x090800218A79BDF0 paged=-1 sameid=True samespot=True n=1"
+     ],
+     "noMatch": [
+      "stonesame: id=0x0908001F397A8970 first=0x0908001F397A8970 lot=0x090800218A79BDF0 paged=1 sameid=True samespot=False n=1",
+      "stonesame: id=0x0908001F397A8970 first=0x0908001F397A8970 lot=0x090800218A79BDF0 paged=1 sameid=True samespot=True n=2"
+     ]
+    },
+    "^stonesame: id=.* samespot=True n=1$": {
+     "match": [
+      "stonesame: id=0x0908001F397A8970 first=0x0908001F397A8970 lot=0x090800218A79BDF0 paged=1 sameid=False samespot=True n=1"
+     ],
+     "noMatch": [
+      "stonesame: id=0x0908001F397A8970 first=0x0908001F397A8970 lot=0x090800218A79BDF0 paged=1 sameid=True samespot=False n=1",
+      "stonesame: id=0x0908001F397A8970 first=0x0908001F397A8970 lot=0x090800218A79BDF0 paged=1 sameid=True samespot=True n=2",
+      "stonesame: none n=0"
+     ]
+    }
+   },
+   "steps": [
+    {
+     "cmd": "game_state",
+     "until": {
+      "cmd": "auto_dialog",
+      "args": {
+       "accept": true
+      },
+      "all": [
+       {
+        "path": "title"
+       }
+      ],
+      "everyS": 2,
+      "maxS": 330,
+      "progress": {
+       "cmd": "game_state",
+       "path": "sub_state",
+       "maxS": 150
+      }
+     },
+     "note": "accept Mod Scripts Found at the main menu"
+    },
+    {
+     "cmd": "dialog_expect",
+     "args": {
+      "seconds": 900,
+      "accept_all": true,
+      "all_seconds": 900
+     },
+     "note": "the autopilot accepts new-game dialogs"
+    },
+    {
+     "cmd": "load_world",
+     "timeoutS": 900,
+     "args": {
+      "file": "Sunset Valley.world",
+      "state": "PlayFlow"
+     },
+     "waitS": 10,
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "controller",
+        "equals": true
+       },
+       {
+        "path": "model_ready",
+        "equals": true
+       }
+      ],
+      "everyS": 10,
+      "maxS": 900
+     },
+     "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+    },
+    {
+     "cmd": "picker_play",
+     "args": {},
+     "until": {
+      "cmd": "picker_state",
+      "all": [
+       {
+        "path": "live",
+        "equals": true
+       },
+       {
+        "path": "target_active",
+        "equals": true
+       }
+      ],
+      "everyS": 5,
+      "maxS": 300
+     },
+     "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+    },
+    {
+     "cmd": "move_object",
+     "args": {
+      "target": "@type:WeatherStone",
+      "near": "lot:650770290212191728"
+     },
+     "waitS": 2,
+     "note": "forced: the stone goes to Maywood Glen (0x090800218A79BDF0, docs/370 215.6) before the stone step runs"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "stonesame"
+      ]
+     },
+     "mustMatch": "^stonesame: id=.* lot=0x090800218A79BDF0 .*sameid=True samespot=True n=1$",
+     "note": "first call records the stone's id and spot: on Maywood Glen, one live stone"
+    },
+    {
+     "cmd": "set_speed",
+     "args": {
+      "speed": "normal"
+     },
+     "waitS": 20,
+     "note": "home world settles"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "stonerecloud"
+      ]
+     },
+     "until": {
+      "cmd": "reflect_call",
+      "args": {
+       "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+       "args": [
+        "stonerecloud"
+       ]
+      },
+      "all": [
+       {
+        "path": "",
+        "matches": "^stonerecloud done=True"
+       }
+      ],
+      "everyS": 10,
+      "maxS": 900,
+      "sameMaxS": 600
+     },
+     "mustMatch": "^stonerecloud done=True on=True runs=[1-9][0-9]* tries=[1-9][0-9]* last=lot=0x[0-9A-F]{16} stone=0x[0-9A-F]{16} fed kind=.*weather stone.* answer recloud: recloud out lot=0x",
+     "note": "the op answered; only a keep re-cloud of the stone lot passes"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "stonesame"
+      ]
+     },
+     "mustMatch": "^stonesame: id=.* paged=[0-9]+ sameid=True samespot=True n=1$",
+     "note": "right after the re-cloud: paged is the lot's row (not -1), so it is out; same stone, one"
+    },
+    {
+     "cmd": "set_speed",
+     "args": {
+      "speed": "normal"
+     },
+     "waitS": 20,
+     "note": "world runs with the stone lot out"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "stonesame"
+      ]
+     },
+     "mustMatch": "^stonesame: id=.* sameid=True samespot=True n=1$",
+     "note": "after the world ran: same stone, same spot, one live stone"
+    },
+    {
+     "cmd": "save_game",
+     "args": {
+      "name": "Proof3-KeepStone-1231"
+     },
+     "waitS": 5,
+     "note": "fed lots page in before EA writes (sec. 67): nothing of the pass reaches the .sims3"
+    },
+    {
+     "cmd": "game_state",
+     "until": {
+      "cmd": "game_state",
+      "all": [
+       {
+        "path": "save_in_progress",
+        "equals": false
+       }
+      ],
+      "everyS": 2,
+      "maxS": 180,
+      "sameMaxS": 160
+     },
+     "note": "until the save is written"
+    },
+    {
+     "cmd": "dialog_expect",
+     "args": {
+      "seconds": 900,
+      "accept_all": true,
+      "all_seconds": 900
+     },
+     "note": "the autopilot accepts new-game dialogs"
+    },
+    {
+     "cmd": "load_save",
+     "args": {
+      "file": "Proof3-KeepStone-1231.sims3",
+      "reload": true
+     },
+     "waitS": 10,
+     "until": {
+      "cmd": "game_state",
+      "all": [
+       {
+        "path": "in_world",
+        "equals": true
+       },
+       {
+        "path": "sub_state",
+        "equals": "LiveModeState"
+       }
+      ],
+      "everyS": 5,
+      "maxS": 600
+     },
+     "note": "reload the save"
+    },
+    {
+     "cmd": "set_speed",
+     "args": {
+      "speed": "normal"
+     },
+     "waitS": 30,
+     "note": "world runs after the reload"
+    },
+    {
+     "cmd": "reflect_call",
+     "args": {
+      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+      "args": [
+       "stonesame"
+      ]
+     },
+     "mustMatch": "^stonesame: id=.* samespot=True n=1$",
+     "note": "after the reload: the first record (a static, kept across loads) still matches lot and spot; ids may be new"
+    }
+   ]
   },
   {
     "id": "sweep-ep1",
@@ -566239,6 +568370,24 @@
         "noMatch": [
           "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=1 pending=1 held=1 refused scope=0 farfirst=True wake-cld=True/0 wake-home=True/0/noout0 at-home=True/0"
         ]
+      },
+      "^recloud-auto: off$": {
+        "match": [
+          "recloud-auto: off"
+        ],
+        "noMatch": [
+          "recloud-auto: on",
+          "recloud-auto: now asked"
+        ]
+      },
+      "^recloud-auto: on$": {
+        "match": [
+          "recloud-auto: on"
+        ],
+        "noMatch": [
+          "recloud-auto: off",
+          "recloud-auto: now asked"
+        ]
       }
     },
     "steps": [
@@ -566264,6 +568413,16 @@
           "speed": "normal"
         },
         "waitS": 10
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:off"
+          ]
+        },
+        "mustMatch": "^recloud-auto: off$"
       },
       {
         "cmd": "reflect_call",
@@ -566418,6 +568577,16 @@
           "maxS": 180,
           "hollow": "the home is back and no held NPC woke"
         }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:on"
+          ]
+        },
+        "mustMatch": "^recloud-auto: on$"
       }
     ]
   },

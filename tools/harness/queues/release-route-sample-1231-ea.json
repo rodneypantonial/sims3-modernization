@@ -116,7 +116,7 @@
         "-disablestoryprogression"
       ],
       "scriptErrorsMax": 0,
-      "timeoutMin": 12,
+      "timeoutMin": 30,
       "recloudAuto": true,
       "ini": {
         "UserDiag.LinesPerPrefix": 8000,

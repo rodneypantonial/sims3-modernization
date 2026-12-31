@@ -426,6 +426,7 @@
  "jobs": [
   {
    "id": "l1-generic-families",
+   "offOnPurpose": { "cloudedrecloudauto": "the job stocks one picked lot and takes it out itself with catchuprecloud; the automatic trigger could take that lot out before the stock is placed, or hold the single re-cloud slot" },
    "note": "[est 15 min] rerun of the 12-31 HOLLOW (pet=0): night, catchupstock, the stocked terrarium lot must be out",
    "asi": "OPEN",
    "iniBase": "game-copy/ts3native.ini.clouding-off-l1-1231-ea169",

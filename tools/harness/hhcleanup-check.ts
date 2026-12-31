@@ -18,7 +18,12 @@ type Res = { ok: boolean; result?: string; error?: string };
 
 const normal = (h: Hh) => h.kinds.every(k => k === 'empty');
 
-export function checkHouseholds(before: Hh[], now: Hh[], d: Damage): string[] {
+// The only households the game destroys with their Sims: Household.Startup, when the kind's expansion is not installed
+// (IL: DestroyPetHousehold etc; tourist: Household.Cleanup, which our fix keeps). The test machine has all of them, so
+// a kind is exempt only when the step names it in no_ep.
+const GAME_REMOVES: Record<string, string> = Object.fromEntries(['pet', 'alien', 'mermaid'].map(k => [k, `Household.Startup destroys the ${k} household without its expansion`]));
+
+export function checkHouseholds(before: Hh[], now: Hh[], d: Damage, noEp: string[] = [], out: (l: string) => void = () => {}): string[] {
   const fail: string[] = [];
   const byId = new Map(now.map(h => [h.id, h]));
   const listed = new Map<string, string[]>();
@@ -27,10 +32,17 @@ export function checkHouseholds(before: Hh[], now: Hh[], d: Damage): string[] {
     for (const s of new Set(h.sims)) if (s !== 'null') listed.set(s, [...listed.get(s) ?? [], h.id]);
   }
   for (const h of before) {
-    if (!h.sims.length || !normal(h)) continue;
+    if (!h.sims.length) continue;
     const id = h.id === d.noproxy_old ? d.noproxy : h.id;
     const got = byId.get(id);
-    if (!got) { fail.push(`GONE household ${id} "${h.name}"`); continue; }
+    if (!got) {
+      const gone = h.kinds.find(k => noEp.includes(k) && GAME_REMOVES[k]);
+      if (gone) out(`  household ${id} "${h.name}" gone, exempt (${gone}): ${GAME_REMOVES[gone]}`);
+      else fail.push(`GONE household ${id} "${h.name}"${normal(h) ? '' : ` (${h.kinds.join(' ')})`}`);
+      continue;
+    }
+    // member lists are compared for normal households only: a special one may give up a shared Sim
+    if (!normal(h)) continue;
     const want = new Set(h.sims);
     if (id === d.both) want.add(d.shared_sim);
     const missing = [...want].filter(s => !got.sims.includes(s)), extra = got.sims.filter(s => !want.has(s));
@@ -104,13 +116,14 @@ export async function hhStep(cmd: string, args: any, ag: (c: string, a?: object)
   if (!n.ok) return n;
   out(`  shared Sim count ${JSON.stringify(n.result)}`);
   const text = log();
-  const fail = [...checkLog(text, seen, damage, args.record, args.first === true), ...checkHouseholds(before, l.result, damage), ...checkCount(n.result as any)];
+  const fail = [...checkLog(text, seen, damage, args.record, args.first === true), ...checkHouseholds(before, l.result, damage, args.no_ep, out), ...checkCount(n.result as any)];
   seen = [...text.matchAll(AT_CLEANUP)].length;
   for (const f of fail) out(`  ${f}`);
   return fail.length ? { ok: false, error: `hh_check FAIL (${fail.length}): ${fail.join(' | ').slice(0, 1500)}` }
     : { ok: true, result: `households ${l.result.length}, all repaired, nobody moved (record ${args.record})` };
 }
 
+// mutant: ["a lost special household passes", "if (!h.sims.length) continue;", "if (!h.sims.length || !normal(h)) continue;"]
 // mutant: ["a lost household passes", "fail.push(`GONE household", "void (`GONE household"]
 // mutant: ["a stale cleanup line passes", "at.length <= seen", "at.length < seen"]
 // mutant: ["a record from a file passes", "noFile && (played", "(played"]
@@ -126,6 +139,12 @@ if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename && proc
   assert.deepEqual(checkHouseholds(base, good, d), []);
   const bad = (now: Hh[], re: RegExp) => assert.match(checkHouseholds(base, now, d).join(' | '), re);
   bad(good.slice(0, 2), /GONE household x/);
+  const sp = (sims: string[]) => hh('s', sims, { kinds: sims.length ? ['mermaid'] : ['mermaid', 'empty'] });
+  assert.match(checkHouseholds([...base, sp(['s1'])], good, d).join(' | '), /GONE household s .*\(mermaid\)/);
+  const said: string[] = [];
+  assert.deepEqual(checkHouseholds([...base, sp(['s1'])], good, d, ['mermaid'], l => said.push(l)), []);
+  assert.match(said.join(), /exempt \(mermaid\): Household.Startup/);
+  assert.deepEqual(checkHouseholds([...base, sp([])], good, d), []);
   bad([good[0], hh('b', ['b1']), good[2]], /household b .*missing \{p1\}/);
   bad([hh('p', ['p2']), two, good[2]], /household p .*missing \{p1\}/);
   bad([hh('p', ['p1']), hh('b', ['b1', 'p1', 'p2']), good[2]], /household p .*missing \{p2\}/);

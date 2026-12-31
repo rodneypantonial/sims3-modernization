@@ -224,8 +224,10 @@
  "jobs": [
   {
    "id": "farwake-1231-ea",
-   "offOnPurpose": { "cloudedrecloudauto": "measures the far wake of one held NPC home after a camera wake; a background take-out would hold the single re-cloud slot or wake and take other homes during the hold" },
-   "note": "forced setup, real wake. [est 14 min] L6 far wake only: unloaddesimfarblock + unloaddesimfarwake on (repro patches step), resident + visitor held on one clouded NPC home, camera wake. HOLLOW when no take / visitor. S4 and token prune: see handoff.",
+   "offOnPurpose": {
+    "cloudedrecloudauto": "measures the far wake of one held NPC home after a camera wake; a background take-out would hold the single re-cloud slot or wake and take other homes during the hold"
+   },
+   "note": "forced setup, real wake. [est 14 min] L6 far wake only, unloaddesimfarwake on and unloaddesimfarblock off as shipped: resident held on one clouded NPC home, camera wake; a held take that never wakes = FAIL. Proves the wake, not the 250 m limit.",
    "asi": "game-copy/ts3native.asi.OPEN-ea169",
    "iniBase": "game-copy/ts3native.ini.OPEN-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.OPEN-ea169",

@@ -466,7 +466,9 @@
   "jobs": [
     {
       "id": "homewake-on-1231-ea169",
-      "offOnPurpose": { "cloudedrecloudauto": "reads which cause wakes the one forced-out home at Saturday 01:00; a second taken home changes what is out when the wake is read" },
+      "offOnPurpose": {
+        "cloudedrecloudauto": "reads which cause wakes the one forced-out home at Saturday 01:00; a second taken home changes what is out when the wake is read"
+      },
       "note": "[forced repro] unloaddesimhomewake=1; the two jobs differ only in the switch. HOLLOW if no eligible placeholder or another wake fires first.",
       "asi": "game-copy/ts3native.asi.OPEN-ea169",
       "iniBase": "game-copy/ts3native.ini.OPEN-ea169",
@@ -548,7 +550,9 @@
     },
     {
       "id": "homewake-off-1231-ea169",
-      "offOnPurpose": { "cloudedrecloudauto": "control for the home wake: the one forced-out home must stay out unless a viewer nears it; a trigger take-out adds homes the job does not watch" },
+      "offOnPurpose": {
+        "cloudedrecloudauto": "control for the home wake: the one forced-out home must stay out unless a viewer nears it; a trigger take-out adds homes the job does not watch"
+      },
       "note": "[forced repro] unloaddesimhomewake=0; the two jobs differ only in the switch. HOLLOW if no eligible placeholder or another wake fires first.",
       "asi": "game-copy/ts3native.asi.OPEN-ea169",
       "iniBase": "game-copy/ts3native.ini.OPEN-ea169",
@@ -630,8 +634,10 @@
     },
     {
       "id": "homewake-refuse-1231-ea169",
-      "offOnPurpose": { "cloudedrecloudauto": "cancels the second re-cloud ask in its frozen phase; a trigger re-cloud could be the ask that gets cancelled, or take the lot first" },
-      "note": "[forced repro] a final re-cloud refusal gives the takes back and wakes them. FAIL on a build without 02ec298385. HOLLOW if no take or no forced refusal.",
+      "offOnPurpose": {
+        "cloudedrecloudauto": "cancels the second re-cloud ask in its frozen phase; a trigger re-cloud could be the ask that gets cancelled, or take the lot first"
+      },
+      "note": "[forced repro] a final re-cloud refusal gives the takes back and wakes them. FAIL on a build without 02ec298385. HOLLOW if no take or no forced refusal. Run as shipped (home wake off).",
       "asi": "game-copy/ts3native.asi.OPEN-ea169",
       "iniBase": "game-copy/ts3native.ini.OPEN-ea169",
       "fixesPackage": "game-copy/ts3fixes.package.OPEN-ea169",
@@ -656,7 +662,7 @@
       "scriptErrorsMax": 0,
       "logRequire": {
         "^ts3native OPEN ": 1,
-        "^ts3fixes: clouded-desim: far state on=True .* wake-home=True/[0-9]+": 1
+        "^ts3fixes: clouded-desim: far state on=True .* wake-home=False/[0-9]+": 1
       },
       "logForbid": {
         "^FAIL\\b": 0,
