@@ -26,18 +26,21 @@ static partial class SliceTest
     class Obj { public int Field; public int[] Items = new int[] { 1, 2 }; }
     class Bad { }
     class Token { public int Id = 3; }
-    class Persisted { public object mCustomFormatter = null; public void Write(Stream1 s) { s.Write(7); } }
+    class Pfi { public int mCode; public FieldInfo mFieldInfo; }
+    class Persisted { public object mCustomFormatter = null; public Pfi[] mFields; public void Write(Stream1 s) { s.Write(7); } }
     class Db { public ArrayList mClassesInOrder = new ArrayList(); public Hashtable mClasses = new Hashtable(); }
     struct Key { public uint TypeId, GroupId; public ulong InstanceId; }
     class Writer
     {
         public Stream1 mWriter;
+        public int ShortArray;
         public Db mClassDB = new Db();
         public List<Entry> mObjectsInOrder = new List<Entry>();
         public List<int> mObjectTable = new List<int>();
         public List<Key> mResourceKeyTable = new List<Key>();
         void SaveBaseObject(int baseidx, object obj, object group, object marshaler)
         {
+            if (obj is int[]) { mWriter.Write((byte)17); mWriter.Write(((int[])obj).Length); mWriter.Write((byte)9); for (int i = ShortArray; i < ((int[])obj).Length; i++) mWriter.Write(((int[])obj)[i]); return; }
             Obj o = obj as Obj;
             if (o == null) { mWriter.Write((byte)0); return; }
             mWriter.Write((byte)9); mWriter.Write(o.Field); foreach (int v in o.Items) mWriter.Write(v);

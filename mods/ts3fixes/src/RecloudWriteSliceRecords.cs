@@ -28,6 +28,8 @@ namespace Ts3Fixes
         public int Marshaled;       // records refused because another group marshaler writes them (it may read more than we hash)
         public string MarshaledType;
         public int Unreadable;      // records the hasher refused
+        public bool Checked;        // our own page: refuse chars (EA writes them one byte short) and test the array icall's effect
+        public string CharType;     // the type refused for a char
 
         public RwsWriterRecords(object persistWriter, object privateStream, RwsHasher hash, int hashThreads)
         {
@@ -90,6 +92,14 @@ namespace Ts3Fixes
         public int Written { get { return (int)tableCount.GetValue(table, null); } }
         public int Position { get { return Convert.ToInt32(position.GetValue(stream, null)); } }
         public void AddPosition(int pos) { tableAdd.Invoke(table, new object[] { pos }); }
+        public void SetPosition(int i, int pos) { table.GetType().GetProperty("Item").SetValue(table, pos, new object[] { i }); }
+        public bool PreSave(int i)
+        {
+            Sims3.SimIFace.IPersistPreSave p; object e = Entry(i); p = fObj.GetValue(e) as Sims3.SimIFace.IPersistPreSave;
+            if (p == null) return false;
+            p.PersistPreSave();
+            return true;
+        }
         public int Reference(int i) { object e = Entry(i); return (int)fRef.GetValue(e); }
         public void WriteReference(int reference) { W8(1); W32(reference); }
         public void SaveNull(int i) { save.Invoke(writer, new object[] { i + 1, null, null, null }); }
@@ -98,7 +108,34 @@ namespace Ts3Fixes
         public void Save(int i)
         {
             object e = Entry(i);
-            save.Invoke(writer, new object[] { i + 1, fObj.GetValue(e), fGroup.GetValue(e), fMarshaler.GetValue(e) });
+            object o = fObj.GetValue(e);
+            int start = Checked ? Position : 0;
+            save.Invoke(writer, new object[] { i + 1, o, fGroup.GetValue(e), fMarshaler.GetValue(e) });
+            if (!Checked || o == null) return;
+            Type t = o.GetType();
+            // after the write: only then is the field list of its class made
+            if (HasChar(t, 0)) { CharType = t.FullName; throw new InvalidOperationException("char-field type=" + CharType); }
+            // code, length, element code, elements: EA ignores the result of Serializer_WritePrimitiveArray
+            if (t.IsArray && t.GetElementType().IsPrimitive && Position - start != 6 + Buffer.ByteLength((Array)o))
+                throw new InvalidOperationException("array bytes type=" + t.FullName);
+        }
+
+        bool HasChar(Type t, int depth)
+        {
+            if (t == typeof(char) || depth > 16) return true;
+            if (t.IsArray) return t.GetElementType() == typeof(char);
+            if (t.IsGenericType) foreach (Type a in t.GetGenericArguments()) if (a == typeof(char)) return true;
+            object pc = ((Hashtable)Member(db, "mClasses"))[t];
+            IEnumerable fields = pc == null || Field(pc, "mCustomFormatter").GetValue(pc) != null ? null : (IEnumerable)Field(pc, "mFields").GetValue(pc);
+            if (fields == null) return false;
+            foreach (object f in fields)
+            {
+                int code = Convert.ToInt32(Member(f, "mCode"));
+                if (code == 4) return true;
+                // a struct inside the record, 22: with its length in front
+                if ((code == 16 || code == 22) && HasChar(((FieldInfo)Member(f, "mFieldInfo")).FieldType, depth + 1)) return true;
+            }
+            return false;
         }
 
         // once, before the first record

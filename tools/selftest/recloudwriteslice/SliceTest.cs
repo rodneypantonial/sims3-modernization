@@ -32,11 +32,16 @@ static partial class SliceTest
         public int Written { get { return Table.Count; } }
         public int Position { get { return (int)S.Position; } }
         public void AddPosition(int pos) { if (!Lose || Table.Count != 9) Table.Add(pos); }
+        public void SetPosition(int i, int pos) { Table[i] = pos; }
+        public Action<int> OnPre, OnSave;
+        public bool NoPre;
+        public bool PreSave(int i) { if (OnPre != null) OnPre(i); return !NoPre; }
         public int Reference(int i) { return Objs[i]; }
         public void WriteReference(int reference) { Now += 10; S.WriteByte(1); S.WriteByte((byte)reference); }
         public void Save(int i)
         {
             Now += 10;
+            if (OnSave != null) OnSave(i);
             S.WriteByte(2); S.WriteByte((byte)i);
             if (i == 5) { Objs.Add(-1); Objs.Add(-1); }
             if (i == 7) { S.WriteByte(99); S.WriteByte(99); throw new InvalidOperationException(); }
@@ -278,6 +283,7 @@ static partial class SliceTest
 
         Driver();
         Adapter();
+        Pw();
 
         Console.WriteLine(fails == 0 ? "recloudwriteslice: ok" : "recloudwriteslice: " + fails + " FAIL");
         return fails == 0 ? 0 : 1;

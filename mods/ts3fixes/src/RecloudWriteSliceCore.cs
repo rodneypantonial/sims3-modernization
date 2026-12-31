@@ -40,6 +40,8 @@ namespace Ts3Fixes
         int Written { get; }            // mObjectTable.Count
         int Position { get; }
         void AddPosition(int pos);
+        void SetPosition(int i, int pos);   // the table entry of record i now points at pos
+        bool PreSave(int i);            // the object's own PersistPreSave, again; false when it has none
         int Reference(int i);           // mReference, negative: the record is the object itself
         void WriteReference(int reference);
         void Save(int i);               // SaveBaseObject(i + 1, entry)
@@ -60,6 +62,8 @@ namespace Ts3Fixes
         readonly RwsClock clock;
         int state, next;
         readonly System.Collections.Generic.List<ulong> written = new System.Collections.Generic.List<ulong>();
+        public int Late = -1;                   // the task states: they keep their number, their record is written in Finish
+        public bool Strict;                     // a throwing record ends the write (EA's writer takes the lot), not a null record
         bool blind;                             // a record without a hash: this write can never be checked
         public int Slices;
         public long LongestUs, TotalUs;         // with HashUs, the hash part of the slices
@@ -91,8 +95,7 @@ namespace Ts3Fixes
                     now = clock();
                 }
                 // one call for the whole slice: each call reads the memory regions again (up to about 1 ms)
-                ulong[] h = new ulong[next - first];
-                if (h.Length > 0 && !blind) { if (r.Hashes(first, h)) written.AddRange(h); else blind = true; }
+                HashTo(first);
                 long hashed = clock();
                 HashUs += hashed - now;
                 now = hashed;
@@ -107,9 +110,14 @@ namespace Ts3Fixes
         // the rest of the records (the task states are added last) and the tables, in one go. stale: did anything written in an
         // earlier frame change since that the record hashes cannot see
         // (objects made or destroyed, static references)? Unknown counts as yes, so null refuses.
-        public bool Finish(RwsStale stale)
+        public bool Finish(RwsStale stale) { return Finish(stale, null); }
+
+        // again: records of PersistPreSave types only, they change themselves when saved. Any other record here is refused.
+        // Each is written once more at the end, its table entry moves, the old bytes stay dead.
+        public bool Finish(RwsStale stale, int[] again)
         {
             if (state != kRecords) return false;
+            if (Late >= 0 || again != null) return Seal(stale, again ?? new int[0]);
             state = kAborted;                   // until complete
             if (stale == null || stale() || !Unchanged()) return false;
             while (next < r.Count) Record();
@@ -119,16 +127,76 @@ namespace Ts3Fixes
             return true;
         }
 
+        // As Finish, but game code runs in here (PersistPreSave, task states), so every record is checked after all of it.
+        bool Seal(RwsStale stale, int[] again)
+        {
+            state = kAborted;                   // until complete
+            if (stale == null || stale() || blind || Late >= r.Count) return false;
+            Rest();
+            foreach (int i in again)
+            {
+                if (i < 0 || i >= written.Count || i == Late || r.Reference(i) >= 0) return false;
+                if (!r.PreSave(i)) return false;
+                r.SetPosition(i, r.Position);
+                r.Save(i);                      // a throw here ends the write: the old bytes are out of date
+                ulong[] h = new ulong[1];
+                if (!r.Hashes(i, h)) return false;
+                written[i] = h[0];
+            }
+            Rest();                             // objects first seen in a second write
+            if (Late >= 0)
+            {
+                r.SetPosition(Late, r.Position);
+                r.Save(Late);
+                Rest();
+            }
+            if (blind || stale() || r.Written != r.Count || !Unchanged()) return false;
+            r.WriteTables();
+            state = kDone;
+            return true;
+        }
+
+        void Rest()
+        {
+            int first = next;
+            while (next < r.Count) Record();
+            HashTo(first);
+        }
+
+        // hashes of records [first, next); the late record has none, it is written in the frame of the check
+        void HashTo(int first)
+        {
+            if (Late >= first && Late < next) { HashRange(first, Late); if (!blind) written.Add(0); first = Late + 1; }
+            HashRange(first, next);
+        }
+
+        void HashRange(int first, int end)
+        {
+            if (end <= first || blind) return;
+            ulong[] h = new ulong[end - first];
+            if (r.Hashes(first, h)) written.AddRange(h); else blind = true;
+        }
+
         // the records of earlier frames against their hashes. Those written from here on share the frame with the check.
         bool Unchanged()
         {
             if (blind) return false;
             ulong[] now = new ulong[written.Count];
             long t0 = clock();
-            bool read = r.Hashes(0, now);
+            bool read = Late < 0 ? r.Hashes(0, now) : ReadAround(now);
             FinishHashUs = clock() - t0;
             if (!read) return false;
             for (int i = 0; i < now.Length; i++) if (now[i] != written[i]) return false;
+            return true;
+        }
+
+        bool ReadAround(ulong[] now)
+        {
+            int cut = Math.Min(Late, now.Length);
+            ulong[] a = new ulong[cut], b = new ulong[Math.Max(0, now.Length - Late - 1)];
+            if (cut > 0 && !r.Hashes(0, a) || b.Length > 0 && !r.Hashes(Late + 1, b)) return false;
+            a.CopyTo(now, 0);
+            b.CopyTo(now, now.Length - b.Length);
             return true;
         }
 
@@ -142,6 +210,7 @@ namespace Ts3Fixes
 
         void Record()
         {
+            if (next == Late) { r.AddPosition(0); next++; return; }
             int pos = r.Position;
             r.AddPosition(pos);
             int reference = r.Reference(next);
@@ -149,7 +218,7 @@ namespace Ts3Fixes
             else
             {
                 try { r.Save(next); }
-                catch (Exception) { r.Rewind(pos); r.SaveNull(next); }
+                catch (Exception) { if (Strict) throw; r.Rewind(pos); r.SaveNull(next); }
             }
             next++;
         }
@@ -201,7 +270,18 @@ namespace Ts3Fixes
         public void Enter()
         {
             if (depth++ > 0) return;
-            for (int i = 0; i < kCount; i++) { theirs[i] = get(i); set(i, ours[i]); }
+            int done = 0;
+            try
+            {
+                for (int i = 0; i < kCount; i++) theirs[i] = get(i);
+                while (done < kCount) { set(done, ours[done]); done++; }
+            }
+            catch
+            {
+                depth = 0;                      // nobody will call Leave: theirs go back here
+                while (done-- > 0) set(done, theirs[done]);
+                throw;
+            }
         }
 
         public void Leave()

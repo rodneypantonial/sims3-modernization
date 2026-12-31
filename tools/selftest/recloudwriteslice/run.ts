@@ -11,18 +11,21 @@ const SRC = join(ROOT, 'mods', 'ts3fixes', 'src');
 const out = join(ROOT, 'build', 'selftest');
 mkdirSync(out, { recursive: true });
 
-function run(core: string, tag: string, records = adapter): boolean {
+function run(core: string, tag: string, records = adapter, pw = session): boolean {
   const r = join(out, `recloudwriteslice-records${tag}.cs`), c = join(out, `recloudwriteslice-core${tag}.cs`), exe = join(out, `recloudwriteslice-test${tag}.exe`);
   writeFileSync(c, core);
   writeFileSync(r, records);
+  const p = join(out, `recloudwriteslice-pw${tag}.cs`);
+  writeFileSync(p, pw);
   try {
-    execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', `/out:${exe}`, join(import.meta.dirname, 'SliceTest.cs'), join(import.meta.dirname, 'AdapterTest.cs'), c, r], { stdio: tag ? 'ignore' : 'inherit' });
+    execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', `/out:${exe}`, join(import.meta.dirname, 'SliceTest.cs'), join(import.meta.dirname, 'AdapterTest.cs'), join(import.meta.dirname, 'PwTest.cs'), c, r, p], { stdio: tag ? 'ignore' : 'inherit' });
     execFileSync(exe, [], { stdio: tag ? 'ignore' : 'inherit' });
     return true;
   } catch { return false; }
 }
 
 const adapter = readFileSync(join(SRC, 'RecloudWriteSliceRecords.cs'), 'utf8').replace(/\r\n/g, '\n');
+const session = readFileSync(join(SRC, 'CloudedPwRecords.cs'), 'utf8').replace(/\r\n/g, '\n');
 const core = readFileSync(join(SRC, 'RecloudWriteSliceCore.cs'), 'utf8').replace(/\r\n/g, '\n');
 if (!process.argv.includes('--mutate')) process.exit(run(core, '') ? 0 : 1);
 
@@ -38,6 +41,28 @@ const coreMutants: [string, string][] = [
   ['r.Hashes(first, h)', 'r.Hashes(0, h)'],
   ['HashUs += hashed - now;', ''],
   ['now = hashed;', ''],
+  ['if (next == Late) {', 'if (false) {'],
+  ['if (Strict) throw; ', ''],
+  ['stale == null || stale() || blind || Late', 'stale() || blind || Late'],
+  [' || Late >= r.Count', ''],
+  ['i < 0 || i >= written.Count', 'i < 0'],
+  ['i < 0 || ', ''],
+  [' || i == Late', ''],
+  [' || r.Reference(i) >= 0', ''],
+  ['if (!r.PreSave(i)) return false;', ''],
+  ['if (!r.PreSave(i)) return false;', 'r.PreSave(i);'],
+  ['r.SetPosition(i, r.Position);', ''],
+  ['written[i] = h[0];', ''],
+  ['r.SetPosition(Late, r.Position);', ''],
+  ['r.Save(Late);\n                Rest();', 'r.Save(Late);'],
+  ['blind || stale() || r.Written', 'blind || r.Written'],
+  ['r.Written != r.Count || !Unchanged()', 'r.Written != r.Count'],
+  ['if (!blind) written.Add(0); ', ''],
+  ['cut > 0 && !r.Hashes(0, a) || ', ''],
+  ['b.Length > 0 && !r.Hashes(Late + 1, b)', 'false'],
+  ['Late < 0 ? r.Hashes(0, now) : ReadAround(now)', 'r.Hashes(0, now)'],
+  ['while (done-- > 0) set(done, theirs[done]);', ''],
+  ['for (int i = 0; i < kCount; i++) theirs[i] = get(i);\n                while (done < kCount) { set(done, ours[done]); done++; }', 'for (; done < kCount; done++) { theirs[done] = get(done); set(done, ours[done]); }\n                if (false) { }'],
   ['now[i] != written[i]', 'now[i] != now[i]'],
   ['else blind = true;', ';'],
   ['if (r.Written != r.Count) return false;', ''],
@@ -88,6 +113,15 @@ const recordMutants: [string, string][] = [
   ['Marshaled++; MarshaledType = o == null ? "null" : o.GetType().Name; return false;', ''],
   ['&& !token', ''],
   ['into[slot[i]] = (ulong)hashes[i];', ''],
+  ['if (HasChar(t, 0))', 'if (false)'],
+  ['return t.GetElementType() == typeof(char);', 'return false;'],
+  ['if (a == typeof(char)) return true;', ';'],
+  ['if (code == 4) return true;', ''],
+  ['(code == 16 || code == 22) &&', 'code == 22 &&'],
+  ['Position - start != 6', 'false && start != 6'],
+  ['p.PersistPreSave();', ''],
+  ['if (p == null) return false;', 'if (p == null) return true;'],
+  ['.SetValue(table, pos, new object[] { i })', '.GetValue(table, new object[] { i })'],
   [' || seed.Count != now.Count', ''],
   [' || name(now[e.Key]) != name(e.Value)', ''],
 ];
@@ -95,5 +129,25 @@ for (const [a, b] of recordMutants) {
   if (!adapter.includes(a)) { console.log(`NOMATCH records: ${a}`); survived++; continue; }
   if (run(core, `-m${i++}`, adapter.replace(a, b))) { console.log(`SURVIVED records: ${a} => ${b}`); survived++; }
 }
-console.log(`mutants: ${coreMutants.length + recordMutants.length - survived} killed, ${survived} survived`);
+const pwMutants: [string, string][] = [
+  ['driver.Strict = true;', ''],
+  ['driver.Late = seed();', 'seed();'],
+  ['driver.Late < 0 || ', ''],
+  ['for (int i = 0; i < RwsStatics.kCount; i++) set(i, ours[i]);', ''],
+  ['catch (Exception x) { Refused = Why(x); }\n            finally { statics.Leave(); if (Refused != null) statics.End(); }\n            return', 'finally { statics.Leave(); }\n            return'],
+  ['catch (Exception x) { Refused = Why(x); }\n            finally { statics.Leave(); if (Refused != null) statics.End(); }\n        }', 'catch (Exception x) { Refused = Why(x); }\n        }'],
+  ['try { statics.Enter(); }', 'try { }'],
+  ['Refused = "changed"', 'Refused = null'],
+  ['Refused = why;', ''],
+  ['x is System.Reflection.TargetInvocationException', 'false'],
+  ['body |= c != kTaskNone', 'body |= c > 0'],
+  ['body |= c != kTaskNone', 'body = c != kTaskNone'],
+  ['taskCodes == null;', 'false; if (taskCodes == null) taskCodes = new int[0];'],
+  ['Refused = "task-body"; statics.End(); return false;', 'Refused = "task-body"; return false;'],
+];
+for (const [a, b] of pwMutants) {
+  if (!session.includes(a)) { console.log(`NOMATCH pw: ${a}`); survived++; continue; }
+  if (run(core, `-m${i++}`, adapter, session.replace(a, b))) { console.log(`SURVIVED pw: ${a} => ${b}`); survived++; }
+}
+console.log(`mutants: ${coreMutants.length + recordMutants.length + pwMutants.length - survived} killed, ${survived} survived`);
 process.exit(survived ? 1 : 0);
