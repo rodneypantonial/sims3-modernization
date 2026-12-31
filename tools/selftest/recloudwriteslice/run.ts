@@ -210,6 +210,12 @@ for (const [a, b] of pwMutants) {
 }
 // the game side: PwRecGame, then PwPort's members
 const gameMutants: [string, string][] = [
+  ['w.Begin();', ''],
+  ['return Queued(trap[0], "mObjectsInOrder") + ', 'return '],
+  [' + Queued(trap[1], "mTasks"); }', '; }'],
+  ['catch (Exception) { return -1; }\n            }\n\n            public void Drop', 'catch (Exception) { return 0; }\n            }\n\n            public void Drop'],
+  ['Quiet(delegate { ((ScriptCore.PersistWriter)trap[0]).Dispose(); });', '((ScriptCore.PersistWriter)trap[0]).Dispose();'],
+  ['Quiet(delegate { ((ScriptCore.TaskStateCollection)trap[1]).Dispose(); });', ''],
   ['writer.Begin();', ''],
   ['Queued(w, "mObjectsInOrder") + ', ''],
   [' + Queued(t, "mTasks")', ''],

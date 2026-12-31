@@ -24,8 +24,39 @@ static partial class SliceTest
             && ScriptCore.PersistWriter.Made.Disposed == 1 && Sims3.SimIFace.FastStreamWriter.Made.Disposed == 1;
     }
 
+    // PwRec.Trapped over PwRecGame's own Trap, Held and Drop
+    static void GameTrap()
+    {
+        foreach (bool idle in new bool[] { true, false })
+        {
+            object a = idle ? null : "ea1", b = idle ? null : "ea2";
+            GameReset(); Fixes.SetStatic(1, a); Fixes.SetStatic(2, b);
+            IPwRecGame g = Fixes.NewRecGame(7, new Dictionary<ulong, int>());
+            PwRec p = new PwRec(g, Fixes.GetStatic, Fixes.SetStatic, delegate { return 0; });
+            string what = idle ? " (none before)" : " (set before)", stood = null; int began = 0;
+            Func<bool> theirs = () => Fixes.GetStatic(1) == a && Fixes.GetStatic(2) == b;
+            Func<bool> dropped = () => ScriptCore.PersistWriter.Made.Disposed == 1 && ScriptCore.TaskStateCollection.Made.Disposed == 1;
+            int rc = p.Trapped(() => { stood = ScriptCore.LoadSaveManager.Now(); began = ScriptCore.PersistWriter.Made.Began; return 1; }, false);
+            Check("game trap: stands, then theirs" + what, rc == 1 && stood.EndsWith(" writer tasks") && began == 1 && theirs() && dropped());
+            Action[] spoil = {
+                () => Fixes.SetStatic(1, "other"),
+                () => Fixes.SetStatic(2, "other"),
+                () => ((ScriptCore.PersistWriter)Fixes.GetStatic(1)).AddObject(new object()),
+                () => { Chunked<int> t = new Chunked<int>(); t.Add(1); ScriptCore.TaskStateCollection.Made.Set(t); },
+                () => ScriptCore.TaskStateCollection.Made.Set(42) };
+            for (int i = 0; i < spoil.Length; i++)
+                Check("game trap: refused " + i + what, p.Trapped(() => { spoil[i](); return 0; }, false) == PwRec.kTrapUsed && theirs() && dropped());
+            bool threw = false;
+            try { p.Trapped(() => { Fixes.SetStatic(1, "other"); throw new InvalidOperationException("native"); }, false); }
+            catch (InvalidOperationException) { threw = true; }
+            Check("game trap: theirs after an exception" + what, threw && theirs() && dropped());
+            Check("game trap: a failed dispose does not stop the other" + what, p.Trapped(() => { ScriptCore.PersistWriter.Made.DisposeThrows = true; return 0; }, false) == 0 && theirs() && dropped());
+        }
+    }
+
     static void Game()
     {
+        GameTrap();
         GameReset();
         IPwRecGame g = Fixes.NewRecGame(7, new Dictionary<ulong, int>());
         IRwsRecords r; object[] o = g.Make(FakeHash, out r);
