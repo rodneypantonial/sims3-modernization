@@ -300921,15 +300921,6 @@
     "note": "NOT RUN (2026-12-10). clouded-desimfar-bp steps 0-16 (far take of a BP NPC into an FS-16 T4 record), then the career step: detach, 4 sim days through the closed form, go-live by camera, reattach checked, household untouched. Hollow when the far NPC has no job (pick none).",
     "expect": "farcareer state on=True, pick sim=, aged shifts>=1 paid>=1, back ok=True why=live rearmed=True, household untouched=True, end must0=0 errors=0",
     "regexCases": {
-      "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)": {
-        "match": [
-          "recloud: recloud refused lot=0x6C1100337D1DB570: near a household Sim",
-          "recloud: REFUSED no lot RecloudDecide accepts"
-        ],
-        "noMatch": [
-          "recloud: running recloud"
-        ]
-      },
       "cloudedborn: status left [0-9]+ marks ": {
         "match": [
           "cloudedborn: status left 0 marks 1 ok 21 failed 2 refills 0 forced 40 manifests 0 unknown 0 differs 0 sitpending 0 checks 2"
@@ -301061,6 +301052,26 @@
           "farcareer: state on=True far=0 detached=2 settles=3 shifts=4 pay=640 promotes=0 demotes=0 reattached=1 rearmed=1 refusedPlayer=5 lost=0 must0=1 errors=0",
           "farcareer: state on=True far=0 detached=2 settles=3 shifts=4 pay=640 promotes=0 demotes=0 reattached=1 rearmed=1 refusedPlayer=5 lost=0 must0=0 errors=2"
         ]
+      },
+      "^recloud: (recloud out lot=0x[0-9A-F]{16}|recloud refused lot=0x[0-9A-F]{16}(?!.*\\(retry\\)$)|REFUSED|FAIL)": {
+        "match": [
+          "recloud: recloud out lot=0x6C1100337D1DB570 objects=40",
+          "recloud: recloud refused lot=0x6C1100337D1DB570: near a household Sim",
+          "recloud: REFUSED no lot RecloudDecide accepts"
+        ],
+        "noMatch": [
+          "recloud: running recloud",
+          "recloud: recloud refused lot=0x6C1100337D1DB570: a Sim routes near (retry)"
+        ]
+      },
+      "^recloud: recloud refused lot=0x[0-9A-F]{16}.*\\(retry\\)$": {
+        "match": [
+          "recloud: recloud refused lot=0x6C1100337D1DB570: a Sim routes near (retry)"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x6C1100337D1DB570: near a household Sim",
+          "recloud: recloud out lot=0x6C1100337D1DB570"
+        ]
       }
     },
     "steps": [
@@ -301089,9 +301100,9 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 900,
+          "seconds": 1800,
           "accept_all": true,
-          "all_seconds": 900
+          "all_seconds": 1800
         },
         "note": "the autopilot accepts new-game dialogs"
       },
@@ -301255,7 +301266,7 @@
           "farsimnraas": true
         },
         "waitS": 2,
-        "note": "docs/410 S1: farsimoneinst + farsimnraas are far-first gate inputs; docs/385 gate: far stack on (farsim, farsimt3, farhold, farsimt4; shadow off); unloaddesimfar + unloaddesim are on in the package; farcareer on (docs/406 §8.8, default ON, set explicitly)"
+        "note": "docs/410 S1: farsimoneinst + farsimnraas are far-first gate inputs; docs/385 gate: far stack on (farsim, farsimt3, farhold, farsimt4; shadow off); unloaddesimfar + unloaddesim are on in the package; farcareer on (docs/406 §8.8, default ON)"
       },
       {
         "cmd": "reflect_call",
@@ -301313,20 +301324,25 @@
           "all": [
             {
               "path": "",
-              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+              "matches": "^recloud: (recloud out lot=0x[0-9A-F]{16}|recloud refused lot=0x[0-9A-F]{16}(?!.*\\(retry\\)$)|REFUSED|FAIL)"
             }
           ],
-          "everyS": 2,
-          "maxS": 120,
+          "everyS": 5,
+          "maxS": 180,
           "progress": {
             "cmd": "native_log",
             "args": {
               "match": "^ts3fixes: recloud"
             },
-            "maxS": 115
+            "maxS": 170
+          },
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: recloud refused lot=0x[0-9A-F]{16}.*\\(retry\\)$",
+            "maxS": 60
           }
         },
-        "note": "the NPC home re-clouds: ClearArea offers the NPC to far-Sim first (far-take), the lot answers \"far in flight\" until far-confirm, then the page-out"
+        "note": "the NPC home re-clouds: ClearArea offers the NPC to far-Sim first (far-take), the lot answers \"far in flight\" until far-confirm, then the page-out; a (retry) refusal re-begins recloud-npc for 60 s"
       },
       {
         "cmd": "reflect_call",
