@@ -30,12 +30,13 @@
     "ts3fixes: recloud-auto: distance household set=370 used=370 page-in ring=300"
    ]
   },
-  "^ts3fixes: recloud-auto: lot=0x6C11001CBF267060 out ": {
+  "^ts3fixes: recloud-auto: lot=0x6C11001CBF267060 out home=1 ": {
    "match": [
-    "ts3fixes: recloud-auto: lot=0x6C11001CBF267060 out home=0 n=1 hour=1 answer=x"
+    "ts3fixes: recloud-auto: lot=0x6C11001CBF267060 out home=1 n=1 hour=1 answer=x"
    ],
    "noMatch": [
-    "ts3fixes: recloud-auto: lot=0x6C11001CBF267060 retry answer=x"
+    "ts3fixes: recloud-auto: lot=0x6C11001CBF267060 retry answer=x",
+    "ts3fixes: recloud-auto: lot=0x6C11001CBF267060 out home=0 n=1 hour=1 answer=x"
    ]
   },
   "^ts3fixes: recloud in lot=0x6C11001CBF267060 .*state=equal": {
@@ -194,7 +195,7 @@
    },
    "logRequire": {
     "^ts3fixes: recloud-auto: distance camera set=[0-9]+ used=[4-9][0-9]{2} ": 1,
-    "^ts3fixes: recloud-auto: lot=0x6C11001CBF267060 out ": 2,
+    "^ts3fixes: recloud-auto: lot=0x6C11001CBF267060 out home=1 ": 2,
     "^ts3fixes: recloud in lot=0x6C11001CBF267060 .*state=equal": 2,
     "cloudedleftovers: returned Guitar": 1,
     "^ts3fixes: settings on: (.*[ ,])?kCloudedRecloudAuto($|[ ,])": 1,

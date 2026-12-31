@@ -1,0 +1,231 @@
+{
+  "note": "EA 1.69, route sampling (docs/416 sec. 9 to 10) on the release set with the re-cloud trigger on, correctness only, NOT RUN. Repin before running: recloud proof lines are not in clfinal1231d. Smoke first. About 45 min expected; the trip limits are the ceiling of their waits (75, 65 min).",
+  "gateBranch": "merge/clouding-final-1231",
+  "edition": "ea",
+  "rewind": "off",
+  "rewindReason": "one run per job from a new game",
+  "independentJobs": true,
+  "agentPackage": "game-copy/ts3agent.package.clfinal1231d-ea169",
+  "iniDiffOk": {
+    "ProbeSnap.CallSites": "harness: call-site coverage count (docs/133 s7), added by queue.ts",
+    "CrashReport.Enabled": "harness: crash record of a failed run, written only at a crash (docs/135), added by queue.ts",
+    "UserDiag.LinesPerPrefix": "harness: the shipped cap of 400 log lines per prefix would cut the per-lot lines the checks read; logging only"
+  },
+  "regexCases": {
+    "^ts3fixes: settings on: (.*, )?kCloudedRecloudAuto(, |$)": {
+      "match": [
+        "ts3fixes: settings on: a, kCloudedRecloudAuto, b"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: a, kCloudedRecloudAutoX, b"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedRecloudRouteCross(, |$)": {
+      "match": [
+        "ts3fixes: settings on: a, kCloudedRecloudRouteCross, b"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: a, kCloudedRecloudRouteCrossX, b"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedRecloudRouteSample(, |$)": {
+      "match": [
+        "ts3fixes: settings on: a, kCloudedRecloudRouteSample, b"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: a, kCloudedRecloudRouteSampleX, b"
+      ]
+    },
+    "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=differs": {
+      "match": [
+        "ts3fixes: recloud in lot=0x0908001F397A8970 census=differs"
+      ],
+      "noMatch": [
+        "ts3fixes: recloud in lot=0x0908001F397A8970 census=same"
+      ]
+    },
+    "^ts3fixes: recloud refused lot=0x[0-9A-F]{16}: (active lot|household|unknown fact)": {
+      "match": [
+        "ts3fixes: recloud refused lot=0x0908001F397A8970: household"
+      ],
+      "noMatch": [
+        "ts3fixes: recloud refused lot=0x0908001F397A8970: busy"
+      ]
+    },
+    "clouded: native fault": {
+      "match": [
+        "clouded: native fault 0xC0000005"
+      ],
+      "noMatch": [
+        "clouded: ok"
+      ]
+    },
+    "cloudedborn: .* threw": {
+      "match": [
+        "ts3fixes: cloudedborn: x threw"
+      ],
+      "noMatch": [
+        "ts3fixes: cloudedborn: ok"
+      ]
+    },
+    "recloud-auto: round threw": {
+      "match": [
+        "ts3fixes: recloud-auto: round threw X"
+      ],
+      "noMatch": [
+        "ts3fixes: recloud-auto: round ok"
+      ]
+    },
+    "clouded-desim: household-touched": {
+      "match": [
+        "ts3fixes: clouded-desim: household-touched"
+      ],
+      "noMatch": [
+        "ts3fixes: clouded-desim: ok"
+      ]
+    },
+    "sample=cap": {
+      "match": [
+        "held=longer-than-segments sample=cap"
+      ],
+      "noMatch": [
+        "held=sampled"
+      ]
+    },
+    "^ts3fixes: recloud proof: lot=0x[0-9A-F]{16}( kCloudedRecloudFarRoute=[0-9]+)? kCloudedRecloudRouteCross=[1-9]": {
+      "match": [
+        "ts3fixes: recloud proof: lot=0x6C11001CBF267060 kCloudedRecloudRouteCross=2"
+      ],
+      "noMatch": [
+        "ts3fixes: recloud proof: lot=0x6C11001CBF267060 kCloudedRecloudFarRoute=1"
+      ]
+    }
+  },
+  "jobs": [
+    {
+      "id": "route-sample-smoke",
+      "note": "smoke: load, build answers, switches on",
+      "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
+      "iniBase": "game-copy/ts3native.ini.release-queues-1230-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
+      "releaseDefaults": true,
+      "noiseCheck": false,
+      "rewind": false,
+      "save": "menu",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "scriptErrorsMax": 0,
+      "timeoutMin": 12,
+      "recloudAuto": true,
+      "ini": {
+        "UserDiag.LinesPerPrefix": 8000,
+        "Startup.DxDiagCache": 0
+      },
+      "run": {
+        "repro": "route-sample-smoke-sv"
+      },
+      "clearUserDirs": [
+        "ts3native/lw/clouded/skip"
+      ],
+      "logRequire": {
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloudAuto(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloudRouteCross(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloudRouteSample(, |$)": 1
+      },
+      "logForbid": {
+        "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=differs": 0,
+        "^ts3fixes: recloud refused lot=0x[0-9A-F]{16}: (active lot|household|unknown fact)": 0,
+        "clouded: native fault": 0,
+        "cloudedborn: .* threw": 0,
+        "recloud-auto: round threw": 0,
+        "clouded-desim: household-touched": 0,
+        "sample=cap": 1000000
+      },
+      "stopQueueOnFail": true
+    },
+    {
+      "id": "route-sample-npc",
+      "note": "C: NPC out and back",
+      "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
+      "iniBase": "game-copy/ts3native.ini.release-queues-1230-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
+      "releaseDefaults": true,
+      "noiseCheck": false,
+      "rewind": false,
+      "save": "menu",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "scriptErrorsMax": 0,
+      "timeoutMin": 75,
+      "recloudAuto": true,
+      "ini": {
+        "UserDiag.LinesPerPrefix": 8000,
+        "Startup.DxDiagCache": 0
+      },
+      "run": {
+        "repro": "route-sample-npc-sv"
+      },
+      "clearUserDirs": [
+        "ts3native/lw/clouded/skip"
+      ],
+      "logRequire": {
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloudAuto(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloudRouteCross(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloudRouteSample(, |$)": 1,
+        "^ts3fixes: recloud proof: lot=0x[0-9A-F]{16}( kCloudedRecloudFarRoute=[0-9]+)? kCloudedRecloudRouteCross=[1-9]": 1
+      },
+      "logForbid": {
+        "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=differs": 0,
+        "^ts3fixes: recloud refused lot=0x[0-9A-F]{16}: (active lot|household|unknown fact)": 0,
+        "clouded: native fault": 0,
+        "cloudedborn: .* threw": 0,
+        "recloud-auto: round threw": 0,
+        "clouded-desim: household-touched": 0,
+        "sample=cap": 1000000
+      }
+    },
+    {
+      "id": "route-sample-walk",
+      "note": "A: household Sim walks far",
+      "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
+      "iniBase": "game-copy/ts3native.ini.release-queues-1230-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
+      "releaseDefaults": true,
+      "noiseCheck": false,
+      "rewind": false,
+      "save": "menu",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "scriptErrorsMax": 0,
+      "timeoutMin": 65,
+      "recloudAuto": true,
+      "ini": {
+        "UserDiag.LinesPerPrefix": 8000,
+        "Startup.DxDiagCache": 0
+      },
+      "run": {
+        "repro": "route-sample-walk-sv"
+      },
+      "clearUserDirs": [
+        "ts3native/lw/clouded/skip"
+      ],
+      "logRequire": {
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloudAuto(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloudRouteCross(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloudRouteSample(, |$)": 1
+      },
+      "logForbid": {
+        "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=differs": 0,
+        "^ts3fixes: recloud refused lot=0x[0-9A-F]{16}: (active lot|household|unknown fact)": 0,
+        "clouded: native fault": 0,
+        "cloudedborn: .* threw": 0,
+        "recloud-auto: round threw": 0,
+        "clouded-desim: household-touched": 0,
+        "sample=cap": 1000000
+      }
+    }
+  ]
+}
