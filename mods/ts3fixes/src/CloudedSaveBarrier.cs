@@ -899,6 +899,17 @@ namespace Ts3Fixes
             return c == 1 ? " A safety copy of your previous save is kept in your Saves folder." : c == 2 ? "" : " No safety copy of your previous save could be made.";
         }
 
+        // Page writer (the adapter's part): pays owed ids and half bookings, with or without a take, and counts what stays owed.
+        static partial void PwSavePass(bool travel, ref int broken);
+        const string kPwBrokenNotice = "Some things in a lot could not be put back before saving, so this save may not have them.";
+
+        // never stops the save: what is still owed right before the write is warned about once, with the previous save kept
+        static void PwSaveWarn(bool travel)
+        {
+            int broken = 0; try { PwSavePass(travel, ref broken); if (broken > 0) SgNotice(kPwBrokenNotice + SbCopyText(SbCopyOld(travel))); }
+            catch (Exception x) { ShortcutLog("save-barrier: page writer owed threw " + x.GetType().Name); }
+        }
+
         // one settle pass (docs/412 §3.2.2); true when it did any work
         static bool SbPass(bool travel, List<ulong> paged)
         {
@@ -907,6 +918,7 @@ namespace Ts3Fixes
             // a. in-flight transitions: a half-dropped re-cloud lot (§114) and a sliced page-in (docs/384 §6)
             if (sFpoIt != null || sRcSlice != null) { work++; RcSliceFlushAny(travel ? "travel" : "save"); }
             if (sSpiFlight != 0 || sSpiLoading.Count > 0) { work++; SpiFlushAll(travel ? "travel" : "save"); }
+            int owed = 0; PwSavePass(travel, ref owed);   // outside sFpoIt; no work
             // b. page-ins per policy: deferred lots, changed re-clouded pages (keep rows for the rest), save-complete lots
             bool noPageIn = SaveRun.Cur.NoPageIn != null;   // test only
             if (!noPageIn)
@@ -942,6 +954,7 @@ namespace Ts3Fixes
             try { if (CbLive()) CbClock(); } catch (Exception) { }   // b2 1208: the manifest is named by the clock of this write
             if (!travel) { try { if (CbLive()) CbSaveSnapTake(); } catch (Exception) { } }   // §82 snapshot (travel keeps the row path)
             CslStageStep(kind);   // §212: the defer list after every page-in
+            PwSaveWarn(travel);
             // audit F6: CbStep may have detached the parked urns while this save waited (a dialog, another save), so attach again (idempotent)
             if (kind != CloudedSaveGuardCore.kHold) try { BuSaveAttach(); } catch (Exception x) { ShortcutLog("bornurn: save attach threw " + x.GetType().Name); }
             // complete mode: changed re-clouded lots paged in by D3 re-cloud after the save too (RcOut's rules still decide)

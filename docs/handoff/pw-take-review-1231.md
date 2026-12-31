@@ -55,3 +55,34 @@ EA's writer freezes up to seconds (over 200 ms blocks the release). In a real ta
 - `node tools/selftest/pagewriter/run.ts`: ok, 473609 checks (new checks failed before each change).
 - Full mutant list once: 130, 126 killed, 4 survived, 0 not proven. 3 test gaps closed and rerun with `--only` (killed); the 4th was a dead line (ids never held in `EaWrite`), removed with its mutant. No second full run.
 - ts3fixes with `/define:TS3_PAGEWRITER` (temporary edit, reverted), refs `game-copy/assemblies-ea169` (EA 1.69) and `game-copy/assemblies` (Steam 1.67 [inferred]): both rc 0.
+
+## Save path for a half-out lot (second round)
+
+**What this branch does.** `SbPass` calls `PwSavePass(travel, ref owed)` outside the `sFpoIt` test (Duet finding 3). `SbSnapshot` calls it again right before the write; if anything is still owed, one `SgNotice` per save and the previous save is kept (`SbCopyOld`). The save goes through. Wiring check in `tools/selftest/pagewriter/run.ts`.
+
+**The adapter must add** (without it both calls compile to nothing):
+
+```csharp
+static partial void PwSavePass(bool travel, ref int broken)
+{
+    PwLeave(0, travel ? "travel" : "save");
+    if (sPwPlay != null) broken = sPwPlay.Run.Owed + sPwPlay.Run.HalfOwed;
+}
+```
+
+**Adapter faults seen on `feature/pw-wp5-adapter-1231` @ 87caaae7c8 (read only, not changed).**
+- `PwPort.HalfOut` returns false when the row is not swapped (`mOut` is set in `Swap`), against contract 1: such a booking stays owed for ever and no take of that lot starts.
+- Nothing there asks `Broken(lot)` before another writer (EA's, classic re-cloud). Only swapped lots are covered, through `RcDropThrew` and `sSgPartial`.
+- Its `CloudedPwTake.cs` is older than this branch: Duet finding 2 is already fixed here.
+
+**What is on disk for a `Broken` lot** (read from the phase order, not run): `Detach` and `Drop` run only after `Swap`, so objects are partly gone only when our swapped page is the lot's row, and that page stays. Before the swap all objects stand, the save writes the lot whole, and only refs held in `sCiOut` can be missing from it (the warning above). Not verified: that no load path treats a swapped, half-out row as stale. It needs the matrix row.
+
+**Save matrix row "page writer, half-out lot".** Own page on; force `Drop` to fail after the swap on one non-household lot; save; load; page the lot in; compare object count and owners with the count before the take; save again; load; compare again. Pass: no missing and no doubled object, one `end=Half` line, the save completes. A normal run cannot prove it (it needs two failures in a row), so it needs a forced repro: a test switch in the adapter, OFF in every ini.
+
+**Open.** A save that never settles skips `SbSnapshot`, so no owed warning there. No test runs `SbPass` itself.
+
+## State at commit
+- Reshaped: the owed-page warning is now `PwSaveWarn(travel)` in `CloudedSaveBarrier.cs`.
+- After the reshape: savebarrier rc=0, savecomplete rc=0, pagewriter ok (473610 checks).
+- saveaudit, saveguard, savekept exit 1 both with and without the `CloudedSaveBarrier.cs` change (saveguard 1 FAIL line each; the other two print no FAIL line). Cause not checked.
+- Not run on this head: `selftest-all`, gate-check, a managed DLL build/registration, any game run.

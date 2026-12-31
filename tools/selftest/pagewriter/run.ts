@@ -256,6 +256,11 @@ if (process.argv.includes('--mutate')) guarded(() => {
   process.exit(k + eq === todo.length ? 0 : 1);
 });
 else guarded(() => {
+  // the save asks the page writer outside SbPass's sFpoIt test, and warns with the previous save kept
+  const sb = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedSaveBarrier.cs'), 'utf8');
+  if (!/^ {12}int owed = 0; PwSavePass\(travel, ref owed\);/m.test(sb)
+    || !/PwSavePass\(travel, ref broken\); if \(broken > 0\) SgNotice\(kPwBrokenNotice \+ SbCopyText\(SbCopyOld\(travel\)\)\)/.test(sb))
+    { console.log('FAIL pagewriter: the save hook is not in CloudedSaveBarrier.cs'); process.exit(1); }
   const r = run(src, '');
   if (r.r !== 'pass') { if (r.why) console.log(`FAIL pagewriter test not run: ${r.why}`); process.exit(1); }
 });
