@@ -446,3 +446,60 @@ Clocks written by a question, read in code:
   machine; disassemble Sims3GameplaySystems.dll to answer. The "tell" result is carried out only where `act` is true.
 - EA 1.69 compile: not possible on this machine, no game-copy/assemblies-ea169 and no EA install registered (Steam only).
 - Checked on 7be44d3d61: ts3fixes Steam 1.67 compile, othersims --mutate, othersims-off, othersims-mover, visitorclear, recloudtrigger, rhcloud, householdexempt, waitinglocals all rc 0 (68 no-sleep proofs not re-verified in waitinglocals: callgraph index or assemblies absent). No gate, no selftest-all, no game run.
+
+## Teens in the police car: the two open questions answered, 2026-12-31
+
+Source: Steam 1.67 `Sims3GameplaySystems.dll`, IL and decompiled code, no game run. [V] = read in the code (offset where taken),
+[I] = inferred. EA 1.69 was not read for this section.
+
+**1. Does the drive stop on an exit reason, and is `OnRouted` still called? Yes, but not for every reason, and it ends as a success.**
+- Only the officer (the driver) counts. `VehicleScriptAdaptor.OnAboutToStartFollowingRoute` narrows the reasons to 0x209B30 (IL_0012,
+  IL_001e) [V]: HigherPriorityNext, UserCanceled, PriorityOverride, CanceledByScript, CancelledByPosture, InterruptionRequested,
+  BuffFailureState, SynchronizationFailed. **Finished (64) does not stop a drive that is under way.** Use CanceledByScript (0x200).
+- Exit reason: the route ends as cancelled, `CarNpcManager.DriveFromPointToMatrixWithinTime` gets false, moves the car to the parking
+  spot itself (IL_0067) and returns true (IL_0075) [V]. `DriveToLotInServiceCar.Run` then returns true, so `OnRouted` comes through
+  the completion callback. EA passes the same method for both callbacks.
+- Route plan failure or route failure: the same teleport, the same success [V].
+- Too slow: EA has its own limit, an alarm after the drive time (30 sim minutes here, IL_003b) that teleports the car and ends the
+  route as a success [V]. So case a is mostly the officer's walk to the car, which has no limit; an exit reason ends that walk too. The
+  result of `RouteToAndGetIn` (IL_0160) is ignored and `InitCarForLotRoute` puts him in the driver seat [V].
+- No parking spot: Run returns false, `OnRouted` as failure callback. No car path at all: he walks to the front door; `OnRouted`
+  comes after that walk, as success or failure [V].
+- Officer reset: `InteractionQueue.OnReset` stops each interaction (IL_0097) and `CleanupInteraction` calls the failure callback
+  (IL_006e) [V]. An exception leaves Run without a callback; the callback then depends on the reset that follows [I].
+- Car destroyed during the drive: the alarm finds no car and does nothing [V]. Whether the officer wakes was not traced: OPEN.
+- Exception to all of this: with SuspensionRequested (0x80000) set, `InteractionQueue.RemoveInteraction` skips the cleanup (IL_008e),
+  so there is no callback [V]. Never use that reason.
+
+**2. Does the teen leave the seat when `Wait` ends? Yes.**
+- Normal end or exit reason: `PoliceSituation.Wait.Run` itself calls `Vehicle.GetOut` on the teen after the loop, when his posture is
+  `SittingInVehicle` (IL_0012, IL_002a, IL_0046) [V]. This is before `OnTeenOutOfCar`, which runs when the interaction leaves the queue.
+- `Car.GetOut` detaches him, looks for a good spot beside the car, places him there, takes him off the passenger list and pops the
+  posture (IL_0058, IL_00ff, IL_0129, IL_0131) [V]. The slot is free after the detach, because EA looks for a free slot by its content.
+- Reset: `SittingInVehicle.OnReset` calls `GetOut` (IL_003e) and then resets him once more (IL_005b) [V]. The callback comes first and
+  the seat second, within the same reset.
+- `Wait` removed from the queue before it ran: its own `GetOut` does not run. The next interaction that needs him standing takes him
+  out through `Vehicle.GetOutOfVehicle`, the standing transition of the posture [V].
+- **If nobody takes him out:** he stays attached to the slot and moves with the car. `PoliceSituation.CleanUp` destroys the car
+  (IL_0044), and `GameObject.Destroy` destroys every object in its containment slots (IL_0089, IL_00a8, IL_00b7); no police car class
+  overrides that [V]. The passenger seats are such slots [I]. So a teen left in the seat would be **destroyed with the car**, not
+  only stuck. "Never Exit() with somebody in the car" is a hard rule.
+
+**3. What EA does, and the cleanup we need.** EA relies on the `GetOut` inside `Wait`; `BringTeensHome` and `CleanUp` have no second check
+before the car is destroyed [V]. No extra cleanup is needed on the normal way out. If one is ever needed, it is `Vehicle.GetOut(teen)` on
+the car he sits in.
+
+**Changes to the design of Item 2**
+- Case a: give the officer CanceledByScript, only while `DriveToLotInServiceCar` is his running interaction. Reasons are cleared just before
+  an interaction runs, so one given earlier is lost [V]. Do not call `OnRouted` ourselves and do not touch the teens.
+- Case b as designed is **not safe**. `OnTeenInCar` also counts a teen whose walk failed, so the drive is missing only while some teen's
+  `GetInCarPassenger` has not ended [V]. Ending the `Wait` of the teens in the car brings the count to 0 and starts `Leave`; the late teen
+  can then still get in, get a new `Wait` that nobody ends, and be in the seat when the car is destroyed [I]. Instead give CanceledByScript
+  to the **late** teen while `GetInCarPassenger` runs (his get-in route accepts it, mask 35376) [V]. EA's failure callback counts him,
+  starts the drive, and the normal end follows [I].
+- A teen whose `Wait` is queued but not yet running loses the Finished from `OnRouted`, because reasons are cleared at the start [V]. He
+  then waits in the seat with nobody left to tell him [I]. So after the drive has ended, a teen still in `Wait` past the limit gets
+  Finished again, once.
+- Before anything of ours ends the call, check that no Sim has the police car as posture container or parent. If one does, hold.
+
+Recommendation: build with these changes. A game run must show case a, case b with a late teen, and that every teen exists afterwards.
