@@ -43,3 +43,10 @@ Code commit 94de7226bb. Static and offline only; no game run, no gate, not pushe
 - run-mutants not run: the selftest scope guard denies lane agents; the merger runs them at the fold.
 - Selftests (44 run.ts naming a changed file): cloudedcensus 0 (536 s), recloud 0 (456 s), recloudtrigger 0 (113 shape checks). After updating the shapes to RcGame and listing the two RtRingGate sites: cloudinggates 0, rhcloud 0.
 - Still 1 on this branch, not ours: cloudedpreload, frozenpageout (stale pin without !StRcKeepLot; passes with that one string fixed), savebarrier (SgUnsureWritten), householdexempt (only CloudedCatchUp/CatchUpCoop/ResortGuests sites). All four tests exit 0 or are updated on merge/clouding-final-1231 @ 957c1c97f1, which moved past the base: bring the branch onto it at the fold and rerun.
+
+## Review follow-ups (2026-12-31)
+- EP-venue re-cloud is now a game op (RtFeedOp, only while its own job runs). Changes for it: 330 m ring at decide and before the write; no NPC on the lot or heading there (answer "(stays)", not retried); NPC routes are never cancelled; occupied home stays (clouddesimkeep); tied or situation-kept Sim only near the lot refuses when route cross is off.
+- Never blocked: a ring refusal has no "(retry)", so EvrStep counts it refused and takes the next venue; the lot stays loaded for the automatic trigger (inferred: not run).
+- Houseboat unit: RtRingGate reads both lots at decide and at the commit. Harness unit ops unchanged.
+- Queue not edited: job `epvenue-second-newgame` (repro clouded-epvenue-second-newgame-sv) accepts for Central Park 0x7D6F001A00D62480 only "out" or a festival refusal, and a later step needs "out"; a household/camera-near or NPC refusal now fails it. 0x6C11001ADE9027C0 accepts any "stays in".
+- Offline on a8f33b3d3c: selftests recloudtrigger, recloud, cloudinggates, rhcloud, bornensure exit 0; fix-repro-check 0; EA 1.69 compile 0 (build/ts3fixes.package, not registered). No mutant run, no gate.
