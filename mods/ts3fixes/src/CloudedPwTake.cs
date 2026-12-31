@@ -286,7 +286,7 @@ namespace Ts3Fixes
                 {
                     if (G.Exempt(lot)) no = "household";
                     else if (mHalf.Contains(lot)) no = "half-out";
-                    else if (mOwed.ContainsKey(lot) && (G.LiveMs() < mOwed[lot] || !PayOwed(lot))) no = "ids-owed";
+                    else if (mOwed.ContainsKey(lot) && (G.LiveMs() < mOwed[lot] || !PayNow(lot))) no = "ids-owed";
                     else if (!shadow && G.LiveMs() < w.Until) no = "pause";
                     else { mFacts = G.Facts(lot); mStart = G.LiveMs(); }
                 }
@@ -487,10 +487,36 @@ namespace Ts3Fixes
             try
             {
                 foreach (ulong lot in mHalf.ToArray())
+                {
                     try { if (!G.LotOut(lot) || G.HalfOut(lot)) mHalf.Remove(lot); }
                     catch (Exception ex) { Threw(ex); }
+                    if (WorldGoes()) break;
+                }
             }
             finally { mIn = false; }
+            Pended();
+        }
+
+        bool WorldGoes() { return mPend == PwEvent.Load || mPend == PwEvent.Quit; }
+
+        // an interrupt that came from inside a pay call: handled now, not by the next take
+        bool Pended()
+        {
+            PwEvent e = mPend;
+            if (e == PwEvent.More) return false;
+            mPend = PwEvent.More;
+            Abort(0, e);
+            return true;
+        }
+
+        // for Begin: an interrupt refuses the take
+        bool PayNow(ulong lot)
+        {
+            bool paid;
+            mIn = true;
+            try { paid = PayOwed(lot); }
+            finally { mIn = false; }
+            return !Pended() && paid;
         }
 
         void PayAll(bool all)
@@ -499,10 +525,15 @@ namespace Ts3Fixes
             try
             {
                 long now = G.LiveMs();
-                foreach (ulong lot in new List<ulong>(mOwed.Keys)) if (all || now >= mOwed[lot]) PayOwed(lot);
+                foreach (ulong lot in new List<ulong>(mOwed.Keys))
+                {
+                    if (all || now >= mOwed[lot]) PayOwed(lot);
+                    if (WorldGoes()) break;
+                }
             }
             catch (Exception ex) { Threw(ex); }
             finally { mIn = false; }
+            Pended();
         }
 
         void Forget() { mHalf.Clear(); mOwed.Clear(); mGap.Clear(); mWait.Clear(); mWhy = null; mWhyLot = 0; }

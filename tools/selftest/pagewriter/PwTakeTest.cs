@@ -11,6 +11,8 @@ class World : IPwGame
     public PwPhase At = PwPhase.End, ThrowAt = PwPhase.End; public PwEvent Inside;   // interrupt from inside that step
     public bool Rec, Nat, Bufs, Job, Released, Row, OldPage = true, Out, Ex, PostNo, CloseThrow, Slow, Posted, PollThrow, LiveThrow, Live, DetachOk, Down;   // Live: out with objects still standing; Down: quit or load
     public int UndoMode;             // 0 whole, 1 stays held, 2 dropped, 3 throws
+    public PwEvent InPay;            // interrupt from inside a reattach or a booking
+    void Pay() { if (InPay != PwEvent.More) { PwEvent i = InPay; InPay = PwEvent.More; T.Abort(0, i); } }
     public long Now, Lost; public int Polls, Calls, Undos, Detached, Dropped; public int LastTake, JobTake;
     public PwEvent Happened = PwEvent.More; public string Cause; public PwFacts F = new PwFacts();
     public List<string> Lines = new List<string>(), Bad = new List<string>();
@@ -59,7 +61,7 @@ class World : IPwGame
     public PwEvent Drop(ulong lot, bool now) { if (!Row) Bad.Add("drop without row"); if (!DetachOk) Bad.Add("drop without the detach"); Dropped++; PwEvent e = Ans(PwPhase.Drop); if (e == PwEvent.Done) Live = false; return e; }
     public bool HalfOut(ulong lot)
     {
-        Halves++; if (!Row || !Out) Bad.Add("booking of a lot that is in"); if (Dead) Bad.Add("booking in a new world");
+        Pay(); Halves++; if (!Row || !Out) Bad.Add("booking of a lot that is in"); if (Dead) Bad.Add("booking in a new world");
         if (HalfMode == 2) throw new InvalidOperationException("half"); if (HalfMode == 1) return false;
         Live = false; return true;
     }
@@ -69,7 +71,7 @@ class World : IPwGame
     public PwFacts Facts(ulong lot) { return F; }
     public void Reattach(ulong lot)
     {
-        Undos++;
+        Undos++; Pay();
         if (Row) Bad.Add("reattach after the swap");
         if (Dead) Bad.Add("reattach in a new world");
         if (UndoMode == 3) throw new InvalidOperationException("undo");
@@ -306,6 +308,23 @@ static class PwTakeTest
         w.UndoMode = 0; w.Now += 60000; w.T.Step(); Ok(w.T.Owed == 0, "owed ids paid at last");
     }
 
+    // finding 9: an interrupt from inside a pay call is handled when it returns, not by the next take
+    static void PayInterrupts()
+    {
+        foreach (PwEvent e in new PwEvent[] { PwEvent.Load, PwEvent.Save })
+        {
+            World w = New(); w.UndoMode = 1; w.T.Begin(L, false); w.At = PwPhase.Release; w.Inside = PwEvent.Save; To(w, PwPhase.Idle);
+            w.InPay = e; w.T.Step(); Ok(e != PwEvent.Load || w.T.Owed == 0, "load inside a reattach keeps the owed ids");
+            w.T.Begin(L2, false); Finish(w, false); Ok(w.T.LastEnd == PwEnd.Kept, e + " inside a reattach cancels the next take");
+            w = New(); w.UndoMode = 1; w.T.Begin(L, false); w.At = PwPhase.Release; w.Inside = PwEvent.Save; To(w, PwPhase.Idle);
+            w.UndoMode = 0; w.InPay = e; Ok(!w.T.Begin(L, false) && w.T.Phase == PwPhase.Idle, e + " inside the reattach of a begin: no take");
+            w = New(); w.HalfMode = 1; w.Say[PwPhase.Detach] = PwEvent.Differs; w.T.Begin(L, false); Finish(w, false); w.T.Begin(L2, false); Finish(w, false);
+            Ok(w.T.HalfOwed == 2, "two bookings owed"); w.Say.Clear(); w.InPay = e; int had = w.Halves; w.T.Step();
+            if (e == PwEvent.Load) Ok(w.Halves == had + 1 && w.T.HalfOwed == 0, "a load inside a booking: the next lot is not booked");
+            w.HalfMode = 0; w.T.Step(); w.Row = w.Released = false; w.Job = false; w.T.Begin(L2 + 1, false); Finish(w, false); Ok(w.T.LastEnd == PwEnd.Kept, e + " inside a booking cancels the next take");
+        }
+    }
+
     static void Special()
     {
         // way of a kept page
@@ -453,7 +472,7 @@ static class PwTakeTest
     {
         Watchdog();
         Ok(Enum.GetValues(typeof(PwPhase)).Length == 18 && Steps.Length + Ints.Length == Enum.GetValues(typeof(PwEvent)).Length && Ints.Length == 11, "phase and event lists");
-        Core(); Closers(); AfterSwap(); TakeNumbers(); OwedLimit(); Drive(); Special(); Count();
+        Core(); Closers(); AfterSwap(); TakeNumbers(); OwedLimit(); PayInterrupts(); Drive(); Special(); Count();
         Console.WriteLine(sFail == 0 ? "pagewriter ok (" + sChecks + " checks)" : "FAIL pagewriter: " + sFail + " of " + sChecks);
         return sFail == 0 ? 0 : 1;
     }
