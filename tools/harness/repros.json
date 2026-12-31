@@ -535997,6 +535997,7 @@
           "match": "recloud proof: lot=0x[0-9A-F]{16}( kCloudedRecloudFarRoute=[0-9]+)? kCloudedRecloudRouteCross=[1-9]"
         },
         "mustMatch": "^log_match: recloud proof:",
+        "soft": true,
         "hollow": "play put no route across a re-clouding lot (RouteCross not proven)",
         "note": "effect of kCloudedRecloudRouteCross"
       },
@@ -536006,6 +536007,7 @@
           "match": "recloud proof: lot=0x[0-9A-F]{16} kCloudedRecloudFarRoute=[1-9]"
         },
         "mustMatch": "^log_match: recloud proof:",
+        "soft": true,
         "hollow": "play produced no far route end at a re-cloud (FarRoute not proven)",
         "note": "effect of kCloudedRecloudFarRoute"
       },
@@ -536015,6 +536017,7 @@
           "match": "recloud npc-cancel lot-out lot=0x[0-9A-F]{16} sims=[1-9]"
         },
         "mustMatch": "^log_match: recloud npc-cancel",
+        "soft": true,
         "hollow": "play cancelled no NPC for a re-clouded lot (NpcCancel not proven)",
         "note": "effect of kCloudedRecloudNpcCancel"
       }

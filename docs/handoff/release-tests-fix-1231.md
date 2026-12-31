@@ -19,7 +19,7 @@ Timeouts: single waits were not cut. They are the values used across the repo an
 - A shopstock waits for `recloud out lot=`, iniBase, 45 min. B J6 dialog re-arm x2, split-line continuation for season-skip and dt. D meteor 90 min. E errortrap re-arm. F firedamp wait 5 s.
 - C cloud-j6b-ce-ol job cut; its switch read, arrival and ce-catchup checks (HOLLOW) moved into clouded-spawner-ol. The cloud-j6b-ce-ol repro stays, unqueued.
 - G grave-save requires the keepkind urnstone line.
-- H J3: logReport per switch; TakeoutEndDefer is report only. RouteCross, FarRoute, NpcCancel keep their HOLLOW steps, so the first of them that did not occur still stops the ones after it (logReport still lists each).
+- H J3: logReport per switch; TakeoutEndDefer is report only. RouteCross, FarRoute, NpcCancel steps are `soft` HOLLOW steps: each runs even when an earlier one missed; any miss ends the job HOLLOW (FAIL beside a real failure), never PASS. The verdict reason names the first miss; logReport and the SOFT FAIL log lines show the rest. Earlier precondition steps (19-51) stay hard.
 
 ## Open
 - proof-shopstock dry-run refuses (exit 2): game-copy/ts3fixes.package.proof-shopstock-1231-ea169 is not built or registered. test-audit: grave-save and J3 pending-ledger rows (not from this work).
