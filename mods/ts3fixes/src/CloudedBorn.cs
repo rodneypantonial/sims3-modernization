@@ -651,9 +651,9 @@ namespace Ts3Fixes
             sCbChecks.Clear(); sCbEnsureHeld.Clear(); sCbJudgeLate.Clear(); sCbEnsureBase.Clear(); sCbEnsureList.Clear(); sCslNoReader.Clear(); sCbKept.Clear(); sCbKeepLive.Clear(); sCbReplayKept.Clear(); sCbLedger.Clear(); sCbArch.Clear(); sCbWbdOurs.Clear(); sCbWbdForeign.Clear(); sCbWbdPreAt.Clear(); sCbSitPreAt.Clear(); sCbWbdKept.Clear();   // §92: not at the next load
             CbWbdJReset();   // docs/389 N2
             sCbPlaced.Clear();   // §104 R2b
-            MpReset();   // docs/376 §11.12 GC-11
             LeReset();   // docs/2014 cloudedlotevents: queued events end with their world
             CmbReset();   // docs/2015 cloudedmodbought
+            MpReset();   // docs/376 §11.12 GC-11
             sCbTransient.Clear();   // §165 A/D
             CslDrop();   // docs/370 §10.1: a held save load ends with its world
             CxReset();   // docs/389 S2
