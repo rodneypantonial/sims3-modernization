@@ -179,12 +179,13 @@ struct PwNatEa {
     void (*scriptEnd)(void* g);  // 0x94F3D0: all managed data in one call
     bool (*finish)(void* g);  // close the lot resource, save the resource table
     bool (*commit)(void* g);  // close the private package with commit
+    bool (*objectsOk)(void* g);  // the closed temp queued no object into EA's script writer; unknown = false
     bool (*rename)(void* g);  // the temp file to its page name
     void (*note)(void* g, uint32_t us);
     void (*discard)(void* g);  // deletes the temp file of the last good seal; this writer made it
 };
 // Open: -10 no address row, -11 busy, -(12 + step) that step failed. Open and Seal: -19 fault. Seal: -20 script session did not end.
-enum { kPwNatRow = -10, kPwNatBusy = -11, kPwNatOpenBase = -12, kPwNatFault = -19, kPwNatScript = -20, kPwNatOff = -21 };
+enum { kPwNatRow = -10, kPwNatBusy = -11, kPwNatOpenBase = -12, kPwNatFault = -19, kPwNatScript = -20, kPwNatOff = -21, kPwNatCount = -22 };
 struct PwNatSess {
     PwNatEa ea;
     int depth;  // steps that are open
@@ -311,6 +312,7 @@ static int PwNatSeal(PwNatSess* s, PwNat* t) {
             if (!rc) {
                 PwNatPop(s, kPwOpenPkg + 1);
                 if (!s->ea.commit(s->ea.g)) rc = kPwNatStream;
+                else if (!s->ea.objectsOk(s->ea.g)) rc = kPwNatCount;
             }
         } else if (!s->ea.rename(s->ea.g)) rc = kPwNatStream;
     } __except (EXCEPTION_EXECUTE_HANDLER) { rc = kPwNatFault; }

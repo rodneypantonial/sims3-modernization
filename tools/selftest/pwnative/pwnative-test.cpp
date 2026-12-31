@@ -83,7 +83,7 @@ static void Tasks() {
 // The session around the frame, on fake EA calls. log: opened steps as 'A'+i, closed as 'a'+i.
 struct Ea {
     char log[64] = {}; int len = 0, fail = -1, boom = -1, closeBoom = -1;
-    bool busy = false, script = false, left = false, noBegin = false, stuck = false, noFinish = false, noCommit = false, noRename = false, endBoom = false, secEnds = false;
+    bool busy = false, script = false, left = false, noBegin = false, stuck = false, noFinish = false, noCommit = false, noRename = false, lost = false, endBoom = false, secEnds = false;
     Game* game = NULL; int ends = 0, notes = 0; uint32_t noteUs = 0;
 };
 static Ea* E;
@@ -106,7 +106,7 @@ static PwNatEa Fake(const uint32_t* rows) {
         [](void*) { Say('S'), E->script = !E->noBegin; },
         [](void*) { const bool was = E->left; E->left = false; return was; },
         [](void*) { E->ends++, E->game->clock += 7, Say('!'); if (E->endBoom) RaiseException(0xE0000004, 0, 0, NULL); E->script = E->stuck; },
-        [](void*) { return Say('F'), !E->noFinish; }, [](void*) { return Say('M'), !E->noCommit; }, [](void*) { return Say('R'), !E->noRename; },
+        [](void*) { return Say('F'), !E->noFinish; }, [](void*) { return Say('M'), !E->noCommit; }, [](void*) { return !E->lost; }, [](void*) { return Say('R'), !E->noRename; },
         [](void*, uint32_t us) { E->notes++, E->noteUs = us; }, [](void*) { Say('X'); }};
     return e;
 }
@@ -164,6 +164,7 @@ static void Sessions() {
         {[](Ea* e, Game*) { e->noFinish = true; }, kPwNatStream, "ABCDEFS!Ffedcba", 1},
         {[](Ea* e, Game*) { e->noCommit = true; }, kPwNatStream, "ABCDEFS!FfedcbMa", 1},
         {[](Ea* e, Game*) { e->noRename = true; }, kPwNatStream, "ABCDEFS!FfedcbMRX", 1},
+        {[](Ea* e, Game*) { e->lost = true; }, kPwNatCount, "ABCDEFS!FfedcbMa", 1},
         {[](Ea* e, Game*) { e->noBegin = true; }, kPwNatScript, "ABCDEFSfedcba", 0},
         {[](Ea* e, Game*) { e->left = true; }, kPwNatScript, "ABCDEFS!fedcba", 1},
     };

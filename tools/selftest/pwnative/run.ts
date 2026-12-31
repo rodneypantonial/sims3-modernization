@@ -65,7 +65,7 @@ const muts: [string, string, string][] = [
   ['seal while recording', 's->depth != kPwSteps || t->phase != 2 ||', 's->depth != kPwSteps ||'],
   ['script left open is a page', 'if (!rc && s->ea.scriptOpen(s->ea.g)) rc = kPwNatScript;', ''],
   ['failed finish is a page', 'if (!s->ea.finish(s->ea.g)) rc = kPwNatStream;', 's->ea.finish(s->ea.g);'],
-  ['failed commit is a page', 'if (!s->ea.commit(s->ea.g)) rc = kPwNatStream;', 's->ea.commit(s->ea.g);'],
+  ['failed commit is a page', 'if (!s->ea.commit(s->ea.g)) rc = kPwNatStream;\n                else ', 's->ea.commit(s->ea.g);\n                '],
   ['package closed before commit', 'PwNatPop(s, kPwOpenPkg + 1);', 'PwNatPop(s, 0);'],
   ['failed seal stays open', 'if (rc) return PwNatClose(s), ', 'if (rc) return '],
   ['time in the sections lost', 's->endUs = s->sealing->o.us(g) - t0, s->ended = true;', 's->ended = true;'],
@@ -115,6 +115,7 @@ const muts: [string, string, string][] = [
   ['buffer handed out between steps', '|| s->stage || !s->script', '|| !s->script'],
   ['close keeps the step', 'PwNatFree(s), s->stage = 0; }', 'PwNatFree(s); }'],
   ['discard keeps the step', 's->sealed = false, s->stage = 0;', 's->sealed = false;'],
+  ['lost objects pass', 'else if (!s->ea.objectsOk(s->ea.g)) rc = kPwNatCount;', ''],
   ['deleted twice', 's->sealed = false, s->stage = 0;\n    s->ea.discard', 's->ea.discard'],
   ['unsealed file deleted', 'if (!s->sealed) return;', ''],
 ];
