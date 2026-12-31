@@ -9,7 +9,6 @@ Branch `bugfix/release-audit-fix-1231`. Not pushed. No game run.
 - Item 6: `refused-end` narrowed, new `recloud-unread` (n 117) in `tools/harness/audit/lint-wait.ts`; lint-wait self-check ok.
 
 ## Open
-- Item 6: confirm `node tools/harness/test-audit.ts --self-check` rc 0 after the rule change.
 - Item 7: run test-audit over `tools/harness/queues/release-*.json`; fix few `recloud-unread` / `refused-end` hits by the item 4 pattern, else list.
 - Judge the `pending-once` J line and `require-stricter` (`clouding-off-l1-1231-ea`, job `l1-generic-families`).
 - Report only: do `lot-repair-older-ea169` / `page-copy-save-ea169` in `release-3-lotrepair-ea` duplicate the 1228 ea169 queues (same pins, same arms)?
