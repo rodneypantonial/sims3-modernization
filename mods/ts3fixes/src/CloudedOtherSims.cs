@@ -47,17 +47,46 @@ namespace Ts3Fixes
             catch (Exception x) { return "leaving check threw " + x.GetType().Name + " (retry)"; }
         }
 
-        // read-only. The household question comes first
-        internal static OsAnswer OsAsk(Sim s, Lot lot, Dictionary<Sim, bool> carriers)
+        // a question: settles nobody and starts no clock of a visit, however often it is asked. The household question comes first
+        internal static OsAnswer OsAsk(Sim s, Lot lot, Dictionary<Sim, bool> carriers) { return OsAskOr(s, lot, carriers, false); }
+
+        // the act of the visitor watch, behind the same gates as the question. Called by OsActOn only
+        static OsAnswer OsAct(Sim s, Lot lot, Dictionary<Sim, bool> carriers) { return OsAskOr(s, lot, carriers, true); }
+
+        // the act step, for a far lot in nobody's sight that somebody still holds: every Sim on it, not only the first that holds.
+        // A household, selected or unknown-scope Sim on the lot: nobody there is touched. Not in a save, a trip or a page-in
+        static void OsActOn(Lot lot)
+        {
+            try
+            {
+                if (!Instantiator.kCloudedOtherSims || DrHeld() || !RtGate(CbNowUs(), true)) return;
+                if (OsLeavingHolds(lot) != null || RcFestivalRefusal(lot) != null) return;
+                Sim[] all = Sims3.Gameplay.Queries.GetObjects<Sim>();
+                List<Sim> on = new List<Sim>();
+                bool player = false;
+                foreach (Sim s in all)
+                {
+                    if (s == null || s.HasBeenDestroyed || s.LotCurrent != lot) continue;
+                    if (VcPlayer(s)) player = true;   // no break: the clock behind it runs for every Sim
+                    if (!RkStays(lot.LotId, s) && s.SimRoutingComponent != null && s.InteractionQueue != null) on.Add(s);
+                }
+                if (player || on.Count == 0) return;
+                Dictionary<Sim, bool> carriers = OsCarriers(all);
+                foreach (Sim s in on) if (!s.HasBeenDestroyed && s.LotCurrent == lot) OsAct(s, lot, carriers);
+            }
+            catch (Exception x) { DiagLine("other-sims: act step threw " + x.GetType().Name); }
+        }
+
+        static OsAnswer OsAskOr(Sim s, Lot lot, Dictionary<Sim, bool> carriers, bool act)
         {
             OsAnswer a;
-            try { a = OsAskBody(s, lot, carriers); }
+            try { a = OsAskBody(s, lot, carriers, act); }
             catch (Exception x) { a = OsHold(OtherSimsCore.kTied, "threw " + x.GetType().Name); }
             OsLog(s, lot, a.Type, OtherSimsCore.ActName(a.Act), a.Why, false);
             return a;
         }
 
-        static OsAnswer OsAskBody(Sim s, Lot lot, Dictionary<Sim, bool> carriers)
+        static OsAnswer OsAskBody(Sim s, Lot lot, Dictionary<Sim, bool> carriers, bool act)
         {
             string why;
             if (CqHousehold(s, out why)) return OsHold(OtherSimsCore.kNotMine, "household:" + why);
@@ -70,12 +99,12 @@ namespace Ts3Fixes
                 if (type == OtherSimsCore.kNotMine) { a.Type = type; a.Why = "not one of these types"; return a; }
                 OsAnswer h;
                 // mummy and vehicle have no service situation: asked before the type rules; the checks below still apply
-                if (type != OtherSimsCore.kService && type != OtherSimsCore.kMummy && type != OtherSimsCore.kGhost && OsHeldAsk(s, lot, out h)) a = h;
+                if (type != OtherSimsCore.kService && type != OtherSimsCore.kMummy && type != OtherSimsCore.kGhost && OsHeldAsk(s, lot, act, out h)) a = h;
                 else
                 {
                     string by = OsHeldBy(s, type);
                     if (by == null && !TownieUnseen(s, null)) return OsHold(type, "seen");
-                    a = type == OtherSimsCore.kMummy ? OsMummyAsk() : type == OtherSimsCore.kService ? OsServiceAsk(s, lot) : type == OtherSimsCore.kGhost ? OsGhostAsk(s, lot, type) : OsIsMover(type) ? OsMoverAsk(s, lot, type, carriers) : type == OtherSimsCore.kGenie ? OsGenieAsk(s) : OsRoleAsk(s, lot, type);
+                    a = type == OtherSimsCore.kMummy ? OsMummyAsk() : type == OtherSimsCore.kService ? OsServiceAsk(s, lot, act) : type == OtherSimsCore.kGhost ? OsGhostAsk(s, lot, type) : OsIsMover(type) ? OsMoverAsk(s, lot, type, carriers) : type == OtherSimsCore.kGenie ? OsGenieAsk(s) : OsRoleAsk(s, lot, type);
                     if (by != null) return OsHold(type, "held back: " + by + ", " + a.Why);
                 }
             }
@@ -207,7 +236,8 @@ namespace Ts3Fixes
             {
                 Lot lot = r.Lots[r.Next++];
                 List<Sim> push = new List<Sim>();
-                bool clear = OsFarUnseen(r, lot) && !OsDeathPass(lot) && OsMayClear(lot, r.M, r.Carriers, null, push);
+                bool far = OsFarUnseen(r, lot) && !OsDeathPass(lot), clear = far && OsMayClear(lot, r.M, r.Carriers, null, push);
+                if (far && !clear) OsActOn(lot);
                 List<Vehicle> pushed = new List<Vehicle>();
                 for (int i = 0; i < push.Count && i < Instantiator.kCloudedOtherSimsPerRound; i++)
                 {

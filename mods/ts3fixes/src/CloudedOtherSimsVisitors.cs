@@ -133,8 +133,9 @@ namespace Ts3Fixes
             act = "settle"; why = "no household";
         }
 
+        // may = the act step (OsActOn). A question reads the clock and the plan and changes nothing.
         // a state unchanged for the limit: logged "stuck"; on another household's lot the repo man's Leave is ended (D)
-        static void OsVisitWatch(Sim s, ServiceSituation ss, int scope, ref string act, ref string why)
+        static void OsVisitWatch(Sim s, ServiceSituation ss, int scope, bool may, ref string act, ref string why)
         {
             Situation child = (Situation)OsVisitValue(typeof(BurglarSituation), "Child", ss);
             if (child == null) return;
@@ -145,7 +146,7 @@ namespace Ts3Fixes
             {
                 int verdict = m != null && m.Visit == ss && now >= m.Since ? m.Verdict : 0;     // no second roll in one visit
                 m = new OsVisitSeen(); m.Visit = ss; m.State = child.GetType(); m.Since = now; m.Verdict = verdict;
-                sOsVisitSeen[id] = m;
+                if (may) sOsVisitSeen[id] = m;
             }
             OsVisitCore.Visit v = new OsVisitCore.Visit();
             v.Scope = scope; v.Repo = ss is RepomanSituation; v.Nudged = m.Nudged;
@@ -167,7 +168,8 @@ namespace Ts3Fixes
             v.Homeless = bs != null && OsHomeless(bs.Lot);
             v.Goods = bs == null ? 0 : bs.StolenObjects.Count;
             int plan = OsVisitCore.Plan(v);
-            if (plan == OsVisitCore.kNudgeD && ss.Worker == s)
+            if (!may && plan != OsVisitCore.kHold && plan != OsVisitCore.kLive) why += ", the act step settles this";
+            else if (plan == OsVisitCore.kNudgeD && ss.Worker == s)
             {
                 m.Nudged = true;
                 child.Exit();                       // ends the whole repo visit, as Leave.OnRoute does
@@ -307,7 +309,7 @@ namespace Ts3Fixes
 
         // false: not a visitor of this package, the caller's own rule decides. Every answer keeps the lot loaded
         // (join: OsServiceAsk and OsServiceLeave call this first)
-        internal static bool OsVisitorAsk(Sim s, Lot lot, out OsAnswer a)
+        internal static bool OsVisitorAsk(Sim s, Lot lot, bool may, out OsAnswer a)
         {
             a = OsHold(OtherSimsCore.kService, "off");
             if (!Instantiator.kCloudedOsVisitors) return false;
@@ -328,7 +330,7 @@ namespace Ts3Fixes
                         // the watch settles the burglary (moves objects, sends the police off): not while the kind is held
                         string held = OsHeldBy(s, OtherSimsCore.kService);
                         if (held != null) why = "held back: " + held + ", " + why;
-                        else OsVisitWatch(s, ss, scope, ref act, ref why);
+                        else OsVisitWatch(s, ss, scope, may, ref act, ref why);
                     }
                 }
             }

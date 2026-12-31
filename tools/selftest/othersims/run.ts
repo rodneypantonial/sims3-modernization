@@ -1,7 +1,7 @@
 // docs/12392 package S: types, holds, exits and the switches. Windows (.NET Framework csc).
 //   node tools/selftest/othersims/run.ts [--mutate]   (--mutate: each mutation must FAIL)
 import { execFileSync, CSC } from '../csc-shim.ts';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..'), SRC = join(ROOT, 'mods', 'ts3fixes', 'src'), out = join(ROOT, 'build', 'selftest');
@@ -20,6 +20,9 @@ check('rules', rules(core, ''));
 const g = rd('CloudedOtherSims.cs'), ins = rd('Instantiator.cs');
 for (const k of ['kCloudedOtherSims', 'kCloudedOtherSimsOwnPass', 'kCloudedOtherSimsDeathTest', 'kCloudedScopeLog']) check(k + ' ships off', ins.includes(`bool ${k} = false;`));
 check('household first in OsAsk', /OsAskBody\(Sim s[^\n]*\n\s*\{\n\s*string why;\n\s*if \(CqHousehold\(s, out why\)\) return OsHold/.test(g));
+// every caller of the question, by file: a new one fails here until it is listed as a question
+const askers = Object.fromEntries(readdirSync(SRC).filter(f => f.endsWith('.cs')).map(f => [f, rd(f).split('\n').filter(l => !/^\s*\/\//.test(l)).join('\n').split(/(?<!OsAnswer )\bOsAsk\(/).length - 1]).filter(([, n]) => n));
+check('callers of OsAsk ' + JSON.stringify(askers), JSON.stringify(askers) === '{"CloudedOtherSims.cs":2,"CloudedOtherSimsPairs.cs":1,"CloudedVisitorClear.cs":3}');
 check('household again in OsLeave', /bool OsLeave\([^\n]*\n\s*\{\n\s*string why;\n\s*if \(CqHousehold\(s, out why\)\) \{[^\n]*household-touched[^\n]*return false; \}/.test(g));
 check('slot rule in OsLeave', g.includes('else if (OsInSlot(s, OsCarriers('));
 check('exit noted before it starts', g.indexOf('sOsLeaving[lot.LotId] = OsNow();') < g.indexOf('OsTiedLeave(s, lot) :'));
@@ -53,8 +56,18 @@ const pins: [string, string, string, string][] = [
   ['travel repo', vis, '|| OsTravel(lot.Household))', ')'],
   ['travel resort', held, '|| OsTravel(lot.EffectiveHousehold)\n', '\n'],
   ['travel social', held, '|| OsTravel(lot.EffectiveHousehold) || OsTravel(lot.Household), state)', ', state)'],
-  ['police burglar now, not when called', held, 'teen ? OsPtWhy(p) : null, OsBurglarOn(lot)', 'teen ? OsPtWhy(p) : null, p.WasBurglarOnLotWhenCalled || OsBurglarOn(lot)'],
+  ['police burglar now, not when called', held, 'teen ? OsPtWhy(p, act) : null, OsBurglarOn(lot)', 'teen ? OsPtWhy(p, act) : null, p.WasBurglarOnLotWhenCalled || OsBurglarOn(lot)'],
   ['a teen call is not a burglary', vis, '|| OsCurfewCall((PoliceSituation)ss))) return false;', ')) return false;'],
+  // the ask/act split: text pins only, no behaviour test yet
+  ['OsAsk is a question', g, 'OsAsk(Sim s, Lot lot, Dictionary<Sim, bool> carriers) { return OsAskOr(s, lot, carriers, false); }', 'OsAsk(Sim s, Lot lot, Dictionary<Sim, bool> carriers) { return OsAskOr(s, lot, carriers, true); }'],
+  ['a question writes no visit clock', vis, 'if (may) sOsVisitSeen[id] = m;', 'sOsVisitSeen[id] = m;'],
+  ['a question starts no plan', vis, 'if (!may && plan != OsVisitCore.kHold && plan != OsVisitCore.kLive) why +=', 'if (plan == -1) why +='],
+  ['a question clears no teen clock', held, '{ if (act) sOsPtSince.Remove(p); since = now; }', '{ sOsPtSince.Remove(p); since = now; }'],
+  ['a question starts no Leave clock', held, 'if (!act) return 0.0;', ''],
+  ['the exit asks, it does not act', rd('CloudedOtherSimsService.cs'), 'OsVisitorAsk(s, lot, false, out v)) return false;', 'OsVisitorAsk(s, lot, true, out v)) return false;'],
+  ['no act in a save, trip or page-in', g, 'DrHeld() || !RtGate(CbNowUs(), true)) return;', 'false) return;'],
+  ['a household Sim on the lot: nobody touched', g, 'if (player || on.Count == 0) return;', 'if (on.Count == 0) return;'],
+  ['the trigger scan acts', rd('CloudedRecloudTrigger.cs'), 'occupied = true; if (VcOn()) OsActOn(lot); }', 'occupied = true; }'],
   ['travel null guard', vis, 'return t != null && h == t;', 'return h == t;'],
 ];
 for (const [n, text, pin] of pins) check(n, text.includes(pin));

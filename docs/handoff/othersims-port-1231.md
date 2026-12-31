@@ -380,3 +380,29 @@ a seen Sim; an exit that timed out (`sOsFailed`).
 - Item 1 once built: `OtherSimsCheck "lot <hex>"` repeated on a burglar lot changes nothing, and the scan still settles the burglar.
 - Item 2 once built: cases a and b each end with every teen at home or on the way, officer and car gone by EA's own Leave; a call with a
   household teen is untouched past the limit.
+
+## Ask/act split: built, behaviour tests open, 2026-12-31 (second round)
+
+Built (replaces "Item 1" of the design above; "NOTHING BUILT" there is about the round before):
+- `OsAsk` is a question for all six callers. `OsAct` is the same body with act = true and has one caller, `OsActOn(lot)`, both in
+  CloudedOtherSims.cs. The flag goes through `OsServiceAsk`, `OsVisitorAsk`, `OsVisitWatch`, `OsHeldAsk`, `OsHeldWhy`, `OsPtWhy`, `OsPtLeaving`.
+  A question reads the visit and police clocks and never starts or clears them. `OsServiceLeave` and `OsHeldLeave` ask with false.
+- `OsActOn` runs from `RtScanSlice` (CloudedRecloudTrigger.cs, the line where `VcOnlyLeavers` says no; only with `VcOn()`) and from
+  `OsPass` (test driver). The trap was read again in code and is right: `VcOnlyLeavers` false gives kWait, `VcClearNow` never comes.
+- `OsActOn` does nothing with the switch off, in a save, pause, trip or non-live state (`DrHeld`), while a page job runs (`RtGate`),
+  while a Sim is leaving the lot, on a festival refusal, or with one household, selected or unknown-scope Sim on the lot (`VcPlayer`).
+  A Sim in sight is stopped by "seen" in `OsAskBody`, before the watch.
+- For the teens job: carry out the "tell" result only where `act` is true in `OsPtWhy` / `OsHeldWhy`.
+
+Tests: only TEXT PINS were added to tools/selftest/othersims (caller list by file, nine pins on the split; their mutants only prove
+that the pin text is matched). They do not run the code.
+
+NOT DONE, next in order:
+1. Behaviour test: compile the real method text of OsAsk/OsAct/OsActOn/OsAskBody/OsServiceAsk/OsVisitorAsk/OsVisitWatch against stub Sims and
+   situations. Cases: questions repeated change nothing; the scan settles the burglar once and `VcOnlyLeavers` then says yes; a household,
+   selected or unknown-scope Sim on the lot, a seen burglar, a save, trip or page job: untouched. A mutant for each.
+2. The three household sites without a covering case (CloudedOtherSimsVisitors.cs in householdexempt/sites.json, "no covering case"): the
+   active/travel read and the return in `OsHomeless`, and the scope recheck in `OsVisitExitEmpty`. The same stub harness can cover them.
+3. rhcloud, visitorclear, householdexempt and othersims-mover: no result was read after the change. New lines in `OsActOn` may need a sites.json entry.
+4. Seen, not changed: the settle also ends the officer's situation without asking whether the OFFICER is in sight or household.
+5. Other questions still keep memory-only clocks and records (pairs, vehicles, role hours, woohoo): no Sim is changed, not split.

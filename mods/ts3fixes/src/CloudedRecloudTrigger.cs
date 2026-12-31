@@ -350,7 +350,7 @@ namespace Ts3Fixes
                     if (v == RecloudTriggerCore.kReady && lot.GetSimsCount() != 0)   // an occupied lot costs no household walk
                     {
                         gated = true;   // reads the Sims inside rabbit holes
-                        if (RtOccupied(lot) && !VcOnlyLeavers(lot)) { v = RecloudTriggerCore.kWait; occupied = true; }
+                        if (RtOccupied(lot) && !VcOnlyLeavers(lot)) { v = RecloudTriggerCore.kWait; occupied = true; if (VcOn()) OsActOn(lot); }   // the burglar watch always holds: VcClearNow never comes for him
                     }
                     if (v == RecloudTriggerCore.kReady && home)
                     {
