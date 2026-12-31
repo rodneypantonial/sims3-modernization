@@ -58,7 +58,7 @@ const muts: [string, string, string][] = [
   ['opened twice', 'if (s->depth) return kPwNatBusy;', ''],
   ['failed step not undone', '            PwNatClose(s);\n            return rc;', '            return rc;'],
   ['failed script step left open', 'if (!rc || i == kPwOpenScript) s->depth = i + 1;', 'if (!rc) s->depth = i + 1;'],
-  ['step closed twice', 'const int i = --s->depth;', 'const int i = s->depth - 1; s->depth -= s->depth > 0 && i != 3;'],
+  ['step closed twice', 's->ea.step[i].close(s->ea.g);', 's->ea.step[i].close(s->ea.g), s->ea.step[i].close(s->ea.g);'],
   ['seal while recording', 's->depth != kPwSteps || t->phase != 2', 's->depth != kPwSteps'],
   ['script left open is a page', 'if (!rc && s->ea.scriptOpen(s->ea.g)) rc = kPwNatScript;', ''],
   ['failed finish is a page', 'if (!rc && !s->ea.finish(s->ea.g)) rc = kPwNatStream;', 'if (!rc) s->ea.finish(s->ea.g);'],
