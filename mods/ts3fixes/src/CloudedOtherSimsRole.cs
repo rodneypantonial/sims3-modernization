@@ -106,7 +106,8 @@ namespace Ts3Fixes
             return Ft4AgeUpNamed(s.SimDescription);
         }
 
-        // Sim.AddInitialObjects (S:291858) seeds these into every new body of a Sim that is not selectable; grant tests copied from there.
+        // Sim.AddInitialObjects (S:291858) seeds these into every new body of a Sim that is not selectable, so losing one loses nothing.
+        // The body may go only when every item it carries would be given again, in no greater number.
         // shortcut: state kept on an item (a renamed phone, a gift of the same kind) is not seen; hold on it if a player loses one
         static bool OsOnlyInitialItems(Sim s)
         {
