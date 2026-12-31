@@ -2,7 +2,7 @@
   "note": "cloudedrecloudgapdetach game check, EA 1.69. NOT run. About 55 min. Switches turned on that ship off: cloudedrecloudgapdetach (all 3 jobs; read back as unlisted.cloudedrecloudgapdetach after the reload in jobs 1 and 2, by save-matrix.ts --script-on in job 3) and ini Clouded.Born=1 (read back from the 'settings on' line). Job 1: re-cloud, save inside the detach gap (VOID unless the save page-in follows the gap detach), counts and ids equal. Job 2: an object destroyed in the gap cancels the re-cloud at the save (VOID unless the refusal is there). Both then reload that save, take the lot out again and compare the timer counts captured= and global= with the first take-out of the same run: fewer fails; no timer is allowed to end meanwhile; a zero global= before is VOID. Counts only (the out line has no ids or names). Job 3: save-matrix reload case with the switch on; it does not save inside a gap.",
   "gateBranch": "feature/recloud-stampwalk-1231",
   "edition": "ea",
-  "agentPackage": "game-copy/ts3agent.package.recloud-gap-detach-1231-ea169",
+  "agentPackage": "game-copy/ts3agent.package.recloud-gap-detach-0101-ea169",
   "rewind": "off",
   "stopQueueOnFail": true,
   "regexCases": {
@@ -172,9 +172,9 @@
     {
       "id": "recloud-gap-detach-sv-ea-1231",
       "note": "[est 22 min]",
-      "asi": "game-copy/ts3native.asi.recloud-gap-detach-1231-ea169",
-      "iniBase": "game-copy/ts3native.ini.recloud-gap-detach-1231-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.recloud-gap-detach-1231-ea169",
+      "asi": "game-copy/ts3native.asi.recloud-gap-detach-0101-ea169",
+      "iniBase": "game-copy/ts3native.ini.recloud-gap-detach-0101-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.recloud-gap-detach-0101-ea169",
       "releaseDefaults": true,
       "gameArgs": [
         "-disablestoryprogression"
@@ -208,9 +208,9 @@
     {
       "id": "recloud-gap-destroy-sv-ea-1231",
       "note": "[est 22 min]",
-      "asi": "game-copy/ts3native.asi.recloud-gap-detach-1231-ea169",
-      "iniBase": "game-copy/ts3native.ini.recloud-gap-detach-1231-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.recloud-gap-detach-1231-ea169",
+      "asi": "game-copy/ts3native.asi.recloud-gap-detach-0101-ea169",
+      "iniBase": "game-copy/ts3native.ini.recloud-gap-detach-0101-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.recloud-gap-detach-0101-ea169",
       "releaseDefaults": true,
       "gameArgs": [
         "-disablestoryprogression"
@@ -250,9 +250,9 @@
     {
       "id": "recloud-gap-detach-savematrix-ea-1231",
       "note": "[est 10 min] save-matrix reload case with cloudedrecloudgapdetach on",
-      "asi": "game-copy/ts3native.asi.recloud-gap-detach-1231-ea169",
-      "iniBase": "game-copy/ts3native.ini.recloud-gap-detach-1231-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.recloud-gap-detach-1231-ea169",
+      "asi": "game-copy/ts3native.asi.recloud-gap-detach-0101-ea169",
+      "iniBase": "game-copy/ts3native.ini.recloud-gap-detach-0101-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.recloud-gap-detach-0101-ea169",
       "releaseDefaults": true,
       "gameArgs": [
         "-disablestoryprogression"
