@@ -33,7 +33,20 @@ Findings 1, 2, 3, 5, 7, 8, 9, 10, 12 and 13 are fixed; 4, 6 and 11 are below.
 
 Fixed in this round: 5, 9, 8, 7, 13, 2, 3, 10 (one commit each).
 
-**Still against the decision "EA's writer is never the fallback in play"** (not changed here, needs its own task): `Drop` after 3 drops, `Bad` for Refused or Unknown, a refusing check, and a failed undo all still go to phase `EaWrite` in a real (not shadow) take.
+## In play EA's writer is never asked (branch now past 0b6a4ba473)
+EA's writer freezes up to seconds (over 200 ms blocks the release). In a real take with the game in play:
+- Third drop, `Refused`/`Unknown`, a refusing check, a task at the start: undo, lot stays in, one `pw-take` line (`at=`, `by=`), pause 10 s * n^2, stops at 360 s (n = drops + task hits, capped at 6). Never gives up.
+- Failed undo (any state, shadow never releases): `HalfOut(lot)`, `end=Half`, old page kept, `Broken(lot)` true. Reattach is retried (1 s doubling to 60 s); ids back: `Mended(lot)`, then a pause. A lost ref: only `Whole(lot)` after a page-in mends it. `Load` forgets it.
+- Outside play (`OutOfPlay()` true) and shadow takes: as before (except the failed undo).
+
+### The adapter must also
+- `OutOfPlay()`: true only for a known loading screen, save, travel or quit. Unknown = false.
+- Ask `Broken(lot)` before ANY writer, EA's too (save included). Ask `OutOfPlay()` again before running EA's writer for phase `EaWrite`; if back in play, call `Step()` instead (ends the take, no pause).
+- `Mended(lot)`: take the `HalfOut` booking back; stands a second call. Never call `Mended` itself from a page-in: report `Whole(lot)`.
+- `HalfOut` must accept a lot whose row is not swapped (old page is the last good one).
+
+### A half-out lot at a save
+`Abort(0, Save)` books it and tries the reattach once. If that works, the lot saves as usual. If not, it stays `Broken`: no writer may write it, so the save keeps its last good page and the objects changed since then are not in it. Nothing is deleted. Nothing is saved to disk about `Broken`: after a load only the old page exists. The save hook that leaves a broken lot's page alone is the adapter's and is not built or tested; put it in the save matrix (warn, copy, never refuse).
 
 ## Pre-mortem
 `HalfOut` wired as a log line only; `Detach` that answers Fail for a changed lot, so the second try skips the compare; `Step` not called without a take, so an owed booking waits for the next save.
