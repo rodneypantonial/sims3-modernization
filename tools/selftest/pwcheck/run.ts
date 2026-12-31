@@ -78,6 +78,8 @@ function runCs(src: string) {
 const cbase = runCs(CORE);
 console.log(cbase.text.trim());
 if (cbase.rc !== 0) bad++;
+// the game side needs the game's assemblies, so its source is only read here
+if (!readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedPwCheck.cs'), 'utf8').includes('return Named == null ? 0 : Named();')) { console.log('FAIL: no named statics source must answer 0'); bad++; }
 
 const cmuts: [string, string, string][] = [
   ['no budget', 'if (v.UsExpected > kLastUs) return', 'if (v.UsExpected < 0) return'],
@@ -109,11 +111,13 @@ const cmuts: [string, string, string][] = [
   ['recloud gen not compared', 'if (gen != s.RecloudGen)', 'if (gen == 99)'],
   ['unknown gen at check', 'if (gen == 0 || gen == -1) return', 'if (gen == 99) return'],
   ['unknown gen at seal', 'if (s.RecloudGen == 0 || s.RecloudGen == -1)', 'if (s.RecloudGen == 99)'],
-  ['statics not compared', 'if (eq < 0) {', 'if (eq < -99) {'],
-  ['statics no answer passes', 'if (eq != s.Slots.Length) return', 'if (eq > 99) return'],
+  ['changed statics ignored', 'if (named == -1) return', 'if (named == -99) return'],
+  ['changed statics pass', 'if (named == -1) return Say(v, PwResult.Changed, "statics");', 'if (named == -1) named = 1;'],
+  ['unknown statics are the same', 'if (named != 1) return', 'if (named > 99) return'],
   ['hash info not preset', 'new int[] { -1, 0, 0, 0, 0 }', 'new int[5]'],
   ['zero is Same', '{ Unknown, TaskHit, Changed, Same }', '{ Same, TaskHit, Changed, Unknown }'],
-  ['empty statics sealed', 'values.Length == 0 || ', ''],
+  ['named statics time not kept', 's.UsNamed = w.NowUs() - t;', ''],
+  ['named statics not in the budget', ' + s.UsNamed;', ';'],
   ['task states not compared', 'if (!SameValue(s.Tasks[i], now[i]))', 'if (now[i] == null)'],
   ['last task state not compared', 'i < now.Length; i++)\n                    if (!SameValue', 'i < now.Length - 1; i++)\n                    if (!SameValue'],
   ['task count not compared', 'if (now.Length != s.Tasks.Length) return', 'if (now.Length == 0) return'],

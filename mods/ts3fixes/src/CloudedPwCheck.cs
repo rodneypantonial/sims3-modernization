@@ -15,12 +15,10 @@ namespace Ts3Fixes
     {
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int Stamp(object[] records, byte[] fmts, ulong[] was, ulong[] loc, int from, int n);
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int Hash(object[] records, byte[] fmts, ulong[] was, ulong[] loc, int n, int threads, int[] info);
-        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int Statics(IntPtr[] slots, IntPtr[] was, int n);
     }
 
     public delegate int PwTaskCtx(ulong[] ids);
     public delegate int PwCount();
-    public delegate IntPtr[] PwStatics(out IntPtr[] slots);
     public delegate object[] PwTaskStates();
 
     public static partial class Fixes
@@ -31,7 +29,7 @@ namespace Ts3Fixes
             public ulong Lot;
             public PwTaskCtx Contexts;   // PwNatTaskCtx, work package 1
             public PwCount Records;
-            public PwStatics StaticSlots;
+            public PwCount Named;   // PwRecGame.NamedStatics of the lot's record seed
             public PwTaskStates States;
 
             public int IcVersion() { return CloudedIc.Version(); }
@@ -42,10 +40,9 @@ namespace Ts3Fixes
             public int RecordCount() { return Records == null ? -1 : Records(); }
             public long SimStamp() { return CiSimStamp(); }
             public long RecloudGen() { return RcGenQuiet(Lot); }
-            public IntPtr[] Statics(out IntPtr[] slots) { slots = null; return StaticSlots == null ? null : StaticSlots(out slots); }
+            public int NamedStatics() { return Named == null ? 0 : Named(); }
             public object[] TaskStates() { return States == null ? null : States(); }
             public int Stamp(object[] records, byte[] fmts, ulong[] was, ulong[] loc, int from, int n) { return PwCheckNative.Stamp(records, fmts, was, loc, from, n); }
-            public int StaticsDiffer(IntPtr[] slots, IntPtr[] was) { return PwCheckNative.Statics(slots, was, was.Length); }
             public int Hash(object[] records, byte[] fmts, ulong[] was, ulong[] loc, int threads, int[] info) { return PwCheckNative.Hash(records, fmts, was, loc, records.Length, threads, info); }
             public ulong LotId() { return Lot; }
             public object LotObject() { return LotManager.GetLot(Lot); }

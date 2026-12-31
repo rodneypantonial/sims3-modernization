@@ -9,13 +9,12 @@ struct Wrap { public float F; public object O; }
 
 class World : IPwWorld
 {
-    public int Version = 22, Contexts, Count = 2, StampRc, StaticsRc = 1, HashRc, Threads;
+    public int Version = 22, Contexts, Count = 2, StampRc, Named = 1, HashRc, Threads;
     public long Sim = 5, Gen = 7;
     public string Type = "None";
-    public bool ThrowType, ThrowSim, ThrowVersion, NoStatics, NoTasks;
+    public bool ThrowType, ThrowSim, ThrowVersion, NoTasks;
     public int[] Info = new int[5];
     public bool HashStub;
-    public IntPtr[] Slots = { (IntPtr)100 }, Values = { (IntPtr)200 };
     public object[] Tasks = { 1, "x", new byte[] { 1, 2 } };
     public List<string> Calls = new List<string>();
     public int IcVersion() { if (ThrowVersion) throw new Exception(); return Version; }
@@ -29,10 +28,10 @@ class World : IPwWorld
     public int RecordCount() { Calls.Add("count"); return Count; }
     public long SimStamp() { Calls.Add("sim"); if (ThrowSim) throw new Exception(); return Sim; }
     public long RecloudGen() { Calls.Add("gen"); return Gen; }
-    public IntPtr[] Statics(out IntPtr[] slots) { slots = Slots; return NoStatics ? null : Values; }
     public object[] TaskStates() { Calls.Add("tasks"); return NoTasks ? null : Tasks; }
     public int Stamp(object[] r, byte[] f, ulong[] was, ulong[] loc, int from, int n) { Calls.Add("stamp"); return StampRc; }
-    public int StaticsDiffer(IntPtr[] slots, IntPtr[] was) { Calls.Add("statics"); return StaticsRc; }
+    public int NamedStatics() { Calls.Add("statics"); Now += NamedUs; return Named; }
+    public long NamedUs;
     public int Hash(object[] r, byte[] f, ulong[] was, ulong[] loc, int threads, int[] info) { Calls.Add("hash"); Threads = threads; if (HashStub) return 0; Array.Copy(Info, info, 5); if (InHash != null) InHash(); return HashRc; }
 
     // objects: ids 11 and 12 are the page, 12 is held by 11 and not in the lot's list
@@ -143,8 +142,21 @@ static class Test
         After("recloud gen", w => w.Gen = 8, PwResult.Changed, "recloud-gen");
         After("recloud gen 0", w => w.Gen = 0, PwResult.Unknown, "recloud-gen");
         After("recloud gen -1", w => w.Gen = -1, PwResult.Unknown, "recloud-gen");
-        After("static slot", w => w.StaticsRc = -1, PwResult.Changed, "statics");
-        After("statics no answer", w => w.StaticsRc = 2, PwResult.Unknown, "statics");
+        After("named statics changed", w => w.Named = -1, PwResult.Changed, "statics");
+        After("named statics unknown, or no source", w => w.Named = 0, PwResult.Unknown, "named-statics unknown");
+        After("named statics odd answer", w => w.Named = 2, PwResult.Unknown, "named-statics unknown");
+        {
+            World w = new World { Named = 0 };   // no seed yet
+            PwSnapshot s = Sealed(w);
+            Need(s != null && !w.Calls.Contains("statics"), "seal, hold and stamp do not ask for the named statics");
+            w.Named = 1; w.NamedUs = 300;
+            Need(PwCheckCore.Check(w, s, 4).Answer == PwResult.Same && s.UsNamed == 300, "named statics same, and timed: " + s.UsNamed);
+            w.Named = -1;
+            PwVerdict v = PwCheckCore.Check(w, s, 4);
+            Need(v.Answer == PwResult.Changed && v.Reason == "statics", "named statics changed only at the final check: " + v);
+            s.UsNamed = PwCheckCore.kLastUs + 1;
+            Need(PwCheckCore.Check(w, s, 4).Reason == "over-budget", "the named statics count for the budget");
+        }
         After("task value", w => w.Tasks = new object[] { 2, "x", new byte[] { 1, 2 } }, PwResult.Changed, "task-states");
         After("last task value", w => w.Tasks = new object[] { 1, "x", new byte[] { 1, 3 } }, PwResult.Changed, "task-states");
         After("task bytes written in place", w => ((byte[])w.Tasks[2])[0] = 9, PwResult.Changed, "task-states");
@@ -200,7 +212,6 @@ static class Test
         }
         Need(default(PwResult) == PwResult.Unknown && new PwVerdict().Answer == PwResult.Unknown, "the zero value is not Same");
         After("hash stub that answers 0", w => w.HashStub = true, PwResult.Unknown, "hash");
-        After("statics stub that answers 0", w => w.StaticsRc = 0, PwResult.Unknown, "statics");
         After("same count, other child", w => w.Kids[11] = new ulong[] { 30 }, PwResult.Changed, "children id=B");
         {
             World w = new World();
@@ -302,8 +313,6 @@ static class Test
         NoSeal("no record count", w => w.Count = 0, "record-count");
         NoSeal("gen 0", w => w.Gen = 0, "recloud-gen");
         NoSeal("gen -1", w => w.Gen = -1, "recloud-gen");
-        NoSeal("no statics", w => w.NoStatics = true, "statics");
-        NoSeal("empty statics", w => { w.Slots = new IntPtr[0]; w.Values = new IntPtr[0]; }, "statics");
         NoSeal("no tasks", w => w.NoTasks = true, "task-states");
         {
             World w = new World();

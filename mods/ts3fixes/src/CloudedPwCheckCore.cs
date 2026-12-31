@@ -19,10 +19,9 @@ namespace Ts3Fixes
         int RecordCount();                      // records the writer holds now; <= 0 = unknown
         long SimStamp();                        // throws when unknown
         long RecloudGen();                      // 0 or -1 = unknown
-        IntPtr[] Statics(out IntPtr[] slots);   // value of each static slot, null = unknown
+        int NamedStatics();                     // the named statics now against those of the record seed: 1 same, -1 changed, else unknown
         object[] TaskStates();                  // null = unknown
         int Stamp(object[] records, byte[] fmts, ulong[] was, ulong[] loc, int from, int n);   // 0 = all read
-        int StaticsDiffer(IntPtr[] slots, IntPtr[] was);   // slots.Length = all the same pointer, -(1 + slot) = changed, else no answer
         // 0 = equal, > 0 records changed, < 0 no answer; info: why, status, field, first record, changed records
         int Hash(object[] records, byte[] fmts, ulong[] was, ulong[] loc, int threads, int[] info);
         ulong LotId();
@@ -42,7 +41,7 @@ namespace Ts3Fixes
     public sealed class PwSnapshot
     {
         public object[] Records; public byte[] Fmts; public ulong[] Was, Loc, PageIds;
-        public IntPtr[] Slots, Statics; public object[] Tasks;
+        public object[] Tasks;
         public long SimStamp, RecloudGen;
         public int Stamped; public bool Bad;
         public ulong Lot; public object World;   // whose snapshot this is
@@ -53,6 +52,7 @@ namespace Ts3Fixes
         public List<ulong> Made = new List<ulong>();   // creates since Seal, judged at Check
         public Dictionary<ulong, int> Gone = new Dictionary<ulong, int>();   // destroys since Seal: an older one is not of an object made since
         public long UsSeal, UsHold, UsStamp;   // work time of the passes the last compare repeats, in this process
+        public long UsNamed;   // work time of the last NamedStatics; 0 until a Check has run it or the writer sets it
         public string Lost; public PwResult LostAs;   // set once by Drain: every later Check answers this
     }
 
@@ -97,10 +97,7 @@ namespace Ts3Fixes
                 s.SimStamp = w.SimStamp();
                 s.RecloudGen = w.RecloudGen();
                 if (s.RecloudGen == 0 || s.RecloudGen == -1) { v.Reason = "recloud-gen"; return null; }
-                IntPtr[] slots;
-                IntPtr[] values = w.Statics(out slots);
-                if (values == null || slots == null || values.Length == 0 || slots.Length != values.Length) { v.Reason = "statics"; return null; }
-                s.Slots = (IntPtr[])slots.Clone(); s.Statics = (IntPtr[])values.Clone();
+                // no statics here: the record seed runs later and keeps the named baseline
                 s.Tasks = Copy(w.TaskStates());
                 if (s.Tasks == null) { v.Reason = "task-states"; return null; }
                 s.Lot = w.LotId(); s.World = w.LotObject();
@@ -229,7 +226,7 @@ namespace Ts3Fixes
                 if (s.Bad || s.Stamped != s.Records.Length) return Say(v, PwResult.Unknown, "not-stamped");
                 if (s.Held != s.PageIds.Length) return Say(v, PwResult.Unknown, "not-held");
                 // The compare cannot be sliced (a write between two slices goes unseen), so a page too big for one step is not taken.
-                v.UsExpected = s.UsSeal + s.UsHold + s.UsStamp;
+                v.UsExpected = s.UsSeal + s.UsHold + s.UsStamp + s.UsNamed;
                 if (v.UsExpected > kLastUs) return Say(v, PwResult.Unknown, "over-budget");
 
                 int count = w.RecordCount();
@@ -251,9 +248,10 @@ namespace Ts3Fixes
                 }
                 v.UsFacts = Us(w, ref t);
 
-                int eq = w.StaticsDiffer(s.Slots, s.Statics);
-                if (eq < 0) { v.Record = -eq - 1; return Say(v, PwResult.Changed, "statics"); }
-                if (eq != s.Slots.Length) return Say(v, PwResult.Unknown, "statics");
+                int named = w.NamedStatics();
+                s.UsNamed = w.NowUs() - t;
+                if (named == -1) return Say(v, PwResult.Changed, "statics");
+                if (named != 1) return Say(v, PwResult.Unknown, "named-statics unknown");
                 object[] now = w.TaskStates();
                 if (now == null) return Say(v, PwResult.Unknown, "task-states");
                 if (now.Length != s.Tasks.Length) return Say(v, PwResult.Changed, "task-states");
