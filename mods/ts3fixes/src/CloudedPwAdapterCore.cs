@@ -36,7 +36,8 @@ namespace Ts3Fixes
         bool Swap(int take, ulong lot);             // our row is in and the drop record of the lot is built
         int Detach(ulong lot);                      // 1 done, 0 the lot changed since its page, below 0 failed
         int Drop(ulong lot, bool now);              // 1 done, 0 more, below 0 failed
-        bool HalfOut(ulong lot);
+        bool HalfOut(ulong lot); void Mended(ulong lot);
+        bool OutOfPlay();                           // true only for a known loading screen, save, travel or quit; unknown = false
         PwEvent Compare(int take, out string cause);
         PwFacts Facts(ulong lot); void Tasks(ulong lot, out int ctx, out int ended);
         void Reattach(ulong lot); int IdsHeld(ulong lot); long IdsLost(); bool LotOut(ulong lot);
@@ -257,6 +258,8 @@ namespace Ts3Fixes
         public long LiveMs() { return P.LiveMs(); }
         public bool Exempt(ulong lot) { return P.Exempt(lot); }
         public bool HalfOut(ulong lot) { return P.HalfOut(lot); }
+        public void Mended(ulong lot) { P.Mended(lot); }
+        public bool OutOfPlay() { return P.OutOfPlay(); }
         public PwEvent Compare(int take, out string cause) { return P.Compare(take, out cause); }
         public PwFacts Facts(ulong lot) { return P.Facts(lot); }
         public void Tasks(ulong lot, out int ctx, out int ended) { P.Tasks(lot, out ctx, out ended); }
@@ -300,6 +303,9 @@ namespace Ts3Fixes
             return null;
         }
 
+        public bool Broken(ulong lot) { return Run.Broken(lot); }   // no writer, EA's included
+        public void Whole(ulong lot) { Run.Whole(lot); }             // a page-in brought the lot back whole
+
         public void Step() { long t = P.NowUs(); Run.Step(); After(t); }
 
         public void Abort(ulong lot, PwEvent why, string name)
@@ -315,7 +321,8 @@ namespace Ts3Fixes
         void After(long t)
         {
             if (mLot == 0) return;
-            if (Run.Phase == PwPhase.EaWrite) { mToEa = true; Run.EaDone(mLot, false); }
+            // EA's writer is never run from here; back in play a Step ends the take
+            if (Run.Phase == PwPhase.EaWrite) { mToEa = true; if (A.OutOfPlay()) Run.EaDone(mLot, false); else Run.Step(); }
             long now = P.NowUs();
             if (now - t > mLongest) mLongest = now - t;
             if (Run.Phase != PwPhase.Idle) return;

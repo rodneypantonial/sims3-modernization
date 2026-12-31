@@ -794,6 +794,7 @@ namespace Ts3Fixes
             SgRepairEnd(k, rc);
             if (rc == 0 || rc == -21)
             {   SgOutForget(k.Id);   // in: a later failure is asked anew
+                if (rc == 0) PwWhole(k.Id);
                 // the rest of a half loaded lot is in: this page-in gets its own verdict
                 int was;
                 if (sSgPartial.TryGetValue(k.Id, out was) && sRcLots.ContainsKey(k.Id)) try

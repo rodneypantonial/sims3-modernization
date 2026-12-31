@@ -92,12 +92,17 @@ namespace Ts3Fixes
             public bool HalfOut(ulong lot)
             {
                 RcSlice s;
-                if (!mOut.TryGetValue(lot, out s) || s == null) return false;
+                // a failed undo comes before the swap: the drop record of the take's lot, the old page is the last good one
+                if (!mOut.TryGetValue(lot, out s) && L != null && L.Lot != null && L.Lot.LotId == lot) s = L.Slice;
+                if (s == null) return false;
                 RcDropThrew(s, new InvalidOperationException("own page: half out"));
                 mOut.Remove(lot);
                 return true;
             }
 
+            public bool OutOfPlay() { return false; }   // no known state is wired: EA's writer is never taken
+            // not done: the half-out booking stays (a page-in brings only what is missing), taking it back is open
+            public void Mended(ulong lot) { DiagLine("pw-own mended lot=0x" + lot.ToString("X16") + " booking kept"); }
             public PwEvent Compare(int take, out string cause) { cause = null; return PwEvent.Unknown; }   // shadow is not wired: nothing may count as equal
             public PwFacts Facts(ulong lot) { PwFacts f = new PwFacts(); f.Objects = L.Vector.Count; return f; }
             public void Tasks(ulong lot, out int ctx, out int ended) { ctx = ended = -1; }
@@ -127,6 +132,9 @@ namespace Ts3Fixes
             sPwPort.L = l;
             return sPwPlay.Begin(l.Lot.LotId);
         }
+
+        static bool PwBroken(ulong lot) { return sPwPlay != null && sPwPlay.Broken(lot); }
+        static void PwWhole(ulong lot) { if (sPwPlay != null) sPwPlay.Whole(lot); }
 
         static bool PwStep() { sPwPlay.Step(); return sPwPlay.Open; }
 

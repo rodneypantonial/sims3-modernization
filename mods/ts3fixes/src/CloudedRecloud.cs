@@ -1938,6 +1938,7 @@ namespace Ts3Fixes
             if (stepped && why == null)
             {
                 yield return true;   // F step 5 ends here; the rest (gates, native begin, seed, write, detach) is one step: the native write is S7
+                if (why == null && PwBroken(id)) why = "half-out";   // a failed undo: no writer may write this lot
                 if (why == null && PwOn())
                 {
                     // our own page writer: the lot goes out through it or stays loaded, EA's writer is not its fallback
