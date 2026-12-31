@@ -57,7 +57,8 @@ sealed class Port : IPwPort, IPwWorld
     public ulong LotId() { return 1; } public ulong[] LotIds() { C("lotids"); return Page; } public int ArmCreates() { return 1; }
     public int CreateHead() { return Creates; } public int DestroyHead() { return 0; } public ulong CreatedId(int s) { return 0; } public ulong DestroyedId(int s) { return 0; }
     public ulong Holder(ulong i) { return 0; } public ulong LotOf(ulong i) { return 0; }
-    public ulong[] Kids = new ulong[0]; public ulong[] Children(ulong i) { C("children"); return Kids; } public object LotObject() { return this; }
+    public ulong[] Kids = new ulong[0]; public ulong Keep; public bool Kept(ulong i, bool inv) { return inv && i == Keep; }
+    public PwChild[] Children(ulong i) { C("children"); return Kids == null ? null : Array.ConvertAll(Kids, delegate(ulong k) { PwChild c = new PwChild(); c.Id = k; c.Inventory = true; c.Obj = this; return c; }); } public object LotObject() { return this; }
 }
 
 static class T
@@ -100,6 +101,7 @@ static class T
         {
             p = new Port(); p.Kids = kids; Stays(p, "hold", "hold " + (kids == null ? "unknown" : "outside the page")); Ok(!p.Calls.Contains("natopen"), "hold refuses before the writer");
         }
+        p = new Port(); p.Kids = new ulong[] { 12 }; p.Keep = 12; Run(p); Ok(p.Calls.Contains("natopen"), "a kept child does not refuse the lot");
         foreach (string names in new string[] { "changed", "unknown", null })
         {
             p = new Port(); p.Names = names; Stays(p, "statics", "names " + names); Ok(!p.Calls.Contains("natseal") && p.Calls.Contains("natclose"), "no native seal, closed");

@@ -38,7 +38,16 @@ class World : IPwWorld
     public const ulong Ours = 0x77, Other = 0x88;
     public ulong OwnLot = Ours;
     public Dictionary<ulong, ulong[]> Kids = new Dictionary<ulong, ulong[]> { { 11, new ulong[] { 12 } } };
-    public ulong[] Children(ulong id) { ulong[] k; return !Kids.TryGetValue(id, out k) ? new ulong[0] : k == null ? null : (ulong[])k.Clone(); }
+    public Dictionary<ulong, PwChild[]> Filled = new Dictionary<ulong, PwChild[]>();   // children with a place, instead of Kids
+    public Dictionary<ulong, bool> Plan = new Dictionary<ulong, bool>();   // kept children: true = in an inventory
+    public static PwChild Child(ulong id, bool inv, uint place, int order, object o) { return new PwChild { Id = id, Inventory = inv, Place = place, Order = order, Obj = o }; }
+    public PwChild[] Children(ulong id)
+    {
+        PwChild[] f; ulong[] k;
+        if (Filled.TryGetValue(id, out f)) return (PwChild[])f.Clone();
+        return !Kids.TryGetValue(id, out k) ? new PwChild[0] : k == null ? null : Array.ConvertAll(k, i => Child(i, false, 1, 0, this));
+    }
+    public bool Kept(ulong id, bool inventory) { bool inv; return Plan.TryGetValue(id, out inv) && inv == inventory; }
     public int Armed = 1, Creates0 = 1000, Destroys0 = 1000, Capacity = 4096;
     public bool CreatesOff, DestroysOff;
     public Action InHash;
@@ -98,6 +107,72 @@ static class Test
     }
 
     static void Value(object a, object b, bool same, string what) { Need(PwCheckCore.SameValue(a, b) == same, "value " + what); }
+
+    static readonly object kMilk = new object(), kEgg = new object(), kLamp = new object();
+    // a fridge (11) with two kept items in one stack and page object 12, which has a kept lamp in a slot
+    static World Filled()
+    {
+        World w = new World();
+        w.Filled[11] = new PwChild[] { World.Child(41, true, 7, 0, kMilk), World.Child(40, true, 7, 1, kEgg), World.Child(12, false, 1, 0, w) };
+        w.Filled[12] = new PwChild[] { World.Child(42, false, 3, 0, kLamp) };
+        w.Plan[40] = w.Plan[41] = true; w.Plan[42] = false;
+        return w;
+    }
+    static void AfterKept(string what, Action<World> change, PwResult want, string reason)
+    {
+        World w = Filled();
+        PwSnapshot s = Sealed(w);
+        Need(s != null && !s.Bad && s.Kept.Count == 3, what + ": held");
+        change(w);
+        PwVerdict v = PwCheckCore.Check(w, s, 4);
+        Need(v.Answer == want && v.Reason.StartsWith(reason), what + ": " + v);
+    }
+    static void KeptRefused(string what, Action<World> change)
+    {
+        World w = Filled();
+        change(w);
+        PwSnapshot s = Sealed(w);
+        Need(s != null && s.Bad && PwCheckCore.Check(w, s, 4).Answer == PwResult.Unknown, what + " refuses");
+    }
+    static void Kept()
+    {
+        AfterKept("filled container", w => { }, PwResult.Same, "equal");
+        AfterKept("listed in another order", w => Array.Reverse(w.Filled[11]), PwResult.Same, "equal");
+        AfterKept("kept child added", w => { w.Plan[43] = false; w.Filled[12] = new PwChild[] { w.Filled[12][0], World.Child(43, false, 4, 0, w) }; }, PwResult.Changed, "children id=C");
+        AfterKept("kept child removed", w => w.Filled[12] = new PwChild[0], PwResult.Changed, "children id=C");
+        AfterKept("moved to another parent", w => { w.Filled[11] = new PwChild[] { w.Filled[11][0], w.Filled[11][2] }; w.Filled[12] = new PwChild[] { w.Filled[12][0], World.Child(40, true, 7, 0, kEgg) }; }, PwResult.Changed, "children id=B");
+        AfterKept("moved to another slot", w => w.Filled[12][0].Place = 4, PwResult.Changed, "children id=C");
+        AfterKept("moved from the slot to the inventory", w => w.Filled[12][0].Inventory = true, PwResult.Changed, "children id=C");
+        AfterKept("moved to another stack", w => w.Filled[11][0].Place = 8, PwResult.Changed, "children id=B");
+        AfterKept("two items changed places", w => { w.Filled[11][0].Order = 1; w.Filled[11][1].Order = 0; }, PwResult.Changed, "children id=B");
+        AfterKept("replaced by another id", w => w.Filled[12][0].Id = 44, PwResult.Changed, "children id=C");
+        AfterKept("replaced under the same id", w => w.Filled[12][0].Obj = new object(), PwResult.Changed, "children id=C");
+        AfterKept("kept child dead in its place", w => w.Filled[12][0].Obj = null, PwResult.Changed, "children id=C");
+        AfterKept("destroy of a kept child asked", w => w.Destroyed.Add(42), PwResult.Changed, "destroyed id=2A");
+        KeptRefused("a child the plan does not know", w => w.Plan.Remove(42));
+        KeptRefused("a kept child of the other kind", w => w.Plan[42] = true);
+        KeptRefused("a kept child without an object", w => w.Filled[12][0].Obj = null);
+        KeptRefused("a kept child held twice", w => w.Filled[12] = new PwChild[] { World.Child(40, true, 7, 0, kEgg) });
+        {
+            World w = Filled();
+            PwVerdict v = new PwVerdict();
+            PwSnapshot s = PwCheckCore.Seal(w, new object[] { "a", "b" }, new byte[2], new ulong[] { 11, 12 }, v);
+            w.Destroyed.Add(42);
+            Need(!PwCheckCore.Hold(w, s, 0, 2) && s.Bad, "a kept child whose destroy is pending refuses");
+        }
+        // nested: a kept box (42) holds 50. The page names the box only; what is in it stays with the live box
+        AfterKept("change inside a kept box", w => w.Filled[42] = new PwChild[] { World.Child(50, true, 1, 0, w) }, PwResult.Same, "equal");
+        AfterKept("out of a kept box into the page", w => { w.Plan[50] = true; w.Filled[12] = new PwChild[] { w.Filled[12][0], World.Child(50, true, 1, 0, w) }; }, PwResult.Changed, "children id=C");
+        AfterKept("made inside a kept box", w => { w.Made.Add(50); w.Holders[50] = 42; w.Holders[42] = 12; }, PwResult.Changed, "made id=32");
+        // rabbit hole lot: the kept hole (60) is in the native list, not in the page
+        Dictionary<ulong, bool> keep = new Dictionary<ulong, bool> { { 60, true } };
+        NoSeal("rabbit hole in the lot list", w => w.OnLot = new ulong[] { 11, 60 }, "not-in-page id=3C");
+        List<ulong> list = new List<ulong> { 11, 60 };
+        CloudedRhCloudCore.Trim(list, keep);
+        World r = new World { OnLot = list.ToArray() };
+        PwSnapshot rs = Sealed(r);
+        Need(rs != null && PwCheckCore.Check(r, rs, 4).Answer == PwResult.Same, "rabbit hole lot with the trimmed list");
+    }
 
     static ulong[] Many(int n) { ulong[] a = new ulong[n]; for (int i = 0; i < n; i++) a[i] = 12; return a; }
 
@@ -220,6 +295,7 @@ static class Test
             w.Kids[11] = new ulong[] { 11, 12 };
             Need(PwCheckCore.Check(w, s, 4).Answer == PwResult.Same, "two children in another order");
         }
+        Kept();
         // the destroy ring
         After("page object destroyed", w => w.Destroyed.Add(12), PwResult.Changed, "destroyed id=C");
         After("page object destroyed, id lives again", w => { w.Destroyed.Add(12); w.Made.Add(12); w.Lots[12] = World.Ours; }, PwResult.Changed, "destroyed id=C");

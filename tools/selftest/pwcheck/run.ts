@@ -70,7 +70,7 @@ const CORE = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedPwCheckC
 function runCs(src: string) {
   const cs = join(OUT, 'CloudedPwCheckCore.cs'), exe = join(OUT, 'm.exe');
   writeFileSync(cs, src);
-  const b = spawnSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`, join(import.meta.dirname, 'PwCheckTest.cs'), cs], { encoding: 'utf8', timeout: 120e3 });
+  const b = spawnSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`, join(import.meta.dirname, 'PwCheckTest.cs'), cs, join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedRhCloudCore.cs')], { encoding: 'utf8', timeout: 120e3 });
   if (b.status !== 0) return { built: false, rc: -1, text: b.stdout };
   const r = spawnSync(exe, [], { encoding: 'utf8', timeout: 60e3 });
   return { built: true, rc: r.status, text: r.stdout };
@@ -81,6 +81,10 @@ if (cbase.rc !== 0) bad++;
 // the game side needs the game's assemblies, so its source is only read here
 if (!readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedPwCheck.cs'), 'utf8').includes('return Named == null ? 0 : Named();')) { console.log('FAIL: no named statics source must answer 0'); bad++; }
 
+for (const [file, text] of [['CloudedPwAdapter.cs', 'w.Kinds = L.Kinds;'], ['CloudedPwAdapter.cs', 'mRecGame.Kinds = L.Kinds;'], ['CloudedPwCheck.cs', 'CloudedRhCloudCore.Trim(l, sRkKeep);'],
+  ['CloudedPwCheck.cs', 'kind == (inventory ? RecloudCore.kKeptInventory : RecloudCore.kKeptSlotted)']])
+  if (!readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', file), 'utf8').includes(text)) { console.log(`FAIL: ${file} lost: ${text}`); bad++; }
+
 const cmuts: [string, string, string][] = [
   ['no budget', 'if (v.UsExpected > kLastUs) return', 'if (v.UsExpected < 0) return'],
   ['the budget itself refused', 'v.UsExpected > kLastUs', 'v.UsExpected >= kLastUs'],
@@ -88,14 +92,24 @@ const cmuts: [string, string, string][] = [
   ['hold time not counted', ' s.UsHold += w.NowUs() - t;', ''],
   ['stamp time not counted', ' s.UsStamp += w.NowUs() - t;', ''],
   ['children not compared', 'if (!same) return', 'if (k == null) return'],
-  ['children by count only', 'same = k[j] == s.Kids[i][j];', 'same = true;'],
+  ['children by count only', 'same = SameChild(s, s.Kids[i][j], k[j]);', 'same = true;'],
+  ['kept child not compared', '(!s.Kept.ContainsKey(a.Id)\n', '(a.Id != 0 || !s.Kept.ContainsKey(a.Id)\n'],
+  ['kept place not compared', 'a.Place == b.Place && ', ''],
+  ['kept order not compared', 'a.Order == b.Order && ', ''],
+  ['kept slot or inventory not compared', 'a.Inventory == b.Inventory && ', ''],
+  ['kept object not compared', ' && ReferenceEquals(a.Obj, b.Obj)', ''],
+  ['unknown child accepted', ' || !w.Kept(c.Id, c.Inventory)', ''],
+  ['kept child without an object accepted', 'c.Obj == null || ', ''],
+  ['pending destroy of a kept child', 's.Dead.ContainsKey(c.Id) || ', ''],
+  ['kept child held twice', ' || s.Kept.ContainsKey(c.Id)', ''],
+  ['destroy of a kept child ignored', ' || s.Kept.ContainsKey(id)', ''],
   ['unknown children at check', 'if (k == null) return Say', 'if (k == null) k = s.Kids[i]; if (k == null) return Say'],
   ['half held checked', 'if (s.Held != s.PageIds.Length) return', 'if (s.Held < 0) return'],
-  ['child outside the page held', ' || !Array.TrueForAll(k, s.Known.ContainsKey)', ''],
+  ['child outside the page held', ' || !Array.TrueForAll(k, delegate (PwChild c) { return Take(w, s, c); })', ''],
   ['child limit off', ' || k.Length > kKids', ''],
-  ['failed hold forgotten', 's.Bad = true;\n            return false;\n        }\n\n        static ulong[] Sorted', 'return false;\n        }\n\n        static ulong[] Sorted'],
+  ['failed hold forgotten', 's.Bad = true;\n            return false;\n        }\n\n        static bool Take', 'return false;\n        }\n\n        static bool Take'],
   ['hold gap taken', 'from == s.Held && ', ''],
-  ['children not sorted', 'Array.Sort(c);', ''],
+  ['children not sorted', 'Array.Sort(c, delegate (PwChild x, PwChild y) { return x.Id.CompareTo(y.Id); });', ''],
   ['gate skipped', 'bool gate = Gate(w, s.PageIds, v);', 'bool gate = true;'],
   ['gate not first', 'bool gate = Gate(w, s.PageIds, v);', 'w.RecordCount(); bool gate = Gate(w, s.PageIds, v);'],
   ['no gate at seal', 'if (!Gate(w, pageIds, v)) return null;', ''],
@@ -141,7 +155,7 @@ const cmuts: [string, string, string][] = [
   ['no look before the seal', 'Math.Max(0, s.DestroyAt - kPending)', 's.DestroyAt'],
   ['pending look one short', 'Math.Max(0, s.DestroyAt - kPending)', 'Math.Max(0, s.DestroyAt - kPending + 1)'],
   ['pending look below 0', 'Math.Max(0, s.DestroyAt - kPending)', 's.DestroyAt - kPending'],
-  ['destroyed page object passes', 'if (s.Known.ContainsKey(id)) return Lose(s, v, PwResult.Changed, "destroyed id="', 'if (id == 1) return Lose(s, v, PwResult.Changed, "destroyed id="'],
+  ['destroyed page object passes', 'if (s.Known.ContainsKey(id) || s.Kept.ContainsKey(id)) return Lose(s, v, PwResult.Changed, "destroyed id="', 'if (s.Kept.ContainsKey(id)) return Lose(s, v, PwResult.Changed, "destroyed id="'],
   ['last destroy record not read', 'q < destroys; q++', 'q < destroys - 1; q++'],
   ['reused page id passes', 'if (s.Known.ContainsKey(id)) return Lose(s, v, PwResult.Changed, "id-reused id="', 'if (id == 1) return Lose(s, v, PwResult.Changed, "id-reused id="'],
   ['last create record not read', 'q < creates; q++', 'q < creates - 1; q++'],

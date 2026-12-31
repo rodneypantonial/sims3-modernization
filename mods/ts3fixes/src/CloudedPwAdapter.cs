@@ -38,7 +38,7 @@ namespace Ts3Fixes
                 return L.Slice == null ? "no-drop-record" : null;      // PwLot.Slice, the drop record of the swap: nobody fills it yet
             }
 
-            public IPwWorld World(ulong lot, PwSnapCount count) { PwGameWorld w = new PwGameWorld(); w.Lot = lot; w.Contexts = PwNat.TaskCtx; w.Records = delegate { return count(); }; w.Named = mRecGame.NamedStatics; w.States = kStates; return mWorld = w; }
+            public IPwWorld World(ulong lot, PwSnapCount count) { PwGameWorld w = new PwGameWorld(); w.Lot = lot; w.Contexts = PwNat.TaskCtx; w.Records = delegate { return count(); }; w.Named = mRecGame.NamedStatics; w.States = kStates; w.Kinds = L.Kinds; return mWorld = w; }
             public object BaseRecord(ulong lot) { return L.Lot; }
             public ulong[] PageIds(ulong lot) { return L.Vector.ToArray(); }
 

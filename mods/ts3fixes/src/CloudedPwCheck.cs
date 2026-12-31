@@ -31,6 +31,7 @@ namespace Ts3Fixes
             public PwCount Records;
             public PwCount Named;   // PwRecGame.NamedStatics of the lot's record seed
             public PwTaskStates States;
+            public Dictionary<ulong, int> Kinds;   // RcPageSet of the lot, the one RcSeed makes the tokens from
 
             public int IcVersion() { return CloudedIc.Version(); }
             public int PwCap() { return CloudedIc.DestroyRec(4, 0); }
@@ -46,7 +47,15 @@ namespace Ts3Fixes
             public int Hash(object[] records, byte[] fmts, ulong[] was, ulong[] loc, int threads, int[] info) { return PwCheckNative.Hash(records, fmts, was, loc, records.Length, threads, info); }
             public ulong LotId() { return Lot; }
             public object LotObject() { return LotManager.GetLot(Lot); }
-            public ulong[] LotIds() { int n; ulong[] a = CbLotIds(Lot, out n); return n < 0 ? null : a; }
+            // Without the kept rabbit holes, as PwLot.Vector. No RkTrim: it would let the keep set grow by a page object.
+            public ulong[] LotIds()
+            {
+                int n; ulong[] a = CbLotIds(Lot, out n);
+                if (n < 0 || !RkOn(Lot)) return n < 0 ? null : a;
+                List<ulong> l = new List<ulong>(a);
+                CloudedRhCloudCore.Trim(l, sRkKeep);
+                return l.ToArray();
+            }
             public int ArmCreates() { return CloudedIc.LotJournal(1, 0); }
             public int CreateHead() { return CloudedIc.LotJournal(0, 0); }
             public int DestroyHead() { return CloudedIc.DestroyRec(0, 0); }
@@ -54,25 +63,40 @@ namespace Ts3Fixes
             public ulong DestroyedId(int seq) { return CloudedIc.DestroyRecId(seq); }
             public ulong Holder(ulong id) { return RkParent(id); }
             public ulong LotOf(ulong id) { GameObject g = RcObj(id); return g == null || g.LotCurrent == null ? 0 : g.LotCurrent.LotId; }
-            public ulong[] Children(ulong id)
+            public bool Kept(ulong id, bool inventory)
+            {
+                int kind;
+                return Kinds != null && Kinds.TryGetValue(id, out kind) && kind == (inventory ? RecloudCore.kKeptInventory : RecloudCore.kKeptSlotted);
+            }
+            static PwChild Child(ulong id, bool inventory, uint place, int order)
+            {
+                PwChild c = new PwChild(); c.Id = id; c.Inventory = inventory; c.Place = place; c.Order = order;
+                GameObject g = RcObj(id);
+                if (g != null && !g.HasBeenDestroyed) c.Obj = g;
+                return c;
+            }
+            public PwChild[] Children(ulong id)
             {
                 GameObject g = RcObj(id);
                 if (g == null) return null;
-                List<ulong> a = new List<ulong>();
+                List<PwChild> a = new List<PwChild>();
                 foreach (Slot slot in g.GetContainmentSlots())
                 {
-                    IGameObject c = g.GetContainedObject(slot);
-                    if (c != null) a.Add(c.ObjectId.Value);
+                    int at = 0;
+                    foreach (ObjectGuid c in Slots.GetChildren(g.ObjectId, slot)) a.Add(Child(c.Value, false, (uint)slot, at++));   // all of them, as RcPageSet
                 }
                 Inventory inv = g.Inventory;
                 if (inv != null)
-                    foreach (InventoryStack st in inv.InventoryItems.Values)
-                        if (st != null && st.List != null)
-                            foreach (InventoryItem it in st.List)
+                    foreach (KeyValuePair<uint, InventoryStack> st in inv.InventoryItems)
+                        if (st.Value != null && st.Value.List != null)
+                        {
+                            int at = 0;
+                            foreach (InventoryItem it in st.Value.List)
                             {
                                 if (it == null || it.Object == null) return null;
-                                a.Add(it.Object.ObjectId.Value);
+                                a.Add(Child(it.Object.ObjectId.Value, true, st.Key, at++));
                             }
+                        }
                 return a.ToArray();
             }
         }
