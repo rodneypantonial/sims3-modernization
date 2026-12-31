@@ -345,6 +345,8 @@ namespace Ts3Fixes
         static string RcOut(ulong id, bool sliced)
         {
 #if TS3_PAGEWRITER
+            // a failed undo: no writer may take this lot, also with cloudedownpage off again; it stays loaded and a save writes it as any loaded lot
+            if (PwBroken(id)) return "recloud: REFUSED half out lot=0x" + id.ToString("X16");
             if (PwWaitMs(id) > 0) return "recloud: REFUSED own page pause lot=0x" + id.ToString("X16");
 #endif
             CxDrain(id, "recloud");   // docs/370 §54.10: an open catch-up run ends before the page-out reads the alarms
@@ -572,6 +574,7 @@ namespace Ts3Fixes
             if (lot == null || lot.HasBeenDestroyed) return "lot-gone";
             if (FarLotExempt(lot)) return "household";   // household, selected or unknown scope arrived: the vanilla path, the lot waits
             if (sSaveBarrier || SaveInProgress()) return "save";   // decision 3: cancel, restart after the save
+            if (!GameStates.IsLiveState) return "not-live";   // asked at the start of the op only until now; each yield gives the game a turn
             if (!RecloudOn() || !FpoOn()) return "off";
             if (FrozenPageOutCore.TimedOut(sFpoUs, CbNowUs())) return "frozen-timeout";
             return null;

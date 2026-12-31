@@ -35,6 +35,7 @@ const wires: [string, boolean][] = [
   ['switch 0: nothing to do without an adapter', [/static bool PwBroken\(ulong lot\) \{ return sPwPlay != null && /, /static void PwWhole\(ulong lot\) \{ if \(sPwPlay != null\)/,
     /static void PwTick\(\)\s*\{\s*if \(sPwPlay == null\) return;/, /static void PwLeave\(ulong id, string why\)\s*\{\s*if \(sPwPlay == null\) return;/,
     /static void PwWorldLoad\(\) \{ if \(sPwPlay != null\)[^\n]*if \(sPwPort != null\)/].every(r => r.test(G)) && G.split('new PwPlay(').length === 2 && /static string PwBegin[^]{0,120}new PwPlay\(/.test(G)],
+  ['RcOut refuses a broken lot whatever the switch says', /\n {12}if \(PwBroken\(id\)\) return "recloud: REFUSED half out/.test(F)],
   ['RcOut refuses only through the pause', F.includes('if (PwWaitMs(id) > 0) return "recloud: REFUSED own page pause')],
   ['no fallback to EA', /while \(PwStep\(\)\) yield return true;[^]{0,500}?yield break;\n/.test(R)],
 ];
