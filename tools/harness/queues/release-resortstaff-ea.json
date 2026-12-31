@@ -53,7 +53,7 @@
   },
   {
    "id": "resortstaff-keep",
-   "offOnPurpose": { "cloudedrecloudauto": "No step or check of this job needs the trigger to take a lot out (lots that are out come from the load marks or the job's own ops); a background take-out could change the state the job compares." },
+   "offOnPurpose": { "cloudedrecloudauto": "forced resort-out; a second take changes found=" },
    "callSites": false,
    "note": "[est 14 min] fix: out, pass, in, then out, save, load, pass, in",
    "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",

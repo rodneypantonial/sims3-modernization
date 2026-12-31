@@ -9,7 +9,7 @@
  "jobs": [
   {
    "id": "smoke-pair-mismatch-1230-ea",
-   "offOnPurpose": { "cloudedrecloudauto": "No step or check of this job needs the trigger to take a lot out (lots that are out come from the load marks or the job's own ops); a background take-out could change the state the job compares." },
+   "offOnPurpose": { "cloudedrecloudauto": "the mod is off in this job" },
    "note": "[est 8 min] loads Baseline-BP, saves twice as Matrix-PairMismatch1230-twice-1 (a new name; the baseline is not written)",
    "asi": "game-copy/ts3native.asi.quit-reload-join-1229-ea169",
    "iniBase": "game-copy/ts3native.ini.quit-reload-join-1229-ea169",

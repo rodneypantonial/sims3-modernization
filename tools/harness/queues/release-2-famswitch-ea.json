@@ -13,7 +13,7 @@
  "jobs": [
   {
    "id": "sv-famswitch-yes-save",
-   "offOnPurpose": { "cloudedrecloudauto": "Every re-cloud in this job is a forced harness op. The switches that go dead with it act only in the automatic trigger, which could hold the single re-cloud slot against the forced op." },
+   "offOnPurpose": { "cloudedrecloudauto": "step 12 needs left 0" },
    "callSites": false,
    "note": "the save with the accepted house out goes through: full copy of the old save first, one warning",
    "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
@@ -127,7 +127,7 @@
   },
   {
    "id": "sv-famswitch-et-yes",
-   "offOnPurpose": { "cloudedrecloudauto": "Every re-cloud in this job is a forced harness op. The switches that go dead with it act only in the automatic trigger, which could hold the single re-cloud slot against the forced op." },
+   "offOnPurpose": { "cloudedrecloudauto": "step 12 needs left 0" },
    "callSites": false,
    "note": "Edit Town, Yes: bodies, chair, first save with full copy, house loads beside it",
    "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",

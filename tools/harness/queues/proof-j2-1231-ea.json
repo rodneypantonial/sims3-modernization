@@ -4,7 +4,7 @@
   "jobs": [
     {
       "id": "j2-all",
-      "offOnPurpose": { "cloudedrecloudauto": "Every re-cloud in this job is a forced harness op. The switches that go dead with it act only in the automatic trigger, which could hold the single re-cloud slot against the forced op." },
+      "offOnPurpose": { "cloudedrecloudauto": "forced ops re-cloud fixed lot lists and later steps view a venue, a yard and a school; a background take-out could take one first" },
       "note": "[J2, NOT RUN] one job for every J2 far-Sim switch; REQ = logRequire, the rest is logReport (proven / not proven). PROVES (hard checks of the effect): kFarTakeTeenElder take, kUnloadDesimFarSave kept and no Sim twice after reload, kFarSimAway venue and visit body, kFarScene built and shown, claim wake, tied, kFarRebuildUnseen, kFarSceneYard, kFarSchoolBus, kFarWalk walkers, kFarSimBuffs, kFarSimSearch, parked and story wake (farsimnraas, EA entry points). DRAW ONLY: visit draw (kFarSimVisitT4). COUNTER ONLY: kFarSimFloor. ONLY REPORTS: act (only asked=), home wake. PASS does not prove a reported switch. kFarViewCars is proven by j2-cars only.",
       "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
       "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
@@ -948,7 +948,7 @@
     },
     {
       "id": "j2-lease",
-      "offOnPurpose": { "cloudedrecloudauto": "Every re-cloud in this job is a forced harness op. The switches that go dead with it act only in the automatic trigger, which could hold the single re-cloud slot against the forced op." },
+      "offOnPurpose": { "cloudedrecloudauto": "no re-cloud op, only far scenes on a viewed venue and street and their leased puppets; a take-out could empty the viewed place" },
       "note": "[J2, NOT RUN, est 45 min] kFarSceneLease + kFarSceneGroup, forced (repro steps 13-30: lease arm, two-day tour, lease/group expect fixed). Own game start: with j2-all it is over 60 min. PROVES: kFarSceneLease, kFarSceneGroup (hard checks).",
       "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
       "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
@@ -1622,7 +1622,7 @@
     },
     {
       "id": "j2-packs",
-      "offOnPurpose": { "cloudedrecloudauto": "Every re-cloud in this job is a forced harness op. The switches that go dead with it act only in the automatic trigger, which could hold the single re-cloud slot against the forced op." },
+      "offOnPurpose": { "cloudedrecloudauto": "far-Sim scenes only; a take-out could empty the viewed venue or road" },
       "note": "[J2, NOT RUN, est 35 min] kFarScenePacks (ln- rows) in Bridgeport. PROVES: kFarScenePacks rows ln-bar shown, ln-dancefloor released (hard checks).",
       "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
       "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
@@ -2323,7 +2323,7 @@
     },
     {
       "id": "j2-cars",
-      "offOnPurpose": { "cloudedrecloudauto": "Every re-cloud in this job is a forced harness op. The switches that go dead with it act only in the automatic trigger, which could hold the single re-cloud slot against the forced op." },
+      "offOnPurpose": { "cloudedrecloudauto": "far-Sim scenes only; a take-out could empty the viewed venue or road" },
       "note": "[J2, NOT RUN] kFarViewCars only, own game start, needs no other job. PROVES: kFarViewCars (a car with a Sim it sent on screen, hard check). HOLLOW = no such car in six tries (about 24 min of waits).",
       "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
       "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
