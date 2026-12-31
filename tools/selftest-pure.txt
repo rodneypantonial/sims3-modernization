@@ -666,6 +666,7 @@ tools/selftest/cloudedarrive/run.ts PURE
 tools/selftest/venuegate/run.ts PURE
 tools/selftest/cloudedcache/run.ts SLOW
 tools/selftest/recloudstampwalk/run.ts SLOW
+tools/selftest/cagepets/run.ts PURE
 tools/selftest/cloudedcarry/run.ts TIMING
 tools/selftest/cloudedcensusflags/run.ts TIMING
 tools/selftest/cloudedhousehold/run.ts PURE

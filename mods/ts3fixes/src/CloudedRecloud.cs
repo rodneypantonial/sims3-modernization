@@ -3356,7 +3356,7 @@ namespace Ts3Fixes
             if (op == "recloud-tasks?") return RcTcNow();
             if (op == "recloud-failafter")
             {
-                if (CloudedSaveGuardCore.SaveNotRepro(Sims3.Gameplay.GameStates.LoadFileName)) return "recloud: failafter REFUSED the loaded save is not a test save";
+                if (!CloudedSaveGuardCore.TestWorld(Sims3.Gameplay.GameStates.LoadFileName, AppDomain.CurrentDomain.GetData("ts3agent.newgame") as string)) return "recloud: failafter REFUSED not a test save or the harness's own new game";
                 sRcFailAfter = true;
                 DiagLine("recloud: failafter armed");
                 return "recloud: failafter armed";

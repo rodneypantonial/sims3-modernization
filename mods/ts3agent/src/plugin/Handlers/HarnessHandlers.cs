@@ -811,6 +811,12 @@ namespace Ts3Agent
             return (InWorldState.SubState)Enum.Parse(typeof(InWorldState.SubState), s, true);
         }
 
+        static void NewGameQuit(object sender, EventArgs e)
+        {
+            World.OnWorldQuitEventHandler -= NewGameQuit;
+            AppDomain.CurrentDomain.SetData("ts3agent.newgame", null);
+        }
+
         // file: a world such as "Sunset Valley.world" (new game) ; state: LiveMode (default), PlayFlow or EditTown.
         static object LoadWorld(Args a)
         {
@@ -821,6 +827,10 @@ namespace Ts3Agent
             info.mWorldFile = file;
             if (!Sims3.Gameplay.UI.Responder.Instance.MainMenuModel.GetWorldFileDetails(ref info))
                 throw new McpException("unknown world file '" + file + "'");
+            // names the harness's own new game for test-only commands (CloudedSaveGuardCore.TestWorld); gone when that world quits
+            AppDomain.CurrentDomain.SetData("ts3agent.newgame", file);
+            World.OnWorldQuitEventHandler -= NewGameQuit;
+            World.OnWorldQuitEventHandler += NewGameQuit;
             RunAsync("load_world " + file, delegate { GameStates.TransitionToGameStateToInWorld(file, info, state, true); });
             Dictionary<string, object> r = Util.Obj();
             r["loading"] = file;
