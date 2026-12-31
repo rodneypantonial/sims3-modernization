@@ -11,7 +11,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..'), SRC = join(ROOT, 'mods', 'ts3fixes', 'src'), OUT = join(ROOT, 'build', 'selftest', 'othersimsbehave');
-const XFAIL = ['6: a Sim who leaves the lot and returns starts a new role-hour record'];   // known fault (docs/handoff/othersims-port-1231.md, role hours): its fix flips it
+const XFAIL: string[] = [];
 const WHOLE = ['CloudedOtherSims.cs', 'CloudedOtherSimsVisitors.cs', 'CloudedOtherSimsHeld.cs', 'CloudedOtherSimsPairs.cs', 'CloudedOtherSimsRoleHours.cs',
   'CloudedOtherSimsCore.cs', 'OsVisitCore.cs', 'CloudedOtherSimsHeldCore.cs', 'CloudedOtherSimsRoleHoursCore.cs', 'CloudedOtherSimsPairsCore.cs',
   'CloudedOtherSimsServiceCore.cs', 'CloudedScopeCore.cs', 'CloudedVisitorClearCore.cs', 'CloudedRhCloudCore.cs'];

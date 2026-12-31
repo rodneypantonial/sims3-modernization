@@ -613,7 +613,7 @@ namespace Ts3Fixes
                 At(189); Eq(Ask(s, sLotA).Act, OtherSimsCore.kHold, "transit at 189");
                 At(190); Eq(Ask(s, sLotA).Act, OtherSimsCore.kLeave, "may leave at 190");
             });
-            // known fault (docs/handoff/othersims-port-1231.md, third round, "Role hours"): the record stays while the Sim is away
+            // docs/handoff/othersims-port-1231.md, "Role hours": the sim step drops the record of a Sim off the lot (cc7f98f62c)
             Case("6", "a Sim who leaves the lot and returns starts a new role-hour record", () =>
             {
                 Sim s = Staff(sLotA, sLotB);
