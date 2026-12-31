@@ -55,13 +55,13 @@ Run times (replaces the minutes in the table above): total 1447 min, 87 jobs in 
 same job ("measured"), else the job note's estimate; * = neither, history median of all jobs of its run kind and save
 (that lump of unrelated repros is where the table's 4 came from). Route sample: the queue note's 45 min over 3 jobs.
 
-### Chain 1: 242 min, 20 jobs (release blockers)
+### Chain 1: 238 min, 19 jobs (release blockers)
 - pair-mismatch-1230-ea: 8
 - release-1-matrix-ea `?--only=release-matrix-bp-smoke-ea`: 25
 - release-5-misc-ea `?--only=trip-wait-stuck`: 4*
 - reload-world-1229-ea: 27, 12, 14
 - spawnclear-proof-merged1-1230-ea: 28
-- release-1-matrix-ea `?--only=release-matrix-bp-trip-ea,release-matrix-alarmcarry-ea,release-matrix-damaged-ea,release-matrix-pageinfirst-ea`: 50, 4*, 4*, 12
+- release-1-matrix-ea `?--only=release-matrix-bp-trip-ea,release-matrix-damaged-ea,release-matrix-pageinfirst-ea`: 50, 4*, 12
 - release-2-famswitch-ea: 4*, 4*
 - release-3-lotrepair-ea: 4*, 4*, 4*
 - release-4-saveown-ea: 10, 12, 6, 6
@@ -107,9 +107,10 @@ same job ("measured"), else the job note's estimate; * = neither, history median
 - slcancel-leftover-1230-ea: 18, 23 (note estimates; queue says "repin": false, the repin tool repins it on purpose)
 - resort-guests-1231-ea: 16, 13 (note estimates)
 
-### Chain 7: 114 min, 5 jobs (late proofs; untested clouding features that ship off)
+### Chain 7: 118 min, 6 jobs (late proofs; untested clouding features that ship off)
 - visit-home-rerun1-1231-ea: 22, 30, 25, 22 (note estimates; arrive-hitch worst case 68)
 - clouding-off-l1-rerun1-1231-ea: 15 (note estimate; ships off)
+- release-1-matrix-ea `?--only=release-matrix-alarmcarry-ea`: 4*
 
 ## Audit fixes (chain-audit items 1, 2, 4, 5, 8, 9, 11 to 14)
 - Applied. Dropped from the chains: release-0 trip smoke only. lot-repair-older and page-copy-save run in both release-3 and the
