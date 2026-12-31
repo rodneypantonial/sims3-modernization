@@ -50,3 +50,33 @@ release-queues-1230-ea169 (release-5-misc-ea is refused the same way). Repin the
 
 ## test-audit --at write on the two queues: exit 2, not fixed
 V dialog-window (all three route-sample repros: dialog_expect 1800 s, agent cap 900), V log-match-none (npc and walk record steps #29, #49, #50 ... without mustMatch), V wait-progress (proof-j3-recloud-sv), P repro-sim-wait, P time-limit (route-sample jobs). All sit in repros.json or were there before this change.
+
+## Corrections (2026-12-31, checked read-only; repros.json still not edited)
+- No harness addition needed. `keep` already takes a regex (tools/harness/walk-target.ts keepVars):
+  `"keep":{"venue":"/lot=(0x[0-9A-F]{16}) out/","venueDec":"/lot=(0x[0-9A-F]{16}) out/#dec"}`. No match or an empty
+  capture = FAIL (fef897ef76). `{{hex:name}}` also exists. Ignore the `{"match":..,"as":..}` form above.
+- Refusal text, clouding-final-1231 31f78f2938, mods/ts3fixes/src: the log line is
+  `cloudedborn: ep-venue recloud lot=0x… stays in: recloud: recloud refused lot=0x…: <why>` (CloudedBorn.cs:2891).
+  NPC on the lot or heading there: `a Sim is on the lot or heads there: <name> <r> (stays)`
+  (CloudedRecloudTrigger.cs:556; `(retry)` becomes `(stays)` through RtStay, CloudedRecloud.cs:1868). Same family:
+  `a planned route crosses the lot: <name> held=…` (Trigger.cs:555), `a Sim routes to the lot:` (CloudedRecloud.cs:1058),
+  `a Sim a running situation names routes to the lot:` (:1057), `a tied Sim routes to the lot:` (:1056).
+  Allow list for the third regex: `near a household Sim|near the camera|a Sim is on the lot|a planned route crosses the lot|routes to the lot:|a removed resident waits to return|festival`
+  (`heads there` alone is covered by `a Sim is on the lot`). `the Sim check ran out of time` and `Sim check threw` stay unlisted (FAIL).
+- Second venue 0x6C11001ADE9027C0 (7787005346103437248) is added later, so the kept venue must not be it: use
+  `lot=(?!0x6C11001ADE9027C0)(0x[0-9A-F]{16}) out` in the step 23 until match and in both keeps.
+- After load_save the line is `recloud reload-in lot=…` (CloudedRecloud.cs:3855, reloaded row, CloudedBorn.cs:2698),
+  same session `recloud in lot=…` (:2649). Step after 45 must match `recloud (reload-)?in lot={{venue}} [^\n]*census=equal`,
+  with `"mustMatch":"^log_match: (?!none$)"` and a `oneFlip` reason. logForbid: `(reload-)?in lot=… census=differs` 0.
+- Without the 17-19 queue clear, other venue jobs may still run when step 27 clears the queue; step 36 is unaffected in
+  text but this is untested.
+- Steps 12, 23, 36: replace `sameMaxS` = `maxS` with `oneFlip` (each waits for one log line to appear).
+- Object check kept: census=equal line plus save_lot 50 `same: venue-file` (step 32). Dropped: live census 16/46/51.
+- route-sample-npc AND route-sample-walk: put
+  `{"cmd":"reflect_call","args":{"path":"@obj:{{simId}}.HasBeenDestroyed.ToString","args":[]},"mustMatch":"^False$","note":"the Sim is not lost"}`
+  before npc step 35 and walk step 33 (walk: the later check at 39 sits behind the HOLLOW "trip over" at 33, and
+  `@sim` follows the active Sim, so use `@obj:{{simId}}`).
+  Then both: HOLLOW = sampled before, trip never started, never released, NPC cancelled (npc only), no lot went out,
+  trip over at lot-out. FAIL = Sim destroyed or missing at lot-out, trip interaction changed, wrong arrival lot,
+  far lot left out, census missing/dupes. Walk step 37 "never arrived" is HOLLOW (hard, has `hollow`); npc 37 is soft
+  and 39 FAILs. Walk 37 as HOLLOW may hide a real non-arrival: open.
