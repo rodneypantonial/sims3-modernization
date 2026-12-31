@@ -81,3 +81,4 @@ lot, or using the object: nothing is touched.
   `BabyDragon` was found in the EA 1.69 GameplayObjects/Systems IL: the exclusion may match nothing. Check before the game test.
 - NOT done: recloud suite, recloudtrigger, householdexempt entries, default-ref edition and both compiles (`build-fixes.ts` reads
   `game-copy/assemblies` or `TS3_REF_DIR`; `assemblies-ea169` also exists), selftest-all, repro, queue, test-audit.
+- Later: frozenpageout --mutate 305/305; EA-ref compiles of game-copy/assemblies and assemblies-ea169 rc=0 (which edition assemblies/ is: not confirmed).
