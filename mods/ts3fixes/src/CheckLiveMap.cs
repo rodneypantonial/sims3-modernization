@@ -202,6 +202,7 @@ namespace Ts3Fixes
                 case "cleanupvfx": return EpLive(typeof(B12CvHook), 1, "sCvList", sCvList, null);
                 case "cleanupwasher": return EpLive(typeof(CuwHook), 0);
                 case "cloudedborn": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(CbAptHooks), 1), EpLive(typeof(CbChestHooks), 1)), EpLive(typeof(CbEpVenueHook), 1)), EpLive(typeof(CbHooks), 2)), EpLive(typeof(CbJigHook), 1)), EpLive(typeof(CbLotHook), 2)), EpLive(typeof(CbMeteorHook), 1)), EpLive(typeof(CbPoleHook), 1)), EpLive(typeof(CbPortHook), 1)), EpLive(typeof(CbSaveHook), 0)), EpLive(typeof(CbSpiritHooks), 2)), EpLive(typeof(CbStoneHook), 1)), EpLive(typeof(CbTruckHook), 2)), EpLive(typeof(CmiModelHook), 2)), EpLive(typeof(CslHooks), 0)), EpLive(typeof(CwtHook), 0, "sCwtSaved", sCwtSaved, null));
+                case "cloudedrecloudcagedpets": return EpJoin(EpLive(typeof(FpoEtBin), 1), EpLive(typeof(FpoEtHook), 3));
                 case "cloudedrecloudhomes": return EpLive(typeof(VnSim), 0);
                 case "cloudedsaveload": return EpLive(typeof(CslHooks), 0);
                 case "cloudedvisit": return EpLive(typeof(VstTestHook), 0);
