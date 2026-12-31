@@ -532822,7 +532822,7 @@
           ],
           "everyS": 2,
           "maxS": 330,
-          "sameMaxS": 330
+          "oneFlip": "the polled dialog title is absent until the one dialog opens; nothing counts up before it"
         }
       },
       {
@@ -533124,7 +533124,7 @@
           ],
           "everyS": 5,
           "maxS": 120,
-          "sameMaxS": 110
+          "oneFlip": "log line wait: the answer is none until the shop lot's page-in line follows its stock line"
         },
         "note": "the proof: the born formula judges the save-deferred lot with stock on it"
       },
@@ -533193,7 +533193,7 @@
           ],
           "everyS": 5,
           "maxS": 180,
-          "sameMaxS": 170,
+          "oneFlip": "shop lot re-cloud: recloud-poll repeats one running-job text until the job writes its result",
           "hollow": "the lot never went out"
         },
         "mustMatch": "^recloud: recloud out lot=0x6C11001AFEEEF710",
@@ -533238,7 +533238,7 @@
           ],
           "everyS": 5,
           "maxS": 300,
-          "sameMaxS": 290
+          "oneFlip": "RecloudPending after the one shop lot re-cloud is out: the count drops to 0 once, when that job ends"
         }
       },
       {
@@ -536651,7 +536651,7 @@
           ],
           "everyS": 2,
           "maxS": 330,
-          "sameMaxS": 330
+          "oneFlip": "the polled dialog title is absent until the one dialog opens; nothing counts up before it"
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -537022,7 +537022,7 @@
           ],
           "everyS": 3,
           "maxS": 120,
-          "sameMaxS": 120,
+          "oneFlip": "log line wait: the answer is none until the npc-cancel home lot's start or pre-refused line is written",
           "hollow": "no round reached her home: another lot got it"
         },
         "mustMatch": "^log_match: recloud-auto: (?:pre-refused|start) lot=",
@@ -537110,7 +537110,7 @@
           ],
           "everyS": 3,
           "maxS": 300,
-          "sameMaxS": 300
+          "oneFlip": "RcIsOut of the npc-cancel home is one bool: it turns true once, when the camera re-cloud of that lot ends"
         },
         "mustMatch": "^true$",
         "note": "the trigger takes the home out; still in = FAIL"
@@ -550648,9 +550648,9 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
         "note": "the autopilot accepts new-game dialogs"
       },
@@ -550998,9 +550998,9 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
         "note": "the autopilot accepts new-game dialogs"
       },
@@ -551363,6 +551363,7 @@
           "match": "sample=cap"
         },
         "optional": true,
+        "soft": "ok",
         "note": "record: last cap line; count with grep -c sample=cap on the job log"
       },
       {
@@ -551492,6 +551493,7 @@
           "match": "held=dest-lot"
         },
         "optional": true,
+        "soft": "ok",
         "note": "record only: a route ending on the lot answers \"route\" first"
       },
       {
@@ -551576,6 +551578,7 @@
           "match": "held=sampled "
         },
         "optional": true,
+        "soft": "ok",
         "note": "record: last lot held by the sampling"
       },
       {
@@ -551584,6 +551587,7 @@
           "match": "recloud-auto: step max us=.* route-walk-us=[0-9]+"
         },
         "optional": true,
+        "soft": "ok",
         "note": "record: route walk time of a slow step (all route reading, sampling included), only logged for slow steps"
       },
       {
@@ -553097,9 +553101,9 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
         "note": "the autopilot accepts new-game dialogs"
       },
@@ -553460,6 +553464,7 @@
           "match": "sample=cap"
         },
         "optional": true,
+        "soft": "ok",
         "note": "record: last cap line; count with grep -c sample=cap on the job log"
       },
       {
@@ -553773,6 +553778,7 @@
           "match": "held=sampled "
         },
         "optional": true,
+        "soft": "ok",
         "note": "record: last lot held by the sampling"
       },
       {
@@ -553781,6 +553787,7 @@
           "match": "recloud-auto: step max us=.* route-walk-us=[0-9]+"
         },
         "optional": true,
+        "soft": "ok",
         "note": "record: route walk time of a slow step (all route reading, sampling included), only logged for slow steps"
       },
       {
@@ -557252,7 +557259,7 @@
           ],
           "everyS": 2,
           "maxS": 120,
-          "sameMaxS": 120
+          "oneFlip": "inside-day first re-cloud: recloud-poll repeats one running-job text until the job writes its result"
         }
       },
       {
@@ -557385,7 +557392,7 @@
           ],
           "everyS": 2,
           "maxS": 120,
-          "sameMaxS": 120
+          "oneFlip": "inside-day second re-cloud: recloud-poll repeats one running-job text until the job writes its result"
         }
       },
       {
@@ -558036,7 +558043,7 @@
           ],
           "everyS": 2,
           "maxS": 90,
-          "sameMaxS": 90
+          "oneFlip": "askstate shows state=none until a trip is held: it changes to holding once"
         }
       },
       {
@@ -558125,7 +558132,7 @@
           ],
           "everyS": 2,
           "maxS": 120,
-          "sameMaxS": 120
+          "oneFlip": "inside-eject re-cloud: recloud-poll repeats one running-job text until the job writes its result"
         },
         "note": "the lot stays in (refused) or goes out without the NPC (out)"
       },
