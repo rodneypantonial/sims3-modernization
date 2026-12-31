@@ -84,6 +84,7 @@ tools/release/atlas-kit.ts
 tools/retail-port-check.ts
 tools/rea/launch-mcp.ts
 tools/rtdata-decode.ts
+tools/save-merge-reader.ts
 tools/selftest/ageupabort/run.ts
 tools/selftest/ageupswap/run.ts
 tools/selftest/algosweep/run.ts
@@ -906,3 +907,6 @@ tools/selftest/ghostlife/run.ts
 tools/selftest/bornreview/run.ts SLOW
 tools/spawnclear-order-selftest.ts
 tools/selftest/acceptall/run.ts TIMING
+tools/save-page-merge.ts PURE
+tools/harness/listed-dialogs.ts PURE
+tools/harness/new-game.ts SLOW

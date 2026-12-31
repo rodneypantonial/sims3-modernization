@@ -10975,3 +10975,17 @@ The rerun 1 smoke was hollow: the bar hire answered `object not found post=bar` 
 **Pre-mortem: if the next run fails in the game, then because** no resort has three loaded staffed objects (the op refuses and logs each resort's posts), EA's hire list is shorter than the asked index, the chosen lot refuses to page out, or the staffing pass never reaches it. None of the steps after the first hire has run in the game.
 
 **Static review (2026-12-30).** `resort-own` and the other repros that use it are unchanged. The new op and posts `p1` to `p3` are test-only. Queues that still pin an older ts3fixes package do not know the new op and will fail hollow.
+| I-1060-1 | 1060 | A page's task states must be merged into the save's own `TaskStateCollection`; a second record is never read | `BeginLoadObjects` takes one via `PersistReader.GetObjectByType`, first match | IL read | n/a | n/a | verified in code |
+| I-1060-2 | 1060 | The managed part of the collection can be merged with computed numbers (task, method, reference, class, offsets) | `TaskStateCollection.Write`/`WriteTask`/`Read`/`ReadTask` | run a parser on the page copies: every record must end exactly | n/a | n/a | parser run (1060 §11.9): 4965 of 4965 collections exact, 119 task bodies (save only; pages have none); the merge itself not built |
+| I-1060-3 | 1060 | The native yield number in a task body points into native data outside the script stream and needs its own relocation | `TaskControl_SaveNativeYieldObject(writer handle, call)` returns it | read both native bodies; count tasks with a number other than -1 in the pages | n/a | n/a | counted (1060 §11.9): 0 numbers other than -1 in 4964 pages and 1 save; native bodies not read; open only for a lot that has one |
+| I-1060-4 | 1060 | `ScriptObjectGroup.mStackIndices` holds task numbers as plain boxed Int32 records, which the relocation must change too | `PreSave` / `PostLoad` store and use them; how the group record writes the table was not read | follow the group's reference in a page | n/a | n/a | inferred |
+
+## 1060. A static named by a paged lot is the record its live owners share (2026-12-31, docs/1060 §11.16; offline, not loaded in game)
+
+- [inferred] One distinct target under the same field path from the save's records of the owner's class is what the page object pointed at. Confirm: load a merged sample and compare with the full save (docs/1060 §12 step 2).
+
+## 1060. The merged lot's cached routing 046A7235 (2026-12-31, docs/1060 §12.1; Steam 1.67, EA 1.69 not checked)
+
+- [verified, static 1.67] A load with the cached routing resource suppresses object footprints (`0x829A60`), so EA does not rebuild that lot's routing: the empty lot's cache stays in a merged save.
+- [verified, static 1.67] A missing `046A7235` clears world+0x976 (`0x82CA10`) and EA builds the routing of this lot and later ones itself.
+- [inferred] A save with cached and uncached lots mixed loads correctly. Confirm: job C of queue `save-no-page-in-load-1231-ea`.
