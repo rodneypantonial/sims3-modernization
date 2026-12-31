@@ -36,7 +36,7 @@ namespace Ts3Fixes
         bool Swap(int take, ulong lot);             // our row is in and the drop record of the lot is built
         int Detach(ulong lot);                      // 1 done, 0 the lot changed since its page, below 0 failed
         int Drop(ulong lot, bool now);              // 1 done, 0 more, below 0 failed
-        bool HalfOut(ulong lot); void Mended(ulong lot);
+        bool HalfOut(ulong lot);
         bool OutOfPlay();                           // true only for a known loading screen, save, travel or quit; unknown = false
         PwEvent Compare(int take, out string cause);
         PwFacts Facts(ulong lot); void Tasks(ulong lot, out int ctx, out int ended);
@@ -261,7 +261,6 @@ namespace Ts3Fixes
         public long LiveMs() { return P.LiveMs(); }
         public bool Exempt(ulong lot) { return P.Exempt(lot); }
         public bool HalfOut(ulong lot) { return P.HalfOut(lot); }
-        public void Mended(ulong lot) { P.Mended(lot); }
         public bool OutOfPlay() { return P.OutOfPlay(); }
         public PwEvent Compare(int take, out string cause) { return P.Compare(take, out cause); }
         public PwFacts Facts(ulong lot) { return P.Facts(lot); }
@@ -304,6 +303,15 @@ namespace Ts3Fixes
             if (!Run.Begin(lot, false)) return Run.Why;
             mLot = lot; mT0 = P.NowUs(); mLongest = 0; mToEa = false;
             return null;
+        }
+
+        // ms until a take of this lot can start: the take's own waits and the pause held here
+        public long WaitMs(ulong lot)
+        {
+            Hold h;
+            long ms = Run.WaitMs(lot, false);
+            if (mHold.TryGetValue(lot, out h)) ms = Math.Max(ms, h.Until - P.LiveMs());
+            return ms;
         }
 
         public bool Broken(ulong lot) { return Run.Broken(lot); }   // no writer, EA's included

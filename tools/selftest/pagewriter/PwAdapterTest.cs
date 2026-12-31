@@ -43,7 +43,7 @@ sealed class Port : IPwPort, IPwWorld
     public int Detach(ulong l) { C("detach"); if (DetachThrows) { DetachThrows = false; throw new Exception("half way"); } return DetachRc; }
     public int Drop(ulong l, bool now) { C("drop"); return DropRc != 0 ? DropRc : now || DropLeft-- <= 0 ? 1 : 0; }
     public bool HalfOut(ulong l) { Halves++; return true; }
-    public void Mended(ulong l) { } public bool OutOfPlay() { return false; }
+    public bool Play = true; public bool OutOfPlay() { return !Play; }
     public PwEvent Compare(int t, out string c) { c = null; return PwEvent.Unknown; }
     public PwFacts Facts(ulong l) { return new PwFacts(); } public void Tasks(ulong l, out int a, out int b) { a = b = -1; }
     public void Reattach(ulong l) { C("reattach"); Ids = 0; } public int IdsHeld(ulong l) { return Ids; } public long IdsLost() { return 0; } public bool LotOut(ulong l) { return Out; }
@@ -152,6 +152,9 @@ static class T
         Ok(!y.Open && y.Result == "stays" && Last(p).Contains("reason=save") && p.Calls.Contains("natclose") && !p.Calls.Contains("swap"), "save ends a take");
         Ok(y.Begin(1) == null, "no pause after a save");
         p = new Port(); p.House = true; y = new PwPlay(p); Ok(y.Begin(1) == "household", "household");
+        p = new Port(); p.GateNo = "festival"; y = Run(p); Ok(y.WaitMs(1) == 10000, "wait: the take's own pause " + y.WaitMs(1));
+        p = new Port(); p.Play = false; p.GateNo = "festival"; y = Run(p); Ok(y.WaitMs(1) == 40000, "wait: the pause held here " + y.WaitMs(1));
+        Ok(y.WaitMs(2) == 0, "wait: another lot");
         Console.WriteLine(sBad == 0 ? "pagewriter adapter ok " + sN : "FAILED " + sBad); return sBad == 0 ? 0 : 1;
     }
 }
