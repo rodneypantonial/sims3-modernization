@@ -87,8 +87,9 @@ class World : IPwGame
     public int IdsHeld(ulong lot) { return Released ? 3 : 0; }
     public long IdsLost() { return Lost; }
     public bool LotOut(ulong lot) { return Out; }
-    public void CloseRecords() { Rec = false; if (CloseThrow) throw new InvalidOperationException("close"); }
-    public void CloseNative() { Nat = false; if (CloseThrow) throw new InvalidOperationException("close"); }
+    public int Closes;
+    public void CloseRecords() { Closes++; Rec = false; if (CloseThrow) throw new InvalidOperationException("close"); }
+    public void CloseNative() { Closes++; Nat = false; if (CloseThrow) throw new InvalidOperationException("close"); }
     public void FreeBuffers() { if (Posted) Bad.Add("freed buffers the worker owns"); Bufs = false; if (CloseThrow) throw new InvalidOperationException("close"); }
     public void PackCancel(int take)
     {
@@ -392,8 +393,8 @@ static class PwTakeTest
             {
                 w = New(); w.HalfMode = m; w.Say[p] = PwEvent.Differs; w.T.Begin(L, false); Finish(w, false); string n = p + " booking " + m + "/" + k; Clean(w, n, false);
                 Ok(w.T.HalfOwed == 1 && !w.T.Begin(L, false) && w.T.Why == "half-out", n + ": owed"); int had = w.Halves;
-                if (k == 0) w.T.Step(); if (k == 1) w.T.Abort(0, PwEvent.Save); if (k < 2) { Ok(w.Halves == had + 1 && w.T.HalfOwed == 1, n + ": tried again"); w.HalfMode = 0; }
-                if (k == 0) w.T.Step(); if (k == 1) w.T.Abort(0, PwEvent.Save); if (k == 2) { w.Out = false; w.T.Step(); }
+                if (k == 0) { w.Now += 60000; w.T.Step(); } if (k == 1) w.T.Abort(0, PwEvent.Save); if (k < 2) { Ok(w.Halves == had + 1 && w.T.HalfOwed == 1, n + ": tried again"); w.HalfMode = 0; }
+                if (k == 0) { w.Now += 60000; w.T.Step(); } if (k == 1) w.T.Abort(0, PwEvent.Save); if (k == 2) { w.Out = false; w.T.Step(); }
                 if (k == 3) { w.T.Abort(0, PwEvent.Quit); Ok(w.Halves == had, n + ": quit books nothing"); w.Dead = w.Down = true; w.T.Abort(0, PwEvent.Load); w.T.Step(); }
                 Ok(w.T.HalfOwed == 0 && w.Bad.Count == 0 && (k > 1 || !w.Live), n + ": paid");
             }
@@ -435,10 +436,33 @@ static class PwTakeTest
             w = New(); w.UndoMode = 1; w.T.Begin(L, false); w.At = PwPhase.Release; w.Inside = PwEvent.Save; To(w, PwPhase.Idle);
             w.UndoMode = 0; w.InPay = e; w.Now += 100000; Ok(!w.T.Begin(L, false) && w.T.Phase == PwPhase.Idle, e + " inside the reattach of a begin: no take");
             w = New(); w.HalfMode = 1; w.Say[PwPhase.Detach] = PwEvent.Differs; w.T.Begin(L, false); Finish(w, false); w.T.Begin(L2, false); Finish(w, false);
-            Ok(w.T.HalfOwed == 2, "two bookings owed"); w.Say.Clear(); w.InPay = e; int had = w.Halves; w.T.Step();
+            Ok(w.T.HalfOwed == 2, "two bookings owed"); w.Say.Clear(); w.InPay = e; int had = w.Halves; w.Now += 100000; w.T.Step();
             if (e == PwEvent.Load) Ok(w.Halves == had + 1 && w.T.HalfOwed == 0, "a load inside a booking: the next lot is not booked");
-            w.HalfMode = 0; w.T.Step(); w.Row = w.Released = false; w.Job = false; w.T.Begin(L2 + 1, false); Finish(w, false); Ok(w.T.LastEnd == PwEnd.Kept, e + " inside a booking cancels the next take");
+            w.HalfMode = 0; w.Now += 100000; w.T.Step(); w.Row = w.Released = false; w.Job = false; w.T.Begin(L2 + 1, false); Finish(w, false); Ok(w.T.LastEnd == PwEnd.Kept, e + " inside a booking cancels the next take");
         }
+    }
+
+    // finding 9: a refused booking and a closer that throws are asked less and less often
+    static void Backoff()
+    {
+        for (int m = 1; m < 3; m++)
+        {
+            World w = New(); w.HalfMode = m; w.Say[PwPhase.Detach] = PwEvent.Differs; w.T.Begin(L, false); Finish(w, false); int had = w.Halves;
+            for (int s = 0; s < 600; s++) { w.Now += 1000; w.T.Step(); }
+            Ok(w.Halves - had >= 8 && w.Halves - had <= 20, "booking " + m + " asked " + (w.Halves - had) + " times in 600 s");
+            had = w.Halves; w.T.Abort(0, PwEvent.Save); Ok(w.Halves == had + 1, "a save asks for the booking at once");
+            w.Out = false; w.T.Step(); Ok(w.T.HalfOwed == 0, "a lot back in waits for its next try");
+        }
+        World c = New(); c.CloseThrow = true; c.Say[PwPhase.Open] = PwEvent.Refused; RunPlay(c, false);
+        int n = c.Closes; c.T.Step(); Ok(c.Closes > n, "first close retry at once"); n = c.Closes; c.T.Step(); Ok(c.Closes == n, "a closer is retried every step");
+        c.Now += 1000; c.T.Step(); Ok(c.Closes > n, "a due close is not retried"); n = c.Closes;
+        c.Now += 1000; c.T.Step(); Ok(c.Closes == n, "the close pause does not grow");
+        for (int s = 0; s < 600; s++) { c.Now += 1000; c.T.Step(); }
+        Ok((c.Closes - n) / 2 <= 20 && c.Closes > n, "closers asked " + (c.Closes - n) + " times in 600 s");
+        c.LiveThrow = true; n = c.Closes; c.T.Step(); Ok(c.Closes > n, "no clock, no close retry"); c.LiveThrow = false;
+        c.CloseThrow = false; c.Now += 200000; c.T.Step(); c.CloseThrow = true; c.Say[PwPhase.Open] = PwEvent.Refused; c.Now += 2000000; RunPlay(c, false);
+        n = c.Closes; c.T.Step(); Ok(c.Closes > n, "no first retry after all closed");
+        n = c.Closes; c.Now += 1000; c.T.Step(); Ok(c.Closes > n, "the close pause is kept after all closed");
     }
 
     // a save or trip from inside a step pays when the step is back
@@ -604,7 +628,7 @@ static class PwTakeTest
         // finding 7: a closer that threw is asked again, and no take starts over what is still open
         Finish(w, true); int n = w.T.CloseErrors; w.T.Step(); Ok(w.T.CloseErrors == n + 4, "a failed close is not tried again");
         Ok(!w.T.Begin(L2, false) && w.T.Why == "unclosed", "a take over what did not close");
-        w.CloseThrow = false; w.T.Step(); n = w.T.CloseErrors; w.PostNo = false; w.T.Step(); Ok(w.T.CloseErrors == n && w.T.Begin(L2, false), "closed at last");
+        w.CloseThrow = false; w.Now += 100000; w.T.Step(); n = w.T.CloseErrors; w.PostNo = false; w.T.Step(); Ok(w.T.CloseErrors == n && w.T.Begin(L2, false), "closed at last");
     }
 
     static void Count()
@@ -641,7 +665,7 @@ static class PwTakeTest
     {
         Watchdog();
         Ok(Enum.GetValues(typeof(PwPhase)).Length == 18 && Steps.Length + Ints.Length == Enum.GetValues(typeof(PwEvent)).Length && Ints.Length == 11, "phase and event lists");
-        Core(); Closers(); AfterSwap(); TakeNumbers(); OwedLimit(); PayInterrupts(); NoRelease(); SaveInStep(); InStep(); Compared(); Drive(); Special(); InPlay(); FailedUndo(); Count();
+        Core(); Closers(); AfterSwap(); TakeNumbers(); OwedLimit(); PayInterrupts(); NoRelease(); SaveInStep(); Backoff(); InStep(); Compared(); Drive(); Special(); InPlay(); FailedUndo(); Count();
         Console.WriteLine(sFail == 0 ? "pagewriter ok (" + sChecks + " checks)" : "FAIL pagewriter: " + sFail + " of " + sChecks);
         return sFail == 0 ? 0 : 1;
     }
