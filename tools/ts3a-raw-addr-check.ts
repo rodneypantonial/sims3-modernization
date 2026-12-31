@@ -44,7 +44,7 @@ export function rawHits(src: string): { line: number; addr: number; text: string
 
 export function allHits(root = ROOT): Map<string, string> {
   const d = join(root, 'native/ts3native'), out = new Map<string, string>();
-  for (const f of readdirSync(d).filter(f => /.(cpp|h)$/.test(f) && !ALLOW_FILES.some(r => r.test(f))).sort())
+  for (const f of readdirSync(d).filter(f => /\.(cpp|h)$/.test(f) && !ALLOW_FILES.some(r => r.test(f))).sort())
     for (const h of rawHits(readFileSync(d + '/' + f, 'latin1'))) {
       const k = key(f, h.addr);
       if (!out.has(k)) out.set(k, `native/ts3native/${f}:${h.line}: raw 0x${h.addr.toString(16).toUpperCase().padStart(8, '0')} outside TS3A(): ${h.text.slice(0, 110)}`);

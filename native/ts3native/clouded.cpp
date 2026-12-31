@@ -4760,6 +4760,18 @@ static int ClImpWhy(DWORD wm, DWORD r, DWORD mask, DWORD on, DWORD now) {
         if (g_clImpEx[i] == id) return 8;
     return g_clImpSeq != seq ? 2 : 0;  // a push landed while reading: unknown
 }
+// docs/67 §44: the last vetoed requests, kept only while the floor draw check is on, printed on its mismatch
+struct ClImpVetoRec { DWORD r, lot, mask, at; };
+static ClImpVetoRec g_clImpRing[16];
+static volatile LONG g_clImpRingN;
+static void ClImpRingDump() {
+    const LONG top = g_clImpRingN;
+    Log("crash forensics:   imposter veto: %ld vetoed in total, newest first", g_clImpVetoes);
+    for (LONG i = top - 1; i >= 0 && i >= top - 16; i--) {
+        const ClImpVetoRec& v = g_clImpRing[i & 15];
+        Log("crash forensics:   veto renderer 0x%08lX lot 0x%08lX mask 0x%lX, %lu ms ago", v.r, v.lot, v.mask, GetTickCount() - v.at);
+    }
+}
 static void __fastcall ClRsetHook(DWORD r, DWORD, DWORD mask, DWORD on) {
     if (g_clImpOn && on && (mask & 1)) {
         int why = 3;
@@ -4767,6 +4779,10 @@ static void __fastcall ClRsetHook(DWORD r, DWORD, DWORD mask, DWORD on) {
             why = ClImpWhy(ClWorld(), r, mask, on, GetTickCount());
         } __except (EXCEPTION_EXECUTE_HANDLER) {
             why = 3;
+        }
+        if (why == 0 && g_fdOn) {  // ClImpWhy 0 = renderer and lot were read
+            ClImpVetoRec& v = g_clImpRing[(InterlockedIncrement(&g_clImpRingN) - 1) & 15];
+            v.r = r, v.lot = CL_RD(r + 0x18), v.mask = mask, v.at = GetTickCount();
         }
         if (why == 0) InterlockedIncrement(&g_clImpVetoes), mask &= ~1u;  // mask 0 left: EA's call changes nothing
         else if (why >= 6) InterlockedIncrement(&g_clImpExempt);

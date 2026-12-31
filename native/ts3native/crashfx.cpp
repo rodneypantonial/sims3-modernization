@@ -542,6 +542,7 @@ static void CdInstall() {
 // 0x60F020 checks the wrapper's vtable (TS3W .rdata, not the RefCounted base 0xFF39F8 a finished dtor leaves) and the D3D VB's
 // vtable (inside the device's module) and logs a bad one with the ring entries before the game's code runs unchanged. At any
 // later access violation the registers are looked up.
+static volatile LONG g_fdOn;  // FloorDrawCheck installed (below); clouded.cpp keeps its veto ring only then
 #ifndef TS3A_TABLE
 static const DWORD kVbSsAt = 0x0060F020, kVbRelA = 0x00619E10, kVbRelB = 0x00619F10, kVbVtBase = 0x00FF39F8;
 // docs/67 §44.1: the draw owner. 0xA84D00 (return 0xA84D2E) reads [owner+0x70] from its item [arg+4]; 0xA85DF0(owner, 1)
@@ -712,6 +713,74 @@ static void VbInstall() {
     Log("crash forensics: VB guard (docs/67 §44) %s: release ring %lu, owner delete ring %lu, %lu mod images for the release stacks",
         g_vbOn ? "on" : "PARTIAL", kVbRing, kVbRing, g_vbModN);
 }
+// [CrashForensics] FloorDrawCheck=1 (docs/67 §44, default off, log only, Steam 1.67 only): the lot floor draw callback 0xA84D00
+// binds its owner's declaration at 0xA84D16 (-> 0x60EFB0); the wrapper must be NULL or one of the four the geometry holds
+// (+0x304..+0x310). The two owner frees that bypass 0xA85DF0 (0xA886C3, 0xA89D4F -> 0x4E3F70) go into the owner ring.
+static const DWORD kFdSite = TS3A(0x00A84D16), kFdBind = TS3A(0x0060EFB0), kFdFreeA = TS3A(0x00A886C3),
+    kFdFreeB = TS3A(0x00A89D4F), kFdFree = TS3A(0x004E3F70), kFdGeomVt = TS3A(0x01062680);
+static volatile LONG g_fdChecked, g_fdBad, g_fdOther, g_fdFrees;
+static volatile DWORD g_fdLogAt;
+static void ClImpRingDump();             // clouded.cpp
+static DWORD ClDrSinceRecloudDestroy();  // clouded-destroyrec.inl
+static void FdCheck(DWORD w, const DWORD* sp) {
+    __try {
+        const DWORD* item = (const DWORD*)(uintptr_t)sp[5];
+        const DWORD geom = item[0], own = item[1], gvt = *(const DWORD*)(uintptr_t)geom;
+        if (gvt != kFdGeomVt) {
+            if (InterlockedIncrement(&g_fdOther) == 1) Log("crash forensics: floor draw check: geometry 0x%08lX has vtable 0x%08lX, not checked", geom, gvt);
+        } else {
+            const DWORD* d = (const DWORD*)(uintptr_t)(geom + 0x304);
+            InterlockedIncrement(&g_fdChecked);
+            if (w && w != d[0] && w != d[1] && w != d[2] && w != d[3]) {
+                const LONG n = InterlockedIncrement(&g_fdBad);
+                if (n <= 8 || n % 100 == 0) {
+                    char os[200], ws[200], ex[400];
+                    const u8* g = (const u8*)(uintptr_t)geom;
+                    CdWords(own, 8, os, sizeof(os));
+                    CdWords(w, 8, ws, sizeof(ws));
+                    Log("crash forensics: floor draw MISMATCH #%ld: wrapper 0x%08lX, geometry 0x%08lX decls %08lX %08lX %08lX %08lX, +0x210 %08lX +0x218 %08lX +0x260 %02X +0x31C %08lX, owner 0x%08lX, caller 0x%08lX, thread %lu, %lu ms since the last re-cloud destroy (4294967295 = not known)",
+                        n, w, geom, d[0], d[1], d[2], d[3], *(const DWORD*)(g + 0x210), *(const DWORD*)(g + 0x218), g[0x260], *(const DWORD*)(g + 0x31C), own, sp[4], GetCurrentThreadId(), ClDrSinceRecloudDestroy());
+                    Log("crash forensics:   owner words: %s; wrapper words: %s", os, ws);
+                    __try {
+                        const u8* o = (const u8*)(uintptr_t)own;
+                        Log("crash forensics:   owner +0x68 %08lX +0x6C %08lX +0x70 %08lX +0x78 %08lX", *(const DWORD*)(o + 0x68), *(const DWORD*)(o + 0x6C), *(const DWORD*)(o + 0x70), *(const DWORD*)(o + 0x78));
+                    } __except (EXCEPTION_EXECUTE_HANDLER) { Log("crash forensics:   owner fields unreadable"); }
+                    __try {
+                        Log("crash forensics:   wrapper +0x14 %08lX", *(const DWORD*)(uintptr_t)(w + 0x14));
+                    } __except (EXCEPTION_EXECUTE_HANDLER) { Log("crash forensics:   wrapper +0x14 unreadable"); }
+                    VbOwnExplain(own, ex, sizeof(ex));
+                    Log("crash forensics:   owner free: %s", ex);
+                    VbExplain(w, ex, sizeof(ex));
+                    Log("crash forensics:   wrapper: %s", ex);
+                    ClImpRingDump();
+                }
+            }
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    const DWORD now = GetTickCount();
+    if (!g_fdLogAt || now - g_fdLogAt >= 2000) {  // the harness reads this: zero or a standing count = hollow
+        g_fdLogAt = now | 1;
+        Log("crash forensics: floor draw check: checked %ld mismatch %ld other %ld frees %ld VB BAD %ld", g_fdChecked, g_fdBad, g_fdOther, g_fdFrees, g_vbBadN);
+    }
+}
+static void __fastcall FdBindHook(u8* dev, void* edx, DWORD w) {
+    FdCheck(w, (const DWORD*)_AddressOfReturnAddress());
+    ((void(__fastcall*)(u8*, void*, DWORD))(uintptr_t)kFdBind)(dev, edx, w);
+}
+// the owner ring entry's first code word is this call's return address, which names the site
+static void __cdecl FdFreeHook(u8* owner) {
+    DWORD vb = 0;
+    __try {
+        if (owner) vb = *(const DWORD*)(owner + 0x70);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    if (owner) InterlockedIncrement(&g_fdFrees), VbRecordTo(g_vbOwnRing, &g_vbOwnSeq, (DWORD)(uintptr_t)owner, vb, (const DWORD*)_AddressOfReturnAddress());
+    ((void(__cdecl*)(u8*))(uintptr_t)kFdFree)(owner);
+}
+static void FdInstall() {
+    static const CallSite s[] = {{kFdSite, kFdBind, (void*)FdBindHook}, {kFdFreeA, kFdFree, (void*)FdFreeHook}, {kFdFreeB, kFdFree, (void*)FdFreeHook}};
+    // PatchCalls checks all three before it writes any
+    g_fdOn = PatchCalls("crash forensics floor draw check 0xA84D16, owner frees 0xA886C3 0xA89D4F (log only)", s, 3);
+}
 // any access violation (eip anywhere): the fault address and registers against the VB free ring
 static void VbOnFault(const EXCEPTION_POINTERS* x) {
     if (!g_vbOn) return;
@@ -730,6 +799,7 @@ static void VbOnFault(const EXCEPTION_POINTERS* x) {
 }
 #else
 static void VbInstall() { Log("SKIP crash forensics VB guard: Steam 1.67 only"); }
+static void FdInstall() { Log("SKIP crash forensics floor draw check: Steam 1.67 only"); }
 static void VbOnFault(const EXCEPTION_POINTERS*) {}
 #endif
 
@@ -1462,6 +1532,7 @@ static bool ApplyCrashForensics(const wchar_t* ini) {
     g_cfOn = 1;
     k.cfReady = 1 | (g_cfHeap ? 8 : 0);
     if (GetPrivateProfileIntW(L"CrashForensics", L"VbGuard", 0, ini)) VbInstall();  // docs/67 §44, Light or full
+    if (GetPrivateProfileIntW(L"CrashForensics", L"FloorDrawCheck", 0, ini)) FdInstall();  // docs/67 §44, Light or full
     if (!full) {
         g_ceOn = 1, k.cfReady |= 16, k.cdReady |= 16;
         Log("crash forensics: light (docs/67 §18): ring %lu P5 heap events + g_rpUse holds, heap check %s, our-events ring %lu events, "

@@ -187,6 +187,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x0060733E, 0x006078DE},
     {0x0060AA00, 0x00000000},
     {0x0060D290, 0x0060D8E0},
+    {0x0060EFB0, 0x00000000},  // crashfx.cpp (docs/67 section 44): unresolved, FloorDrawCheck is Steam 1.67 only
     {0x00610500, 0x00610BB0},
     {0x00610550, 0x00610C00},
     {0x006112A4, 0x006119C4},
@@ -930,9 +931,12 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00A44230, 0x00A42B70},  // docs/394 §14 T0 RE, bytes checked
     {0x00A44320, 0x00A42C60},  // docs/394 §14 T0 RE, bytes checked
     {0x00A443D0, 0x00A42D10},  // docs/394 §14 T0 RE, bytes checked
+    {0x00A84D16, 0x00000000},  // crashfx.cpp (docs/67 section 44): unresolved, FloorDrawCheck is Steam 1.67 only
     {0x00A85DF0, 0x00000000},
+    {0x00A886C3, 0x00000000},  // crashfx.cpp (docs/67 section 44): unresolved, FloorDrawCheck is Steam 1.67 only
     {0x00A89030, 0x00000000},
     {0x00A89696, 0x00000000},
+    {0x00A89D4F, 0x00000000},  // crashfx.cpp (docs/67 section 44): unresolved, FloorDrawCheck is Steam 1.67 only
     {0x00AABB80, 0x00AAA240},
     {0x00AABBC0, 0x00AAA280},
     {0x00AABE33, 0x00AAA4F3},
@@ -1625,6 +1629,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x010445C0, 0x010455D8},
     {0x0104486C, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x01048DA0, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
+    {0x01062680, 0x00000000},  // crashfx.cpp (docs/67 section 44): unresolved, FloorDrawCheck is Steam 1.67 only
     {0x010641B0, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x01065268, 0x00000000},  // treedrop.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
     {0x0106528C, 0x00000000},  // clouded.cpp: unresolved, [Clouded] is compiled out on retail (docs/51 §725)
@@ -1904,7 +1909,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
 // unresolved: 0x00C6F170 no-retail-row native/ts3native/createsplit.cpp ([CreateSplit] ME-7, Steam 1.67 only)
 // unresolved: 0x00D7BADB no-retail-row native/ts3native/createsplit.cpp ([CreateSplit] ME-7, Steam 1.67 only)
 // unresolved: 0x00D7BB0A no-retail-row native/ts3native/createsplit.cpp ([CreateSplit] ME-7, Steam 1.67 only)
-constexpr int ts3addr_count = 1866;
+constexpr int ts3addr_count = 1871;
 // unresolved: 0x0061A340 no-retail-row native/ts3native/eafix.cpp (VbFreeDelay, retail stub logs SKIP; docs/314 §5)
 // unresolved: 0x0061A410 no-retail-row native/ts3native/eafix.cpp (VbFreeDelay, retail stub logs SKIP; docs/314 §5)
 // unresolved: 0x005A2C00 xref-none native/ts3native/allocsites-owners.h:16 (+1)

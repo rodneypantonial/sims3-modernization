@@ -182,6 +182,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00602380, 0x00603450},
     {0x0060733E, 0x0060840E},
     {0x0060D290, 0x0060E310},
+    {0x0060EFB0, 0x00000000},  // crashfx.cpp (docs/67 section 44): unresolved, FloorDrawCheck is Steam 1.67 only
     {0x0060F020, 0x006100B0},
     {0x0060F030, 0x006100C0},
     {0x0060F074, 0x00610104},
@@ -942,16 +943,19 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x00A44320, 0x00A430A0},  // ea-addr-rows-1212: docs/51 §993
     {0x00A443D0, 0x00A43150},  // ea-addr-rows-1212: docs/51 §993
     {0x00A84D00, 0x00A836F0},
+    {0x00A84D16, 0x00000000},  // crashfx.cpp (docs/67 section 44): unresolved, FloorDrawCheck is Steam 1.67 only
     {0x00A84D2E, 0x00A8371E},
     {0x00A85DF0, 0x00A84820},
     {0x00A85E0D, 0x00A8483D},
     {0x00A85E1D, 0x00A8484D},
     {0x00A85E2D, 0x00A8485D},
+    {0x00A886C3, 0x00000000},  // crashfx.cpp (docs/67 section 44): unresolved, FloorDrawCheck is Steam 1.67 only
     {0x00A89030, 0x00A87B10},
     {0x00A890F0, 0x00A87BD0},
     {0x00A891CA, 0x00A87CAA},
     {0x00A8963F, 0x00A8817F},
     {0x00A89696, 0x00A881D6},
+    {0x00A89D4F, 0x00000000},  // crashfx.cpp (docs/67 section 44): unresolved, FloorDrawCheck is Steam 1.67 only
     {0x00AABB80, 0x00AAA740},
     {0x00AABBC0, 0x00AAA780},
     {0x00AABE33, 0x00AAA9F3},
@@ -1627,6 +1631,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x010445C0, 0x0108F5D0},
     {0x0104486C, 0x0108F87C},
     {0x01048DA0, 0x01093480},
+    {0x01062680, 0x00000000},  // crashfx.cpp (docs/67 section 44): unresolved, FloorDrawCheck is Steam 1.67 only
     {0x010641B0, 0x010AEAA8},
     {0x01065268, 0x010AFB50},
     {0x0106528C, 0x010AFB74},
@@ -1945,4 +1950,4 @@ constexpr unsigned long ts3addr_pairs[][2] = {
 // unresolved: 0x00C6F170 no-ea-1.69-address native/ts3native/createsplit.cpp ([CreateSplit] ME-7, Steam 1.67 only)
 // unresolved: 0x00D7BADB no-ea-1.69-address native/ts3native/createsplit.cpp ([CreateSplit] ME-7, Steam 1.67 only)
 // unresolved: 0x00D7BB0A no-ea-1.69-address native/ts3native/createsplit.cpp ([CreateSplit] ME-7, Steam 1.67 only)
-constexpr int ts3addr_count = 1868;
+constexpr int ts3addr_count = 1873;
