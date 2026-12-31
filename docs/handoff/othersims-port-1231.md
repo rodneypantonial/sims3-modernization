@@ -24,6 +24,8 @@ native/ts3native, mods/ts3agent, tools/setup/build-fixes.ts). Not pushed; no gam
 
 ## Compile (EA 1.69, refs game-copy/assemblies-ea169)
 ts3fixes rc 0, ts3agent rc 0, ts3native /DTS3A_TABLE rc 0. No source fix needed.
+Steam `build.cmd` (extra): compiled, but its selftest run was cut by a 900 s timeout (rc 124) after reaching the P5 checks.
+OPEN: run the native selftest to the end (selftest.cpp and played.cpp changed). Untracked native/ts3native/othersims-port-1231-out left in place.
 
 ## Next agent: changes that act with all switches off (review finding 5), not touched
 - FarSimRebuild.cs:142-144 `UdTied` (FqOppTie).
