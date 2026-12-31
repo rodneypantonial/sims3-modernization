@@ -572,6 +572,14 @@ namespace Ts3Fixes
             if (pet) return parent == 1 ? kTkCage : parent == 2 ? kTkTerrarium : kTkLoose;
             return marine ? kTkMarine : kTkOther;
         }
+        // step B: only EA's bird cages and EA's caged small pets may lose their task to the lot save (cloudedrecloudcagedpets)
+        public static bool TaskAllowed(int kind, bool on) { return on && (kind == kTkCage || kind == kTkTerrarium); }
+        // after a failed page-out: `missing` = allowed objects without a script proxy. Managed code cannot see the script's context.
+        public static string TaskAfterFail(ulong lot, int allowed, int missing)
+        {
+            return "recloud tasks-after-fail lot=0x" + lot.ToString("X16") + " allowed=" + allowed + " proxy=" + (allowed - missing) + " missing=" + missing
+                + (missing > 0 ? " FAULT no safe restart (AddObject would change the id), reload the save" : "");
+        }
         public static int FxFate(bool ownerValid, bool ownerOnLot) { return !ownerValid ? kFxOrphanDrop : ownerOnLot ? kFxOwned : kFxOwnerOffLot; }
 
         // docs/370 §217.7: a native-only effect slotted to a parent at the page-out (Egypt tomb doors, effect D1E6729E) can come back

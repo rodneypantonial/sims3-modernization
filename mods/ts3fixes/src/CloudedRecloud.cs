@@ -216,18 +216,46 @@ namespace Ts3Fixes
 
         static string RcTaskWalk(ulong id, Dictionary<ulong, int> kinds, Dictionary<ulong, bool> omit)
         {
+            bool caged = ShortcutOn("cloudedrecloudcagedpets");
+            return RecloudCore.TaskRefusal(RcTaskIds(id, kinds), o =>
+            {
+                if (omit != null && omit.ContainsKey(o)) return false;
+                int k = RcTaskKindOf(RcObj(o));
+                return k >= 0 && !RecloudCore.TaskAllowed(k, caged);
+            }, RcInside);
+        }
+
+        // an allowed lot reaches the file only through CloudedIc.OutWrite (EA's writer); an own page writer must not take it
+        static List<ulong> RcTaskIds(ulong id, Dictionary<ulong, int> kinds)
+        {
             List<ulong> ids = new List<ulong>();
             int n = CloudedIc.LotCount(Lo(id), Hi(id));
             for (int i = 0; i < n; i++) ids.Add(CloudedIc.LotObject(Lo(id), Hi(id), i));
             if (kinds != null)
                 foreach (KeyValuePair<ulong, int> e in kinds)
                     if (e.Value >= RecloudCore.kPaged && e.Value <= RecloudCore.kRiding) ids.Add(e.Key);
-            return RecloudCore.TaskRefusal(ids, o =>
+            return ids;
+        }
+
+        // the page-out failed behind EA's record call, the lot stays loaded and its allowed scripts were ended: the sim restarts a
+        // Threaded script on its next walk (docs/370 task lots, inferred until the game test). Checked here: the script proxy.
+        static void RcTaskAfterFail(ulong id, Dictionary<ulong, int> kinds)
+        {
+            if (!ShortcutOn("cloudedrecloudcagedpets")) return;
+            try
             {
-                if (omit != null && omit.ContainsKey(o)) return false;
-                GameObject g = RcObj(o);
-                return g != null && !(g is Sim) && g.GetScriptExecuteType() == ScriptExecuteType.Threaded;
-            }, RcInside);
+                int allowed = 0, missing = 0;
+                RecloudCore.TaskRefusal(RcTaskIds(id, kinds), o =>
+                {
+                    GameObject g = RcObj(o);
+                    if (!RecloudCore.TaskAllowed(RcTaskKindOf(g), true)) return false;
+                    allowed++;
+                    if (Simulator.GetProxy(g.ObjectId) == null) { missing++; DiagLine("recloud tasks-after-fail object=0x" + o.ToString("X16") + " has no script proxy"); }
+                    return false;
+                }, RcInside);
+                if (allowed > 0) DiagLine(RecloudCore.TaskAfterFail(id, allowed, missing));
+            }
+            catch (Exception x) { DiagLine("recloud tasks-after-fail lot=0x" + id.ToString("X16") + " FAULT check threw " + x.GetType().Name); }
         }
 
         // the cause bit of one object's script task (RecloudCore.TkNames), -1 = no task the lot save ends
@@ -2174,7 +2202,7 @@ namespace Ts3Fixes
                 + " open=" + (seedTm[1] * tk).ToString("F1") + " write=" + ((CbNowUs() - tw0) * tk).ToString("F1") + " objs=" + seedTm[2] + " statics=" + (sRcStaticsUs * tk).ToString("F1") + " scan=" + (sRcScanUs * tk).ToString("F1"));
             sRcStaticsUs = sRcScanUs = 0;
             if (rc == -20 || rc == -99) { sRcDamaged = sRcNativeFault = true; DiagLine("recloud: out lot=0x" + id.ToString("X16") + " FAIL write " + rc + " tokens " + seeded); { ans[0] = "recloud: FAIL write " + rc; yield break; } }
-            if (rc != 0) { CiReattach(id); DiagLine("recloud: out lot=0x" + id.ToString("X16") + " fail write " + rc + " (lot stays loaded, script tasks may have ended)"); { ans[0] = "recloud: FAIL write " + rc + " (lot stays loaded, script tasks may have ended)"; yield break; } }
+            if (rc != 0) { CiReattach(id); RcTaskAfterFail(id, kinds); DiagLine("recloud: out lot=0x" + id.ToString("X16") + " fail write " + rc + " (lot stays loaded, script tasks may have ended)"); { ans[0] = "recloud: FAIL write " + rc + " (lot stays loaded, script tasks may have ended)"; yield break; } }
             // native ignores same=1 when the set has no .world source (the lot stays a page row): the row says what was written
             int state = CloudedIc.PagedState(lo, hi);
             same = same && !RecloudCore.SavePageIn(state);

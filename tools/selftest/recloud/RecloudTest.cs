@@ -432,6 +432,16 @@ static class RecloudTest
         Chk(RecloudCore.TaskRefusal(new ulong[] { 1, 2 }, o => false, null) == null, "task: none threaded passes");
         string tw = RecloudCore.TaskRefusal(new ulong[] { 3 }, o => { throw new InvalidOperationException(); }, null);
         Chk(tw == "object 0000000000000003 script task probe threw InvalidOperationException (unknown scope)", "task: a throwing probe refuses");
+        // task lots: (once, ea, cage, pet, marine, parent)
+        Chk(RecloudCore.TaskKind(true, true, true, false, false, 0) == RecloudCore.kTkOnce && RecloudCore.TaskKind(true, false, false, true, false, 1) == RecloudCore.kTkOnce, "tasklots: Task and OneShot first");
+        Chk(RecloudCore.TaskKind(false, false, true, true, false, 1) == RecloudCore.kTkMod, "tasklots: a mod class in a cage is a mod class");
+        Chk(RecloudCore.TaskKind(false, true, true, false, false, 0) == RecloudCore.kTkCage && RecloudCore.TaskKind(false, true, false, true, false, 1) == RecloudCore.kTkCage, "tasklots: cage and its pet");
+        Chk(RecloudCore.TaskKind(false, true, false, true, false, 2) == RecloudCore.kTkTerrarium && RecloudCore.TaskKind(false, true, false, true, false, 0) == RecloudCore.kTkLoose, "tasklots: terrarium pet and loose pet");
+        Chk(RecloudCore.TaskKind(false, true, false, false, true, 0) == RecloudCore.kTkMarine && RecloudCore.TaskKind(false, true, false, false, false, 1) == RecloudCore.kTkOther, "tasklots: marine and unknown");
+        for (int k = 0; k < RecloudCore.TkNames.Length; k++)
+            Chk(RecloudCore.TaskAllowed(k, true) == (k == RecloudCore.kTkCage || k == RecloudCore.kTkTerrarium) && !RecloudCore.TaskAllowed(k, false), "tasklots: allow list " + k);
+        Chk(RecloudCore.TaskAfterFail(1, 2, 0) == "recloud tasks-after-fail lot=0x0000000000000001 allowed=2 proxy=2 missing=0", "tasklots: all restarted");
+        Chk(RecloudCore.TaskAfterFail(1, 2, 1).Contains("proxy=1 missing=1 FAULT"), "tasklots: a missing script is a fault");
         Converter<ulong, IEnumerable<ulong>> held = o => o == 1 ? new ulong[] { 2 } : o == 2 ? new ulong[] { 3, 1 } : new ulong[0];
         Chk(RecloudCore.TaskRefusal(new ulong[] { 1 }, o => o == 3, held) == "object 0000000000000003 (id 3) runs a script task the save would end", "task: an object held two levels down refuses");
         Chk(RecloudCore.TaskRefusal(new ulong[] { 1 }, o => false, held) == null, "task: a contents cycle ends");
