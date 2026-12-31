@@ -370,6 +370,7 @@ namespace Ts3Fixes
             // mutant: ["the take rules not asked", "!ScnMayTake(s, d) || ", ""]
             // mutant: ["a career the take refuses", " || !FbpCareerOk(d, true)) return false;", ") return false;"]
             if (!Ft4On() || !ScnMayTake(s, d) || !FbpCareerOk(d, true)) return false;
+            if (OsSitActHolds(s)) return false;
             int k = sScn.Take(
                 delegate
                 {

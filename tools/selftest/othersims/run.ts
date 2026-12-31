@@ -37,12 +37,19 @@ const urn = rd('CloudedOtherSimsDeath.cs'), urnAsk = 'if (!d.IsValidDescription 
 const urnGuarded = (t: string) => /static bool OsGraveRule[^\n]*\n\s*\{(?:(?!static )[\s\S])*?if \(!d\.IsValidDescription \|\| CqHouseholdDesc\(d, out why\)\) return false;\n\s*g\.Destroy\(\);/.test(t);
 check('urn: household or unknown asked at the destroy', urnGuarded(urn));
 check('urn: a kept urn is placed', urn.includes('try { if (OsGraveRule(g, d)) return; }') && urn.includes('if (!OsGraveRule(grave, d) && !grave.InWorld) OsUrnPlace(grave, pos);'));
+// fix I: a question changes nothing; the acts run only from the commit points
+const sit = rd('CloudedOtherSimsSituationScope.cs');
+const askPure = (t: string) => /if \(!sOsSitActing\) return null;[^\n]*\n(?:(?!static )[\s\S])*?\.RemoveGuest\(/.test(t) && /if \(!sOsSitActing\) return null;[^\n]*\n(?:(?!static )[\s\S])*?done\.Add\(/.test(t)
+  && t.split('sOsSitActing = true;').length === 2 && /if \(DhKeeps\(s\)\) return true;\n\s*sOsSitActing = true;\n\s*try \{ return DhKeeps\(s\); \}\n\s*finally \{ sOsSitActing = false; \}/.test(t);
+check('situations: a question changes nothing', askPure(sit));
+for (const f of ['UnloadDesim.cs', 'CloudedHousehold.cs', 'FarTake.cs', 'FarSimT4.cs', 'FarScene.cs', 'FarGroup.cs']) check('situations: acts at the commit in ' + f, rd(f).includes('OsSitActHolds(s)'));
 check('off: the step does nothing', g.includes('if (!Instantiator.kCloudedOtherSims) return;'));
 if (process.argv.includes('--mutate')) {
   const lines = core.split('\n').map((l, i) => ({ l, i })).filter(x => /^ {12,16}if \(.*\) return /.test(x.l) && !/IsNullOrEmpty\(holdList\)/.test(x.l));
   for (const { l, i } of lines) check('SURVIVED without: ' + l.trim(), !rules(core.split('\n').filter((_, k) => k !== i).join('\n'), '-m'));
   check('SURVIVED without the urn ask', !urnGuarded(urn.replace(urnAsk, '\n')));
-  console.log(`othersims mutations: ${lines.length + 1} tried`);
+  check('SURVIVED with the act in the question', !askPure(sit.replace(/if \(!sOsSitActing\) return null;[^\n]*/g, '')));
+  console.log(`othersims mutations: ${lines.length + 2} tried`);
 }
 console.log(bad ? `othersims: ${bad} FAIL` : 'othersims ok');
 process.exit(bad ? 1 : 0);

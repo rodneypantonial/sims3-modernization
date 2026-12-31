@@ -204,7 +204,7 @@ namespace Ts3Fixes
             if (!sCbSaveHooked) { UdLog("clouded-desim: fade refused sim=" + s.FullName + " why=save hook"); return; }   // the callers refuse before this
             try
             {
-                if (s.HasBeenDestroyed) return;
+                if (s.HasBeenDestroyed || OsSitActHolds(s)) return;
                 SimDescription d = s.SimDescription;
                 if (!sUdFading.ContainsKey(s)) sUdFading[s] = SimClock.ElapsedTime(TimeUnit.Minutes);   // a second call never moves the ceiling
                 DsNote(s, player);

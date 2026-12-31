@@ -25,6 +25,17 @@ namespace Ts3Fixes
         // may this event, which names the NPC, let its body go? Switch off: false with nothing read or logged. A throw reaches
         // DhKeeps, which then keeps the body.
         static bool OsSitOn() { return Instantiator.kCloudedOtherSims && ShortcutOn("cloudedossituations"); }
+        // DhKeeps only asks; fix I's acts run only from here, at a commit point, last before the body goes. true = hold. Asked first, so
+        // nothing acts while any event holds the Sim
+        static bool sOsSitActing;
+        static bool OsSitActHolds(Sim s)
+        {
+            if (!OsSitOn()) return false;
+            if (DhKeeps(s)) return true;
+            sOsSitActing = true;
+            try { return DhKeeps(s); }
+            finally { sOsSitActing = false; }
+        }
         static bool OsSitMayGo(Situation root, Sim s)
         {
             if (!OsSitOn()) return false;
@@ -85,6 +96,7 @@ namespace Ts3Fixes
                 if (step == OsSituationCore.kNpcGo) return null;
                 if (step == OsSituationCore.kNpcHost) return "npcparty-host";
                 if (step == OsSituationCore.kNpcHold) return "npcparty-not-arrived";
+                if (!sOsSitActing) return null;   // a question: the guest stays listed
                 NpcParty was;
                 if (sOsSitLeft.TryGetValue(s, out was) && was == p) return "npcparty-leaving";
                 if (sOsSitLeft.Count >= 512) sOsSitLeft.Clear();
@@ -121,6 +133,7 @@ namespace Ts3Fixes
                 bool followers = false;
                 foreach (Sim f in g.Followers) if (f != g.Leader && f != g.Owner && OsSitLive(f)) followers = true;
                 if (!OsSituationCore.GoHereMayGo(s == g.Leader, s == g.Owner, g.Owner != g.Leader && OsSitLive(g.Owner), followers)) return "followers-first";
+                if (!sOsSitActing) return null;   // a question: no mark
                 Dictionary<ObjectGuid, bool> done = (Dictionary<ObjectGuid, bool>)sOsSitGoDone.GetValue(g);
                 List<Sim> all = new List<Sim>(g.Followers);
                 all.Add(g.Leader);
