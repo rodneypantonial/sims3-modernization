@@ -119,3 +119,61 @@ static int PwNatTaskCtx(const uint64_t* ids, uint32_t n) {
         return hits;
     } __except (EXCEPTION_EXECUTE_HANDLER) { return -1; }
 }
+
+// Session around the frame: what has to be open before PwNatStart, and how it goes away again. The EA calls come in through PwNatEa.
+enum { kPwOpenPkg, kPwOpenSet, kPwOpenCtx, kPwOpenTable, kPwOpenScript, kPwOpenRes, kPwOpenPersist, kPwSteps };
+struct PwNatEa {
+    void* g;
+    const uint32_t* rows;  // every EA address the calls use; a 0 (no row for this exe) refuses
+    uint32_t nRows;
+    bool (*busy)(void* g);  // another writer owns the managed script session
+    struct {
+        bool (*open)(void* g, uint32_t lot, uint64_t id);  // false = nothing is left open (script: close checks for itself)
+        void (*close)(void* g);
+    } step[kPwSteps];
+    bool (*scriptOpen)(void* g);  // our script context +0x41
+    void (*scriptEnd)(void* g);  // 0x94F3D0: all managed data in one call
+    bool (*finish)(void* g);  // close the lot resource, save the resource table
+    bool (*commit)(void* g);  // close the private package with commit
+    uint32_t (*scriptBytes)(void* g);  // stored size of the script resource in the closed package, 0 = not there
+    void (*note)(void* g, uint32_t us, uint32_t bytes);
+};
+// Open: -10 no address row, -11 busy, -(12 + step) that step failed. Open and Seal: -19 fault. Seal: -20 script session did not end.
+enum { kPwNatRow = -10, kPwNatBusy = -11, kPwNatOpenBase = -12, kPwNatFault = -19, kPwNatScript = -20 };
+struct PwNatSess {
+    PwNatEa ea;
+    int depth;  // steps that are open
+    PwNat* sealing;
+    bool (*sections)(void*);
+    uint32_t endUs;
+    bool ended;
+};
+// Safe from every state and when called twice. Each step is taken off before its call, so a fault cannot free it again.
+static void PwNatPop(PwNatSess* s, int keep) {
+    while (s->depth > keep) {
+        const int i = --s->depth;
+        __try {
+            s->ea.step[i].close(s->ea.g);
+        } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    }
+}
+static void PwNatClose(PwNatSess* s) { PwNatPop(s, 0); }  // without commit: the package is thrown away; the PwNat of this session is dead
+static int PwNatOpen(PwNatSess* s, const PwNatEa* ea, uint32_t lot, uint64_t id) {
+    if (s->depth) return kPwNatBusy;
+    for (uint32_t i = 0; i < ea->nRows; i++)
+        if (!ea->rows[i]) return kPwNatRow;
+    if (ea->busy(ea->g)) return kPwNatBusy;
+    s->ea = *ea;
+    for (int i = 0; i < kPwSteps; i++) {
+        int rc = 0;
+        __try {
+            if (!s->ea.step[i].open(s->ea.g, lot, id)) rc = kPwNatOpenBase - i;
+        } __except (EXCEPTION_EXECUTE_HANDLER) { rc = kPwNatFault; }
+        if (!rc || i == kPwOpenScript) s->depth = i + 1;  // a begun script session is ended even when its step failed
+        if (rc) {
+            PwNatClose(s);
+            return rc;
+        }
+    }
+    return 0;
+}
