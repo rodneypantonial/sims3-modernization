@@ -545290,7 +545290,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 900,
+          "sameMaxS": 810
         },
         "note": "new game Sunset Valley (first visit, household unknown): the mark defers the vehicle-pinned NPC homes (§217.5 (a) pass 1)"
       },
@@ -545310,7 +545311,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 270
         },
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
       },
@@ -545484,7 +545486,7 @@
           ],
           "everyS": 5,
           "maxS": 180,
-          "sameMaxS": 170
+          "sameMaxS": 162
         },
         "note": "the page-in comes from the visit want; waited for before the camera can page the lot in itself"
       },
@@ -545513,7 +545515,7 @@
           ],
           "everyS": 5,
           "maxS": 180,
-          "sameMaxS": 170
+          "sameMaxS": 162
         }
       },
       {
@@ -545587,7 +545589,7 @@
           ],
           "everyS": 10,
           "maxS": 900,
-          "sameMaxS": 890
+          "sameMaxS": 810
         },
         "mustMatch": " bodies=1 at=1 greeted=1",
         "note": "the Sim arrived and was let in"
@@ -545628,7 +545630,7 @@
           ],
           "everyS": 5,
           "maxS": 420,
-          "sameMaxS": 410,
+          "sameMaxS": 378,
           "hollow": "the selected Sim never got home, so the re-cloud was not tried"
         },
         "note": "a household Sim near the lot refuses the re-cloud; a clock jump moves nobody, so wait for the walk"
@@ -545641,43 +545643,15 @@
         "waitS": 10
       },
       {
-        "cmd": "reflect_call",
+        "cmd": "recloud_free",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud:{{vlot}}"
-          ]
+          "op": "recloud:{{vlot}}",
+          "accept": "^recloud: recloud out lot={{vlot}} ",
+          "alreadyOut": true,
+          "maxS": 300
         },
-        "mustMatch": "^recloud: begun recloud:",
-        "note": "the home can cloud again"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud-poll"
-          ]
-        },
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-            "args": [
-              "recloud-poll"
-            ]
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "^recloud: (recloud (out|refused) lot=|REFUSED|FAIL)"
-            }
-          ],
-          "everyS": 2,
-          "maxS": 120,
-          "sameMaxS": 110
-        },
-        "mustMatch": "^recloud: recloud out lot={{vlot}}"
+        "note": "the home can cloud again, or the library did it first; recloud-free.ts sends the op again after REFUSED busy and retry refusals, else hollow"
       }
     ],
     "regexCases": {
@@ -545744,6 +545718,15 @@
         "noMatch": [
           "recloud: recloud refused lot=0x00000000000000AB: a household lives here",
           "recloud: REFUSED frozen lot cancelled (household)"
+        ]
+      },
+      "^recloud: recloud out lot={{vlot}} ": {
+        "match": [
+          "recloud: recloud out lot={{vlot}} objects=5"
+        ],
+        "noMatch": [
+          "recloud: REFUSED busy with recloud:{{vlot}}",
+          "recloud: recloud refused lot={{vlot}}: route cancel in flight 1 (retry)"
         ]
       }
     }
