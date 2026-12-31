@@ -18,3 +18,12 @@ Open: queue not run. Born-lot mark-list bug untouched (bugfix/stereo-keep-1229).
 Master 6465db8bd5 merged in (road-ask fix f29f7f5d00, SimNoTexture e33f6c2e92). Builds `*.frozen-requeue-contract-r2-1230` and queue `clouded-frozen-requeue-contract-r2-1230` replace the 1230 ones above. NOT RUN, needs fold.
 
 Run 1 of clouded-frozen-requeue-contract-r2-1230 did not start the game: queue.ts refused, the asi row in builds.json had no `commit`. Fixed on `bugfix/frozen-requeue-asi-commit-1230` (commit 23c24ddc added; queue gateBranch moved). No product result yet.
+
+## r5 (12-31): quiet-town precondition, branch bugfix/frozen-requeue-quiet-town-1231 (from 22e906ad31)
+
+- r4 harness fault: passing Sims' planned routes used up tries 2 and 3. 3-try cap unchanged (product behaviour).
+- Agent: `autonomy {sim:"all", enabled:false}` (reports `count`; `enabled:true` gives back ours), new `routing_now`. Counter rule: `AutonomyCore`, selftest `tools/selftest/autonomyall`.
+- Repro: all autonomy off before settle and again after page-in; freeze armed only when `routing_now` count is 0 (no Sim walking, no vehicle driving), 300 s, else HOLLOW. Sims spawned after the freeze can still cross.
+- Build `ts3agent.package.frozen-requeue-quiet-town-1231`; queue `clouded-frozen-requeue-contract-r5-1231` (one job). NOT RUN.
+- Known cause `passing-sim-uses-requeue-tries` added (cases built from the code's line format, not copied from the r4 log).
+- Dry run 0. test-audit `--at gate`: exit 2, `V save-matrix` (branch diff vs master touches CloudedSaveAll.cs / DesimSave.cs, not this change), `P flake`. No gate, no selftest-all yet.
