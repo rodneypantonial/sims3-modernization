@@ -34,9 +34,31 @@ inside one copy of the input; a second run changes nothing.
 By size and repeated lines, no other file of the attribute set (index, registry, ledger, builds, repros, selftest list) is affected.
 
 ## Apply (merger, and the Lenovo on `merge/clouding-join-1231`)
-The merge that first brings this fix in does not use it yet. So: cherry-pick the fix commits, run
-`git config merge.keyed-json.driver "node tools/merge-driver.ts %O %A %B %P"`, `node tools/plan-dedupe.ts PLAN.md --write`,
-commit, then merge. Run the dedupe again after merging any branch that still carries the copies.
+The merge that first brings this fix in does not use it yet.
+
+On the joined branch:
+1. `git fetch dev`, then `git cherry-pick a71324fbe3..dev/bugfix/plan-merge-doubling-1231`. On joined head `4a7236af2c` it
+   stops on a `docs/index.md` conflict: keep both lines, `git add docs/index.md`, `git cherry-pick --continue`.
+2. `git config merge.keyed-json.driver "node tools/merge-driver.ts %O %A %B %P"`.
+3. Run `node tools/plan-dedupe.ts PLAN.md --write` once. Check that there is one `# Plan` heading and that a second run
+   changes nothing. Then `git add PLAN.md` and commit.
+
+Way back: before the commit, `git checkout HEAD -- PLAN.md`; after it, `git revert <dedupe sha>`.
+
+Master:
+- Do not dedupe master as well. Master is an ancestor of the joined branch, so merging the deduped joined branch into
+  master needs no second dedupe. Deduping both sides gives conflicts in `PLAN.md` and `docs/index.md`.
+- Merge the fix branch normally, do not cherry-pick it: `tools/agent-merge.cjs finish` probably refuses a cherry-picked
+  branch as "not merged" (inferred). The branch does not touch `PLAN.md`.
+
+Limits:
+- The 1.5 times size check runs only when HEAD is the merge commit. A later commit or a fast-forward skips it (the heading
+  check still runs).
+- `finish` has not yet been run on the real repo.
+- Entries that differ slightly between copies keep both versions.
+- `PLAN.md` gets its entry for this change with or after the dedupe.
+
+Run the dedupe again after merging any branch that still carries the copies.
 The joined branch's PLAN.md is CRLF: with `eol=lf` it may show as modified until it is deduped.
 
 ## Static review
