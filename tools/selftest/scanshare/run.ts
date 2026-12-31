@@ -32,6 +32,9 @@ const SHAPES: [string, string][] = [
   ['CloudedRecloudTrigger.cs', 'try { sRkScan = sSliceRk.Get(RkScanMap); return sRkScan == null || RkSimsOn(lot, RtSliceSims()); } finally { sRkScan = null; }'],
   ['CloudedVisitorClear.cs', 'Sim[] all = RtSliceSims();   // one read a scan slice\n                Dictionary<Sim, bool> carriers = sSliceCar.Get('],
   ['CloudedVisitorClear.cs', 'Sim[] all = Sims3.Gameplay.Queries.GetObjects<Sim>();\n            RtMovers m = RtScan(all);'],
+  // B: the split scan map: a failed or switched-off read leaves no map from an earlier call
+  ['CloudedRabbitHoleLive.cs', 'static void RkScanBegin() { sRkScan = null; sRkScan = RkScanMap(); }'],
+  ['CloudedRabbitHoleLive.cs', 'if (!CloudedIc.RhCloudOn()) return null;'],
   // C: switches once a frame, one reused id list
   ['FarSimT4.cs', 'bool farWake = ShortcutOn("unloaddesimfarwake"), homeWake = ShortcutOn("unloaddesimhomewake"), release = ShortcutOn("recloudrefusalrelease")'],
   ['FarSimT4.cs', 'List<ulong> ids = sFt4IdBuf.Take(ShortcutOn("cloudedscanfull"));\n                foreach (ulong id in sFt4.Ids(ids))'],
@@ -62,6 +65,7 @@ const MUTANTS: [string, string, string][] = [
   ['household waits its turn', 'if (player || !known', 'if (!known'],
   ['unknown place waits its turn', 'if (player || !known ||', 'if (player ||'],
   ['near only inside the radius', '2L * wakeCm', 'wakeCm'],
+  ['exactly twice the radius waits', 'distCm <= 2L', 'distCm < 2L'],
   ['far never checked', '& 7) == 0;', '& 7) == 8;'],
   ['slice ignores the id', '(((int)(id ^ (id >> 32))) + frame)', '(frame)'],
   ['old path reuses', 'List<ulong> l = fresh ? null : mSpare;', 'List<ulong> l = mSpare;'],

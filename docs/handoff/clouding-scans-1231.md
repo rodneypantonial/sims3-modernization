@@ -6,9 +6,9 @@ The design below is the original text; this section is what is true now.
 
 - A c6468e6029, B 4f8eb87c6d, C 6a713d39f2, D 4f824a12ef, then the tuning XML rows. Test: tools/selftest/scanshare.
 - Switches: `cloudedscanfull` (A, B, C; default OFF = shared reads; ON = the old reads, comparison arm only). `farwakeslice` (D; default OFF; on = one frame in 8).
-- Compiled for Steam 1.67 only (build-fixes.ts). EA 1.69 compile is the Lenovo's. ts3agent (one name added to a list) not compiled.
+- Compiled for Steam 1.67 only (build-fixes.ts and the registered cscan1231 builds, ts3agent included). EA 1.69 compile is the Lenovo's.
 - Ran: scanshare, farsimt4, farsimpark, farsimbuffs, unloaddesim, recloudtrigger, recloud, rhcloud, visitorclear, visitorcount, householdexempt. No selftest-all, gate-check, mutants or game run.
-- Not done: queue (see "Queue" below), D's per-arm farcost line, builds.json row, PLAN.md / docs/index row, gate steps.
+- Not done: D's per-arm farcost line, game run, gate steps. Queue and builds: see the update section.
 
 ### Saving, counted from the code (nothing timed)
 - A: V NPC visitors on a lot being checked: V Sim-list reads and V carrier passes per RtNpcHold call become 1 and 1.
@@ -44,6 +44,41 @@ The design below is the original text; this section is what is true now.
 - At the join: after OsActOn(lot) in the scan slice reopen the three shared-read holders when cloudedscanfull is off (see "Open after review").
 
 ---
+
+## Join prep (2026-12-31, later session)
+
+- Added to tools/selftest/scanshare: 2 shapes (split scan map, CloudedRabbitHoleLive.cs) and 1 mutant (twice-the-radius boundary). rc 0, 21 shapes, 13 mutants killed. No product code change, so the cscan1231 builds still match this branch's sources; the run on the JOIN branch needs builds from the joined tree.
+- Mutant runs are the merger's and were not run here:
+  - `node tools/harness/run-mutants.ts mods/ts3fixes/src/FarSimT4Core.cs --check "node tools/selftest/farsimt4/run.ts"`
+  - `node tools/harness/run-mutants.ts mods/ts3fixes/src/FarSimT4.cs --check "node tools/selftest/farsimt4/run.ts"`
+  - `node tools/harness/run-mutants.ts mods/ts3fixes/src/FarSimRebuild.cs --check "node tools/selftest/unloaddesim/run.ts"` (and Fixes.cs has 2 marker lines)
+  - `node tools/selftest/{recloudtrigger,unloaddesim,visitorcount}/run.ts --mutate`
+- `waitinglocals` built-IL check (dev 50457b4786, test/pagewriter-kill-1231): NOT run, no context left. To do: take run.ts, Planted.cs and tools/waiting-hook-locals.ts from that commit into a scratch copy, run on this lane's built Ts3Fixes.dll, do not commit the pick here.
+- cloudedcensus is red (FAIL §220.4: movie-set parents and the mark tables); the step-limit handoff lists it as open. Not rechecked on the base.
+
+### Scan steps and the step API (feature/clouding-steplimit-1231, e97185c9c2)
+All are synchronous, so each can be wrapped. Lines are this branch's.
+
+| step | file:line | path | lot | objects |
+|---|---|---|---|---|
+| scan slice (B, visitor check inside) | CloudedRecloudTrigger.cs:261 (def :320) | scan-slice (new) | no, many lots | lots looked at |
+| pre-check Sim check (A) | CloudedRecloudTrigger.cs:478 | sim-check | yes | p.Movers.L.Count |
+| every RtNpcHold(lot,m,..) incl. npc-cancel, visitorclear | def :580 | sim-check | yes | m.L.Count |
+| commit check with its Sim list read | def :541 (callers CloudedRecloud.cs:1870, :1958) | sim-check | yes | sRtFresh count or 0 |
+| far frame (C, D) | FarSimShadow.cs:263, wrapped on that branch | far-frame | no | 0 (sFt4.Count available) |
+
+Trial merge with e97185c9c2 and with 95e8b9879b: no conflicts (repros.json falls back to a text merge). With dev/merge/clouding-join-1231 8e7c178333: PLAN.md, docs/index.md, ts3agent PatchHandlers.cs (keep both name lists). With othersims-port 8dc6149377: repros.json. pagewriter-join 8e4c7e00e5: clean.
+
+### Edits after the join (not compiled or tested)
+1. CloudedStepCore.cs: add `kScanSlice = 13` and `"scan-slice"` at the end of Names; rerun the costlines selftest.
+2. CloudedRecloudTrigger.cs:261 becomes
+   `if (p.Order == null) { int cs = CsBegin(), at0 = p.At; try { RtScanSlice(p, now, until); } finally { CsEnd(cs, CloudedStepCore.kScanSlice, 0, p.At - at0); } return; }`
+3. Do NOT edit the call sites (recloudtrigger, visitorcount and recloud selftests pin their text). Rename the two existing bodies and add wrappers:
+   - `static string RtNpcHold(Lot lot, RtMovers m, long until, string over)` to `RtNpcHoldAsk`; new `RtNpcHold` with the same signature: `int cs = CsBegin(); try { return RtNpcHoldAsk(lot, m, until, over); } finally { CsEnd(cs, CloudedStepCore.kSimCheck, lot.LotId, m.L.Count); }`
+   - `static string RtNpcHold(Lot lot)` to `RtNpcHoldCommit`; new `RtNpcHold(Lot lot)`: `int cs = CsBegin(); try { return RtNpcHoldCommit(lot); } finally { CsEnd(cs, CloudedStepCore.kSimCheck, lot.LotId, sRtFresh == null ? 0 : sRtFresh.L.Count); }`
+4. tools/harness/queues/cscan-1231.json: add `clouding-step summary:` to logRequire of all 8 jobs, with its regexCases.
+5. Reopen the shared reads after OsActOn(lot) (with merge/othersims-port-1231). Keep that line as it is (othersims selftests pin it) and add right after it, inside the same loop body:
+   `if (occupied && VcOn() && !ShortcutOn("cloudedscanfull")) { sSliceSims.Open(); sSliceCar.Open(); sSliceRk.Open(); }`
 
 ## Original design
 
@@ -97,7 +132,7 @@ All paths are under mods/ts3fixes/src. "Read" = read in the code; the rest is a 
 
 ## Open after review
 
-- Not done: queue, game run, EA 1.69 compile, ts3agent compile, builds.json row. Needed before the fold.
+- Not done: game run, EA 1.69 compile. Needed before the fold.
 - Merge with merge/othersims-port-1231: after `OsActOn(lot)` in the scan slice the merger must reopen the three shared-read holders when `cloudedscanfull` is off, so no read from before that call is used after it. The review saw no Sim destroyed or moved by `OsActOn` (inferred).
 - With `farwakeslice` on, `sUhHomeOut`, `VisitorOut` and the `kUhWakeHomeNoOut` count (FarSimT4.cs:298) are sampled 1 frame in 8: a shorter home out-and-in is missed and the count reads about 8 times lower (inferred).
 - `WakeSlice.Due` (ScanOnce.cs) keeps household Sims out of the slicing (`player ||`). Whether that exemption stays is a question for Rodney; the switch stays off until then.
