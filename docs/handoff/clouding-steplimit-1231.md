@@ -105,3 +105,25 @@ red, mutants of items 1 and 2, gate, PLAN.md and docs/index.md entries.
 - Checks: both managed editions and native build + selftest rc 0; `queue.ts --self-check` ok. `recloud` timed out under load (150 s): rerun.
   `cloudedcensus` not rerun (known red), its two anchors changed to `CbPageInNow`. New mutants not run.
 - Left: the above, `selftest-all`, gate-check, PLAN.md and docs/index.md entries.
+
+## Seventh agent (2027-01-01): page loops timed as a whole (items 1 to 3 of the last plan)
+
+- New paths `save-pages` (19) and `event` (20) in CloudedStepCore. `event` has no user yet.
+- `page-all`: PassHook's loop, PickHook (released body kept as PickHook_v037), CbHolderFind.
+- `save-pages`: ScPageInAll, CslPageInDeferred, SgRetry with SgLastTry, RcSavePageInAll. One shared step (CsSaveOpen / CsSaveClose,
+  CloudedStep.cs): SgRetry and RcSaveWait close it before a wait and open a new one after it, in a finally.
+- stepVerdict reads path `save-pages` as a save, whatever its state.
+- ChooseLotHook: an earlier commit here changed its body and `hookbodies` was red; the released body is kept as ChooseLotHook_v037.
+- Checks: costlines, saveguard, hookbodies, queue.ts --self-check green. oldframes timed out at 280 s (no verdict).
+
+Open:
+- The `// mutant:` lines (saveguard, costlines, queue) are written, not run (gate-check.ts --run-mutants).
+- Not run: oldframes to its end, waitinglocals, the other suites that read the changed files, recloud, cloudedcensus, both compiles.
+- Double line: no managed reader of spFlushes was found (it is only written, clouded-sliced-ops.inl:286). Neither line prints a flush
+  number, so nothing was changed and both lines stay.
+- Handlers (path `event`), not built: one line wrappers for CbWorldLoaded, BsGroupLoaded, HsWorldLoaded, HmLotChanged, RhHhOnMapView,
+  FevWorldLoaded, FevScanAll (alarm), FevDueNow, FarHubMode, FarHubTask (body before its Sleep), FsbHeldTick, LsPass (LostSim.cs), and
+  the CloudedOtherSimsSituationScope.cs:104 task after its SfWait.
+  Tests read the text `+= BsGroupLoaded;`, `+= HmLotChanged;` and the body of FsbHeldTick: keep the names on the wrappers, rename the
+  bodies, and point farschoolbus/run.ts at the new body name. FarHubTask.Simulate and FsbTask.Simulate sleep: check oldframes.
+  Skip, they yield: FlKickTask (CloudedFestivalLots.cs), HsRunTrip (CloudedHbSail.cs).

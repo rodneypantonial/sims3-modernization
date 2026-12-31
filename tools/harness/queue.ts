@@ -1299,7 +1299,9 @@ function simCheckMax(text: string): string | undefined {
 // clouding-step line (written over 50 ms) is listed with path and time. No step lines proves nothing, so a job that expects
 // clouding work needs a "clouding-step summary:" line (first world frame: the timer ran), else HOLLOW. stepLimit raises the
 // limit only with a why; a step over 200 is still reported as such.
+// Path save-pages is only timed inside a save: a trip-hold save reads "unknown" there and is a save, not play.
 // mutant: ["unknown state not judged", "!['pause', 'load', 'save'].includes(m[3])", "m[3] === 'play'"]
+// mutant: ["save pages judged as play", "m[2] !== 'save-pages' && ", ""]
 // mutant: ["limit off by far", "ms > max", "ms > max * 10"]
 // mutant: ["raised limit hides the block", "if (allowed.length)", "if (false)"]
 // mutant: ["no summary passes", "else if (!/clouding-step summary: /.test(text) && expectsClouding(j, text))", "else if (false)"]
@@ -1309,7 +1311,7 @@ const expectsClouding = (j: StepJob, log: string) => j.asi !== 'none' && (!!j.st
   || /ts3fixes: (recloud: (out|frozen) |cloudedborn: replay |clouded-alarmcarry: )/.test(log));
 export function stepVerdict(text: string, j: StepJob): string[] {
   const steps = [...text.matchAll(/clouding-step: ms=([0-9.]+) path=(\S+) .*?state=(\w+)/g)]
-    .map(m => ({ ms: +m[1], play: !['pause', 'load', 'save'].includes(m[3]), text: `${m[2]} ${m[1]} ms (${m[3]})` }));
+    .map(m => ({ ms: +m[1], play: m[2] !== 'save-pages' && !['pause', 'load', 'save'].includes(m[3]), text: `${m[2]} ${m[1]} ms (${m[3]})` }));
   const max = j.stepLimit?.maxMs ?? 200, out: string[] = [];
   if (steps.length) out.push(`REPORT: clouding steps over 50 ms: ${steps.map(x => x.text).join('; ')}`);
   const bad = steps.filter(({ ms, play }) => play && ms > max);
@@ -2740,6 +2742,8 @@ if (values['self-check']) {
     assert.deepEqual(fails(v([S, L(200, 'play'), L(900, 'load'), L(900, 'save'), L(900, 'pause')])), []);
     assert.match(fails(v([S, L(250.5, 'play')]))[0], /over 200 ms: cb-step 250\.5 ms \(play\)/);
     assert.equal(fails(v([S, L(201, 'unknown')])).length, 1, 'unknown counts as play');
+    assert.deepEqual(fails(v([S, L(900, 'unknown', 'save-pages')])), [], 'the page loops of a save are a save');
+    assert.equal(fails(v([S, L(201, 'unknown', 'page-all')])).length, 1, 'an over limit loop total fails');
     assert.match(v([S, L(60, 'play', 'restore'), L(70, 'load')])[0], /^REPORT: .*restore 60\.0 ms \(play\); cb-step 70\.0 ms \(load\)/);
     const up = { ...job, stepLimit: { maxMs: 300, why: 'known EA spike' } };
     assert.ok(!fails(v([S, L(250, 'play')], up)).length && v([S, L(250, 'play')], up).some(l => /over 200 ms \(blocks release\).*known EA spike.*250\.0/.test(l)));

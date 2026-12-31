@@ -355,8 +355,13 @@ namespace Ts3Fixes
                         List<ulong> ids = new List<ulong>();
                         for (int i = 0; i < CloudedIc.Count(); i++) ids.Add(CloudedIc.Id(i));
                         int paged = 0;
-                        foreach (ulong id in ids)
-                            if (CloudedWorldTypes.PassPageIn(pass != 0, CwtCeKeepBorn(CwtRowOf(id)))) { CbPageIn(id, "cause-effect pass"); paged++; }
+                        int cs = CsBegin();   // freeze limit (CloudedStep.cs): the whole loop
+                        try
+                        {
+                            foreach (ulong id in ids)
+                                if (CloudedWorldTypes.PassPageIn(pass != 0, CwtCeKeepBorn(CwtRowOf(id)))) { CbPageIn(id, "cause-effect pass"); paged++; }
+                        }
+                        finally { CsEnd(cs, CloudedStepCore.kPageAll, 0, 0); }
                         if (paged > 0) DiagLine("cloudedworldtypes: pass paged-in=" + paged + " (spawner lots or rows without lever bits, dirty=" + (pass != 0) + ")");
                         sCwtBornAtPass.Clear();
                         for (int i = 0; i < CloudedIc.Count(); i++) sCwtBornAtPass[CloudedIc.Id(i)] = true;
@@ -416,6 +421,13 @@ namespace Ts3Fixes
             // mark's record (cost written to the cached field as EA's UpdateCachedCost would); every other lot read live.
             // The picked lot pages in at Lot.MoveOut (an NPC household moved out first) or Lot.MoveIn, before EA touches it.
             public void PickHook()
+            {
+                int cs = CsBegin();   // freeze limit (CloudedStep.cs): the whole pick
+                try { PickHook_v037(); } finally { CsEnd(cs, CloudedStepCore.kPageAll, 0, 0); }
+            }
+
+            // PickHook as released in v0.3.5 to v0.3.7: a Sim saved asleep in it lands here by its IL checksum (docs/1021). Do not change.
+            public void PickHook_v037()
             {
                 if (!CwtOn() || !sCwtPickHooked || CbCount() <= 0) { PickOrig(); return; }
                 List<Lot>[] lists = { new List<Lot>(), new List<Lot>(), new List<Lot>(), new List<Lot>() };

@@ -3831,6 +3831,12 @@ namespace Ts3Fixes
                 finally { CsEnd(cs, CloudedStepCore.kChooseLot, 0, candidates == null ? 0 : candidates.Count); }   // before EA's dialog, which sleeps
                 return ChooseLotOrig(candidates, sim, confirmText, doFundsCheck);
             }
+            // ChooseLotHook as released up to v0.3.7, kept unused: a Sim saved asleep in it lands here by its IL checksum (docs/1021). Do not change.
+            public static Lot ChooseLotHook_v037(List<Lot> candidates, Sim sim, string confirmText, bool doFundsCheck)
+            {
+                if (candidates != null) foreach (Lot l in new List<Lot>(candidates)) CbFirst(l, "real estate");
+                return ChooseLotOrig(candidates, sim, confirmText, doFundsCheck);
+            }
             public static Lot ChooseLotOrig(List<Lot> candidates, Sim sim, string confirmText, bool doFundsCheck) { return null; } // receives the original body
 
             public static bool MovingShowHook(IMovingModel model)

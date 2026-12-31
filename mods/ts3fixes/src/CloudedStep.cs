@@ -21,6 +21,12 @@ namespace Ts3Fixes
             if (CloudedStepCore.End(token, path, lot, objects, CbNowUs()))
                 try { DiagLine(CloudedStepCore.Line(path, CsState())); } catch (Exception) { }
         }
+        // the page loops of a save (path save-pages). They wait for frames: each wait closes the step first and opens a new one after it.
+        // Nested loops share the one step, so a wait deep inside leaves no scope open.
+        static int sCsSave = -1;
+        static bool CsSaveOpen() { if (sCsSave >= 0) return false; sCsSave = CsBegin(); return true; }
+        static void CsSaveClose() { int cs = sCsSave; sCsSave = -1; CsEnd(cs, CloudedStepCore.kSavePages, 0, 0); }
+
         // test only (reflect_call via CloudedBornCheck "stepstall:<ms>"): blocks the main thread inside one timed step; changes nothing else
         static string CsStall(string ms)
         {

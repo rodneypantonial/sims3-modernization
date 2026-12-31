@@ -3073,6 +3073,11 @@ namespace Ts3Fixes
         // is logged and the next lot goes on
         static void RcSavePageInAll(List<ulong> ids)
         {
+            bool own = CsSaveOpen();   // freeze limit (CloudedStep.cs): the loops over the lots, not RcSaveWait's waits
+            try { RcSavePageInRun(ids); } finally { if (own) CsSaveClose(); }
+        }
+        static void RcSavePageInRun(List<ulong> ids)
+        {
             List<RcSaveIn> ins = new List<RcSaveIn>();
             foreach (ulong id in ids)
             {
@@ -3121,7 +3126,8 @@ namespace Ts3Fixes
                     if (vis < nat) unready++;   // log: finished with objects that have not started (the cap)
                 }
                 if (wait == 0 || frames >= cap) break;
-                try { SaveSleep(0); } catch (Sims3.SimIFace.ResetException) { throw; } catch (Exception) { break; } // not in a task: check what is there
+                CsSaveClose();
+                try { SaveSleep(0); } catch (Sims3.SimIFace.ResetException) { throw; } catch (Exception) { break; } finally { CsSaveOpen(); } // not in a task: check what is there
             }
             sRcSaveWaited += frames;
             if (lots > 0 || frames > 0) DiagLine("recloud save wait lots=" + lots + " frames=" + frames + " ms=" + ((CbNowUs() - t0) / 1000.0).ToString("F1") + " unready=" + unready + " save-frames=" + sRcSaveWaited);

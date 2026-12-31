@@ -20,7 +20,13 @@ const rc = read('CloudedRecloud.cs'), fhs = read('FarHoldSims.cs'), fh = read('F
 const sa = read('CloudedSaveAll.cs'), csl = read('CloudedSaveLoad.cs'), sm = read('CloudedSecondMark.cs'), ud = read('UnloadDesim.cs'), fpo = read('CloudedFrozenPageOut.cs');
 const core = read('CostLinesCore.cs');
 const sliced = readFileSync(join(ROOT, 'native', 'ts3native', 'clouded-sliced-ops.inl'), 'utf8').replace(/\r\n/g, '\n');
+const cwt = read('CloudedWorldTypes.cs'), sg = read('CloudedSaveGuard.cs'), hold = read('CloudedHolderCheck.cs');
 const shape: [string, boolean][] = [
+  // freeze limit: each page loop is timed as a whole, not only its lots
+  // mutant: ["loop total not timed", "/int cs = CsBegin\\(\\);[^\\n]*\\n\\s*try\\s*\\{\\s*foreach \\(ulong id in ids\\)/.test(cwt)", "!cwt"]
+  ['page loops: whole loop timed', /int cs = CsBegin\(\);[^\n]*\n\s*try\s*\{\s*foreach \(ulong id in ids\)/.test(cwt) && cwt.includes('try { PickHook_v037(); } finally { CsEnd(cs, CloudedStepCore.kPageAll, 0, 0); }')
+    && [sa, csl].every(t => /bool own = CsSaveOpen\(\);[^\n]*\n\s*try\s*\{\s*foreach \(ulong id in ids\)/.test(t)) && /int cs = CsBegin\(\);[^\n]*\n\s*try\s*\{\s*foreach \(ulong id in ids\)/.test(hold)
+    && sg.includes('try { return SgRetryRun(travel, paged); } finally { if (own) CsSaveClose(); }') && rc.includes('try { RcSavePageInRun(ids); } finally { if (own) CsSaveClose(); }')],
   ['every slot is the placeholder (names only)', (core.match(/public const int kSlot\w+ = kSlotTbd;/g) || []).length === 8 && core.includes('public const int kSlotTbd = -1;')],
   ['counter writes only through a real slot', /static void CostCounter\(int slot, long v, bool max\)\s*\{\s*if \(!CostLinesCore\.SlotReal\(slot\)\) return;/.test(rc)],
   ['every op end line carries the step fields', !/RcStage\("done"\)/.test(rc + fpo) && (rc.match(/RcStageDone\(\);/g) || []).length === 3 && (fpo.match(/RcStageDone\(\);/g) || []).length === 1],
