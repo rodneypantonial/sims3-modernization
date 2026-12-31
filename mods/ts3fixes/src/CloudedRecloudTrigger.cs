@@ -90,15 +90,17 @@ namespace Ts3Fixes
             if (sRtActions == null) sRtActions = typeof(RoutingComponent).GetField("mRouteActions", BindingFlags.Instance | BindingFlags.NonPublic);
             return sRtActions == null ? null : sRtActions.GetValue(rc) as System.Collections.IList;
         }
+        static Dictionary<object, RecloudTriggerCore.Sampled> sRtOwnSamples;   // set around a question that is not the trigger's (OsRhHolds)
         static string RtSampled(RtMover x, RecloudTriggerCore.RoutePath path, float[] box)
         {
             long t0 = CbNowUs();
             Route r = (Route)path.Route;
             RecloudTriggerCore.Sampled s;
-            if (!sRtSamples.TryGetValue(r, out s))
+            Dictionary<object, RecloudTriggerCore.Sampled> cache = sRtOwnSamples ?? sRtSamples;
+            if (!cache.TryGetValue(r, out s))
             {
                 RtMover m = x; RecloudTriggerCore.RoutePath p = path;   // block locals: capturing a parameter would allocate the closure on a hit too
-                s = RecloudTriggerCore.SampleOnce(sRtSamples, r, delegate { return RtFacts(m, p); });
+                s = RecloudTriggerCore.SampleOnce(cache, r, delegate { return RtFacts(m, p); });
             }
             int how; string why = RecloudTriggerCore.SampledHolds(s, box, out how);
             if (!sRtNoCount) PatchCounters()[CloudedLimits.kCtrRtSample + how]++;
@@ -661,6 +663,13 @@ namespace Ts3Fixes
             long t0 = CbNowUs();
             RtSmpFlush(t0);
             sRtSamples.Clear();
+            RtMovers m = RtMoversOf(sims);
+            sRtScanUs += CbNowUs() - t0;
+            return m;
+        }
+        // the scan without the trigger's sample cache and cost
+        static RtMovers RtMoversOf(Sim[] sims)
+        {
             RtMovers m = new RtMovers();
             RecloudTriggerCore.SimGroups g = new RecloudTriggerCore.SimGroups();
             Dictionary<object, int> nodes = new Dictionary<object, int>(new RcByRef());
@@ -685,7 +694,6 @@ namespace Ts3Fixes
             }
             foreach (RtMover x in m.L) { x.Hh = g.Household(x.Node); x.Anywhere = g.Unknown(x.Node) || x.Hh && RtDriven(x.V); }
             RtPair(m.L);
-            sRtScanUs += CbNowUs() - t0;
             return m;
         }
         static int RtNode(RecloudTriggerCore.SimGroups g, Dictionary<object, int> nodes, GameObject o)

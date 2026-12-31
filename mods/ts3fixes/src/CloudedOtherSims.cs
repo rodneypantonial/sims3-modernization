@@ -270,11 +270,26 @@ namespace Ts3Fixes
             return RecloudTriggerCore.Far(dA, CldDist(r.Cam, lot), CldDist(r.Eye, lot), RtOutM(), RtCamM());
         }
 
+        static float[] OsBox(Lot lot)
+        {
+            float[] b = new float[4];
+            return HpBox(lot, out b[0], out b[1], out b[2], out b[3]) ? b : null;
+        }
+
+        // the holder test: who is asked about the lot, and what keeps a role Sim's hour record running (OsRhHolds)
+        static bool OsHolds(RtMover x, Lot lot, float[] box)
+        {
+            Sim s = x.S;
+            if (CloudedRhCloudCore.StaysInside(RkHiddenOn(s, lot), false, RkStays(lot.LotId, s))) return false;
+            if (s.LotCurrent == lot || RcSimUses(s, lot) != null) return true;
+            if (box != null && (x.Routing || x.V != null) && !RecloudTriggerCore.BlindHolds(x.At.x, x.At.z, box, x.Hh, kCldFarM)) return false;   // too far to hold
+            return RtRouteTo(x, lot, CbNowUs() + RecloudTriggerCore.kSliceUs) || (RtCrossOn() || x.Hh) && RtCrosses(x, box);
+        }
+
         // every holder is asked, by RtNpcHold's holder tests; one hold, one pass or one household Sim and nobody is asked to leave
         static bool OsMayClear(Lot lot, RtMovers m, Dictionary<Sim, bool> carriers, List<KeyValuePair<Sim, OsAnswer>> go, List<Sim> push)
         {
-            float[] b = new float[4];
-            float[] box = HpBox(lot, out b[0], out b[1], out b[2], out b[3]) ? b : null;
+            float[] box = OsBox(lot);
             int holders = 0, hold = 0, household = 0;
             RkScanBegin();
             sOsQueuedKeep = true;
@@ -284,10 +299,7 @@ namespace Ts3Fixes
                 {
                     Sim s = x.S;
                     if (s.HasBeenDestroyed) continue;
-                    if (CloudedRhCloudCore.StaysInside(RkHiddenOn(s, lot), false, RkStays(lot.LotId, s))) continue;
-                    bool on = s.LotCurrent == lot || RcSimUses(s, lot) != null;
-                    bool far = !on && box != null && (x.Routing || x.V != null) && !RecloudTriggerCore.BlindHolds(x.At.x, x.At.z, box, x.Hh, kCldFarM);
-                    if (!on && (far || !(RtRouteTo(x, lot, CbNowUs() + RecloudTriggerCore.kSliceUs) || ((RtCrossOn() || x.Hh) && RtCrosses(x, box))))) continue;
+                    if (!OsHolds(x, lot, box)) continue;
                     holders++;
                     string why;
                     if (CqHousehold(s, out why)) { household++; break; }

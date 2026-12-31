@@ -428,16 +428,27 @@ Clocks written by a question, read in code:
 - WooHoo (`OsSitWooHoo`): leave it in the question. The act (`OsSitActHolds`) comes only after the question says "may go", so a clock
   started only by the act would never start and the lot would hold for good. The record belongs to one situation object
   [inferred: EA makes a new one for each WooHoo].
-- Role hours (`OsRhMinutesHere`): OPEN, a small fault, and not one that a pure question alone would cure. A question notes a true
-  time on the lot, but the record stays when the Sim leaves. If he comes back and was not asked on another lot in between, the old time
-  counts and the "role transit" wait is skipped, so his role can be ended early. The scan's own questions do this too. Fix: drop the
-  record when the Sim is no longer on that lot (for example in `OsRhStep`).
+- Role hours (`OsRhMinutesHere`): FIXED. cc7f98f62c dropped the record of a Sim off the lot. That also dropped, on every step, the
+  record of a Sim that holds the lot without standing on it, so its "role transit" wait never ended and the lot stayed loaded.
+  bugfix/othersims-dropleft-1231: `DropLeft` keeps the record while the Sim is on the lot or `OsHolds` (the test `OsMayClear` asks
+  by) says it holds it.
+  Cost bound (review fix, 2026-12-31): the on-lot test is exact, every sim step. Off the lot only that Sim is scanned: at once when
+  first seen off, then every 2 s real time (`kOsRhScanUs`), at most 2 scans a step (`kOsRhScans`), longest overdue first; between
+  scans the last answer stands. Worst case a step: 2 one-Sim scans, each at most one route walk (about 1 ms or more for a
+  5000-node route [inferred]), plus one cheap read per record. A Sim that stopped holding is dropped within 2 s plus
+  ceil(R/2) sim steps (R = records off the lot, at most `kCqMemoMax`); a Sim first seen off the lot within ceil(R/2) steps. One
+  that stops holding and is back on the lot inside that window keeps its clock. The scan uses `RtMoversOf` and its own sample
+  cache, so the trigger's samples and cost lines are not touched. A read that throws drops that record only.
+  A scan of one is its own grouping: a lone passenger reads "no-driver" and holds, a lone driver misses its riders.
+  Cases: othersimsbehave group 6. Unproven: no game run, step cost not measured.
+  Review fix (2026-12-31): one record per Sim and lot (`OtherSimsRoleHoursCore.Key`), so a Sim on one lot and queued on another
+  keeps both clocks. Group 6 mutants 20/20, othersims mutations 50 all killed, ts3fixes Steam 1.67 compile ok.
+  Known limit: a driver that holds only through its riders loses its record (the scan of one misses them).
 
 ## Takeover from the Lenovo, 2026-12-31: role-hour clock, waitinglocals, teens question
 
 - cc7f98f62c role hours: the clock goes on the first sim step that finds the Sim off the lot, and on switch off. Cases in
-  HeldTest.cs ("left and back" is red without the removal). In the OsPass test driver a Sim who only uses a lot (not on it)
-  never gathers time there, so he stays held.
+  HeldTest.cs ("left and back" is red without the removal). The off-lot holder it left held for good: see "Role hours" above.
 - 7be44d3d61 waitinglocals: two causes, OneShotFunction (now OneShotFunctionTask) and the OsFvFindHook locals (walk moved to
   OsFvFind). A save while EndRole or Exit is pending or sleeping now drops the rest of it; the next scan asks again [inferred].
 - Teens in the police car: NOT BUILT, stopped at the open question of "Item 2" above. Does DriveToLotInServiceCar stop on an exit
@@ -523,8 +534,8 @@ Part 2 (teens) and part 3: NOT BUILT, no code changed. Read so far, for the next
   only if running; drive still queued: nothing; else a teen in Wait: Finished once), called from `OsPtWhy` only when act, state
   BringTeensHome, past the limit, not household (add `p.Worker`), not seen, police not held back, car alive (destroyed car: hold).
   The done bits go in a per-call dictionary cleared by `OsHeldReset`. Switch: the lane's `kCloudedOtherSims`.
-- Role hours: in `DropLeft`, mark `Stay.On` when `lotOf == Lot` and drop only when `On`; also set it at the ask (pass a bool to
-  `MinutesHere`, `|=`). run.ts mutant at its line 98 and HeldTest.cs need the never-on case.
+- Role hours: the `Stay.On` plan noted here was not used (a Sim that stops holding and holds again would keep the old time);
+  see "Role hours" above.
 - "docs/1043 G5" (CloudedOtherSimsVisitor.cs:142, CloudedOtherSimsRoleHours.cs:123): no G5 in 1043; the fact (a Task is never
   saved) is in this doc, "Takeover from the Lenovo", waitinglocals.
 

@@ -47,13 +47,14 @@ static class HeldTest
         Eq("leaving past the limit", HeldSimsCore.Police(false, null, false, "Leave", 120, 120), null);
         Eq("leaving past the limit, household teen", HeldSimsCore.Police(true, "household teen", false, "Leave", 120, 120), "household teen");
         // role hours: a Sim who leaves the lot and comes back starts again
-        var stays = new System.Collections.Generic.Dictionary<ulong, OtherSimsRoleHoursCore.Stay>();
+        var stays = new System.Collections.Generic.Dictionary<OtherSimsRoleHoursCore.Key, OtherSimsRoleHoursCore.Stay>();
         ulong at = 5;
-        OtherSimsRoleHoursCore.LotOf lotOf = delegate(object who) { return at; };
+        OtherSimsRoleHoursCore.Where where = delegate(object who, ulong lot) { return at == lot ? OtherSimsRoleHoursCore.kOnLot : OtherSimsRoleHoursCore.kOffLot; };
+        OtherSimsRoleHoursCore.Holds holds = delegate { return false; };
         Eq("first ask", OtherSimsRoleHoursCore.MinutesHere(stays, 1, "s", 5, 10), 0.0);
-        OtherSimsRoleHoursCore.DropLeft(stays, lotOf);
+        OtherSimsRoleHoursCore.DropLeft(stays, where, holds, 1, 1, 2);
         Eq("still there", OtherSimsRoleHoursCore.MinutesHere(stays, 1, "s", 5, 30), 20.0);
-        at = 0; OtherSimsRoleHoursCore.DropLeft(stays, lotOf); at = 5;
+        at = 0; OtherSimsRoleHoursCore.DropLeft(stays, where, holds, 1, 1, 2); at = 5;
         Eq("left and back", OtherSimsRoleHoursCore.MinutesHere(stays, 1, "s", 5, 200), 0.0);
         Eq("another lot", OtherSimsRoleHoursCore.MinutesHere(stays, 1, "s", 6, 300), 0.0);
         return bad == 0 ? 0 : 1;

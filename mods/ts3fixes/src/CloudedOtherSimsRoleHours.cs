@@ -17,7 +17,7 @@ namespace Ts3Fixes
 {
     public static partial class Fixes
     {
-        static readonly Dictionary<ulong, OtherSimsRoleHoursCore.Stay> sOsRhHere = new Dictionary<ulong, OtherSimsRoleHoursCore.Stay>();   // Sim: the lot it is asked on, since when
+        static readonly Dictionary<OtherSimsRoleHoursCore.Key, OtherSimsRoleHoursCore.Stay> sOsRhHere = new Dictionary<OtherSimsRoleHoursCore.Key, OtherSimsRoleHoursCore.Stay>();   // Sim and a lot it is asked on: since when
         static readonly Dictionary<Role, double> sOsRhLeft = new Dictionary<Role, double>();         // role: when we last ended it
         static readonly Dictionary<Role, Sim> sOsRhEnding = new Dictionary<Role, Sim>();             // EA's end asked for, body not faded yet
         static readonly Dictionary<Role, bool> sOsRhOwnPost = new Dictionary<Role, bool>();       // left from the lot of its own post, that lot not out yet
@@ -105,11 +105,46 @@ namespace Ts3Fixes
         static double OsRhMinutesHere(Sim s, Lot lot)
         {
             ulong id = s.SimDescription.SimDescriptionId;
-            if (sOsRhHere.Count >= kCqMemoMax && !sOsRhHere.ContainsKey(id)) sOsRhHere.Clear();
+            if (sOsRhHere.Count >= kCqMemoMax && !sOsRhHere.ContainsKey(new OtherSimsRoleHoursCore.Key(id, lot.LotId))) sOsRhHere.Clear();
             return OtherSimsRoleHoursCore.MinutesHere(sOsRhHere, id, s, lot.LotId, OsRhMin());
         }
 
-        static ulong OsRhLotOf(object who) { Sim s = (Sim)who; return s.HasBeenDestroyed || s.LotCurrent == null ? 0 : s.LotCurrent.LotId; }
+        // the record runs while the Sim is on the lot or still holds it by the test that asked. On the lot: exact, every step.
+        // Off the lot only that one Sim is scanned: at once when first seen off, then every kOsRhScanUs, at most kOsRhScans a step,
+        // longest overdue first; in between the last answer stands. So a Sim that stopped holding is dropped within
+        // kOsRhScanUs + ceil(records / kOsRhScans) steps (first seen off: ceil(records / kOsRhScans) steps). The scan of one is its
+        // own grouping: a lone passenger reads "no-driver" and holds (the record stays), a lone driver misses its riders (dropped)
+        const long kOsRhScanUs = 2000000;
+        const int kOsRhScans = 2;
+
+        static int OsRhWhere(object who, ulong id)
+        {
+            try
+            {
+                Sim s = (Sim)who;
+                if (s.HasBeenDestroyed) return OtherSimsRoleHoursCore.kGone;
+                return s.LotCurrent != null && s.LotCurrent.LotId == id ? OtherSimsRoleHoursCore.kOnLot : OtherSimsRoleHoursCore.kOffLot;
+            }
+            catch (Exception) { return OtherSimsRoleHoursCore.kGone; }   // unreadable: the clock restarts
+        }
+
+        static bool OsRhHolds(object who, ulong id)
+        {
+            bool quiet = sRtNoCount;
+            long walk = sRtWalkUs;
+            Dictionary<object, RecloudTriggerCore.Sampled> own = sRtOwnSamples;
+            sRtNoCount = true;   // the route counters, sample cache and cost lines are the trigger's own questions only
+            sRtOwnSamples = new Dictionary<object, RecloudTriggerCore.Sampled>(new RcByRef());
+            try
+            {
+                Lot lot = LotManager.GetLot(id);
+                if (lot == null) return false;
+                foreach (RtMover x in RtMoversOf(new Sim[] { (Sim)who }).L) return OsHolds(x, lot, OsBox(lot));
+                return false;
+            }
+            catch (Exception) { return false; }   // unreadable: the clock restarts
+            finally { sRtNoCount = quiet; sRtWalkUs = walk; sRtOwnSamples = own; }
+        }
 
         internal static bool OsRhLeave(Sim s, Lot lot, int type)
         {
@@ -131,7 +166,7 @@ namespace Ts3Fixes
             if (sOsRhEnding.Count == 0 && sOsRhLeft.Count == 0 && !Instantiator.kCloudedOtherSims) return;
             try
             {
-                OtherSimsRoleHoursCore.DropLeft(sOsRhHere, OsRhLotOf);   // every step: a round is long enough at high speed to leave and be back
+                OtherSimsRoleHoursCore.DropLeft(sOsRhHere, OsRhWhere, OsRhHolds, CbNowUs(), kOsRhScanUs, kOsRhScans);   // every step: a round is long enough at high speed to leave and be back
                 OsRhFinish();
                 long now = CbNowUs();
                 if (now < sOsRhNext) return;
