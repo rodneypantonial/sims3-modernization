@@ -60,3 +60,23 @@ it lands): `"stepLimit": { "maxMs": 300, "why": "reason text" }`; no key = 200.
 - Repro: `public static string CloudingStepHarness(string ms)` (reflect_call, clamp 1000): busy wait inside CsBegin / CsEnd(kRepro);
   smoke job with `expectFail` + `expectFailSeen` on `clouding-step: ms=.* path=repro .* state=play`.
 - Native flush line: native cannot tell the state; left open.
+
+## Fourth agent (2026-12-31): this replaces the item 3 and 4 notes above
+- Item 3 BUILT (6a59747e1a): `stepVerdict` in `tools/harness/queue.ts`; job key `stepLimit: {maxMs > 200, why}` is now accepted.
+  play or unknown over the limit = FAIL; all step lines listed; a job expecting clouding work (stepLimit key, "cloud"/"desim"/"far-sim"
+  in id, logRequire or run, or re-cloud work lines) with no `clouding-step summary:` = HOLLOW. `queue.ts --self-check` rc 0, the four
+  new mutants killed (run by hand on a copy of each replacement, 600 s each).
+- Item 4 HALF (721bf8356d): harness op `CloudedBornCheck("stepstall:<ms>")` (1 to 1000 ms, path=repro, test only). `build-fixes.ts`
+  rc 0 for Steam 1.67 and EA 1.69 (`TS3_REF_DIR` must be an ABSOLUTE path).
+- LEFT for item 4: (a) repro `cloud-step-stall` in `tools/harness/repros.json` (save Baseline-SV-Spring): `set_speed` `{"speed":"normal"}`,
+  then `reflect_call` `{"path":"Ts3Fixes.Fixes.CloudedBornCheck","args":["stepstall:250"]}` with mustMatch `^cloudedborn: stepstall 250 ms$`.
+  (b) Build the EA package (last EA run leaves it at `build/ts3fixes.package`), copy to
+  `game-copy/ts3fixes.package.steplimit-1231-ea169`, register with `tools/builds.ts add` then `register steplimit-1231-ea169 --lineage clouding-steplimit`.
+  (c) Queue `tools/harness/queues/cloud-step-stall-smoke-1231-ea.json`, modelled on `grave-save-1231-ea.json` (asi, iniBase, agentPackage
+  `clfinal1231d-ea169`), `gateBranch` this branch, job: `expectFail: true`, `logRequire` and `expectFailSeen`
+  `clouding-step: ms=[0-9.]+ path=repro .*state=play`, also require `clouding-step summary: `, regexCases for both.
+  (d) `queue.ts <file> --dry-run`, `test-audit.ts`. Do not start it. (e) Rerun selftests that anchor on `CloudedBornCheck` / `CloudedStep`.
+
+## Open (unchanged)
+Rest of item 2: visitor check, far-Sim frame and scans, far take and return, direct page-ins; native flush lines. Also `cloudedcensus`
+red, mutants of items 1 and 2, gate, PLAN.md and docs/index.md entries.
