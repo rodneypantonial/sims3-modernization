@@ -50,8 +50,8 @@ The timers work in the later lane builds (table above). For the failed builds th
 - The 153-object lot paged out once on 12-28, through the born second pass; an on-demand page-out of it is not proven.
 
 ## Not done
-1. No game run. Repin the queue to the final build first: today it pins clouding-final-1229b, which has the lap line but no `recloud-write lot=` line
-   (so the queue does not require that line; read it with log-lines.ts).
+1. No game run. The queue pins clfinal1231d-ea169 (set by hand: repin.ts did not finish in several minutes and was stopped). Repin when a newer final build exists.
+   The `recloud-write lot=` line (native split) is not required by the queue; read it with log-lines.ts.
 2. No shadow arms: `recloud-hash` (1 against 8 threads) is not measured by this queue.
 3. Version bump, builds, suites recloud and cloudedidentity.
 

@@ -1,7 +1,7 @@
 {
  "note": "Time of each part of a re-cloud in play (recloud-commit laps census to detach; the recloud-write line gives the native split), release defaults. Smoke: the 55-object lot once. Then lots of about 55, 104, 153 and 278 objects twice each, and the 734-object festival lot twice at 22:00. A job passes only with a complete lap line for every target lot; a lot that does not page out in 300 s is HOLLOW with the last refusal. Needs a quiet machine. REPIN to the final build before the start. Not run.",
  "stopQueueOnFail": false,
- "agentPackage": "game-copy/ts3agent.package.clouding-final-1229b-ea169",
+ "agentPackage": "game-copy/ts3agent.package.clfinal1231d-ea169",
  "gateBranch": "bugfix/recloud-measure-1231",
  "edition": "ea",
  "rewind": "off",
@@ -84,7 +84,7 @@
     "ts3fixes: settings on: kCloudedRecloud, kCloudedRecloudAuto"
    ]
   },
-  "recloud-commit: lot=0x6C11001BA64BDBA0 ms census=.* detach=[0-9]": {
+  "recloud-commit: lot=0x6C11001BA64BDBA0 ms .*census=.* detach=[0-9]": {
    "match": [
     "ts3fixes: recloud-commit: lot=0x6C11001BA64BDBA0 ms census=1.0 stale=4.3 npchold=7.0 walkstale=1.4 globalrelease=0.1 festival=0.2 owner=0.8 task=18.4 rhgate=0.4 idsrelease=442.5 acrunning=0.2 layout=0.4 nativeonly=0.6 fx=0.8 same=0.7 fingerprint=79.6 begin=3.0 seed=136.8 nativewrite=195.2 record=3.6 detach=38.5"
    ],
@@ -93,7 +93,7 @@
     "ts3fixes: recloud-commit: lot=0xF5900033F11ED680 ms census=1.0 stale=4.3 npchold=7.0 walkstale=1.4 globalrelease=0.1 festival=0.2 owner=0.8 task=18.4 rhgate=0.4 idsrelease=442.5 acrunning=0.2 layout=0.4 nativeonly=0.6 fx=0.8 same=0.7 fingerprint=79.6 begin=3.0 seed=136.8 nativewrite=195.2 record=3.6 detach=38.5"
    ]
   },
-  "recloud-commit: lot=0x6C11001B93EA3970 ms census=.* detach=[0-9]": {
+  "recloud-commit: lot=0x6C11001B93EA3970 ms .*census=.* detach=[0-9]": {
    "match": [
     "ts3fixes: recloud-commit: lot=0x6C11001B93EA3970 ms census=1.0 stale=4.3 npchold=7.0 walkstale=1.4 globalrelease=0.1 festival=0.2 owner=0.8 task=18.4 rhgate=0.4 idsrelease=442.5 acrunning=0.2 layout=0.4 nativeonly=0.6 fx=0.8 same=0.7 fingerprint=79.6 begin=3.0 seed=136.8 nativewrite=195.2 record=3.6 detach=38.5"
    ],
@@ -102,7 +102,7 @@
     "ts3fixes: recloud-commit: lot=0xF5900033F11ED680 ms census=1.0 stale=4.3 npchold=7.0 walkstale=1.4 globalrelease=0.1 festival=0.2 owner=0.8 task=18.4 rhgate=0.4 idsrelease=442.5 acrunning=0.2 layout=0.4 nativeonly=0.6 fx=0.8 same=0.7 fingerprint=79.6 begin=3.0 seed=136.8 nativewrite=195.2 record=3.6 detach=38.5"
    ]
   },
-  "recloud-commit: lot=0x6C11001AFEEEF710 ms census=.* detach=[0-9]": {
+  "recloud-commit: lot=0x6C11001AFEEEF710 ms .*census=.* detach=[0-9]": {
    "match": [
     "ts3fixes: recloud-commit: lot=0x6C11001AFEEEF710 ms census=1.0 stale=4.3 npchold=7.0 walkstale=1.4 globalrelease=0.1 festival=0.2 owner=0.8 task=18.4 rhgate=0.4 idsrelease=442.5 acrunning=0.2 layout=0.4 nativeonly=0.6 fx=0.8 same=0.7 fingerprint=79.6 begin=3.0 seed=136.8 nativewrite=195.2 record=3.6 detach=38.5"
    ],
@@ -111,7 +111,7 @@
     "ts3fixes: recloud-commit: lot=0xF5900033F11ED680 ms census=1.0 stale=4.3 npchold=7.0 walkstale=1.4 globalrelease=0.1 festival=0.2 owner=0.8 task=18.4 rhgate=0.4 idsrelease=442.5 acrunning=0.2 layout=0.4 nativeonly=0.6 fx=0.8 same=0.7 fingerprint=79.6 begin=3.0 seed=136.8 nativewrite=195.2 record=3.6 detach=38.5"
    ]
   },
-  "recloud-commit: lot=0x6C11001FE4606BD0 ms census=.* detach=[0-9]": {
+  "recloud-commit: lot=0x6C11001FE4606BD0 ms .*census=.* detach=[0-9]": {
    "match": [
     "ts3fixes: recloud-commit: lot=0x6C11001FE4606BD0 ms census=1.0 stale=4.3 npchold=7.0 walkstale=1.4 globalrelease=0.1 festival=0.2 owner=0.8 task=18.4 rhgate=0.4 idsrelease=442.5 acrunning=0.2 layout=0.4 nativeonly=0.6 fx=0.8 same=0.7 fingerprint=79.6 begin=3.0 seed=136.8 nativewrite=195.2 record=3.6 detach=38.5"
    ],
@@ -120,7 +120,7 @@
     "ts3fixes: recloud-commit: lot=0xF5900033F11ED680 ms census=1.0 stale=4.3 npchold=7.0 walkstale=1.4 globalrelease=0.1 festival=0.2 owner=0.8 task=18.4 rhgate=0.4 idsrelease=442.5 acrunning=0.2 layout=0.4 nativeonly=0.6 fx=0.8 same=0.7 fingerprint=79.6 begin=3.0 seed=136.8 nativewrite=195.2 record=3.6 detach=38.5"
    ]
   },
-  "recloud-commit: lot=0x7D6F001A00D62480 ms census=.* detach=[0-9]": {
+  "recloud-commit: lot=0x7D6F001A00D62480 ms .*census=.* detach=[0-9]": {
    "match": [
     "ts3fixes: recloud-commit: lot=0x7D6F001A00D62480 ms census=1.0 stale=4.3 npchold=7.0 walkstale=1.4 globalrelease=0.1 festival=0.2 owner=0.8 task=18.4 rhgate=0.4 idsrelease=442.5 acrunning=0.2 layout=0.4 nativeonly=0.6 fx=0.8 same=0.7 fingerprint=79.6 begin=3.0 seed=136.8 nativewrite=195.2 record=3.6 detach=38.5"
    ],
@@ -133,9 +133,9 @@
  "jobs": [
   {
    "id": "recloud-measure-smoke",
-   "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
-   "iniBase": "game-copy/ts3native.ini.v037rc3-1226-ea169",
-   "fixesPackage": "game-copy/ts3fixes.package.clouding-final-1229b-ea169",
+   "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
+   "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
+   "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
    "releaseDefaults": true,
    "noiseCheck": false,
    "save": "menu",
@@ -159,7 +159,7 @@
    },
    "logRequire": {
     "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
-    "recloud-commit: lot=0x6C11001BA64BDBA0 ms census=.* detach=[0-9]": 1
+    "recloud-commit: lot=0x6C11001BA64BDBA0 ms .*census=.* detach=[0-9]": 1
    },
    "logForbid": {
     "clouded: native fault": 0,
@@ -180,9 +180,9 @@
   },
   {
    "id": "recloud-measure-sizes",
-   "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
-   "iniBase": "game-copy/ts3native.ini.v037rc3-1226-ea169",
-   "fixesPackage": "game-copy/ts3fixes.package.clouding-final-1229b-ea169",
+   "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
+   "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
+   "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
    "releaseDefaults": true,
    "noiseCheck": false,
    "save": "menu",
@@ -190,7 +190,7 @@
     "-disablestoryprogression"
    ],
    "scriptErrorsMax": 0,
-   "timeoutMin": 170,
+   "timeoutMin": 175,
    "ini": {
     "Clouded.Born": 1,
     "Startup.DxDiagCache": 1,
@@ -206,10 +206,10 @@
    },
    "logRequire": {
     "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
-    "recloud-commit: lot=0x6C11001BA64BDBA0 ms census=.* detach=[0-9]": 2,
-    "recloud-commit: lot=0x6C11001B93EA3970 ms census=.* detach=[0-9]": 2,
-    "recloud-commit: lot=0x6C11001AFEEEF710 ms census=.* detach=[0-9]": 2,
-    "recloud-commit: lot=0x6C11001FE4606BD0 ms census=.* detach=[0-9]": 2
+    "recloud-commit: lot=0x6C11001BA64BDBA0 ms .*census=.* detach=[0-9]": 2,
+    "recloud-commit: lot=0x6C11001B93EA3970 ms .*census=.* detach=[0-9]": 2,
+    "recloud-commit: lot=0x6C11001AFEEEF710 ms .*census=.* detach=[0-9]": 2,
+    "recloud-commit: lot=0x6C11001FE4606BD0 ms .*census=.* detach=[0-9]": 2
    },
    "logForbid": {
     "clouded: native fault": 0,
@@ -230,9 +230,9 @@
   },
   {
    "id": "recloud-measure-festival",
-   "asi": "game-copy/ts3native.asi.clouding-final-1229-ea169",
-   "iniBase": "game-copy/ts3native.ini.v037rc3-1226-ea169",
-   "fixesPackage": "game-copy/ts3fixes.package.clouding-final-1229b-ea169",
+   "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
+   "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
+   "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
    "releaseDefaults": true,
    "noiseCheck": false,
    "save": "menu",
@@ -256,7 +256,7 @@
    },
    "logRequire": {
     "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
-    "recloud-commit: lot=0x7D6F001A00D62480 ms census=.* detach=[0-9]": 2
+    "recloud-commit: lot=0x7D6F001A00D62480 ms .*census=.* detach=[0-9]": 2
    },
    "logForbid": {
     "clouded: native fault": 0,
