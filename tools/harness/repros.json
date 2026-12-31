@@ -214874,8 +214874,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 90,
-          "sameMaxS": 90
+          "oneFlip": "release job answer: recloud-poll repeats one running-job text until the job writes its result",
+          "maxS": 90
         },
         "note": "born row for the later steps: the first Sarcophagus lot of game 1; a refusal names why"
       },
@@ -438610,8 +438610,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300,
-          "sameMaxS": 300
+          "oneFlip": "release of the second lot: recloud-poll repeats one running-job text until the out result is written",
+          "maxS": 300
         }
       },
       {
@@ -439628,8 +439628,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300,
-          "sameMaxS": 300
+          "oneFlip": "release of the second lot: recloud-poll repeats one running-job text until the out result is written",
+          "maxS": 300
         }
       },
       {
@@ -525932,8 +525932,8 @@
             }
           ],
           "everyS": 10,
+          "oneFlip": "arming the home-wake case answers once; until then the check gives the same not-ready text",
           "maxS": 300,
-          "sameMaxS": 300,
           "hollow": "no placeholder 310 m or more from every viewer"
         },
         "note": "a resident held as a placeholder, 310 m or more from every viewer"
@@ -525981,8 +525981,8 @@
             }
           ],
           "everyS": 5,
+          "oneFlip": "home-wake lot state is a set of flags; the wanted in/noph/seenout values appear once, with no step count towards them",
           "maxS": 120,
-          "sameMaxS": 120,
           "hollow": "the lot did not go out with a placeholder take"
         },
         "note": "lot out, take without placeholder"
@@ -526033,8 +526033,8 @@
             }
           ],
           "everyS": 5,
+          "oneFlip": "home-wake lot state is a set of flags; the wanted in/noph/seenout values appear once, with no step count towards them",
           "maxS": 120,
-          "sameMaxS": 120,
           "hollow": "the lot did not page back in"
         },
         "note": "lot back in"
@@ -526567,8 +526567,8 @@
             }
           ],
           "everyS": 10,
+          "oneFlip": "arming the home-wake case answers once; until then the check gives the same not-ready text",
           "maxS": 300,
-          "sameMaxS": 300,
           "hollow": "no placeholder 310 m or more from every viewer"
         },
         "note": "a resident held as a placeholder, 310 m or more from every viewer"
@@ -526616,8 +526616,8 @@
             }
           ],
           "everyS": 5,
+          "oneFlip": "home-wake lot state is a set of flags; the wanted in/noph/seenout values appear once, with no step count towards them",
           "maxS": 120,
-          "sameMaxS": 120,
           "hollow": "the lot did not go out with a placeholder take"
         },
         "note": "lot out, take without placeholder"
@@ -526668,8 +526668,8 @@
             }
           ],
           "everyS": 5,
+          "oneFlip": "home-wake lot state is a set of flags; the wanted in/noph/seenout values appear once, with no step count towards them",
           "maxS": 120,
-          "sameMaxS": 120,
           "hollow": "the lot did not page back in"
         },
         "note": "lot back in"
@@ -532507,8 +532507,8 @@
             }
           ],
           "everyS": 5,
+          "oneFlip": "ErrorTrap load-scan flag goes from scan=0 to scan=1 once; the other fields of the answer do not count towards it",
           "maxS": 600,
-          "sameMaxS": 570,
           "hollow": "the flag did not fire: ErrorTrap's load scan never emptied its silent list (or the flag did not survive the load)"
         },
         "waitS": 20
@@ -533311,8 +533311,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330,
-          "sameMaxS": 330
+          "oneFlip": "the polled dialog title is absent until the one dialog opens; nothing counts up before it",
+          "maxS": 330
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -533871,8 +533871,8 @@
             }
           ],
           "everyS": 2,
+          "oneFlip": "release job answer: recloud-poll repeats one running-job text until the job writes its result",
           "maxS": 90,
-          "sameMaxS": 90,
           "hollow": "no re-cloud answer for the picked lot in 90 s (slow drop)"
         },
         "note": "re-cloud the picked lot (now paged in, plants with their OnCreation growth alarms): kCloudedAlarmCarry captures its persisted alarms before the drop"
@@ -533913,9 +533913,9 @@
             }
           ],
           "everyS": 2,
+          "oneFlip": "release job answer: recloud-poll repeats one running-job text until the job writes its result",
           "maxS": 120,
-          "hollow": "no venue lot re-clouded (the last answer names the refusal)",
-          "sameMaxS": 120
+          "hollow": "no venue lot re-clouded (the last answer names the refusal)"
         },
         "note": "one born venue lot out before the clock jumps: the catch-up at its page-in runs EA spawner triggers"
       },
@@ -534238,9 +534238,9 @@
             }
           ],
           "everyS": 2,
+          "oneFlip": "release job answer: recloud-poll repeats one running-job text until the job writes its result",
           "maxS": 120,
-          "hollow": "no venue lot re-clouded (the last answer names the refusal)",
-          "sameMaxS": 120
+          "hollow": "no venue lot re-clouded (the last answer names the refusal)"
         },
         "note": "forces a born community lot for the wildflower check (clouded-spawner-sv)"
       },
@@ -539104,8 +539104,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 120,
-          "sameMaxS": 120
+          "oneFlip": "release job answer: recloud-poll repeats one running-job text until the job writes its result",
+          "maxS": 120
         }
       },
       {
@@ -539854,8 +539854,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 90,
-          "sameMaxS": 90
+          "oneFlip": "release job answer: recloud-poll repeats one running-job text until the job writes its result",
+          "maxS": 90
         },
         "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
       },
@@ -540240,8 +540240,8 @@
             }
           ],
           "everyS": 3,
+          "oneFlip": "houseboat unit release: recloud-poll repeats one running-job text until the unit result is written",
           "maxS": 150,
-          "sameMaxS": 150,
           "hollow": "the NPC houseboat unit was not re-clouded in 150 s"
         },
         "note": "deck out before the sail; the sail still finds the hull"
@@ -540352,8 +540352,8 @@
             }
           ],
           "everyS": 3,
+          "oneFlip": "houseboat unit release: recloud-poll repeats one running-job text until the unit result is written",
           "maxS": 150,
-          "sameMaxS": 150,
           "hollow": "the NPC houseboat unit was not re-clouded in 150 s"
         },
         "note": "the first unit can page in when its boat docks near the camera: deck out again before the second sail"
@@ -541952,8 +541952,8 @@
             }
           ],
           "everyS": 10,
+          "oneFlip": "arming the home-wake case answers once; until then the check gives the same not-ready text",
           "maxS": 300,
-          "sameMaxS": 300,
           "hollow": "no placeholder 310 m or more from every viewer"
         },
         "note": "a resident held as a placeholder, 310 m or more from every viewer"
@@ -542041,8 +542041,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 120,
-          "sameMaxS": 120
+          "oneFlip": "arming the refusal case answers once",
+          "maxS": 120
         },
         "note": "force the refusal for good"
       },
@@ -542646,8 +542646,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 90,
-          "sameMaxS": 90
+          "oneFlip": "release job answer: recloud-poll repeats one running-job text until the job writes its result",
+          "maxS": 90
         },
         "note": "send one loaded NPC home out, so the random host's home is likely born; a refusal ends the wait"
       },
