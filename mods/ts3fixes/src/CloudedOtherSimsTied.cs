@@ -19,7 +19,7 @@ namespace Ts3Fixes
         {
             OsAnswer a;
             string tie;
-            try { if (OsRideHold(s, out a)) return a; tie = OsTie(s); }
+            try { if (OsRideHold(s, lot, out a)) return a; tie = OsTie(s); }
             catch (Exception) { tie = OtherSimsMoverCore.Tie(true, false, false, false, false, false, false, false); }
             if (tie != null) return OsHold(OtherSimsCore.kTied, tie);
             a = new OsAnswer(); a.Type = OtherSimsCore.kNotMine; a.Act = OtherSimsCore.kPass; a.Why = "no tie";
@@ -34,7 +34,7 @@ namespace Ts3Fixes
             Household hh = Household.ActiveHousehold;
             if (d == null || hh == null) return OtherSimsMoverCore.Tie(true, false, false, false, false, false, false, false);
             return OtherSimsMoverCore.Tie(false, HhLinkedNpc(s, s.CurrentInteraction), OsInSituation(s), TieGuest(s, d, hh), TiePhone(hh),
-                OsQueuedOnHousehold(s), FqOppTie(hh, s), d.IsPregnant);
+                OsQueuedOnHousehold(s), FqOppTie(hh, s), OsPregHolds(d));
         }
 
         static bool OsInSituation(Sim s)
@@ -56,3 +56,9 @@ namespace Ts3Fixes
         }
     }
 }
+// mutant: ["situation list skipped","foreach (Situation x in s.Autonomy.SituationComponent.Situations)","foreach (Situation x in new Situation[0])"]
+// mutant: ["situation null test inverted","if (x != null && OtherSimsMoverCore","if (x == null && OtherSimsMoverCore"]
+// mutant: ["queue list skipped","foreach (InteractionInstance i in s.InteractionQueue.InteractionList)","foreach (InteractionInstance i in new InteractionInstance[0])"]
+// mutant: ["queue target read as null","Sim t = i == null ? null : i.Target as Sim;","Sim t = null;"]
+// mutant: ["queue target null test inverted","if (t != null && t != s","if (t == null && t != s"]
+// mutant: ["no tie answered as leave","a.Act = OtherSimsCore.kPass; a.Why = \"no tie\";","a.Act = OtherSimsCore.kLeave; a.Why = \"no tie\";"]

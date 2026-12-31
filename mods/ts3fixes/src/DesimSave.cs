@@ -117,6 +117,7 @@ namespace Ts3Fixes
         static readonly ClearNpcCore sDsStrict = new ClearNpcCore();
         static bool DsBuild(SimDescription d, string what, Vector3 at, DsMakeFn build)
         {
+            OsPregCount(d);
             Sim made = null;
             DsRec had = DsRecOf(d.SimDescriptionId);
             bool ok;
@@ -165,6 +166,7 @@ namespace Ts3Fixes
         {
             if (!DsHasSim(d)) return;
             FcOnCreation(d);   // DsBuilt and the far career hand-back
+            OppResume(d, d.CreatedSim);
             if (sUdStash.Count > 0) UdRestore(d.CreatedSim);
             if (sUdCar.Count > 0) UdCarBack(d, d.CreatedSim);
             DsBedsBack(d);
@@ -489,7 +491,7 @@ namespace Ts3Fixes
                 DsRec c;
                 bool lost = d != null && sDs.TryGetValue(d.SimDescriptionId, out c) && c.Lost;
                 return UD.SaveDecide(d == null || DsHasSim(d), player, home != null && UdAway(d, home), d != null && (!d.IsValidDescription || (d.IsDead && !d.IsPlayableGhost)),
-                    FarSimT4Core.OddAtSave(lost, d != null && (home == null || d.AssignedRole != null || d.IsGenie || d.IsImaginaryFriend)));
+                    FarSimT4Core.OddAtSave(lost, d != null && (home == null || d.AssignedRole != null || (d.IsGenie && !OsFreeGenie(d)) || d.IsImaginaryFriend)));
             }
             catch (Exception) { return UD.kRsUnsure; }   // unreadable: not touched, and the save refuses (it may be an NPC we removed)
         }
