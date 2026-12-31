@@ -49,7 +49,7 @@ ${block}
     if (got != want) { Console.WriteLine("FAIL barrier " + what + ": " + got); bad++; } }
   static int Main() {
     Case("game save: old save kept, new name, told", false, false, "save", false, "Ann", "11 keep=True sim=Ann told=1 trip= warn=");
-    Case("trip goes through, told", true, false, "save", false, "Ann", "0 keep=False sim= told=0 trip=Ann warn=");
+    Case("trip goes through, told", true, false, "save", false, "Ann", "0 keep=False sim= told=0 trip= warn=Ann");
     Case("town move goes through", false, true, "save", false, "Ann", "0 keep=False sim= told=0 trip=Ann warn=");
     Case("hold writes nothing, no notice", false, false, "hold", false, "Ann", "0 keep=False sim= told=0 trip= warn=");
     Case("no new name left: written with a warning", false, false, "save", true, "Ann", "0 keep=False sim= told=0 trip= warn=Ann");

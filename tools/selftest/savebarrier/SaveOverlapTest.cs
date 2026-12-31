@@ -355,16 +355,16 @@ namespace Ts3Fixes
             }
 
             // a trip that loses a Sim: written behind one copy, one notice; a failed copy does not stop it; no loss: neither
-            foreach (string row in new[] { "loss", "copy fails", "no loss" })
+            foreach (string row in new[] { "loss", "loss and a late one", "copy fails", "no loss" })
             {
-                World("trip, " + row); if (row != "no loss") sWantRefuse.Add("A"); CloudedIc.sCopy = row == "copy fails" ? -1 : 1; CloudedIc.sFrom = ""; sRefusedTexts = 0;
+                World("trip, " + row); if (row != "no loss") sWantRefuse.Add("A"); if (row == "loss and a late one") sWantUnmade.Add("A"); CloudedIc.sCopy = row == "copy fails" ? -1 : 1; CloudedIc.sFrom = ""; sRefusedTexts = 0;
                 a = Start("A", true, "travel"); Resume(a);
                 Check("trip written: " + a.Result, a.Result == 0 && sWritten.Contains("A"));
-                Is("notices", string.Join("|", sNotices.ToArray()), row == "no loss" ? "" : "trip lost a Sim" + SbCopyText(CloudedIc.sCopy));
+                Is("notices", string.Join("|", sNotices.ToArray()), row == "no loss" ? "" : "trip lost a Sim" + (row == "loss and a late one" ? ", Ann" : "") + SbCopyText(CloudedIc.sCopy));
                 Is("copy of the old save asked", CloudedIc.sFrom, row == "no loss" ? "" : "trip.sims3");
-                Is("copy made", SaveRun.Cur.sSgCopied.ToString(), (row == "loss").ToString());
+                Is("copy made", SaveRun.Cur.sSgCopied.ToString(), row.StartsWith("loss").ToString());
                 Is("no second text", sRefusedTexts.ToString(), "0");
-                sWantRefuse.Remove("A"); CloudedIc.sCopy = 1;
+                sWantRefuse.Remove("A"); sWantUnmade.Remove("A"); CloudedIc.sCopy = 1;
             }
 
             // the options menu's second save: waits for the first; still running after the wait it is refused and told
