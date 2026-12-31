@@ -42,6 +42,7 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, long> sRtBusyAt = new Dictionary<ulong, long>();     // lot -> last scan it was busy / skipped (us)
         static readonly Dictionary<ulong, long> sRtCoolUntil = new Dictionary<ulong, long>();  // lot -> not asked again before (us)
         static readonly Dictionary<ulong, int> sRtPhTries = new Dictionary<ulong, int>();   // lot -> placeholder retries in a row
+        static readonly Dictionary<ulong, int> sRtGapRow = new Dictionary<ulong, int>();   // lot -> gap cancels in a row
 
         // one trigger round (scan -> walks -> facts -> one pre-check per step); null between rounds
         // per lot, this world: triggered outs (Outs: the last kMaxOutsHour, us), page-ins after them, time of the last page-in of any cause
@@ -53,7 +54,7 @@ namespace Ts3Fixes
         // CbPageIn, success: any cause (arrival, preload ring, scan, harness)
         static void RtIn(ulong id, string why)
         {
-            RtLot l = RtOf(id); long now = CbNowUs();
+            RtLot l = RtOf(id); long now = CbNowUs(); sRtGapRow.Remove(id);
             l.InAt = now;
             if (!l.Out) return;
             l.Out = false; l.In++; sRtIns++;
@@ -182,7 +183,7 @@ namespace Ts3Fixes
         static string RtDistText() { return " out-m=" + (int)RtOutM() + " cam-m=" + (int)RtCamM(); }
 
         // RcWorldLoaded: a new world forgets every clock (a re-entered lot starts idle from its first scan)
-        static void RtReset() { VcReset(); sRtSum.Clear(); sRtSkip.Clear(); sRtSumAt = 0; sRtBusyAt.Clear(); sRtCoolUntil.Clear(); sRtPhTries.Clear(); sRtLots.Clear(); sRtSlow.Clear(); sRtSamples.Clear(); sRtSmpUs = sRtSmpMax = sRtSmpAt = 0; sRtSmpHolds = 0; sRtDist[0] = sRtDist[1] = 0; sRtPending = 0; sRtFresh = null; sRtNextScan = 0; sRtNow = false; sRtLast = "none"; sRtRound = null; RvReset(); }
+        static void RtReset() { VcReset(); sRtSum.Clear(); sRtSkip.Clear(); sRtSumAt = 0; sRtBusyAt.Clear(); sRtCoolUntil.Clear(); sRtPhTries.Clear(); sRtGapRow.Clear(); sRtLots.Clear(); sRtSlow.Clear(); sRtSamples.Clear(); sRtSmpUs = sRtSmpMax = sRtSmpAt = 0; sRtSmpHolds = 0; sRtDist[0] = sRtDist[1] = 0; sRtPending = 0; sRtFresh = null; sRtNextScan = 0; sRtNow = false; sRtLast = "none"; sRtRound = null; RvReset(); }
 
         static void RtMax(int slot, long us)
         {
@@ -1029,7 +1030,7 @@ namespace Ts3Fixes
             string outs = "";
             if (a == 0)
             {
-                c[kRt + 2]++; sRtBusyAt.Remove(id); sRtCoolUntil.Remove(id); sRtSlow.Remove(id);
+                c[kRt + 2]++; sRtBusyAt.Remove(id); sRtCoolUntil.Remove(id); sRtSlow.Remove(id); sRtGapRow.Remove(id);
                 RtLot l = RtOf(id); Lot lot = LotManager.GetLot(id);
                 l.Home = lot != null && lot.Household != null; if (l.Home) sRtHomeOuts++;
                 l.N++; l.Out = true; l.OutAt = now; l.Outs.Add(now);
@@ -1037,7 +1038,7 @@ namespace Ts3Fixes
                 RtNcLotOut(id); VcLotOut(id);
                 outs = " home=" + (l.Home ? 1 : 0) + " n=" + l.N + " hour=" + RecloudTriggerCore.InHour(l.Outs, now);
             }
-            else { c[kRt + 3]++; sRtCoolUntil[id] = now + (long)(RecloudTriggerCore.CooldownS(a) * 1e6); }
+            else { c[kRt + 3]++; sRtCoolUntil[id] = now + (long)(RecloudTriggerCore.AfterWaitS(sRtGapRow, id, own, a) * 1e6); }
             string ans = own ?? "none";
             RtSumAdd(a == 0 ? null : ans, id);
             sRtLast = "lot=0x" + id.ToString("X16") + " " + (a == 0 ? "out" : a == 2 ? "retry" : "stays") + outs + " answer=" + (ans.Length > 160 ? ans.Substring(0, 160) : ans) + (a == 0 ? RtDistText() : "");

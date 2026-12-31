@@ -986,6 +986,16 @@ namespace Ts3Fixes
             return added == 0 && gone == 0 && !kept ? null : "added=" + added + " gone=" + gone + " kept-changed=" + (kept ? 1 : 0);
         }
 
+        // the lot's timers at the page write and before the detach: one that fired, came, went or moved in the gap is in neither the page
+        // nor the capture as it should be. null list = could not be read, counts as a difference; null answer = same
+        public static string TimerDiff(List<KeyValuePair<object, long>> was, List<KeyValuePair<object, long>> now)
+        {
+            if (was == null || now == null) return "timers unreadable";
+            bool same = was.Count == now.Count;
+            for (int i = 0; same && i < was.Count; i++) same = ReferenceEquals(was[i].Key, now[i].Key) && was[i].Value == now[i].Value;
+            return same ? null : "timers changed " + was.Count + ">" + now.Count;
+        }
+
         public static List<ulong> MoveLast(List<ulong> ids, Predicate<ulong> last)
         {
             List<ulong> r = new List<ulong>(ids.Count), tail = new List<ulong>();

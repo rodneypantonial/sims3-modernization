@@ -147,3 +147,20 @@ Queues: `recloud-commit-sizes-rerun2-1230-ea` (release pins, stamp off) first, t
 
 - A busy lot refuses every round (something linked changes during the slices); backoff not checked.
 - Recheck cost not measured; it may pass 50 ms on a big lot or in a very big world (estimate above), as may the one `GetObjects` call.
+
+## Gap detach (`cloudedrecloudgapdetach`, default OFF, NOT RUN in game)
+
+Rules and cancel path: docs/handoff/recloud-detach-1231.md. Alarms are captured at the detach, after the compare; the gap only holds the Global timers.
+
+### Pre-mortem (gap detach)
+
+- A cancelled gap loses the lot's Global timers (the fault fixed in 21300558ad). Queue job 2 requires `global=` above 0 at the take-out after the cancel.
+- A held Global timer is not given back on a cancel or a save flush, and fires very late.
+- The game changes the lot in a way the compare does not see; the detach then drops the changed object.
+- A lot with no Global timer makes job 2 miss its `global=[1-9]` line: a FAIL that compared nothing.
+
+### Static review (gap detach)
+
+- [read] Nothing releases or runs a lot timer ahead of `AcCapture`; `AcScan` removes Global timers, so capture must follow the compare.
+- [read] `RcSliceTimers` releases, captures and holds again; `RcGapCancel` no longer has an alarm record to drop.
+- Offline: recloud, cloudedalarmcarry, frozenpageout cover the order. Game behaviour [inferred] until the queue runs.

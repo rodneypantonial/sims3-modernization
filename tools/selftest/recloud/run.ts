@@ -61,8 +61,10 @@ for (const [name, re] of [
   ['detach first', /static bool RcSliceTick\(RcSlice s, long budgetUs\)\n *\{\n *if \(s\.GapIds != null && !RcSliceDetach\(s\)\) return true;/],
   ['step of its own', /if \(s\.GapIds != null\) \{ RcSliceGapStep\(s\); return; \}/],
   ['compare before detach', /if \(diff != null\) \{ RcGapCancel\(s, diff, was\); return false; \}[^]*?RcDetach\(s\.Kept, empty\)/],
-  ['destroyed objects left out at the commit too', /sl\.GapIds = RcGapIds\(sl\); \}/],
-  ['gap only when sliced and on', /if \(sliced && FpoFrozen\(id\) && sRcUnitHb == 0 && !rkDrop\.Exists\(RcIsHull\) && ShortcutOn\("cloudedrecloudgapdetach"\)\) \{ RcSliceTimers\(sl\);[^\n]*\n *else RcSliceDetach\(sl\);/],
+  ['destroyed objects left out at the commit too', /sl\.GapTimers = AcStamp\(lot, rkDrop\)\) != null\) sl\.GapIds = RcGapIds\(sl\); \}/],
+  ['a throw after the row ended books nothing out', /catch \(Exception x\) \{ sRcSlice = null; if \(!s\.GapIn\) \{ sRcDamaged = true; RcDropThrew\(s, x\); \}/],
+  ['capture asked in the step of the write', /AcRunning\(lot, vector\) \?\? AcRefusal\(lot\)/],
+  ['gap only when sliced and on', /if \(sliced && FpoFrozen\(id\) && sRcUnitHb == 0 && !rkDrop\.Exists\(RcIsHull\) && ShortcutOn\("cloudedrecloudgapdetach"\)\) \{ FpoGlobalRehold\(id\); sl\.GapKept[^\n]*\n *if \(sl\.GapIds == null\) RcSliceDetach\(sl\);/],
 ] as [string, RegExp][]) if (!re.test(rcIn)) throw new Error('recloud gap detach: ' + name);
 
 // one mutation per rule: [name, exact text in RecloudCore.cs, replacement]
@@ -529,8 +531,10 @@ console.log(`recloud wiring: ${WIRING.length} call sites ok, ${WIRING.length} mu
     ['AW25 the token maps go only when idle (out set and drop in flight)', 'CloudedRecloud.cs', 'if (RecloudCore.TokensIdle(sRcLots.Count, sRcSlice != null)) { RcDropTokens(); return; }', 'RcDropTokens(); return;'],
     ['AW25 RcFinish drops the token maps only when idle', 'CloudedRecloud.cs', 'RcDropTokensIdle();   // nothing out and no drop in flight', 'RcDropTokens();   // nothing out and no drop in flight'],
     ["1213 the one-call drop that threw keeps its entry", 'CloudedRecloud.cs', "catch (Exception x) { RcDropThrew(sl, x); throw; }", "catch (Exception) { throw; }"],
-    ["1213 the flushed drop that threw keeps its entry", 'CloudedRecloud.cs', "sRcDamaged = true; RcDropThrew(s, x); FpoRelease(id);", "sRcDamaged = true; FpoRelease(id);"],
-    ["1213 the sliced drop that threw keeps its entry", 'CloudedRecloud.cs', "sRcDamaged = true; RcDropThrew(s, x); FpoRelease(s.Id);", "sRcDamaged = true; FpoRelease(s.Id);"],
+    ["1213 the flushed drop that threw keeps its entry", 'CloudedRecloud.cs', "sRcDamaged = true; RcDropThrew(s, x); } FpoRelease(id);", "sRcDamaged = true; } FpoRelease(id);"],
+    ["a flushed drop that threw with the lot still loaded (GapIn) is not booked out", 'CloudedRecloud.cs', "if (!s.GapIn) { sRcDamaged = true; RcDropThrew(s, x); } FpoRelease(id);", "{ sRcDamaged = true; RcDropThrew(s, x); } FpoRelease(id);"],
+    ["1213 the sliced drop that threw keeps its entry", 'CloudedRecloud.cs', "sRcDamaged = true; RcDropThrew(s, x); } FpoRelease(s.Id);", "sRcDamaged = true; } FpoRelease(s.Id);"],
+    ["a sliced drop that threw with the lot still loaded (GapIn) is not booked out", 'CloudedRecloud.cs', "if (!s.GapIn) { sRcDamaged = true; RcDropThrew(s, x); } FpoRelease(s.Id);", "{ sRcDamaged = true; RcDropThrew(s, x); } FpoRelease(s.Id);"],
     ["1213 the entry is made before anything that can fail", 'CloudedRecloud.cs', "sRcLots[s.Id] = r = RcLotOf(s);", "r = RcLotOf(s);"],
     ["1213 the entry has the dropped ids for the handle gate", 'CloudedRecloud.cs', "r.Dropped = new List<ulong>(s.Vector); r.Dropped.AddRange(s.NativeOnly);", ""],
     ["1213 what a drop that threw left standing is a half loaded lot", 'CloudedRecloud.cs', "CloudedIc.KeptOn(s.Id)) > 0 && !sSgPartial.ContainsKey(s.Id)) sSgPartial[s.Id] = 1;", "CloudedIc.KeptOn(s.Id)) > 0) { }"],

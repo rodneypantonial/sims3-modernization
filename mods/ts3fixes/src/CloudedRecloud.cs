@@ -2313,7 +2313,7 @@ namespace Ts3Fixes
             RcLap("task");
             if (why == null) why = RhRecloudGate(lot);   // docs/370 sec. 159 (G5): refusal + job detach before any rabbit hole is destroyed (a refused later step: the parked jobs rebind in RhTick)
             RcLap("rhgate");
-            string acRun = why == null ? AcRunning(lot, vector) : null;   // before the id release: a refusal here has nothing to put back
+            string acRun = why == null ? AcRunning(lot, vector) ?? AcRefusal(lot) : null;   // before the id release: a refusal here has nothing to put back
             if (acRun != null) { if (rkKept != null) CloudedIc.RcKeep(1, Lo(id), Hi(id), 0, 0); c[kRcRefused]++; string al = "recloud refused lot=0x" + id.ToString("X16") + ": " + acRun; DiagLine(al); ans[0] = "recloud: " + al; yield break; }
             RcLap("acrunning");
             if (why == null) { RcStage("ids-release"); why = CiOutGate(lot, ci); }   // docs/370 §65.1: catalogue release last, all-or-nothing
@@ -2433,8 +2433,8 @@ namespace Ts3Fixes
                 sl.Drop = rkDrop; sl.Stepped = stepped;
                 // cloudedrecloudgapdetach: a sliced drop detaches in the first slice's step; every flush runs it first (RcSliceTick)
                 // frozen lots only: on any other lot its own timers would run in the gap. No hulls or units: RcHullsOut unbinds before it
-                if (sliced && FpoFrozen(id) && sRcUnitHb == 0 && !rkDrop.Exists(RcIsHull) && ShortcutOn("cloudedrecloudgapdetach")) { RcSliceTimers(sl); sl.GapKept = RcLayout(kept); sl.GapIds = RcGapIds(sl); }
-                else RcSliceDetach(sl);
+                if (sliced && FpoFrozen(id) && sRcUnitHb == 0 && !rkDrop.Exists(RcIsHull) && ShortcutOn("cloudedrecloudgapdetach")) { FpoGlobalRehold(id); sl.GapKept = RcLayout(kept); if ((sl.GapTimers = AcStamp(lot, rkDrop)) != null) sl.GapIds = RcGapIds(sl); }
+                if (sl.GapIds == null) RcSliceDetach(sl);   // timers unreadable: no gap
             }
             catch (Exception x)
             {
@@ -2456,9 +2456,10 @@ namespace Ts3Fixes
             { ans[0] = ended; yield break; }
         }
 
-        // once per drop: in the commit's step before a gap (the Global hold is off since the commit began), else with the detach
+        // with the detach, after a gap's compare: a cancel must find no timer removed. A gap holds the Global timers, so release them for the capture
         static void RcSliceTimers(RcSlice s)
         {
+            FpoGlobalRelease(s.Id, true);   // held over a gap only (else already released: no-op)
             AcCapture(s.Lot, s.Id, s.Drop);   // §217.6: a kept object keeps its alarms live   // docs/clouded-mutations-objtime.md §4: persisted alarms of the paged objects, before the drop clears them
             if (s.Stepped) FpoGlobalRehold(s.Id);   // S3: the Global timers of the lot objects wait again until the drop ends (a flush or the last slice)
         }
@@ -2490,16 +2491,23 @@ namespace Ts3Fixes
         {
             ulong id = s.Id;
             int lost = sCiDangling + sCiUrnDangling;
-            CiUrnsBack(id, true); CiReattach(id);
+            string threw = null;   // one step's throw must not skip the row's end: the lot is still in
+            try { CiUrnsBack(id, true); } catch (Exception x) { threw = "urns " + x.GetType().Name; }
+            try { CiReattach(id); } catch (Exception x) { threw = "ids " + x.GetType().Name; }
             lost = sCiDangling + sCiUrnDangling - lost;
             CloudedIc.Done(Lo(id), Hi(id), 0, 1);
             s.GapIn = CbIndex(id) < 0;
-            if (s.GapIn) { sSgDue.Remove(id); sCbEnsureBase.Remove(id); sAcCarry.Remove(id); sAcLeft.Remove(id); CiUrnsGone(id, was); }   // row still there: the page brings the urn back, it stays held
-            else RcDropThrew(s, new InvalidOperationException("gap cancel: the row stays"));
-            RcDropTokensIdle();
-            FpoRelease(id);
+            try
+            {
+                if (s.GapIn) { sSgDue.Remove(id); sCbEnsureBase.Remove(id); sAcCarry.Remove(id); sAcLeft.Remove(id); CiUrnsGone(id, was); }   // row still there: the page brings the urn back, it stays held
+                else RcDropThrew(s, new InvalidOperationException("gap cancel: the row stays"));
+                RcDropTokensIdle();
+            }
+            catch (Exception x) { if (!s.GapIn) throw; threw = "after the row " + x.GetType().Name; }   // the lot is in: never booked out
+            finally { FpoRelease(id); }
             string lot = "lot=0x" + id.ToString("X16");
             s.GapEnd = !s.GapIn ? "recloud: FAIL gap cancel, row stays " + lot + " " + diff
+                : threw != null ? "recloud: FAIL gap cancel threw, " + threw + " " + lot + " " + diff
                 : lost > 0 ? "recloud: FAIL gap cancel, ids dangling=" + lost + " " + lot + " " + diff
                 : "recloud refused " + lot + ": changed before detach, " + diff + " (retry)";
             DiagLine("recloud: " + s.GapEnd);
@@ -2529,7 +2537,11 @@ namespace Ts3Fixes
                 int moved = 0;
                 foreach (RcKept k in s.Kept)
                     if (k.Item.HasBeenDestroyed || (k.Kind == RecloudCore.kKeptSlotted && k.Item.Parent != RcObj(k.Container))) moved++;
-                string diff = RecloudCore.GapDiff(was, RcGapIds(s), s.GapKept, moved == 0 ? RcLayout(s.Kept) : s.GapKept, moved);
+                // the scope first: the game ran since the commit's gate, and AcCapture refuses a household or unknown lot
+                string diff = FarLotExempt(s.Lot) || !AcScopeOk(s.Lot) ? "household or unknown scope"
+                    : RecloudCore.GapDiff(was, RcGapIds(s), s.GapKept, moved == 0 ? RcLayout(s.Kept) : s.GapKept, moved)
+                    ?? RecloudCore.TimerDiff(s.GapTimers, AcStamp(s.Lot, s.Drop));   // before RcSliceTimers ends the hold: a held timer reads as at the commit
+                s.GapTimers = null;
                 if (diff != null) { RcGapCancel(s, diff, was); return false; }
             }
             Lot lot = s.Lot;
@@ -2537,7 +2549,7 @@ namespace Ts3Fixes
             RcStage("detach");
             List<Inventory> empty = new List<Inventory>();
             s.Detached = RcDetach(s.Kept, empty);
-            if (!gap) RcSliceTimers(s);
+            RcSliceTimers(s);
             CphNote(lot, s.Id, s.Drop);   // §4.4: the home's babies and toddlers without a body, checked at the page-in
             MrpMark(lot, s.Id, true);   // docs/370 §166: the dependents' master-fed state (speaker effects), checked at the page-in
             FlCapture(lot, s.Id);   // docs/370 §164: festival snapshot (marker season, name, venue, hours), memory only
@@ -2563,7 +2575,7 @@ namespace Ts3Fixes
             public int Seq = -1, Seq0, RingLost, RingN, RingMaxStep; public bool RingOn; public Dictionary<ulong, bool> Ours, Game;
             public int Detached, Next, Destroyed, Gone, NativeDropped, Ticks; public long BusyUs, MaxTickUs, MaxSliceUs, MaxAbsorbUs, LiveUs, LastUs, T0 = CbNowUs(); public string Cancel;
             public int OwnNext, OwnObjs, OwnKids, OwnSlices; public long OwnUs, OwnMaxUs;
-            public List<ulong> Drop, GapIds; public List<string> GapKept; public string GapEnd; public bool GapIn, Stepped;   // the detach's inputs; GapIds != null = detach not run yet
+            public List<ulong> Drop, GapIds; public List<string> GapKept; public List<KeyValuePair<object, long>> GapTimers; public string GapEnd; public bool GapIn, Stepped;   // the detach's inputs; GapIds != null = detach not run yet
             public Dictionary<ulong, bool> RkKept;   // docs/370 §217.6: a keep re-cloud's kept ids (live, never dropped); null = a plain re-cloud   // docs/399 sec. 10.3: the frozen cascade pre-pass cursor and cost
         }
         // docs/12391 marker: a season or event marker's Destroy puts every hidden object back into the world first (Clear), one frame
@@ -2748,7 +2760,7 @@ namespace Ts3Fixes
             RecloudCore.NoteFlush(sRcFlushedAt, id, CbNowUs());
             string r;
             try { RcSliceTick(s, long.MaxValue); r = s.GapEnd ?? RcSliceEnd(s, CloudedLimits.DeferEndScan(ShortcutOn("cloudedtakeoutenddefer"), why)); }
-            catch (Exception x) { sRcDamaged = true; RcDropThrew(s, x); FpoRelease(id); r = "recloud: FAIL slice flush threw " + x.GetType().Name; DiagLine(r); }
+            catch (Exception x) { if (!s.GapIn) { sRcDamaged = true; RcDropThrew(s, x); } FpoRelease(id); r = "recloud: FAIL slice flush threw " + x.GetType().Name; DiagLine(r); }
             if (sEvrRaceTest) DiagLine("recloud: slice-flush lot=0x" + id.ToString("X16") + " why=" + why + " job=" + (sRcJob ?? "none") + " ends-job=" + (sRcJob != null));
             RcSliceAnswer(r);
             if (!s.GapIn) return true;
@@ -3816,7 +3828,7 @@ namespace Ts3Fixes
                 RcSliceAbsorb(s);   // the sim step since the last slice is not the drop's
                 r = RcSliceEnd(s, true);
             }
-            catch (Exception x) { sRcSlice = null; sRcDamaged = true; RcDropThrew(s, x); FpoRelease(s.Id); r = "recloud: FAIL slice threw " + x.GetType().Name + ": " + x.Message; DiagLine(r); }
+            catch (Exception x) { sRcSlice = null; if (!s.GapIn) { sRcDamaged = true; RcDropThrew(s, x); } FpoRelease(s.Id); r = "recloud: FAIL slice threw " + x.GetType().Name + ": " + x.Message; DiagLine(r); }
             string op = sRcJob;
             sRcJob = null; sRcRetryAt = 0; sRcRouteCancel.Clear(); sRcRouteFaded.Clear();
             if (sRcRetries > 0) { DiagLine("recloud retries=" + sRcRetries + " waited-ms=" + ((CbNowUs() - sRcNpcT0) / 1000)); sRcRetries = 0; }
