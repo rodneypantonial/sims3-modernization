@@ -937,3 +937,5 @@ tools/harness/new-game.ts SLOW
 tools/harness/alarmcarry-check.ts PURE
 tools/harness/audit/dead-switch.ts PURE
 tools/harness/recloud-auto.ts PURE
+tools/harness/audit/lint-wait.ts PURE
+tools/selftest/othersims-off/run.ts PURE

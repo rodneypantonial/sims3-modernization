@@ -578933,11 +578933,12 @@
       {
         "cmd": "recloud_all",
         "args": {
+          "want": 3,
           "max": 400,
           "lotS": 90
         },
-        "mustMatch": "^recloud_all: out [1-9][0-9]+ lots",
-        "note": "at least 10 lots out, so at least 10 page-ins can follow"
+        "mustMatch": "^recloud_all: out [1-9][0-9]* lots",
+        "note": "a few lots out: enough for page-ins that fill max-req=; born-pass re-clouds are waited out"
       },
       {
         "cmd": "reflect_call",

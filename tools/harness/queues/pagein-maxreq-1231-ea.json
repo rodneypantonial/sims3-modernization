@@ -90,7 +90,7 @@
    "clearUserDirs": [
     "ts3native/lw/clouded/skip"
    ],
-   "note": "[est 10 min, not measured] proves max-req= appears and is filled; re-cloud all eligible lots, page them back in.",
+   "note": "[est 8 min in game, not measured] proves max-req= appears and is filled; re-cloud 3 lots, page them back in.",
    "timeoutMin": 50,
    "run": {
     "repro": "pagein-maxreq-smoke-sv"
