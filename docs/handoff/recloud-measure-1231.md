@@ -1,7 +1,7 @@
 # Re-cloud commit measurement (branch bugfix/recloud-measure-1231, base 9fb9bab60b)
 
 ## Lap lines that already exist (save matrix jobs of 12-29/30, EA laptop)
-ms. "sum" is census to nativewrite: log-lines.ts cuts lines at 300 characters, so record (0.5-3.6) and **detach are missing**.
+ms. "sum" is census to nativewrite: log-lines.ts cut lines at 300 characters then, so record (0.5-3.6) and **detach are missing** in this table.
 "other" is the remaining 14 laps together.
 
 | Job | Lot | Objects | idsrelease | nativewrite | seed | fingerprint | task | other | sum | idsrelease share |
@@ -38,15 +38,22 @@ The timers work in the later lane builds (table above). For the failed builds th
   These hashes run inside idsrelease: subtract ms1+ms8+ms1again (and stamp-ms) from that lap in shadow arms. Walk nodes only, not the written records.
 - Native test: 3000 records, 1, 2 and 8 threads give equal answers. **See the test state at the end.**
 
+## The test (not run yet)
+- Queue `tools/harness/queues/recloud-measure-1231-ea.json`, release defaults, three jobs:
+  smoke (0x6C11001BA64BDBA0, 55 objects, once), sizes (55, 104, 153 = 0x6C11001AFEEEF710 and 278, twice each),
+  festival (0x7D6F001A00D62480, 734 objects, twice, clock at 22:00).
+- A job passes only with a complete lap line (census to detach) for every target lot, once per page-out.
+- Repros `recloud-commit-sizes-smoke-sv`, `-sv` and `-festival-sv`: a page-out step ends only on an answer about its own lot. A refusal, or an answer
+  about another lot, asks again for 300 s; then the job is HOLLOW. repro.ts now names the last refusal in the FAIL line.
+- log-lines.ts keeps 400 characters: a lap line is about 312, so detach is visible. First value read: detach 38.5 ms on the 160-object lot
+  0xF5900033F11ED680 (stamp savematrix, 12-30 02:50) [verified].
+- The 153-object lot paged out once on 12-28, through the born second pass; an on-demand page-out of it is not proven.
+
 ## Not done
-1. Repro `recloud-commit-sizes-smoke-sv` / `-sv` (tools/harness/repros.json line 521169 on): until-wait as in 15c0bf028b, but the
-   matched lot must be the target, not any lot: end on `recloud out lot=<target>` or FAIL; retry on a refusal or REFUSED, whichever lot it names; hollow after 300 s.
-   `recloud-write-probe-sv` (branch test/recloud-write-probe-1228) did page out 0x6C11001BA64BDBA0 and 0x6C11001B93EA3970 on 12-28: compare its steps first.
-2. Queue (none written): smoke, then about 60, 90, 250 and 734 objects. Known: 0x6C11001BA64BDBA0 (55), 0x6C11001B93EA3970 (104), 0x6C11001FE4606BD0 (278),
-   0x7D6F001A00D62480 (734, festival lot: refused "festival window" on 12-29, needs an hour outside it). Smoke logRequire: `recloud-commit: lot=`, `recloud-write lot=`,
-   `recloud-hash: lot=.* differ=0 `; stopQueueOnFail true. Shadow arms and plain arms apart. Then dry run and test-audit.
-3. Version string bump, builds, suites recloud and cloudedidentity. A `[AutShadow]` worker may run during the 8-thread hash; differ= above 0 would show it.
-4. Detach time: print the end of a lap line (longer cap or a shorter line).
+1. No game run. Repin the queue to the final build first: today it pins clouding-final-1229b, which has the lap line but no `recloud-write lot=` line
+   (so the queue does not require that line; read it with log-lines.ts).
+2. No shadow arms: `recloud-hash` (1 against 8 threads) is not measured by this queue.
+3. Version bump, builds, suites recloud and cloudedidentity.
 
 ## Test state
 - Native Steam compile (EA table not compiled) and `selftest --clouded` with the thread test: rc 0.

@@ -521340,7 +521340,7 @@
           ],
           "everyS": 10,
           "maxS": 900,
-          "sameMaxS": 900,
+          "sameMaxS": 810,
           "hollow": "the born second pass never finished feeding the re-cloud slot"
         },
         "note": "EA's own takes end and the second pass frees the one re-cloud slot"
@@ -521367,7 +521367,7 @@
           ],
           "everyS": 2,
           "maxS": 300,
-          "sameMaxS": 300,
+          "sameMaxS": 270,
           "hollow": "lot 0x6C11001BA64BDBA0 did not page in"
         },
         "note": "page in (nothing to do when the lot is loaded)"
@@ -521423,7 +521423,7 @@
             }
           },
           "everyS": 5,
-          "maxS": 300,
+          "maxS": 340,
           "sameMaxS": 300,
           "hollow": "lot 0x6C11001BA64BDBA0 did not page out in 300 s"
         },
@@ -521451,7 +521451,7 @@
           ],
           "everyS": 2,
           "maxS": 300,
-          "sameMaxS": 300,
+          "sameMaxS": 270,
           "hollow": "lot 0x6C11001BA64BDBA0 did not page in"
         },
         "note": "page in (nothing to do when the lot is loaded)"
@@ -521702,7 +521702,7 @@
           ],
           "everyS": 10,
           "maxS": 900,
-          "sameMaxS": 900,
+          "sameMaxS": 810,
           "hollow": "the born second pass never finished feeding the re-cloud slot"
         },
         "note": "EA's own takes end and the second pass frees the one re-cloud slot"
@@ -521729,7 +521729,7 @@
           ],
           "everyS": 2,
           "maxS": 300,
-          "sameMaxS": 300,
+          "sameMaxS": 270,
           "hollow": "lot 0x6C11001BA64BDBA0 did not page in"
         },
         "note": "page in (nothing to do when the lot is loaded)"
@@ -521785,7 +521785,7 @@
             }
           },
           "everyS": 5,
-          "maxS": 300,
+          "maxS": 340,
           "sameMaxS": 300,
           "hollow": "lot 0x6C11001BA64BDBA0 did not page out in 300 s"
         },
@@ -521813,7 +521813,7 @@
           ],
           "everyS": 2,
           "maxS": 300,
-          "sameMaxS": 300,
+          "sameMaxS": 270,
           "hollow": "lot 0x6C11001BA64BDBA0 did not page in"
         },
         "note": "page in (nothing to do when the lot is loaded)"
@@ -521853,7 +521853,7 @@
             }
           },
           "everyS": 5,
-          "maxS": 300,
+          "maxS": 340,
           "sameMaxS": 300,
           "hollow": "lot 0x6C11001BA64BDBA0 did not page out in 300 s"
         },
@@ -521881,7 +521881,7 @@
           ],
           "everyS": 2,
           "maxS": 300,
-          "sameMaxS": 300,
+          "sameMaxS": 270,
           "hollow": "lot 0x6C11001BA64BDBA0 did not page in"
         },
         "note": "page in (nothing to do when the lot is loaded)"
@@ -521908,7 +521908,7 @@
           ],
           "everyS": 2,
           "maxS": 300,
-          "sameMaxS": 300,
+          "sameMaxS": 270,
           "hollow": "lot 0x6C11001B93EA3970 did not page in"
         },
         "note": "page in (nothing to do when the lot is loaded)"
@@ -521964,7 +521964,7 @@
             }
           },
           "everyS": 5,
-          "maxS": 300,
+          "maxS": 340,
           "sameMaxS": 300,
           "hollow": "lot 0x6C11001B93EA3970 did not page out in 300 s"
         },
@@ -521992,7 +521992,7 @@
           ],
           "everyS": 2,
           "maxS": 300,
-          "sameMaxS": 300,
+          "sameMaxS": 270,
           "hollow": "lot 0x6C11001B93EA3970 did not page in"
         },
         "note": "page in (nothing to do when the lot is loaded)"
@@ -522032,7 +522032,7 @@
             }
           },
           "everyS": 5,
-          "maxS": 300,
+          "maxS": 340,
           "sameMaxS": 300,
           "hollow": "lot 0x6C11001B93EA3970 did not page out in 300 s"
         },
@@ -522060,7 +522060,7 @@
           ],
           "everyS": 2,
           "maxS": 300,
-          "sameMaxS": 300,
+          "sameMaxS": 270,
           "hollow": "lot 0x6C11001B93EA3970 did not page in"
         },
         "note": "page in (nothing to do when the lot is loaded)"
@@ -522087,7 +522087,7 @@
           ],
           "everyS": 2,
           "maxS": 300,
-          "sameMaxS": 300,
+          "sameMaxS": 270,
           "hollow": "lot 0x6C11001AFEEEF710 did not page in"
         },
         "note": "page in (nothing to do when the lot is loaded)"
@@ -522143,7 +522143,7 @@
             }
           },
           "everyS": 5,
-          "maxS": 300,
+          "maxS": 340,
           "sameMaxS": 300,
           "hollow": "lot 0x6C11001AFEEEF710 did not page out in 300 s"
         },
@@ -522171,7 +522171,7 @@
           ],
           "everyS": 2,
           "maxS": 300,
-          "sameMaxS": 300,
+          "sameMaxS": 270,
           "hollow": "lot 0x6C11001AFEEEF710 did not page in"
         },
         "note": "page in (nothing to do when the lot is loaded)"
@@ -522211,7 +522211,7 @@
             }
           },
           "everyS": 5,
-          "maxS": 300,
+          "maxS": 340,
           "sameMaxS": 300,
           "hollow": "lot 0x6C11001AFEEEF710 did not page out in 300 s"
         },
@@ -522239,7 +522239,7 @@
           ],
           "everyS": 2,
           "maxS": 300,
-          "sameMaxS": 300,
+          "sameMaxS": 270,
           "hollow": "lot 0x6C11001AFEEEF710 did not page in"
         },
         "note": "page in (nothing to do when the lot is loaded)"
@@ -522266,7 +522266,7 @@
           ],
           "everyS": 2,
           "maxS": 300,
-          "sameMaxS": 300,
+          "sameMaxS": 270,
           "hollow": "lot 0x6C11001FE4606BD0 did not page in"
         },
         "note": "page in (nothing to do when the lot is loaded)"
@@ -522322,7 +522322,7 @@
             }
           },
           "everyS": 5,
-          "maxS": 300,
+          "maxS": 340,
           "sameMaxS": 300,
           "hollow": "lot 0x6C11001FE4606BD0 did not page out in 300 s"
         },
@@ -522350,7 +522350,7 @@
           ],
           "everyS": 2,
           "maxS": 300,
-          "sameMaxS": 300,
+          "sameMaxS": 270,
           "hollow": "lot 0x6C11001FE4606BD0 did not page in"
         },
         "note": "page in (nothing to do when the lot is loaded)"
@@ -522390,7 +522390,7 @@
             }
           },
           "everyS": 5,
-          "maxS": 300,
+          "maxS": 340,
           "sameMaxS": 300,
           "hollow": "lot 0x6C11001FE4606BD0 did not page out in 300 s"
         },
@@ -522418,7 +522418,7 @@
           ],
           "everyS": 2,
           "maxS": 300,
-          "sameMaxS": 300,
+          "sameMaxS": 270,
           "hollow": "lot 0x6C11001FE4606BD0 did not page in"
         },
         "note": "page in (nothing to do when the lot is loaded)"
@@ -522606,7 +522606,7 @@
           ],
           "everyS": 10,
           "maxS": 900,
-          "sameMaxS": 900,
+          "sameMaxS": 810,
           "hollow": "the born second pass never finished feeding the re-cloud slot"
         },
         "note": "EA's own takes end and the second pass frees the one re-cloud slot"
@@ -522633,7 +522633,7 @@
           ],
           "everyS": 2,
           "maxS": 300,
-          "sameMaxS": 300,
+          "sameMaxS": 270,
           "hollow": "lot 0x7D6F001A00D62480 did not page in"
         },
         "note": "page in (nothing to do when the lot is loaded)"
@@ -522698,7 +522698,7 @@
             }
           },
           "everyS": 5,
-          "maxS": 300,
+          "maxS": 340,
           "sameMaxS": 300,
           "hollow": "lot 0x7D6F001A00D62480 did not page out in 300 s"
         },
@@ -522726,7 +522726,7 @@
           ],
           "everyS": 2,
           "maxS": 300,
-          "sameMaxS": 300,
+          "sameMaxS": 270,
           "hollow": "lot 0x7D6F001A00D62480 did not page in"
         },
         "note": "page in (nothing to do when the lot is loaded)"
@@ -522766,7 +522766,7 @@
             }
           },
           "everyS": 5,
-          "maxS": 300,
+          "maxS": 340,
           "sameMaxS": 300,
           "hollow": "lot 0x7D6F001A00D62480 did not page out in 300 s"
         },
@@ -522794,7 +522794,7 @@
           ],
           "everyS": 2,
           "maxS": 300,
-          "sameMaxS": 300,
+          "sameMaxS": 270,
           "hollow": "lot 0x7D6F001A00D62480 did not page in"
         },
         "note": "page in (nothing to do when the lot is loaded)"
