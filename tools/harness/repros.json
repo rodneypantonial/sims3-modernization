@@ -488647,9 +488647,9 @@
    {
     "cmd": "dialog_expect",
     "args": {
-     "seconds": 1800,
+     "seconds": 900,
      "accept_all": true,
-     "all_seconds": 1800
+     "all_seconds": 900
     },
     "note": "the autopilot accepts new-game dialogs"
    },
@@ -488746,6 +488746,7 @@
     "mustMatch": "^true$",
     "note": "switch read back: visitor clear"
    },
+   {"cmd":"dialog_expect","args":{"seconds":900,"accept_all":true,"all_seconds":900},"note":"renew before the make wait"},
    {
     "cmd": "reflect_call",
     "args": {
@@ -488917,6 +488918,7 @@
     "mustMatch": "^recloud-auto: now asked$",
     "note": "one scan now, later scans run on their own"
    },
+   {"cmd":"dialog_expect","args":{"seconds":900,"accept_all":true,"all_seconds":900},"note":"renew before the take wait"},
    {
     "cmd": "reflect_call",
     "timeoutS": 120,
@@ -488965,6 +488967,7 @@
     "mustMatch": "^visitorclear held: taken$",
     "note": "visitor clear itself took the Sim; LOST names the other path"
    },
+   {"cmd":"dialog_expect","args":{"seconds":1500,"accept_all":true,"all_seconds":1500},"note":"renew for the 25 min lot-out wait"},
    {
     "cmd": "reflect_call",
     "timeoutS": 60,
@@ -489099,6 +489102,7 @@
     "waitS": 5,
     "note": "away again: a faded Sim is made at its home only while the entry point is unseen (DesimReturn.DrOne)"
    },
+   {"cmd":"dialog_expect","args":{"seconds":900,"accept_all":true,"all_seconds":900},"note":"renew before the last check"},
    {
     "cmd": "reflect_call",
     "timeoutS": 120,
@@ -489337,9 +489341,9 @@
    {
     "cmd": "dialog_expect",
     "args": {
-     "seconds": 1800,
+     "seconds": 900,
      "accept_all": true,
-     "all_seconds": 1800
+     "all_seconds": 900
     },
     "note": "the autopilot accepts new-game dialogs"
    },
@@ -489436,6 +489440,7 @@
     "mustMatch": "^true$",
     "note": "switch read back: visitor clear"
    },
+   {"cmd":"dialog_expect","args":{"seconds":900,"accept_all":true,"all_seconds":900},"note":"renew before the make wait"},
    {
     "cmd": "reflect_call",
     "args": {
@@ -489649,6 +489654,7 @@
     "mustMatch": "^recloud-auto: now asked$",
     "note": "one scan now, later scans run on their own"
    },
+   {"cmd":"dialog_expect","args":{"seconds":900,"accept_all":true,"all_seconds":900},"note":"renew before the take wait"},
    {
     "cmd": "reflect_call",
     "timeoutS": 120,
@@ -489697,6 +489703,7 @@
     "mustMatch": "^visitorclear held: taken$",
     "note": "visitor clear itself took the Sim; LOST names the other path"
    },
+   {"cmd":"dialog_expect","args":{"seconds":1500,"accept_all":true,"all_seconds":1500},"note":"renew for the 25 min lot-out wait"},
    {
     "cmd": "reflect_call",
     "timeoutS": 60,
@@ -489831,6 +489838,7 @@
     "waitS": 5,
     "note": "away again: a faded Sim is made at its home only while the entry point is unseen (DesimReturn.DrOne)"
    },
+   {"cmd":"dialog_expect","args":{"seconds":900,"accept_all":true,"all_seconds":900},"note":"renew before the last check"},
    {
     "cmd": "reflect_call",
     "timeoutS": 120,
