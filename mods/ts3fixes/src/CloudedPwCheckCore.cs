@@ -168,6 +168,23 @@ namespace Ts3Fixes
             catch (Exception x) { return Say(v, PwResult.Unknown, "threw " + x.GetType().Name); }
         }
 
+        // After the releases, in the same call as a Check that answered Same: only the task gate, the lot's ids and the rings.
+        // A release may change a hashed record, so records, statics and stamps are not compared again.
+        public static PwVerdict Again(IPwWorld w, PwSnapshot s)
+        {
+            PwVerdict v = new PwVerdict();
+            if (!Usable(w)) { v.Reason = "ic-version"; return v; }
+            if (s == null) { v.Reason = "no-snapshot"; return v; }
+            try
+            {
+                int creates, destroys;
+                if (!Gate(w, s.PageIds, v) || !Objects(w, s, v, out creates, out destroys)) return v;
+                if (w.CreateHead() != creates || w.DestroyHead() != destroys) return Say(v, PwResult.Changed, "ring-moved");
+                return Say(v, PwResult.Same, "equal-again");
+            }
+            catch (Exception x) { return Say(v, PwResult.Unknown, "threw " + x.GetType().Name); }
+        }
+
         // Objects made, destroyed or moved since Seal, by the net result. The rings are read from their oldest needed record on, so an
         // overwritten record (overflow) answers 0 at once. Both rings stand still while the clouding world gate is closed (ClDrQuit):
         // a take must not outlive its world, the rings cannot tell.

@@ -11,10 +11,10 @@ sealed class Port : IPwPort, IPwWorld
     public long Ms, Sim = 5; public bool Out, House, IsDirty, NoScripts, Slow, SeedTwice; public string NotReady, GateNo, RecNo, SealNo, ReleaseNo;
     public PwScript[] Script = new PwScript[0];
     public int DoorsRc = 1, NatRc, DetachRc = 1, DropLeft = 1, DropRc, PackRc = 1, Ids, StampRc, Ctx, Extra, Halves;
-    public byte[] Packed; public ulong HashOf = 7; public Action InGates, InRec;
+    public byte[] Packed; public ulong HashOf = 7; public Action InGates, InRec, InRelease; public ulong[] Page = { 11 }; public int Creates; public bool DetachThrows;
     RwsHasher mHash; PwSnapCount mCount; int mRec; bool mOpen;
     readonly object[] mObjs = { "a", "b", "c" };
-    void C(string s) { Calls.Add(s); }
+    public void C(string s) { Calls.Add(s); }
     public long LiveMs() { return Ms; } public long NowUs() { return Ms * 1000; }
     public bool Exempt(ulong l) { return House; } public bool Gone(ulong l) { return false; } public bool Dirty(ulong l) { return IsDirty; }
     public string Ready(ulong l) { return NotReady; }
@@ -37,9 +37,9 @@ sealed class Port : IPwPort, IPwWorld
     public bool PackPost(int t, ulong l, byte[] d) { Packed = d; return true; }
     public int PackPoll(int t, out int b) { b = 1234; return PackRc; } public void PackCancel(int t) { C("packcancel"); }
     public string Gates(ulong l) { C("gates"); if (InGates != null) InGates(); return GateNo; }
-    public string Release(ulong l) { C("release"); Ids = 2; return ReleaseNo; } public string ConfirmGate(ulong l) { return null; }
+    public string Release(ulong l) { C("release"); Ids = 2; if (InRelease != null) InRelease(); return ReleaseNo; } public string ConfirmGate(ulong l) { return null; }
     public bool Swap(int t, ulong l) { C("swap"); Out = Temp; return Temp; }
-    public int Detach(ulong l) { C("detach"); return DetachRc; }
+    public int Detach(ulong l) { C("detach"); if (DetachThrows) { DetachThrows = false; throw new Exception("half way"); } return DetachRc; }
     public int Drop(ulong l, bool now) { C("drop"); return DropRc != 0 ? DropRc : now || DropLeft-- <= 0 ? 1 : 0; }
     public bool HalfOut(ulong l) { Halves++; return true; }
     public PwEvent Compare(int t, out string c) { c = null; return PwEvent.Unknown; }
@@ -53,9 +53,9 @@ sealed class Port : IPwPort, IPwWorld
     public IntPtr[] Statics(out IntPtr[] s) { s = new IntPtr[] { (IntPtr)1 }; return new IntPtr[] { (IntPtr)2 }; } public object[] TaskStates() { return new object[0]; }
     public int Stamp(object[] r, byte[] f, ulong[] was, ulong[] loc, int from, int n) { C("stamp"); for (int i = from; i < from + n; i++) was[i] = HashOf; return StampRc; }
     public int StaticsDiffer(IntPtr[] a, IntPtr[] b) { return 0; }
-    public int Hash(object[] r, byte[] f, ulong[] was, ulong[] loc, int t, int[] info) { LastWas = was; return 0; }
-    public ulong LotId() { return 1; } public ulong[] LotIds() { return new ulong[] { 11 }; } public int ArmCreates() { return 1; }
-    public int CreateHead() { return 0; } public int DestroyHead() { return 0; } public ulong CreatedId(int s) { return 0; } public ulong DestroyedId(int s) { return 0; }
+    public int Hash(object[] r, byte[] f, ulong[] was, ulong[] loc, int t, int[] info) { C("hash"); LastWas = was; return 0; }
+    public ulong LotId() { return 1; } public ulong[] LotIds() { C("lotids"); return Page; } public int ArmCreates() { return 1; }
+    public int CreateHead() { return Creates; } public int DestroyHead() { return 0; } public ulong CreatedId(int s) { return 0; } public ulong DestroyedId(int s) { return 0; }
     public ulong Holder(ulong i) { return 0; } public ulong LotOf(ulong i) { return 0; }
 }
 
@@ -63,7 +63,7 @@ static class T
 {
     static int sBad, sN;
     static void Ok(bool b, string what) { sN++; if (!b) { sBad++; Console.WriteLine("FAIL " + what); } }
-    static PwPlay Run(Port p) { PwPlay y = new PwPlay(p); Ok(y.Begin(1) == null, "begin"); for (int i = 0; i < 60 && y.Open; i++) { p.Ms += 10; y.Step(); } Ok(!y.Open, "ends"); return y; }
+    static PwPlay Run(Port p) { PwPlay y = new PwPlay(p); Ok(y.Begin(1) == null, "begin"); for (int i = 0; i < 60 && y.Open; i++) { p.Ms += 10; p.C("step"); y.Step(); } Ok(!y.Open, "ends"); return y; }
     static string Last(Port p) { return p.Lines.FindLast(delegate(string s) { return s.StartsWith("pw-own "); }) ?? ""; }
     static void Stays(Port p, string reason, string what)
     {
@@ -104,6 +104,15 @@ static class T
         Port q = new Port(); q.InGates = delegate { q.Sim++; }; Stays(q, "check sim-stamp", "a gate that changes the lot"); Ok(!q.Calls.Contains("release"), "no release when changed");
         Port m = new Port(); m.InGates = delegate { m.Extra = 1; }; Stays(m, "check record-count", "record after the seal");
         p = new Port(); p.ReleaseNo = "ids"; Stays(p, "ids", "release refused"); Ok(p.Calls.Contains("reattach"), "undone");
+        // F6: a release that changes a hashed record must not undo the take; what the cheap check sees still does
+        Port f = new Port(); f.InRelease = delegate { f.HashOf = 9; f.Sim++; }; y = Run(f); Ok(y.Result == "written", "a release may change a record: " + Last(f));
+        int h = f.Calls.IndexOf("hash"), rel = f.Calls.IndexOf("release"), sw = f.Calls.IndexOf("swap");
+        Ok(h > 0 && h < rel && f.Calls.LastIndexOf("hash") == h, "one hash, before the release");
+        Ok(h >= 0 && h < sw && rel < sw && f.Calls.FindIndex(h, sw - h, delegate(string s) { return s == "step"; }) < 0, "no yield from the full check to the swap");
+        Ok(f.Calls.LastIndexOf("lotids") > rel, "ids read again after the release");
+        Port f1 = new Port(); f1.InRelease = delegate { f1.Page = new ulong[] { 11, 12 }; }; Stays(f1, "check lot-ids", "an object more after the release"); Ok(f1.Calls.Contains("reattach"), "undone after the second check");
+        Port f2 = new Port(); f2.InRelease = delegate { f2.Creates = 1; }; Stays(f2, "check create-ring", "a create after the release");
+        Port f3 = new Port(); f3.InRelease = delegate { f3.Ctx = 1; }; Stays(f3, "check task-contexts 1", "a task after the release");
         p = new Port(); p.IsDirty = true; Stays(p, "", "dirty");
 
         p = new Port(); p.NoScripts = true; Stays(p, "script-unknown", "unknown scripts");
@@ -118,6 +127,7 @@ static class T
 
         p = new Port(); p.SeedTwice = true; y = Run(p); Ok(y.Result == "written" && p.LastWas.Length == 3 && p.LastWas[1] == 8 && p.LastWas[0] == 7, "a second write stamps its record again");
         p = new Port(); p.DetachRc = 0; y = Run(p); Ok(y.Result == "half" && p.Halves == 1 && !p.Calls.Contains("drop") && Last(p).Contains("changed-before-detach"), "changed before detach");
+        p = new Port(); p.DetachThrows = true; y = Run(p); Ok(y.Result == "half" && p.Halves == 1 && p.Calls.FindAll(delegate(string s) { return s == "detach"; }).Count == 1 && !p.Calls.Contains("drop"), "a detach that threw is not run again");
         p = new Port(); p.DropRc = -1; y = Run(p); Ok(y.Result == "half" && p.Halves == 1, "failed drop");
         PwAdapter a = new PwAdapter(p); p.DetachRc = 0; p.Calls.Clear();
         Ok(a.Detach(1, false) == PwEvent.Differs && a.Detach(1, true) == PwEvent.Differs && a.Drop(1, true) == PwEvent.Differs && p.Calls.Count == 1, "differs every time, asked once");

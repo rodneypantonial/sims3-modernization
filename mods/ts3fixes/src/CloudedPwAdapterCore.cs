@@ -203,10 +203,10 @@ namespace Ts3Fixes
         }
 
         // An unknown answer counts as changed.
-        PwEvent Final(ulong lot)
+        PwEvent Final(ulong lot, bool again)
         {
             if (lot != mLot || mSnap == null || mSealed < 0) return No(PwEvent.Differs, "check no-snapshot");
-            PwVerdict v = PwCheckCore.Check(mWorld, mSnap, 8);
+            PwVerdict v = again ? PwCheckCore.Again(mWorld, mSnap) : PwCheckCore.Check(mWorld, mSnap, 8);
             P.Log("clouded: pw-check lot=0x" + lot.ToString("X") + " " + v);
             return v.Answer == PwResult.Same ? PwEvent.Done : No(v.Answer == PwResult.TaskHit ? PwEvent.TaskCtx : PwEvent.Differs, "check " + v.Reason);
         }
@@ -215,7 +215,7 @@ namespace Ts3Fixes
         {
             string no = P.Gates(lot);
             if (no != null) return No(PwEvent.Refused, no);
-            return Final(lot);   // last: the gates run game code
+            return Final(lot, false);   // last: the gates run game code
         }
 
         public PwEvent Release(ulong lot) { string no = P.Release(lot); return no == null ? PwEvent.Done : No(PwEvent.Refused, no); }
@@ -223,7 +223,7 @@ namespace Ts3Fixes
         public PwEvent Confirm(ulong lot)
         {
             string no = P.ConfirmGate(lot);
-            return no != null ? No(PwEvent.Refused, no) : Final(lot);
+            return no != null ? No(PwEvent.Refused, no) : Final(lot, true);   // same call as Check (PwCore.OneCall): nothing yields between them
         }
 
         public PwEvent Swap(int take, ulong lot) { return P.Swap(take, lot) ? PwEvent.Done : No(PwEvent.Fail, "swap"); }
@@ -232,8 +232,10 @@ namespace Ts3Fixes
         {
             if (mChanged) return PwEvent.Differs;   // the re-cloud forgets its list before it compares: a second call would skip it
             if (mDetached) return PwEvent.Done;
+            mChanged = true;                        // stays so when the call throws: its list may be gone
             int rc = P.Detach(lot);
-            if (rc == 0) { mChanged = true; return No(PwEvent.Differs, "changed-before-detach"); }
+            mChanged = rc == 0;
+            if (rc == 0) { return No(PwEvent.Differs, "changed-before-detach"); }
             if (rc != 1) return No(PwEvent.Fail, "detach " + rc);
             mDetached = true;
             return PwEvent.Done;

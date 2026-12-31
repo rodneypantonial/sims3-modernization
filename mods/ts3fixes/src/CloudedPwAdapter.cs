@@ -18,6 +18,8 @@ namespace Ts3Fixes
         {
             public PwLot L;
             public long Live, LastUs;
+            readonly Dictionary<ulong, RcSlice> mOut = new Dictionary<ulong, RcSlice>();   // swapped, not finished: a booking is asked again in a later take
+            public void WorldGone() { L = null; mOut.Clear(); }
 
             public long LiveMs() { return Live / 1000; }
             public long NowUs() { return CbNowUs(); }
@@ -76,21 +78,23 @@ namespace Ts3Fixes
             public string Gates(ulong lot) { return L.Gates(); }
             public string Release(ulong lot) { return L.Release(); }
             public string ConfirmGate(ulong lot) { return L.Slice == null ? "no-drop-record" : L.Confirm(); }   // before the swap: a lot that is out needs one
-            public bool Swap(int take, ulong lot) { return PwPackNat.Row(take, lot); }
+            public bool Swap(int take, ulong lot) { if (!PwPackNat.Row(take, lot)) return false; mOut[lot] = L.Slice; return true; }
             public int Detach(ulong lot) { return L.Slice == null ? -1 : RcSliceDetach(L.Slice) ? 1 : 0; }
 
             public int Drop(ulong lot, bool now)
             {
                 if (L.Slice == null) return -1;
                 if (!RcSliceTick(L.Slice, now ? long.MaxValue : RecloudCore.kSliceBudgetUs)) return 0;
-                RcSliceEnd(L.Slice);
+                RcSliceEnd(L.Slice); mOut.Remove(lot);
                 return 1;
             }
 
             public bool HalfOut(ulong lot)
             {
-                if (L == null || L.Slice == null || L.Slice.Id != lot) return false;
-                RcDropThrew(L.Slice, new InvalidOperationException("own page: half out"));
+                RcSlice s;
+                if (!mOut.TryGetValue(lot, out s) || s == null) return false;
+                RcDropThrew(s, new InvalidOperationException("own page: half out"));
+                mOut.Remove(lot);
                 return true;
             }
 
@@ -139,13 +143,20 @@ namespace Ts3Fixes
         // every way out of the frozen steps; after a take that ended it does nothing
         static void PwLeave(ulong id, string why)
         {
-            if (sPwPlay == null || !sPwPlay.Open) return;
-            PwEvent e = why == "save" ? PwEvent.Save : why == "travel" ? PwEvent.Travel : why == "household" ? PwEvent.Household
+            if (sPwPlay == null) return;
+            if (why == "save" || why == "travel")   // every lot, also with no take open: ids and bookings owed from before are paid first
+            {
+                sPwPlay.Abort(0, why == "save" ? PwEvent.Save : PwEvent.Travel, why);
+                if (sPwPlay.Run.Owed + sPwPlay.Run.HalfOwed > 0) DiagLine("pw-own owed at " + why + " ids=" + sPwPlay.Run.Owed + " half=" + sPwPlay.Run.HalfOwed);
+                return;
+            }
+            if (!sPwPlay.Open) return;
+            PwEvent e = why == "household" ? PwEvent.Household
                 : why == "quit" ? PwEvent.Quit : why == "lot-gone" ? PwEvent.LotGone : PwEvent.Arrive;
             sPwPlay.Abort(id, e, why ?? "cancelled");
         }
 
-        static void PwWorldLoad() { if (sPwPlay != null) sPwPlay.Abort(0, PwEvent.Load, "load"); if (sPwPort != null) sPwPort.L = null; }
+        static void PwWorldLoad() { if (sPwPlay != null) sPwPlay.Abort(0, PwEvent.Load, "load"); if (sPwPort != null) sPwPort.WorldGone(); }
     }
 }
 #endif

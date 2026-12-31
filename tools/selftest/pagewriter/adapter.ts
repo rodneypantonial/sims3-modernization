@@ -44,9 +44,12 @@ if (process.argv.includes('--mutate') && !bad) {
     ['no stamp', '!PwCheckCore.Stamp(mWorld, mSnap, first, n)', 'false'],
     ['second write keeps the old stamp', 'if (n == 1) {', 'if (n == -1) {'],
     ['records after the seal not counted', '+ P.RecCount() - mSealed', ''],
-    ['no final check', 'return Final(lot);   // last', 'return PwEvent.Done;   // last'],
+    ['no final check', 'return Final(lot, false);   // last', 'return PwEvent.Done;   // last'],
     ['gate ignored', 'string no = P.Gates(lot);', 'P.Gates(lot); string no = null;'],
-    ['changed forgotten', 'mChanged = true; return', 'return'],
+    ['changed forgotten', 'mChanged = rc == 0;', 'mChanged = false;'],
+    ['throwing detach asked again', 'mChanged = true;                        //', '//'],
+    ['full check after the release', 'Final(lot, true);', 'Final(lot, false);'],
+    ['no check after the release', 'Final(lot, true);', 'PwEvent.Done;'],
     ['drop without detach', 'if (!mDetached) return No(PwEvent.Fail, "drop-before-detach");', ''],
     ['dirty ignored', 'P.Dirty(lot) ? PwEvent.EditTown : PwEvent.More', 'PwEvent.More'],
     ['no pause', 'mHold[mLot] = h;', ''],
@@ -63,10 +66,15 @@ if (process.argv.includes('--mutate') && !bad) {
     if (r === 'killed') killed++; else { bad++; console.log(`FAIL mutant ${n}: ${r === 'pass' ? 'survived' : `not proven, ${r}`}`); }
   }
   // the take itself closes the native writer when it seals: the adapter's test must see the lost page
+  // and it gives a frame away between the two final checks
   const take = read('CloudedPwTake.cs'), ta = 'if (e == PwEvent.Done) s.Held |= PwState.Job;', tf = join(out, 'take-mut.cs');
   writeFileSync(tf, take.replace(ta, () => 'if (e == PwEvent.Done) { s.Held |= PwState.Job; s.Held &= ~PwState.Native; }'));
   const tr = take.split(ta).length === 2 ? run(src, '-mut', tf) : 'anchor not found once';
+  const oa = 'return p == PwPhase.Release || ', of = join(out, 'take-mut2.cs');
+  writeFileSync(of, take.replace(oa, () => 'return '));
+  const or = take.split(oa).length === 2 ? run(src, '-mut', of) : 'anchor not found once';
+  if (or === 'killed') killed++; else { bad++; console.log(`FAIL mutant yields after the check: ${or}`); }
   if (tr === 'killed') killed++; else { bad++; console.log(`FAIL mutant take closes at the seal: ${tr}`); }
-  console.log(`mutants: ${killed} of ${muts.length + 1} killed`);
+  console.log(`mutants: ${killed} of ${muts.length + 2} killed`);
 }
 process.exit(bad ? 1 : 0);
