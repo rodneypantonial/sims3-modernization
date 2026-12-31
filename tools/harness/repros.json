@@ -525048,6 +525048,25 @@
     "fix": "ts3fixes CloudedResortGuests.cs cloudedresortguests (default on), docs/handoff/resort-guests-1230.md",
     "note": "NOT RUN. IP, saves ResortGuest-1230 (harness test save). Missed-day payments are not tested (unowned resort pays nothing).",
     "expect": "same=yes after page-in and after save and reload; one catch-up",
+    "regexCases": {
+      "^log_match: .*cloudedresort: catch-up lot=0x08F30054A57E8950 missed=": {
+        "match": [
+          "log_match: ts3fixes: cloudedresort: catch-up lot=0x08F30054A57E8950 missed=2 closed=False"
+        ],
+        "noMatch": [
+          "log_match: no match"
+        ]
+      },
+      "(?<![\\s\\S])(?![\\s\\S]*cloudedresort: catch-up lot=0x08F30054A57E8950 missed=[\\s\\S]*cloudedresort: catch-up lot=0x08F30054A57E8950 missed=)[\\s\\S]*cloudedresort: catch-up lot=0x08F30054A57E8950 missed=": {
+        "match": [
+          "ts3fixes: cloudedresort: catch-up lot=0x08F30054A57E8950 missed=2 closed=False"
+        ],
+        "noMatch": [
+          "ts3fixes: cloudedresort: catch-up lot=0x08F30054A57E8950 missed=2 closed=False\nts3fixes: cloudedresort: catch-up lot=0x08F30054A57E8950 missed=2 closed=False",
+          "ts3fixes: cloudedresort: catch-up lot=0x0000000000000001 missed=2 closed=False"
+        ]
+      }
+    },
     "steps": [
       {
         "cmd": "game_state",
@@ -525101,7 +525120,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 600
+          "maxS": 600,
+          "sameMaxS": 540
         },
         "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
       },
@@ -525121,7 +525141,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 270
         },
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)",
         "waitS": 20
@@ -525150,7 +525171,7 @@
           ],
           "everyS": 2,
           "maxS": 300,
-          "sameMaxS": 300,
+          "sameMaxS": 270,
           "hollow": "a sliced page-in was still queued, in flight or loading after 300 s: did not quit over it"
         },
         "note": "no sliced page-in open before the quit (a quit over one cancels it)"
@@ -525167,9 +525188,19 @@
             }
           ],
           "everyS": 3,
-          "maxS": 600
+          "maxS": 600,
+          "sameMaxS": 540
         },
         "note": "quit to the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "armed again before this load: the first window is over by now"
       },
       {
         "cmd": "load_world",
@@ -525192,7 +525223,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 600
+          "maxS": 600,
+          "sameMaxS": 540
         },
         "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
       },
@@ -525212,7 +525244,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 270
         },
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)",
         "waitS": 20
@@ -525262,7 +525295,7 @@
           ],
           "everyS": 5,
           "maxS": 120,
-          "sameMaxS": 120,
+          "sameMaxS": 108,
           "hollow": "the VIP room could not be set up (no resort door or no NPC off the lot)"
         },
         "note": "guest = NPC teen+ not on the lot (the op filters that); test only: destroys the rabbit hole of Hobart's first (both arms)"
@@ -525315,11 +525348,11 @@
           ],
           "everyS": 5,
           "maxS": 300,
-          "sameMaxS": 300,
+          "sameMaxS": 270,
           "hollow": "the resort did not cloud",
           "retryOn": {
             "path": "",
-            "matches": "^recloud: (recloud refused .*(\\(retry\\)|walk stale|route|near |in flight|in use|interaction targets)|REFUSED a save is in progress)",
+            "matches": "^recloud: (recloud refused .*(\\(retry\\)|walk stale|route|near |in flight|in use|interaction targets|a role, situation or service refers)|REFUSED a save is in progress|REFUSED lot 0x[0-9A-F]{16} (sliced-loading|is held by the preload ring))",
             "maxS": 240
           }
         },
@@ -525438,7 +525471,7 @@
           ],
           "everyS": 5,
           "maxS": 180,
-          "sameMaxS": 180
+          "sameMaxS": 162
         },
         "note": "page in"
       },
@@ -525466,6 +525499,28 @@
         "note": "one catch-up: the lot had missed daily updates"
       },
       {
+        "cmd": "log_match",
+        "args": {
+          "match": "(?<![\\s\\S])(?![\\s\\S]*cloudedresort: catch-up lot=0x08F30054A57E8950 missed=[\\s\\S]*cloudedresort: catch-up lot=0x08F30054A57E8950 missed=)[\\s\\S]*cloudedresort: catch-up lot=0x08F30054A57E8950 missed="
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "(?<![\\s\\S])(?![\\s\\S]*cloudedresort: catch-up lot=0x08F30054A57E8950 missed=[\\s\\S]*cloudedresort: catch-up lot=0x08F30054A57E8950 missed=)[\\s\\S]*cloudedresort: catch-up lot=0x08F30054A57E8950 missed="
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: .*cloudedresort: catch-up lot=0x08F30054A57E8950 missed="
+            }
+          ],
+          "everyS": 2,
+          "maxS": 30,
+          "hollow": "no single catch-up line for this resort (none, or more than one)"
+        },
+        "note": "this resort caught up exactly once (the counter above counts all resorts)"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -525486,6 +525541,37 @@
         },
         "mustMatch": "^cloudedresort: on=True .* caught-up 1 fail 0 ",
         "note": "no second catch-up"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "(?<![\\s\\S])(?![\\s\\S]*cloudedresort: catch-up lot=0x08F30054A57E8950 missed=[\\s\\S]*cloudedresort: catch-up lot=0x08F30054A57E8950 missed=)[\\s\\S]*cloudedresort: catch-up lot=0x08F30054A57E8950 missed="
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "(?<![\\s\\S])(?![\\s\\S]*cloudedresort: catch-up lot=0x08F30054A57E8950 missed=[\\s\\S]*cloudedresort: catch-up lot=0x08F30054A57E8950 missed=)[\\s\\S]*cloudedresort: catch-up lot=0x08F30054A57E8950 missed="
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: .*cloudedresort: catch-up lot=0x08F30054A57E8950 missed="
+            }
+          ],
+          "everyS": 2,
+          "maxS": 30,
+          "hollow": "no single catch-up line for this resort (none, or more than one)"
+        },
+        "note": "this resort caught up exactly once (the counter above counts all resorts)"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "armed again before this load: the first window is over by now"
       },
       {
         "cmd": "save_game",
@@ -525518,7 +525604,7 @@
           ],
           "everyS": 2,
           "maxS": 300,
-          "sameMaxS": 300,
+          "sameMaxS": 270,
           "hollow": "a sliced page-in was still queued, in flight or loading after 300 s: did not reload over it"
         },
         "note": "no sliced page-in open before the reload"
@@ -525540,11 +525626,19 @@
             {
               "path": "save_in_progress",
               "equals": false
+            },
+            {
+              "path": "load_file",
+              "equals": "ResortGuest-1230.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
             }
           ],
           "everyS": 5,
           "maxS": 600,
-          "sameMaxS": 900
+          "sameMaxS": 540
         }
       },
       {
@@ -525574,7 +525668,7 @@
           ],
           "everyS": 5,
           "maxS": 180,
-          "sameMaxS": 180
+          "sameMaxS": 162
         }
       },
       {
@@ -525651,7 +525745,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 600
+          "maxS": 600,
+          "sameMaxS": 540
         },
         "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
       },
@@ -525671,7 +525766,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 270
         },
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)",
         "waitS": 20
@@ -525700,7 +525796,7 @@
           ],
           "everyS": 2,
           "maxS": 300,
-          "sameMaxS": 300,
+          "sameMaxS": 270,
           "hollow": "a sliced page-in was still queued, in flight or loading after 300 s: did not quit over it"
         },
         "note": "no sliced page-in open before the quit (a quit over one cancels it)"
@@ -525717,9 +525813,19 @@
             }
           ],
           "everyS": 3,
-          "maxS": 600
+          "maxS": 600,
+          "sameMaxS": 540
         },
         "note": "quit to the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "armed again before this load: the first window is over by now"
       },
       {
         "cmd": "load_world",
@@ -525742,7 +525848,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 600
+          "maxS": 600,
+          "sameMaxS": 540
         },
         "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
       },
@@ -525762,7 +525869,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 270
         },
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)",
         "waitS": 20
@@ -525812,7 +525920,7 @@
           ],
           "everyS": 5,
           "maxS": 120,
-          "sameMaxS": 120,
+          "sameMaxS": 108,
           "hollow": "the VIP room could not be set up (no resort door or no NPC off the lot)"
         },
         "note": "guest = NPC teen+ not on the lot (the op filters that); test only: destroys the rabbit hole of Hobart's first (both arms)"
@@ -525934,10 +526042,19 @@
           ],
           "everyS": 2,
           "maxS": 300,
-          "sameMaxS": 300,
+          "sameMaxS": 270,
           "hollow": "a sliced page-in was still queued, in flight or loading after 300 s: did not reload over it"
         },
         "note": "no sliced page-in open before the reload"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "armed again before this load: the first window is over by now"
       },
       {
         "cmd": "load_save",
@@ -525956,11 +526073,19 @@
             {
               "path": "save_in_progress",
               "equals": false
+            },
+            {
+              "path": "load_file",
+              "equals": "ResortGuestCtl-1230.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
             }
           ],
           "everyS": 5,
           "maxS": 600,
-          "sameMaxS": 900
+          "sameMaxS": 540
         }
       },
       {
@@ -525990,7 +526115,7 @@
           ],
           "everyS": 5,
           "maxS": 180,
-          "sameMaxS": 180
+          "sameMaxS": 162
         }
       },
       {

@@ -147,6 +147,7 @@
   "jobs": [
     {
       "id": "resortguest",
+      "offOnPurpose": { "cloudedrecloudauto": "the job takes the resort out with its own recloud op, then pages it in and checks the guest; the automatic trigger could hold the single re-cloud slot or take the resort out again before those checks" },
       "note": "[est 16 min] cloud, days pass, page in, save, reload",
       "asi": "OPEN",
       "iniBase": "OPEN",
@@ -176,6 +177,7 @@
     },
     {
       "id": "resortguest-ctl",
+      "offOnPurpose": { "cloudedrecloudauto": "control: the resort must never be out; the automatic trigger could take it out" },
       "note": "[est 13 min] control: the same without clouding",
       "asi": "OPEN",
       "iniBase": "OPEN",
