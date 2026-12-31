@@ -100,7 +100,7 @@ const rowMuts: Mut[] = [
   ['row of another lot', ' && s->job.lotId == id', ''],
   ['publish without the row', '|| !PwPackRow(take, false, &g_clSet[g_clSetN])', ''],
   ['row keeps', 'PwPackRow(take, false,', 'PwPackRow(take, true,'],
-  ['no publish', 'ClRowPublish(page, h);', '(void)page, (void)h;'],
+  ['no publish', 'ClRowPublish(page, h);', '(void)page, h = ClPageHdr();'],
   ['old doors stay', 'g_pwDoorsLot = 0;', ''],
   ['doors not copied', 'memcpy(g_pwDoors, doors, sizeof g_pwDoors), ', ''],
   ['no objects accepted', 'n <= 0 ||', 'n < 0 ||'],

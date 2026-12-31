@@ -39,8 +39,9 @@ The seal step budget is native's: EA's script session and the read-back are one 
 - `clouded-pw-row.inl` has a test (`pwrow-test.cpp`). Test gap fixed for the mutant "cancel leaves the session".
 
 ## What is missing
-- NOT run: ts3fixes compile against `assemblies` and `assemblies-ea169`; suites pwnative (from the worktree folder), pwcheck, adapter, pagewriter, cloudednativeguard.
-- pwnatbodies `--mutate` last gave 42/44; then the two pwrow faults were fixed (set table not reset; "no publish" mutant did not build). Run it again (limit 1800 s).
+- Run 2027-01-01, all pass offline (logs `C:\ts3wt\_selftest-logs\natbodies-*-0101.log`): ts3fixes compile against `assemblies` and `assemblies-ea169` (0 unresolved refs; `portalplan-test` skipped, no MonoPatcher package); pwnatbodies `--mutate` 44/44; pwnative; pwcheck; pagewriter; adapter `--mutate` 42/42; cloudednativeguard with `--self-test` 12/12, 109 sites, 0 unguarded. Only test files needed fixes.
+- NOT run: `--mutate` of pwnative, pwcheck, pagewriter.
+- Object count, open: the offline host (`feature/pw-offline-0101` @ 97fc6982cf) gave count 0 for an empty root list and 3 with 3 tokens, not the expected 1. It uses stand-ins, so measure the real number in the game before `kSealCounted` may be true.
 - Doors, not built (static RE done):
   - `PwDoorsNat.Take` still answers -1. Recipe: memory lanes/pw-doors-0101.md. The merger fix (zero ids, no resource in the save) and tests are not started.
   - Symbol lists are Steam 1.67. `TS3A` rows exist in EA 1.69 and retail for 0x8292D0, 0x4E16F0, 0x4E17B0; LtFind (lotfd.cpp) is shared.
