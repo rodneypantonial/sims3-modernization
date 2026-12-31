@@ -19,4 +19,4 @@ Left:
 
 ## Third pass
 Both open rules are done: regex-anchor extended (audit/regex-freshness.ts), new audit/time-limit.ts. Hits (136 queues): anchor 9 violations, 292 warns; time-limit 0 violations, 299 warns (100 of them matrix skip lines). List: _selftest-logs/audit-rules2-1231-hits.txt.
-Left: anchor warns are mostly "diag" 139, "sync" 46, "release" 42, "host" 42 (no format string found; not looked into, maybe noise worth an allow list). dead-switch, recloud-auto, queue.ts self-checks still to run if not noted below.
+Left: anchor warns are mostly "diag" 139, "sync" 46, "release" 42, "host" 42 (no format string found; not looked into, maybe noise worth an allow list). Self-checks of time-limit, regex-freshness, dead-switch, recloud-auto, queue.ts, test-audit: exit 0.
