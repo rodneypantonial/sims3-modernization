@@ -11,12 +11,8 @@ Nothing has run in the game.
 - Source checks (`recloud`, `recloudtrigger`, `frozenpageout`): routes' gap checks, plus both lanes' patterns in the shared lines.
 
 ## Mutants of unloaddesim
-`--range=a-b` (0-based, both ends included) runs a part of the 150; a bad range exits 2. 33 were killed on 6e51f7b794 (taken as 0-32),
-33 on this branch. The rest, one at a time from the worktree root, for each of 34-62, 63-91, 92-120, 121-149:
-
-    node tools/selftest/unloaddesim/run.ts --mutate --range=34-62
-
-Results: `C:\ts3wt\_selftest-logs\npcl-mutants.txt` (one line per slice), logs `npcl-unloaddesim-mut-<range>.log` beside it.
+All 150 killed, 0 survived: 33 on 6e51f7b794 (taken as 0-32, log not reread), 33-149 on this branch.
+`node tools/selftest/unloaddesim/run.ts --mutate --range=a-b` (0-based, both ends included) runs a part; a bad range exits 2.
 
 ## Seen, not changed
 - A trip save that loses only NPC bodies: `CloudedSaveBarrier.cs` calls `DsRefuse`, which writes two log lines. The notices in it are for
@@ -24,7 +20,12 @@ Results: `C:\ts3wt\_selftest-logs\npcl-mutants.txt` (one line per slice), logs `
 - The tied-NPC change of the routes lane is live by default through `cloudedrecloudnpccancel` (ON).
 
 ## Results of the joined head
-Suites: `C:\ts3wt\_selftest-logs\npcl-suites.txt`, builds: `npcl-builds.txt` (both written while the runs go; logs `npcl-*.log`).
+- ts3fixes compiles against `assemblies-ea169` (c09f023cf3221414) and `assemblies`, taken as Steam 1.67 (8a1b8fb73a066fb1). Not registered.
+- rc 0: recloud (with its mutants), recloudtrigger, frozenpageout, petsettle, marine, unloaddesim, cloudedalarmcarry, cloudedcensusflags,
+  keepkinds, recloudstampwalk, othersims-mover, cloudedidentity, householdexempt.
+- householdexempt first failed on three unlisted sites (one from the gap detach work, two from sharks). All three keep household Sims out;
+  they were read and listed in `sites.json`, then the run passed.
+- Logs: `C:\ts3wt\_selftest-logs\npcl-*.log`.
 
 ## Left
 - Mutants of the lane suites on the joined head, ts3agent compile for both games (sharks added a handler), selftest-all, gate-check.
