@@ -65,7 +65,8 @@ namespace Ts3Fixes
             {
                 bool ready = false;
                 OsResortFix(ref ready);
-                bool owns = active == null || lot.EffectiveHousehold == active || active.RealEstateManager.FindProperty(lot) != null;
+                bool owns = active == null || lot.EffectiveHousehold == active || active.RealEstateManager.FindProperty(lot) != null || OsTravel(lot.EffectiveHousehold)
+                    || (Sims3.Gameplay.GameStates.TravelHousehold != null && Sims3.Gameplay.GameStates.TravelHousehold.RealEstateManager.FindProperty(lot) != null);
                 return HeldSimsCore.Resort(ready, owns, sit.GetType() == typeof(ResortWorkerSituation) ? state : null);
             }
             if (kind == HeldSimsCore.kPerformer) return HeldSimsCore.Performer(state);
@@ -74,9 +75,12 @@ namespace Ts3Fixes
             {
                 Type t = sit.GetType();
                 bool known = t == typeof(SocialWorkerAdoptionSituation) || t == typeof(SocialWorkerPetAdoptionSituation) || t == typeof(SocialWorkerPetPutUpSituation);
-                return HeldSimsCore.Social(!known, active == null || lot.EffectiveHousehold == active || lot.Household == active, state);
+                return HeldSimsCore.Social(!known, active == null || lot.EffectiveHousehold == active || lot.Household == active || OsTravel(lot.EffectiveHousehold) || OsTravel(lot.Household), state);
             }
             bool teen = HeldSimsCore.PoliceTeen(p.Teens == null ? 0 : p.Teens.Count, p.IsCurfewSituation, state);
+            // a prank pick-up shows the caller only here until RoundUpTeens
+            string hh;
+            if (!teen && p.RequestingSim != null && CqHousehold(p.RequestingSim, out hh)) return "household caller";
             return HeldSimsCore.Police(teen, teen ? OsPtWhy(p) : null, p.WasBurglarOnLotWhenCalled || OsBurglarOn(lot), state);
         }
 
@@ -84,7 +88,7 @@ namespace Ts3Fixes
         {
             if (sOsPrankster == null || p.Teens == null) return "teen call not readable";
             string hh;
-            bool none = p.Teens.Count == 0, household = (none || p.RequestingSim != null) && CqHousehold(p.RequestingSim, out hh);
+            bool household = p.RequestingSim != null && CqHousehold(p.RequestingSim, out hh);   // no caller: the limit ends it
             bool seen = !TownieUnseen(p.Worker, null), inCar = p.Worker.Parent != null;
             foreach (Sim t in p.Teens)
             {

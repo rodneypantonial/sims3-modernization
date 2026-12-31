@@ -75,13 +75,15 @@ namespace Ts3Fixes
             return sOsVisitHandles.TryGetValue(t.FullName + "." + name, out m) ? m : null;
         }
 
+        static bool OsTravel(Household h) { Household t = Sims3.Gameplay.GameStates.TravelHousehold; return t != null && h == t; }
+
         static int OsVisitScope(Lot lot)
         {
             Household h = lot == null ? null : lot.EffectiveHousehold, active = Household.ActiveHousehold;
             bool there = false; string why;
             if (lot != null)
                 foreach (Sim x in lot.GetSims()) if (CqHousehold(x, out why)) { there = true; break; }
-            return OsVisitCore.Scope(h != null, active != null, h != null && h == active, there);
+            return OsVisitCore.Scope(h != null, active != null, h != null && (h == active || OsTravel(h)), there);
         }
 
         // a state unchanged for the limit: logged "stuck"; on another household's lot the repo man's Leave is ended (D)
@@ -231,7 +233,7 @@ namespace Ts3Fixes
             Lot lot = ss.Lot;
             string hh;
             // scope again, in the tick that settles. Init reads Lot.Household, the scope test EffectiveHousehold: test both
-            if (CqHousehold(s, out hh) || OsVisitScope(lot) != OsVisitCore.kScopeOther || lot.Household == Household.ActiveHousehold)
+            if (CqHousehold(s, out hh) || OsVisitScope(lot) != OsVisitCore.kScopeOther || lot.Household == Household.ActiveHousehold || OsTravel(lot.Household))
             { why = "scope changed"; return; }
             if ((bool)OsVisitValue(typeof(BurglarSituation), "SituationExited", ss)) return;
             ((MethodInfo)OsVisitHandle(typeof(RepomanSituation), "RescheduleRepossessionThenLeave")).Invoke(ss, null);

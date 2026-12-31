@@ -44,12 +44,25 @@ const askPure = (t: string) => /if \(!sOsSitActing\) return null;[^\n]*\n(?:(?!s
 check('situations: a question changes nothing', askPure(sit));
 for (const f of ['UnloadDesim.cs', 'CloudedHousehold.cs', 'FarTake.cs', 'FarSimT4.cs', 'FarScene.cs', 'FarGroup.cs']) check('situations: acts at the commit in ' + f, rd(f).includes('OsSitActHolds(s)'));
 check('off: the step does nothing', g.includes('if (!Instantiator.kCloudedOtherSims) return;'));
+// household caller, a call without a caller, the travel household as our own
+const held = rd('CloudedOtherSimsHeld.cs'), vis = rd('CloudedOtherSimsVisitors.cs');
+const pins: [string, string, string, string][] = [
+  ['household caller holds', held, 'if (!teen && p.RequestingSim != null && CqHousehold(p.RequestingSim, out hh)) return "household caller";', ''],
+  ['no caller is not household', held, 'bool household = p.RequestingSim != null && CqHousehold(', 'bool household = CqHousehold('],
+  ['travel scope', vis, '(h == active || OsTravel(h))', 'h == active'],
+  ['travel repo', vis, '|| OsTravel(lot.Household))', ')'],
+  ['travel resort', held, '|| OsTravel(lot.EffectiveHousehold)\n', '\n'],
+  ['travel social', held, '|| OsTravel(lot.EffectiveHousehold) || OsTravel(lot.Household), state)', ', state)'],
+  ['travel null guard', vis, 'return t != null && h == t;', 'return h == t;'],
+];
+for (const [n, text, pin] of pins) check(n, text.includes(pin));
 if (process.argv.includes('--mutate')) {
+  for (const [n, text, pin, bad2] of pins) check('SURVIVED ' + n, !text.replace(pin, bad2).includes(pin));
   const lines = core.split('\n').map((l, i) => ({ l, i })).filter(x => /^ {12,16}if \(.*\) return /.test(x.l) && !/IsNullOrEmpty\(holdList\)/.test(x.l));
   for (const { l, i } of lines) check('SURVIVED without: ' + l.trim(), !rules(core.split('\n').filter((_, k) => k !== i).join('\n'), '-m'));
   check('SURVIVED without the urn ask', !urnGuarded(urn.replace(urnAsk, '\n')));
   check('SURVIVED with the act in the question', !askPure(sit.replace(/if \(!sOsSitActing\) return null;[^\n]*/g, '')));
-  console.log(`othersims mutations: ${lines.length + 2} tried`);
+  console.log(`othersims mutations: ${lines.length + 2 + pins.length} tried`);
 }
 console.log(bad ? `othersims: ${bad} FAIL` : 'othersims ok');
 process.exit(bad ? 1 : 0);
