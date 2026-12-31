@@ -358,8 +358,8 @@ const rcSrc = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedRecloud
 // each part after the one before it (wiring checks of call order)
 const inOrder = (s: string, parts: string[]): boolean => { let at = 0; for (const p of parts) { const i = s.indexOf(p, at); if (i < 0) return false; at = i + p.length; } return true; };
 const WIRING: [string, (b: string, r: string) => boolean, (b: string, r: string) => [string, string]][] = [
-  ['task: the job pre-check refuses before any side effect, the last one sits before OutBegin', (_b, r) => inOrder(r, ['string taskWhy = RcPetSettle(id, lot) ?? RcTaskPre(id);', 'RtNpcHold(lot)', 'ClearArea(lot, "recloud"', 'RcPetSettle(id, lot) ?? RcTaskRefusal(id, kinds', 'CloudedIc.OutBegin(lo, hi)']),
-    (b, r) => [b, r.replace('string taskWhy = RcPetSettle(id, lot) ?? RcTaskPre(id);', 'string taskWhy = null;')]],
+  ['task: the job pre-check refuses before any side effect, the last one sits before OutBegin', (_b, r) => inOrder(r, ['petWhy = RcPetSettle(id, lot, pets, ', 'string taskWhy = RcTaskPre(id);', 'RtNpcHold(lot)', 'ClearArea(lot, "recloud"', 'RcPetSettle(id, lot) ?? RcTaskRefusal(id, kinds', 'CloudedIc.OutBegin(lo, hi)']),
+    (b, r) => [b, r.replace('string taskWhy = RcTaskPre(id);', 'string taskWhy = null;')]],
   ['task: the harness pick skips a lot the job refuses', (_b, r) => r.includes('?? RcTaskPre(lot.LotId) : null;\n                return') || r.includes('?? RcTaskPre(lot.LotId) : null;\r\n                return'),
     (b, r) => [b, r.replace('new OhSeen()) ?? RcTaskPre(lot.LotId)', 'new OhSeen())')]],
   ['task: the trigger pre-check refuses (no 10 min rewalk)', (b) => b.includes('CbWarpRefusal(lot, false) ?? RcTaskPre(id);'),

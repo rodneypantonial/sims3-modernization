@@ -26,7 +26,7 @@ lot, or using the object: nothing is touched.
 ## Not done
 - Per-item commits: one code commit. Game-side reset code has no offline test, only the decision core.
 - Checks: EA 1.69 + Steam 1.67 compile rc=0, cagepets, recloudtrigger, petsettle 14/14, recloud units 467/467, tasklots mutants 7/7, wiring 52/52; the other recloud mutants were NOT completed on this code (the full run hit the 290 s limit; a "269 of 269" line from the filtered run is not real, it skips them).
-- Second pass: full `recloud` run unfinished at this commit (units 467/467, random 63/63, mutants still running; log `build/tasklots-settle-recloud.log`).
+- Second pass `recloud`: units 467/467, random 63/63, mutants 269/269 caught; the full run then failed one wiring check (old pre-check text). Fixed, wiring 52/52 re-run without mutants (scratch `tasklots-settle-wiring.tmp.ts`, untracked).
 - Left untracked, safe to delete: tools/selftest/recloud/settle-run.tmp.ts.
 - Shark, dolphin: other agent. builds.json, docs/index, docs/51, PLAN.md, gate: open.
 
@@ -36,7 +36,7 @@ lot, or using the object: nothing is touched.
 - Budget: a stepped job settles before the walk and census, 50 ms per sim step, resumed at the same object; the commit reads
   and settles all of them again in the OutBegin step. One object's reset is not interrupted. An unstepped call runs in one go.
 - General "object in use" refusals, a later lane (all in `mods/ts3fixes/src`): `CloudedRecloud.cs` :702 (other objects),
-  :971 (stale stamp: a cancelled user changes it, one retry), :1332, :3986 (test spawn pick); `CloudedRecloudUnit.cs:63`;
+  :971 (stale stamp: a cancelled user changes it, one retry), :1332, :3996 (test spawn pick); `CloudedRecloudUnit.cs:63`;
   `CloudedHouseboats.cs` :77, :324; `CloudedFrozenPageOut.cs:713`; `CloudedGeneric.cs:248`; `CloudedBorn.cs` :1225, :1690, :1772;
   `CloudedRabbitHoleLive.cs:276`; `CloudedWeatherStone.cs:217`.
 - [inferred] a cancelled Sim is still listed in the same step, so the first try can end in "(retry)": waiting one step after
