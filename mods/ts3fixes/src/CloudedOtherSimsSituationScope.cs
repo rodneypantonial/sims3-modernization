@@ -24,9 +24,10 @@ namespace Ts3Fixes
     {
         // may this event, which names the NPC, let its body go? Switch off: false with nothing read or logged. A throw reaches
         // DhKeeps, which then keeps the body.
+        static bool OsSitOn() { return Instantiator.kCloudedOtherSims && ShortcutOn("cloudedossituations"); }
         static bool OsSitMayGo(Situation root, Sim s)
         {
-            if (!(Instantiator.kCloudedOtherSims && ShortcutOn("cloudedossituations"))) return false;
+            if (!OsSitOn()) return false;
             Type t = root.GetType();
             bool ea = t.Assembly == typeof(Situation).Assembly || t.Assembly == typeof(BakeSaleTable).Assembly;
             string why = OsSituationCore.BodyMayGo(t.Name, ea) ? OsSitHousehold(root) : OsSituationCore.HoldWhy(t.Name);
@@ -95,7 +96,7 @@ namespace Ts3Fixes
                     try
                     {
                         string why;   // asked again: the household may have changed since
-                        if (!s.HasBeenDestroyed && !CqHousehold(s, out why) && Situation.sAllSituations.Contains(p) && p.Guests.Contains(s)) p.RemoveGuest(s, false);
+                        if (OsSitOn() && !s.HasBeenDestroyed && !CqHousehold(s, out why) && Situation.sAllSituations.Contains(p) && p.Guests.Contains(s)) p.RemoveGuest(s, false);
                         else sOsSitLeft.Remove(s);
                     }
                     catch (Exception x) { ShortcutLog("other-sims: NpcParty act=hold why=remove-failed:" + x.GetType().Name); }   // stays listed: it holds
