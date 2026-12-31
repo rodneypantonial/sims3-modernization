@@ -53,10 +53,24 @@ static class SliceTest
         walk = new OsSliceCore.LotWalk<int>(); home = moved = -1; town.RemoveRange(5, town.Count - 5); asks = steps = 0; all = false;
         while (!all && steps < 100) { steps++; until = t - 1; all = walk.Step(town.Count, one); }
         Check(all && asks == 5 && steps == 5, "one verdict a step, got " + asks + " in " + steps);
+        // a big town whose scan alone eats the budget (until past in every step): the final answer comes in round 1,
+        // one step a Sim. A given-up lot starts the next round with an empty walk
+        town.Clear(); for (int i = 0; i < 120; i++) town.Add(i);
+        int rounds = 0; asks = 0; all = false;
+        while (!all && rounds < 3)
+        {
+            rounds++; walk = new OsSliceCore.LotWalk<int>(); steps = 0;
+            while (!all && !walk.GiveUp && steps < 200) { steps++; until = t - 1; all = walk.Step(town.Count, one); }
+        }
+        Check(all && rounds == 1 && asks == 120 && steps == 120, "120 Sims, scan used the budget, got " + asks + " asks, round " + rounds + " step " + steps);
+        // cheap verdicts get kMinUs of a late step: 1 ms each, 10 a step
+        walk = new OsSliceCore.LotWalk<int>(); steps = 0; all = false;
+        while (!all && steps < 200) { steps++; until = t - 1; all = walk.Step(town.Count, delegate(int i) { walk.Verdict(i, "a", until, clk, delegate(int s) { t += 1000; return false; }); return !walk.Late; }); }
+        Check(all && steps == 12, "cheap verdicts in a late step, steps " + steps);
         // signs that change every step: given up after kTries
         walk = new OsSliceCore.LotWalk<int>(); steps = 0; all = false;
         while (!all && !walk.GiveUp && steps < 100) { steps++; until = t; all = walk.Step(2, delegate(int i) { walk.Verdict(i, steps.ToString(), until, clk, route); return !walk.Late; }); }
-        Check(!all && walk.GiveUp && steps == OsSliceCore.LotWalk<int>.kTries, "gives the lot up, steps " + steps);
+        Check(!all && walk.GiveUp && steps == OsSliceCore.LotWalk<int>.kTries + 1, "gives the lot up, steps " + steps);
         // act pass: 7 Sims, 20 ms each; one tick each asks 3, a Sim that left or came is seen by the next scan
         OsSliceCore.ActQueue<string, int> q = new OsSliceCore.ActQueue<string, int>();
         q.Add("a"); q.Add("b"); q.Add("a");

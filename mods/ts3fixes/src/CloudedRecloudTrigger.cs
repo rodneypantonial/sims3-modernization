@@ -778,7 +778,8 @@ namespace Ts3Fixes
         static string OsRouteSign(RtMover x)
         {
             int q = 0;
-            if (x.S.InteractionQueue != null) foreach (object i in x.S.InteractionQueue.InteractionList) q = q * 31 + (i == null ? 0 : i.GetHashCode());
+            if (x.S.InteractionQueue != null) foreach (InteractionInstance i in x.S.InteractionQueue.InteractionList)
+                q = i == null ? q * 31 : (q * 31 + i.GetHashCode()) * 31 + (i.Target == null ? 0 : i.Target.GetHashCode());   // the far-route walk reads what it refers to
             SimRoutingComponent rc = x.S.SimRoutingComponent;
             return (x.Hh ? "h" : "-") + (x.Anywhere ? "a" : "-") + (x.V == null ? 0 : x.V.GetHashCode()) + "/"
                 + OsRoute(rc != null && rc.IsRouting ? rc.GetCurrentRoute() : null) + "/"

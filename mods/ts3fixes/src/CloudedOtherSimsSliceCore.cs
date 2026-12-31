@@ -45,31 +45,39 @@ namespace Ts3Fixes
         }
 
         // a lot's holder walk over more steps. Every step walks every Sim again, so all cheap facts are from the step that
-        // finishes; only the dear verdicts are kept, each good while what it was read from (sign) is the same. A step stops for
-        // time only after it has worked out one new verdict, so no scan or cheap work can starve it, and after kTries steps the
-        // lot is given up (signs that keep changing)
+        // finishes; only the dear verdicts are kept, each good while what it was read from (sign) is the same. A step asks until
+        // its deadline, but at least one verdict and at least kMinUs from the first ask, so no scan or cheap work can starve it.
+        // Only steps that asked no Sim for the first time count to kTries (signs that keep changing), so a big town is never
+        // given up for its size: with stable signs the walk ends after at most one step per asked Sim
         public sealed class LotWalk<S>
         {
             public const int kTries = 40;
+            public const long kMinUs = 10000;   // verdict time a step gets however late it starts
             readonly Dictionary<S, KeyValuePair<string, bool>> mSaid = new Dictionary<S, KeyValuePair<string, bool>>();
-            int mTries, mAsked;
+            int mStale;
+            long mFirst;   // when this step's first verdict was asked, MinValue = none yet
+            bool mNew;     // this step asked a Sim it had no verdict of
             public bool Late;   // this step is out of time: not known yet, nothing may be done
-            public bool GiveUp { get { return mTries >= kTries; } }
+            public bool GiveUp { get { return mStale >= kTries; } }
 
             // one = false: this lot needs no more Sims (or Late). true = walked to the end, the verdicts hold now
             public bool Step(int count, Item<int> one)
             {
-                mTries++; mAsked = 0; Late = false;
+                mFirst = long.MinValue; mNew = false; Late = false;
                 for (int i = 0; i < count && one(i); i++) { }
+                if (Late && !mNew) mStale++;
                 return !Late;
             }
 
             public bool Verdict(S s, string sign, long until, Clock now, Item<S> ask)
             {
                 KeyValuePair<string, bool> v;
-                if (mSaid.TryGetValue(s, out v) && v.Key == sign) return v.Value;
-                if (mAsked > 0 && now() >= until) { Late = true; return false; }
-                mAsked++;
+                bool known = mSaid.TryGetValue(s, out v);
+                if (known && v.Key == sign) return v.Value;
+                long t = now();
+                if (mFirst == long.MinValue) mFirst = t;
+                else if (t >= Math.Max(until, mFirst + kMinUs)) { Late = true; return false; }
+                if (!known) mNew = true;
                 bool a = ask(s);
                 mSaid[s] = new KeyValuePair<string, bool>(sign, a);
                 return a;
@@ -110,9 +118,11 @@ namespace Ts3Fixes
 // mutant: ["changed sign keeps the old verdict","&& v.Key == sign) return v.Value;",") return v.Value;"]
 // mutant: ["verdict not kept","mSaid[s] = new KeyValuePair<string, bool>(sign, a);",""]
 // mutant: ["half-finished walk commits","return !Late;","return true;"]
-// mutant: ["no guaranteed verdict","mAsked > 0 && now() >= until","now() >= until"]
-// mutant: ["no deadline","mAsked > 0 && now() >= until","false"]
-// mutant: ["lot never given up","return mTries >= kTries;","return false;"]
+// mutant: ["no guaranteed verdict","if (mFirst == long.MinValue) mFirst = t;\n                else if","if (mFirst == long.MinValue) mFirst = -kMinUs;\n                if"]
+// mutant: ["no deadline","t >= Math.Max(until, mFirst + kMinUs)","false"]
+// mutant: ["no minimum verdict time","Math.Max(until, mFirst + kMinUs)","until"]
+// mutant: ["lot never given up","return mStale >= kTries;","return false;"]
+// mutant: ["new verdicts count as stale","if (Late && !mNew) mStale++;","if (Late) mStale++;"]
 // mutant: ["lot queued twice","if (!Lots.Contains(lot)) Lots.Add(lot);","Lots.Add(lot);"]
 // mutant: ["asked Sim asked again","if (!mDone.ContainsKey(s)) todo.Add(s);","todo.Add(s);"]
 // mutant: ["done set kept for the next lot","Lots.RemoveAt(0); mDone.Clear();","Lots.RemoveAt(0);"]

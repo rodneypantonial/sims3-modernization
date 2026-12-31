@@ -239,7 +239,8 @@ namespace Ts3Fixes
 
         static void OsPass(long now)
         {
-            if (!RtGate(now, false)) { sOsRound = null; return; }
+            // the round waits where it stands, so a job of ours never sends it back to lot 0. Edit Town may take lots away
+            if (!RtGate(now, false)) { if (!Sims3.Gameplay.GameStates.IsLiveState || Sims3.Gameplay.GameStates.IsEditTownState) sOsRound = null; return; }
             OsBudget(CbNowUs());
             OsRound r = sOsRound;
             if (r == null)
@@ -327,6 +328,7 @@ namespace Ts3Fixes
             if (s.LotCurrent == lot || RcSimUses(s, lot) != null) return true;
             if (box != null && (x.Routing || x.V != null) && !RecloudTriggerCore.BlindHolds(x.At.x, x.At.z, box, x.Hh, kCldFarM)) return false;   // too far to hold
             if (walk == null) return OsRouteHolds(x, lot, box);
+            if (!x.Routing && x.V == null) return false;   // RtRouteTo and RtCrosses both say no: no verdict to ask or keep
             return walk.Verdict(s, OsRouteSign(x), sOsUntil, CbNowUs, delegate { return OsRouteHolds(x, lot, box); });
         }
 

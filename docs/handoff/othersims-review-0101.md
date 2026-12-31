@@ -104,7 +104,32 @@ Supersedes the "Time" and the [inferred] route bullets above.
 - [inferred] A kept "does not hold" stays right while a Sim only advances along the same segments; an interaction changing its
   target in place does not change the queue sign.
 - Mutants: core lines in `CloudedOtherSimsSliceCore.cs` (read by `othersims-slice/run.ts --mutate`), not run.
-- Open: `RtGate` false (a trigger job pending) still drops the whole round, as before; no timers; no game run.
+- Open: no timers; no game run. (`RtGate` and the give-up rule: see the next section.)
 
 Pre-mortem: many routes changing every step give a lot up each round (stays loaded, logged "given up"); a very big town makes
 every step cost its scan.
+
+## Review FAIL of da9c3b9d63, fixed 2027-01-01
+
+Supersedes the "Starvation" and "Step cost" bullets above.
+
+- Give-up: `kTries` = 40 now counts only unfinished steps that asked no Sim for the first time (stale re-asks because a
+  sign changed). With stable signs a lot is never given up, whatever the Sim count or scan cost: final answer in round 1,
+  in at most one step per Sim that needs a verdict (selftest: 120 Sims, `until` past in every step, 1 round, 120 steps;
+  the old core took 3 rounds without an answer).
+- Verdict time: a step asks until `sOsUntil`, but at least `LotWalk.kMinUs` = 10 ms from its first ask.
+- Idle Sims (not routing, no vehicle) get no verdict and no sign: `RtRouteTo` and `RtCrosses` both return false for them
+  before any queue, driver or reference-walk read [verified in code].
+- Worst case per step: `RtScan` + linear cheap checks (no time limit, not measured) + an ask per holder + verdicts to
+  `max(sOsUntil, first ask + 10 ms)` + one verdict that started just before (its reference walk has 1 ms minimum).
+- `RtGate` false no longer drops the round: position and verdicts stay, so a job of ours cannot send it back to lot 0. It
+  is still dropped outside live mode and in Edit Town. `OsReset` clears it on world quit and load.
+- Queue sign: now holds each interaction's target too. That an interaction changes its target in place is [inferred];
+  other contents the reference walk reads (depth 5) can still change under the same sign [inferred].
+- `householdexempt` failed on da9c3b9d63 (three pinned lines named `st.Household`): `sites.json` updated to the locals,
+  which count one step's walk over every Sim.
+- Tests: othersims-slice (23 mutants killed), othersimsbehave, othersims (61 mutations), householdexempt (135/135),
+  othersims-off/-core/-mover, householdtoo, visitorcount ok; ts3fixes built (Steam 1.67), not registered. Not run:
+  selftest-all, gate, game, EA 1.69 compile. `othersimsbehave --mutate`: 7 group 3 survivors, the same on da9c3b9d63.
+- Open: signs that change in every step can still give a lot up each round, also when the re-asks alone fill the time
+  so Sims behind them are not reached.
