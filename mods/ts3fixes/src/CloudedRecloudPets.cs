@@ -64,6 +64,21 @@ namespace Ts3Fixes
             else PetCall(m, typeof(MinorPet), "StopBehaviorSMC");
         }
 
+        // true = this object's use keeps the lot
+        static bool RcUseHolds(GameObject g)
+        {
+            int users = g.ActorsUsingMe == null ? 0 : g.ActorsUsingMe.Count;
+            if (!g.InUse && users == 0) return false;
+            bool settles = (g is MinorPet || g is MinorPetTerrarium) && PetEa(g) && ShortcutOn("cloudedrecloudcagedpets");
+            return RecloudPetCore.UseHolds(settles, users, settles && PetRead(g).PlayerUser);
+        }
+
+        static bool PetEa(GameObject g)
+        {
+            Assembly a = g.GetType().Assembly;
+            return a == typeof(MinorPet).Assembly || a == typeof(BirdCage).Assembly;
+        }
+
         // null = every pet and cage rests, or there is nothing to do (switch off, a player Sim on the lot keeps it loaded anyway)
         static string RcPetSettle(ulong id, Lot lot)
         {
@@ -82,8 +97,7 @@ namespace Ts3Fixes
                 string why = null;
                 foreach (GameObject g in all)
                 {
-                    Assembly a = g.GetType().Assembly;
-                    if (a != typeof(MinorPet).Assembly && a != typeof(BirdCage).Assembly) continue;   // mod class: the task check refuses it
+                    if (!PetEa(g)) continue;   // mod class: the task check refuses it
                     string name = g.GetType().Name + " 0x" + g.ObjectId.Value.ToString("X16");
                     why = RecloudPetCore.Settle(after => PetRead(g), act =>
                     {

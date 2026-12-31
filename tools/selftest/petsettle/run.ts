@@ -18,14 +18,22 @@ const passes = (code: string, name: string) => {
   try { execFileSync(exe, { stdio: 'pipe' }); return true; } catch { return false; }
 };
 
+// the two "object in use" filters ahead of the settle step ask RcUseHolds
+const game = readFileSync(join(root, 'mods/ts3fixes/src/CloudedRecloud.cs'), 'utf8');
+for (const call of ['if (g != null && RcUseHolds(g)) used = true;', 'if (g.InUse && RcUseHolds(g)) return at'])
+  if (!game.includes(call)) { console.log('FAIL wiring: ' + call); process.exit(1); }
+
 if (!passes(src, 'core')) { execFileSync(join(out, 'core.exe'), { stdio: 'inherit' }); process.exit(1); }
 if (!process.argv.includes('--no-mutants')) {
   const lines = src.split('\n').filter(l => /a\.Add\(k/.test(l) || l.includes('if (p.PlayerUser) return a;'));
   let survived = 0;
-  lines.forEach((l, i) => {
-    if (passes(src.replace(l, ''), 'mutant' + i)) { survived++; console.log('SURVIVED: ' + l.trim()); }
+  const cuts: [string, string][] = [...lines.map(l => [l, ''] as [string, string]),
+    ['!settles || ', ''], [' || users == 0', ''], [' || playerUser', '']];
+  cuts.forEach(([a, b], i) => {
+    if (!src.includes(a)) { survived++; console.log('STALE: ' + a); }
+    else if (passes(src.replace(a, b), 'mutant' + i)) { survived++; console.log('SURVIVED: ' + a.trim()); }
   });
-  console.log(`petsettle mutants ${lines.length - survived}/${lines.length} caught`);
+  console.log(`petsettle mutants ${cuts.length - survived}/${cuts.length} caught`);
   if (survived) process.exit(1);
 }
 console.log('petsettle OK');

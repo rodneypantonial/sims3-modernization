@@ -10,6 +10,12 @@ namespace Ts3Fixes
         public const int kCancel = 0, kLand = 1, kUnflag = 2, kFinish = 3, kPlace = 4, kStop = 5;
         public struct Pet { public bool Users, PlayerUser, Flying, LandingZone, Dead, Caged, Mourned, Limbo, Loose; }
 
+        // does an object's use keep the lot before the settle step? Not when that step cancels it (a pet or cage, other Sims only).
+        public static bool UseHolds(bool settles, int users, bool playerUser)
+        {
+            return !settles || users == 0 || playerUser;
+        }
+
         // order: other Sims' actions are cancelled first, then the object is reset
         public static List<int> Plan(Pet p)
         {

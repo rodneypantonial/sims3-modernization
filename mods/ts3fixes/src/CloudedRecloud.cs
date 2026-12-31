@@ -699,7 +699,7 @@ namespace Ts3Fixes
             try
             {
                 bool used = false;
-                foreach (ulong id in ids) { GameObject g = RcObj(id); if (g != null && (g.InUse || (g.ActorsUsingMe != null && g.ActorsUsingMe.Count > 0))) used = true; }
+                foreach (ulong id in ids) { GameObject g = RcObj(id); if (g != null && RcUseHolds(g)) used = true; }
                 f.ObjectsInUse = CldB(used);
             }
             catch (Exception) { f.ObjectsInUse = CloudedCore.kUnknown; }
@@ -1329,7 +1329,7 @@ namespace Ts3Fixes
                 if (g.HasBeenDestroyed) return at + "already destroyed";
                 string lr = RecloudCore.LotRefusal(g.GetType(), typeof(Sim.Placeholder), g.LotCurrent == lot);
                 if (lr != null) return at + lr + RcObjText(g) + RcPlaceholderText(g);
-                if (g.InUse) return at + "in use" + RcObjText(g);
+                if (g.InUse && RcUseHolds(g)) return at + "in use" + RcObjText(g);
                 int hops = 0;
                 for (IGameObject q = g.Parent; q != null; q = q.Parent)
                 {

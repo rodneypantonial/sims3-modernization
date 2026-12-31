@@ -42,6 +42,10 @@ static class PetSettleTest
         Is(new P { Loose = true, Dead = true }, "", null, "dead loose");
         Is(new P { Users = true, Caged = true }, "0", null, "other Sim");
         Is(new P { Users = true, PlayerUser = true, Flying = true }, "", "in use by a household or unknown Sim", "household user");
+        Chk(!RecloudPetCore.UseHolds(true, 1, false), "other Sim at a cage goes on to the settle step");
+        Chk(RecloudPetCore.UseHolds(true, 1, true), "household user keeps the lot");
+        Chk(RecloudPetCore.UseHolds(false, 1, false), "other object in use keeps the lot");
+        Chk(RecloudPetCore.UseHolds(true, 0, false), "in use with no user keeps the lot");
         string d; Chk(Run(new P { Users = true }, out d, false) == "still in use", "cancel not done yet keeps the lot");
         Console.WriteLine(fails == 0 ? "petsettle OK" : "petsettle " + fails + " FAIL");
         return fails == 0 ? 0 : 1;
