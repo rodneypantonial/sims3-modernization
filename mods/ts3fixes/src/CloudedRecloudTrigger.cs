@@ -718,10 +718,18 @@ namespace Ts3Fixes
         {
             List<Vector3> anchors = RtAnchors();
             if (anchors == null) return CloudedCore.kHouseholdNear;
+            int h = RtRingOf(anchors, lot);
+            // a houseboat unit is gated on both lots, so the boat does not go out only to come back for its port
+            ulong other = RecloudTriggerCore.UnitPartner(lot.LotId, sRcUnitHb, sRcUnitPort);
+            if (other != 0) { Lot o = LotManager.GetLot(other); h = RecloudTriggerCore.UnitHold(h, o == null ? 1 : RtRingOf(anchors, o)); }
+            return h == 1 ? CloudedCore.kHouseholdNear : h == 2 ? CloudedCore.kCameraNear : r;
+        }
+
+        static int RtRingOf(List<Vector3> anchors, Lot lot)
+        {
             float dA = float.MaxValue;
             foreach (Vector3 p in anchors) dA = Math.Min(dA, CldDist(p, lot));
-            int h = RecloudTriggerCore.RingHold(dA, CldDist(CameraController.GetTarget(), lot), CldDist(CameraController.GetPosition(), lot), kCldFarM, CldCamNearM());
-            return h == 1 ? CloudedCore.kHouseholdNear : h == 2 ? CloudedCore.kCameraNear : r;
+            return RecloudTriggerCore.RingHold(dA, CldDist(CameraController.GetTarget(), lot), CldDist(CameraController.GetPosition(), lot), kCldFarM, CldCamNearM());
         }
 
         static List<Vector3> RtAnchors()

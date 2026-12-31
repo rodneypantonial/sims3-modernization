@@ -54,6 +54,17 @@ static class TriggerTest
         Eq(1, RecloudTriggerCore.RingHold(142f, 999f, 999f, F, 250f), "commit: the same Sim moved in between (PR #3, 142 m)");
         Eq(0, RecloudTriggerCore.RingHold(900f, 999f, 999f, F, 250f), "commit: Sim stays far");
         Eq(0, RecloudTriggerCore.RingHold(float.MaxValue, 999f, 999f, F, 250f), "commit: no household anchor");
+        int near = RecloudTriggerCore.RingHold(269f, 999f, 999f, F, 250f), far = RecloudTriggerCore.RingHold(900f, 999f, 999f, F, 250f);
+        Eq(1, near, "venue op: household 269 m keeps the venue");
+        Eq(0, far, "venue op: far venue goes out");
+        Eq(1, RecloudTriggerCore.UnitHold(far, near), "unit: only the port near keeps the boat in");
+        Eq(1, RecloudTriggerCore.UnitHold(near, far), "unit: only the boat near keeps the port in");
+        Eq(0, RecloudTriggerCore.UnitHold(far, far), "unit: both far");
+        Eq(2, RecloudTriggerCore.UnitHold(0, 2), "unit: camera near the other lot");
+        Eq(20, (int)RecloudTriggerCore.UnitPartner(10, 10, 20), "partner of the boat lot");
+        Eq(10, (int)RecloudTriggerCore.UnitPartner(20, 10, 20), "partner of the port lot");
+        Eq(0, (int)RecloudTriggerCore.UnitPartner(30, 10, 20), "no partner: another lot");
+        Eq(0, (int)RecloudTriggerCore.UnitPartner(20, 0, 20), "no partner: no unit op");
         Eq(330f, RecloudTriggerCore.DistM(1f, D, ring), "household far under the bound: 330");
         Eq(331f, RecloudTriggerCore.DistM(331f, D, ring), "household just over the bound: kept");
         Eq(350f, RecloudTriggerCore.DistM(200f, C, cam70), "camera under the bound: 350");

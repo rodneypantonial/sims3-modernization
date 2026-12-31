@@ -58,6 +58,10 @@ namespace Ts3Fixes
             return dAnchor < outM ? 1 : Far(dAnchor, dCam, dEye, outM, camM) ? 0 : 2;
         }
 
+        public static ulong UnitPartner(ulong id, ulong hb, ulong port) { return id == 0 || hb == 0 || port == 0 ? 0 : id == hb ? port : id == port ? hb : 0; }
+        // RingHold answers of a unit's two lots: either one near keeps both
+        public static int UnitHold(int own, int partner) { return own != 0 ? own : partner; }
+
         // dAnchor: nearest household-scope anchor, dCam / dEye: camera target / eye, all to the lot rectangle; outM / camM from DistM
         public static bool Far(float dAnchor, float dCam, float dEye, float outM, float camM)
         {
