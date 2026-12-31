@@ -49,13 +49,13 @@ Minutes: history median of the job, else of its run kind and save, else (marked 
 | visit-home-rerun1-1231-ea | visit-home-off-1230 (22, on)<br>visit-home-on-1230 (30, on)<br>visit-home-shipped-1230 (25, on)<br>arrive-hitch-1230 (22, on) | 99 | not audited here |
 | clouding-off-l1-rerun1-1231-ea | l1-generic-families (15, on) | 15 | not audited here |
 
-## Chains (at most 240 min each, release blockers first), total 687 min
+## Chains (at most 240 min each, release blockers first), total 1447 min
 
-Run times (replaces the minutes in the table above): total 1471 min, 88 jobs. Per job: median of earlier PASS runs of the
+Run times (replaces the minutes in the table above): total 1447 min, 87 jobs in the chains (88 in the table; final-repin's count is unchanged). Per job: median of earlier PASS runs of the
 same job ("measured"), else the job note's estimate; * = neither, history median of all jobs of its run kind and save
 (that lump of unrelated repros is where the table's 4 came from). Route sample: the queue note's 45 min over 3 jobs.
 
-### Chain 1: 240 min (release blockers)
+### Chain 1: 242 min, 20 jobs (release blockers)
 - pair-mismatch-1230-ea: 8
 - release-1-matrix-ea `?--only=release-matrix-bp-smoke-ea`: 25
 - release-5-misc-ea `?--only=trip-wait-stuck`: 4*
@@ -66,13 +66,13 @@ same job ("measured"), else the job note's estimate; * = neither, history median
 - release-3-lotrepair-ea: 4*, 4*, 4*
 - release-4-saveown-ea: 10, 12, 6, 6
 
-### Chain 2: 221 min (release blockers; proofs of features ON as shipped)
+### Chain 2: 194 min, 19 jobs (release blockers; proofs of features ON as shipped)
 - release-5-misc-ea `?--only=recloud-marker-last-sv,hhcleanup-keep-recorded-ea,hhcleanup-keep-unrecorded-ea`: 4*, 12, 12
 - release-4b-saveown-control-ea: 12
 - clouding-on-proof-1230-ea: 4*
 - grave-save-1231-ea: 20
-- lot-page-copy-1228-ea169 `?--only=page-copy-hdr-ea169`: 4*
-- lot-repair-page-1228-ea169 `?--only=lot-repair-trip-ea169`: 4*
+- lot-page-copy-1228-ea169: 4*, 4*
+- lot-repair-page-1228-ea169: 4*, 4*
 - recloud-walk-stale-forced-1231-ea: 4*, 4*
 - epvenue-second-newgame-1231-ea: 4*
 - proof-errortrap-1231-ea: 12
@@ -81,7 +81,7 @@ same job ("measured"), else the job note's estimate; * = neither, history median
 - proof-npccancel-1231-ea: 25
 - proof-shopstock-1231-ea: 15
 
-### Chain 3: 236 min (proofs of features ON as shipped)
+### Chain 3: 237 min, 15 jobs (proofs of features ON as shipped)
 - proof-j3-1231-ea: 35
 - proof-j4-clouding-1231-ea: 8, 18, 45, 18, 15, 17
 - proof-j5-1231-ea: 14, 8, 10
@@ -89,30 +89,38 @@ same job ("measured"), else the job note's estimate; * = neither, history median
 - homewake-force-1231-ea169: 4*, 4*, 4*
 - proof-j2-1231-ea `?--only=j2-all`: 4*
 
-### Chain 4: 239 min (proofs of features ON as shipped; switches OFF as shipped)
+### Chain 4: 239 min, 12 jobs (proofs of features ON as shipped; switches OFF as shipped)
 - proof-j2-1231-ea `?--only=j2-lease,j2-packs,j2-cars`: 45, 35, 24
 - farwake-1231-ea: 14
 - release-route-sample-1231-ea: 15, 15, 15
 - release-resortstaff-ea: 8, 14
 - homes-at-load-1231-ea `?--only=homes-at-load-sv-ea,homes-at-load-china-ea,homes-at-load-france-ea`: 14, 20, 20
 
-### Chain 5: 235 min (switches OFF as shipped)
+### Chain 5: 235 min, 7 jobs (switches OFF as shipped)
 - homes-at-load-1231-ea `?--only=homes-at-load-su-ea`: 22
 - homewake-matrix-1231-ea: 22, 46
 - rabbithole-cloud-1231-ea: 40, 35, 35, 35
 
-### Chain 6: 186 min (switches OFF as shipped; then late proofs of features ON)
+### Chain 6: 186 min, 9 jobs (switches OFF as shipped; then late proofs of features ON)
 - rabbithole-resort-1231-ea: 40, 35
 - release-proof-three-1231-ea: 9, 20, 12 (note estimates; time limits 75, 100, 75)
 - slcancel-leftover-1230-ea: 18, 23 (note estimates; queue says "repin": false, the repin tool repins it on purpose)
 - resort-guests-1231-ea: 16, 13 (note estimates)
 
-### Chain 7: 114 min (late proofs; untested clouding features that ship off)
+### Chain 7: 114 min, 5 jobs (late proofs; untested clouding features that ship off)
 - visit-home-rerun1-1231-ea: 22, 30, 25, 22 (note estimates; arrive-hitch worst case 68)
 - clouding-off-l1-rerun1-1231-ea: 15 (note estimate; ships off)
 
 ## Audit fixes (chain-audit items 1, 2, 4, 5, 8, 9, 11 to 14)
-- Applied. Dropped from chain 2: release-0 trip smoke, lot-repair-older and page-copy-save of the 1228 queues (chain totals above not recounted).
+- Applied. Dropped from the chains: release-0 trip smoke only. lot-repair-older and page-copy-save run in both release-3 and the
+  1228 ea169 queues: compared 12-31, not identical (build pins and agent package, iniBase; 1228 sets ini Clouded.Born=1;
+  release-3 adds callSites=false, iniDiffOk, a longer logForbid for page-copy-save and neverLogControl for lot-repair-older).
+  Both kept.
+- require-stricter in l1-generic-families: kept. The repro lets `once:<callback>` pass on purpose and the queue's count regex
+  FAILs it; JunkPile count 2 or more is the documented expectation. pending-once (reload-world-1229-ea): safe, see above.
+- Silent-wait guards: every release re-cloud wait has progress on native_log recloud lines (maxS - 5; gapb-farwake NPC wait
+  115 s, FAIL not hollow). Audit V left: unregistered-pin 20 (final repin). J left: budget, older-lines and two require-stricter
+  (alarmcarry, trip-wait-stuck), not judged in this round.
 - Item 5 (safespot-asleep-save): unchanged. The hold starts at earliest at arm time and lasts 120 s; the save is asked at about 90 s and the held task does not run during the save [inferred]. Open: no step checks that the hold began before the save.
 - Item 8: no other queue requires or reports `slices=`, so the sliced catch-up has no proving job.
 

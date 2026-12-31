@@ -14,3 +14,8 @@ Branch `bugfix/release-audit-fix-1231`. Not pushed. No game run.
 - Report only: do `lot-repair-older-ea169` / `page-copy-save-ea169` in `release-3-lotrepair-ea` duplicate the 1228 ea169 queues (same pins, same arms)?
 - Note: `clouding-gap-b-rerun4-1220` `gapb-farwake` timeoutMin 75 was already below its allowed waits (now 98); left.
 - final-repin self-check is `node tools/harness/final-repin-1231.js . --self-check`.
+
+## Finish round (12-31)
+Item 7 and the open judgements are done; results in release-queue-state-1231.md "Audit fixes". Not done: the older-lines J line
+(trip-wait-stuck-1228) and two require-stricter J lines were not judged. No queue dry run, no selftest-all, nothing pushed.
+The new progress guards are not run in game: a refusal that repeats for maxS - 5 s with no new recloud log line FAILs.
