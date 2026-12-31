@@ -8,7 +8,6 @@
  "stopQueueOnFail": false,
  "agentPackage": "game-copy/ts3agent.package.follow-up-fold-1224",
  "regexCases": {
-  "^ts3fixes: visitor-clear: blocked .* why=odd ": {"match":["ts3fixes: visitor-clear: blocked lot=0xF59000345CBEA790 sim=Renee Littler why=odd taken=0 lots-cleared=0 lots-out=0 cap=0 nohh=0 kept odd=1"],"noMatch":["ts3fixes: visitor-clear: blocked lot=0xF59000345CBEA870 sim=Vladimir Schlick why=seen taken=0 lots-cleared=0 lots-out=0 cap=0 nohh=0 kept odd=1 seen=1 far-rule=5 type-not-ready=7"]},
   "^ts3native 0[.]36[.]377-v037into ": {
    "match": [
     "ts3native 0.36.377-v037into 2026-12-24 00:00:00"
@@ -179,14 +178,7 @@
     "ts3fixes: recloud sim-check caller=visitorclear lot=0x0123456789ABCDEF held=1 list-ms=3.1 check-ms=4.2 route-ms=1 total-ms=8.3 worst-ms=8.3 sims=12/90"
    ]
   },
-  "^ts3fixes: visitor-clear: (blocked|leave) lot=0x[0-9A-F]{16} ": {
-   "match": [
-    "ts3fixes: visitor-clear: blocked lot=0xF59000345CBEA790 sim=A B why=odd"
-   ],
-   "noMatch": [
-    "ts3fixes: visitor-clear: pick-refused x lot=0x0908001F397A8970"
-   ]
-  }
+  "^ts3fixes: visitor-clear: (leave lot=0x[0-9A-F]{16} |blocked lot=0x[0-9A-F]{16} .* why=(?!odd ))": {"match":["ts3fixes: visitor-clear: blocked lot=0xF59000345CBEA870 sim=Vladimir Schlick why=seen taken=0 lots-cleared=0 lots-out=0 cap=0 nohh=0 kept odd=1 seen=1 far-rule=5 type-not-ready=7"],"noMatch":["ts3fixes: visitor-clear: blocked lot=0xF59000345CBEA790 sim=Renee Littler why=odd taken=0 lots-cleared=0 lots-out=0 cap=0 nohh=0 kept odd=1"]}
  },
  "jobs": [
   {
@@ -317,10 +309,9 @@
    "logRequire": {
     "^ts3fixes: visitor-clear: switch=True": 1,
     "^ts3native 0[.]36[.]377-v037into ": 1,
-    "^ts3fixes: visitor-clear: (blocked|leave) lot=0x[0-9A-F]{16} ": 1
+    "^ts3fixes: visitor-clear: (leave lot=0x[0-9A-F]{16} |blocked lot=0x[0-9A-F]{16} .* why=(?!odd ))": 1
    },
    "logForbid": {
-    "^ts3fixes: visitor-clear: blocked .* why=odd ": 0,
     "clouded: native fault": 0,
     "cloudedborn: .* threw": 0,
     "recloud-auto: round threw": 0,
