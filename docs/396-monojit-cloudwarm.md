@@ -9,7 +9,7 @@ Goal (Rodney 12-09): the managed code that clouds and un-clouds lots runs compil
 | Key | Default | Meaning |
 |---|---|---|
 | `CloudWarm` | 0 | 1 = the warm rows (`monojit-cloudwarm.h`) are admitted like list rows |
-| `CloudWarmKB` | 2048 | code region KB kept for warm bodies (capped at CodeKB/4); general bodies leave the unused part free; warm bodies stop at it |
+| `CloudWarmKB` | 3584 | code region KB kept for warm bodies (capped at CodeKB/4); general bodies leave the unused part free; warm bodies stop at it |
 | `CloudWarmSlots` | 1536 | method-table slots kept the same way (capped at MaxMethods/4) |
 | `CloudWarmUs` | 500 | drain budget per tick (50-5000), at least one body a tick |
 | `CloudWarmDelayMs` | 3000 | the drain starts this long after the world is up |
@@ -36,31 +36,31 @@ Why not a worker thread: JitCompile writes the method table, the code region and
 
 `node tools/managed-callgraph.ts build --mods <dir with Ts3Fixes.dll>` then `node tools/jit-cloudwarm.ts census --index <cg>/index.json --mods <dir> --emit native/ts3native/monojit-cloudwarm.h --norm-tool native/ts3native/out/selftest.exe --csv docs/data/jit-cloudwarm.csv` (`--csv-all` for every path method; the committed CSV keeps warm + listed rows, names only). Rules read the ship `[MonoJit]` settings from ts3native.ini (Wide=1, LazyRetVt=1) and the tables in force.
 
-Roots: every method of our clouding files (`Clouded*`, `Recloud*`, `UnloadDesim*`, `SliceQueue*`, `RabbitHole*`, `ComboRabbitHole*`: CloudedCore, CloudedRecloud, CloudedCensus, CloudedCatchUp, UnloadDesim, the rabbit-hole and careers gates, the PageInSliced callers) = 2364; EA roots (LotManager, Lot load / footprint / routing / portal methods, every OnStartup / OnCreation / OnLoad / PostLoad / OnWorldLoadFinished) = 1810. Closure: all our callees, EA to depth 2. **7473 path methods with IL** (2691 ours, 4782 EA), 557 without IL.
+Roots: every method of our clouding files (`Clouded*`, `Recloud*`, `UnloadDesim*`, `SliceQueue*`, `RabbitHole*`, `ComboRabbitHole*`, and since 2026-12-31 `Far*`, `Desim*`, `ErrorTrapCloud*`; repro, check and oracle files stay out) = 7907 (298 files); EA roots (LotManager, Lot load / footprint / routing / portal methods, every OnStartup / OnCreation / OnLoad / PostLoad / OnWorldLoadFinished) = 1810. Closure: all our callees, EA to depth 2. **14335 path methods with IL** (8614 ours, 5721 EA), 1015 without IL (counted 2026-12-31).
 
-Today (CloudWarm=0): 26 EA bodies compile at first call (listed); every other path method runs interpreted.
+Today (CloudWarm=0): 34 EA bodies compile at first call (listed); every other path method runs interpreted.
 
 | CloudWarm=1 verdict | Ours | EA |
 |---|---|---|
-| **warm (compiled: queued on the load screen, else first call)** | **778** | **450** |
-| listed already (first call, unchanged) | 0 | 26 |
-| interpreted: call-bound (longest run < 8 IL ops, < 4 ops per call split; I-741-3) | 1108 | 2362 |
-| never: may yield (class Y; the YB tables decide) | 495 | 1341 |
-| never: delegate Invoke (class D) | 295 | 167 |
-| never: BCL body (the general list decides, docs/537) | 0 | 402 |
-| never: EA native body (+0x24) | 0 | 33 |
-| never: .cctor (runs once) | 14 | 1 |
+| **warm (compiled: queued on the load screen, else first call)** | **2377** | **556** |
+| listed already (first call, unchanged) | 0 | 34 |
+| interpreted: call-bound (longest run < 8 IL ops, < 4 ops per call split; I-741-3) | 3406 | 2810 |
+| never: may yield (class Y; the YB tables decide) | 1677 | 1569 |
+| never: delegate Invoke (class D) | 1094 | 199 |
+| never: BCL body (the general list decides, docs/537) | 0 | 507 |
+| never: EA native body (+0x24) | 0 | 45 |
+| never: .cctor (runs once) | 59 | 1 |
 | never: too many positions | 1 | 0 |
 
-Ours by area (name match, approximate: most of ours live in the `Fixes` partial class): clouded core and helpers 149 warm of 400, re-cloud 25 / 78, rabbit hole + careers 79 / 413, sliced page-in 11 / 41, UnloadDesim 8 / 20, census 4 / 19, catch-up 3 / 9, other partial-class methods 499 / 1711.
-
-**1228 warm rows**, 66316 IL instructions, 3308 call edges on the paths into them (today: 26 bodies, 2696 edges). Compile size bound 50675 KB (IL upper bound, largest body 671 KB); expected real size ~1.7 KB a body, ~2.1 MB (I-741-4).
+**2933 warm rows**, 150670 IL instructions, 8194 call edges on the paths into them (today: 34 bodies, 6122 edges). Compile size bound 115206 KB (IL upper bound, largest body 671 KB). Expected real size about 1250 bodies and 4 MB at the 2026-12-28 compiled share (inferred).
 
 ## 5. Region budget
 
+**2026-12-31:** `CloudWarmKB` default and shipped value 3584, the cap at `CodeKB=14336` (CodeKB/4, `JitCwInit`). Run of 2026-12-28 (1228 rows): 524 bodies, 1703 KB. 2933 rows may need about 4 MB (inferred), so bodies past the budget can still be refused and stay interpreted. General bodies keep 10752 KB (the 2026-11-15 pass used 8926 KB). The text below is the earlier history.
+
 12288 KB region; the 2026-11-15 pass used 8926 KB for 5741 general bodies, ~3.3 MB free. CloudWarmKB=2048 / CloudWarmSlots=1536 are held for warm bodies; if the estimate is right the last ~5% of warm bodies are refused `CloudWarm KB used up` (counted, logged, stay interpreted). Decision for Rodney: CodeKB 14336 with CloudWarmKB 3072 if the first run shows that refusal.
 
-**Decision (Rodney 12-09): budget raised for the CloudWarm arms**: `CodeKB=14336`, `CloudWarmKB=3072`, `CloudWarmSlots=1352` (1228 rows + 10%); arms without CloudWarm keep the 1208o `CodeKB=12288`. The switch defaults (CloudWarmKB 2048, CloudWarmSlots 1536) are unchanged; turning CloudWarm on means setting these three keys too. General bodies keep 14336 - 3072 = 11264 KB (was 12288) and 8192 - 1352 = 6840 slots: the 2026-11-15 pass needed 8926 KB / 5741 methods, so the default load fits; a heavy core-mod setup (kit k2: 8059 methods) would see `method table full (CloudWarm)` until warm bodies use their slots, a known limit (raise MaxMethods for such setups). Address space: **+2048 KB contiguous, reserved and committed** (one `VirtualAlloc(MEM_COMMIT | MEM_RESERVE)` in `JitAlloc`; the data part depends on MaxMethods only, unchanged); physical RAM only for pages written. Budget row in docs/66 §8. The queue reads both back: the docs/527 OK line `code region 14336 KB (CodeKB), 8192 methods (MaxMethods)` (12288 in the off arm) and the CloudWarm OK line `CloudWarmKB=3072 of the 14336 KB region, CloudWarmSlots=1352`.
+**Decision (Rodney 12-09): budget raised for the CloudWarm arms**: `CodeKB=14336`, `CloudWarmKB=3072`, `CloudWarmSlots=1352` (1228 rows + 10%); arms without CloudWarm keep the 1208o `CodeKB=12288`. The switch defaults (CloudWarmKB 2048, CloudWarmSlots 1536) were unchanged then; turning CloudWarm on means setting these three keys too. General bodies keep 14336 - 3072 = 11264 KB (was 12288) and 8192 - 1352 = 6840 slots: the 2026-11-15 pass needed 8926 KB / 5741 methods, so the default load fits; a heavy core-mod setup (kit k2: 8059 methods) would see `method table full (CloudWarm)` until warm bodies use their slots, a known limit (raise MaxMethods for such setups). Address space: **+2048 KB contiguous, reserved and committed** (one `VirtualAlloc(MEM_COMMIT | MEM_RESERVE)` in `JitAlloc`; the data part depends on MaxMethods only, unchanged); physical RAM only for pages written. Budget row in docs/66 §8. The queue reads both back: the docs/527 OK line `code region 14336 KB (CodeKB), 8192 methods (MaxMethods)` (12288 in the off arm) and the CloudWarm OK line `CloudWarmKB=3072 of the 14336 KB region, CloudWarmSlots=1352`.
 
 Refresh after a managed change (Ts3Fixes rebuilt): `node tools/jit-cloudwarm.ts census --refresh --index <cg>/index.json --mods <dir> --emit native/ts3native/monojit-cloudwarm.h` gives the existing rows their new IL hashes and never adds one, so the slot budget above holds. Rows it cannot settle (method or signature gone, no longer admitted) are listed and keep the old hash, so they stay interpreted.
 

@@ -2245,6 +2245,14 @@ static void TestMonoJit() {
                 fclose(fi);
                 JitCwInit(cwIni);
                 assert(g_jitCw && !g_jitCwBytes && !g_jitCwSlots && g_jitCwBudgetUs == 5000 && g_jitCwDelayMs == 3000);
+                assert((fi = FdOpenW(cwIni)) != NULL);
+                fputs("[MonoJit]\nCloudWarm=1\n", fi);  // the default KB fits the shipped CodeKB
+                fclose(fi);
+                const size_t cb0 = g_jitCodeBytes;
+                g_jitCodeBytes = JitCodeBytes(14336);
+                JitCwInit(cwIni);
+                assert(g_jitCwBytes == (size_t)3584 << 10);
+                g_jitCodeBytes = cb0;
                 DeleteFileW(cwIni);
                 g_jitCwBudgetUs = 500;
             }

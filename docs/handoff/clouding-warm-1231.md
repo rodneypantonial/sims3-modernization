@@ -25,19 +25,17 @@ DestroyObject was found in the census, and it is call-bound.
 `--refresh` not run here; the full census (same command without `--refresh`) was, and it also picks up new methods.
 Then rebuild ts3native. Order matters: ts3fixes first, then census, then native.
 
-## Budget (decision open)
-The 12-28 run compiled 524 of 1228 rows, about 3.25 KB a body. At the same share the 2933 rows are about 1250 bodies and
-4 MB, over CloudWarmKB=3072 (inferred). Bodies past the budget are refused and stay interpreted: no stall, compile stays
-queued off the load screen, 500 us a tick. Maximum without growing CodeKB is 3584 (CodeKB/4), taken from general bodies.
-ini budgets unchanged.
+## Budget
+`CloudWarmKB` default (code and ini) 3584 since 12-31. Cap CodeKB/4 checked in `JitCwInit` (monojit.cpp); 3584 needs the
+shipped CodeKB=14336 (code default 12288 clamps to 3072). The 12-28 run compiled 524 of 1228 rows, about 3.25 KB a body, so
+2933 rows may need about 1250 bodies and 4 MB (inferred): bodies past the budget are refused and stay interpreted.
+CloudWarmSlots stays 1352.
 
 ## A game run must log
 `OK   mono jit cloud warm ... 2933 rows`; `jitwarm: ...` compiled well above 524, `load screen 0`, `max` per tick near 912 us,
 `queue full 0`; the count of `refused` / "CloudWarm KB used up" / "method table full (CloudWarm)" says whether to raise the budget.
 
-## Tests
-- `node tools/jit-cloudwarm.ts --self-check` rc 0.
-- `build.cmd` to build/native: ts3native.asi and selftest.exe built, no FAIL line, but its full self-check run hit the 600 s
-  timeout (rc 124), so it is NOT confirmed complete: rerun it.
-- `selftest.exe --monojit` rc 0. No compile-time budget check exists for the warm set beyond the per-tick drain budget (inferred).
-- Not run: selftest-all, gate-check, cloudwarm mutation runner. No build registered in builds.json. docs/396 counts not updated.
+## Tests (after the 3584 change)
+- `build.cmd` to build/native with its full selftest: rc 0, `selftest ok` (about 15 min, under the 1500 s limit).
+- `selftest.exe --monojit` rc 0, `node tools/jit-cloudwarm.ts --self-check` rc 0.
+- Not run: selftest-all, gate-check, cloudwarm mutation runner. No build registered in builds.json. PLAN.md not updated.

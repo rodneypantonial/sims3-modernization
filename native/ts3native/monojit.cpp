@@ -3511,14 +3511,14 @@ static void JitCwDrain() {
     if (g_jitCwPendHead >= g_jitCwPendN && !g_jitCwEmptyLogged) g_jitCwEmptyLogged = true, g_jitCwPendHead = g_jitCwPendN = 0, JitCwSummary("queue drained");
     LeaveCriticalSection(&g_jitCs);
 }
-// [MonoJit] CloudWarm=0|1 (default 0), CloudWarmKB (default 2048: the census' 1228 bodies; general bodies keep 10 MB, docs/396 §3), CloudWarmSlots
+// [MonoJit] CloudWarm=0|1 (default 0), CloudWarmKB (default 3584: a quarter of the shipped CodeKB 14336, the cap; docs/396 §5), CloudWarmSlots
 // (default 1536), CloudWarmUs (default 500, the drain's budget a tick), CloudWarmDelayMs (default 3000 after the world is up)
 static void JitCwInit(const wchar_t* ini) {
     g_jitCw = g_jitCwNow = false, g_jitCwBytes = g_jitCwUsed = 0, g_jitCwSlots = g_jitCwMeth = 0, g_jitCwPendHead = g_jitCwPendN = 0, g_jitCwUpT0 = 0;
     g_jitCwDefer = g_jitCwDrained = g_jitCwFirst = g_jitCwRefused = g_jitCwFull = 0, g_jitCwLoadUs = g_jitCwDrainUs = g_jitCwFirstUs = g_jitCwTickMaxUs = 0, g_jitCwEmptyLogged = true;
     if (!GetPrivateProfileIntW(L"MonoJit", L"CloudWarm", 0, ini)) return;
     if (!g_jitCwRowCnt) { Log("SKIP mono jit cloud warm: no rows built in"); return; }
-    const int kb = (int)GetPrivateProfileIntW(L"MonoJit", L"CloudWarmKB", 2048, ini), slots = (int)GetPrivateProfileIntW(L"MonoJit", L"CloudWarmSlots", 1536, ini);
+    const int kb = (int)GetPrivateProfileIntW(L"MonoJit", L"CloudWarmKB", 3584, ini), slots = (int)GetPrivateProfileIntW(L"MonoJit", L"CloudWarmSlots", 1536, ini);
     g_jitCwBytes = (size_t)(kb < 0 ? 0 : kb) << 10;
     if (g_jitCwBytes > g_jitCodeBytes / 4) g_jitCwBytes = g_jitCodeBytes / 4;  // never more than a quarter of the region
     g_jitCwSlots = slots < 0 ? 0 : slots > g_jitMethCap / 4 ? g_jitMethCap / 4 : slots;
