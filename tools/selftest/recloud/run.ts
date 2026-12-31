@@ -56,7 +56,7 @@ for (const [name, re] of [
   ['detach first', /static bool RcSliceTick\(RcSlice s, long budgetUs\)\n *\{\n *if \(s\.GapIds != null\) RcSliceDetach\(s\);/],
   ['step of its own', /if \(s\.GapIds != null\) \{ sRcSlice = null; RcSliceDetach\(s\); sRcSlice = s; return; \}/],
   ['compare before detach', /if \(diff != null\) throw [^]*?RcDetach\(s\.Kept, empty\)/],
-  ['gap only when sliced and on', /if \(sliced && ShortcutOn\("cloudedrecloudgapdetach"\)\)[^\n]*\n *else RcSliceDetach\(sl\);/],
+  ['gap only when sliced and on', /if \(sliced && FpoFrozen\(id\) && ShortcutOn\("cloudedrecloudgapdetach"\)\) \{ RcSliceTimers\(sl\);[^\n]*\n *else RcSliceDetach\(sl\);/],
 ] as [string, RegExp][]) if (!re.test(rcIn)) throw new Error('recloud gap detach: ' + name);
 
 // one mutation per rule: [name, exact text in RecloudCore.cs, replacement]

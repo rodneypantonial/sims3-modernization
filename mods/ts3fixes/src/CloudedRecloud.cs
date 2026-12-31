@@ -2105,7 +2105,8 @@ namespace Ts3Fixes
                 RcLap("record");
                 sl.Drop = rkDrop; sl.Stepped = stepped;
                 // cloudedrecloudgapdetach: a sliced drop detaches in the first slice's step; every flush runs it first (RcSliceTick)
-                if (sliced && ShortcutOn("cloudedrecloudgapdetach")) { sl.GapKept = RcLayout(kept); sl.GapIds = RcLotIds(id); }
+                // frozen lots only: on any other lot its own timers would run in the gap
+                if (sliced && FpoFrozen(id) && ShortcutOn("cloudedrecloudgapdetach")) { RcSliceTimers(sl); sl.GapKept = RcLayout(kept); sl.GapIds = RcLotIds(id); }
                 else RcSliceDetach(sl);
             }
             catch (Exception x)
@@ -2126,6 +2127,13 @@ namespace Ts3Fixes
             try { RcSliceTick(sl, long.MaxValue); ended = RcSliceEnd(sl); }
             catch (Exception x) { RcDropThrew(sl, x); throw; }
             { ans[0] = ended; yield break; }
+        }
+
+        // once per drop: in the commit's step before a gap (the Global hold is off since the commit began), else with the detach
+        static void RcSliceTimers(RcSlice s)
+        {
+            AcCapture(s.Lot, s.Id, s.Drop);   // §217.6: a kept object keeps its alarms live   // docs/clouded-mutations-objtime.md §4: persisted alarms of the paged objects, before the drop clears them
+            if (s.Stepped) FpoGlobalRehold(s.Id);   // S3: the Global timers of the lot objects wait again until the drop ends (a flush or the last slice)
         }
 
         static List<ulong> RcLotIds(ulong id)
@@ -2157,9 +2165,8 @@ namespace Ts3Fixes
             RcStage("detach");
             List<Inventory> empty = new List<Inventory>();
             s.Detached = RcDetach(s.Kept, empty);
-            AcCapture(lot, s.Id, s.Drop);   // §217.6: a kept object keeps its alarms live   // docs/clouded-mutations-objtime.md §4: persisted alarms of the paged objects, before the drop clears them
+            if (!gap) RcSliceTimers(s);
             CphNote(lot, s.Id, s.Drop);   // §4.4: the home's babies and toddlers without a body, checked at the page-in
-            if (s.Stepped) FpoGlobalRehold(s.Id);   // S3: the Global timers of the lot objects wait again until the drop ends (a flush or the last slice)
             MrpMark(lot, s.Id, true);   // docs/370 §166: the dependents' master-fed state (speaker effects), checked at the page-in
             FlCapture(lot, s.Id);   // docs/370 §164: festival snapshot (marker season, name, venue, hours), memory only
             s.OutsideDead = RcDeadOutside();
