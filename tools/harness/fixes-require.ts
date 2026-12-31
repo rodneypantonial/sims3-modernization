@@ -157,7 +157,7 @@ export async function valueWindowStep(s: { cmd: string; args?: any; hollow?: str
   if (s.cmd === 'value_mark') { if (Number.isNaN(v)) return { ok: false, error: `value_mark ${name}: no number` }; marks.set(name, v); return { ok: true, result: { mark: name, value: v } }; }
   const m = marks.get(name)!, good = () => v - m >= (a.atLeast ?? -Infinity) && v - m <= (a.atMost ?? Infinity);
   while (!good() && left()) { await wait(); v = await read(); }
-  return good() ? { ok: true, result: { name, value: v, change: v - m } }
+  return good() ? { ok: true, result: { name, value: v, change: v - m, tookS: Math.round((Date.now() - t0) / 1000) } }
     : { ok: false, error: `${s.hollow ? `hollow repro: ${s.hollow}; ` : ''}value_check ${name}: change ${v - m} (${m} -> ${v}), want ${a.atLeast !== undefined ? `>= ${a.atLeast}` : ''}${a.atMost !== undefined ? ` <= ${a.atMost}` : ''}` };
 }
 
@@ -318,7 +318,7 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
   assert.deepEqual(await valueWindowStep({ cmd: 'value_mark', args: own }, vio, vm, 1), { ok: true, result: { mark: 'own', value: 4 } });
   assert.match((await valueWindowStep({ cmd: 'value_check', args: { ...own, beat: '^beat$', atLeast: 1, untilS: 0.01 } }, vio, vm, 1)).error ?? '', /no new log line/);
   setTimeout(() => { vlog += 'beat\nown: 6 x\n'; }, 5);
-  assert.deepEqual((await valueWindowStep({ cmd: 'value_check', args: { ...own, beat: '^beat$', atLeast: 1, untilS: 5 } }, vio, vm, 10)).result, { name: 'own', value: 6, change: 2 });
+  assert.deepEqual((await valueWindowStep({ cmd: 'value_check', args: { ...own, beat: '^beat$', atLeast: 1, untilS: 5 } }, vio, vm, 10)).result, { name: 'own', value: 6, change: 2, tookS: 0 });
   assert.match((await valueWindowStep({ cmd: 'value_check', hollow: 'never ran', args: { ...own, atLeast: 3 } }, vio, vm, 1)).error ?? '', /^hollow repro: never ran; value_check own: change 2 \(4 -> 6\)/);
   assert.equal((await valueWindowStep({ cmd: 'value_check', args: { ...own, atMost: 0 } }, vio, vm, 1)).ok, false);
   assert.deepEqual((await valueWindowStep({ cmd: 'value_mark', args: { name: 'none', log: '^nope (\\d+)' } }, vio, vm, 1)).result, { mark: 'none', value: 0 });

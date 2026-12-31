@@ -171,8 +171,10 @@
     "cloudedborn: wildflower skip lot=0x[0-9A-F]{16} n=[1-9]": 1,
     "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=\\S*FishTank\\.OnIncreaseDirtiness:[1-9]": 1,
     "(?:clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=|ts3fixes: \\+ )[^\\n]*cache=hit:[1-9]": 1,
-    "(?:clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=|ts3fixes: \\+ )[^\\n]*slices=([2-9]|[1-9][0-9])( parked=[1-9][0-9]*)? cache=hit:": 1,
     "cloudedborn: holidaylights in lot=0x[0-9A-F]{16} engine=0 recorded=1 reapplied=1": 1
+   },
+   "logReport": {
+    "(?:clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=|ts3fixes: \\+ )[^\\n]*slices=([2-9]|[1-9][0-9])( parked=[1-9][0-9]*)? cache=hit:": "kCloudedCatchUpCost"
    },
    "run": {
     "repro": "cloud-j6-aged-sv"

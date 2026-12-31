@@ -197569,7 +197569,7 @@
           "all": [
             {
               "path": "",
-              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+              "matches": "^recloud: recloud out lot=0x[0-9A-F]{16}"
             }
           ],
           "everyS": 2,
@@ -197580,9 +197580,15 @@
               "match": "^ts3fixes: recloud"
             },
             "maxS": 85
+          },
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: recloud refused lot=0x[0-9A-F]{16}: .*\\(retry\\)",
+            "maxS": 80
           }
         },
-        "note": "re-cloud the picked lot (now paged in, plants with their OnCreation growth alarms): kCloudedAlarmCarry captures its persisted alarms before the drop"
+        "note": "re-cloud the picked lot (now paged in, plants with their OnCreation growth alarms): kCloudedAlarmCarry captures its persisted alarms before the drop",
+        "hollow": "the lot could not be re-clouded"
       },
       {
         "cmd": "native_log",
@@ -286898,7 +286904,7 @@
     "bug": "docs/370 §166 master re-push: a wall speaker re-created at a page-in keeps its own default effect and, under a kept stereo, is off the stereo's speaker list (EA pushes only when the master reference changes); no Steam world file holds a wall speaker (static coverage 1208: Starlight Shores and the Rivervue save only)",
     "fix": "ts3fixes CloudedMasterPush.cs kCloudedMasterPush (re-push at CbFinish; a broken speaker: AddPeripheralStereoSpeaker steps 1-2, back on the list) + the dependent check in the census",
     "save": "menu",
-    "note": "NOT RUN (2026-12-09). clouded-saveload-sv with a placed setup: paused after Play, op masterpush-setup puts EA objects on the first lot the save-load stage would defer (community, no household, not owned, Decide cloudable; never a household lot): a StereoCheap (ranked by EA's RankStereosInLot, turned on) and one EP6 wall speaker (linked by its own placement push, then broken). speakers=0 or linked=0 stops the job at once as a hollow repro. The census save stages the lot, save load 1 defers it, the second save pages it in: the clouded-masterpush lines name it (list-fx=1, check ... dependents=1 equal).",
+    "note": "NOT RUN (2026-12-09). clouded-saveload-sv with a placed setup: paused after Play, op masterpush-setup puts EA objects on the first lot the save-load stage would defer (community, no household, not owned, Decide cloudable; never a household lot): a StereoCheap (ranked by EA's RankStereosInLot, turned on) and one EP6 wall speaker (linked by its own placement push, then broken). speakers=0 or linked=0 stops the job at once as a hollow repro. The census save stages the lot, save load 1 defers it, the second save pages it in: the clouded-masterpush lines name it (list-fx=1, check ... dependents=1 equal). Automatic clouding is ON.",
     "expect": "setup stereo=1 speakers=1 linked=1 broken=1 on=1; rows n=1 fxm=1 ml=1; then as clouded-saveload-sv plus clouded-masterpush: lot=<setup lot> pushed=0 list-fx=1 and check ... dependents=1 equal",
     "steps": [
       {
@@ -287001,7 +287007,10 @@
         },
         "note": "docs/370 §166.6: a StereoCheap and one broken wall speaker on a deferrable community lot (EA objects, EA rank and placement push), paused",
         "mustMatch": "clouded-masterpush: setup lot=0x[0-9A-F]{16} stereo=1 speakers=[1-9][0-9]* linked=[1-9][0-9]* broken=[1-9][0-9]* on=1",
-        "hollow": "no linked wall speaker on a deferrable lot (speakers=0 or linked=0): nothing for the re-push to do"
+        "hollow": "no linked wall speaker on a deferrable lot (speakers=0 or linked=0): nothing for the re-push to do",
+        "keep": {
+          "mpLot": "/setup lot=(0x[0-9A-F]{16})/"
+        }
       },
       {
         "cmd": "reflect_call",
@@ -287192,6 +287201,14 @@
         "mustMatch": "cloudedborn: status left \\d+ .* deferred 0 holds \\d+ heldpost [1-9][0-9]* loadnow 0 savefail 0"
       },
       {
+        "cmd": "log_match",
+        "args": {
+          "match": "clouded-masterpush: check lot={{mpLot}} dependents=[1-9][0-9]*( late=1)? equal"
+        },
+        "mustMatch": "^log_match: (?!none$)",
+        "note": "the lot of the setup step was judged equal after its page-in"
+      },
+      {
         "cmd": "main_menu",
         "waitS": 5,
         "until": {
@@ -287336,6 +287353,23 @@
           "cloudedsaveload: pageone lot=0x6C11001B58EF05C0 pending",
           "cloudedsaveload: pageone lot=0x6C11001B58EF05C0 started",
           "cloudedsaveload: pageone none started"
+        ]
+      },
+      "^log_match: (?!none$)": {
+        "match": [
+          "log_match: clouded-masterpush: check lot=0x0123456789ABCDEF dependents=1 equal"
+        ],
+        "noMatch": [
+          "log_match: none"
+        ]
+      },
+      "clouded-masterpush: check lot={{mpLot}} dependents=[1-9][0-9]*( late=1)? equal": {
+        "match": [
+          "ts3fixes: clouded-masterpush: check lot={{mpLot}} dependents=1 equal"
+        ],
+        "noMatch": [
+          "ts3fixes: clouded-masterpush: check lot={{mpLot}} dependents=0 equal",
+          "ts3fixes: clouded-masterpush: check lot={{mpLot}} dependents=1 differs [x]"
         ]
       }
     }
@@ -438297,6 +438331,15 @@
         "noMatch": [
           "\"clicked\":\"#5 no (rule)\""
         ]
+      },
+      "status left 0 .* checks 0 ": {
+        "match": [
+          "cloudedborn: status left 0 marks 12 ok 46 failed 0 refills 0 forced 0 manifests 1 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 0 heldpost 0 loadnow 0 savefail 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 0 marks 12 ok 46 failed 0 refills 0 forced 0 manifests 1 unknown 0 differs 0 sitpending 0 checks 3 deferred 0 holds 0 heldpost 0 loadnow 0 savefail 0",
+          "cloudedborn: status left 2 marks 12 ok 46 failed 0 refills 0 forced 0 manifests 1 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 0 heldpost 0 loadnow 0 savefail 0"
+        ]
       }
     },
     "steps": [
@@ -438564,6 +438607,33 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
+            "status"
+          ]
+        },
+        "note": "fill done and no page-in check queued before the re-cloud",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "status left 0 .* checks 0 "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
             "recloud:{{b}}"
           ]
         },
@@ -438583,8 +438653,13 @@
             }
           ],
           "everyS": 5,
-          "oneFlip": "release of the second lot: recloud-poll repeats one running-job text until the out result is written",
-          "maxS": 300
+          "oneFlip": "the re-cloud of the second lot: recloud-poll answers the same running-job text until the job ends",
+          "maxS": 300,
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: recloud refused lot=0x[0-9A-F]{16}: .*\\(retry\\)",
+            "maxS": 80
+          }
         }
       },
       {
@@ -439314,6 +439389,15 @@
         "noMatch": [
           "\"near_found\":false"
         ]
+      },
+      "status left 0 .* checks 0 ": {
+        "match": [
+          "cloudedborn: status left 0 marks 12 ok 46 failed 0 refills 0 forced 0 manifests 1 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 0 heldpost 0 loadnow 0 savefail 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 0 marks 12 ok 46 failed 0 refills 0 forced 0 manifests 1 unknown 0 differs 0 sitpending 0 checks 3 deferred 0 holds 0 heldpost 0 loadnow 0 savefail 0",
+          "cloudedborn: status left 2 marks 12 ok 46 failed 0 refills 0 forced 0 manifests 1 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 0 heldpost 0 loadnow 0 savefail 0"
+        ]
       }
     },
     "steps": [
@@ -439582,6 +439666,33 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
+            "status"
+          ]
+        },
+        "note": "fill done and no page-in check queued before the re-cloud",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "status left 0 .* checks 0 "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
             "recloud:{{b}}"
           ]
         },
@@ -439601,8 +439712,13 @@
             }
           ],
           "everyS": 5,
-          "oneFlip": "release of the second lot: recloud-poll repeats one running-job text until the out result is written",
-          "maxS": 300
+          "oneFlip": "the re-cloud of the second lot: recloud-poll answers the same running-job text until the job ends",
+          "maxS": 300,
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: recloud refused lot=0x[0-9A-F]{16}: .*\\(retry\\)",
+            "maxS": 80
+          }
         }
       },
       {
@@ -441350,9 +441466,9 @@
           "name": "filled",
           "log": "born pagein-native [^\\n]*vanilla=([0-9]+) [^\\n]*left=0\\b",
           "atLeast": 1,
-          "untilS": 900
+          "untilS": 60
         },
-        "note": "the background fill brings every out lot back (no forced page-in)"
+        "note": "the background fill brings every out lot back (no forced page-in); 3-7 s expected after the trip, 60 s is the limit, the result shows the real time (tookS)"
       },
       {
         "cmd": "reflect_call",
@@ -441362,7 +441478,7 @@
             "status"
           ]
         },
-        "mustMatch": "cloudedborn: status left 0",
+        "mustMatch": "cloudedborn: status left 0\\b.* checks 0\\b",
         "note": "every out lot came in"
       },
       {
@@ -441417,7 +441533,19 @@
         "hollow": "no refill check line for the named lot",
         "note": "native count, classes, worth equal and no twins"
       }
-    ]
+    ],
+    "regexCases": {
+      "cloudedborn: status left 0\\b.* checks 0\\b": {
+        "match": [
+          "cloudedborn: status left 0 marks 12 ok 46 failed 0 refills 0 forced 0 manifests 1 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 0 heldpost 0 loadnow 0 savefail 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 0 marks 12 ok 46 failed 0 refills 0 forced 0 manifests 1 unknown 0 differs 0 sitpending 0 checks 3 deferred 0 holds 0 heldpost 0 loadnow 0 savefail 0",
+          "cloudedborn: status left 07 marks 12 ok 46 failed 0 refills 0 forced 0 manifests 1 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 0 heldpost 0 loadnow 0 savefail 0",
+          "cloudedborn: status left 2 marks 12 ok 46 failed 0 refills 0 forced 0 manifests 1 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 0 heldpost 0 loadnow 0 savefail 0"
+        ]
+      }
+    }
   },
   {
     "id": "trip-wait-slow-1228",
@@ -510949,6 +511077,16 @@
         "noMatch": [
           "cloudedborn: roundtrip listed 46 equal 45 differs 1 pending 0 ruled 0 [0x6C11001CBF267060 objects 82/81 census aa047fa1/aa047fa1]"
         ]
+      },
+      "cloudedborn: status left 0\\b.* checks 0\\b": {
+        "match": [
+          "cloudedborn: status left 0 marks 12 ok 46 failed 0 refills 0 forced 0 manifests 1 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 0 heldpost 0 loadnow 0 savefail 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 0 marks 12 ok 46 failed 0 refills 0 forced 0 manifests 1 unknown 0 differs 0 sitpending 0 checks 3 deferred 0 holds 0 heldpost 0 loadnow 0 savefail 0",
+          "cloudedborn: status left 07 marks 12 ok 46 failed 0 refills 0 forced 0 manifests 1 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 0 heldpost 0 loadnow 0 savefail 0",
+          "cloudedborn: status left 2 marks 12 ok 46 failed 0 refills 0 forced 0 manifests 1 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 0 heldpost 0 loadnow 0 savefail 0"
+        ]
       }
     },
     "steps": [
@@ -511148,8 +511286,9 @@
             "status"
           ]
         },
-        "mustMatch": "cloudedborn: status left 0",
-        "note": "every out lot came in"
+        "mustMatch": "cloudedborn: status left 0\\b.* checks 0\\b",
+        "note": "every out lot came in",
+        "mustMatchRetryS": 900
       },
       {
         "cmd": "set_speed",
@@ -511253,6 +511392,20 @@
         "note": "home again"
       },
       {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "ultra",
+          "dialogs": true
+        },
+        "note": "welcome dialogs after a world load would block the save"
+      },
+      {
+        "cmd": "time",
+        "waitS": 75,
+        "note": "the welcome dialog has come and gone"
+      },
+      {
         "cmd": "save_game",
         "args": {
           "name": "Repro-ReloadWorld1229-IW"
@@ -511289,6 +511442,10 @@
             {
               "path": "sub_state",
               "equals": "LiveModeState"
+            },
+            {
+              "path": "load_file",
+              "equals": "Repro-ReloadWorld1229-IW.sims3"
             }
           ],
           "everyS": 5,
@@ -517669,9 +517826,9 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
         "note": "the autopilot accepts new-game dialogs"
       },
@@ -517746,6 +517903,15 @@
           "maxS": 600
         },
         "note": "quit to the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs"
       },
       {
         "cmd": "load_world",

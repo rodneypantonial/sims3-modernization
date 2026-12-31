@@ -63,11 +63,10 @@ same job ("measured"), else the job note's estimate; * = neither, history median
 ### Chain 2: 221 min (release blockers; proofs of features ON as shipped)
 - release-5-misc-ea `?--only=recloud-marker-last-sv,hhcleanup-keep-recorded-ea,hhcleanup-keep-unrecorded-ea`: 4*, 12, 12
 - release-4b-saveown-control-ea: 12
-- release-0-trip-smoke-rerun4-1230-ea: 30
 - clouding-on-proof-1230-ea: 4*
 - grave-save-1231-ea: 20
-- lot-page-copy-1228-ea169: 4*, 4*
-- lot-repair-page-1228-ea169: 4*, 4*
+- lot-page-copy-1228-ea169 `?--only=page-copy-hdr-ea169`: 4*
+- lot-repair-page-1228-ea169 `?--only=lot-repair-trip-ea169`: 4*
 - recloud-walk-stale-forced-1231-ea: 4*, 4*
 - epvenue-second-newgame-1231-ea: 4*
 - proof-errortrap-1231-ea: 12
@@ -98,6 +97,11 @@ same job ("measured"), else the job note's estimate; * = neither, history median
 
 ### Chain 6: 75 min (switches OFF as shipped)
 - rabbithole-resort-1231-ea: 40, 35
+
+## Audit fixes (chain-audit items 1, 2, 4, 5, 8, 9, 11 to 14)
+- Applied. Dropped from chain 2: release-0 trip smoke, lot-repair-older and page-copy-save of the 1228 queues (chain totals above not recounted).
+- Item 5 (safespot-asleep-save): unchanged. The hold starts at earliest at arm time and lasts 120 s; the save is asked at about 90 s and the held task does not run during the save [inferred]. Open: no step checks that the hold began before the save.
+- Item 8: no other queue requires or reports `slices=`, so the sliced catch-up has no proving job.
 
 ## Not done
 - Sim-check time before a re-clouding (8 to 50 ms in one step?) is now measured by sv-proof-j3-recloud (UserDiag on, line
