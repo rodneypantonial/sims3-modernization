@@ -179,8 +179,8 @@ struct PwNatEa {
     void (*scriptEnd)(void* g);  // 0x94F3D0: all managed data in one call
     bool (*finish)(void* g);  // close the lot resource, save the resource table
     bool (*commit)(void* g);  // close the private package with commit
-    uint32_t (*scriptBytes)(void* g);  // stored size of the script resource in the closed package, 0 = not there
-    void (*note)(void* g, uint32_t us, uint32_t bytes);
+    bool (*rename)(void* g);  // the temp file to its page name
+    void (*note)(void* g, uint32_t us);
     void (*discard)(void* g);  // deletes the temp file of the last good seal; this writer made it
 };
 // Open: -10 no address row, -11 busy, -(12 + step) that step failed. Open and Seal: -19 fault. Seal: -20 script session did not end.
@@ -195,6 +195,7 @@ struct PwNatSess {
     bool sealed;  // the last take's temp file is there and nothing has asked for it to go
     uint8_t* script;  // our packed script resource, collected chunk by chunk
     uint32_t total, got, take;
+    int stage;  // seal steps done: 1 = script session over, 2 = package committed
 };
 static const int PW_SCRIPT_CHUNK = 1 << 18;  // largest chunk the managed side sends
 static const int PW_SCRIPT_MAX = 0x1000000;  // as PW_PAGE_MAX: ClReadAll reads below this only
@@ -211,11 +212,11 @@ static void PwNatPop(PwNatSess* s, int keep) {
         } __except (EXCEPTION_EXECUTE_HANDLER) {}
     }
 }
-static void PwNatClose(PwNatSess* s) { PwNatPop(s, 0), PwNatFree(s); }  // without commit: the package is thrown away; the PwNat of this session is dead
+static void PwNatClose(PwNatSess* s) { PwNatPop(s, 0), PwNatFree(s), s->stage = 0; }  // without commit: the package is thrown away; the PwNat of this session is dead
 static void PwNatDiscard(PwNatSess* s) {
     PwNatFree(s);
     if (!s->sealed) return;
-    s->sealed = false;
+    s->sealed = false, s->stage = 0;
     s->ea.discard(s->ea.g);
 }
 // Abort, from any state: a world load, a page-in, a save, quit, or the page is not wanted. From another thread or from inside EA's
@@ -229,7 +230,7 @@ static void PwNatDrop(PwNatSess* s) {
 }
 static int PwNatOpen(PwNatSess* s, const PwNatEa* ea, uint32_t lot, uint64_t id) {
     if (s->off) return kPwNatOff;
-    if (s->depth) return kPwNatBusy;
+    if (s->depth || s->stage) return kPwNatBusy;
     for (uint32_t i = 0; i < ea->nRows; i++)
         if (!ea->rows[i]) return kPwNatRow;
     if (ea->busy(ea->g)) return kPwNatBusy;
@@ -253,7 +254,7 @@ static int PwNatOpen(PwNatSess* s, const PwNatEa* ea, uint32_t lot, uint64_t id)
 // One chunk of the packed script resource, in order. The first one fixes take and total. A refusal (false) ends the take.
 static bool PwPackScript(PwNatSess* s, uint32_t take, const uint8_t* p, int n, int total) {
     if (!PwNatMine()) return false;
-    if (s->depth == kPwSteps && p && n > 0 && n <= PW_SCRIPT_CHUNK && total > 0 && total < PW_SCRIPT_MAX) {
+    if (s->depth == kPwSteps && !s->stage && p && n > 0 && n <= PW_SCRIPT_CHUNK && total > 0 && total < PW_SCRIPT_MAX) {
         if (!s->script && (s->script = (uint8_t*)malloc(total))) s->take = take, s->total = total;
         if (s->script && s->take == take && s->total == (uint32_t)total && (uint32_t)n <= s->total - s->got) {
             memcpy(s->script + s->got, p, n), s->got += n;
@@ -265,7 +266,7 @@ static bool PwPackScript(PwNatSess* s, uint32_t take, const uint8_t* p, int n, i
 }
 // The complete buffer of a sealed take, once: the caller frees it (it becomes a PwJob.res[]). NULL = none.
 static uint8_t* PwNatTakeScript(PwNatSess* s, uint32_t* len) {
-    if (!s->sealed || !s->script || s->got != s->total) return NULL;
+    if (!s->sealed || s->stage || !s->script || s->got != s->total) return NULL;
     uint8_t* p = s->script;
     *len = s->total, s->script = NULL;
     PwNatFree(s);
@@ -280,39 +281,49 @@ static bool PwNatSections(void* g) {  // EA's section writer ends the script ses
     if (was && !s->ea.scriptOpen(s->ea.g)) s->endUs = s->sealing->o.us(g) - t0, s->ended = true;  // upper bound: includes the other sections
     return r;
 }
-// After PwNatStep returned 0. 0 = the private package is complete, committed and closed; < 0 = everything is closed and thrown away
+// After PwNatStep returned 0, one step per call: kPwNatMore = call again. 1: script session begin to end and the sections,
+// 2: resource table and commit, 3: rename. 0 = the page file is in place; < 0 = everything is closed and thrown away
 // (-1 = wrong phase, nothing touched).
 // shortcut: EA writes all managed data in one call, replace it when the logged time goes over 200 ms
 static int PwNatSeal(PwNatSess* s, PwNat* t) {
     if (!PwNatMine()) return kPwNatThread;
-    if (g_pwNatDrop && s->depth) return PwNatClose(s), t->phase = kPwNatDropped;
-    if (s->depth != kPwSteps || t->phase != 2 || s->got != s->total) return kPwNatState;
+    if (g_pwNatDrop && t->phase > 0) return PwNatClose(s), PwNatDiscard(s), t->phase = kPwNatDropped;
+    if (!s->stage ? s->depth != kPwSteps || t->phase != 2 || s->got != s->total : t->phase != 3) return kPwNatState;
     int rc = 0;
-    s->sealing = t, s->sections = t->o.sections, s->ended = false, s->endUs = 0;
-    g_pwSealing = s, t->o.sections = PwNatSections;
+    if (!s->stage) {
+        s->sealing = t, s->sections = t->o.sections, s->ended = false, s->endUs = 0;
+        g_pwSealing = s, t->o.sections = PwNatSections;
+    }
     __try {
         g_pwNatIn = true;
-        s->ea.scriptBegin(s->ea.g);
-        rc = s->ea.scriptOpen(s->ea.g) ? PwNatFinish(t) : kPwNatScript;
-        if (!rc && s->ea.scriptOpen(s->ea.g)) {  // the section writer did not end it
-            const uint32_t t0 = t->o.us(t->o.g);
-            s->ea.scriptEnd(s->ea.g);
-            s->endUs = t->o.us(t->o.g) - t0, s->ended = true;
-        }
-        if (!rc && s->ea.scriptOpen(s->ea.g)) rc = kPwNatScript;
-        if (!rc && s->ea.scriptLeft(s->ea.g)) rc = kPwNatScript;
-        if (!rc && !s->ea.finish(s->ea.g)) rc = kPwNatStream;
-        if (!rc) {
-            PwNatPop(s, kPwOpenPkg + 1);
-            if (!s->ea.commit(s->ea.g)) rc = kPwNatStream;
-        }
+        if (!s->stage) {
+            s->ea.scriptBegin(s->ea.g);
+            rc = s->ea.scriptOpen(s->ea.g) ? PwNatFinish(t) : kPwNatScript;
+            if (!rc && s->ea.scriptOpen(s->ea.g)) {  // the section writer did not end it
+                const uint32_t t0 = t->o.us(t->o.g);
+                s->ea.scriptEnd(s->ea.g);
+                s->endUs = t->o.us(t->o.g) - t0, s->ended = true;
+            }
+            if (!rc && s->ea.scriptOpen(s->ea.g)) rc = kPwNatScript;
+            if (!rc && s->ea.scriptLeft(s->ea.g)) rc = kPwNatScript;
+        } else if (s->stage == 1) {
+            if (!s->ea.finish(s->ea.g)) rc = kPwNatStream;
+            if (!rc) {
+                PwNatPop(s, kPwOpenPkg + 1);
+                if (!s->ea.commit(s->ea.g)) rc = kPwNatStream;
+            }
+        } else if (!s->ea.rename(s->ea.g)) rc = kPwNatStream;
     } __except (EXCEPTION_EXECUTE_HANDLER) { rc = kPwNatFault; }
     g_pwNatIn = false;
     if (!rc && g_pwNatDrop) rc = kPwNatDropped;  // the pkg step is still counted, its close deletes the file
-    t->o.sections = s->sections;
-    if (s->ended) s->ea.note(s->ea.g, s->endUs, rc ? 0 : s->ea.scriptBytes(s->ea.g));
+    if (!s->stage) {
+        t->o.sections = s->sections;
+        if (s->ended) s->ea.note(s->ea.g, s->endUs);
+    }
     if (rc == kPwNatScript || rc == kPwNatFault) s->off = true;
-    if (rc) PwNatClose(s), t->phase = rc;
-    else s->depth = 0, s->sealed = true;  // the commit closed the package
-    return rc;
+    if (rc) return PwNatClose(s), PwNatDiscard(s), t->phase = rc;
+    if (s->stage == 1) s->depth = 0, s->sealed = true;  // the commit closed the package
+    if (++s->stage < 3) return kPwNatMore;
+    s->stage = 0;
+    return 0;
 }
