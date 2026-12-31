@@ -18,7 +18,7 @@ let bad = 0;
 const check = (name: string, ok: boolean) => { if (!ok) { bad++; console.log('FAIL ' + name); } };
 check('rules', rules(core, ''));
 const g = rd('CloudedOtherSims.cs'), ins = rd('Instantiator.cs');
-for (const k of ['kCloudedOtherSims', 'kCloudedOtherSimsOwnPass', 'kCloudedScopeLog']) check(k + ' ships off', ins.includes(`bool ${k} = false;`));
+for (const k of ['kCloudedOtherSims', 'kCloudedOtherSimsOwnPass', 'kCloudedOtherSimsDeathTest', 'kCloudedScopeLog']) check(k + ' ships off', ins.includes(`bool ${k} = false;`));
 check('household first in OsAsk', /OsAskBody\(Sim s[^\n]*\n\s*\{\n\s*string why;\n\s*if \(CqHousehold\(s, out why\)\) return OsHold/.test(g));
 check('household again in OsLeave', /bool OsLeave\([^\n]*\n\s*\{\n\s*string why;\n\s*if \(CqHousehold\(s, out why\)\) \{[^\n]*household-touched[^\n]*return false; \}/.test(g));
 check('slot rule in OsLeave', g.includes('else if (OsInSlot(s, OsCarriers('));

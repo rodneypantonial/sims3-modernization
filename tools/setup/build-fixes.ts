@@ -611,6 +611,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedVisitorClear value="False" />
     <kCloudedOtherSims value="False" />
     <kCloudedOtherSimsDeath value="False" />
+    <kCloudedOtherSimsDeathTest value="False" />
     <kCloudedOsSituations value="False" />
     <kCloudedOtherSimsHold value="genie,tied.pregnant,service.butler,vehicle,rider,carrier,homeless,tourist,staff.rolehours,service.FakeMetaAutonomy,staff,paparazzi,deer,raccoon,ghost,unicorn,service.Maid,service.PizzaDelivery,service.Babysitter,service.Repairman,service.Firefighter,service.Burglar,service.Repoman,mummy" />
     <kCloudedOtherSimsOwnPass value="False" />

@@ -1,5 +1,5 @@
 // TEST ONLY (queue othersims-death-1228): makes a death on a far lot and reads it back. Nothing but reflect_call calls it.
-// Needs both death switches. Kills only Sims the scope test calls non-household; test saves only.
+// Needs both death switches and kCloudedOtherSimsDeathTest. Kills only Sims the scope test calls non-household; test saves only.
 using System;
 using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.CAS;
@@ -21,7 +21,7 @@ namespace Ts3Fixes
         // reflect_call: op = make | make flower | run cleanup|reset|direct | pass | state | check | houseurn memo|plain
         public static string OtherSimsDeathTest(string op)
         {
-            if (!Instantiator.kCloudedOtherSims || !Instantiator.kCloudedOtherSimsDeath) return "death-test: switch off";
+            if (!Instantiator.kCloudedOtherSims || !Instantiator.kCloudedOtherSimsDeath || !Instantiator.kCloudedOtherSimsDeathTest) return "death-test: switch off";
             try
             {
                 string[] a = (op ?? "").Split(' ');
