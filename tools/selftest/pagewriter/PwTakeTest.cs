@@ -249,7 +249,7 @@ static class PwTakeTest
     {
         foreach (PwPhase p in new PwPhase[] { PwPhase.Detach, PwPhase.Drop })
         {
-            World w = New(); w.T.Begin(L, false); Ok(To(w, p), "rests in " + p); w.Happened = PwEvent.Differs; w.T.Step(); w.Happened = PwEvent.More; Finish(w, false);
+            World w = New(); w.T.Begin(L, false); Ok(To(w, p), "rests in " + p); w.Happened = PwEvent.Differs; w.T.Step(); Ok((p == PwPhase.Detach ? w.Detached : w.Dropped) == 1, p + " runs in the step of a poll answer"); w.Happened = PwEvent.More; Finish(w, false);
             Ok(w.Detached == 1 && w.Dropped == 1 && w.T.LastEnd == PwEnd.Kept, p + " skipped by a poll answer");
             w = New(); w.T.Begin(L, false); To(w, p); w.PollThrow = true; w.T.Step(); w.PollThrow = false; Finish(w, false);
             Ok(w.Detached == 1 && w.Dropped == 1, p + " skipped by a poll that threw");
@@ -267,6 +267,7 @@ static class PwTakeTest
                 string n = p + " never works " + m;
                 Ok(w.T.Phase == PwPhase.Idle && w.T.LastEnd == PwEnd.Half && w.Halves == 1 && w.Row && (p == PwPhase.Detach ? w.Detached : w.Dropped) == 3, n); Clean(w, n, false);
             }
+            w = New(); w.T.Begin(L, false); To(w, p); w.Say[p] = PwEvent.More; w.LiveThrow = true; w.T.Step(); Ok(w.T.LastEnd == PwEnd.Half && w.T.Phase == PwPhase.Idle, p + " without a clock ends in this call");
             // a changed lot is not asked twice
             w = New(); w.Say[p] = PwEvent.Differs; w.T.Begin(L, false); To(w, PwPhase.Idle); Finish(w, false);
             Ok(w.T.LastEnd == PwEnd.Half && (p == PwPhase.Detach ? w.Detached == 1 && w.Dropped == 0 : w.Dropped == 1), p + " of a changed lot");
@@ -281,6 +282,14 @@ static class PwTakeTest
                 Ok(w.T.HalfOwed == 0 && w.Bad.Count == 0 && (k > 1 || !w.Live), n + ": paid");
             }
         }
+    }
+
+    // finding 12: a second runner of the process must not cancel the page an earlier one kept
+    static void TakeNumbers()
+    {
+        World w = New(); w.T.Begin(L, false); Finish(w, false); int kept = w.LastTake;
+        w.T = new PwTakeRun(w, new PwCounts()); w.PostNo = true; w.Job = false; w.T.Begin(L2, false); To(w, PwPhase.EaWrite);
+        Ok(w.OldPage && w.JobTake != kept, "take number used again");
     }
 
     static void Special()
@@ -382,7 +391,7 @@ static class PwTakeTest
             w = New(); w.T.Begin(L, true); Finish(w, true); Ok(w.T.Counts.Takes == 1, "before the task");
             if (k < 2) w.Ctx = k == 0 ? 1 : -1; else w.Ended = 1;
             w.Cause = "noise"; if (k == 3) w.Say[PwPhase.Check] = PwEvent.Differs; w.T.Begin(L, true); Finish(w, true);
-            Ok(w.T.Counts.Takes == 0 && w.T.Counts.Resets == 1 && w.Lines.Exists(delegate(string s) { return s.Contains("task-ctx=" + w.Ctx + " task-ended=" + w.Ended) && s.Contains("take=2"); }), "task in shadow is never excused " + k);
+            Ok(w.T.Counts.Takes == 0 && w.T.Counts.Resets == 1 && w.Lines.Exists(delegate(string s) { return s.Contains("task-ctx=" + w.Ctx + " task-ended=" + w.Ended) && s.Contains(" take=" + w.JobTake + " "); }), "task in shadow is never excused " + k);
         }
         // the release never rests between two steps: the ids would stay released over a frame
         w = New(); w.T.Begin(L, false); Ok(!To(w, PwPhase.Release), "release rests");
@@ -430,7 +439,7 @@ static class PwTakeTest
     {
         Watchdog();
         Ok(Enum.GetValues(typeof(PwPhase)).Length == 18 && Steps.Length + Ints.Length == Enum.GetValues(typeof(PwEvent)).Length && Ints.Length == 11, "phase and event lists");
-        Core(); Closers(); AfterSwap(); Drive(); Special(); Count();
+        Core(); Closers(); AfterSwap(); TakeNumbers(); Drive(); Special(); Count();
         Console.WriteLine(sFail == 0 ? "pagewriter ok (" + sChecks + " checks)" : "FAIL pagewriter: " + sFail + " of " + sChecks);
         return sFail == 0 ? 0 : 1;
     }

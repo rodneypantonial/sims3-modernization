@@ -80,6 +80,7 @@ const muts: [string, string, string][] = [
   ['a closer that throws ends the closing', 'catch (Exception ex) { CloseErrors++; Threw(ex); }', 'catch (Exception ex) { CloseErrors++; Threw(ex); throw; }'],
   // the last good page
   ['the swapped page is deleted', '&& !swapped)', ')'],
+  ['a new runner uses the take numbers again', 'mTake = ++sTake;', 'mTake++;'],
   // ids
   ['a half release is not undone', 's.Held |= PwState.Ids;   //', '//'],
   ['a refused release is not undone', 'PwPhase.Confirm : Undo(e, ref s)', 'PwPhase.Confirm : Bad(e, ref s)'],

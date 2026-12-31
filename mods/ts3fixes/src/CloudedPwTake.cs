@@ -209,6 +209,8 @@ namespace Ts3Fixes
         bool Exempt(ulong lot);              // household, selected or unknown scope
         PwEvent Poll(ulong lot);             // More, or what happened to the lot since the last step (household, dirty, gone)
         PwEvent Slice(PwPhase p, ulong lot); // Open, Seed, Native, Managed, Seal
+        // take: names the worker slot of a running take, nothing else. It is never used twice in one game process, but starts again
+        // with the next one, so it must not be part of a file name: files are named by lot and generation.
         bool PackPost(int take);             // false: the buffers are still the take's
         PwEvent PackPoll(int take);
         PwEvent Check(ulong lot);            // commit gates and the final compare
@@ -231,7 +233,7 @@ namespace Ts3Fixes
         void CloseRecords();
         void CloseNative();
         void FreeBuffers();
-        void PackCancel(int take);           // slot and files of that take only
+        void PackCancel(int take);           // slot of that take and the files it wrote itself; a take without a live slot, or one swapped in: nothing
         void Log(string line);
     }
 
@@ -246,6 +248,7 @@ namespace Ts3Fixes
         readonly Dictionary<ulong, Wait> mWait = new Dictionary<ulong, Wait>();
         readonly Dictionary<ulong, long> mOwed = new Dictionary<ulong, long>();   // lot, live time of the next try
         readonly List<ulong> mHalf = new List<ulong>();   // half out and not booked yet
+        static int sTake;   // over all runners of the process: the worker slots outlive a runner
         PwPhase mP;
         PwState mS;
         ulong mLot;
@@ -289,7 +292,7 @@ namespace Ts3Fixes
                 catch (Exception ex) { no = "begin-" + ex.GetType().Name; }
                 if (no == null)
                 {
-                    mLot = lot; mTake++; mCause = null; mTakeWhy = shadow ? "shadow" : null;
+                    mLot = lot; mTake = ++sTake; mCause = null; mTakeWhy = shadow ? "shadow" : null;
                     mS = new PwState();
                     mS.Shadow = shadow;
                     mS.Drops = w.Drops; mS.TaskHits = w.Hits;
