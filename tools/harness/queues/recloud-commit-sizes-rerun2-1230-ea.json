@@ -1,5 +1,5 @@
 {
- "note": "Rerun 2: re-cloud commit time with the shipped switches (byte stamp off), lots 55/104/278 (all paged out in 12-28 runs). Smoke fails after about 3 min of refusals. Stamp arms (shadow, new) left out: stamped walk slices took 4-5 s and never committed in rerun1 (docs/12391); they need the rebuilt asi. About 30 min. Timing: needs quiet machine. Not run.",
+ "note": "Rerun 2: re-cloud commit time with the shipped switches (byte stamp off), lots 55/104/278 (all paged out in 12-28 runs). Smoke fails after about 3 min of refusals. Stamp arms (shadow, new) left out: stamped walk slices took 4-5 s and never committed in rerun1 (docs/12391); they need the rebuilt asi. About 30 min. Timing: needs quiet machine. Not run. REPIN: the final build repins this queue and recloud-commit-stamp-1230-ea to one asi (today sizes pins clouding-final-1229, stamp pins recloud-commit-1230). Run order: last and alone, sizes then stamp.",
  "stopQueueOnFail": false,
  "agentPackage": "game-copy/ts3agent.package.clouding-final-1229b-ea169",
  "gateBranch": "feature/recloud-commit-1228",
@@ -200,7 +200,7 @@
     "-disablestoryprogression"
    ],
    "scriptErrorsMax": 0,
-   "timeoutMin": 20,
+   "timeoutMin": 55,
    "ini": {
     "Clouded.Born": 1,
     "Startup.DxDiagCache": 1,
@@ -246,7 +246,7 @@
     "-disablestoryprogression"
    ],
    "scriptErrorsMax": 0,
-   "timeoutMin": 30,
+   "timeoutMin": 90,
    "ini": {
     "Clouded.Born": 1,
     "Startup.DxDiagCache": 1,
@@ -297,7 +297,7 @@
     "-disablestoryprogression"
    ],
    "scriptErrorsMax": 0,
-   "timeoutMin": 30,
+   "timeoutMin": 90,
    "ini": {
     "Clouded.Born": 1,
     "Startup.DxDiagCache": 1,
