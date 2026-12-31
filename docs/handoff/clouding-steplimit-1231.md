@@ -127,3 +127,16 @@ Open:
   Tests read the text `+= BsGroupLoaded;`, `+= HmLotChanged;` and the body of FsbHeldTick: keep the names on the wrappers, rename the
   bodies, and point farschoolbus/run.ts at the new body name. FarHubTask.Simulate and FsbTask.Simulate sleep: check oldframes.
   Skip, they yield: FlKickTask (CloudedFestivalLots.cs), HsRunTrip (CloudedHbSail.cs).
+
+## Eighth and ninth agent (2027-01-01): handlers timed, red suites fixed (replaces the "Handlers" bullet above)
+
+- Handlers timed (path `event`): CbWorldLoaded, BsGroupLoaded, HsWorldLoaded, HmLotChanged, FevWorldLoaded, FevScanAll, FevDueNow,
+  FarHubMode, the far object lane step (FoStepTimed), FsbHeldTick, LsPass.
+- Untimed (gap): `RhHhOnMapView` (oldframes: can sleep yes, and saved frames hold it), the `CloudedOtherSimsSituationScope.cs:104`
+  task after its SfWait, `FlKickTask` (CloudedFestivalLots.cs), `HsRunTrip` (CloudedHbSail.cs). The last three yield.
+  Also untimed: `FarHoldSweep` and the rest of `FarHubCore.Frame` (released saved frames can hold both, and `FarHubTask.Simulate`).
+- A saved frame names a method: keep the released body under its name and attach a separate `...Timed` wrapper (CbWorldLoadedTimed,
+  BsGroupLoadedTimed). `FarHubTask.Simulate` sleeps: keep it and those callees unchanged.
+- Test pins that followed renames: saveaudit `SgRetryRun`, waitinglocals `PickHook_v037` and `RcSavePageInRun`, cloudinggates
+  indentation of the refused flush, CsSaveOpen / CsSaveClose stubs in savekept and recloud.
+- `cloudedcensus` stays red (§220.4); a6f84e250c in the join fixes it.

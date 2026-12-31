@@ -100,7 +100,7 @@ namespace Ts3Fixes
             sFoBrTime = typeof(ReactionBroadcaster).GetField("mTimeSinceLastSimulate", kInstAll);
             sFdNeed = typeof(Lot).GetField("mbNeedPrivacyUpdate", kInstAll);  // FO-10 door wake (FarObjChecks.cs)
             // L6 needs both: without them a lot could not be given back as the spec says, so nothing is patched
-            if (sFoReactions == null || sFoBrTime == null || sFoBrTime.FieldType != typeof(float) || sFdNeed == null || sFdNeed.FieldType != typeof(bool)) { AppliedLog().Add("farobj: Lot.mSavedData.mReactions, ReactionBroadcaster.mTimeSinceLastSimulate or Lot.mbNeedPrivacyUpdate not found, FarLight hooks not patched"); FarHubRegister(FarHoldCore.OwnerFO, sFsLoad, sFoFlush, sFoReset, sFoStep, sFoLotGone); return; }
+            if (sFoReactions == null || sFoBrTime == null || sFoBrTime.FieldType != typeof(float) || sFdNeed == null || sFdNeed.FieldType != typeof(bool)) { AppliedLog().Add("farobj: Lot.mSavedData.mReactions, ReactionBroadcaster.mTimeSinceLastSimulate or Lot.mbNeedPrivacyUpdate not found, FarLight hooks not patched"); FarHubRegister(FarHoldCore.OwnerFO, sFsLoad, sFoFlush, sFoReset, FoStepTimed, sFoLotGone); return; }
             // all three or none: a FarLight lot must not skip one pulse and run another
             Type[] rf = { typeof(float), typeof(bool) }, f = { typeof(float) };
             string late = NotPatchable(typeof(Lot), "UpdateReactions", rf) ?? NotPatchable(typeof(Lot), "UpdateNumZombiesOnLot", f) ?? NotPatchable(typeof(Lot), "UpdateDoorPrivacy", Type.EmptyTypes);
@@ -108,7 +108,7 @@ namespace Ts3Fixes
             sFoIn = Patch(typeof(Lot), "UpdateReactions", rf, typeof(FoLotHook), "ReactHook", "ReactOrig")
                 & Patch(typeof(Lot), "UpdateNumZombiesOnLot", f, typeof(FoLotHook), "ZombieHook", "ZombieOrig")
                 & Patch(typeof(Lot), "UpdateDoorPrivacy", Type.EmptyTypes, typeof(FoLotHook), "DoorHook", "DoorOrig");
-            FarHubRegister(FarHoldCore.OwnerFO, sFsLoad, sFoFlush, sFoReset, sFoStep, sFoLotGone);
+            FarHubRegister(FarHoldCore.OwnerFO, sFsLoad, sFoFlush, sFoReset, FoStepTimed, sFoLotGone);
         }
 
         static void FoRefresh()
@@ -338,6 +338,13 @@ namespace Ts3Fixes
         static readonly int[] sFoCounts = new int[6], sFoByState = new int[6];
 
         static long sFoSliceAt = -1;
+        // the lane's part of a far frame: FarHubTask.Simulate and FarHubCore.Frame sit on saved stacks, so the step clock is here
+        static void FoStepTimed(FarHubCore.More more)
+        {
+            int cs = CsBegin();   // freeze limit (CloudedStep.cs)
+            try { sFoStep(more); } finally { CsEnd(cs, CloudedStepCore.kEvent, 0, 0); }
+        }
+
         static readonly FarHubCore.StepFn sFoStep = delegate(FarHubCore.More more)
         {
             if (sFoGen != FarSwGen()) FoRefresh();

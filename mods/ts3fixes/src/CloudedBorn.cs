@@ -370,14 +370,20 @@ namespace Ts3Fixes
         }
 
         static bool sCbNpcPickHooked;
+        static void CbWorldLoadedTimed(object sender, EventArgs e)   // freeze limit (CloudedStep.cs)
+        {
+            int cs = CsBegin();
+            try { CbWorldLoaded(sender, e); } finally { CsEnd(cs, CloudedStepCore.kEvent, 0, 0); }
+        }
+
         static void ApplyCloudedBorn()
         {
-            World.OnWorldLoadFinishedEventHandler -= CbWorldLoaded;
-            World.OnWorldLoadFinishedEventHandler += CbWorldLoaded;
+            World.OnWorldLoadFinishedEventHandler -= CbWorldLoadedTimed;
+            World.OnWorldLoadFinishedEventHandler += CbWorldLoadedTimed;
             World.OnWorldQuitEventHandler -= CbWorldQuit;
             World.OnWorldQuitEventHandler += CbWorldQuit;
-            LoadSaveManager.ObjectGroupLoaded -= BsGroupLoaded;   // docs/370 §64.5: the capture sentinel rides in the world-file reader
-            LoadSaveManager.ObjectGroupLoaded += BsGroupLoaded;
+            LoadSaveManager.ObjectGroupLoaded -= BsGroupLoadedTimed;   // docs/370 §64.5: the capture sentinel rides in the world-file reader
+            LoadSaveManager.ObjectGroupLoaded += BsGroupLoadedTimed;
             // live-swaps: CbLotHook 2   (the checker skips the assigned MoveIn result)
             sRsMoveInGate = Patch(typeof(Lot), "MoveIn", new Type[] { typeof(Household), typeof(bool) }, typeof(CbLotHook), "MoveInHook", "MoveInOrig");
             Patch(typeof(Lot), "MoveOut", new Type[] { typeof(Household) }, typeof(CbLotHook), "MoveOutHook", "MoveOutOrig");

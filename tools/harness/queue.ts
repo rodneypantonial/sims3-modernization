@@ -1302,6 +1302,7 @@ function simCheckMax(text: string): string | undefined {
 // Path save-pages is only timed inside a save: a trip-hold save reads "unknown" there and is a save, not play.
 // mutant: ["unknown state not judged", "!['pause', 'load', 'save'].includes(m[3])", "m[3] === 'play'"]
 // mutant: ["save pages judged as play", "m[2] !== 'save-pages' && ", ""]
+// mutant: ["an over limit loop passes", "play: m[2] !== 'save-pages' && ", "play: !['save-pages', 'page-all'].includes(m[2]) && "]
 // mutant: ["limit off by far", "ms > max", "ms > max * 10"]
 // mutant: ["raised limit hides the block", "if (allowed.length)", "if (false)"]
 // mutant: ["no summary passes", "else if (!/clouding-step summary: /.test(text) && expectsClouding(j, text))", "else if (false)"]

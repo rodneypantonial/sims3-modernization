@@ -40,6 +40,7 @@ namespace Ts3Fixes
         static readonly List<CbCheck> sCbChecks = new List<CbCheck>();
         static readonly Dictionary<ulong, List<string>> sRcSaved = new Dictionary<ulong, List<string>>(), sRcSavedPose = new Dictionary<ulong, List<string>>();
         static readonly List<string> Log = new List<string>();
+        static bool CsSaveOpen() { return false; } static void CsSaveClose() { }   // freeze limit (CloudedStep.cs)
         static int Frames, Threw;
         static bool TaskFinishes;   // the task's own CbRunChecks ends the check in a yield (a normal save)
 

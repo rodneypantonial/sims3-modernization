@@ -90,6 +90,11 @@ namespace Ts3Fixes
         // ---- world load: hand-off entry on live hulls, H0 probe per born deck ----
         static void HsWorldLoaded(object sender, EventArgs e)
         {
+            int cs = CsBegin();   // freeze limit (CloudedStep.cs)
+            try { HsWorldLoadedRun(); } finally { CsEnd(cs, CloudedStepCore.kEvent, 0, 0); }
+        }
+        static void HsWorldLoadedRun()
+        {
             sHsTrips.Clear(); sHsLines = 0;
             if (!HsOn()) return;
             try

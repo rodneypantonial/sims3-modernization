@@ -207,6 +207,7 @@ namespace Ts3Fixes
         // Alarms only (never saved, never fire while paused): no per-tick work.
         static void FevWorldLoaded(object sender, EventArgs e)
         {
+            int cs = CsBegin();   // freeze limit (CloudedStep.cs)
             try
             {
                 FevRemoveAlarm(ref sFevDaily);
@@ -217,10 +218,15 @@ namespace Ts3Fixes
                 FevOrder("load-scan");
             }
             catch (Exception x) { FevFail("world load", x); }
-            finally { sFevAtLoad = false; }
+            finally { sFevAtLoad = false; CsEnd(cs, CloudedStepCore.kEvent, 0, 0); }
         }
 
         static void FevScanAll()
+        {
+            int cs = CsBegin();   // freeze limit (CloudedStep.cs)
+            try { FevScanAllRun(); } finally { CsEnd(cs, CloudedStepCore.kEvent, 0, 0); }
+        }
+        static void FevScanAllRun()
         {
             List<FevRec> found = new List<FevRec>();
             foreach (FevAdapter a in sFevAdapters)
@@ -274,9 +280,14 @@ namespace Ts3Fixes
         // docs/1064 §1.6: no yield between the checks and End, so a save cannot fall between them.
         static void FevDueNow()
         {
-            sFevDue = AlarmHandle.kInvalidHandle;
-            foreach (FevRec r in sFevBook.Due(SimClock.CurrentTicks)) FevEnd(r);
-            FevArm();
+            int cs = CsBegin();   // freeze limit (CloudedStep.cs)
+            try
+            {
+                sFevDue = AlarmHandle.kInvalidHandle;
+                foreach (FevRec r in sFevBook.Due(SimClock.CurrentTicks)) FevEnd(r);
+                FevArm();
+            }
+            finally { CsEnd(cs, CloudedStepCore.kEvent, 0, 0); }
         }
 
         // The end of a held event. An unviewed one is never handed to EA: when End refuses it is dropped as ended.

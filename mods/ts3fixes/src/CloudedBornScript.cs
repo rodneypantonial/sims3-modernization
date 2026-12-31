@@ -59,6 +59,12 @@ namespace Ts3Fixes
             sBsCaptured = sBsFail = sBsAlarmBack = 0;
         }
 
+        static void BsGroupLoadedTimed(IScriptObjectGroup group)
+        {
+            int cs = CsBegin();   // freeze limit (CloudedStep.cs)
+            try { BsGroupLoaded(group); } finally { CsEnd(cs, CloudedStepCore.kEvent, 0, 0); }
+        }
+
         // inside BeginLoadObjects: one extra table holding the sentinel, so ExecutePostLoads reaches it after every record
         static void BsGroupLoaded(IScriptObjectGroup group)
         {

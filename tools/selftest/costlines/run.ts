@@ -23,10 +23,17 @@ const sliced = readFileSync(join(ROOT, 'native', 'ts3native', 'clouded-sliced-op
 const cwt = read('CloudedWorldTypes.cs'), sg = read('CloudedSaveGuard.cs'), hold = read('CloudedHolderCheck.cs');
 const shape: [string, boolean][] = [
   // freeze limit: each page loop is timed as a whole, not only its lots
-  // mutant: ["loop total not timed", "/int cs = CsBegin\\(\\);[^\\n]*\\n\\s*try\\s*\\{\\s*foreach \\(ulong id in ids\\)/.test(cwt)", "!cwt"]
   ['page loops: whole loop timed', /int cs = CsBegin\(\);[^\n]*\n\s*try\s*\{\s*foreach \(ulong id in ids\)/.test(cwt) && cwt.includes('try { PickHook_v037(); } finally { CsEnd(cs, CloudedStepCore.kPageAll, 0, 0); }')
     && [sa, csl].every(t => /bool own = CsSaveOpen\(\);[^\n]*\n\s*try\s*\{\s*foreach \(ulong id in ids\)/.test(t)) && /int cs = CsBegin\(\);[^\n]*\n\s*try\s*\{\s*foreach \(ulong id in ids\)/.test(hold)
     && sg.includes('try { return SgRetryRun(travel, paged); } finally { if (own) CsSaveClose(); }') && rc.includes('try { RcSavePageInRun(ids); } finally { if (own) CsSaveClose(); }')],
+  // each handler EA or the simulator calls directly is timed at its entry (path event)
+  ...([['CloudedBorn.cs', 'CbWorldLoadedTimed', 'CbWorldLoaded(sender, e)'], ['CloudedBornScript.cs', 'BsGroupLoadedTimed', 'BsGroupLoaded(group)'], ['CloudedHbSail.cs', 'HsWorldLoaded', 'HsWorldLoadedRun()'],
+    ['CloudedHouseholdMade.cs', 'HmLotChanged', 'HmLotChangedRun(s, from, to)'], ['FarEvent.cs', 'FevWorldLoaded', 'FevScanAll()'],
+    ['FarEvent.cs', 'FevScanAll', 'FevScanAllRun()'], ['FarEvent.cs', 'FevDueNow', 'FevEnd(r)'], ['FarHub.cs', 'FarHubMode', 'FarHubEnsure()'], ['FarObj.cs', 'FoStepTimed', 'sFoStep(more)'], ['FarSchoolBus.cs', 'FsbHeldTick', 'FsbHeldTickRun(us)'], ['LostSim.cs', 'LsPass', 'LsPassRun()']] as string[][]).map(([f, m, call]): [string, boolean] => {
+    const t = read(f), at = t.indexOf(`static void ${m}(`), b = t.slice(at, t.indexOf('\n        }', at));
+    return [`handler timed: ${m}`, at > 0 && /^[^\n]*\n        \{\n            int cs = CsBegin\(\);/.test(b) && b.includes(call + ';') && /finally \{ [^\n]*CsEnd\(cs, CloudedStepCore\.kEvent, 0, 0\); \}$/.test(b)];
+  }),
+  ['timed handlers are the ones attached', born.includes('OnWorldLoadFinishedEventHandler += CbWorldLoadedTimed;') && !born.includes('Handler += CbWorldLoaded;') && born.includes('ObjectGroupLoaded += BsGroupLoadedTimed;') && read('FarObj.cs').includes('sFoReset, FoStepTimed, sFoLotGone)')],
   ['every slot is the placeholder (names only)', (core.match(/public const int kSlot\w+ = kSlotTbd;/g) || []).length === 8 && core.includes('public const int kSlotTbd = -1;')],
   ['counter writes only through a real slot', /static void CostCounter\(int slot, long v, bool max\)\s*\{\s*if \(!CostLinesCore\.SlotReal\(slot\)\) return;/.test(rc)],
   ['every op end line carries the step fields', !/RcStage\("done"\)/.test(rc + fpo) && (rc.match(/RcStageDone\(\);/g) || []).length === 3 && (fpo.match(/RcStageDone\(\);/g) || []).length === 1],
