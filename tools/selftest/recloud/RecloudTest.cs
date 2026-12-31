@@ -45,6 +45,7 @@ static class RecloudTest
         }
         return seen;
     }
+    static bool Same(List<FieldInfo> a, List<FieldInfo> b) { if (a == null || a.Count != b.Count) return false; for (int i = 0; i < a.Count; i++) if (a[i] != b[i]) return false; return true; }
     static void Chk(bool c, string what) { n++; if (!c) { fail++; Console.WriteLine("FAIL " + what); } }
     static ulong LimitLotSafe(string op, string answer) { try { return CloudedLimits.LimitLot(op, answer); } catch (Exception) { return 999; } }   // AW33: a short id must not throw
 
@@ -738,6 +739,29 @@ static class RecloudTest
         Chk(s1.Exists(delegate(FieldInfo f) { return f.Name == "sScanProbe"; }) && !s1.Exists(delegate(FieldInfo f) { return f.Name == "kScanConst"; }), "scan keeps static fields, skips literals");
         scan.Get(new System.Reflection.Assembly[] { typeof(RecloudTest).Assembly, typeof(object).Assembly }, strings);
         Chk(scan.Builds == 2, "a new assembly set rescans");
+        // cloudedrecloudstaticsslice: an always-passed deadline = every unit longer than the budget
+        System.Reflection.Assembly[] two = { typeof(RecloudTest).Assembly, typeof(RecloudCore).Assembly };
+        List<FieldInfo> scanWhole = new RecloudCore.FieldScan().Get(two, strings);
+        RecloudCore.FieldScan scanPart = new RecloudCore.FieldScan();
+        long scanTick = 0; RecloudCore.FieldScan.Clock pastIt = delegate { return ++scanTick; };
+        List<FieldInfo> scanGot = null; int scanSteps = 0;
+        while (scanGot == null && scanSteps < 100000) { scanGot = scanPart.Step(two, strings, pastIt, 0); scanSteps++; Chk(scanGot != null || scanPart.Builds == 0, "half a scan never counts"); }
+        Chk(scanSteps > 2 && Same(scanGot, scanWhole) && scanPart.Builds == 1, "a sliced scan gives the whole scan's list");
+        // the set changes mid-scan: start over, no field of the old part twice or left over
+        scanPart = new RecloudCore.FieldScan();
+        System.Reflection.Assembly[] other = { typeof(object).Assembly, typeof(RecloudTest).Assembly };
+        for (int i = 0; i < 40; i++) scanPart.Step(other, strings, pastIt, 0);
+        Chk(Same(scanPart.Step(one, strings, null, 0), new RecloudCore.FieldScan().Get(one, strings)), "a changed assembly set starts over");
+        // the deadline falls exactly on the last unit: one more call, no unit, the same answer
+        scanPart = new RecloudCore.FieldScan(); scanTick = 0; scanGot = null;
+        while (scanGot == null && scanTick < scanSteps) scanGot = scanPart.Step(two, strings, pastIt, scanSteps - 1);
+        if (scanGot == null) scanGot = scanPart.Step(two, strings, pastIt, long.MaxValue);
+        Chk(Same(scanGot, scanWhole), "a slice ending at the end");
+        // a throw mid-scan starts over: nothing is skipped or listed twice
+        scanPart = new RecloudCore.FieldScan(); int seenKeeps = 0;
+        try { scanPart.Step(two, delegate(FieldInfo f) { if (++seenKeeps == 3) throw new InvalidOperationException(); return strings(f); }, null, 0); Chk(false, "throw passes"); }
+        catch (InvalidOperationException) { }
+        Chk(Same(scanPart.Get(two, strings), scanWhole), "a scan after a throw is whole");
         // rc1k root cause (docs/370 §78): EA writer model. Records sit at 0-based slots; mVisited (TryAdd) gives 1-based indexes; an
         // ObjectRef writes the visited index and the reader takes table[ref - 1] (0 = null). AddObject returns the slot.
         {

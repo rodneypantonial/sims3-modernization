@@ -1489,7 +1489,8 @@ namespace Ts3Fixes
         static long sRcScanUs, sRcStaticsUs;   // since the last recloud-seed line
         // docs/12391: the field list alone (no value is read), so the stepped take-out can fill the cache in a step of its own.
         // FieldScan rescans when the assembly count changes (one loaded later).
-        static List<FieldInfo> RcStaticFields()
+        static List<FieldInfo> RcStaticFields() { return RcStaticFields(long.MaxValue); }
+        static List<FieldInfo> RcStaticFields(long budgetUs)   // null = the budget ran out: call again
         {
             Dictionary<Type, List<FieldInfo>> memo = sRcParamMemo;
             long t0 = CbNowUs();
@@ -1497,7 +1498,8 @@ namespace Ts3Fixes
             bool all = GnOn();   // docs/376 M4: every loaded assembly names its statics on the page
             foreach (Assembly a in AppDomain.CurrentDomain.GetAssemblies()) if (all ? GnScannable(a) : Array.IndexOf(kRcGameplay, a.GetName().Name) >= 0) asms.Add(a);
             // only fields that can hold a shared object are read (no stray type init)
-            List<FieldInfo> fields = sRcScan.Get(asms.ToArray(), delegate(FieldInfo f) { return RcStaticType(f.FieldType) || RcParamFields(f.FieldType, memo).Count > 0; });
+            List<FieldInfo> fields = sRcScan.Step(asms.ToArray(), delegate(FieldInfo f) { return RcStaticType(f.FieldType) || RcParamFields(f.FieldType, memo).Count > 0; },
+                budgetUs == long.MaxValue ? null : new RecloudCore.FieldScan.Clock(CbNowUs), budgetUs == long.MaxValue ? 0 : t0 + budgetUs);
             sRcScanUs += CbNowUs() - t0;
             return fields;
         }
@@ -1893,6 +1895,20 @@ namespace Ts3Fixes
                 }
             }
             if (stepped && why == null) yield return true;   // F step 4: the facts / desim answer
+            // docs/12391: the first take of a session scans every static field for the seed: that in steps of its own
+            // (cloudedrecloudstaticsslice; off: one step). It reads no lot state and runs before the page set, so it ages nothing.
+            if (stepped && why == null)
+            {
+                int builds = sRcScan.Builds;
+                long budget = ShortcutOn("cloudedrecloudstaticsslice") ? RecloudCore.kSliceBudgetUs : long.MaxValue;
+                RcStage("statics-scan");
+                for (bool scanned = false; !scanned; )
+                {
+                    scanned = true;   // a throw ends the warm-up; the commit scans again
+                    try { scanned = RcStaticFields(budget) != null; } catch (Exception x) { DiagLine("recloud: statics scan warm-up threw " + x.GetType().Name); }
+                    if (!scanned || sRcScan.Builds != builds) yield return false;
+                }
+            }
             List<RcKept> kept = new List<RcKept>();
             Dictionary<ulong, int> kinds = null;
             RcStage("pageset");
@@ -1908,14 +1924,6 @@ namespace Ts3Fixes
                     else if (CbNowUs() - h0 > kRcAskHoldUs) sRcAskState = "ceiling";
                     else { sFpoUs = CbNowUs(); yield return false; }   // the freeze cap does not run while the test holds
                 }
-            }
-            // docs/12391: the first take of a session scans every static field for the seed: that in a step of its own
-            if (stepped && why == null)
-            {
-                int builds = sRcScan.Builds;
-                RcStage("statics-scan");
-                try { RcStaticFields(); } catch (Exception x) { DiagLine("recloud: statics scan warm-up threw " + x.GetType().Name); }
-                if (sRcScan.Builds != builds) yield return false;
             }
             // docs/12391: the catalogue walk of the frozen lot in slices, before the one-step commit (off: whole, inside CiOutGate)
             CiWalk ci = null;

@@ -1299,21 +1299,45 @@ namespace Ts3Fixes
             List<FieldInfo> mFields;
             int mAsms = -1;
             public int Builds, Types;
-            public List<FieldInfo> Get(Assembly[] asms, Predicate<FieldInfo> keep)
+            // cloudedrecloudstaticsslice: a scan in progress. mFields is set only when the whole set is done.
+            List<FieldInfo> mPart;
+            Type[] mTypeList;
+            int mPartAsms, mPartTypes, mAsm, mType;
+            public delegate long Clock();
+            public List<FieldInfo> Get(Assembly[] asms, Predicate<FieldInfo> keep) { return Step(asms, keep, null, 0); }
+            // the list, or null = the clock passed deadline: call again. A unit is one assembly's GetTypes or one type's
+            // GetFields, and each call does at least one. A changed assembly count or a throw starts over.
+            public List<FieldInfo> Step(Assembly[] asms, Predicate<FieldInfo> keep, Clock clock, long deadline)
             {
                 if (mFields != null && mAsms == asms.Length) return mFields;
-                List<FieldInfo> r = new List<FieldInfo>();
-                int types = 0;
-                foreach (Assembly a in asms)
-                    foreach (Type t in a.GetTypes())
+                if (mPart == null || mPartAsms != asms.Length)
+                {
+                    mPart = new List<FieldInfo>(); mPartAsms = asms.Length;
+                    mTypeList = null; mAsm = mType = mPartTypes = 0;
+                }
+                bool threw = true;
+                try
+                {
+                    while (mAsm < asms.Length)
                     {
-                        if (t.ContainsGenericParameters) continue;
-                        types++;
-                        foreach (FieldInfo f in t.GetFields(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
-                            if (!f.IsLiteral && keep(f)) r.Add(f);
+                        if (mTypeList == null) { mTypeList = asms[mAsm].GetTypes(); mType = 0; }
+                        else if (mType < mTypeList.Length)
+                        {
+                            Type t = mTypeList[mType++];
+                            if (t.ContainsGenericParameters) continue;
+                            mPartTypes++;
+                            foreach (FieldInfo f in t.GetFields(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+                                if (!f.IsLiteral && keep(f)) mPart.Add(f);
+                        }
+                        else { mTypeList = null; mAsm++; continue; }
+                        if (clock != null && clock() >= deadline) { threw = false; return null; }
                     }
-                mFields = r; mAsms = asms.Length; Types = types; Builds++;
-                return r;
+                    threw = false;
+                }
+                finally { if (threw) mPart = null; }
+                mFields = mPart; mAsms = mPartAsms; Types = mPartTypes; Builds++;
+                mPart = null; mTypeList = null;
+                return mFields;
             }
         }
 
