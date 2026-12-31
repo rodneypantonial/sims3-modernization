@@ -543503,11 +543503,11 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
-        "note": "the autopilot accepts new-game dialogs"
+        "note": "the autopilot accepts new-game dialogs while the world loads"
       },
       {
         "cmd": "patches",
@@ -543566,6 +543566,15 @@
           "maxS": 300
         },
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "new-game dialogs after Play"
       },
       {
         "cmd": "autonomy",
@@ -543917,11 +543926,11 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
-        "note": "the autopilot accepts new-game dialogs"
+        "note": "the autopilot accepts new-game dialogs while the world loads"
       },
       {
         "cmd": "patches",
@@ -543980,6 +543989,15 @@
           "maxS": 300
         },
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "new-game dialogs after Play"
       },
       {
         "cmd": "autonomy",
@@ -544498,11 +544516,11 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
-        "note": "the autopilot accepts new-game dialogs"
+        "note": "the autopilot accepts new-game dialogs while the world loads"
       },
       {
         "cmd": "patches",
@@ -544561,6 +544579,15 @@
           "maxS": 300
         },
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "new-game dialogs after Play"
       },
       {
         "cmd": "autonomy",
@@ -544830,11 +544857,11 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
-        "note": "the autopilot accepts new-game dialogs"
+        "note": "the autopilot accepts new-game dialogs while the world loads"
       },
       {
         "cmd": "patches",
@@ -544893,6 +544920,15 @@
           "maxS": 300
         },
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "new-game dialogs after Play"
       },
       {
         "cmd": "autonomy",
