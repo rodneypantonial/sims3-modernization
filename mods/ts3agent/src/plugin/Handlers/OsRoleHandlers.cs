@@ -63,7 +63,8 @@ namespace Ts3Agent
 
         static bool OsRoleProtected(SimDescription d)
         {
-            return d.Household == null || d.Household == Household.ActiveHousehold || (d.CreatedSim != null && d.CreatedSim.IsSelectable);
+            // the product's scope test (household, selected, unknown scope), and nothing without a household
+            return Household.ActiveHousehold == null || d.Household == null || (bool)Fx("CqHouseholdDesc", d, null);
         }
 
         static int OsRolePhones(Sim s)
