@@ -119,7 +119,7 @@ namespace Ts3Fixes
         sealed class RtMover { public Sim S; public bool Hh, Routing; public Vehicle V; public Vector3 At; }
         sealed class RtMovers { public List<RtMover> L = new List<RtMover>(); }
         static RtMovers RtScan(Sim[] sims) { sTriggerScans++; return RtMovers0(sims); }
-        static RtMovers RtMoversOf(Sim[] sims) { sOwnScans++; foreach (Sim s in sims) if (s == sBadScan) throw new System.InvalidOperationException(); return RtMovers0(sims); }
+        static RtMovers RtMoversOf(Sim[] sims) { sOwnScans++; sRtWalkUs += 7; foreach (Sim s in sims) if (s == sBadScan) throw new System.InvalidOperationException(); return RtMovers0(sims); }
         static RtMovers RtMovers0(Sim[] sims)
         {
             RtMovers m = new RtMovers();

@@ -94,8 +94,8 @@ const heldMutants: [string, string, string][] = [
   ['CloudedOtherSimsHeldCore.cs', 'return burglar ? "burglar" : null;', 'return null;'],
   ['CloudedOtherSimsHeldCore.cs', 'state == "Leave" && leaveMinutes < limit', 'state == "Leave"'],
   ['OsVisitCore.cs', 'return burglarThere && inBurglary;', 'return burglarThere;'],
-  ['CloudedOtherSimsRoleHoursCore.cs', 'if (gone != null) foreach (ulong id in gone) d.Remove(id);', ''],
-  ['CloudedOtherSimsRoleHoursCore.cs', 'lotOf(e.Value.Who) != e.Value.Lot', 'false'],
+  ['CloudedOtherSimsRoleHoursCore.cs', 'if (gone != null) foreach (Key id in gone) d.Remove(id);', ''],
+  ['CloudedOtherSimsRoleHoursCore.cs', 'if (!holds(next.Who, next.Lot))', 'if (false)'],
 ];
 if (process.argv.includes('--mutate')) {
   for (const [f, a, b] of heldMutants) check('SURVIVED held ' + a + ' -> ' + b, heldCores[f].includes(a) && !heldRules({ ...heldCores, [f]: heldCores[f].replace(a, b) }, '-m'));

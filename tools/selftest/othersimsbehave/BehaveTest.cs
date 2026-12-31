@@ -607,11 +607,57 @@ namespace Ts3Fixes
             {
                 Sim s = Staff(sLotA, sLotB);
                 At(0); Ask(s, sLotA);
-                s.LotCurrent = sLotC; At(50); Ask(s, sLotC);
+                s.LotCurrent = sLotC; At(50); Ask(s, sLotC); OsStep();
                 s.LotCurrent = sLotA; At(100); OsAnswer a = Ask(s, sLotA);
                 Ok(a.Act == OtherSimsCore.kHold && a.Why.Contains("role transit"), "back on A: in transit again: " + Why(a));
                 At(189); Eq(Ask(s, sLotA).Act, OtherSimsCore.kHold, "transit at 189");
                 At(190); Eq(Ask(s, sLotA).Act, OtherSimsCore.kLeave, "may leave at 190");
+            });
+            Case("6", "a Sim on one lot and queued on another, asked about both in turn: each clock runs", () =>
+            {
+                Sim s = Staff(sLotA, sLotC);
+                sUser = s; sUsed = sLotB;
+                At(0); Ask(s, sLotA); Ask(s, sLotB);
+                At(50); OsStep(); Ask(s, sLotA); Ask(s, sLotB);
+                At(90); OsAnswer a = Ask(s, sLotA), b = Ask(s, sLotB);
+                sUser = null;
+                Ok(!new OtherSimsRoleHoursCore.Key(1, 2).Equals(new OtherSimsRoleHoursCore.Key(1, 3)), "equal hashes of two lots stay two records");
+                Ok(a.Act == OtherSimsCore.kLeave, "lot A may leave at 90; got " + Why(a));
+                Ok(b.Act == OtherSimsCore.kLeave, "lot B may leave at 90; got " + Why(b));
+            });
+            foreach (bool was in new bool[] { false, true })
+                foreach (bool bad in new bool[] { false, true })
+                    Case("6", "the scan of one puts the trigger's state back (quiet " + was + (bad ? ", scan throws)" : ")"), () =>
+                    {
+                        Sim s = OffLot(1)[0];
+                        Dictionary<object, RecloudTriggerCore.Sampled> own = new Dictionary<object, RecloudTriggerCore.Sampled>();
+                        sRtNoCount = was; sRtWalkUs = 123; sRtOwnSamples = own; sOwnScans = 0; if (bad) sBadScan = s;
+                        At(10); OsStep();
+                        sBadScan = null;
+                        Eq(sOwnScans, 1, "scans");
+                        Eq(sRtNoCount, was, "sRtNoCount");
+                        Eq(sRtWalkUs, 123L, "sRtWalkUs");
+                        Ok(sRtOwnSamples == own, "sRtOwnSamples");
+                        sRtNoCount = false; sRtWalkUs = 0; sRtOwnSamples = null;
+                    });
+            Case("6", "a destroyed Sim off the lot: its record is dropped", () =>
+            {
+                Sim s = OffLot(1)[0];
+                sUser = s; sUsed = sLotA;
+                s.HasBeenDestroyed = true; At(10); OsStep();
+                s.HasBeenDestroyed = false; At(100); OsAnswer a = Ask(s, sLotA);
+                sUser = null;
+                Ok(a.Act == OtherSimsCore.kHold && a.Why.Contains("role transit"), "a new record; got " + Why(a));
+            });
+            Case("6", "off the lot, on it, off again: due at once", () =>
+            {
+                Sim s = OffLot(1)[0];
+                sUser = s; sUsed = sLotA;
+                At(10); OsStep();
+                s.LotCurrent = sLotA; OsStep();
+                s.LotCurrent = sWorld; sOwnScans = 0; OsStep();
+                sUser = null;
+                Eq(sOwnScans, 1, "scans");
             });
             // docs/handoff/othersims-port-1231.md, "Role hours": the sim step drops the record of a Sim off the lot (cc7f98f62c)
             Case("6", "a Sim who leaves the lot and returns starts a new role-hour record", () =>

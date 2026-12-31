@@ -440,7 +440,10 @@ Clocks written by a question, read in code:
   that stops holding and is back on the lot inside that window keeps its clock. The scan uses `RtMoversOf` and its own sample
   cache, so the trigger's samples and cost lines are not touched. A read that throws drops that record only.
   A scan of one is its own grouping: a lone passenger reads "no-driver" and holds, a lone driver misses its riders.
-  Cases: othersimsbehave group 6. Unproven: no game run, step cost not measured, new mutants not run.
+  Cases: othersimsbehave group 6. Unproven: no game run, step cost not measured.
+  Review fix (2026-12-31): one record per Sim and lot (`OtherSimsRoleHoursCore.Key`), so a Sim on one lot and queued on another
+  keeps both clocks. Group 6 mutants 20/20, othersims mutations 50 all killed, ts3fixes Steam 1.67 compile ok.
+  Known limit: a driver that holds only through its riders loses its record (the scan of one misses them).
 
 ## Takeover from the Lenovo, 2026-12-31: role-hour clock, waitinglocals, teens question
 

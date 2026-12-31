@@ -11,38 +11,48 @@ namespace Ts3Fixes
 
         // since when a role Sim is asked on a lot. The record goes once he is off it, or a later visit counts the old time
         public sealed class Stay { public ulong Lot; public double T0; public object Who; public bool Off; public long Due; }
+        // one record per Sim and lot: a Sim on one lot and queued on another is asked about both, each keeps its clock
+        public struct Key : System.IEquatable<Key>
+        {
+            public readonly ulong Id, Lot;
+            public Key(ulong id, ulong lot) { Id = id; Lot = lot; }
+            public bool Equals(Key o) { return Id == o.Id && Lot == o.Lot; }
+            public override bool Equals(object o) { return o is Key && Equals((Key)o); }
+            public override int GetHashCode() { return Id.GetHashCode() * 397 ^ Lot.GetHashCode(); }
+        }
         public delegate bool Holds(object who, ulong lot);
         public delegate int Where(object who, ulong lot);
         public const int kGone = 0, kOnLot = 1, kOffLot = 2;
-        public static double MinutesHere(Dictionary<ulong, Stay> d, ulong id, object who, ulong lot, double now)
+        public static double MinutesHere(Dictionary<Key, Stay> d, ulong id, object who, ulong lot, double now)
         {
             Stay h;
-            if (!d.TryGetValue(id, out h) || h.Lot != lot) { d[id] = h = new Stay(); h.Lot = lot; h.T0 = now; }
+            Key k = new Key(id, lot);
+            if (!d.TryGetValue(k, out h)) { d[k] = h = new Stay(); h.Lot = lot; h.T0 = now; }
             h.Who = who;
             return now - h.T0;
         }
         // where: cheap, asked of every record. holds: dear, asked of at most max off-lot records whose time has come, longest overdue first
-        public static void DropLeft(Dictionary<ulong, Stay> d, Where where, Holds holds, long now, long every, int max)
+        public static void DropLeft(Dictionary<Key, Stay> d, Where where, Holds holds, long now, long every, int max)
         {
-            List<ulong> gone = null;
-            foreach (KeyValuePair<ulong, Stay> e in d)
+            List<Key> gone = null;
+            foreach (KeyValuePair<Key, Stay> e in d)
             {
                 Stay h = e.Value;
                 int at = where(h.Who, h.Lot);
-                if (at == kGone) (gone ?? (gone = new List<ulong>())).Add(e.Key);
+                if (at == kGone) (gone ?? (gone = new List<Key>())).Add(e.Key);
                 if (at != kOffLot) h.Off = false;
                 else if (!h.Off) { h.Off = true; h.Due = 0; }   // first seen off the lot: due at once
             }
             for (int n = 0; n < max; n++)
             {
-                ulong id = 0; Stay next = null;
-                foreach (KeyValuePair<ulong, Stay> e in d)
+                Key id = new Key(); Stay next = null;
+                foreach (KeyValuePair<Key, Stay> e in d)
                     if (e.Value.Off && e.Value.Due <= now && (next == null || e.Value.Due < next.Due)) { id = e.Key; next = e.Value; }
                 if (next == null) break;
                 next.Due = now + every;
-                if (!holds(next.Who, next.Lot)) { next.Off = false; (gone ?? (gone = new List<ulong>())).Add(id); }
+                if (!holds(next.Who, next.Lot)) { next.Off = false; (gone ?? (gone = new List<Key>())).Add(id); }
             }
-            if (gone != null) foreach (ulong id in gone) d.Remove(id);
+            if (gone != null) foreach (Key id in gone) d.Remove(id);
         }
 
         public static string Name(bool tourist, bool travel, bool bartender)

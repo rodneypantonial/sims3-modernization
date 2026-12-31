@@ -17,7 +17,7 @@ namespace Ts3Fixes
 {
     public static partial class Fixes
     {
-        static readonly Dictionary<ulong, OtherSimsRoleHoursCore.Stay> sOsRhHere = new Dictionary<ulong, OtherSimsRoleHoursCore.Stay>();   // Sim: the lot it is asked on, since when
+        static readonly Dictionary<OtherSimsRoleHoursCore.Key, OtherSimsRoleHoursCore.Stay> sOsRhHere = new Dictionary<OtherSimsRoleHoursCore.Key, OtherSimsRoleHoursCore.Stay>();   // Sim and a lot it is asked on: since when
         static readonly Dictionary<Role, double> sOsRhLeft = new Dictionary<Role, double>();         // role: when we last ended it
         static readonly Dictionary<Role, Sim> sOsRhEnding = new Dictionary<Role, Sim>();             // EA's end asked for, body not faded yet
         static readonly Dictionary<Role, bool> sOsRhOwnPost = new Dictionary<Role, bool>();       // left from the lot of its own post, that lot not out yet
@@ -105,7 +105,7 @@ namespace Ts3Fixes
         static double OsRhMinutesHere(Sim s, Lot lot)
         {
             ulong id = s.SimDescription.SimDescriptionId;
-            if (sOsRhHere.Count >= kCqMemoMax && !sOsRhHere.ContainsKey(id)) sOsRhHere.Clear();
+            if (sOsRhHere.Count >= kCqMemoMax && !sOsRhHere.ContainsKey(new OtherSimsRoleHoursCore.Key(id, lot.LotId))) sOsRhHere.Clear();
             return OtherSimsRoleHoursCore.MinutesHere(sOsRhHere, id, s, lot.LotId, OsRhMin());
         }
 

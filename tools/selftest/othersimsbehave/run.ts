@@ -171,7 +171,14 @@ const MUTANTS: [string, string, string, string][] = [
   ['5', G, 'OsAnswer a = OsAsk(s, s.LotCurrent, carriers);', 'OsAnswer a = OsAct(s, s.LotCurrent, carriers);'],
   ['5', 'CloudedOtherSimsPairs.cs', 'OsAnswer a = OsAsk(s, lot, carriers);\n            if (a.Act != OtherSimsCore.kPush) return;', 'OsAnswer a = OsAct(s, lot, carriers);\n            if (a.Act != OtherSimsCore.kPush) return;'],
   // 6: the role-hour record
-  ['6', 'CloudedOtherSimsRoleHoursCore.cs', 'if (!d.TryGetValue(id, out h) || h.Lot != lot)', 'if (!d.TryGetValue(id, out h))'],
+  ['6', 'CloudedOtherSimsRoleHoursCore.cs', 'Key k = new Key(id, lot);\n            if (!d.TryGetValue(k, out h))', 'Key k = new Key(id, 0);\n            if (!d.TryGetValue(k, out h) || h.Lot != lot)'],   // one record per Sim, reset by the other lot
+  ['6', 'CloudedOtherSimsRoleHoursCore.cs', 'return Id == o.Id && Lot == o.Lot;', 'return Id == o.Id;'],
+  ['6', 'CloudedOtherSimsRoleHoursCore.cs', 'if (at == kGone) (gone', 'if (false) (gone'],
+  ['6', 'CloudedOtherSimsRoleHoursCore.cs', 'if (at != kOffLot) h.Off = false;\n                else if', 'if (at == kOffLot && !h.Off) { h.Off = true; h.Due = 0; }\n                else if'],
+  ['6', 'CloudedOtherSimsRoleHours.cs', 'if (s.HasBeenDestroyed) return OtherSimsRoleHoursCore.kGone;', ''],
+  ['6', 'CloudedOtherSimsRoleHours.cs', 'finally { sRtNoCount = quiet;', 'finally {'],
+  ['6', 'CloudedOtherSimsRoleHours.cs', 'sRtWalkUs = walk; sRtOwnSamples = own; }', 'sRtOwnSamples = own; }'],
+  ['6', 'CloudedOtherSimsRoleHours.cs', 'sRtWalkUs = walk; sRtOwnSamples = own; }', 'sRtWalkUs = walk; }'],
   ['6', 'CloudedOtherSimsRoleHoursCore.cs', 'h.Lot = lot; h.T0 = now;', 'h.Lot = lot; h.T0 = 0;'],
   ['6', 'CloudedOtherSimsRoleHoursCore.cs', 'return now - h.T0;', 'return now;'],
   ['6', 'CloudedOtherSimsRoleHoursCore.cs', 'if (hasGiver && !giverHere && minutesHere < kTransitMin)', 'if (hasGiver && minutesHere < kTransitMin)'],
