@@ -8,6 +8,7 @@
  "stopQueueOnFail": false,
  "agentPackage": "game-copy/ts3agent.package.follow-up-fold-1224",
  "regexCases": {
+  "^ts3fixes: visitor-clear: blocked .* why=odd ": {"match":["ts3fixes: visitor-clear: blocked lot=0xF59000345CBEA790 sim=Renee Littler why=odd taken=0 lots-cleared=0 lots-out=0 cap=0 nohh=0 kept odd=1"],"noMatch":["ts3fixes: visitor-clear: blocked lot=0xF59000345CBEA870 sim=Vladimir Schlick why=seen taken=0 lots-cleared=0 lots-out=0 cap=0 nohh=0 kept odd=1 seen=1 far-rule=5 type-not-ready=7"]},
   "^ts3native 0[.]36[.]377-v037into ": {
    "match": [
     "ts3native 0.36.377-v037into 2026-12-24 00:00:00"
@@ -319,6 +320,7 @@
     "^ts3fixes: visitor-clear: (blocked|leave) lot=0x[0-9A-F]{16} ": 1
    },
    "logForbid": {
+    "^ts3fixes: visitor-clear: blocked .* why=odd ": 0,
     "clouded: native fault": 0,
     "cloudedborn: .* threw": 0,
     "recloud-auto: round threw": 0,

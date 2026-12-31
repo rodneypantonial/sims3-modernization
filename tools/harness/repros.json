@@ -488733,7 +488733,7 @@
      "unloaddesimhomewake": true,
      "farscene": false
     },
-    "mustMatch": "\"cloudedvisitorclear\":true",
+    "mustMatch": "^(?=.*\"cloudedvisitorclear\":true)(?=.*\"unloaddesimhomewake\":true)(?=.*\"farscene\":false)",
     "note": "switch on"
    },
    {
@@ -489135,6 +489135,23 @@
    }
   ],
   "regexCases": {
+   "^(?=.*\"cloudedvisitorclear\":true)(?=.*\"unloaddesimhomewake\":true)(?=.*\"farscene\":false)": {
+    "match": [
+     "{\"cloudedvisitorclear\":true,\"unloaddesimhomewake\":true,\"farscene\":false}"
+    ],
+    "noMatch": [
+     "{\"cloudedvisitorclear\":true,\"unloaddesimhomewake\":false,\"farscene\":false}",
+     "{\"cloudedvisitorclear\":true,\"unloaddesimhomewake\":true,\"farscene\":true}"
+    ]
+   },
+   "\"unloaddesimhomewake\":false": {
+    "match": [
+     "{\"unloaddesimhomewake\":false}"
+    ],
+    "noMatch": [
+     "{\"unloaddesimhomewake\":true}"
+    ]
+   },
    "done=False": {
     "match": [
      "secondpass pending=False feed=39 running=0x08F300536B484D40 done=False"
@@ -489150,14 +489167,6 @@
     "noMatch": [
      "secondpass pending=False feed=39 running=0x08F300536B484D40 done=False",
      "secondpass pending=True feed=0 running=0x0000000000000000 done=False"
-    ]
-   },
-   "\"cloudedvisitorclear\":true": {
-    "match": [
-     "{\"unlisted\":{\"cloudedvisitorclear\":true}}"
-    ],
-    "noMatch": [
-     "{\"unlisted\":{\"cloudedvisitorclear\":false}}"
     ]
    },
    "^true$": {
@@ -489414,7 +489423,7 @@
      "unloaddesimhomewake": true,
      "farscene": false
     },
-    "mustMatch": "\"cloudedvisitorclear\":true",
+    "mustMatch": "^(?=.*\"cloudedvisitorclear\":true)(?=.*\"unloaddesimhomewake\":true)(?=.*\"farscene\":false)",
     "note": "switch on"
    },
    {
@@ -489858,6 +489867,23 @@
    }
   ],
   "regexCases": {
+   "^(?=.*\"cloudedvisitorclear\":true)(?=.*\"unloaddesimhomewake\":true)(?=.*\"farscene\":false)": {
+    "match": [
+     "{\"cloudedvisitorclear\":true,\"unloaddesimhomewake\":true,\"farscene\":false}"
+    ],
+    "noMatch": [
+     "{\"cloudedvisitorclear\":true,\"unloaddesimhomewake\":false,\"farscene\":false}",
+     "{\"cloudedvisitorclear\":true,\"unloaddesimhomewake\":true,\"farscene\":true}"
+    ]
+   },
+   "\"unloaddesimhomewake\":false": {
+    "match": [
+     "{\"unloaddesimhomewake\":false}"
+    ],
+    "noMatch": [
+     "{\"unloaddesimhomewake\":true}"
+    ]
+   },
    "done=False": {
     "match": [
      "secondpass pending=False feed=39 running=0x08F300536B484D40 done=False"
@@ -489873,14 +489899,6 @@
     "noMatch": [
      "secondpass pending=False feed=39 running=0x08F300536B484D40 done=False",
      "secondpass pending=True feed=0 running=0x0000000000000000 done=False"
-    ]
-   },
-   "\"cloudedvisitorclear\":true": {
-    "match": [
-     "{\"unlisted\":{\"cloudedvisitorclear\":true}}"
-    ],
-    "noMatch": [
-     "{\"unlisted\":{\"cloudedvisitorclear\":false}}"
     ]
    },
    "^true$": {
@@ -490155,7 +490173,7 @@
      "unloaddesimhomewake": true,
      "farscene": false
     },
-    "mustMatch": "\"cloudedvisitorclear\":true",
+    "mustMatch": "^(?=.*\"cloudedvisitorclear\":true)(?=.*\"unloaddesimhomewake\":true)(?=.*\"farscene\":false)",
     "note": "switch on"
    },
    {
@@ -490275,6 +490293,23 @@
    }
   ],
   "regexCases": {
+   "^(?=.*\"cloudedvisitorclear\":true)(?=.*\"unloaddesimhomewake\":true)(?=.*\"farscene\":false)": {
+    "match": [
+     "{\"cloudedvisitorclear\":true,\"unloaddesimhomewake\":true,\"farscene\":false}"
+    ],
+    "noMatch": [
+     "{\"cloudedvisitorclear\":true,\"unloaddesimhomewake\":false,\"farscene\":false}",
+     "{\"cloudedvisitorclear\":true,\"unloaddesimhomewake\":true,\"farscene\":true}"
+    ]
+   },
+   "\"unloaddesimhomewake\":false": {
+    "match": [
+     "{\"unloaddesimhomewake\":false}"
+    ],
+    "noMatch": [
+     "{\"unloaddesimhomewake\":true}"
+    ]
+   },
    "^visitorclear body: (same|gone|replaced)$": {
     "match": [
      "visitorclear body: same",
@@ -490300,14 +490335,6 @@
     ],
     "noMatch": [
      "false"
-    ]
-   },
-   "\"cloudedvisitorclear\":true": {
-    "match": [
-     "{\"unlisted\":{\"cloudedvisitorclear\":true}}"
-    ],
-    "noMatch": [
-     "{\"unlisted\":{\"cloudedvisitorclear\":false}}"
     ]
    },
    "^visitorclear oldwindow: set$": {
