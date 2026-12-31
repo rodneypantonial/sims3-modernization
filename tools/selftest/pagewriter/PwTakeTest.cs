@@ -35,6 +35,8 @@ class World : IPwGame
     public int HalfMode, Halves;     // 1 refused, 2 throws
     public long LiveMs() { if (LiveThrow) throw new InvalidOperationException("clock"); return Now; }
     public bool Exempt(ulong lot) { return Ex; }
+    public bool Away, AwayThrow;     // outside play
+    public bool OutOfPlay() { if (AwayThrow) throw new InvalidOperationException("away"); return Away; }
     public PwEvent Poll(ulong lot) { Polls++; if (PollThrow) throw new InvalidOperationException("poll"); return Happened; }
     public PwEvent Slice(PwPhase p, ulong lot)
     {
@@ -103,7 +105,7 @@ static class PwTakeTest
     static readonly PwEvent[] Ints = { PwEvent.Save, PwEvent.Load, PwEvent.Travel, PwEvent.Arrive, PwEvent.Enter, PwEvent.PageIn, PwEvent.Family, PwEvent.EditTown, PwEvent.Quit, PwEvent.Household, PwEvent.LotGone };
     const ulong L = 0x6C11000000000001UL, L2 = 0x6C11000000000002UL;
 
-    static World New() { World w = new World(); w.T = new PwTakeRun(w, new PwCounts()); return w; }
+    static World New() { World w = new World(); w.Away = true; w.T = new PwTakeRun(w, new PwCounts()); return w; }
     static void Clean(World w, string n, bool idsMay, bool worldGone = false)
     {
         Ok(w.T.Phase == PwPhase.Idle, n + ": take over, is " + w.T.Phase);
@@ -134,27 +136,75 @@ static class PwTakeTest
         }
     }
 
+    // one take to its end; true when EA's writer was asked
+    static bool RunPlay(World w, bool shadow)
+    {
+        bool ea = false;
+        if (!w.T.Begin(L, shadow)) return false;
+        for (int i = 0; i < 80 && w.T.Phase != PwPhase.Idle; i++)
+        {
+            if (w.T.Phase == PwPhase.EaWrite) { ea = true; w.Out = true; w.T.EaDone(L, true); }
+            else { w.Now += 1500; w.T.Step(); }
+        }
+        return ea;
+    }
+
+    // in play no real take hands a lot to EA's writer: undo, the lot stays in, next take after a growing pause
+    static void InPlay()
+    {
+        PwPhase[] at = { PwPhase.Open, PwPhase.Open, PwPhase.Open, PwPhase.Seed, PwPhase.Native, PwPhase.Managed, PwPhase.Seal, PwPhase.Pack, PwPhase.Check, PwPhase.Check, PwPhase.Check, PwPhase.Release, PwPhase.Confirm, PwPhase.Swap };
+        PwEvent[] say = { PwEvent.Refused, PwEvent.Unknown, PwEvent.TaskCtx, PwEvent.Refused, PwEvent.Unknown, PwEvent.Fail, PwEvent.Cap, PwEvent.Unknown, PwEvent.Refused, PwEvent.Unknown, PwEvent.Differs, PwEvent.Refused, PwEvent.Unknown, PwEvent.Refused };
+        for (int k = 0; k < at.Length; k++)
+        {
+            string n = "in play " + at[k] + " " + say[k];
+            World w = New(); w.Away = false; w.Say[at[k]] = say[k];
+            for (int i = 1; i <= 9; i++)
+            {
+                w.Now += 1000000; long t0 = w.Now; int lines = w.Lines.Count;
+                Ok(!RunPlay(w, false), n + " " + i + ": EA's writer");
+                Ok(w.T.LastEnd == PwEnd.Retry && !w.Out && !w.Row, n + " " + i + ": end " + w.T.LastEnd);
+                Ok(w.Lines.Count == lines + 1 && w.Lines[lines].Contains(" by="), n + " " + i + ": one line with the reason");
+                Clean(w, n + " " + i, false);
+                long end = w.Now, pause = 10000L * Math.Min(i, 6) * Math.Min(i, 6);
+                w.Now = t0 + pause - 1; Ok(!w.T.Begin(L, false) && w.T.Why == "pause", n + " " + i + ": pause too short");
+                w.Now = end + pause; Ok(w.T.Begin(L, false), n + " " + i + ": pause too long, or given up");
+                w.T.Abort(0, PwEvent.Save);
+            }
+        }
+        // drops and task hits together: the pause still stops at 360 s
+        World m = New(); m.Away = false;
+        for (int i = 0; i < 14; i++) { m.Say[PwPhase.Check] = i % 2 == 0 ? PwEvent.Fail : PwEvent.TaskCtx; m.Now += 1000000; RunPlay(m, false); }
+        long last = m.Now; m.Now = last + 360000; Ok(m.T.Begin(L, false), "longest pause 360 s");
+        // not known = play
+        m = New(); m.Away = true; m.AwayThrow = true; m.Say[PwPhase.Open] = PwEvent.Refused; Ok(!RunPlay(m, false) && m.T.LastEnd == PwEnd.Retry, "a state that throws counts as play");
+        // outside play EA's writer does it, and a shadow take is as before
+        m = New(); m.Away = true; m.Say[PwPhase.Open] = PwEvent.Refused; Ok(RunPlay(m, false), "outside play: EA's writer");
+        m = New(); m.Away = false; m.Say[PwPhase.Open] = PwEvent.Refused; Ok(RunPlay(m, true), "shadow in play keeps EA's page");
+        m = New(); m.Away = false; m.Say[PwPhase.Open] = PwEvent.TaskCtx; Ok(RunPlay(m, true), "shadow with a task keeps EA's page");
+    }
+
     // every state that can be reached, with every event
     static void Core()
     {
         Dictionary<string, bool> seen = new Dictionary<string, bool>();
         Queue<KeyValuePair<PwPhase, PwState>> q = new Queue<KeyValuePair<PwPhase, PwState>>();
         bool[] phases = new bool[18];
-        for (int sh = 0; sh < 2; sh++) { PwState s = new PwState(); s.Shadow = sh == 1; q.Enqueue(new KeyValuePair<PwPhase, PwState>(PwPhase.Idle, s)); }
+        for (int sh = 0; sh < 4; sh++) { PwState s = new PwState(); s.Shadow = sh % 2 == 1; s.EaOk = sh > 1; q.Enqueue(new KeyValuePair<PwPhase, PwState>(PwPhase.Idle, s)); }
         while (q.Count > 0)
         {
             KeyValuePair<PwPhase, PwState> kv = q.Dequeue();
             PwPhase p = kv.Key; PwState s0 = kv.Value;
-            string key = p + "/" + s0.Held + "/" + s0.Shadow + "/" + s0.Drops + "/" + s0.Answer + "/" + s0.Ending + "/" + s0.Finish + "/" + s0.TaskHits + "/" + s0.TaskHit + "/" + s0.Tries;
+            string key = s0.EaOk + "/" + p + "/" + s0.Held + "/" + s0.Shadow + "/" + s0.Drops + "/" + s0.Answer + "/" + s0.Ending + "/" + s0.Finish + "/" + s0.TaskHits + "/" + s0.TaskHit + "/" + s0.Tries;
             if (seen.ContainsKey(key)) continue;
             seen[key] = true; phases[(int)p] = true;
             Ok(p != PwPhase.EaWrite || (s0.Held & (PwState.Records | PwState.Native | PwState.Bufs)) == 0, key + ": open things beside EA's writer");
             Ok(p != PwPhase.Undo || (s0.Held & ~PwState.Ids) == 0, key + ": undo holds more than ids");
-            Ok(s0.Drops < 3 || p == PwPhase.EaWrite || p == PwPhase.End || s0.Drops == 3 || p == PwPhase.Idle, key + ": drops");
+            Ok(s0.Drops <= 6 && s0.TaskHits <= 6, key + ": counts stop");
+            if (!s0.Shadow && !s0.EaOk && (s0.Held & PwState.Ids) == 0) Ok(p != PwPhase.EaWrite, key + ": EA's writer in play");
             if (p == PwPhase.End)
             {
                 // the next take of the lot carries the drops on
-                PwState n = new PwState(); n.Shadow = s0.Shadow; n.Drops = Math.Min(s0.Drops, 3); n.TaskHits = s0.TaskHits;
+                PwState n = new PwState(); n.Shadow = s0.Shadow; n.Drops = s0.Drops; n.EaOk = s0.EaOk; n.TaskHits = s0.TaskHits;
                 q.Enqueue(new KeyValuePair<PwPhase, PwState>(PwPhase.Idle, n));
                 continue;
             }
@@ -511,7 +561,7 @@ static class PwTakeTest
     {
         Watchdog();
         Ok(Enum.GetValues(typeof(PwPhase)).Length == 18 && Steps.Length + Ints.Length == Enum.GetValues(typeof(PwEvent)).Length && Ints.Length == 11, "phase and event lists");
-        Core(); Closers(); AfterSwap(); TakeNumbers(); OwedLimit(); PayInterrupts(); NoRelease(); InStep(); Compared(); Drive(); Special(); Count();
+        Core(); Closers(); AfterSwap(); TakeNumbers(); OwedLimit(); PayInterrupts(); NoRelease(); InStep(); Compared(); Drive(); Special(); InPlay(); Count();
         Console.WriteLine(sFail == 0 ? "pagewriter ok (" + sChecks + " checks)" : "FAIL pagewriter: " + sFail + " of " + sChecks);
         return sFail == 0 ? 0 : 1;
     }

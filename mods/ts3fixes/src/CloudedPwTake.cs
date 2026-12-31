@@ -40,11 +40,13 @@ namespace Ts3Fixes
         public PwEnd Ending;
         public int Tries;        // failed calls of the running detach or drop
         public bool Finish;      // interrupted after the swap: detach and drop end in this call
+        public bool EaOk;        // outside play, asked before each event; false (unknown too) = in play
     }
 
     public static class PwCore
     {
-        public const int kDropsToEa = 3, kTries = 3;
+        // kDropsToEa: outside play only. kCount: the drop and task counts stop here, so the pause stops at 360 s.
+        public const int kDropsToEa = 3, kTries = 3, kCount = 6;
 
         public static bool IsInterrupt(PwEvent e) { return e >= PwEvent.Save; }
 
@@ -62,7 +64,7 @@ namespace Ts3Fixes
             return heldAfter == 0 && lostAfter == lostBefore ? PwEvent.Done : PwEvent.Fail;
         }
 
-        public static int PauseMs(int drops) { return 10000 * drops * drops; }
+        public static int PauseMs(int drops) { int n = Math.Min(drops, kCount); return 10000 * n * n; }
 
         public static PwPhase Next(PwPhase p, PwEvent e, ref PwState s)
         {
@@ -76,7 +78,7 @@ namespace Ts3Fixes
                     s.Ending = PwEnd.None; s.Answer = PwEvent.More; s.Finish = s.TaskHit = false;
                     return PwPhase.Open;
                 case PwPhase.Open:
-                    if (e == PwEvent.TaskCtx) e = PwEvent.Refused;   // known at the start: EA's writer does this lot
+                    if (e == PwEvent.TaskCtx && (s.Shadow || s.EaOk)) e = PwEvent.Refused;   // known at the start: EA's page does this lot
                     return Slice(p, e, PwPhase.Seed, ref s);
                 case PwPhase.Seed: return Slice(p, e, PwPhase.Native, ref s);
                 case PwPhase.Native: return Slice(p, e, PwPhase.Managed, ref s);
@@ -154,7 +156,7 @@ namespace Ts3Fixes
         {
             s.Held = 0;
             s.TaskHit = e == PwEvent.TaskCtx;
-            if (Drops(e)) return Drop(ref s);
+            if (Drops(e) || !s.Shadow && !s.EaOk) return Drop(ref s);   // in play EA's writer is never the way out
             s.Ending = PwEnd.Ea;
             return PwPhase.EaWrite;
         }
@@ -163,9 +165,13 @@ namespace Ts3Fixes
 
         static PwPhase Drop(ref PwState s)
         {
-            // not counted: the next take finds the task at its start and goes to EA's writer
-            if (!s.Shadow && s.TaskHit) { if (s.TaskHits < 6) s.TaskHits++; s.Ending = PwEnd.Retry; return PwPhase.End; }
-            if (!s.Shadow && ++s.Drops < kDropsToEa) { s.Ending = PwEnd.Retry; return PwPhase.End; }
+            // a task is no drop: in play the lot waits it out, outside play the next take finds it at its start and goes to EA's writer
+            if (!s.Shadow && s.TaskHit) { if (s.TaskHits < kCount) s.TaskHits++; s.Ending = PwEnd.Retry; return PwPhase.End; }
+            if (!s.Shadow)
+            {
+                if (s.Drops < kCount) s.Drops++;
+                if (s.Drops < kDropsToEa || !s.EaOk) { s.Ending = PwEnd.Retry; return PwPhase.End; }
+            }
             s.Ending = PwEnd.Ea;   // shadow: today's path goes on, our failure must not keep the lot in
             return PwPhase.EaWrite;
         }
@@ -174,7 +180,7 @@ namespace Ts3Fixes
         {
             s.Held &= PwState.Ids;
             s.TaskHit = e == PwEvent.TaskCtx;
-            s.Ending = Drops(e) ? PwEnd.Retry : PwEnd.Ea;
+            s.Ending = Drops(e) || !s.EaOk ? PwEnd.Retry : PwEnd.Ea;
             return PwPhase.Undo;
         }
 
@@ -207,6 +213,8 @@ namespace Ts3Fixes
     {
         long LiveMs();                       // time in which takes could run: not paused, no save
         bool Exempt(ulong lot);              // household, selected or unknown scope
+        // true only when the game knows it: loading screen, save, travel, quit. Unknown = false. Only then may EA's writer take over.
+        bool OutOfPlay();
         PwEvent Poll(ulong lot);             // More, or what happened to the lot since the last step (household, dirty, gone)
         PwEvent Slice(PwPhase p, ulong lot); // Open, Seed, Native, Managed, Seal
         // take: names the worker slot of a running take, nothing else. It is never used twice in one game process, but starts again
@@ -422,6 +430,8 @@ namespace Ts3Fixes
         {
             PwPhase was = mP;
             int had = mS.Held;
+            mS.EaOk = false;
+            try { mS.EaOk = G.OutOfPlay(); } catch (Exception ex) { Threw(ex); }
             mP = PwCore.Next(was, e, ref mS);
             int gone = had & ~mS.Held;
             bool posted = was == PwPhase.Pack && e == PwEvent.More, swapped = was == PwPhase.Swap && e == PwEvent.Done;
