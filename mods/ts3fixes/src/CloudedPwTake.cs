@@ -141,7 +141,6 @@ namespace Ts3Fixes
                     return PwPhase.End;
                 case PwPhase.EaWrite:
                     if (e != PwEvent.Done) return Stop(ref s);
-                    s.Held &= ~PwState.Ids;   // they belong to EA's page
                     s.Drops = s.TaskHits = 0;
                     if ((s.Held & PwState.Job) != 0) return PwPhase.Compare;
                     return PwPhase.End;

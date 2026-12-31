@@ -133,7 +133,6 @@ const muts: [string, string, string][] = [
   ['every take attempt asks for owed ids', 'G.LiveMs() < mOwed[lot] || ', ''],
   ['owed ids stay at one try a second', 'Math.Min(gap * 2, kOwedMaxMs)', 'kOwedMs'],
   ['a save leaves owed ids', 'PayAll(true);', ''],
-  ["EA's page gives the ids back", 's.Held &= ~PwState.Ids;   // they', '// they'],
   // the player never waits
   ['the release may rest', 'return p == PwPhase.Release || p', 'return p'],
   ['the confirm may rest', '|| p == PwPhase.Confirm ', ''],

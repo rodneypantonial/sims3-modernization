@@ -175,8 +175,11 @@ static class PwTakeTest
         }
         // drops and task hits together: the pause still stops at 360 s
         World m = New(); m.Away = false;
-        for (int i = 0; i < 14; i++) { m.Say[PwPhase.Check] = i % 2 == 0 ? PwEvent.Fail : PwEvent.TaskCtx; m.Now += 1000000; RunPlay(m, false); }
+        for (int i = 0; i < 14; i++) { m.Say[PwPhase.Check] = i % 2 == 0 ? PwEvent.Fail : PwEvent.TaskCtx; m.Now += 2000000; RunPlay(m, false); }
         long last = m.Now; m.Now = last + 360000; Ok(m.T.Begin(L, false), "longest pause 360 s");
+        // a task at the start is no drop
+        m = New(); m.Away = false; m.Say[PwPhase.Open] = PwEvent.TaskCtx; RunPlay(m, false);
+        Ok(m.Lines[m.Lines.Count - 1].Contains(" drops=0 "), "a task at the start counted as a drop");
         // not known = play
         m = New(); m.Away = true; m.AwayThrow = true; m.Say[PwPhase.Open] = PwEvent.Refused; Ok(!RunPlay(m, false) && m.T.LastEnd == PwEnd.Retry, "a state that throws counts as play");
         // outside play EA's writer does it, and a shadow take is as before
@@ -264,7 +267,7 @@ static class PwTakeTest
                     Ok(s.Ending != PwEnd.None, n + ": no ending");
                 }
                 if (p == PwPhase.Undo && e != PwEvent.Done && !PwCore.IsInterrupt(e)) Ok(to == PwPhase.Half && (s.Held & (PwState.Ids | PwState.Live)) == (PwState.Ids | PwState.Live) && s.Ending == PwEnd.Half, n + ": failed undo is not half out");
-                if ((gone & PwState.Ids) != 0) Ok(e == PwEvent.Load || e == PwEvent.Done && (p == PwPhase.Undo || p == PwPhase.Swap || p == PwPhase.EaWrite), n + ": ids forgotten");
+                if ((gone & PwState.Ids) != 0) Ok(e == PwEvent.Load || e == PwEvent.Done && (p == PwPhase.Undo || p == PwPhase.Swap ), n + ": ids forgotten");
                 if ((gone & PwState.Live) != 0) Ok(e == PwEvent.Load || e == PwEvent.Quit || e == PwEvent.Done && (p == PwPhase.Drop || p == PwPhase.Half), n + ": live objects forgotten");
                 Ok((gone & PwState.Row) == 0, n + ": row lost");
                 Ok((s.Held & PwState.Row) == (s0.Held & PwState.Row) || p == PwPhase.Swap && e == PwEvent.Done, n + ": row from nowhere");
@@ -414,7 +417,7 @@ static class PwTakeTest
             w.InPay = e; w.T.Step(); Ok(e != PwEvent.Load || w.T.Owed == 0, "load inside a reattach keeps the owed ids");
             w.T.Begin(L2, false); Finish(w, false); Ok(w.T.LastEnd == PwEnd.Kept, e + " inside a reattach cancels the next take");
             w = New(); w.UndoMode = 1; w.T.Begin(L, false); w.At = PwPhase.Release; w.Inside = PwEvent.Save; To(w, PwPhase.Idle);
-            w.UndoMode = 0; w.InPay = e; Ok(!w.T.Begin(L, false) && w.T.Phase == PwPhase.Idle, e + " inside the reattach of a begin: no take");
+            w.UndoMode = 0; w.InPay = e; w.Now += 100000; Ok(!w.T.Begin(L, false) && w.T.Phase == PwPhase.Idle, e + " inside the reattach of a begin: no take");
             w = New(); w.HalfMode = 1; w.Say[PwPhase.Detach] = PwEvent.Differs; w.T.Begin(L, false); Finish(w, false); w.T.Begin(L2, false); Finish(w, false);
             Ok(w.T.HalfOwed == 2, "two bookings owed"); w.Say.Clear(); w.InPay = e; int had = w.Halves; w.T.Step();
             if (e == PwEvent.Load) Ok(w.Halves == had + 1 && w.T.HalfOwed == 0, "a load inside a booking: the next lot is not booked");
