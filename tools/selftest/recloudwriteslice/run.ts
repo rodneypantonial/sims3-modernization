@@ -259,7 +259,7 @@ const gameMutants: [string, string][] = [
   ['stream.Dispose();', ''],
   ['tasks.Dispose();', ''],
   ['native = 0; writer = null;', 'writer = null;'],
-  ['Quiet(RcDropTokensIdle);', ''],
+  ['if (!Shadow) Quiet(RcDropTokensIdle);', ''],
   ['Quiet(RcDropTokensIdle);', 'RcDropTokensIdle();'],
   ['catch (Exception x) { DiagLine(', 'catch (Exception x) { throw; DiagLine('],
   ['lsm.GetField("sNativeWriter", kPrivate), lsm.GetField("mObjectGroupWriter", kPrivate)', 'lsm.GetField("mObjectGroupWriter", kPrivate), lsm.GetField("sNativeWriter", kPrivate)'],
