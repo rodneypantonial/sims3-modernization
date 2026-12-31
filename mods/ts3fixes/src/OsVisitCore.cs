@@ -50,20 +50,20 @@ namespace Ts3Fixes
             }
         }
 
-        public const int kLive = 0, kHold = 1, kNudgeD = 2, kSettle = 3, kSettleRepo = 4;
+        public const int kLive = 0, kHold = 1, kNudgeD = 2, kSettle = 3, kSettleRepo = 4, kCancel = 5;
 
         public struct Visit
         {
             public int Scope, Child;
             public bool Repo, Stuck, QueueEmpty, Fought, StealRunning;     // Stuck: child unchanged for the limit
-            public bool Nudged;                                            // this state had its nudge already: no second one
+            public bool Nudged;                                            // this state had its nudge or cancel already: no second one
         }
 
         // not another household's: never touched, kHold only says it is stuck (the log line)
         public static int Plan(Visit v)
         {
             if (v.Scope != kScopeOther) return v.Stuck ? kHold : kLive;
-            if (!v.Repo) return v.Fought || v.StealRunning ? kHold : kSettle;
+            if (!v.Repo) return !(v.Fought || v.StealRunning) ? kSettle : v.Stuck && !v.Nudged ? kCancel : kHold;
             if (v.Child != kRepoLeave) return v.StealRunning && !v.Stuck ? kHold : kSettleRepo;
             if (!v.Stuck || !v.QueueEmpty) return kLive;                   // with or without a mailbox
             return v.Nudged ? kHold : kNudgeD;

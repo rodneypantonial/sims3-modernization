@@ -124,6 +124,12 @@ namespace Ts3Fixes
                 child.Exit();                       // ends the whole repo visit, as Leave.OnRoute does
                 act = "nudge"; why = "D";
             }
+            else if (plan == OsVisitCore.kCancel && ss.Worker == s)
+            {
+                m.Nudged = true;                    // once: EA sets the next state, a later ask settles
+                if (s.CurrentInteraction != null) s.InteractionQueue.CancelInteraction(s.CurrentInteraction, false);
+                act = "nudge"; why = "cancel fight or theft";
+            }
             else if (plan == OsVisitCore.kSettle && bs != null && ss.Worker == s) OsVisitSettle(s, bs, child, m, ref act, ref why);
             else if (plan == OsVisitCore.kSettleRepo && ss.Worker == s) OsVisitSettleRepo(s, ss, ref act, ref why);
             else if (scope == OsVisitCore.kScopeOther && (v.Fought || v.StealRunning)) why = "fight, theft or repossession running";

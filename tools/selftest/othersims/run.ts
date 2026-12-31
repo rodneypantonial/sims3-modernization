@@ -56,13 +56,27 @@ const pins: [string, string, string, string][] = [
   ['travel null guard', vis, 'return t != null && h == t;', 'return h == t;'],
 ];
 for (const [n, text, pin] of pins) check(n, text.includes(pin));
+// the held-Sim and burglar rules (pure cores), each mutation must fail them
+const heldCores: Record<string, string> = { 'CloudedOtherSimsHeldCore.cs': rd('CloudedOtherSimsHeldCore.cs'), 'OsVisitCore.cs': rd('OsVisitCore.cs') };
+const heldRules = (cores: Record<string, string>, tag: string): boolean => {
+  const exe = join(out, `othersims-held${tag}.exe`), stdio = tag ? 'ignore' : 'inherit';
+  const files = Object.entries(cores).map(([n, t]) => { const p = join(out, n.replace('.cs', `${tag}.cs`)); writeFileSync(p, t); return p; });
+  execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${exe}`, join(import.meta.dirname, 'HeldTest.cs'), ...files], { stdio });
+  try { execFileSync(exe, [], { stdio, timeout: 60000 }); return true; } catch { return false; } // selftest-pure-ok: a hang limit only
+};
+check('held rules', heldRules(heldCores, ''));
+const heldMutants: [string, string, string][] = [
+  ['OsVisitCore.cs', 'v.Stuck && !v.Nudged ? kCancel : kHold', 'kHold'],
+  ['OsVisitCore.cs', 'v.Stuck && !v.Nudged ? kCancel', 'v.Stuck ? kCancel'],
+];
 if (process.argv.includes('--mutate')) {
+  for (const [f, a, b] of heldMutants) check('SURVIVED held ' + a + ' -> ' + b, heldCores[f].includes(a) && !heldRules({ ...heldCores, [f]: heldCores[f].replace(a, b) }, '-m'));
   for (const [n, text, pin, bad2] of pins) check('SURVIVED ' + n, !text.replace(pin, bad2).includes(pin));
   const lines = core.split('\n').map((l, i) => ({ l, i })).filter(x => /^ {12,16}if \(.*\) return /.test(x.l) && !/IsNullOrEmpty\(holdList\)/.test(x.l));
   for (const { l, i } of lines) check('SURVIVED without: ' + l.trim(), !rules(core.split('\n').filter((_, k) => k !== i).join('\n'), '-m'));
   check('SURVIVED without the urn ask', !urnGuarded(urn.replace(urnAsk, '\n')));
   check('SURVIVED with the act in the question', !askPure(sit.replace(/if \(!sOsSitActing\) return null;[^\n]*/g, '')));
-  console.log(`othersims mutations: ${lines.length + 2 + pins.length} tried`);
+  console.log(`othersims mutations: ${lines.length + 2 + pins.length + heldMutants.length} tried`);
 }
 console.log(bad ? `othersims: ${bad} FAIL` : 'othersims ok');
 process.exit(bad ? 1 : 0);
