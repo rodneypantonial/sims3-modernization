@@ -29,7 +29,7 @@ Branch `bugfix/othersims-review-0101` from 1d64ed9d02. No game run, gate or self
 - Limits: a load between slices forgets `Verdict` (session), rolled again, the rest may go the other way; event 0x91 fires only if the last slice keeps. Between passes EA's own situation runs on and may end it first, as after a refusal [inferred].
 
 ## Left
-- Mutant run of othersims, othersimsbehave: not run here (merger). Cases in othersims-core / simrows on merge/othersims-port-1231: not compared.
+- Mutant run of othersims, othersimsbehave: not run here (merger). othersims-core / simrows from merge/othersims-port-1231 @ 87eb31535f, run against a copy of these sources: both ok, no stale case (cores they compile: only `Leftover` added to the death core). Slicing and `Leftover` are covered by othersims-slice.
 
 ## Timer places (for CsBegin/CsEnd)
 - Re-cloud work and handler: `OsStep` (CloudedOtherSims.cs, called from CloudedBorn.cs).
