@@ -534,3 +534,26 @@ Part 2 (teens) and part 3: NOT BUILT, no code changed. Read so far, for the next
 - Known red: cloudedcensus section 220.4, owned by the Lenovo (bugfix/cloudedcensus-red-1231); nothing changed here.
 - No product code changed. No game run, no gate, not pushed.
 - `selftest-all --self-check` ok at d7cd58e864. Next: gate on the head, then push.
+
+## cloudedcensus pick, 2026-12-31: red, not pushed
+- Picked 3a751fa7ae (tip of bugfix/cloudedcensus-red-1231) alone with `-x`. The branch itself is 267 commits ahead: do not merge it.
+- worldquitreset 28/28 ok. pr-preflight `--base master --maintainer --no-prs`: no problems.
+- cloudedcensus rc 1: `FAIL replay-isolation mutation anchor missing: one try around the replay` (run.ts:688). The picked
+  run.ts:680 anchor holds `CrsEnter(lot);`, which comes from 29b619758b (page-in share) and is not in this branch.
+  Likely fix (not tried): put the old anchor back, `int fail = 0;` followed by `CbReplayStep(`, as before the pick.
+
+## Separate open work (not merged), both from merge-base 103244ba6e, both merge-clean (`git merge-tree`)
+- test/othersims-harness-1231 586bc59ea5: 4 commits (7748e5aacf, 35a8397b72, ac2e7ef367, 586bc59ea5): tools/selftest-pure.txt,
+  tools/selftest/othersimsbehave/{BehaveTest,Game,Ours}.cs and run.ts. No review result or gate note found.
+- bugfix/othersims-dropleft-1231 1f06005c3c: the 4 above plus 0e2dddf2bf, 1f06005c3c: CloudedOtherSims.cs, CloudedOtherSimsRoleHours.cs,
+  CloudedOtherSimsRoleHoursCore.cs, CloudedRecloudTrigger.cs, othersims, othersimsbehave and recloudtrigger tests, this doc.
+  Its handoff names one review fix (scan cost bound); no final verdict or gate note found. Not run in game, new mutants not run.
+
+## Code paths without a mutant (text check only, or none; none written or run)
+- CloudedOtherSimsDeath.cs:103 carried or carrying Sim is held: othersims.
+- CloudedOtherSimsDeath.cs:221 and :228-237 orphan urn (call, home test, rule or place): othersims (UrnEnd itself has unit cases).
+- CloudedOtherSims.cs:84 a throwing ask answers kTied: othersims.
+- CloudedVisitorClear.cs:524 kTied stops the base removal: othersims (visitorclear for behaviour).
+- CloudedOtherSimsDeathTest.cs:24 and Instantiator.cs:1477 test switch gate, ships off: othersims.
+- Switches-off changes of 41f6755ded (CloudedOppTarget.cs:47, CloudedRecloudNpcCancel.cs:55, DirectSave.cs:86,
+  FarSimRebuild.cs:144, FarSimSearch.cs:328-479): othersims-off (its run.ts has no mutants).
