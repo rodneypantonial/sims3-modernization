@@ -4,11 +4,13 @@
 // Windows (.NET Framework csc).
 //   node tools/selftest/recloud/run.ts
 import { execFileSync, CSC } from '../csc-shim.ts';
+import { gapCancel } from './gap.ts';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const out = join(ROOT, 'build', 'selftest');
+if (!gapCancel(join(ROOT, 'tools', 'selftest', 'recloud'), join(ROOT, 'mods', 'ts3fixes', 'src'), (mkdirSync(out, { recursive: true }), out))) process.exit(1);
 mkdirSync(out, { recursive: true });
 const test = join(import.meta.dirname, 'RecloudTest.cs');
 const testRandom = join(import.meta.dirname, 'RecloudRandomTest.cs');
@@ -52,11 +54,12 @@ execFileSync(loopExe, [], { stdio: 'inherit' });
 for (const [name, re] of [
   ['save in the gap', /static void RcSliceFlushAny\(string why\) \{[^\n]*RcSliceFlush\(sRcSlice\.Id, why\)/],
   ['arrival in the gap', /static void RcSliceFlushLot\(Lot l, string why\) \{[^\n]*RcSliceFlush\(l\.LotId, why\)/],
-  ['flush reaches the slice', /static bool RcSliceFlush\(ulong id, string why\)[^]*?RcSliceTick\(s, long\.MaxValue\); r = RcSliceEnd/],
-  ['detach first', /static bool RcSliceTick\(RcSlice s, long budgetUs\)\n *\{\n *if \(s\.GapIds != null\) RcSliceDetach\(s\);/],
-  ['step of its own', /if \(s\.GapIds != null\) \{ sRcSlice = null; RcSliceDetach\(s\); sRcSlice = s; return; \}/],
-  ['compare before detach', /if \(diff != null\) throw [^]*?RcDetach\(s\.Kept, empty\)/],
-  ['gap only when sliced and on', /if \(sliced && ShortcutOn\("cloudedrecloudgapdetach"\)\)[^\n]*\n *else RcSliceDetach\(sl\);/],
+  ['flush reaches the slice', /static bool RcSliceFlush\(ulong id, string why\)[^]*?RcSliceTick\(s, long\.MaxValue\); r = s\.GapEnd \?\? RcSliceEnd/],
+  ['detach first', /static bool RcSliceTick\(RcSlice s, long budgetUs\)\n *\{\n *if \(s\.GapIds != null && !RcSliceDetach\(s\)\) return true;/],
+  ['step of its own', /if \(s\.GapIds != null\) \{ RcSliceGapStep\(s\); return; \}/],
+  ['compare before detach', /if \(diff != null\) \{ RcGapCancel\(s, diff, was\); return false; \}[^]*?RcDetach\(s\.Kept, empty\)/],
+  ['destroyed objects left out at the commit too', /sl\.GapIds = RcGapIds\(sl\); \}/],
+  ['gap only when sliced and on', /if \(sliced && FpoFrozen\(id\) && sRcUnitHb == 0 && !rkDrop\.Exists\(RcIsHull\) && ShortcutOn\("cloudedrecloudgapdetach"\)\) \{ RcSliceTimers\(sl\);[^\n]*\n *else RcSliceDetach\(sl\);/],
 ] as [string, RegExp][]) if (!re.test(rcIn)) throw new Error('recloud gap detach: ' + name);
 
 // one mutation per rule: [name, exact text in RecloudCore.cs, replacement]
@@ -449,7 +452,7 @@ const WIRING: [string, (b: string, r: string) => boolean, (b: string, r: string)
     (b, r) => [b, r.replace('now = RecloudCore.ReloadNow(now, saved, hidden);', '')]],
   ['rerun-open-1209 RcRun reuses the kept pick and stores it', (_b, r) => inOrder(r, ['bool kept = RecloudCore.PickKept(op);', 'if (kept && sRcNpcPick != 0) id = sRcNpcPick;', 'if (id == 0) id = RcPick();', 'if (kept) sRcNpcPick = id;']),
     (b, r) => [b, r.replace('if (kept) sRcNpcPick = id;', '')]],
-  ['docs/399 S2 off path: the one-call op drives the iterator unstepped to its end (same op order, one call); all 6 yields sit behind stepped (5 + the S3 reset step; 12 stepped guards: the docs/12391 statics warm-up and sliced ids walk yield only when stepped; the sliced walk is chosen by CloudedCore.RecloudSlicedWalk(stepped, ...) since the feed op slices too: the docs/416 trigger pre-check, the S3 Global rehold, the docs/399 sec. 10.2 O1-a pre-decide the docs/1002 G6 festival re-check and the audit G2-5 test hold before the last owner ask are guards without a yield)', (_b, r) => r.includes("RcOutIter(id, sliced, ans, stepped);") && /RcOutTry\(id, sliced, ans, false\);\s+while \(it\.MoveNext\(\)\) \{ \}/.test(r) && (r.match(/yield return true/g) || []).length === 6 && (r.match(/if \(stepped/g) || []).length === 12,
+  ['docs/399 S2 off path: the one-call op drives the iterator unstepped to its end (same op order, one call); all 6 yields sit behind stepped (5 + the S3 reset step; 11 stepped guards, the S3 Global rehold now in RcSliceDetach as s.Stepped: the docs/12391 statics warm-up and sliced ids walk yield only when stepped; the sliced walk is chosen by CloudedCore.RecloudSlicedWalk(stepped, ...) since the feed op slices too: the docs/416 trigger pre-check, the docs/399 sec. 10.2 O1-a pre-decide the docs/1002 G6 festival re-check and the audit G2-5 test hold before the last owner ask are guards without a yield)', (_b, r) => r.includes("RcOutIter(id, sliced, ans, stepped);") && /RcOutTry\(id, sliced, ans, false\);\s+while \(it\.MoveNext\(\)\) \{ \}/.test(r) && (r.match(/yield return true/g) || []).length === 6 && (r.match(/if \(stepped/g) || []).length === 11 && r.includes("if (s.Stepped) FpoGlobalRehold(s.Id);"),
     (b, r) => [b, r.replace('RcOutTry(id, sliced, ans, false);', 'RcOutTry(id, sliced, ans, true);')]],
   // docs/370 §217.7: the page-out records the slotted effects into the slice and the RcLot; the page-in re-slots before the fx restore and the census
   ['§217.7 page-out records the slotted effects and hands them to the page-in', (_b, r) => inOrder(r, ['List<ulong> orphanFx = RcOrphanFx(id, nativeOnly, before);', 'Dictionary<ulong, RecloudCore.FxSlot> fxSlots = RcFxSlots(nativeOnly);', 'sl.FxSlots = fxSlots;']) && r.includes('r.FxSlots = s.FxSlots;'),
@@ -522,7 +525,7 @@ console.log(`recloud wiring: ${WIRING.length} call sites ok, ${WIRING.length} mu
     ['1209f catch-up pick skips a lot the re-cloud refuses', 'CloudedCatchUp.cs', '&& !CxRefused(l) && !(noSpawner', '&& true && !(noSpawner'],
     ['1209f the pick predicate is the re-cloud decision + object refusal', 'CloudedRecloud.cs', 'obj = d == CloudedCore.kCloudable ? rkWhy ?? RcObjectsRefusal(lot, ids) ?? OhRefusal(lot, ids, null, new OhSeen()) ?? RcTaskPre(lot.LotId) : null;', 'return false;'],
     ['1209f the object refusal takes its pins from RecloudCore.PinReason', 'CloudedRecloud.cs', 'RecloudCore.PinReason(g is RabbitHole, g is IUrnstone, CiOn())', 'null'],
-    ['takeout-endframe-1229 the flush hands the defer rule to the end', 'CloudedRecloud.cs', 'r = RcSliceEnd(s, CloudedLimits.DeferEndScan(ShortcutOn("cloudedtakeoutenddefer"), why));', 'r = RcSliceEnd(s);'],
+    ['takeout-endframe-1229 the flush hands the defer rule to the end', 'CloudedRecloud.cs', 'RcSliceEnd(s, CloudedLimits.DeferEndScan(ShortcutOn("cloudedtakeoutenddefer"), why));', 'RcSliceEnd(s);'],
     ['rc1219 harness begin restarts the retry clock', 'CloudedRecloud.cs', '                RcBegin(op);', ''],
     ['rc1219 trigger begin restarts the retry clock', 'CloudedRecloudTrigger.cs', 'RcBegin(RtOp(id, p.UnitHb != 0));', ''],
     ['rc1219 ep-venue begin restarts the retry clock', 'CloudedBorn.cs', 'RcHand(sEvrJob, sEvrFirst);', ''],
