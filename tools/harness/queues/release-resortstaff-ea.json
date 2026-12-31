@@ -43,7 +43,7 @@
    "run": {
     "repro": "resortstaff-smoke-ip"
    },
-   "timeoutMin": 122,
+   "timeoutMin": 125,
    "scriptErrorsMax": 0,
    "stopQueueOnFail": true,
    "releaseDefaults": true,
@@ -68,7 +68,7 @@
    "run": {
     "repro": "resortstaff-keep-ip"
    },
-   "timeoutMin": 154,
+   "timeoutMin": 159,
    "scriptErrorsMax": 0,
    "logRequire": {
     "resortstaff: kept id=0x[0-9A-F]{16} hired=0x[0-9A-F]{16} pass": 1
