@@ -10,7 +10,11 @@ Worktree C:\ts3wt\clouding-join-1231, branch merge/clouding-join-1231.
 - After the first suite run (all four rc 1), edited and NOT rerun: two stale OsFvFindHook lines out of waiting-hooks.txt,
   sCbFinishing stubs in savekept and saveaudit, two saveguard pins following A's SpiWantLot refactor.
 
-## Left
+## Item 1 closed (2026-12-31, third agent)
+- ts3fixes EA 1.69 and Steam 1.67 rc 0 at 5caa2c27e7; waitinglocals, saveguard, savekept, saveaudit rc 0; protection-line mutant fails saveguard.
+- native/ts3native/join-pagein-out/ holds build output only; not deleted (delete hook).
+
+## Left (item 1 below is done)
 1. Run waitinglocals, saveguard, savekept, saveaudit; saveguard mutant: remove `foreach (ulong id in sSgPartial.Keys) SgBackoff(id);`
    in CbWorldLoaded (CloudedBorn.cs), it must fail, restore. Compile both games.
 2. B: dev feature/clouding-steplimit-1231 @ 95e8b9879b. merge-tree: conflicts in CloudedBorn.cs, CloudedSliced.cs
