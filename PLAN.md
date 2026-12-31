@@ -3058,7 +3058,7 @@ content health: 1 warning(s) (details: node tools/setup/content-health.ts)
 
 | Switch | Fault | Fix | Owner | Date |
 |---|---|---|---|---|
-| `kCloudedOtherSims`, `kCloudedOsVisitors`, `kCloudedGhostReturn` | missing proof: ported 12-31 (docs/handoff/othersims-port-1231.md), no game run on our tree; rule review fixes F3 and F7 open (docs/handoff/othersims-review-0101.md) | finish F3 and F7, gate, then a live PASS of the other-Sims queues | Alienware | 2027-01-03 |
+| `kCloudedOtherSims`, `kCloudedOsVisitors`, `kCloudedGhostReturn` | missing proof: ported 12-31 (docs/handoff/othersims-port-1231.md), no game run on our tree; rule review fixes F3 and F7 done, not gated (docs/handoff/othersims-review-0101.md) | gate, then a live PASS of the other-Sims queues | Alienware | 2027-01-03 |
 | `farsimchild` | missing proof: off until the game test `far-cb-take-sv` has passed (FarChildBeeper.cs, docs/1041 §3-§4) | live PASS of `far-cb-take-sv` | Lenovo | after the third fold |
 | `farsimbeeper` | missing proof: off until the game test `far-cb-take-sv` has passed (FarChildBeeper.cs, docs/1041 §3-§4) | live PASS of `far-cb-take-sv` | Lenovo | after the third fold |
 | `farwakenosim` | missing proof: off until the game test `far-cb-take-sv` has passed (FarChildBeeper.cs, docs/1041 §3-§4) | live PASS of `far-cb-take-sv` | Lenovo | after the third fold |

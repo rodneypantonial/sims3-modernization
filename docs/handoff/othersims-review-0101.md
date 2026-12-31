@@ -57,8 +57,21 @@ The pure cores (the 11 with new mutant lines and the other `CloudedOtherSims*Cor
 
 ## Selftests and dry-runs on the joined head
 - 48 selftests ok, 0 fail (othersims*, simrows, visitorclear, recloud*, rhcloud, householdexempt, waitinglocals, festivalcloud, errortrapcloud, oldframes, cloud*, born*; `cloudwarm` has no run.ts). Not run: selftest-all, native selftest.
-- `queue.ts --dry-run`: run for all 147 non-archive queues changed against master a71324fbe3 (not-run list: none). Green: 0.
-  - rc 1, parse (3): resort-guests-1231-ea, retry-refs-1231-steam167, visit-home-rerun1-1231-ea (`agentPackage` not a package path).
-  - rc 2 (144): 119 print `preflight: FAIL`, 110 of them only `pin ... not reachable` (this worktree's game-copy lacks the builds). The others include missing harness saves (save guard), "ts3native.log require ... matches no format in the pinned build" (desim / far repro rules) and one old rewind-spike.exe. Not triaged one by one.
-  - To do by the merger: repeat where the pinned builds exist. Logs: build/dry/, summary build/dry-summary.txt (not committed).
+- `queue.ts --dry-run`, all 147 changed queues, after the fixes: green 0. Parse failures 3 -> 0 (resort-guests-1231-ea, retry-refs-1231-steam167, visit-home-rerun1-1231-ea: `agentPackage` `OPEN` is now `game-copy/ts3agent.package.OPEN`, still refused until armed).
+- Preflight refused (116):
+  - 110 only for builds not in this worktree (includes the 3 above). Repeat where the builds exist.
+  - far-recover-body-1226-ea, far-recover-body-rerun1-1227-ea, far-recover-body-rerun2-1228-ea: "matches no format in the pinned build". The fixesPackage file is absent (main checkout too), so its rules cannot be checked. The log lines exist in FarTake.cs, FarReproChecks.cs, UnloadDesim.cs, CloudedSaveLoad.cs, Fixes.cs. No rule changed. Needs a rebuild or repin.
+  - clouding-on-proof-1230-ea: rewind-spike.exe stale, also from the main checkout. Needs `tools\harness\rewind\build.cmd`.
+  - proof-errortrap-1231-ea: mod set game-copy/mod-sets/proof-j5-1231-errortrap/set.json is missing, main checkout too (local set, docs/handoff/proof-errortrap-1231.md).
+  - release-015-extra: sv-rvb-rel015 and sv-soak-rel015 get Rewind.Park, Offline, PoolPark = 1 (shipped 0), not in `iniDiffOk`. Passes the main checkout's queue.ts. Decide: "rewind": "off" or declare the three keys.
+- Preflight ok, exit 2 from test-audit V lines only (31), not fixed:
+  - dialog-window (8): clouded-lot-visitors-1227, clouded-visited-lots-1228a-rerun11-20261231, clouded-visited-natural-1229, clouding-recskip-gates-rerun1-1224, clouded-visited-lots-1228b, clouded-visited-nohh-1229b, fsbempty-riders-1224, recloud-scripttask-rerun2-1227
+  - dead-switch (29): clouded-visited-lots-1228a-rerun11-20261231, compaction-verify, clouding-recskip-count-rerun1-1224, clouding-recskip-gates-rerun1-1224, clouded-visited-lots-1228b, clouded-visited-nohh-1229b, farsim-live-act-packs-1218-bp-steam167, farsim-live-cars-1218-bp-steam167, farsim-live-yard-1218-bp-steam167, fsbempty-riders-1224, lot-page-copy-1228-steam167, lot-repair-page-1228-steam167, lot-repair-save-mid-1228-steam167, lostsim-census-smoke-1224, pet-recreate-rerun1-1223, pet-recreate-rerun2-1223, pet-recreate-rerun3-1223, pet-recreate-rerun4-1223, pet-recreate-rerun5-1223, pet-recreate-rerun9-1226, quit-sim-reset-1228-rerun1-1228, recloud-scripttask-rerun2-1227, quit-sim-reset-1228, quit-sim-reset-proof-1229, save-trip-hold-1222, spring-saves-one, recloud-boats-rerun1-1226, save-audit-1222, v037-alarm-cancel-steam-1225
+  - count-zero (3): clouded-visited-lots-1228a-rerun11-20261231, recloud-scripttask-rerun2-1227, recloud-boats-rerun1-1226
+  - shortcut-only (1): clouded-visited-lots-1228a-rerun11-20261231
+  - save-name (5): compaction-verify, clouded-visited-nohh-1229b, quit-sim-reset-1228, quit-sim-reset-proof-1229, recloud-boats-rerun1-1226
+  - fix-missing (9): clouding-recskip-count-rerun1-1224, clouding-recskip-gates-rerun1-1224, fsbempty-riders-1224, lostsim-census-smoke-1224, pet-recreate-rerun9-1226, recloud-scripttask-rerun2-1227, save-trip-hold-1222, recloud-boats-rerun1-1226, save-audit-1222
+  - superseded (5): fsbempty-riders-1224, lostsim-census-smoke-1224, quit-sim-reset-1228-rerun1-1228, quit-sim-reset-proof-1229, save-audit-1222
+  - wait-progress (1): lot-repair-save-mid-1228-steam167
+- Missing harness saves: no dry-run fails on one. "ApexTest-Town.sims3 missing" is the save guard's hash note.
 - Stray file from this session: C:/ts3wt/osp-fix-0101-mut.mjs (delete refused by the guard); safe to delete.
