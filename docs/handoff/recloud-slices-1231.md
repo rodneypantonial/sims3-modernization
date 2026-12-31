@@ -14,10 +14,10 @@ recloud suite with these changes: 594 checks pass, 1 of 274 mutants survived (eq
 ## Part 4 (stopped at the context cap)
 - World parent read made cheaper: `Slots.GetParentId` instead of `o.Parent`; docs/12391 has the cost estimate (11k objects about 6-17 ms, 60k about 35-95 ms, not measured). docs/51 sec. 888 and docs/12391 updated.
 - Dropped mutant checked by reading: equivalent (ClassifyLinked takes every InVector node; a later vector object is a seed, so a new line). A direct ChildOfPage check was added to RecloudTest.
-- Recloud suite on this tree was still running at the commit: log `recloud-slices-recloud.log` (worktree root). Expect 0 survivors of 273. NOT recompiled since the source change.
+- Recloud suite on this tree: rc=0, 595 checks, 273 of 273 mutants, wiring 54 of 54. NOT recompiled since the source change.
 
 ## Left
-1. Suite result above.
+1. (recloud suite done)
 2. Compile ts3fixes (EA 1.69, Steam 1.67) and ts3agent.
 3. Suites one at a time: recloudtrigger, frozenpageout (3 known fails, compare with base), hbsail, cloudedspawngate.
 4. Queue from `recloud-commit-sizes-rerun2-1230-ea.json`, pins of this branch (needs builds registered as `<kind>.recloud-slices-1231`, lineage clouding-release; check which asi the branch needs). Its forbid `recloud: out ... (refused|fail|FAIL)` must let `page set changed while sliced` through so refusals can be counted against commits (check where the recheck refusal is logged, near CloudedRecloud.cs 2077-2165). Require `recloud: page-recheck us=` lines (HOLLOW without a re-cloud); forbid `recloud: page-recheck us=([2-9][0-9]{5}|[0-9]{7,}) `. `world-us=` is on the same line; commit step is on `recloud stage=done max-step-us=`. Dry run, `test-audit.ts`, do not start.
