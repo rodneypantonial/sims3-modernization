@@ -30,11 +30,11 @@ static partial class SliceTest
 
     sealed class RecGame : IPwRecGame
     {
-        public Fake F = new Fake(); public int Freed; public bool Old, NoType, NoBytes, Throws;
-        public object[] Make(RwsHasher h, out IRwsRecords r) { F.Objs[7] = 1; r = F; return new object[] { 10, 11, 12 }; }
-        public int Seed(object[] o) { if (Throws) throw new InvalidOperationException("seed"); return 10; }
+        public Fake F = new Fake(); public IRwsRecords Real; public Func<int> OnSeed; public Func<int[]> Pick; public int Freed; public bool Old, NoType, NoBytes, Throws;
+        public object[] Make(RwsHasher h, out IRwsRecords r) { F.Objs[7] = 1; r = Real ?? F; return new object[] { 10, 11, 12 }; }
+        public int Seed(object[] o) { if (Throws) throw new InvalidOperationException("seed"); return OnSeed == null ? 10 : OnSeed(); }
         public bool Stale() { return Old; }
-        public int[] PreSave(object[] o) { return NoType ? null : new int[0]; }
+        public int[] PreSave(object[] o) { return Pick != null ? Pick() : NoType ? null : new int[0]; }
         public int[] TaskCodes(object[] o) { return new int[] { -1 }; }
         public byte[] Bytes(object[] o) { return NoBytes ? null : new byte[] { 1 }; }
         public void Free(object[] o) { Freed++; }
@@ -70,9 +70,52 @@ static partial class SliceTest
         }
     }
 
+    class PreThrow : Sims3.SimIFace.IPersistPreSave { public void PersistPreSave() { throw new InvalidOperationException("boom"); } }
+
+    // PreSaveRecords over the real adapter, one record a slice: entry 1 is under test, entry 3 the late one
+    static string PreRec(object second, bool allow, bool remove, out int[] found, out PwRec p)
+    {
+        statics = new object[] { "ea0", "ea1", "ea2" };
+        Writer w = NewWriter(second); Stream1 s = new Stream1();
+        w.mObjectsInOrder.Add(new Writer.ObjectEntry { mObjectToSerialize = new Obj(), mReference = -1 });
+        RwsWriterRecords r = new RwsWriterRecords(w, s, FakeHash, 1);
+        int[] got = null; long now = 0; string no = null;
+        RecGame g = new RecGame { Real = r, OnSeed = () => { r.WriteHeader(); return 3; } };
+        g.Pick = () => got = r.PreSaveRecords(t => allow);
+        p = new PwRec(g, i => statics[i], (i, v) => statics[i] = v, () => now++);
+        if ((no = p.Open(null)) == null)
+        {
+            p.Step(1, out no); p.Step(1, out no);       // entries 0 and 1 are written and hashed
+            if (remove) w.mObjectsInOrder[1] = new Writer.ObjectEntry { mReference = -1 };
+            for (int n = 0; no == null && !p.Step(1, out no) && n < 100; n++) { }
+            if (no == null) no = p.Seal();
+        }
+        bool back = Theirs();           // before Close: every way out of a call leaves theirs
+        p.Close(); found = got;
+        Check("presave: statics and one free " + no, back && Theirs() && g.Freed == 1);
+        return no;
+    }
+    static void PreSaves()
+    {
+        int[] found; PwRec p; Pre pre = new Pre();
+        string no = PreRec(pre, true, false, out found, out p);
+        Check("presave: the record found, run once, page", no == null && found.Length == 1 && found[0] == 1 && pre.Ran == 1 && p.Page != null);
+        no = PreRec(new Obj(), false, false, out found, out p);
+        Check("presave: nothing to run", no == null && found.Length == 0);
+        pre = new Pre();
+        no = PreRec(pre, false, false, out found, out p);
+        Check("presave: type not allowed", no == "presave-type" && found == null && pre.Ran == 0 && p.Page == null);
+        no = PreRec(new PreThrow(), true, false, out found, out p);
+        Check("presave: PersistPreSave throws", no != null && no.EndsWith("boom") && p.Page == null);
+        pre = new Pre();
+        no = PreRec(pre, true, true, out found, out p);
+        Check("presave: removed after it was written", no == "changed" && pre.Ran == 0 && p.Page == null);
+    }
+
     static void Pw()
     {
         Recs();
+        PreSaves();
         int[] none = { -1, -1 };
         RwsDriver d; Fake f = new Fake(); bool ours = true, between = true;
         PwRecordWrite p = Pw(f, 10, out d);
