@@ -532102,7 +532102,7 @@
           ],
           "everyS": 20,
           "maxS": 1200,
-          "sameMaxS": 1200
+          "sameMaxS": 400
         }
       },
       {
@@ -540041,7 +540041,7 @@
           ],
           "everyS": 20,
           "maxS": 1200,
-          "sameMaxS": 1200
+          "sameMaxS": 400
         },
         "note": "the fill runs from slack (bare int answer: path \"\")"
       },
@@ -540202,7 +540202,7 @@
           ],
           "everyS": 20,
           "maxS": 1200,
-          "sameMaxS": 1200
+          "sameMaxS": 400
         }
       },
       {
@@ -540440,7 +540440,7 @@
           ],
           "everyS": 20,
           "maxS": 1200,
-          "sameMaxS": 1200
+          "sameMaxS": 400
         }
       },
       {
@@ -540527,7 +540527,7 @@
           ],
           "everyS": 20,
           "maxS": 1200,
-          "sameMaxS": 1200
+          "sameMaxS": 400
         }
       },
       {
