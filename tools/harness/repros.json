@@ -534365,6 +534365,14 @@
         "soft": true
       },
       {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedCatchUpFrameUs",
+          "value": 1
+        },
+        "note": "test-only: 1 us frame budget, so every run with 2+ due fires is split (the page-in below)"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -534437,6 +534445,14 @@
           "match": "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=\\S*FishTank\\.OnIncreaseDirtiness:[1-9]"
         },
         "mustMatch": "^log_match: (?!none$)"
+      },
+      {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedCatchUpFrameUs",
+          "value": 2000
+        },
+        "note": "back to the shipped budget"
       },
       {
         "cmd": "reflect_call",
@@ -534638,15 +534654,6 @@
       {
         "cmd": "log_match",
         "args": {
-          "match": "(?:clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=|ts3fixes: \\+ )[^\\n]*slices=([2-9]|[1-9][0-9])( parked=[0-9]+)? cache="
-        },
-        "mustMatch": "^log_match: (?!none$)",
-        "hollow": "every catch-up run finished in one slice (fast run): slicing not exercised",
-        "soft": true
-      },
-      {
-        "cmd": "log_match",
-        "args": {
           "match": "cloudedborn: spawner wildflower ok lot=(0x[0-9A-F]{16}) [^]*cloudedborn: wildflower placed lot=\\1 ok=1"
         },
         "mustMatch": "^log_match: (?!none$)",
@@ -534840,6 +534847,15 @@
         "mustMatch": "^log_match: ts3fixes: cloudedborn: holidaylights in lot=0x[0-9A-F]{16} engine=0 recorded=1 reapplied=1",
         "note": "the holidaylights out (engine=1 recorded=1) and in lines are for the lit lot, in that order (the queue logRequire lines alone also match another lot)",
         "hollow": "engine keeps lights: the page-in found them still on, so the holiday-lights switch had nothing to reapply"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "(?:clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=|ts3fixes: \\+ )[^\\n]*slices=([2-9]|[1-9][0-9])( parked=[0-9]+)? cache="
+        },
+        "mustMatch": "^log_match: (?!none$)",
+        "hollow": "no catch-up run was split over frames (no slices=2+ line): no run had 2 due alarm fires off a save or trip, or ts3native.ini [Clouded] CatchUpCost=0",
+        "note": "sliced catch-up: a run parked and resumed (slices >= 2); last step, so a hollow here cuts no other check"
       }
     ],
     "regexCases": {
