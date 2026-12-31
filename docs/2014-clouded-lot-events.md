@@ -37,6 +37,7 @@ Unproven: folded after a static check, not game-tested by us.
 
 A mod binds by reflection, so it needs no reference to Ts3Fixes:
 
+<!-- docs-code: ok -->
 ```csharp
 Type t = Type.GetType("Ts3Fixes.CloudedLots, Ts3Fixes");
 if (t != null) t.GetEvent("LotPagedIn").AddEventHandler(null, new Action<ulong>(OnLotIn));
