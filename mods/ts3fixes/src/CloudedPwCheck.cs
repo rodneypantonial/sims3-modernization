@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using Sims3.Gameplay;
 using Sims3.Gameplay.Abstracts;
+using Sims3.Gameplay.Core;
 using Sims3.Gameplay.Interfaces;
 using Sims3.SimIFace;
 

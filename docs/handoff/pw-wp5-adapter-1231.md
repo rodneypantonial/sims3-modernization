@@ -3,6 +3,14 @@
 Continues "Second half: the adapter" in docs/handoff/pw-wp5-1231.md, which has the design, the switch and the list of what is missing.
 The take's contract is the list "WP5's adapter must" in docs/handoff/pw-take-review-1231.md on bugfix/pw-take-review-1231 (0b6a4ba473, not merged here).
 
+## Start here: tenth session (2027-01-01)
+- EA 1.69 compile of 86b0ab322a FAILED: CloudedPwCheck.cs(50) CS0103 LotManager, a merge error. `using Sims3.Gameplay.Core;` added, NOT compiled again. Steam 1.67 and both asi: no result read. Scripts and logs: C:/ts3wt/_selftest-logs/namedmap-1231 (`bash compile.sh <tag>`, `asi.cmd ea169|steam167`).
+- Name map compare: NOT built. The ninth session's plan stands, with these additions, read in the code:
+  - It compares the names of shared static objects at our seed with the same names now. It does not read EA's page.
+  - `RcBuildStatics` swallows a throwing `GetValue` (two places) and a missing PlantDefinition/mDictionary, so an unreadable field looks absent at both ends and would count as equal. Count these (new static, reset at its start); any count at the seed or at the compare must answer 0 (unknown). So must an empty map.
+  - `PwPort` can call `mRecGame.NamedStatics()` directly for both `RecNamed` and `World.Named`; `IPwRecGame.Stale` can then go.
+- No test and no mutant run.
+
 ## Start here: ninth session (2026-12-31)
 Done: merged pw-check-fix-1231 (0cc72e3f58, clean). Step 3 (28d59c23e8): no `stale()` in the first test of `RwsDriver.Seal`, PwTest asks once; recloudwriteslice selftest ok. Neither exe compiled since the merge. No mutants run.
 
