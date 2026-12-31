@@ -527,3 +527,10 @@ Part 2 (teens) and part 3: NOT BUILT, no code changed. Read so far, for the next
   `MinutesHere`, `|=`). run.ts mutant at its line 98 and HeldTest.cs need the never-on case.
 - "docs/1043 G5" (CloudedOtherSimsVisitor.cs:142, CloudedOtherSimsRoleHours.cs:123): no G5 in 1043; the fact (a Task is never
   saved) is in this doc, "Takeover from the Lenovo", waitinglocals.
+
+## Self-check fix round (2026-12-31)
+
+- Fixed: savekept and saveaudit slices (stubs), 13 swap-audit rows (docs/242), fix-repro exemptions (not proven in game), realism rows, sweep-* block last in repros.json, selftest-all lists (othersims-mover, visitorclear, route-legs).
+- Known red: cloudedcensus section 220.4, owned by the Lenovo (bugfix/cloudedcensus-red-1231); nothing changed here.
+- No product code changed. No game run, no gate, not pushed.
+- Open: final `selftest-all --self-check` result (see the lane report).
