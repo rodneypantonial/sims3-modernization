@@ -218,7 +218,7 @@ static class T {
   static string log = ""; static bool boom, boomT, boomW;
   static uint Lo(ulong i) { return 0; } static uint Hi(ulong i) { return 0; } static List<string> RcCensus(ulong i, object o) { return new List<string>(); } static object RcPose(ulong i) { return null; }
   static object CbDropArchTwins(Lot l, ulong i) { if (boomT) throw new Exception(); return null; }
-  static int CbWorldStartReplay(Lot l, uint f) { log += "R"; if (boom) throw new Exception(); return 0; } static void CwtReplay(Lot l) { log += "W"; if (boomW) throw new Exception(); }
+  static int CbWorldStartReplay(Lot l, uint f) { log += "R"; if (boom) throw new Exception(); return 0; } static void CwtReplay(Lot l) { log += "W"; if (boomW) throw new Exception(); } static void MuDue() {}
   static void CbFinish(CbCheck k, Lot l) { log += k.Replaying ? "!" : "F" + k.ReplayFail; }
   static void SgFinishThrew(CbCheck k, Exception x) {} static void MpQueue(ulong i, Lot l) {} static void SmLateRun(ulong i, string s) {} static void DiagLine(string s) {}
   static long CbNowUs() { return 0; }
@@ -592,6 +592,7 @@ static class T {
   static string sPlayedKey; static object sPlayedNear, sPlayedListener; const ulong kPlayedSinceNew = 1;
   static string PlayedSaveKey() { return "K"; } static void MarkPlayed(Household h) {} static int[] PatchCounters() { return new int[512]; }
   static void DiagLine0() {}
+  class Rows { public void Quit() {} } static readonly Rows sRows = new Rows(); static void RowsOpened(bool stored) {}   // SimRows.cs has its own test
   // the file holds household 5 and 6; it is locked until line number clearAt
   static int lines, clearAt; static string last;
   static bool DiagLine(string s) { last = s; lines++; return true; }

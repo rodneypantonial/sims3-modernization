@@ -49,6 +49,7 @@ namespace Ts3Fixes
         static List<ObjectGuid> CbDropArchTwins(Lot lot, ulong id) { return new List<ObjectGuid>(); }
         static int CbWorldStartReplay(Lot lot, uint flags) { return 0; }
         static void CwtReplay(Lot lot) { }
+        static void MuDue() { }
         static bool RcNative() { return true; }
         static ulong sRcSavedGuid;
         static uint Lo(ulong id) { return (uint)id; }
