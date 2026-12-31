@@ -266,6 +266,8 @@ export function reproRegexErrors(entries: any[]): string[] {
       if (typeof o.matches === 'string') {  // an until condition's regex (repro-loop condMet), same lint and regexCases
         try { new RegExp(o.matches); if (live) res.add(o.matches); } catch (x) { errs.push(`${e.id}: until matches: ${(x as Error).message}`); }
       }
+      // a value_check's log regex with regexCases is linted like a mustMatch (flag m, as it may span lines)
+      if (o.cmd === 'value_check' && typeof o.args?.log === 'string' && e.regexCases?.[o.args.log]) { res.add(o.args.log); multi.add(o.args.log); }
       // args.match of log_match (repro.ts logMatch, flag m) and native_log (until.progress): the harness runs these regexes itself
       if ((o.cmd === 'log_match' || o.cmd === 'native_log') && typeof o.args?.match === 'string') {
         const re = o.args.match, f = o.cmd === 'log_match' ? 'm' : '';

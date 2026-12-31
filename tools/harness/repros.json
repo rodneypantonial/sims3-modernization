@@ -504818,6 +504818,13 @@
     "expect": "holding line; savefail_ours 0 with routable_waiting >= 1 on the save; the save loads again; 0 script errors",
     "steps": [
       {
+        "cmd": "value_mark",
+        "args": {
+          "name": "held-save",
+          "log": "(?!)"
+        }
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.SafeSpotHold",
@@ -504866,6 +504873,17 @@
         "note": "scratch name, never a Baseline save"
       },
       {
+        "cmd": "value_check",
+        "args": {
+          "name": "held-save",
+          "log": "safespothold: holding(?:(?!safespothold: released)[\\s\\S])*?savefail: savefail_ours [0-9]+ [^\\n]*routable_waiting ([1-9][0-9]*)",
+          "atLeast": 1,
+          "untilS": 30
+        },
+        "hollow": "no save was written while the hold ran (no holding line, or released before the save)",
+        "note": "holding, then the save line, with no released line between: the hold had begun and still ran at the save"
+      },
+      {
         "cmd": "load_save",
         "args": {
           "file": "Repro-SafeSpotHold-1228.sims3",
@@ -504909,6 +504927,18 @@
         ],
         "noMatch": [
           "safespothold armed False"
+        ]
+      },
+      "safespothold: holding(?:(?!safespothold: released)[\\s\\S])*?savefail: savefail_ours [0-9]+ [^\\n]*routable_waiting ([1-9][0-9]*)": {
+        "match": [
+          "ts3fixes: safespothold: holding\nts3fixes: savefail: savefail_ours 0 savefail_game 0 savefail_unknown 0 (session: ours 0 game 0 unknown 0) routable_waiting 1",
+          "ts3fixes: safespothold: holding\nts3fixes: savefail: savefail_ours 0 savefail_game 0 savefail_unknown 0 (session: ours 0 game 0 unknown 0) routable_waiting 12\nts3fixes: safespothold: released\n"
+        ],
+        "noMatch": [
+          "ts3fixes: safespothold: holding\nts3fixes: safespothold: released\nts3fixes: savefail: savefail_ours 0 savefail_game 0 savefail_unknown 0 (session: ours 0 game 0 unknown 0) routable_waiting 1",
+          "ts3fixes: savefail: savefail_ours 0 savefail_game 0 savefail_unknown 0 (session: ours 0 game 0 unknown 0) routable_waiting 1\nts3fixes: safespothold: holding\n",
+          "ts3fixes: safespothold: holding\nts3fixes: savefail: savefail_ours 0 savefail_game 0 savefail_unknown 0 (session: ours 0 game 0 unknown 0) routable_waiting 0",
+          "ts3fixes: savefail: savefail_ours 0 savefail_game 0 savefail_unknown 0 (session: ours 0 game 0 unknown 0) routable_waiting 1"
         ]
       }
     }
