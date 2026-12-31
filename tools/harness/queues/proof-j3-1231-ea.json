@@ -5,7 +5,7 @@
  "rewindReason": "one job, new game",
  "stopQueueOnFail": false,
  "agentPackage": "game-copy/ts3agent.package.clfinal1231d-ea169",
- "regexCases": {
+ "regexCases": { "^ts3fixes: recloud sim-check caller=.* sims=[0-9]+/[1-9][0-9]* ": { "match": ["ts3fixes: recloud sim-check caller=commit lot=0x6C11001CBF267060 held=0 list-ms=0.4 check-ms=8.2 route-ms=1.1 total-ms=9.7 worst-ms=12.5 sims=40/40 limit-us=8000"], "noMatch": ["ts3fixes: recloud-auto: lot=0x6C11001CBF267060 out home=1 used=512", "ts3fixes: recloud sim-check caller=commit lot=0x6C11001CBF267060 held=0 total-ms=0.1 worst-ms=0.1 sims=0/0 limit-us=8000"] },
   "cloudedleftovers: FAILED": {
    "match": [
     "ts3fixes: cloudedleftovers: FAILED, the lot stays lot=0x6C11001CC6D05A30 returned=0 deleted=0 of 1"
@@ -178,7 +178,7 @@
    ],
    "scriptErrorsMax": 0,
    "timeoutMin": 262,
-   "ini": {
+   "ini": { "UserDiag.Enabled": 1,
     "Clouded.Born": 1,
     "Startup.DxDiagCache": 1,
     "Clouded.Verbose": 0,
@@ -193,7 +193,7 @@
    "run": {
     "repro": "proof-j3-recloud-sv"
    },
-   "logRequire": {
+   "logRequire": { "^ts3fixes: recloud sim-check caller=.* sims=[0-9]+/[1-9][0-9]* ": 1,
     "^ts3fixes: recloud-auto: distance camera set=[0-9]+ used=[4-9][0-9]{2} ": 1,
     "^ts3fixes: recloud-auto: lot=0x6C11001CBF267060 out home=1 ": 2,
     "^ts3fixes: recloud in lot=0x6C11001CBF267060 .*state=equal": 2,

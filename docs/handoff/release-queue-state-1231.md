@@ -86,6 +86,8 @@ Minutes: history median of the job, else of its run kind and save, else (marked 
 - release-route-sample-1231-ea
 
 ## Not done
+- Sim-check time before a re-clouding (8 to 50 ms in one step?) is now measured by sv-proof-j3-recloud (UserDiag on, line
+  required; queue.ts reports total-ms max and worst-ms max). No time limit FAILs yet; set one after the first run.
 - epvenue-second-newgame rewrite (queue epvenue-second-newgame-1231-ea): at least one venue out and back complete, refusals
   allowed by name, none out = HOLLOW. See commits d41a97bf8d, a8f33b3d3c on bugfix/recloud-gap-1231.
 - route-sample dialog_expect windows are 900 s (the agent cap): if a new game takes longer, the repro needs a second
