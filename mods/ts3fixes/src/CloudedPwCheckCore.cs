@@ -33,6 +33,7 @@ namespace Ts3Fixes
         ulong Holder(ulong id);                 // slot parent or inventory owner, 0 = none
         ulong LotOf(ulong id);                  // 0 = no live object, or its lot is unknown
         ulong[] Children(ulong id);             // what its slots and inventory hold now; null = unknown
+        object LotObject();                     // the live Lot of LotId(), a new one after a world load; null = unknown
     }
 
     // Taken by Seal. Records holds the objects themselves: a pointer list in native would keep none of them alive.
@@ -42,6 +43,7 @@ namespace Ts3Fixes
         public IntPtr[] Slots, Statics; public object[] Tasks;
         public long SimStamp, RecloudGen;
         public int Stamped; public bool Bad;
+        public ulong Lot; public object World;   // whose snapshot this is
         public ulong[] LotIds; public Dictionary<ulong, bool> Known;   // Known: PageIds as a set
         public ulong[][] Kids; public int Held, KidTotal;   // Kids: sorted children of PageIds[i], filled by Hold
         public int CreateFrom, DestroyFrom, DestroyAt;   // DestroyAt: the destroy ring's head at Seal, DestroyFrom: kPending before it
@@ -91,7 +93,9 @@ namespace Ts3Fixes
                 s.Slots = (IntPtr[])slots.Clone(); s.Statics = (IntPtr[])values.Clone();
                 s.Tasks = Copy(w.TaskStates());
                 if (s.Tasks == null) { v.Reason = "task-states"; return null; }
-                if (w.LotId() == 0 || w.ArmCreates() != 1) { v.Reason = "create-ring"; return null; }
+                s.Lot = w.LotId(); s.World = w.LotObject();
+                if (s.Lot == 0 || s.World == null) { v.Reason = "lot"; return null; }
+                if (w.ArmCreates() != 1) { v.Reason = "create-ring"; return null; }
                 s.CreateFrom = w.CreateHead(); s.DestroyAt = w.DestroyHead();   // before the lot list: nothing falls between the two
                 if (s.CreateFrom < 0 || s.DestroyAt < 0) { v.Reason = "ring-head"; return null; }
                 s.DestroyFrom = Math.Max(0, s.DestroyAt - kPending);
@@ -164,6 +168,9 @@ namespace Ts3Fixes
             if (s == null) { v.Reason = "no-snapshot"; return v; }
             try
             {
+                // before the gate: another lot's or world's ids mean nothing here
+                if (w.LotId() != s.Lot) return Say(v, PwResult.Unknown, "other-lot");
+                if (!ReferenceEquals(w.LotObject(), s.World)) return Say(v, PwResult.Unknown, "other-world");
                 long t = w.NowUs();
                 bool gate = Gate(w, s.PageIds, v);   // first: a task changes the objects the other compares read
                 v.UsGate = Us(w, ref t);

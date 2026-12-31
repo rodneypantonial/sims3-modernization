@@ -46,6 +46,8 @@ class World : IPwWorld
     }
     static ulong Of(Dictionary<ulong, ulong> d, ulong id) { ulong x; return d.TryGetValue(id, out x) ? x : 0; }
     public ulong LotId() { return OwnLot; }
+    public object Live = new object();
+    public object LotObject() { return Live; }
     public ulong[] LotIds() { Calls.Add("lot"); return OnLot; }
     public int ArmCreates() { return Armed; }
     public int CreateHead() { return CreatesOff ? -1 : Creates0 + Made.Count; }
@@ -231,7 +233,10 @@ static class Test
         NoSeal("lot object not in the page", w => w.OnLot = new ulong[] { 11, 13 }, "not-in-page id=D");
         NoSeal("unreadable lot entry", w => w.OnLot = new ulong[] { 0 }, "not-in-page id=0");
         NoSeal("no lot list", w => w.OnLot = null, "lot-ids");
-        NoSeal("no lot", w => w.OwnLot = 0, "create-ring");
+        NoSeal("no lot", w => w.OwnLot = 0, "lot");
+        NoSeal("no lot object", w => w.Live = null, "lot");
+        After("another lot", w => w.OwnLot = World.Other, PwResult.Unknown, "other-lot");
+        After("another world", w => w.Live = new object(), PwResult.Unknown, "other-world");
         NoSeal("create events refused", w => w.Armed = 0, "create-ring");
         NoSeal("create events off", w => w.Armed = -1, "create-ring");
         NoSeal("no create ring", w => w.CreatesOff = true, "ring-head");

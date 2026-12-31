@@ -46,6 +46,7 @@ namespace Ts3Fixes
             public int StaticsDiffer(IntPtr[] slots, IntPtr[] was) { return PwCheckNative.Statics(slots, was, was.Length); }
             public int Hash(object[] records, byte[] fmts, ulong[] was, ulong[] loc, int threads, int[] info) { return PwCheckNative.Hash(records, fmts, was, loc, records.Length, threads, info); }
             public ulong LotId() { return Lot; }
+            public object LotObject() { return LotManager.GetLot(Lot); }
             public ulong[] LotIds() { int n; ulong[] a = CbLotIds(Lot, out n); return n < 0 ? null : a; }
             public int ArmCreates() { return CloudedIc.LotJournal(1, 0); }
             public int CreateHead() { return CloudedIc.LotJournal(0, 0); }
