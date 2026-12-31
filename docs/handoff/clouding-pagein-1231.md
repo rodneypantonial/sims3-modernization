@@ -62,4 +62,4 @@ Do it only if the game run shows (a) or `restore=` as a large part of `finish=`.
 - Dry run, repro-loop, test-audit --at write: no lane fault left (pending-ledger P rows are not from this lane).
 - `recloud` rc 0 and `epcensus` rc 0 on 452576dd95. `cloudedcensus` section 220.4 is the same check 63726617ca updates: left as is.
 - `merge-tree` with merge/clouding-join-1231: no conflict (repros.json falls back to a text merge).
-- `householdexempt` rc 0 in 120 s, 135/135 mutants: the earlier "not proven" was only the 60 s limit. `saveaudit` rc 1: compile error `MuDue` in the save-replay part (known red on the base). Logs: probe-out/clouding-pagein-1231-<suite>.txt; the join has a later saveaudit stub fix (8a53e6a85a).
+- `householdexempt` rc 0 in 120 s, 135/135 mutants: the earlier "not proven" was only the 60 s limit. `saveaudit` rc 1: missing test stubs only: `MuDue` (save-replay) and `sRows`/`RowsOpened` (played-whole-first), both fixed on the join by 8a53e6a85a. Logs: probe-out/clouding-pagein-1231-<suite>.txt.
