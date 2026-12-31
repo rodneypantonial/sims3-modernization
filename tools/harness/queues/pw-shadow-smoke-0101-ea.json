@@ -1,8 +1,8 @@
 {
- "note": "NOT RUN. First game run of the page writer shadow (cloudedownpageshadow, docs/handoff/pw-join-1231.md rounds 9-12), EA 1.69. BEFORE THE RUN: build ts3fixes, ts3native and ts3agent from merge/pagewriter-join-1231 after the mutation test is done, register the build set, pin it here (replace <build>). No registered set exists yet. Proves: EA's writer leaves our seal usable right after its write (else result=ea-writer-used, and the pw-shadow count fails); at least 5 lots give a pair with both halves; those lots come back with census equal and the same object count, no new script errors, no crash. Reports (no limit, test mode): longest= and total= of each pw-shadow line, ms. Does not prove: that our page is correct or readable (EA's page stays in use), anything with cloudedownpage on, save or reload, the 25 GB stop, the 20 pair stop, other worlds, frame cost. The pw-shadow and pair counts are lines, one per lot because a lot that is out cannot be written again before its page-in. AFTER, offline, in the pw-offline worktree (branch feature/pw-offline-0101), on the pwpairs folder beside ts3native.log: node tools/selftest/pwbytes/page.ts --pairs <folder> --keep <CloudedPwKeepList.cs>. Delete the pairs afterwards.",
+ "note": "NOT RUN. First game run of the page writer shadow (cloudedownpageshadow, docs/handoff/pw-join-1231.md rounds 9-12), EA 1.69. BEFORE THE RUN: build ts3fixes, ts3native and ts3agent from merge/pagewriter-join-1231 after the mutation test is done, register the build set, pin it here. Done: set pwshadow0101-ea169. Proves: EA's writer leaves our seal usable right after its write (else result=ea-writer-used, and the pw-shadow count fails); at least 5 lots give a pair with both halves; those lots come back with census equal and the same object count, no new script errors, no crash. Reports (no limit, test mode): longest= and total= of each pw-shadow line, ms. Does not prove: that our page is correct or readable (EA's page stays in use), anything with cloudedownpage on, save or reload, the 25 GB stop, the 20 pair stop, other worlds, frame cost. The pw-shadow and pair counts are lines, one per lot because a lot that is out cannot be written again before its page-in. AFTER, offline, in the pw-offline worktree (branch feature/pw-offline-0101), on the pwpairs folder beside ts3native.log: node tools/selftest/pwbytes/page.ts --pairs <folder> --keep <CloudedPwKeepList.cs>. Delete the pairs afterwards.",
  "gateBranch": "merge/pagewriter-join-1231",
  "edition": "ea",
- "agentPackage": "game-copy/ts3agent.package.<build>",
+ "agentPackage": "game-copy/ts3agent.package.pwshadow0101-ea169",
  "rewind": "off",
  "stopQueueOnFail": true,
  "regexCases": {
@@ -149,10 +149,10 @@
   {
    "id": "pw-shadow-smoke-ea-0101",
    "note": "[est 20-25 min] correctness only",
-   "asi": "game-copy/ts3native.asi.<build>",
-   "iniBase": "game-copy/ts3native.ini.<build>",
-   "fixesPackage": "game-copy/ts3fixes.package.<build>",
-   "pinReason": "placeholder: the build of merge/pagewriter-join-1231, not yet built or registered",
+   "asi": "game-copy/ts3native.asi.pwshadow0101-ea169",
+   "iniBase": "game-copy/ts3native.ini.pwshadow0101-ea169",
+   "fixesPackage": "game-copy/ts3fixes.package.pwshadow0101-ea169",
+   "pinReason": "pwshadow0101-ea169: built from bd3b9486e5",
    "releaseDefaults": true,
    "noiseCheck": false,
    "save": "menu",
