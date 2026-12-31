@@ -545602,6 +545602,15 @@
         "note": "state before the re-cloud: the picked lot is paged in"
       },
       {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Monday",
+          "hour": 1
+        },
+        "waitS": 2,
+        "note": "night: nobody routes to or stands on the picked lot when it re-clouds"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -545698,6 +545707,18 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
+            "catchupstock"
+          ]
+        },
+        "mustMatch": "^clouded-catchup: stock lot=0x[0-9A-F]{16} found=[1-9][0-9]* made=[0-9]+ added=[0-9]+ pets=[1-9]",
+        "hollow": "no stocked terrarium on the picked lot",
+        "note": "after the 5 s settle"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
             "catchupalarms:junkpile"
           ]
         },
@@ -545756,6 +545777,28 @@
           "maxS": 90
         },
         "note": "re-cloud the picked lot (now paged in, plants with their OnCreation growth alarms): kCloudedAlarmCarry captures its persisted alarms before the drop"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "clouded-catchup: stock lot=(0x[0-9A-F]{16}) [^\\n]*pets=[1-9][^]*recloud out lot=\\1 "
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "clouded-catchup: stock lot=(0x[0-9A-F]{16}) [^\\n]*pets=[1-9][^]*recloud out lot=\\1 "
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 10,
+          "hollow": "the lot with the stocked terrarium did not go out"
+        },
+        "note": "setup proof: the terrarium lot itself is out"
       },
       {
         "cmd": "reflect_call",
@@ -546003,6 +546046,8 @@
       }
     ],
     "regexCases": {
+        "^clouded-catchup: stock lot=0x[0-9A-F]{16} found=[1-9][0-9]* made=[0-9]+ added=[0-9]+ pets=[1-9]": {"match":["clouded-catchup: stock lot=0x0908001D21C2C960 found=1 made=1 added=1 pets=1"],"noMatch":["clouded-catchup: stock lot=0x0908001D21C2C960 found=1 made=1 added=1 pets=0"]},
+        "clouded-catchup: stock lot=(0x[0-9A-F]{16}) [^\\n]*pets=[1-9][^]*recloud out lot=\\1 ": {"match":["clouded-catchup: stock lot=0x0908001D21C2C960 found=1 made=1 added=1 pets=1\nrecloud out lot=0x0908001D21C2C960 objects=9"],"noMatch":["clouded-catchup: stock lot=0x0908001D21C2C960 found=1 made=1 added=1 pets=1\nrecloud out lot=0x0908001D21C2C961 objects=9"]},
       "^recloud: (recloud out lot=0x[0-9A-F]{16}|FAIL)": {
         "match": [
           "recloud: recloud out lot=0x0812000000000123 objects=40",
