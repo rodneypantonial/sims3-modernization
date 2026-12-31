@@ -39,7 +39,7 @@ const muts: [string, string, string, string][] = [
   ['the last record is not compared', CHECK, 'for (unsigned i = 0; i < n; i++) {\n', 'for (unsigned i = 0; i + 1 < n; i++) {\n'],
   ['the last changed record is named', CHECK, 'if (rc++) continue;', 'rc++;'],
   ['a record is lost with 8 threads', CHECK, 'wide, (int)n, o,', 'wide, (int)n - (threads > 4), o,'],
-  ['odd classes ignored', CHECK, 'if (!rc && g_clRwhOdd)', 'if (false)'],
+  ['odd classes ignored', CHECK, 'if (!rc && g_clRwhOdd)', 'if (!rc && g_clRwhOdd && !n)'],
   ['no records is equal', CHECK, '|| !n || n > 4000000', '|| n > 4000000'],
   ['missing GC block test passes', CHECK, '    if (!g_clRwhRoom) return ClPwFail(kPwNoRoom);', '    '],
   ['a fault is equal', CHECK, 'rc = ClPwFail(kPwFault);', 'rc = 0;'],
