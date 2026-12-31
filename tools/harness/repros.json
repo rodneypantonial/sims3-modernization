@@ -438225,7 +438225,18 @@
           "name": "Repro-family-switch-1227-picker"
         },
         "waitS": 10,
-        "note": "house still in: makes the old file the later save has to copy (a new game has none)"
+        "note": "house still in: makes the old file the later save has to copy (a new game has none)",
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        }
       },
       {
         "cmd": "respond_dialog",
@@ -438422,7 +438433,18 @@
           "name": "Repro-family-switch-1227-picker"
         },
         "waitS": 10,
-        "note": "the save with the accepted house out goes through: full copy of the old save first, one warning"
+        "note": "the save with the accepted house out goes through: full copy of the old save first, one warning",
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        }
       },
       {
         "cmd": "respond_dialog",
@@ -439221,7 +439243,18 @@
           "name": "Repro-family-switch-1227-et"
         },
         "waitS": 10,
-        "note": "house still in: makes the old file the later save has to copy (a new game has none)"
+        "note": "house still in: makes the old file the later save has to copy (a new game has none)",
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        }
       },
       {
         "cmd": "respond_dialog",
@@ -439490,7 +439523,18 @@
           "name": "Repro-family-switch-1227-et"
         },
         "waitS": 10,
-        "note": "first save with the accepted house out: full copy first, one warning"
+        "note": "first save with the accepted house out: full copy first, one warning",
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        }
       },
       {
         "cmd": "respond_dialog",
@@ -500741,7 +500785,9 @@
           "world": "SunsetValley",
           "lot": "0x6C11001CBF267060"
         },
-        "mustMatch": "^pagefiles mark "
+        "mustMatch": "^pagefiles mark ",
+        "waitS": 10,
+        "note": "10 s: the second copy is written by a thread and logs no line, the damage step needs the file"
       },
       {
         "cmd": "page_files",
@@ -505191,6 +505237,15 @@
         "note": "accept Mod Scripts Found at the main menu"
       },
       {
+        "cmd": "delete_scratch",
+        "args": {
+          "saves": [
+            "Repro-RepairMid-1"
+          ]
+        },
+        "note": "a failed earlier run of this repro may have left its scratch save"
+      },
+      {
         "cmd": "page_files",
         "args": {
           "op": "absent",
@@ -505691,7 +505746,9 @@
           "world": "SunsetValley",
           "lot": "0x6C11001CBF267060"
         },
-        "mustMatch": "^pagefiles mark "
+        "mustMatch": "^pagefiles mark ",
+        "waitS": 10,
+        "note": "10 s: the second copy is written by a thread and logs no line, the damage step needs the file"
       },
       {
         "cmd": "page_files",
@@ -507124,7 +507181,9 @@
           "world": "SunsetValley",
           "lot": "0x6C11001CBF267060"
         },
-        "mustMatch": "^pagefiles mark "
+        "mustMatch": "^pagefiles mark ",
+        "waitS": 10,
+        "note": "10 s: the second copy is written by a thread and logs no line, the damage step needs the file"
       },
       {
         "cmd": "page_files",
@@ -540255,7 +540314,7 @@
             }
           ],
           "everyS": 2,
-          "maxS": 180,
+          "maxS": 900,
           "hollow": "the re-cloud job slot never got free",
           "progress": {
             "cmd": "native_log",
@@ -540437,7 +540496,7 @@
             }
           ],
           "everyS": 2,
-          "maxS": 180,
+          "maxS": 900,
           "hollow": "the re-cloud job slot never got free",
           "progress": {
             "cmd": "native_log",
@@ -540675,6 +540734,15 @@
           "lot": "0x6C11001CBF267060"
         },
         "mustMatch": "^pagefiles log-mark "
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "armed again: the first window can have run out by here"
       },
       {
         "cmd": "load_save",
@@ -543289,7 +543357,7 @@
             }
           ],
           "everyS": 2,
-          "maxS": 180,
+          "maxS": 900,
           "hollow": "the re-cloud job slot never got free",
           "progress": {
             "cmd": "native_log",
@@ -543335,7 +543403,7 @@
             }
           ],
           "everyS": 2,
-          "maxS": 180,
+          "maxS": 900,
           "hollow": "the re-cloud job slot never got free",
           "progress": {
             "cmd": "native_log",
@@ -543399,6 +543467,15 @@
         "cmd": "save_result",
         "mustMatch": "\"unfail\":\"cleared\"",
         "note": "never retried = the agent saw no retry"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "armed again: the first window can have run out by here"
       },
       {
         "cmd": "load_save",
@@ -543469,7 +543546,8 @@
           "lot": "0x6C11001CBF267060",
           "same": "ref"
         },
-        "note": "and holds every object of the lot"
+        "note": "and holds every object of the lot",
+        "mustMatch": "^save_lot same=yes "
       },
       {
         "cmd": "main_menu",
