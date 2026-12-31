@@ -234,3 +234,21 @@ Open:
 - pwnatbodies harness does not compile: tools/selftest/pwnatbodies/pwrow-test.cpp needs PwMeta::ea, g_pwEa.eaPage and PwPairDir (clouded-pw-row.inl line 11). Fakes are at lines 11 and 15.
 - 6625b5c19d not taken: it conflicts, the born second pass requeue it extends (from df1aa7102c on) is not in this branch.
 - PwShadow.Tick also swallows a ResetException (its catch has no pass-through). Not changed.
+
+## Round 17: harness repair and checks (stopped at the context limit)
+
+Harness fixes (tools/selftest only): pwnative has g_clSet/g_clSetN, the real ClFind and a ShadowRow test (row, no row,
+other lot, other generation). pwrow cuts the real PwMeta from clouded-pw-pack.inl and checks the shadow branch.
+pwnatbodies switch check: outdated (868e5ca054 added the shadow makers), now counts 5 makers and checks the shadow gate.
+
+Exit 0: pwnative plain, pwnatbodies plain, ts3fixes and ts3agent 1.67 and 1.69, recloud (262 of 262), recloudtrigger,
+recloudwriteslice, pagewriter adapter (385), pwcheck, cloudednativeguard, test-audit, retail native build of the branch.
+Steam native log pwjoin15-native-steam.log ends "built out\ts3native.asi". Queue dry-run of both pw-shadow smoke files:
+exit 2, only the four missing build pins.
+
+Open:
+- pwnative --mutate: first run stopped on the unmutated base, "2 failed" (test lines 344 and 428, a temp file write
+  failed; plain had passed with 0 failed, so flaky, cause inferred). Second run: C:\ts3wt\_selftest-logs\pwjoin17-pwnative-mutate2.log,
+  read "pwnative mutants:" at its end. The mutants are written to build/ only, the sources stay clean.
+- The same flake during a mutant would count that mutant as killed (inferred).
+- pwnatbodies --mutate was not run (new mutants: shadow row branch, two shadow gate swaps).

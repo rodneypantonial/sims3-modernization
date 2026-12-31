@@ -18,6 +18,8 @@ static volatile LONG g_coPruneLeft;
 enum { CO_PACK = 5 };
 static CoJob* g_job;
 static void CoPost(CoJob* j) { g_job = j; }  // the worker runs when the test says so
+static ClLot g_clSet[1];  // clouded.cpp's rows: the shadow open reads the seal of EA's
+static int g_clSetN;
 #include "clouded-pw-pack.inl"
 #include "clouded-pw-native.inl"
 #include "clouded-pw-seal.inl"
@@ -478,6 +480,21 @@ static void Counts() {
     }
     g_realCount = false;
 }
+// PwPackMeta of a shadow take: the seal is the one of the lot's row, of the same generation; else 0, which no header has
+static void ShadowRow() {
+    static const struct { int n; ClU64 id; DWORD gen, want; } c[] = {
+        {0, J_LOT, J_GEN, 0}, {1, J_LOT, J_GEN, 0x5EA1}, {1, J_LOT + 1, J_GEN, 0}, {1, J_LOT, J_GEN + 1, 0}};
+    for (const auto& x : c) {
+        g_clSet[0] = {}, g_clSet[0].id = x.id, g_clSet[0].gen = x.gen, g_clSet[0].seal = 0x5EA1, g_clSetN = x.n;
+        PwJob j = {}; j.take = J_TAKE, j.lotId = J_LOT, j.gen = J_GEN;
+        const PwMeta m = {L"pairs", 11, 12, 13, 14, 2, 15, NULL, 0, L"eapage"};
+        CHECK(PwPackMeta(&j, &m));
+        const PwSlot* s = PwFind(J_TAKE);
+        CHECK(s && s->eaSeal == x.want && !wcscmp(s->eaSrc, L"eapage") && wcsstr(s->page, L".own.pwpage") && wcsstr(s->eaTo, L".ea.pwpage"));
+        PwPackCancel(J_TAKE);
+    }
+    g_clSetN = 0;
+}
 static int g_dropAt;
 static void Joins() {
     static_assert(sizeof(ClPageHdr) == 64, "page header");
@@ -591,6 +608,7 @@ int main() {
     Sessions();
     Guards();
     Guarded();
+    ShadowRow();
     int s;
     for (uint32_t budget : {0u, 15u, 100000u}) {
         Game g; PwNat t;

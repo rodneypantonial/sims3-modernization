@@ -8,11 +8,13 @@ typedef uint64_t ClU64;
 static const int CL_MAX = 4, CL_IDS_MAX = 8;
 enum { PW_BUSY = 2, PW_DONE = 3 };
 struct PwJob { uint32_t take; ClU64 lotId; DWORD gen; };
-struct PwMeta { const wchar_t* dir; ClU64 guid, ticks; DWORD world, stamp, count, census; const ClU64* ids; DWORD n; };
+#include "pwmeta.inl"  // cut out of clouded-pw-pack.inl by run.ts
 struct ClPageHdr { DWORD generation, objectCount, pkgLength; };
 struct PwSlot { int state; PwJob job; ClPageHdr hdr; wchar_t page[MAX_PATH]; };
 struct ClLot { ClU64 id; };
-static struct { ClU64 id; DWORD gen; } g_pwEa;
+static struct { ClU64 id; DWORD gen; wchar_t eaPage[MAX_PATH]; } g_pwEa;
+static PwMeta g_meta;
+static const wchar_t* PwPairDir() { return L"pairs"; }
 static ClLot g_clSet[CL_MAX];
 static int g_clSetN, g_rck, g_omit, g_lot, g_n, g_dir, g_metas, g_packRow, g_rowAsks, g_pubs;
 static ClU64 g_clGuid, g_clTicks, g_pwDoorsLot;
@@ -24,7 +26,7 @@ static int ClLotObjectsInto(DWORD, ClU64*, int) { return g_n; }
 static bool ClDir(wchar_t* d) { d[0] = 0; return g_dir != 0; }
 static DWORD ClWorldHash() { return 1; }
 static DWORD ClStamp() { return 2; }
-static bool PwPackMeta(const PwJob*, const PwMeta*) { return g_metas++, true; }
+static bool PwPackMeta(const PwJob*, const PwMeta* m) { return g_meta = *m, g_metas++, true; }
 static int ClRckCount(ClU64) { return g_rck; }
 static int ClOmitCount(ClU64) { return g_omit; }
 static PwSlot* PwFind(uint32_t take) { return take == g_slot.job.take ? &g_slot : NULL; }
@@ -37,7 +39,7 @@ static int g_bad;
 static void reset() {
     memset(g_clSet, 0, sizeof g_clSet);
     g_clSetN = g_rck = g_omit = g_metas = g_rowAsks = g_pubs = 0, g_lot = 1, g_n = 3, g_dir = g_packRow = 1;
-    g_pwEa.id = 7, g_pwEa.gen = 1, g_pwDoorsLot = 99;
+    g_pwEa.id = 7, g_pwEa.gen = 1, g_pwEa.eaPage[0] = 0, g_pwDoorsLot = 99;
     g_slot.state = PW_DONE, g_slot.job.take = 4, g_slot.job.lotId = 7;
 }
 // refused: no row, nothing published
@@ -56,6 +58,8 @@ int main() {
     u8 doors[24] = {5};
     reset(); CHECK(PwNatMetaPut(4, doors, 3, 9) && g_metas == 1 && g_pwDoorsLot == 7 && g_pwDoors[0] == 5);
     reset(); CHECK(PwNatMetaPut(4, NULL, 3, 9) && g_pwDoorsLot == 0);  // an earlier take's doors must not go along
+    reset(); CHECK(PwNatMetaPut(4, doors, 3, 9) && !g_meta.ea);
+    reset(); wcscpy_s(g_pwEa.eaPage, L"eapage"); CHECK(PwNatMetaPut(4, doors, 3, 9) && g_meta.ea == g_pwEa.eaPage && !wcscmp(g_meta.dir, L"pairs"));  // shadow
     reset(); g_lot = 0; CHECK(!PwNatMetaPut(4, doors, 3, 9) && !g_metas);
     reset(); g_n = 0; CHECK(!PwNatMetaPut(4, doors, 3, 9) && !g_metas);
     reset(); g_n = CL_IDS_MAX + 1; CHECK(!PwNatMetaPut(4, doors, 3, 9) && !g_metas);

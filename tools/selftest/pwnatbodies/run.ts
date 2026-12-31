@@ -23,7 +23,10 @@ export function switchProblems(src: Map<string, string>, cpp: string): string[] 
   if ([...(src.get('CloudedPwNat.cs') ?? '').matchAll(/bool Ready\(\) \{ return false; \}/g)].length !== 2) bad.push('PwNat.Ready is not a constant refusal: PwOn logs it with the switch at 0');
   if (!/if \(why == null && PwOn\(\)\)[\s\S]{0,2000}?PwBegin\(/.test(src.get('CloudedRecloud.cs') ?? '')) bad.push('PwBegin is not behind PwOn');
   if ((all.match(/\bPwBegin\(/g) ?? []).length !== 2) bad.push('PwBegin has another caller');
-  if ((all.match(/\bnew Pw(Port|Play)\(/g) ?? []).length !== 2) bad.push('PwPort or PwPlay is made elsewhere');
+  // two makers: PwBegin (behind PwOn) and the shadow run (behind PwShadowOn, its PwPlay inside PwShadow)
+  if ((all.match(/\bnew Pw(Port|Play|Shadow)\(/g) ?? []).length !== 5) bad.push('PwPort, PwPlay or PwShadow is made elsewhere');
+  if ((all.match(/\bPwShadowRun\(/g) ?? []).length !== 2 || !/if \(PwShadowOn\(\)\) \{ PwShadowRun\(/.test(src.get('CloudedRecloud.cs') ?? '')) bad.push('PwShadowRun is not behind PwShadowOn');
+  if (!(src.get('CloudedPwAdapter.cs') ?? '').includes('if (!ShortcutOn("cloudedownpageshadow")) return false;')) bad.push('PwShadowOn does not ask its switch');
   for (const n of ['TaskCtx', 'Open', 'Start', 'Slice', 'Abort', 'Hand', 'Seal', 'Post', 'Poll', 'Row', 'Cancel'])
     if ((cpp.match(new RegExp(`ClIcPw${n}\\b`, 'g')) ?? []).length !== 1) bad.push(`ClIcPw${n}: more in clouded.cpp than its registration`);
   return bad;
@@ -102,6 +105,7 @@ const rowMuts: Mut[] = [
   ['publish without the row', '|| !PwPackRow(take, false, &g_clSet[g_clSetN])', ''],
   ['row keeps', 'PwPackRow(take, false,', 'PwPackRow(take, true,'],
   ['no publish', 'ClRowPublish(page, h);', '(void)page, h = ClPageHdr();'],
+  ['shadow reads the live page', 'if (g_pwEa.eaPage[0]) m.dir', 'if (false) m.dir'],
   ['old doors stay', 'g_pwDoorsLot = 0;', ''],
   ['doors not copied', 'memcpy(g_pwDoors, doors, sizeof g_pwDoors), ', ''],
   ['no objects accepted', 'n <= 0 ||', 'n < 0 ||'],
@@ -136,11 +140,15 @@ const doorMuts: Mut[] = [
 ];
 unit('pwdoors-test.cpp', 'clouded-pw-doors.inl', doorMuts);
 unit('pwic-test.cpp', 'clouded-pw-ic.inl', icMuts);
+const PACK = lf(join(NAT, 'clouded-pw-pack.inl'));
+writeFileSync(join(OUT, 'pwmeta.inl'), PACK.match(/^struct PwMeta \{[^]*?^\};$/m)![0] + '\n');
 unit('pwrow-test.cpp', 'clouded-pw-row.inl', rowMuts);
 if (process.argv.includes('--mutate') && !problems.length) {
   const swap: [string, string, string, string][] = [
     ['ready says yes', 'CloudedPwNat.cs', 'bool Ready() { return false; }', 'bool Ready() { return true; }'],
     ['take without the switch', 'CloudedRecloud.cs', 'why == null && PwOn()', 'why == null'],
+    ['shadow without its switch', 'CloudedRecloud.cs', 'if (PwShadowOn()) {', '{'],
+    ['shadow switch ignored', 'CloudedPwAdapter.cs', 'if (!ShortcutOn("cloudedownpageshadow")) return false;', ''],
     ['icall from outside', 'CloudedRecloud.cs', 'why == null && PwOn()', 'why == null && PwOn() && CloudedIc.PwOpen(0, 0) == 0'],
   ];
   for (const [name, f, from, to] of swap) {

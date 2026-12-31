@@ -11,7 +11,7 @@ const read = (f: string) => readFileSync(join(ROOT, 'native', 'ts3native', f), '
 const SRC = FILES.map(read);
 // what the packer and the seal use of the real sources: from the line that starts so to the end of its braces
 const DEPS: [string, string[]][] = [
-  ['clouded.cpp', ['typedef unsigned __int64 ClU64;', 'struct ClLot {', 'static const DWORD CL_KEEPS', 'static const DWORD CL_PAGED', 'static DWORD ClPageRowFlags(', 'static LONGLONG ClQpc()', 'static DWORD ClUs(', 'static const DWORD CL_TABLE_GROUP',
+  ['clouded.cpp', ['typedef unsigned __int64 ClU64;', 'struct ClLot {', 'static int ClFind(', 'static const DWORD CL_KEEPS', 'static const DWORD CL_PAGED', 'static DWORD ClPageRowFlags(', 'static LONGLONG ClQpc()', 'static DWORD ClUs(', 'static const DWORD CL_TABLE_GROUP',
     'static void ClPageName(', 'struct ClPageHdr {', 'static const DWORD CL_HDR_MAGIC', 'struct ClCrcTable', 'static const ClCrcTable', 'static const DWORD* const g_clCrcTab',
     'static DWORD ClCrc32(', 'static void ClHdrSeal(', 'static int ClDbpf(', 'static void* (*g_clReadAlloc)', 'static u8* ClReadAll(', 'static bool ClStat(',
     'struct ClIdsHdr {', 'static const DWORD CL_IDS_MAGIC']],
