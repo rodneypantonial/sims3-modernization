@@ -107,6 +107,16 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kNpcpartycrash = true;  // ON by default (EA bug fix); npcpartycrash (docs/9502): with University installed, a party in town nobody of the house is invited to still takes place and can be crashed
+        [Tunable] public static bool kPartynexthost = true;  // ON by default (EA bug fix); partynexthost (docs/9502): planning a party in town goes on to the next host when one knows nobody
+        [Tunable] public static bool kSocialiteinvite = true;  // ON by default (EA's own rule and tuned level, never reached; nobody who is invited today loses it); socialiteinvite (docs/9502): keggers and bonfires in town invite a household member with enough social group influence
+        [Tunable] public static bool kInvitelate = true;  // ON by default (EA bug fix); invitelate (docs/9502): a guest invited after the others were called comes too, and counts
+        [Tunable] public static bool kPoolpartylate = true;  // ON by default (EA bug fix; the hour itself is not changed); poolpartylate (docs/9502): a pool party in the evening lasts as long as a party has to
+        [Tunable] public static bool kPartyleavecancel = true;  // ON by default (EA bug fix); partyleavecancel (docs/9502): a guest who leaves cancels his own party actions only
+        [Tunable] public static bool kFeastcancel = true;  // ON by default (EA bug fix); feastcancel (docs/9502): guests of a feast that is called off get hungry again
+        [Tunable] public static bool kSlumbervisitnull = true;  // ON by default (EA bug fix); slumbervisitnull (docs/9502): a slumber party starts although the first guest has no visit on record
+        [Tunable] public static bool kGiftpilenodoor = true;  // ON by default (EA bug fix); giftpilenodoor (docs/9502): a gift party in a house without a front door calls its guests
+        [Tunable] public static bool kPromdatenull = true;  // ON by default (EA bug fix); promdatenull (docs/9502): one teen who cannot be brought into town does not keep the others from the prom
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)
