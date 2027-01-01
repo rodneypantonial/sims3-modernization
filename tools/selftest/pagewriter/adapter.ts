@@ -2,6 +2,7 @@
 import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { execFileSync, CSC } from '../csc-shim.ts';
+import { stuckLot } from './stuck.ts';
 
 const ROOT = join(import.meta.dirname, '..', '..', '..'), SRC = join(ROOT, 'mods', 'ts3fixes', 'src'), out = join(ROOT, 'build', 'pw-adapter');
 mkdirSync(out, { recursive: true });
@@ -57,8 +58,8 @@ const pins: Pin[] = [
   ['counted seal for the shadow port only', (_, p) => p.includes('return PwNat.Seal(take); }, Shadow || kSealCounted);') && p.includes('const bool kSealCounted = false;') && p.split('.Shadow = true').length === 2, 'const bool kSealCounted = false;', 'const bool kSealCounted = true;', 'p'],
   ['a page-in finishes our own drop', r => body(r, 'static bool RcSliceFlush(').includes('if (PwFlush(id)) return true;'), 'if (PwFlush(id)) return true;', '', 'r'],
   ['unbooked: a page-in waits for the entry', (_, p) => p.includes('return Dropping(lot) && !(mUnbooked.ContainsKey(lot) && RcIsOut(lot));'), ' && RcIsOut(lot));', ');', 'p'],
-  ['unbooked: the first throw counts', (_, p) => p.includes('catch (Exception) { if (!mUnbooked.ContainsKey(lot)) mUnbooked[lot] = Live; throw; }'), 'if (!mUnbooked.ContainsKey(lot)) mUnbooked', 'mUnbooked', 'p'],
-  ['unbooked: the wait has a limit', (_, p) => p.includes('mUnbooked.TryGetValue(lot, out t) && Live - t >= RecloudCore.kDropStuckUs && Blocks(lot);'), 'Live - t >= RecloudCore.kDropStuckUs && ', 'false && ', 'p'],
+  ['unbooked: the first throw counts', (_, p) => p.includes('catch (Exception) { if (!mUnbooked.ContainsKey(lot)) mUnbooked[lot] = CbNowUs(); throw; }'), 'if (!mUnbooked.ContainsKey(lot)) mUnbooked', 'mUnbooked', 'p'],
+  ['unbooked: the wait has a limit', (_, p) => p.includes('mUnbooked.TryGetValue(lot, out t) && CbNowUs() - t >= RecloudCore.kDropStuckUs && Blocks(lot);'), 'CbNowUs() - t >= RecloudCore.kDropStuckUs && ', 'false && ', 'p'],
   ['unbooked past the limit: trips and other lots go on', r => body(r, 'static bool RcDropStuck(').includes('if (PwStuck(id)) return true;'), 'if (PwStuck(id)) return true;', '', 'r'],
   ['paged in: nothing left to book', (_, p) => p.includes('public void Whole(ulong lot) { mOut.Remove(lot); mUnbooked.Remove(lot); }') && p.includes('if (sPwPort != null) sPwPort.Whole(lot);'), 'if (sPwPort != null) sPwPort.Whole(lot);', '', 'p'],
   ['take cap under the freeze cap', r => Number(/kTakeMs = (\d+)/.exec(r)?.[1]) * 1000 < Number(/long kCapUs = (\d+)L/.exec(r)?.[1]), 'kTakeMs = 25000', 'kTakeMs = 60000', 'r'],
@@ -102,6 +103,7 @@ const wires: [string, boolean][] = [
 let bad = 0;
 for (const [n, ok] of wires) if (!ok) { bad++; console.log(`FAIL wiring: ${n}`); }
 const base = run(src, '');
+if (!stuckLot(SRC, out, process.argv.includes('--mutate'))) bad++;
 if (base !== 'pass') { bad++; console.log(`FAIL adapter: ${base}`); }
 
 if (process.argv.includes('--mutate') && !bad) {

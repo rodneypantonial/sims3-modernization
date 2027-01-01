@@ -24,7 +24,7 @@ namespace Ts3Fixes
             public long Live, LastUs;
             readonly Dictionary<ulong, RcSlice> mOut = new Dictionary<ulong, RcSlice>();   // swapped, not finished: a booking is asked again in a later take
             PwGameWorld mWorld;
-            readonly Dictionary<ulong, long> mUnbooked = new Dictionary<ulong, long>();   // a booking of it threw: Live at the first throw
+            readonly Dictionary<ulong, long> mUnbooked = new Dictionary<ulong, long>();   // a booking of it threw: wall clock at the first throw (Live stands still while paused or saving)
             public void Whole(ulong lot) { mOut.Remove(lot); mUnbooked.Remove(lot); }   // paged in: nothing is left to book
             public void WorldGone() { mUnbooked.Clear(); if (mRec != null) mRec.Close(); if (mWorld != null) mWorld.Named = null; mWorld = null; L = null; mOut.Clear(); }   // a load abort calls no closer
 
@@ -181,7 +181,7 @@ namespace Ts3Fixes
                 // not swapped, or its detach was cancelled: in with no row, or booked by RcGapCancel. Nothing to book
                 if (!mOut.TryGetValue(lot, out s)) return !LotOut(lot) || RcIsOut(lot);
                 try { RcDropThrew(s, new InvalidOperationException("own page: half out")); }
-                catch (Exception) { if (!mUnbooked.ContainsKey(lot)) mUnbooked[lot] = Live; throw; }   // still owed (no writer, save warning), tried again
+                catch (Exception) { if (!mUnbooked.ContainsKey(lot)) mUnbooked[lot] = CbNowUs(); throw; }   // still owed (no writer, save warning), tried again
                 mOut.Remove(lot);
                 return true;
             }
@@ -198,7 +198,7 @@ namespace Ts3Fixes
             public bool Blocks(ulong lot) { return Dropping(lot) && !(mUnbooked.ContainsKey(lot) && RcIsOut(lot)); }
             // past the limit no trip and no other lot's page-in waits for this one. It still does not bind: that could lose the kept objects.
             // Its page row stays, a full copy, and the booking is tried again (PayHalf); once it is in, the lot pages in as usual
-            public bool Stuck(ulong lot) { long t; return mUnbooked.TryGetValue(lot, out t) && Live - t >= RecloudCore.kDropStuckUs && Blocks(lot); }
+            public bool Stuck(ulong lot) { long t; return mUnbooked.TryGetValue(lot, out t) && CbNowUs() - t >= RecloudCore.kDropStuckUs && Blocks(lot); }
             public bool LotOut(ulong lot) { return CbIndex(lot) >= 0; }
             public void Log(string line) { DiagLine(line); }
         }
