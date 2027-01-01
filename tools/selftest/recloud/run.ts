@@ -591,6 +591,7 @@ console.log(`recloud wiring: ${WIRING.length} call sites ok, ${WIRING.length} mu
     ['trip resume: captured with the tied switch off', 'CloudedRecloudNpcCancel.cs', 'static bool TrCapture(Sim s, ulong lot)\n        {\n            try', 'static bool TrCapture(Sim s, ulong lot)\n        {\n            if (!ShortcutOn("cloudedrecloudtiedcancel")) return false;\n            try'],
     ['npc cancel: a trip that cannot be pushed again is not cancelled', 'CloudedRecloudNpcCancel.cs', 'if (lost == null) { c.HeldAt = 0; send.Add(c); continue; }', 'if (true) { c.HeldAt = 0; send.Add(c); continue; }'],
     ['npc cancel: one held Sim means nobody is cancelled', 'CloudedRecloudNpcCancel.cs', 'if (late == 0 && held == 0)', 'if (late == 0)'],
+    ['npc cancel: a Sim its id does not find keeps the refusal', 'CloudedRecloudNpcCancel.cs', 'if (c.S != s) return null;', ''],
     ['npc cancel: an unreadable queue holds', 'CloudedRecloudNpcCancel.cs', 'catch (Exception x) { lost = "unreadable:" + x.GetType().Name; }', 'catch (Exception x) { lost = null; }'],
     ['npc cancel: a held lot is asked again', 'CloudedRecloudNpcCancel.cs', '(sent + wait + held > 0 ? " (retry)" : "")', '(sent + wait > 0 ? " (retry)" : "")'],
     ['npc cancel: a change of lot keeps the held clock', 'CloudedRecloudNpcCancel.cs', 'send.Add(c); continue; }\n                    if (c.HeldLot != lot) { c.HeldLot = lot;', 'send.Add(c); continue; }\n                    if (c.HeldLot != lot) c.HeldAt = 0;'],

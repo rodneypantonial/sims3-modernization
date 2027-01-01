@@ -10976,8 +10976,6 @@ Nothing of the cancel has run in the game. Verified offline only: the cause in c
 
 ## 887. Page-in hold of 60 simulate steps: script start-up drain and short-lot guard (2026-12-31, static only, no run; docs/handoff/pagein-hold-1231.md)
 
-Decided 2027-01-01 (main session): a Sim-held lot from the feed is marked "(stays)" and r7 does not queue it again (RecloudCore.cs:1376, DesimReturn.cs:243); only a timed-out check requeues it, the auto trigger (on by default) brings the others back.
-
 Addresses are Steam 1.67; EA 1.69 in brackets, matched by a unique masked 32-byte prologue: bind `0xD7EC50` (`0xD7F010`), script tick `0xD80BC0` (`0xD80F80`), start-up walk `0xD7FE80` (`0xD80240`), host loop `0xD81840` (`0xD81C00`), bind drain `0x94EF80` (`0x94F6A0`), lot query `0xD798F0` (`0xD79CB0`).
 
 - V-887-1 [verified, disassembly 1.67] One script tick visits every row of the start-up list (host `+0xBD8`, loop `0xD80C26`-`0xD80C8C`): no clock, count or early exit. It does not run a start-up itself. State 0 becomes 1 and the row goes into the run map `+0x1708`; state 1 stays; state 2 goes to the started maps and leaves the list; state 3 leaves the list. So a start-up needs at least two ticks with a start-up walk between them. This narrows docs/370 sec. 231 ("the script tick empties it").

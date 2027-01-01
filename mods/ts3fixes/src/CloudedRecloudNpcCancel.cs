@@ -53,6 +53,7 @@ namespace Ts3Fixes
                 if (!RtNcRoom()) return null;
                 sRtNc[id] = c = new RtNc { Id = id };
             }
+            if (c.S != s) return null;   // the id does not find this Sim: the cancel would skip it, yet it holds the lot
             c.Lot = lot;
             bool tied = false, situation = false;
             string block;
