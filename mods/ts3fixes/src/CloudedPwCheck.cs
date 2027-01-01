@@ -10,7 +10,7 @@ using Sims3.SimIFace;
 
 namespace Ts3Fixes
 {
-    // clouded.cpp kClIcs (CL_IC_VERSION 23): call only behind PwCheckCore.Usable
+    // clouded.cpp kClIcs: call only behind PwCheckCore.Usable (PwCheckCore.kPwCap, not CL_IC_VERSION, says the rows are in the build)
     public static class PwCheckNative
     {
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int Stamp(object[] records, byte[] fmts, ulong[] was, ulong[] loc, int from, int n);

@@ -5189,7 +5189,6 @@ static const struct { const char* name; const void* fn; } kClIcs[] = {  // file 
         {"Ts3Fixes.CloudedNative::PwDoors", (const void*)ClIcPwDoors},
         {"Ts3Fixes.PwCheckNative::Stamp", (const void*)ClIcPwStamp},  // own page writer, final check
         {"Ts3Fixes.PwCheckNative::Hash", (const void*)ClIcPwHash},
-        {"Ts3Fixes.PwCheckNative::Statics", (const void*)ClIcPwStatics},
 };
 static void ClRegisterIcs() {
     if (g_clIcOk || !g_asAddIc) return;
