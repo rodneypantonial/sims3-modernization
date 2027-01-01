@@ -1459,3 +1459,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - `docs/handoff/release-audit-0101.md`: release queue audit: fixes, job order, stop rules, several-switch and Edit Town jobs, bulldoze op; nothing run (2027-01-01).
 - `docs/handoff/pw-doors-0101.md` (2027-01-01, branch `bugfix/pw-doors-0101`): own page writer: front door ids compared with `World.GetLotFrontDoor` per slot (`doors-other-door`), type answers cleared when a second store assembly loads; not run in the game.
 - `docs/handoff/pw-slices-0101.md`: own page writer, step name in the pw-own line; design for slicing Seed, RecSeal, RecStale, NatSeal (not built); shadow conflict
+- `docs/handoff/pw-native-seal-0101.md`: own page writer, native seal resumable (50 ms; parts seal-sections, seal-handles, seal-table, seal-commit, seal-check), abort between parts

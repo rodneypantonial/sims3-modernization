@@ -112,7 +112,7 @@ static bool PwEaCommit(void*) {
     return GetFileAttributesW(g_pwEa.temp) != INVALID_FILE_ATTRIBUTES;
 }
 static bool PwEaObjectsOk(void*) { return PwObjectsOk(g_pwEa.temp, g_pwEa.id); }
-static void PwEaNote(void*, uint32_t us) { Log("clouded: pwnat script-end lot=0x%016I64X us=%u", g_pwEa.id, us); }
+static void PwEaNote(void*, const char* what, uint32_t us) { Log("clouded: pwnat %s lot=0x%016I64X us=%u", what, g_pwEa.id, us); }
 static void PwEaDiscard(void*) { DeleteFileW(g_pwEa.temp); }  // our own name
 #ifdef PW_PACK_BUILT  // set where clouded.cpp includes clouded-pw-pack.inl; without it the third seal step refuses (kPwNatPack)
 #include "clouded-pw-seal.inl"

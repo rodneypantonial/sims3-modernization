@@ -24,7 +24,7 @@ export function switchProblems(src: Map<string, string>, cpp: string): string[] 
   if (!natSrc.includes('bool Ready() { return CloudedIc.Version() >= kIc && CloudedIc.Mark(28, 0, 0, 0, 0, 0, 0) == 0x50575348; }')) bad.push('PwNat.Ready does not ask for the version, then op 28');
   if (!natSrc.includes('bool Ready() { return PwNat.Ready(); }')) bad.push('PwPackNat.Ready does not ask PwNat');
   if (!natAd.includes('(on ? " native=" + (PwNat.Ready()')) bad.push('PwOn asks native with the switch at 0');
-  if (!/if \(why == null && PwOn\(\)[^\n]*\)\n[\s\S]{0,2000}?PwBegin\(/.test(src.get('CloudedRecloud.cs') ?? '')) bad.push('PwBegin is not behind PwOn');
+  if (!/if \(why == null && PwOn\(\)(?: && !\([^\n]*\))?\)\n\s*\{[\s\S]{0,2000}?PwBegin\(/.test(src.get('CloudedRecloud.cs') ?? '')) bad.push('PwBegin is not behind PwOn');
   if ((all.match(/\bPwBegin\(/g) ?? []).length !== 2) bad.push('PwBegin has another caller');
   // two makers: PwBegin (behind PwOn) and the shadow run (behind PwShadowOn, its PwPlay inside PwShadow)
   if ((all.match(/\bnew Pw(Port|Play|Shadow)\(/g) ?? []).length !== 5) bad.push('PwPort, PwPlay or PwShadow is made elsewhere');
