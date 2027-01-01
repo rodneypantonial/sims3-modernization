@@ -125,6 +125,8 @@ namespace Ts3Fixes
             // our own broken run left a body: the urn takes it, else it keeps holding
             if (o.Steps.Length == 0 && sOsDeathBroke.ContainsKey(id) && OsDeathLeftover(s, d, lot, i)) return true;
             if (o.Steps.Length == 0) { OsDeathSay(s, lot, OsDeathCore.ActName(o.Act), o.Why); return false; }
+            // the steps below reset the reaper or the dying Sim; held = a later pass, nothing spent (docs/handoff/rhreset-0101)
+            if (UdHoleHeld(s) || (reaper != null && UdHoleHeld(reaper))) { OsDeathSay(s, lot, "hold", "rabbit hole"); return false; }
             if (CqHousehold(s, out why)) { OsDeathSay(s, lot, "hold", "household:" + why); return false; }   // again right before the first step
             sOsDeathActs[id] = 1;
             sOsDeathLots[lot.LotId] = true;

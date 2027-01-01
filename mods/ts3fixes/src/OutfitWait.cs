@@ -537,6 +537,7 @@ namespace Ts3Fixes
                             helper.Abort();
                             sOwAbortSaw = "aborted in the loop";
                             if (!dead) return;
+                            if (UdHoleHeld(simR)) { sOwAbortSaw = "aborted in the loop, Sim kept (rabbit hole user held); stop and start again"; return; }
                             SimDescription sd = simR.SimDescription;
                             simR.SetObjectToReset();
                             Simulator.Sleep(30);

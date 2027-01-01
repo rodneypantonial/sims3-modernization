@@ -38,7 +38,12 @@ Household Sim and an NPC in one rabbit hole (also a combo hole), lot or far path
 Done: merged bugfix/rhdoor-review-0101 (theirs for the City Hall lines in sites.json); ae6eab310e guards.
 - Watchdog (RouteFixes Act = cases 46-49, and Check fade/send home) and hiddenroomnpc (HrMoveOut) ask UdHoleHeld first; retried, no try or daily reset spent.
 - T4 ClearArea placeholder: not needed (Sim.Placeholder extends GameObject, IL EA 1.69; never in ActorsUsingMe). Demote itself needs AtHome and OnHomeLot.
-- Left as EA does them: elevator failsafe (Batch582bLogic 331/436, CompatResolve 536), boat GetOut end state. Not reviewed: OutfitWait 541, CloudedOtherSimsDeath 159/204, FarSchoolBus 496, FarSimPark fallbacks.
+- Left as EA does them: elevator failsafe (Batch582bLogic 331/436, CompatResolve 536), boat GetOut end state.
+Reviewed 2027-01-01 (third pass):
+- OutfitWait "start dead" (test command, NPC only): guarded.
+- CloudedOtherSimsDeath (reaper and dying Sim resets): guarded before the first step; held = retried next pass.
+- FarSchoolBus FsbEndRide: no guard, it resets only household riders (FsbHouseholdSim), never an NPC.
+- FarSimPark (FpFallback, park timeout, failed unpark): no guard, a park needs no hole posture, an empty queue and no running interaction, and the task sleeps until the wake, so it cannot join a hole's user list [inferred: EA adds users from their own task].
 - unloaddesim run.ts --mutate: 159 mutants killed, 3 new hole pins.
 
 To do:

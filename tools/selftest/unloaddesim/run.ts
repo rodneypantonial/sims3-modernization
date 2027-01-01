@@ -333,6 +333,7 @@ const shape: [string, boolean][] = [
 // docs/handoff/rhreset-0101: every reset-and-fade asks the rabbit-hole hold first; [name, file, what must hold, mutant find, mutant replace]
 const fsc13 = rdn(join(SRC, 'FarScene.cs'), 'utf8');
 const rf = rdn(join(SRC, 'RouteFixes.cs'), 'utf8'), hr = rdn(join(SRC, 'HiddenRoom.cs'), 'utf8');
+const osd = rdn(join(SRC, 'CloudedOtherSimsDeath.cs'), 'utf8'), ow = rdn(join(SRC, 'OutfitWait.cs'), 'utf8');
 const holePins: [string, string, (s: string) => boolean, string, string][] = [
   ['rabbit hole: UdFade asks before the fade', ud, s => s.includes('if (s.HasBeenDestroyed || UdHoleHeld(s) || OsSitActHolds(s)) return;\n                SimDescription d = s.SimDescription;'), '|| UdHoleHeld(s) ', ''],
   ['rabbit hole: ScnTake asks before the take', fsc13, s => /if \(UdHoleHeld\(s\) \|\| OsSitActHolds\(s\)\) return false;\s*int k = sScn\.Take\(/.test(s), 'UdHoleHeld(s) || ', ''],
@@ -342,6 +343,8 @@ const holePins: [string, string, (s: string) => boolean, string, string][] = [
   ['rabbit hole: ClearArea does not clear a lot under a held NPC', ud, s => s.includes('foreach (Sim s in touch) if (sUdHoleSaid.ContainsKey(s)) { refs += "rabbit hole held (retry)"; return false; }'), 'refs += "rabbit hole held (retry)"; return false;', ''],
   ['rabbit hole: the watchdog rescue asks before spending a reset', rf, s => s.includes('if (!ResetAllowed(s, now, out second) || UdHoleHeld(s)) return false;\n                NoteReset(s, now, second);'), ' || UdHoleHeld(s)', ''],
   ['rabbit hole: the stuck watchdog asks before the fade, a held NPC is retried', rf, s => /&& now - seen\.Since >= \(home \? goHome : routing\) && !UdHoleHeld\(s\)\)[^\n]*\n\s*\{[^}]*c\[31\]\+\+;/.test(s) && !/UdHoleHeld\(s\)\)\s*continue/.test(s), ' && !UdHoleHeld(s))', ')'],
+  ['rabbit hole: a clouded death asks for the dying Sim and the reaper before any step', osd, s => /if \(UdHoleHeld\(s\) \|\| \(reaper != null && UdHoleHeld\(reaper\)\)\) \{[^\n]*return false; \}\s*if \(CqHousehold\(s, out why\)\)/.test(s), 'UdHoleHeld(s) || (reaper != null && UdHoleHeld(reaper))', 'false'],
+  ['rabbit hole: the outfit dead test asks before its reset', ow, s => /if \(UdHoleHeld\(simR\)\) \{[^\n]*return; \}\s*SimDescription sd = simR\.SimDescription;\s*simR\.SetObjectToReset\(\);/.test(s), 'if (UdHoleHeld(simR))', 'if (false)'],
   ['rabbit hole: hidden-room rescue asks before spending a try', hr, s => /if \(UdHoleHeld\(s\)\) return;[^\n]*\n\s*t\.Tries\+\+;/.test(s), 'if (UdHoleHeld(s)) return;', ''],
   ['rabbit hole: unknown scope counts as household', ud, s => s.includes('static bool UdPlayer(Sim s) { try { return s == null || s.SimDescription == null || IsPlayerSim(s); } catch (Exception) { return true; } }')
     && s.includes('delegate(Sim x) { return x.HasBeenDestroyed; }, UdPlayer))') && s.includes('return UdHoleKeep(s, "unreadable "'), 'catch (Exception) { return true; } }', 'catch (Exception) { return false; } }'],
