@@ -56,3 +56,13 @@ Untracked leftover `.rh-edit.py` in the worktree root (delete was refused by a h
 - With mutants: unloaddesim 159/159 (195 shape checks), rhcloud 60/60, householdexempt 135/135, othersimsdeath 48/48 plus 16 wiring.
 - Pass: farsimt4, farsceneact, outfitwait, fix-repro-check, fixes-require, interaction-sweep-report --self-check.
 - Still open from "To do" above: item 1 (game job), ts3agent compile, test-audit; full selftest and gate. This replaces item 2's compile and suite list for ts3fixes.
+
+## 2027-01-01 job rhreset-household-hole built (NOT RUN)
+- Test op `FarRhEaCheck("hole guard|visit|state|take|kept|leave")` (reflect_call only, ts3agent; nothing saved). `guard off` sets `sUdHoleOff` in memory, used only by the control arm.
+- Queue `tools/harness/queues/rhreset-household-hole-0101-ea.json` (EA 1.69): rhreset-hole-on, rhreset-hole-off. Repros `rhreset-household-hole-0101`, `-off-0101`. Est 12 min each, limit 75.
+- The control passes only if EA's reset really drops the household interaction [inferred until run].
+- Fixes build `ts3fixes.package.rhreset-0101-ea169` (lineage rhreset-0101); ini, asi, agent from pwsmoke0101-ea169.
+- Static review: the op asks the far take only for non-household, known-scope Sims; the guard-off flag has no ini key or player path. Pre-mortem: no NPC hole offers a visit, far gate closed, or NPC leaves before the shared-hole state (all HOLLOW); take refused by the far rule after the household Sim leaves (FAIL on the last step).
+- Combo hole and `hole-deadref` are not forced by this job.
+- `queue.ts --dry-run` made a `game-copy` junction in this worktree: remove the worktree only with `cleanup.ts worktrees`.
+- Not run: full incremental selftest, gate, PLAN.md row, fix ledger, farsimt4/farsceneact with mutants, ts3agent (unchanged).

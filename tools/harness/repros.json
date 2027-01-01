@@ -605691,5 +605691,756 @@
       }
     ],
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
+  },
+  {
+    "id": "rhreset-household-hole-0101",
+    "bug": "docs/handoff/rhreset-0101: our NPC fade's EA reset also resets household Sims in the same rabbit hole",
+    "fix": "ts3fixes UnloadDesim.cs UdHoleHeld",
+    "save": "menu",
+    "note": "NOT RUN.",
+    "expect": "the far take of the NPC is held while the household Sim is in the hole, the household interaction is unchanged, and the take goes through after the household Sim leaves",
+    "regexCases": {
+      "^farrhea: hole visit queued=True": {
+        "match": [
+          "farrhea: hole visit queued=True hole=CityHall"
+        ],
+        "noMatch": [
+          "farrhea: hole visit queued=False why=x"
+        ]
+      },
+      "queued=True": {
+        "match": [
+          "farrhea: hole visit queued=True hole=CityHall"
+        ],
+        "noMatch": [
+          "farrhea: hole visit queued=False why=x"
+        ]
+      },
+      "^farrhea: hole state inside=True npcs=[1-9][0-9]* gate=0$": {
+        "match": [
+          "farrhea: hole state inside=True npcs=2 gate=0"
+        ],
+        "noMatch": [
+          "farrhea: hole state inside=False npcs=2 gate=0",
+          "farrhea: hole state inside=True npcs=0 gate=0",
+          "farrhea: hole state inside=True npcs=2 gate=1"
+        ]
+      },
+      "inside=True npcs=[1-9]": {
+        "match": [
+          "farrhea: hole state inside=True npcs=2 gate=0"
+        ],
+        "noMatch": [
+          "farrhea: hole state inside=False npcs=2 gate=0"
+        ]
+      },
+      "^farrhea: hole take asked=[1-9][0-9]* .* inside=True gate=0$": {
+        "match": [
+          "farrhea: hole take asked=1 held=1 taken=0 refused=0 inside=True gate=0",
+          "farrhea: hole take asked=1 held=0 taken=1 refused=0 inside=True gate=0"
+        ],
+        "noMatch": [
+          "farrhea: hole take asked=0 held=0 taken=0 refused=0 inside=True gate=0",
+          "farrhea: hole take asked=1 held=1 taken=0 refused=0 inside=False gate=0"
+        ]
+      },
+      "^farrhea: hole guard=on$": {
+        "match": [
+          "farrhea: hole guard=on"
+        ],
+        "noMatch": [
+          "farrhea: hole guard=off"
+        ]
+      },
+      "^farrhea: hole take asked=[1-9][0-9]* held=[1-9][0-9]* taken=0 refused=0 ": {
+        "match": [
+          "farrhea: hole take asked=2 held=2 taken=0 refused=0 inside=True gate=0"
+        ],
+        "noMatch": [
+          "farrhea: hole take asked=1 held=0 taken=1 refused=0 inside=True gate=0",
+          "farrhea: hole take asked=2 held=1 taken=1 refused=0 inside=True gate=0"
+        ]
+      },
+      "^farrhea: hole kept inside=True same=True$": {
+        "match": [
+          "farrhea: hole kept inside=True same=True"
+        ],
+        "noMatch": [
+          "farrhea: hole kept inside=True same=False",
+          "farrhea: hole kept inside=False same=False"
+        ]
+      },
+      "^farrhea: hole state inside=False ": {
+        "match": [
+          "farrhea: hole state inside=False npcs=1 gate=0"
+        ],
+        "noMatch": [
+          "farrhea: hole state inside=True npcs=1 gate=0"
+        ]
+      },
+      "inside=False": {
+        "match": [
+          "farrhea: hole state inside=False npcs=1 gate=0"
+        ],
+        "noMatch": [
+          "farrhea: hole state inside=True npcs=1 gate=0"
+        ]
+      },
+      " held=0 taken=[1-9]": {
+        "match": [
+          "farrhea: hole take asked=1 held=0 taken=1 refused=0 inside=False gate=0"
+        ],
+        "noMatch": [
+          "farrhea: hole take asked=1 held=1 taken=0 refused=0 inside=False gate=0",
+          "farrhea: hole take asked=1 held=0 taken=0 refused=1 inside=False gate=0"
+        ]
+      },
+      " held=0 ": {
+        "match": [
+          "farrhea: hole take asked=1 held=0 taken=1 refused=0 inside=False gate=0"
+        ],
+        "noMatch": [
+          "farrhea: hole take asked=1 held=1 taken=0 refused=0 inside=False gate=0"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [0-9]+ marks [1-9]"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 60
+        }
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 0
+        },
+        "waitS": 5,
+        "note": "TEST FORCING: clock jump."
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 10
+        },
+        "waitS": 30,
+        "note": "TEST FORCING: clock jump. Monday work shift: NPC workers are inside rabbit holes"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:off"
+          ]
+        },
+        "mustMatch": "^recloud-auto: off$",
+        "note": "no game-started re-cloud: only this repro moves the lot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarRhEaCheck",
+          "args": [
+            "hole guard on"
+          ]
+        },
+        "mustMatch": "^farrhea: hole guard=on$",
+        "note": "switch read-back"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarRhEaCheck",
+          "args": [
+            "hole visit"
+          ]
+        },
+        "mustMatch": "^farrhea: hole visit queued=True",
+        "hollow": "no rabbit hole with an adult NPC inside to send the household Sim to",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarRhEaCheck",
+            "args": [
+              "hole visit"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "queued=True"
+            }
+          ],
+          "everyS": 15,
+          "maxS": 180,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 120
+          }
+        },
+        "note": "TEST FORCING: the selected household Sim is sent to visit a hole that lists an NPC"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarRhEaCheck",
+          "args": [
+            "hole state"
+          ]
+        },
+        "mustMatch": "^farrhea: hole state inside=True npcs=[1-9][0-9]* gate=0$",
+        "hollow": "household Sim and an NPC never shared the hole, or the far take gate was closed",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarRhEaCheck",
+            "args": [
+              "hole state"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "inside=True npcs=[1-9]"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 500,
+          "hollow": "household Sim and an NPC never shared the hole",
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 120
+          }
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarRhEaCheck",
+          "args": [
+            "hole take"
+          ]
+        },
+        "mustMatch": "^farrhea: hole take asked=[1-9][0-9]* .* inside=True gate=0$",
+        "hollow": "the far take was never asked with the household Sim in the hole",
+        "waitS": 15,
+        "note": "TEST FORCING: the far take is asked for the NPCs in the hole"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarRhEaCheck",
+          "args": [
+            "hole take"
+          ]
+        },
+        "mustMatch": "^farrhea: hole take asked=[1-9][0-9]* held=[1-9][0-9]* taken=0 refused=0 ",
+        "note": "guard on: every NPC held. Guard off fails here"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarRhEaCheck",
+          "args": [
+            "hole kept"
+          ]
+        },
+        "mustMatch": "^farrhea: hole kept inside=True same=True$",
+        "note": "the household Sim keeps its interaction"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarRhEaCheck",
+          "args": [
+            "hole leave"
+          ]
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarRhEaCheck",
+          "args": [
+            "hole state"
+          ]
+        },
+        "mustMatch": "^farrhea: hole state inside=False ",
+        "hollow": "the household Sim did not leave the hole",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarRhEaCheck",
+            "args": [
+              "hole state"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "inside=False"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 120
+          }
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarRhEaCheck",
+          "args": [
+            "hole take"
+          ]
+        },
+        "mustMatch": " held=0 taken=[1-9]",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarRhEaCheck",
+            "args": [
+              "hole take"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": " held=0 "
+            }
+          ],
+          "everyS": 3,
+          "maxS": 60
+        },
+        "note": "released: held only because of the household Sim"
+      }
+    ]
+  },
+  {
+    "id": "rhreset-household-hole-off-0101",
+    "bug": "docs/handoff/rhreset-0101: our NPC fade's EA reset also resets household Sims in the same rabbit hole",
+    "fix": "control: guard off",
+    "save": "menu",
+    "note": "NOT RUN. Passes only if the damage shows.",
+    "expect": "guard off: the NPC is taken and EA resets the household Sim too",
+    "regexCases": {
+      "^farrhea: hole visit queued=True": {
+        "match": [
+          "farrhea: hole visit queued=True hole=CityHall"
+        ],
+        "noMatch": [
+          "farrhea: hole visit queued=False why=x"
+        ]
+      },
+      "queued=True": {
+        "match": [
+          "farrhea: hole visit queued=True hole=CityHall"
+        ],
+        "noMatch": [
+          "farrhea: hole visit queued=False why=x"
+        ]
+      },
+      "^farrhea: hole state inside=True npcs=[1-9][0-9]* gate=0$": {
+        "match": [
+          "farrhea: hole state inside=True npcs=2 gate=0"
+        ],
+        "noMatch": [
+          "farrhea: hole state inside=False npcs=2 gate=0",
+          "farrhea: hole state inside=True npcs=0 gate=0",
+          "farrhea: hole state inside=True npcs=2 gate=1"
+        ]
+      },
+      "inside=True npcs=[1-9]": {
+        "match": [
+          "farrhea: hole state inside=True npcs=2 gate=0"
+        ],
+        "noMatch": [
+          "farrhea: hole state inside=False npcs=2 gate=0"
+        ]
+      },
+      "^farrhea: hole take asked=[1-9][0-9]* .* inside=True gate=0$": {
+        "match": [
+          "farrhea: hole take asked=1 held=1 taken=0 refused=0 inside=True gate=0",
+          "farrhea: hole take asked=1 held=0 taken=1 refused=0 inside=True gate=0"
+        ],
+        "noMatch": [
+          "farrhea: hole take asked=0 held=0 taken=0 refused=0 inside=True gate=0",
+          "farrhea: hole take asked=1 held=1 taken=0 refused=0 inside=False gate=0"
+        ]
+      },
+      "^farrhea: hole guard=off$": {
+        "match": [
+          "farrhea: hole guard=off"
+        ],
+        "noMatch": [
+          "farrhea: hole guard=on"
+        ]
+      },
+      "^farrhea: hole kept inside=(True|False) same=False$": {
+        "match": [
+          "farrhea: hole kept inside=False same=False"
+        ],
+        "noMatch": [
+          "farrhea: hole kept inside=True same=True"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [0-9]+ marks [1-9]"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 60
+        }
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 0
+        },
+        "waitS": 5,
+        "note": "TEST FORCING: clock jump."
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 10
+        },
+        "waitS": 30,
+        "note": "TEST FORCING: clock jump. Monday work shift: NPC workers are inside rabbit holes"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:off"
+          ]
+        },
+        "mustMatch": "^recloud-auto: off$",
+        "note": "no game-started re-cloud: only this repro moves the lot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarRhEaCheck",
+          "args": [
+            "hole guard off"
+          ]
+        },
+        "mustMatch": "^farrhea: hole guard=off$",
+        "note": "switch read-back"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarRhEaCheck",
+          "args": [
+            "hole visit"
+          ]
+        },
+        "mustMatch": "^farrhea: hole visit queued=True",
+        "hollow": "no rabbit hole with an adult NPC inside to send the household Sim to",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarRhEaCheck",
+            "args": [
+              "hole visit"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "queued=True"
+            }
+          ],
+          "everyS": 15,
+          "maxS": 180,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 120
+          }
+        },
+        "note": "TEST FORCING: the selected household Sim is sent to visit a hole that lists an NPC"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarRhEaCheck",
+          "args": [
+            "hole state"
+          ]
+        },
+        "mustMatch": "^farrhea: hole state inside=True npcs=[1-9][0-9]* gate=0$",
+        "hollow": "household Sim and an NPC never shared the hole, or the far take gate was closed",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarRhEaCheck",
+            "args": [
+              "hole state"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "inside=True npcs=[1-9]"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 500,
+          "hollow": "household Sim and an NPC never shared the hole",
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 120
+          }
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarRhEaCheck",
+          "args": [
+            "hole take"
+          ]
+        },
+        "mustMatch": "^farrhea: hole take asked=[1-9][0-9]* .* inside=True gate=0$",
+        "hollow": "the far take was never asked with the household Sim in the hole",
+        "waitS": 15,
+        "note": "TEST FORCING: the far take is asked for the NPCs in the hole"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarRhEaCheck",
+          "args": [
+            "hole kept"
+          ]
+        },
+        "mustMatch": "^farrhea: hole kept inside=(True|False) same=False$",
+        "note": "the EA bug: the household interaction is gone"
+      }
+    ]
   }
 ]

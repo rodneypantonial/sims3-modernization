@@ -7,6 +7,9 @@ using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.Autonomy;
 using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.Core;
+using Sims3.Gameplay.Interactions;
+using Sims3.Gameplay.Abstracts;
+using Sims3.Gameplay.Objects.RabbitHoles;
 using Sims3.Gameplay.Careers;
 using Sims3.Gameplay.Seasons;
 using Sims3.Gameplay.Utilities;
@@ -60,7 +63,90 @@ namespace Ts3Fixes
                 if (w[1] == "on" || w[1] == "restore") return RhFreeWillBack(w[1]);
                 if (w[1] == "probe" && w.Length > 2) return RhFreeWillProbe(w[2]);
             }
+            if (w[0] == "hole" && w.Length > 1) return RhHole(w[1], w.Length > 2 ? w[2] : "");
             return "farrhea: unknown mode";
+        }
+
+        // ---- rabbit hole household guard (job rhreset-household-hole, docs/handoff/rhreset-0101) ----
+        //   hole guard on|off  off = UdHoleHeld answers false (control arm). In memory only.
+        //   hole visit         the selected Sim is sent (EA's VisitRabbitHole) into a hole that lists an adult NPC.
+        //   hole state         is the selected Sim in that hole, how many NPCs with it, far gate; remembers its interaction.
+        //   hole take          asks the far take (FxTakeForUnload) for every NPC remembered in that hole; household Sims are never asked.
+        //   hole kept          does the selected Sim still have the remembered interaction in the hole (EA's reset drops it).
+        //   hole leave         cancels the selected Sim's queue.
+        static RabbitHole sRhHole;
+        static InteractionInstance sRhVisit;
+        static readonly List<Sim> sRhNpcs = new List<Sim>();
+
+        static List<Sim> RhUsers(RabbitHole rh)
+        {
+            List<Sim> l = new List<Sim>();
+            foreach (RabbitHole h in new RabbitHole[] { rh, rh.RabbitHoleProxy })
+                if (h != null && !h.HasBeenDestroyed && h.ActorsUsingMe != null)
+                    foreach (Sim s in h.ActorsUsingMe)
+                        if (s != null && !s.HasBeenDestroyed && !l.Contains(s)) l.Add(s);
+            return l;
+        }
+
+        static string RhHole(string op, string arg)
+        {
+            if (op == "guard")
+            {
+                if (arg == "off" || arg == "on") sUdHoleOff = arg == "off";
+                return "farrhea: hole guard=" + (sUdHoleOff ? "off" : "on");
+            }
+            Sim me = PlumbBob.SelectedActor;
+            if (me == null || me.InteractionQueue == null) return "farrhea: hole " + op + " ok=False why=no selected Sim (hollow)";
+            if (op == "visit")
+            {
+                foreach (RabbitHole rh in Sims3.Gameplay.Queries.GetObjects<RabbitHole>())
+                {
+                    if (rh == null || rh.HasBeenDestroyed || rh.Interactions == null) continue;
+                    List<Sim> users = RhUsers(rh);
+                    if (users.Contains(me) || !users.Exists(delegate(Sim s) { return !UdPlayer(s) && s.SimDescription.YoungAdultOrAbove; })) continue;
+                    foreach (InteractionObjectPair iop in rh.Interactions)
+                    {
+                        if (iop == null || !(iop.InteractionDefinition is RabbitHole.VisitRabbitHoleBase<RabbitHole.VisitRabbitHole>.BaseDefinition)) continue;
+                        InteractionInstance i = iop.InteractionDefinition.CreateInstance(rh, me, new InteractionPriority(InteractionPriorityLevel.UserDirected), false, true);
+                        me.InteractionQueue.CancelAllInteractions();
+                        if (i == null || !me.InteractionQueue.Add(i)) continue;
+                        sRhHole = rh; sRhVisit = null; sRhNpcs.Clear();
+                        return "farrhea: hole visit queued=True hole=" + rh.GetType().Name;
+                    }
+                }
+                return "farrhea: hole visit queued=False why=no hole with an adult NPC offers a visit";
+            }
+            if (sRhHole == null || sRhHole.HasBeenDestroyed) return "farrhea: hole " + op + " ok=False why=no visit yet (hollow)";
+            if (op == "leave")
+            {
+                me.InteractionQueue.CancelAllInteractions();
+                return "farrhea: hole leave asked=True";
+            }
+            List<Sim> now = RhUsers(sRhHole);
+            bool inside = now.Contains(me);
+            if (op == "state")
+            {
+                sRhVisit = inside ? me.InteractionQueue.GetCurrentInteraction() : null;
+                sRhNpcs.Clear();
+                foreach (Sim s in now) if (!UdPlayer(s)) sRhNpcs.Add(s);
+                return "farrhea: hole state inside=" + inside + " npcs=" + sRhNpcs.Count + " gate=" + UhGate();
+            }
+            if (op == "kept")
+                return "farrhea: hole kept inside=" + inside + " same=" + (sRhVisit != null && me.InteractionQueue.GetCurrentInteraction() == sRhVisit);
+            if (op != "take") return "farrhea: unknown mode";
+            int asked = 0, held = 0, taken = 0, refused = 0;
+            foreach (Sim s in sRhNpcs)
+            {
+                if (s.HasBeenDestroyed || UdPlayer(s)) continue;
+                asked++;
+                int refuse;
+                if (FxTakeForUnload(s, 0, 0, out refuse) == FarTake.Pending) taken++;
+                else if (sUdHoleSaid.ContainsKey(s)) held++;
+                else refused++;
+            }
+            string line = "hole take asked=" + asked + " held=" + held + " taken=" + taken + " refused=" + refused + " inside=" + inside + " gate=" + UhGate();
+            RhEaLog(line);
+            return "farrhea: " + line;
         }
 
         // ---- holiday ----
