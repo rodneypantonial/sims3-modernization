@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12389",
+      "kind": "doc",
+      "from": 12389,
+      "to": 12389,
+      "by": "fix/lotevents1223",
+      "what": "tipsperformer, tipslot, protestnews, protestwork, icecreamlot",
+      "at": "2026-12-23T17:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-119251",
+      "kind": "fixes",
+      "from": 119251,
+      "to": 119290,
+      "by": "fix/lotevents1223",
+      "what": "LotEvents.cs, see docs/registry.md",
+      "at": "2026-12-23T17:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }

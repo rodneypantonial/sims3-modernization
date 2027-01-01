@@ -1512,6 +1512,11 @@ namespace Ts3Fixes
         [Tunable] public static bool kRevivedMemories = true;  // ON by default (EA bug fix); revivedmemories (docs/12379): a Sim brought back to life keeps his memories
         [Tunable] public static bool kMarrySurname = true;  // ON by default (EA bug fix); marrysurname (docs/12379): at a wedding children who live with neither of the two keep their surname
         [Tunable] public static bool kPurgeUrnHome = true;  // ON by default (EA bug fix); purgeurnhome (docs/12379): graves brought along from another town protect their place in the family tree
+        [Tunable] public static bool kTipsPerformer = true;  // ON by default (EA bug fix); tipsperformer (docs/12389): the townie sent out to perform for tips performs once he has arrived, also when he was indoors at home as he got the order
+        [Tunable] public static bool kTipsLot = true;  // ON by default (EA stopped halfway); tipslot (docs/12389): he goes to an open community lot with visitors, else to a park; never to tombs, base camps, closed lots
+        [Tunable] public static bool kProtestNews = true;  // ON by default (EA stopped halfway); protestnews (docs/12389): a townie's protest is announced one hour before with EA's own message
+        [Tunable] public static bool kProtestWork = true;  // ON by default (EA stopped halfway); protestwork (docs/12389): townie protests take nobody from work, school or duty, as organiser or as helper
+        [Tunable] public static bool kIceCreamLot = true;  // ON by default (EA bug fix); icecreamlot (docs/12389): the ice cream truck counts children who are on a community lot, not only those who live on a lot
         [Tunable] public static bool kJogTerrain = true;    // jogterrain (B12 §2, docs/590 B3): a fatigued jogger's walk back is created on the terrain instead of throwing every minute
         [Tunable] public static bool kLifeguardQuit = true;    // lifeguardquit (B12 §3, docs/590 B4): a lifeguard who quit mid-survey stops the loop instead of throwing in RescueCheck
         [Tunable] public static bool kFrolicExit = true;    // frolicexit (B12 §4, docs/590 B5): any critical motive ends a fairy frolic, not only the last one in the list
