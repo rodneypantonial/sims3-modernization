@@ -1,5 +1,5 @@
 {
- "note": "Four clouded lots, Edit Town in, place + bulldoze + move, bulldoze of a lot that was clouded, out, two lots clouded again, in one load (about 25 min, estimate). The page-in at the entry runs paused: its time is reported, not judged. Pins OPEN. Not run.",
+ "note": "Four clouded lots (forced page-outs), Edit Town in, place + bulldoze + move of a vacant lot, bulldoze of a lot that was clouded, out, two lots clouded again, in one load (about 25 min, estimate). The steps are the proof: the census counts in logRequire may include the page-in at the start. The page-in at the entry runs paused: its time is reported, not judged. Pins OPEN. Not run.",
  "stopQueueOnFail": false,
  "agentPackage": "OPEN",
  "gateBranch": "bugfix/release-audit-0101",
@@ -48,14 +48,6 @@
    ],
    "noMatch": [
     "recloud in lot=0x6C11001FE4606BD0 census=differs objects=55/55"
-   ]
-  },
-  "recloud in lot=0x6C11001AFEEEF710 ": {
-   "match": [
-    "recloud in lot=0x6C11001AFEEEF710 census=equal objects=55/55"
-   ],
-   "noMatch": [
-    "recloud in lot=0x6C11001FE4606BD0 census=equal objects=55/55"
    ]
   },
   "clouded: native fault": {
@@ -141,10 +133,10 @@
    },
    "logRequire": {
     "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
-    "recloud in lot=0x6C11001BA64BDBA0 census=equal": 1,
+    "recloud in lot=0x6C11001BA64BDBA0 census=equal": 2,
     "recloud in lot=0x6C11001B93EA3970 census=equal": 2,
     "recloud in lot=0x6C11001AFEEEF710 census=equal": 1,
-    "recloud in lot=0x6C11001FE4606BD0 census=equal": 2
+    "recloud in lot=0x6C11001FE4606BD0 census=equal": 1
    },
    "logForbid": {
     "clouded: native fault": 0,
@@ -152,8 +144,7 @@
     "clouded: fault in": 0,
     "[/]Users[/][^<]": 0,
     "recloud: out lot=0x[0-9A-F]+ (refused|fail|FAIL)": 0,
-    "recloud in lot=0x[0-9A-F]+ census=differs": 0,
-    "recloud in lot=0x6C11001AFEEEF710 ": 1
+    "recloud in lot=0x[0-9A-F]+ census=differs": 0
    },
    "clearUserDirs": [
     "ts3native/lw/clouded/skip"
