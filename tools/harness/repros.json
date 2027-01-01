@@ -606675,7 +606675,7 @@
             "secondpass"
           ]
         },
-        "note": "second pass done before any pick (TODO: until.cmd args copied from save-join-saveas-sv)",
+        "note": "second pass done before any pick (no re-cloud op is called here, so there is no busy answer to retry)",
         "until": {
           "cmd": "reflect_call",
           "args": {
@@ -606734,9 +606734,40 @@
         "mustMatch": "^tpgate: trip sim=.+ lot=0x[0-9A-F]{16} queued=True farpick=(True|False)$",
         "keep": {
           "NPC": "/trip sim=(.+) lot=/",
-          "LOT": "/lot=(0x[0-9A-F]{16}) queued/"
+          "LOT": "/lot=(0x[0-9A-F]{16}) queued/",
+          "LOTD": "/lot=(0x[0-9A-F]{16}) queued/#dec"
         },
+        "preNeed": "an unseen NPC and a clouded venue",
         "note": "TEST FORCING: the harness picks NPC and lot and queues EA VisitCommunityLot; the take is the shipped path. A visit chosen by autonomy is NOT covered"
+      },
+      {
+        "cmd": "sim_details",
+        "args": {
+          "sim": "{{NPC}}"
+        },
+        "keep": {
+          "ID": "id"
+        }
+      },
+      {
+        "cmd": "lot_info",
+        "args": {
+          "lot": "{{LOTD}}"
+        },
+        "keep": {
+          "CX": "lot.centre.x",
+          "CZ": "lot.centre.z"
+        }
+      },
+      {
+        "cmd": "camera",
+        "args": {},
+        "cameraFarFrom": {
+          "x": "{{CX}}",
+          "z": "{{CZ}}",
+          "minM": 200
+        },
+        "note": "setup: camera (eye and target) far from the lot, else HOLLOW"
       },
       {
         "cmd": "log_match",
@@ -606831,8 +606862,186 @@
         },
         "mustMatch": "^tpgate: lot={{LOT}} state=clouded sim={{NPC}} alive=False farheld=True$",
         "note": "still clouded, still not rebuilt"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "clouded-tpgate: far-take sim={{NPC}} [^]*farsimt4: {{NPC}} rebuilt before "
+        },
+        "mustMatch": "^log_match: none$",
+        "note": "not rebuilt after the take (the line is capped at 20 per session: farheld=True above is the primary proof)"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "lot": "lot:{{LOTD}}"
+        },
+        "note": "page the lot in"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.TeleportGateCheck",
+          "args": [
+            "lot"
+          ]
+        },
+        "note": "lot paged in, far record gone",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.TeleportGateCheck",
+            "args": [
+              "lot"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^tpgate: lot={{LOT}} state=loaded sim={{NPC}} alive=(True|False) farheld=False$"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        }
+      },
+      {
+        "cmd": "count_sim",
+        "args": {
+          "sim": "{{ID}}"
+        },
+        "until": {
+          "cmd": "count_sim",
+          "args": {
+            "sim": "{{ID}}"
+          },
+          "all": [
+            {
+              "path": "bodies",
+              "equals": 1
+            },
+            {
+              "path": "descriptions",
+              "equals": 1
+            },
+            {
+              "path": "lists",
+              "equals": 1
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60
+        },
+        "note": "the NPC is in the world exactly once"
       }
-    ]
+    ],
+    "regexCases": {
+      "clouded-tpgate: far-take sim={{NPC}} lot={{LOT}} travel=[0-9]+min where=test VisitCommunityLot": {
+        "match": [
+          "ts3fixes: clouded-tpgate: far-take sim={{NPC}} lot={{LOT}} travel=4min where=test VisitCommunityLot count=1"
+        ],
+        "noMatch": [
+          "ts3fixes: clouded-tpgate: far-take sim={{NPC}} lot={{LOT}} travel=4min where=route VisitCommunityLot"
+        ]
+      },
+      "clouded-tpgate: far-arrive sim={{NPC}} lot={{LOT}} state=clouded": {
+        "match": [
+          "ts3fixes: clouded-tpgate: far-arrive sim={{NPC}} lot={{LOT}} state=clouded"
+        ],
+        "noMatch": [
+          "ts3fixes: clouded-tpgate: far-arrive sim={{NPC}} lot={{LOT}} state=loaded"
+        ]
+      },
+      "clouded-tpgate: far-take sim={{NPC}} [^]*farsimt4: {{NPC}} rebuilt before ": {
+        "match": [
+          "ts3fixes: clouded-tpgate: far-take sim={{NPC}} lot=x\nts3fixes: farsimt4: {{NPC}} rebuilt before approach"
+        ],
+        "noMatch": [
+          "ts3fixes: farsimt4: {{NPC}} rebuilt before approach\nts3fixes: clouded-tpgate: far-take sim={{NPC}} lot=x"
+        ]
+      },
+      "^log_match: ts3fixes: clouded-tpgate: far-take ": {
+        "match": [
+          "log_match: ts3fixes: clouded-tpgate: far-take sim=A B lot=x"
+        ],
+        "noMatch": [
+          "log_match: none"
+        ]
+      },
+      "^log_match: ts3fixes: clouded-tpgate: far-arrive ": {
+        "match": [
+          "log_match: ts3fixes: clouded-tpgate: far-arrive sim=A B lot=x"
+        ],
+        "noMatch": [
+          "log_match: none"
+        ]
+      },
+      "^log_match: none$": {
+        "match": [
+          "log_match: none"
+        ],
+        "noMatch": [
+          "log_match: ts3fixes: x"
+        ]
+      },
+      "^secondpass .* done=True$": {
+        "match": [
+          "secondpass pending=0 feed=0 done=True"
+        ],
+        "noMatch": [
+          "secondpass pending=1 feed=0 done=False"
+        ]
+      },
+      "^tpgate: pick sim=": {
+        "match": [
+          "tpgate: pick sim=Ann Lee"
+        ],
+        "noMatch": [
+          "tpgate: REFUSED no unseen npc sims=1"
+        ]
+      },
+      "^tpgate: trip sim=.+ lot=0x[0-9A-F]{16} queued=True farpick=(True|False)$": {
+        "match": [
+          "tpgate: trip sim=Ann Lee lot=0xF5900033BA9E8C60 queued=True farpick=True"
+        ],
+        "noMatch": [
+          "tpgate: trip sim=Ann Lee lot=0xF5900033BA9E8C60 queued=False farpick=True"
+        ]
+      },
+      "^clouded-desim: far state on=True ": {
+        "match": [
+          "clouded-desim: far state on=True held=0"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=False held=0"
+        ]
+      },
+      "^tpgate: lot={{LOT}} state=clouded sim={{NPC}} alive=False farheld=True$": {
+        "match": [
+          "tpgate: lot={{LOT}} state=clouded sim={{NPC}} alive=False farheld=True"
+        ],
+        "noMatch": [
+          "tpgate: lot={{LOT}} state=loaded sim={{NPC}} alive=False farheld=True"
+        ]
+      },
+      "^tpgate: lot={{LOT}} state=loaded sim={{NPC}} alive=(True|False) farheld=False$": {
+        "match": [
+          "tpgate: lot={{LOT}} state=loaded sim={{NPC}} alive=False farheld=False"
+        ],
+        "noMatch": [
+          "tpgate: lot={{LOT}} state=clouded sim={{NPC}} alive=False farheld=True"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      }
+    }
   },
   {
     "id": "far-visit-arm-off",
@@ -607073,7 +607282,7 @@
             "secondpass"
           ]
         },
-        "note": "second pass done before any pick (TODO: until.cmd args copied from save-join-saveas-sv)",
+        "note": "second pass done before any pick (no re-cloud op is called here, so there is no busy answer to retry)",
         "until": {
           "cmd": "reflect_call",
           "args": {
@@ -607132,9 +607341,40 @@
         "mustMatch": "^tpgate: trip sim=.+ lot=0x[0-9A-F]{16} queued=True farpick=(True|False)$",
         "keep": {
           "NPC": "/trip sim=(.+) lot=/",
-          "LOT": "/lot=(0x[0-9A-F]{16}) queued/"
+          "LOT": "/lot=(0x[0-9A-F]{16}) queued/",
+          "LOTD": "/lot=(0x[0-9A-F]{16}) queued/#dec"
         },
+        "preNeed": "an unseen NPC and a clouded venue",
         "note": "TEST FORCING: the harness picks NPC and lot and queues EA VisitCommunityLot; the take is the shipped path. A visit chosen by autonomy is NOT covered"
+      },
+      {
+        "cmd": "sim_details",
+        "args": {
+          "sim": "{{NPC}}"
+        },
+        "keep": {
+          "ID": "id"
+        }
+      },
+      {
+        "cmd": "lot_info",
+        "args": {
+          "lot": "{{LOTD}}"
+        },
+        "keep": {
+          "CX": "lot.centre.x",
+          "CZ": "lot.centre.z"
+        }
+      },
+      {
+        "cmd": "camera",
+        "args": {},
+        "cameraFarFrom": {
+          "x": "{{CX}}",
+          "z": "{{CZ}}",
+          "minM": 200
+        },
+        "note": "setup: camera (eye and target) far from the lot, else HOLLOW"
       },
       {
         "cmd": "set_speed",
@@ -607142,7 +607382,74 @@
           "speed": "fast"
         },
         "waitS": 90
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "clouded-tpgate: far-take sim={{NPC}} "
+        },
+        "mustMatch": "^log_match: none$",
+        "note": "control: no far take for this NPC"
       }
-    ]
+    ],
+    "regexCases": {
+      "clouded-tpgate: far-take sim={{NPC}} ": {
+        "match": [
+          "ts3fixes: clouded-tpgate: far-take sim={{NPC}} lot=x"
+        ],
+        "noMatch": [
+          "ts3fixes: clouded-tpgate: far-take sim=Other Sim lot=x"
+        ]
+      },
+      "^log_match: none$": {
+        "match": [
+          "log_match: none"
+        ],
+        "noMatch": [
+          "log_match: ts3fixes: x"
+        ]
+      },
+      "^secondpass .* done=True$": {
+        "match": [
+          "secondpass pending=0 feed=0 done=True"
+        ],
+        "noMatch": [
+          "secondpass pending=1 feed=0 done=False"
+        ]
+      },
+      "^tpgate: pick sim=": {
+        "match": [
+          "tpgate: pick sim=Ann Lee"
+        ],
+        "noMatch": [
+          "tpgate: REFUSED no unseen npc sims=1"
+        ]
+      },
+      "^tpgate: trip sim=.+ lot=0x[0-9A-F]{16} queued=True farpick=(True|False)$": {
+        "match": [
+          "tpgate: trip sim=Ann Lee lot=0xF5900033BA9E8C60 queued=True farpick=True"
+        ],
+        "noMatch": [
+          "tpgate: trip sim=Ann Lee lot=0xF5900033BA9E8C60 queued=False farpick=True"
+        ]
+      },
+      "^clouded-desim: far state on=False ": {
+        "match": [
+          "clouded-desim: far state on=False held=0"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=True held=0"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      }
+    }
   }
 ]

@@ -1,8 +1,8 @@
 {
-  "note": "far visit arm game test (unloaddesimfar ships ON). TEST FORCING: the trip is queued by TeleportGateCheck; autonomy-chosen visits not covered. TODO: pins, gate branch.",
+  "note": "far visit arm game test (unloaddesimfar ships ON). TEST FORCING: the trip is queued by TeleportGateCheck; autonomy-chosen visits not covered. ",
   "stopQueueOnFail": false,
   "rewind": "off",
-  "agentPackage": "game-copy/ts3agent.package.integration-1212d",
+  "agentPackage": "game-copy/ts3agent.package.recloud-gap-detach-0101-ea169",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kUnloadDesimFar(, |$)": {
       "match": [
@@ -100,10 +100,10 @@
     {
       "id": "farvisit-on",
       "note": "far arm on",
-      "asi": "game-copy/ts3native.asi.integration-1212d",
-      "iniBase": "game-copy/ts3native.ini.integration-1212d",
-      "fixesPackage": "game-copy/ts3fixes.package.integration-1212d",
-      "agentPackage": "game-copy/ts3agent.package.integration-1212d",
+      "asi": "game-copy/ts3native.asi.recloud-gap-detach-0101-ea169",
+      "iniBase": "game-copy/ts3native.ini.recloud-gap-detach-0101-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.recloud-gap-detach-0101-ea169",
+      "agentPackage": "game-copy/ts3agent.package.recloud-gap-detach-0101-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -146,10 +146,10 @@
     {
       "id": "farvisit-off",
       "note": "control: unloaddesimfar off",
-      "asi": "game-copy/ts3native.asi.integration-1212d",
-      "iniBase": "game-copy/ts3native.ini.integration-1212d",
-      "fixesPackage": "game-copy/ts3fixes.package.integration-1212d",
-      "agentPackage": "game-copy/ts3agent.package.integration-1212d",
+      "asi": "game-copy/ts3native.asi.recloud-gap-detach-0101-ea169",
+      "iniBase": "game-copy/ts3native.ini.recloud-gap-detach-0101-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.recloud-gap-detach-0101-ea169",
+      "agentPackage": "game-copy/ts3agent.package.recloud-gap-detach-0101-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
