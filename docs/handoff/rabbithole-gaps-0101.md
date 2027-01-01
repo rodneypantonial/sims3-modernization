@@ -56,3 +56,10 @@ dry run. One at a time. No selftest-all, gate or game run. `pw-stuck-save-sv` fa
 - New read-only agent op `rh_jig {mode: note|check}` (`RhJigHandlers.cs` / `RhJigCore.cs`, selftest `tools/selftest/rhjig`, 6/6 mutants).
 - Not checked until run: when the jig appears (180 s bound, else HOLLOW) and whether setup runs with City Hall out (else HOLLOW).
 - ts3agent compiles on 1.69 and 1.67; test-audit leaves only `unregistered-pin`.
+
+## Job B written (2027-01-01); chain release-0101-18
+- Queue job `rhcloud-door-npc`, repro `rhcloud-door-npc-sv-0101`; agent op `rh_door {mode: step|who, lot}` (selftest `tools/selftest/rhdoor`, 10/10 mutants).
+- The op requires the product's own at-door condition (on the hole's or proxy's use list, `RkHidden` false, no hidden flag). The door jig's users list is only
+  reported (`jig=0|1`), not required: not verified that EA ever lists a Sim there, and the product does not read it.
+- `at the request`: the take-out job may reach `RkBegin` some frames later; if the NPC has left by then the job passes without exercising the door rule.
+- Chain `tools/harness/chains/release-0101-18.sh` (C, A, A, B, about 155 min planned). Not run: dry run, selftest-all, gate, game.

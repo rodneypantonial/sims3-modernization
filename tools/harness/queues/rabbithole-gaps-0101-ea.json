@@ -1,5 +1,5 @@
 {
-  "note": "EA 1.69. NOT RUN. Rabbit-hole cloud gaps, docs/1003: C (visible Sim on a clouded lot), A (City Hall award jig, two jobs); B follows. Correctness only.",
+  "note": "EA 1.69. NOT RUN. Rabbit-hole cloud gaps, docs/1003: C (visible Sim on a clouded lot), A (City Hall award jig, two jobs), B (NPC at the rabbit hole door, forced exit). Correctness only.",
   "gateBranch": "test/rabbithole-jobs-0101",
   "edition": "ea",
   "agentPackage": "game-copy/ts3agent.package.OPEN-ea169",
@@ -141,6 +141,52 @@
         "recloud stage=done .*max-step-us=([2-9][0-9]{5}|[0-9]{7,}) ": 0,
         "recloud-auto: step max us=([2-9][0-9]{5}|[1-9][0-9]{6,}) at=": 0
       }
+    },
+    {
+      "id": "rhcloud-door-npc",
+      "note": "[est 35 min] A visible NPC at City Hall's door (its exit is FORCED: the visit is cancelled) does not hold the far, unseen lot. PASS: out with no \"at the door (retry)\", back census=equal, the NPC description exactly once. FAIL: the lot is held or differs. HOLLOW: no NPC at the door at the moment of the request, or de-sim off. All pins OPEN.",
+      "asi": "game-copy/ts3native.asi.OPEN-ea169",
+      "iniBase": "game-copy/ts3native.ini.OPEN-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.OPEN-ea169",
+      "pinReason": "OPEN: final set; ts3agent with rh_door",
+      "releaseDefaults": true,
+      "noiseCheck": false,
+      "rewind": false,
+      "save": "menu",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "scriptErrorsMax": 0,
+      "timeoutMin": 170,
+      "ini": {
+        "Clouded.Born": 1,
+        "Clouded.KeepObjects": 1,
+        "Clouded.RabbitHoleCloud": 1,
+        "UserDiag.LinesPerPrefix": 8000
+      },
+      "run": {
+        "repro": "rhcloud-door-npc-sv-0101"
+      },
+      "logRequire": {
+        "^ts3native OPEN ": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedKeepObjects(, |$)": 1,
+        "clouded: born version [0-9]+ Born=1 SaveLoad=[0-9]+ Verbose=[0-9]+ KeepObjects=1 RabbitHoleCloud=1: ": 1,
+        "recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ": 1,
+        "recloud in lot=0x[0-9A-F]{16} census=equal ": 2,
+        "recloud stage=done .*max-step-us=[1-9][0-9]*": 1
+      },
+      "logForbid": {
+        "^FAIL\\b": 0,
+        "census=differs": 0,
+        "clouded: native fault": 0,
+        "clouded: fault in": 0,
+        "cloudedborn: .* threw": 0,
+        "[/]Users[/][^<]": 0,
+        "recloud stage=done .*max-step-us=([2-9][0-9]{5}|[0-9]{7,}) ": 0,
+        "recloud-auto: step max us=([2-9][0-9]{5}|[1-9][0-9]{6,}) at=": 0,
+        "at the door \\(retry\\)": 0
+      }
     }
   ],
   "regexCases": {
@@ -267,6 +313,14 @@
       "noMatch": [
         "ts3fixes: recloud stage=done ms=900.0 max-step-us=0 at=x",
         "ts3fixes: recloud stage=done ms=900.0"
+      ]
+    },
+    "at the door \\(retry\\)": {
+      "match": [
+        "recloud: recloud refused lot=0x6C11001B182E9ED0: rabbit-hole cloud kept: 1 Sim(s) at the door (retry)"
+      ],
+      "noMatch": [
+        "recloud: recloud refused lot=0x6C11001B182E9ED0: near the camera"
       ]
     }
   }

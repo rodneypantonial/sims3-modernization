@@ -927,6 +927,7 @@ tools/selftest/slottake/run.ts PURE
 tools/selftest/etbulldoze/run.ts PURE
 tools/selftest/rhinside/run.ts PURE
 tools/selftest/rhonlot/run.ts PURE
+tools/selftest/rhdoor/run.ts PURE
 tools/selftest/rhjig/run.ts PURE
 tools/selftest/farawayhomes/run.ts PURE
 tools/selftest/worldquitreset/run.ts PURE

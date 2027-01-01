@@ -373,6 +373,7 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/rhinside/run.ts': CSC,
   'tools/selftest/rhonlot/run.ts': CSC,
   'tools/selftest/rhjig/run.ts': CSC,
+  'tools/selftest/rhdoor/run.ts': CSC,
   'tools/selftest/tpgate/run.ts': CSC,
   'tools/selftest/cloudinggates/run.ts': CSC,
   'tools/selftest/cloudedcensusflags/run.ts': CSC,
