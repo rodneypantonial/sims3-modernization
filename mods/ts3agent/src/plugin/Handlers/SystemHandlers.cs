@@ -157,6 +157,7 @@ namespace Ts3Agent
             RegisterRouteStorm(); // RouteStormHandlers.cs, docs/668
             RegisterWindowReach(); // WindowReachHandlers.cs, docs/714 §6
             RegisterSchoolCensus(); // SchoolCensusHandlers.cs, docs/574 §9
+            RegisterRhInside(); // RhInsideHandlers.cs, docs/1003 (repros rhcloud-inside-*)
             RegisterSimHealth(); // SimHealthHandlers.cs: soak health census
             RegisterInteractionSweep(); // InteractionSweepHandlers.cs, docs/268
             RegisterFightOrphan(); // FightOrphanHandlers.cs, repro ip-fight-orphan
