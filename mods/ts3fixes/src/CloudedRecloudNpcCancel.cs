@@ -14,7 +14,7 @@ namespace Ts3Fixes
     // CancelAllInteractions; the lot is refused "(retry)" until the Sim no longer holds it. No fade, no teleport, the Sim stays.
     public static partial class Fixes
     {
-        sealed class RtNc { public Sim S; public long At; public bool Sent, TimedOut, Blocked, Errand; public int Reason; public ulong Lot; }
+        sealed class RtNc { public Sim S; public long At; public bool Sent, TimedOut, Blocked; public int Reason; public ulong Lot, HeldLot; }
         static readonly Dictionary<Sim, RtNc> sRtNc = new Dictionary<Sim, RtNc>();   // bounded at 256, cleared on world reset
         static readonly int[] sRtNcN = new int[12];   // reason (route, use, tied, situation) x (blocked, cancelled, timed out)
         static bool RtNcOn() { return RtOn() && ShortcutOn("cloudedrecloudnpccancel"); }
@@ -43,7 +43,6 @@ namespace Ts3Fixes
                 sRtNc[s] = c = new RtNc { S = s };
             }
             c.Lot = lot;
-            c.Errand = false;
             bool tied = false, situation = false;
             string block;
             try
@@ -55,7 +54,6 @@ namespace Ts3Fixes
                 else
                 {
                     bool visiting = TieVisiting(s, hh), guest = TieGuest(s, d, hh), phone = TiePhone(hh), opp = OppFixOn() && FqOppTie(hh, s), pregnant = OsPregHolds(d);
-                    c.Errand = guest || opp;
                     tied = pregnant || guest || phone || opp || TieRomance(d);
                     bool free = ShortcutOn("cloudedrecloudtiedcancel");
                     bool with = false, act = false, other = false;
@@ -170,7 +168,7 @@ namespace Ts3Fixes
         // keeps the lot held (timed out, household) means nobody is cancelled. A send that throws ends the sending.
         static string RtNcCancel(ulong lot, List<RtNc> list, RtRound p)
         {
-            int sent = 0, wait = 0, late = 0;
+            int sent = 0, wait = 0, late = 0, held = 0;
             long now = CbNowUs();
             List<RtNc> send = new List<RtNc>();
             foreach (RtNc c in list)
@@ -179,32 +177,78 @@ namespace Ts3Fixes
                 int step = RecloudCore.NpcCancelStep(c.Sent, now - c.At);
                 if (step == RecloudCore.kNcWait) wait++;
                 else if (step == RecloudCore.kNcTimedOut) { late++; if (!c.TimedOut) { c.TimedOut = true; RtNcCount(c, 2, "timed out"); } }
-                else send.Add(c);
+                else
+                {
+                    // a cancel that cannot be given back is not sent (as RxCancel): the lot waits
+                    string lost;
+                    try { lost = TrLost(c.S); }
+                    catch (Sims3.SimIFace.ResetException) { throw; }
+                    catch (Exception x) { lost = "unreadable:" + x.GetType().Name; }
+                    if (lost == null) { send.Add(c); continue; }
+                    held++;
+                    if (c.HeldLot != lot) { c.HeldLot = lot; TrCounted(kTrNHeld, "held lot=0x" + lot.ToString("X16") + " sim=" + c.S.SimDescription.SimDescriptionId + " " + RcSimName(c.S) + " reason=npc-cancel interaction=" + lost); }
+                }
             }
-            if (late == 0)
+            if (late == 0 && held == 0)
                 foreach (RtNc c in send)
                 {
+                    if (!TrCapture(c.S, lot)) { held++; continue; }
                     p.Cancelled = true;   // one lot per round: the job queue takes at most one, and may still refuse it
-                    TrCapture(c.S, c.Errand, lot);
                     try { c.S.InteractionQueue.CancelAllInteractions(); }
-                    catch (Exception) { c.At = now - RecloudCore.kNcCeilingUs; c.Sent = c.TimedOut = true; late++; break; }   // timed out from now: blocks the next tries too
+                    catch (Exception) { TrForget(c.S); c.At = now - RecloudCore.kNcCeilingUs; c.Sent = c.TimedOut = true; late++; break; }   // timed out from now: blocks the next tries too
                     c.At = now; c.Sent = true; c.TimedOut = false; sent++;
                     RtNcCount(c, 1, "cancelled");
                 }
-            return "npc cancel lot=0x" + lot.ToString("X16") + " sent=" + sent + " waiting=" + wait + " timedout=" + late + (sent + wait > 0 ? " (retry)" : "");
+            return "npc cancel lot=0x" + lot.ToString("X16") + " sent=" + sent + " waiting=" + wait + " timedout=" + late + " held=" + held + (sent + wait + held > 0 ? " (retry)" : "");
         }
 
-        // The trip back (RecloudCore.TripStep). Memory only, nothing is saved. Old = what the cancel was sent to.
+        // The trip back (RecloudCore.TripStep). Mirrored in the row store beside the save, nothing in the save. Old = what the cancel was sent to.
         sealed class Trip : RecloudCore.TripRec { public List<InteractionInstance> Old; }
         static readonly Dictionary<ulong, Trip> sTr = new Dictionary<ulong, Trip>();   // by SimDescriptionId; each ends by expiry
-        static int sTrLines;
+        static readonly RecloudCore.TripRows sTrRows = new RecloudCore.TripRows(TrRowPut, TrRowDel);
+        // Home worlds only: the store's 200 rows span all worlds, and rows of a travel world never visited again would stay for good
+        static bool TrRowPut(ulong id, ulong[] v) { return !(Sims3.SimIFace.GameUtils.IsOnVacation() || Sims3.SimIFace.GameUtils.IsUniversityWorld() || Sims3.SimIFace.GameUtils.IsFutureWorld()) && RowPut("trip", id, v); }
+        static bool TrRowDel(ulong id) { return RowRemove("trip", id); }
+        static void TrDrop(ulong id) { sTr.Remove(id); sTrRows.End(id); }
+        static bool sTrRead;   // this world's rows are restored
+        static long sTrReadTried;
+        static int sTrReadN, sTrReadWait, sTrReadBad;
+        // world quit / reset: memory only, the rows belong to the save
+        static void TrWorldReset() { sTr.Clear(); sTrRows.Clear(); sTrRead = false; sTrReadTried = 0; sTrReadN = sTrReadWait = sTrReadBad = 0; }
+        static int sTrLines, sTrNav;
         static void TrLine(string s) { if (sTrLines++ < 400) DiagLine("recloud tied-resume " + s); }
         static string TrWho(ulong id, ulong lot) { return " sim=" + id + " lot=0x" + lot.ToString("X16"); }
-
-        // just before a cancel: keep a guest's or opportunity target's visit; any other errand is only logged by class
-        static void TrCapture(Sim s, bool errand, ulong lot)
+        // world totals for a game test, on every counted line (they count past the line cap)
+        const int kTrNKept = 0, kTrNResumed = 1, kTrNRefused = 2, kTrNDropped = 3, kTrNHeld = 4;
+        static readonly int[] sTrN = new int[5];
+        static void TrCounted(int k, string s)
         {
-            if (!errand || !ShortcutOn("cloudedrecloudtiedcancel")) return;
+            sTrN[k]++;
+            TrLine(s + " totals=kept:" + sTrN[0] + ",resumed:" + sTrN[1] + ",refused:" + sTrN[2] + ",dropped:" + sTrN[3] + ",held:" + sTrN[4]);
+        }
+
+        // what a cancel of s would lose that TrStep cannot push again (null = nothing): a GoHereWith walk, another way to a lot,
+        // a second visit, or a pushed / higher action. RxCancel and RtNcCancel then do not cancel.
+        static string TrLost(Sim s)
+        {
+            if (s.Autonomy.SituationComponent.InSituationOfType(typeof(Sims3.Gameplay.Objects.Vehicles.GoHereWithSituation))) return "GoHereWithSituation";
+            List<InteractionInstance> q = new List<InteractionInstance>();
+            foreach (InteractionInstance i in s.InteractionQueue.InteractionList) if (i != null) q.Add(i);
+            bool[] visit = new bool[q.Count], auto = new bool[q.Count], above = new bool[q.Count];
+            object[] to = new object[q.Count];
+            for (int n = 0; n < q.Count; n++)
+            {
+                to[n] = q[n].Target as Sims3.Gameplay.Core.Lot;
+                visit[n] = to[n] != null && (q[n] is VisitLot || q[n] is VisitCommunityLot);
+                auto[n] = q[n].Autonomous; above[n] = q[n].GetPriority().Level > InteractionPriorityLevel.Autonomous;
+            }
+            int lost = RecloudCore.TripLostAt(visit, to, auto, above);
+            return lost < 0 ? null : q[lost].GetType().Name;
+        }
+
+        // just before a cancel: keep the Sim's visit; a queue without one is only logged by class
+        static bool TrCapture(Sim s, ulong lot)
+        {
             try
             {
                 ulong id = s.SimDescription.SimDescriptionId;
@@ -223,36 +267,72 @@ namespace Ts3Fixes
                 if (t != null)
                 {
                     t.Old = old; sTr[id] = t;
+                    sTrRows.Put(id, RecloudCore.TripPack(t, t.At));
                     Sims3.Gameplay.Core.Lot dest = LotManager.GetLot(t.Dest);
-                    TrLine("kept" + TrWho(id, lot) + " dest=0x" + t.Dest.ToString("X16") + " kind=" + (dest != null && dest.IsCommunityLot ? "community" : "residential"));
+                    TrCounted(kTrNKept, "kept" + TrWho(id, lot) + " dest=0x" + t.Dest.ToString("X16") + " kind=" + (dest != null && dest.IsCommunityLot ? "community" : "residential"));
                 }
                 // a kept trip whose cancelled visit is gone already is not an errand of its own
-                else if (old.Count > 0 && !sTr.ContainsKey(id)) TrLine("not-a-visit" + TrWho(id, lot) + " interaction=" + acts);
+                else if (old.Count > 0 && !sTr.ContainsKey(id) && sTrNav++ < 50) TrLine("not-a-visit" + TrWho(id, lot) + " interaction=" + acts);
             }
             catch (Sims3.SimIFace.ResetException) { throw; }
-            catch (Exception x) { TrLine("capture threw " + x.GetType().Name); }
+            catch (Exception x) { TrLine("capture threw " + x.GetType().Name); return false; }   // no capture, no cancel: the lot waits
+            return true;
         }
+        // the cancel threw: the Sim may still be on its way, so nothing is pushed
+        static void TrForget(Sim s) { try { TrDrop(s.SimDescription.SimDescriptionId); } catch (Exception) { } }
 
-        static long sTrHeld;   // since when TrStep is held (pause, build/buy, save): given back to the trips' clocks
+        static long sTrHeld, sTrLast;   // since when TrStep is held (pause, build/buy, save): given back to the trips' clocks
 
         // CbStep: give a kept trip back, or drop it
         static void TrStep()
         {
-            if (sTr.Count == 0) { sTrHeld = 0; return; }
-            if (!ShortcutOn("cloudedrecloudtiedcancel")) { sTr.Clear(); return; }
+            if (sTr.Count == 0) { sTrHeld = 0; if (sTrRead || !RowsReady()) return; }
             if (!Sims3.Gameplay.GameStates.IsLiveState || Sims3.Gameplay.GameStates.IsBuildBuyLikeState || RcPaused() || sSaveBarrier || SaveInProgress()) { if (sTrHeld == 0) sTrHeld = CbNowUs(); return; }
             if (sTrHeld != 0)
             {
                 long now = CbNowUs();
-                foreach (Trip t in sTr.Values) t.At = RecloudCore.TripUnheld(t.At, sTrHeld, now);
+                foreach (Trip t in sTr.Values) RecloudCore.TripUnhold(t, sTrHeld, now);
                 sTrHeld = 0;
             }
+            if (!sTrRead && RowsReady()) TrRestore();
+            long step = CbNowUs();
+            if (step - sTrLast < 1000000L) return;   // once a second; the hold above is seen every step
+            sTrLast = step;
             foreach (ulong id in new List<ulong>(sTr.Keys))
             {
                 try { TrOne(id, sTr[id]); }
                 catch (Sims3.SimIFace.ResetException) { throw; }
-                catch (Exception x) { TrLine("dropped" + TrWho(id, sTr.ContainsKey(id) ? sTr[id].Lot : 0) + " reason=threw " + x.GetType().Name); sTr.Remove(id); }
+                catch (Exception x) { TrCounted(kTrNDropped, "dropped" + TrWho(id, sTr.ContainsKey(id) ? sTr[id].Lot : 0) + " reason=threw " + x.GetType().Name); TrDrop(id); }
             }
+        }
+
+        // once per world, live and not saving (TrStep's hold): rows of the loaded save back into sTr. TrOne checks them.
+        static void TrRestore()
+        {
+            long now = CbNowUs();
+            if (sTrReadTried != 0 && now - sTrReadTried < 1000000L) return;
+            sTrReadTried = now;
+            try
+            {
+                List<ulong> ids = RowKeys("trip");
+                if (ids == null) return;   // not read: again in a second
+                foreach (ulong id in ids)
+                {
+                    if (sTr.ContainsKey(id)) continue;   // a live trip is newer than its row
+                    ulong[] v;
+                    RowState st = RowGet("trip", id, out v);
+                    if (st == RowState.NotReady) return;
+                    Trip t = new Trip { Old = new List<InteractionInstance>() };
+                    if (st != RowState.Ok || !RecloudCore.TripUnpack(v, now, t) || !sTrRows.Take(id)) { sTrRows.End(id); sTrReadBad++; continue; }
+                    sTr[id] = t; sTrReadN++;
+                    SimDescription d = SimDescription.Find(id);
+                    if (d != null && d.CreatedSim == null) sTrReadWait++;
+                }
+                sTrRead = true;
+            }
+            catch (Sims3.SimIFace.ResetException) { throw; }
+            catch (Exception x) { sTrRead = true; TrLine("restore threw " + x.GetType().Name); }
+            if (sTrReadN + sTrReadBad > 0) DiagLine("recloud tied-resume restored n=" + sTrReadN + " waiting n=" + sTrReadWait + " dropped n=" + sTrReadBad);
         }
 
         static void TrOne(ulong id, Trip t)
@@ -260,6 +340,13 @@ namespace Ts3Fixes
             SimDescription d = SimDescription.Find(id);
             Sim s = d == null ? null : d.CreatedSim;
             Sims3.Gameplay.Core.Lot dest = LotManager.GetLot(t.Dest);
+            if (t.LoadedAt != 0)
+            {
+                long at = CbNowUs();
+                int w = RecloudCore.TripRestored(d != null, s != null && s.InteractionQueue != null, at - t.At, at - t.LoadedAt);
+                if (w == RecloudCore.kTrWait) { sTrRows.Put(id, RecloudCore.TripPack(t, at)); return; }
+                if (w == RecloudCore.kTrResume) t.LoadedAt = 0;
+            }
             bool gone = s == null || s.HasBeenDestroyed || s.InteractionQueue == null || Fp.Parked(id) || dest == null;
             bool cancelling = false; string other = null;
             if (!gone)
@@ -270,13 +357,18 @@ namespace Ts3Fixes
                     else if (RecloudCore.TripOtherWork(i.Autonomous, i.GetPriority().Level > InteractionPriorityLevel.Autonomous, i is VisitLot || i is VisitCommunityLot)) other = i.GetType().FullName;
                 }
             long now = CbNowUs();
+            if (RecloudCore.TripThere(gone, cancelling, !gone && s.LotCurrent == dest)) { TrDrop(id); TrCounted(kTrNDropped, "dropped" + TrWho(id, t.Lot) + " dest=0x" + t.Dest.ToString("X16") + " reason=already-there"); return; }
             int a = RecloudCore.TripStep(t, gone, !gone && IsPlayerSim(s), cancelling, other != null, sRcLots.ContainsKey(t.Lot), sRcJob != null || sRcSlice != null, now);
-            if (a == RecloudCore.kTrWait) return;
-            sTr.Remove(id);
+            if (a == RecloudCore.kTrWait) { sTrRows.Put(id, RecloudCore.TripPack(t, now)); return; }
+            TrDrop(id);
             string who = TrWho(id, t.Lot) + " dest=0x" + t.Dest.ToString("X16") + " after-s=" + (now - t.At) / 1000000L + " lot-was-out=" + (t.WasOut ? 1 : 0);
             string no;
-            if (a == RecloudCore.kTrResume) TrLine(FsvPush(s, dest, true, out no) ? "resumed" + who : "refused" + who + " reason=" + no);
-            else TrLine("dropped" + who + " reason=" + (a == RecloudCore.kTrGone ? "sim-or-lot-gone" : a == RecloudCore.kTrPlayer ? "household-or-selected"
+            if (a == RecloudCore.kTrResume)
+            {
+                if (FsvPush(s, dest, true, out no)) TrCounted(kTrNResumed, "resumed" + who);
+                else TrCounted(kTrNRefused, "refused" + who + " reason=" + no);
+            }
+            else TrCounted(kTrNDropped, "dropped" + who + " reason=" + (a == RecloudCore.kTrGone ? "sim-or-lot-gone" : a == RecloudCore.kTrPlayer ? "household-or-selected"
                 : a == RecloudCore.kTrExpired ? "expired" : "other-work interaction=" + other));
         }
 

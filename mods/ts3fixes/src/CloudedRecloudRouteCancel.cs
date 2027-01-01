@@ -10,7 +10,7 @@ namespace Ts3Fixes
     // across it, tied or game-op route to it) gets EA's CancelAllInteractions; the lot waits "(retry)" until the Sim is free.
     public static partial class Fixes
     {
-        sealed class RxTry { public int N; public long At; public bool Said; }
+        sealed class RxTry { public int N; public long At; public bool Said, Held; }
         static readonly Dictionary<string, RxTry> sRx = new Dictionary<string, RxTry>();   // per Sim and lot; cleared at 512
 
         // true = the lot waits for this Sim's cancel; false = the caller keeps its refusal
@@ -34,6 +34,12 @@ namespace Ts3Fixes
                     if (!e.Said) { e.Said = true; DiagLine("recloud route-cancel-limit" + who + " cancels=" + e.N + " wait=10min"); }
                     return false;
                 }
+                string lost = TrLost(s);
+                if (lost != null)
+                {
+                    if (!e.Held) { e.Held = true; TrCounted(kTrNHeld, "held" + who + " interaction=" + lost); }
+                    return false;
+                }
                 if (e.N >= RecloudCore.kRxMax) { e.N = 0; e.Said = false; }
                 string act = "none";
                 bool ok = false;
@@ -41,12 +47,12 @@ namespace Ts3Fixes
                 {
                     InteractionInstance i = s.InteractionQueue.GetCurrentInteraction();
                     if (i != null) act = i.GetType().Name;
-                    TrCapture(s, sRtNc[s].Errand, lot.LotId);
+                    if (!TrCapture(s, lot.LotId)) return false;
                     s.InteractionQueue.CancelAllInteractions();
                     ok = true;
                 }
                 catch (Sims3.SimIFace.ResetException) { throw; }
-                catch (Exception) { }
+                catch (Exception) { TrForget(s); }
                 e.N++; e.At = t0;   // a failed cancel counts too: it is tried again at a later scan, not for ever
                 DiagLine("recloud route-cancel-npc" + who + " interaction=" + act + " try=" + e.N + " cancel=" + (ok ? "ea" : "failed") + " ms=" + (CbNowUs() - t0) / 1000.0);
                 return true;

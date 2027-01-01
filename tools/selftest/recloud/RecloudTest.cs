@@ -271,8 +271,57 @@ static class RecloudTest
     static RecloudCore.TripRec Trip(ulong dest) { return new RecloudCore.TripRec { Dest = dest, Lot = 1, At = 0 }; }
     // TripStep(rec, gone, player, cancelling, busy, lotOut, attempt, now)
     static int Tr(RecloudCore.TripRec r, bool lotOut, long now) { return RecloudCore.TripStep(r, false, false, false, false, lotOut, false, now); }
+    static Dictionary<ulong, ulong[]> sRowsT = new Dictionary<ulong, ulong[]>();
+    static bool RowPutT(ulong id, ulong[] v) { sRowsT[id] = v; return true; }
+    static bool RowPutFail(ulong id, ulong[] v) { return false; }
+    static bool RowDelT(ulong id) { return sRowsT.Remove(id); }
+    static bool Un(ulong[] v) { return RecloudCore.TripUnpack(v, 0, new RecloudCore.TripRec()); }
+    static void TripRowsTest()
+    {
+        long end = RecloudCore.kCancelKeptUs, extra = RecloudCore.kTrLoadWaitUs;
+        RecloudCore.TripRec s = new RecloudCore.TripRec { Dest = 7, Lot = 9, At = 100, WasOut = true };
+        ulong[] v = RecloudCore.TripPack(s, 100 + 5000000L);
+        RecloudCore.TripRec l = new RecloudCore.TripRec();
+        Chk(RecloudCore.TripUnpack(v, 2000, l) && l.Dest == 7 && l.Lot == 9 && l.WasOut && l.LoadedAt == 2000 && l.At == 2000 - 5000000L, "trip row: round trip keeps the time left");
+        Chk(RecloudCore.TripPack(s, 100 + end + 1)[4] == 0 && RecloudCore.TripPack(s, 0)[4] == (ulong)end, "trip row: time left stays in range");
+        Chk(!Un(null) && !Un(new ulong[] { 1, 7, 9, 0 }) && !Un(new ulong[] { 1, 7, 9, 0, 1, 0 }), "trip row: short or long refused");
+        Chk(!Un(new ulong[] { 0, 7, 9, 0, 1 }) && !Un(new ulong[] { 2, 7, 9, 0, 1 }), "trip row: other version refused");
+        Chk(!Un(new ulong[] { 1, 0, 9, 0, 1 }) && !Un(new ulong[] { 1, 7, 0, 0, 1 }) && !Un(new ulong[] { 1, 7, 9, 2, 1 }) && !Un(new ulong[] { 1, 7, 9, 0, (ulong)end + 1 }), "trip row: damaged refused");
+        Chk(RecloudCore.TripRestored(false, false, 0, 0) == RecloudCore.kTrGone, "trip restore: no such Sim description");
+        Chk(RecloudCore.TripRestored(true, false, end - 1, extra) == RecloudCore.kTrWait && RecloudCore.TripRestored(true, false, end, extra - 1) == RecloudCore.kTrWait, "trip restore: an unspawned Sim waits");
+        Chk(RecloudCore.TripRestored(true, false, end, extra) == RecloudCore.kTrGone, "trip restore: the wait ends");
+        Chk(RecloudCore.TripRestored(true, true, end, extra) == RecloudCore.kTrResume, "trip restore: a spawned Sim goes to the live checks");
+        Chk(RecloudCore.TripThere(false, false, true) && !RecloudCore.TripThere(false, false, false) && !RecloudCore.TripThere(true, false, true) && !RecloudCore.TripThere(false, true, true), "trip restore: already there");
+        Chk(RecloudCore.TripStep(l, false, true, false, false, false, false, 2000) == RecloudCore.kTrPlayer, "trip restore: household now");
+        RecloudCore.TripRows rows = new RecloudCore.TripRows(RowPutT, RowDelT);
+        for (ulong i = 1; i <= (ulong)RecloudCore.kTrRowCap + 1; i++) rows.Put(i, v);
+        Chk(rows.Count == 40 && sRowsT.Count == 40 && !rows.Take(99) && rows.Take(1), "trip rows: capped");
+        rows.Put(41, v);
+        Chk(rows.Unsaved == 1, "trip rows: a trip over the cap is counted once");
+        rows.End(41);
+        Chk(rows.Unsaved == 0, "trip rows: an ended trip is not counted");
+        v = RecloudCore.TripPack(s, 100); rows.Put(1, v);
+        Chk(sRowsT[1] == v, "trip rows: a full set still updates its own");
+        rows.End(1);
+        Chk(rows.Count == 39 && !sRowsT.ContainsKey(1), "trip rows: the row goes when the trip ends");
+        rows.Clear();
+        Chk(rows.Count == 0 && sRowsT.Count == 39, "trip rows: world quit keeps the rows");
+        sRowsT[500] = v; rows.End(500);
+        Chk(!sRowsT.ContainsKey(500), "trip rows: an ended trip removes a row not yet taken");
+        RecloudCore.TripRows bad = new RecloudCore.TripRows(RowPutFail, RowDelT);
+        bad.Put(1, v);
+        bad.Put(1, v);
+        Chk(bad.Count == 0 && bad.Unsaved == 1, "trip rows: a failed put is not a row, and is counted once");
+        RecloudCore.TripRec h = new RecloudCore.TripRec();
+        RecloudCore.TripUnpack(new ulong[] { 1, 7, 9, 0, 0 }, 1000, h);
+        long after = 2000 + 2 * extra;
+        RecloudCore.TripUnhold(h, 2000, after);
+        Chk(RecloudCore.TripRestored(true, false, after - h.At, after - h.LoadedAt) == RecloudCore.kTrWait, "trip restore: a pause does not use up the wait after load");
+    }
+
     static void TripResume()
     {
+        TripRowsTest();
         long up = RecloudCore.kTrGiveUpUs, end = RecloudCore.kCancelKeptUs;
         RecloudCore.TripRec r = Trip(2);
         Chk(Tr(r, false, 1) == RecloudCore.kTrWait && Tr(r, true, 2) == RecloudCore.kTrResume, "tied resume: after the lot is out");
@@ -284,7 +333,8 @@ static class RecloudTest
         Chk(Tr(r, true, 1) == RecloudCore.kTrWait && Tr(r, true, up) == RecloudCore.kTrWait, "tied resume: not to the lot while it is out");
         Chk(Tr(r, false, up + 1) == RecloudCore.kTrResume, "tied resume: when the destination comes back in");
         r = Trip(1);
-        Chk(Tr(r, false, up) == RecloudCore.kTrWait && Tr(r, false, end) == RecloudCore.kTrExpired, "tied resume: a destination that never goes out waits for expiry");
+        Chk(Tr(r, false, up) == RecloudCore.kTrWait && Tr(r, false, end) == RecloudCore.kTrResume, "trip resume: a destination that never goes out is given back at expiry");
+        Chk(RecloudCore.TripStep(Trip(1), false, false, true, false, false, false, end) == RecloudCore.kTrExpired && RecloudCore.TripStep(Trip(1), false, false, false, true, false, false, end) == RecloudCore.kTrExpired, "trip resume: still cancelling or busy at expiry is dropped");
         r = Trip(1); Tr(r, true, 1);
         Chk(Tr(r, true, end) == RecloudCore.kTrExpired, "tied resume: expired");
         Chk(RecloudCore.TripStep(Trip(2), true, false, false, false, false, false, 1) == RecloudCore.kTrGone, "tied resume: Sim gone");
@@ -293,6 +343,16 @@ static class RecloudTest
         Chk(RecloudCore.TripStep(Trip(2), false, false, true, false, true, false, 1) == RecloudCore.kTrWait, "tied resume: the cancel is not done yet");
         Chk(!RecloudCore.TripOtherWork(true, false, false), "tied resume: an autonomous action is not other work");
         Chk(RecloudCore.TripOtherWork(false, false, false) && RecloudCore.TripOtherWork(true, true, false) && RecloudCore.TripOtherWork(true, false, true), "tied resume: a pushed, a higher or a visit action is other work");
+        Chk(!RecloudCore.TripLost(true, false, true, false, true), "trip kept: one visit, pushed or not, is pushed again");
+        Chk(!RecloudCore.TripLost(false, false, false, true, false), "trip kept: the Sim's own autonomous action comes back by itself");
+        Chk(RecloudCore.TripLost(true, true, true, true, false), "trip lost: a second visit elsewhere");
+        Chk(RecloudCore.TripLost(false, false, true, true, false), "trip lost: another way to a lot");
+        Chk(RecloudCore.TripLost(false, false, false, false, false) && RecloudCore.TripLost(false, false, false, true, true), "trip lost: a pushed or higher action");
+        Chk(RecloudCore.TripStep(Trip(1), false, false, false, false, false, true, end) == RecloudCore.kTrWait, "trip resume: not pushed at a lot being clouded");
+        object a = new object(), b = new object();
+        bool[] yy = { true, true }, nn = { false, false };
+        Chk(RecloudCore.TripLostAt(yy, new object[] { a, a }, nn, nn) == -1, "trip walk: two visits to one lot are kept");
+        Chk(RecloudCore.TripLostAt(yy, new object[] { a, b }, nn, nn) == 1, "trip walk: a second visit elsewhere is lost");
         Chk(RecloudCore.TripUnheld(5, 10, 100) == 5 + 90 && RecloudCore.TripUnheld(50, 10, 100) == 100, "tied resume: held time is not counted");
     }
 
