@@ -33,3 +33,15 @@ Household Sim and an NPC in one rabbit hole (also a combo hole), lot or far path
   the lot is not clouded with the NPC on it.
 - After the household Sim leaves (within 5 s of the next pass): `clouded-desim: fade sim=<npc>` or `far-take`.
 - Combo hole, NPC faded while entering: `clouded-desim: hole-deadref removed=1`, no gone Sim left in the list at save.
+
+## 2027-01-01 second pass (stopped at the context limit)
+Done: merged bugfix/rhdoor-review-0101 (theirs for the City Hall lines in sites.json); ae6eab310e guards.
+- Watchdog (RouteFixes Act = cases 46-49, and Check fade/send home) and hiddenroomnpc (HrMoveOut) ask UdHoleHeld first; retried, no try or daily reset spent.
+- T4 ClearArea placeholder: not needed (Sim.Placeholder extends GameObject, IL EA 1.69; never in ActorsUsingMe). Demote itself needs AtHome and OnHomeLot.
+- Left as EA does them: elevator failsafe (Batch582bLogic 331/436, CompatResolve 536), boat GetOut end state. Not reviewed: OutfitWait 541, CloudedOtherSimsDeath 159/204, FarSchoolBus 496, FarSimPark fallbacks.
+- unloaddesim run.ts --mutate: 159 mutants killed, 3 new hole pins.
+
+To do:
+1. Job `rhreset-household-hole` (not started). Base: repros.json `rhcloud-inside-household-sv-0101` up to `clock_hour 10`, then `rh_inside` snap (an NPC line hh=0 gives the hole as target=). Household Sim into that hole: `do_interaction` {target, interaction: visit} (FindTarget in ts3agent ControlHandlers.cs:477; check how Util.FindObject takes an id) or EA's VisitRabbitHole as in ForceRhTryBabyHandlers.cs. Asking the far take for that NPC needs a new test-only op: FarRhEaCheck.cs modes calling FxTakeForUnload(npc, 0, 0, out refuse), refusing IsPlayerSim. Log to match: "clouded-desim: hole-held sim=<name> why=household in the hole". Then chain 17 queue list, chains doc, regexCases, sweep-* last.
+2. Compile ts3fixes and ts3agent on EA 1.69 and Steam 1.67 (NOT done since ae6eab310e); suites with mutants rhcloud, householdexempt, farsimt4, farsceneact; fix-repro-check, fixes-require, interaction-sweep-report --self-check, test-audit.
+Untracked leftover `.rh-edit.py` in the worktree root (delete was refused by a hook).
