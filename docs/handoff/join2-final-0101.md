@@ -123,3 +123,15 @@ Native builds on 1fcbd0e5cb (2027-01-01), all rc 0: Steam `build.cmd` (Steam sel
 `build-retail.cmd`, EA asi and EA selftest ("selftest ok", `_selftest-logs/join2-final4-0101-native.cmd ea`). Logs
 `join2-final4-0101-native-{steam,ea,retail}.log`. The suite run of 10:52-11:14 stands (no suite source changed since). Only
 `--path-loads` is left.
+
+## Fifth agent (2027-01-01): npc-trip-minors and the Jig test tooling
+
+- Merged bugfix/npc-trip-minors-0101 @ afadca5263 as 83b93e782e: no conflict, no added or removed line of either parent lost.
+- Cherry-picked the 14 Jig commits (af9c1fe379 .. 29ff269e19), harness and docs only; mods/ and native/ unchanged by them, native/
+  unchanged against 5273da479b, so the native builds above still stand.
+  - queue.ts: join2's three lines kept, `noRoutes` added. Union in the change ledger, ai-usage, index and PLAN.
+  - Left out: the Jig note in docs/handoff/savematrix-camera-ring-1231.md (that doc is not on this branch).
+  - docs/data/fix-ledger.jsonl is as before the picks: the merge had brought in one row of another lane.
+  - docs/51 and docs/1016 are not touched by the picks, so no new double section numbers.
+- Checks: `_selftest-logs/join2-final5-0101-checks.sh`, results in `join2-final5-0101-summary.txt` next to it.
+- Left: `--path-loads` (another agent's branch), full selftest, gate, game run.
