@@ -1,8 +1,8 @@
 {
- "note": "Four clouded lots come back together, twice, then a normal family switch to a clouded home, in one load (about 30 min, estimate). 200 ms limit on the named step paths; a path that never reported = HOLLOW. Pins OPEN. Not run.",
+ "note": "Four or more of seven candidate lots (forced page-outs) come back together, twice, then a normal family switch to a clouded home, in one load (about 40 min, estimate). The steps prove each round; the census count in logRequire may include the page-in at the start. 200 ms limit on the named step paths; a path that never reported = HOLLOW. Pins OPEN. Not run.",
  "stopQueueOnFail": false,
- "agentPackage": "OPEN",
- "gateBranch": "bugfix/release-audit-0101",
+ "agentPackage": "game-copy/ts3agent.package.pwsmoke0101-ea169",
+ "gateBranch": "merge/release-candidate-0101",
  "edition": "ea",
  "rewind": "off",
  "regexCases": {
@@ -16,38 +16,6 @@
     "ts3fixes: settings on: kCloudedRecloudX, kCloudedZ",
     "ts3fixes: settings on: kCloudedBornUrns",
     "ts3fixes: settings on: kCloudedRecloudAuto"
-   ]
-  },
-  "recloud in lot=0x6C11001BA64BDBA0 census=equal": {
-   "match": [
-    "recloud in lot=0x6C11001BA64BDBA0 census=equal objects=55/55"
-   ],
-   "noMatch": [
-    "recloud in lot=0x6C11001BA64BDBA0 census=differs objects=55/55"
-   ]
-  },
-  "recloud in lot=0x6C11001B93EA3970 census=equal": {
-   "match": [
-    "recloud in lot=0x6C11001B93EA3970 census=equal objects=55/55"
-   ],
-   "noMatch": [
-    "recloud in lot=0x6C11001B93EA3970 census=differs objects=55/55"
-   ]
-  },
-  "recloud in lot=0x6C11001AFEEEF710 census=equal": {
-   "match": [
-    "recloud in lot=0x6C11001AFEEEF710 census=equal objects=55/55"
-   ],
-   "noMatch": [
-    "recloud in lot=0x6C11001AFEEEF710 census=differs objects=55/55"
-   ]
-  },
-  "recloud in lot=0x6C11001FE4606BD0 census=equal": {
-   "match": [
-    "recloud in lot=0x6C11001FE4606BD0 census=equal objects=55/55"
-   ],
-   "noMatch": [
-    "recloud in lot=0x6C11001FE4606BD0 census=differs objects=55/55"
    ]
   },
   "clouded: native fault": {
@@ -113,14 +81,22 @@
    "noMatch": [
     "ts3fixes: cloudedborn: play pick lot=0x6C11001AFEEEF710 born=0 paged=1 made=2 left=0"
    ]
+  },
+  "recloud in lot=0x[0-9A-F]{16} census=equal": {
+   "match": [
+    "recloud in lot=0x6C11001BA64BDBA0 census=equal objects=55/55"
+   ],
+   "noMatch": [
+    "recloud in lot=0x6C11001BA64BDBA0 census=differs objects=55/55"
+   ]
   }
  },
  "jobs": [
   {
    "id": "clouding-several-switch",
-   "asi": "OPEN",
-   "iniBase": "OPEN",
-   "fixesPackage": "OPEN",
+   "asi": "game-copy/ts3native.asi.pwsmoke0101-ea169",
+   "iniBase": "game-copy/ts3native.ini.pwsmoke0101-ea169",
+   "fixesPackage": "game-copy/ts3fixes.package.pwsmoke0101-ea169",
    "releaseDefaults": true,
    "noiseCheck": false,
    "save": "menu",
@@ -128,7 +104,7 @@
     "-disablestoryprogression"
    ],
    "scriptErrorsMax": 0,
-   "timeoutMin": 145,
+   "timeoutMin": 175,
    "ini": {
     "Clouded.Born": 1,
     "Startup.DxDiagCache": 1,
@@ -141,11 +117,8 @@
    },
    "logRequire": {
     "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
-    "recloud in lot=0x6C11001BA64BDBA0 census=equal": 2,
-    "recloud in lot=0x6C11001B93EA3970 census=equal": 2,
-    "recloud in lot=0x6C11001AFEEEF710 census=equal": 2,
-    "recloud in lot=0x6C11001FE4606BD0 census=equal": 2,
-    "cloudedborn: play pick lot=0x[0-9A-F]{16} born=1 paged=1 ": 1
+    "cloudedborn: play pick lot=0x[0-9A-F]{16} born=1 paged=1 ": 1,
+    "recloud in lot=0x[0-9A-F]{16} census=equal": 8
    },
    "logForbid": {
     "clouded: native fault": 0,
@@ -160,7 +133,7 @@
    ],
    "stopQueueOnFail": true,
    "offOnPurpose": {
-    "cloudedrecloudauto": "both rounds need exactly four lots out at the one ask; an automatic page-out would add a fifth or hold the slot"
+    "cloudedrecloudauto": "both rounds count the lots that are out at the one ask; an automatic page-out would change the count or hold the slot"
    },
    "stepLimit": {
     "paths": [

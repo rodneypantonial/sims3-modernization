@@ -1438,6 +1438,7 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - `docs/handoff/pagewriter-join2-0101.md`: Lane pagewriter-join2-0101: merge of 2b65a396ae into the page writer branch (2027-01-01).
 - `docs/handoff/pw-duet-n-0101.md`: Lane pw-duet-n-0101: recheck findings N1, N2, N3, 8, 10 of the own page writer (2027-01-01).
 - `docs/handoff/pw-join-1231.md`: Page writer join: hand-off (merge/pagewriter-join-1231).
+- `docs/handoff/pw-smoke-0101.md`: Page writer shadow smoke on EA 1.69: runbook (gate rule, start, where the pairs land, compare command). Queue pw-shadow-smoke-0101-ea, set pwsmoke0101-ea169.
 - `docs/handoff/pw-joined-review-0101.md`: Review findings on the joined page writer (2027-01-01).
 - `docs/handoff/pw-natbodies-0101.md`: Page writer native bodies, handoff (2027-01-01).
 - `docs/handoff/pw-slice-0101.md`: pw-slice 0101: drop record for our own lot page writer.

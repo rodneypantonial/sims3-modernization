@@ -1,8 +1,8 @@
 {
  "note": "L6 far wake (from clouding-gap-b-rerun4-1220 gapb-farwake). NOT RUN. OPEN for the merger: build set, pins (every OPEN), native version read-back.",
- "gateBranch": "merge/clouding-final-1231",
+ "gateBranch": "merge/release-candidate-0101",
  "edition": "ea",
- "agentPackage": "game-copy/ts3agent.package.OPEN-ea169",
+ "agentPackage": "game-copy/ts3agent.package.pwsmoke0101-ea169",
  "rewind": "off",
  "independentJobs": true,
  "auditWaive": {
@@ -218,10 +218,10 @@
     "cloudedrecloudauto": "measures the far wake of one held NPC home after a camera wake; a background take-out would hold the single re-cloud slot or wake and take other homes during the hold"
    },
    "note": "forced setup, real wake. [est 14 min] L6 far wake only, unloaddesimfarwake on and unloaddesimfarblock off as shipped: resident held on one clouded NPC home, camera wake; a held take that never wakes = FAIL. Proves the wake, not the 250 m limit.",
-   "asi": "game-copy/ts3native.asi.OPEN-ea169",
-   "iniBase": "game-copy/ts3native.ini.OPEN-ea169",
-   "fixesPackage": "game-copy/ts3fixes.package.OPEN-ea169",
-   "pinReason": "OPEN: release candidate build of merge/clouding-final-1231",
+   "asi": "game-copy/ts3native.asi.pwsmoke0101-ea169",
+   "iniBase": "game-copy/ts3native.ini.pwsmoke0101-ea169",
+   "fixesPackage": "game-copy/ts3fixes.package.pwsmoke0101-ea169",
+   "pinReason": "candidate set pwsmoke0101-ea169 (built from 7bceeaf3b4); repin before the run of the final build",
    "releaseDefaults": true,
    "save": "menu",
    "gameArgs": [

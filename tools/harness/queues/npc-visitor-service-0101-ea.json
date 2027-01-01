@@ -1,7 +1,7 @@
 {
   "note": "NOT RUN. Repin first (final-repin-1231.js). Burglar, repo man and service Sims on a far lot. Stress: the spawn and the service orders are forced. The switches ship off: the repro turns them on and reads them back.",
-  "gateBranch": "fold/clouding-final-1231",
-  "agentPackage": "OPEN",
+  "gateBranch": "merge/release-candidate-0101",
+  "agentPackage": "game-copy/ts3agent.package.pwsmoke0101-ea169",
   "rewind": "off",
   "rewindReason": "each job starts a new game",
   "independentJobs": true,
@@ -80,10 +80,10 @@
         "repro": "npctrip-osvisitor-sv"
       },
       "timeoutMin": 86,
-      "asi": "OPEN",
-      "iniBase": "OPEN",
-      "fixesPackage": "OPEN",
-      "agentPackage": "OPEN",
+      "asi": "game-copy/ts3native.asi.pwsmoke0101-ea169",
+      "iniBase": "game-copy/ts3native.ini.pwsmoke0101-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.pwsmoke0101-ea169",
+      "agentPackage": "game-copy/ts3agent.package.pwsmoke0101-ea169",
       "logRequire": {
         "other-sims: type=\\S+ sim=.+ act=settle ": 2
       }
@@ -112,10 +112,10 @@
         "repro": "npctrip-service-sv"
       },
       "timeoutMin": 116,
-      "asi": "OPEN",
-      "iniBase": "OPEN",
-      "fixesPackage": "OPEN",
-      "agentPackage": "OPEN",
+      "asi": "game-copy/ts3native.asi.pwsmoke0101-ea169",
+      "iniBase": "game-copy/ts3native.ini.pwsmoke0101-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.pwsmoke0101-ea169",
+      "agentPackage": "game-copy/ts3agent.package.pwsmoke0101-ea169",
       "logRequire": {
         "other-sims: type=\\S+ sim=.+ act=left ": 3
       }
