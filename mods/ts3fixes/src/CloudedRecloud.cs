@@ -2353,7 +2353,7 @@ namespace Ts3Fixes
         static bool RcDropPending(ulong id)
         {
 #if TS3_PAGEWRITER
-            if (PwDropping(id)) return true;
+            if (PwBlocks(id)) return true;
 #endif
             RcLot r;
             if (id == sRcRace || !sRcLots.TryGetValue(id, out r) || r.Dropped == null) return false;

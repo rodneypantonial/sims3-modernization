@@ -39,7 +39,7 @@ const pins: Pin[] = [
   ['Global hold off for the alarm capture', (_, p) => p.includes('FpoGlobalRelease(s.Id, true); RcSliceTimers(s);'), 'FpoGlobalRelease(s.Id, true); ', '', 'p'],
   ['seal census leaves the drop list alone', (_, p) => p.includes('RcCensus(lot, null);'), 'RcCensus(lot, null);', 'RcCensus(lot, L.Vector);', 'p'],
   ['own drop running: released refs stay out', r => body(r, 'static void CiOutEnd(').includes('if (PwDropping(id)) return;'), 'if (PwDropping(id)) return;', '', 'r'],
-  ['own drop running: a page-in waits', r => body(r, 'static bool RcDropPending(').includes('if (PwDropping(id)) return true;'), 'if (PwDropping(id)) return true;', '', 'r'],
+  ['own drop running: a page-in waits', r => body(r, 'static bool RcDropPending(').includes('if (PwBlocks(id)) return true;'), 'if (PwBlocks(id)) return true;', '', 'r'],
   ['own drop running: asks the swapped lots', (_, p) => p.includes('Dropping(ulong lot) { return mOut.ContainsKey(lot); }'), 'return mOut.ContainsKey(lot);', 'return false;', 'p'],
   ['a lot that is back in is not booked out', (_, p) => { const b = body(p, 'public bool HalfOut('); return !b.includes('L.Slice') && b.includes('return !LotOut(lot) || RcIsOut(lot);'); }, 'if (!mOut.TryGetValue(lot, out s)) return !LotOut(lot) || RcIsOut(lot);', 'if (!mOut.TryGetValue(lot, out s)) s = L.Slice;', 'p'],
   ['row in, record threw: booked out', (_, p) => /sRcDamaged = true; L\.Slice = null;\n[^}]*RcDropThrew\(s, x\); \}/.test(body(p, 'public bool Swap(')), 'RcDropThrew(s, x);', '', 'p'],
@@ -51,6 +51,8 @@ const pins: Pin[] = [
   ['shadow: off means off', (_, p) => p.includes('if (!ShortcutOn("cloudedownpageshadow")) return false;') && p.includes('return !ShortcutOn("cloudedownpage");'), 'return !ShortcutOn("cloudedownpage");', 'return true;', 'p'],
   ['counted seal for the shadow port only', (_, p) => p.includes('return PwNat.Seal(take); }, Shadow || kSealCounted);') && p.includes('const bool kSealCounted = false;') && p.split('.Shadow = true').length === 2, 'const bool kSealCounted = false;', 'const bool kSealCounted = true;', 'p'],
   ['a page-in finishes our own drop', r => body(r, 'static bool RcSliceFlush(').includes('if (PwFlush(id)) return true;'), 'if (PwFlush(id)) return true;', '', 'r'],
+  ['a booking that throws stops no page-in', (_, p) => p.includes('catch (Exception) { mUnbooked[lot] = true; throw; }') && p.includes('return Dropping(lot) && !mUnbooked.ContainsKey(lot);'), 'mUnbooked[lot] = true; throw;', 'throw;', 'p'],
+  ['paged in: nothing left to book', (_, p) => p.includes('public void Whole(ulong lot) { mOut.Remove(lot); mUnbooked.Remove(lot); }') && p.includes('if (sPwPort != null) sPwPort.Whole(lot);'), 'if (sPwPort != null) sPwPort.Whole(lot);', '', 'p'],
   ['record threw: refused', (_, p) => p.includes('return "drop-record-threw";'), 'return "drop-record-threw";', 'return null;', 'p'],
 ];
 const wires: [string, boolean][] = [
@@ -66,7 +68,7 @@ const wires: [string, boolean][] = [
   ['lost refs read only by the warning', B.split('PwSaveLost(ref lost);').length === 2 && /static void PwSaveWarn[^]{0,200}PwSaveLost\(ref lost\);/.test(B)],
   ['warns once, never stops', /if \(broken > 0 \|\| lost > 0\) SgNotice\([^\n]*SbCopyText\(SbCopyOld\(travel\)\)\);/.test(B) && /static void PwSaveWarn/.test(B) && /catch \(Exception x\) \{ ShortcutLog\("save-barrier: page writer owed threw/.test(B)],
   ['switch 0 makes no adapter', R.split('PwBegin(').length === 2 && /why == null && PwOn\(\)\)\n\s*\{(?:(?!\n {16}\})[^])*?PwBegin\(/.test(R) && /static long PwWaitMs\(ulong id\) \{ return sPwPlay != null && /.test(G)],
-  ['switch 0: nothing to do without an adapter', [/static bool PwBroken\(ulong lot\) \{ return sPwPlay != null && /, /static void PwWhole\(ulong lot\) \{ if \(sPwPlay != null\)/,
+  ['switch 0: nothing to do without an adapter', [/static bool PwBroken\(ulong lot\) \{ return sPwPlay != null && /, /static void PwWhole\(ulong lot\) \{ if \(sPwPlay != null\) [^\n]*if \(sPwPort != null\)/,
     /static void PwTick\(\)\s*\{\s*if \(sPwPlay == null\) return;/, /static void PwLeave\(ulong id, string why\)\s*\{\s*if \(sPwPlay == null\) return;/,
     /static void PwWorldLoad\(\) \{ if \(sPwPlay != null\)[^\n]*if \(sPwPort != null\)/].every(r => r.test(G)) && G.split('new PwPlay(').length === 2 && /static string PwBegin[^]{0,120}new PwPlay\(/.test(G)],
   ['RcOut refuses a broken lot whatever the switch says', /\n {12}if \(PwBroken\(id\)\) return "recloud: REFUSED half out/.test(F)],

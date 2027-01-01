@@ -24,7 +24,9 @@ namespace Ts3Fixes
             public long Live, LastUs;
             readonly Dictionary<ulong, RcSlice> mOut = new Dictionary<ulong, RcSlice>();   // swapped, not finished: a booking is asked again in a later take
             PwGameWorld mWorld;
-            public void WorldGone() { if (mRec != null) mRec.Close(); if (mWorld != null) mWorld.Named = null; mWorld = null; L = null; mOut.Clear(); }   // a load abort calls no closer
+            readonly Dictionary<ulong, bool> mUnbooked = new Dictionary<ulong, bool>();   // a booking of it threw: no page-in waits for the next try
+            public void Whole(ulong lot) { mOut.Remove(lot); mUnbooked.Remove(lot); }   // paged in: nothing is left to book
+            public void WorldGone() { mUnbooked.Clear(); if (mRec != null) mRec.Close(); if (mWorld != null) mWorld.Named = null; mWorld = null; L = null; mOut.Clear(); }   // a load abort calls no closer
 
             public long LiveMs() { return Live / 1000; }
             public long NowUs() { return CbNowUs(); }
@@ -136,6 +138,7 @@ namespace Ts3Fixes
                         DiagLine("pw-own refused lot=0x" + lot.ToString("X16") + ": kept moved id=" + k.Item.ObjectId.Value.ToString("X16"));
                         return false;
                     }
+                mUnbooked.Remove(lot);
                 mOut[lot] = s;   // before the row: once it is in, only the end of the drop or a booking lets go of the lot
                 try
                 {
@@ -177,7 +180,8 @@ namespace Ts3Fixes
                 RcSlice s;
                 // not swapped, or its detach was cancelled: in with no row, or booked by RcGapCancel. Nothing to book
                 if (!mOut.TryGetValue(lot, out s)) return !LotOut(lot) || RcIsOut(lot);
-                RcDropThrew(s, new InvalidOperationException("own page: half out"));
+                try { RcDropThrew(s, new InvalidOperationException("own page: half out")); }
+                catch (Exception) { mUnbooked[lot] = true; throw; }   // still owed (no writer, save warning), tried again
                 mOut.Remove(lot);
                 return true;
             }
@@ -190,6 +194,7 @@ namespace Ts3Fixes
             public int IdsHeld(ulong lot) { List<CloudedIdentityCore.Ref> r; return (sCiOut.TryGetValue(lot, out r) ? r.Count : 0) + (CiUrnsHeld(lot) ? 1 : 0); }
             public long IdsLost() { return sCiDangling + sCiUrnDangling; }
             public bool Dropping(ulong lot) { return mOut.ContainsKey(lot); }
+            public bool Blocks(ulong lot) { return Dropping(lot) && !mUnbooked.ContainsKey(lot); }
             public bool LotOut(ulong lot) { return CbIndex(lot) >= 0; }
             public void Log(string line) { DiagLine(line); }
         }
@@ -260,8 +265,10 @@ namespace Ts3Fixes
         static long PwWaitMs(ulong id) { return sPwPlay != null && PwOn() ? sPwPlay.WaitMs(id) : 0; }
         // from the swap to the end of the drop or its booking: the lot is out, and neither sRcSlice nor sRcLots says so yet
         static bool PwDropping(ulong lot) { return sPwPort != null && sPwPort.Dropping(lot); }
+        // the page-in gates and the trip wait: not for a booking that keeps throwing, the row is the last good copy
+        static bool PwBlocks(ulong lot) { return sPwPort != null && sPwPort.Blocks(lot); }
         static bool PwBroken(ulong lot) { return sPwPlay != null && sPwPlay.Broken(lot); }
-        static void PwWhole(ulong lot) { if (sPwPlay != null) sPwPlay.Whole(lot); }
+        static void PwWhole(ulong lot) { if (sPwPlay != null) sPwPlay.Whole(lot); if (sPwPort != null) sPwPort.Whole(lot); }
         static bool PwFlush(ulong lot)
         {
             if (sPwPlay == null || !sPwPlay.Flush(lot)) return false;
