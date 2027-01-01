@@ -425,6 +425,13 @@ MUTATIONS.push(
   ['trip retry: the row keeps the used wait', 'r.OutUs = (long)v[6];', ''],
   ['trip retry: a pause is not given back twice', 'if (r.Seen != 0) r.Seen = TripUnheld(r.Seen, heldSinceUs, nowUs);', ''],
 );
+MUTATIONS.push(
+  ['trip capture: old throws are forgotten', 'if (now - v[1] >= kTrThrewUs || v[2] != (long)lot) v[0] = 0;', ''],
+  ['trip capture: another lot starts again', ' || v[2] != (long)lot', ''],
+  ['trip capture: the lot is noted', 'v[2] = (long)lot;', ''],
+  ['trip capture: the last throw is noted', 'v[1] = now;', ''],
+  ['trip capture: the throw table is bounded', 'if (t.Count >= 256) t.Clear(); ', ''],
+);
 const text = readFileSync(core, 'utf8').replace(/^[ \t]*\/\/ mutant:.*\r?\n/gm, '');   // the marker lines of run-mutants.ts repeat the anchors
 let bad = 0;
 MUTATIONS.forEach(([name, from, to], i) => {
@@ -584,7 +591,7 @@ console.log(`recloud wiring: ${WIRING.length} call sites ok, ${WIRING.length} mu
   const W2: [string, string, string, string][] = [
     ['tied cancel: the switch off keeps the ties', 'RecloudCore.cs', 'visiting || !free && (', 'visiting || false && ('],
     ['tied cancel: the switch on frees the ties', 'RecloudCore.cs', 'visiting || !free && (', 'visiting || ('],
-    ['tied resume: captured before the trigger cancel', 'CloudedRecloudNpcCancel.cs', 'if (!TrCapture(c.S, lot)) { held++; continue; }', 'TrCapture(c.S, lot);'],
+    ['tied resume: captured before the trigger cancel', 'CloudedRecloudNpcCancel.cs', 'if (!TrCapture(s, lot)) { held++; continue; }', 'TrCapture(s, lot);'],
     ['tied resume: captured before the route cancel', 'CloudedRecloudRouteCancel.cs', 'if (!TrCapture(s, lot.LotId)) return false;', 'TrCapture(s, lot.LotId);'],
     ['trip resume: captured before the re-cloud route cancel', 'CloudedRecloud.cs', 'if (x.S.InteractionQueue != null && (TrHeld(x.S, lot.LotId) || !TrCapture(x.S, lot.LotId))) continue;   // counted in wait', 'TrCapture(x.S, lot.LotId);'],
     ['trip resume: captured before the keeper cancel', 'CloudedRecloud.cs', 'if (x.S.InteractionQueue != null && (TrHeld(x.S, lot.LotId) || !TrCapture(x.S, lot.LotId))) continue;\n                try', 'TrCapture(x.S, lot.LotId);\n                try'],
@@ -607,7 +614,7 @@ console.log(`recloud wiring: ${WIRING.length} call sites ok, ${WIRING.length} mu
     ['npc cancel: the held line is counted once per lot', 'CloudedRecloudNpcCancel.cs', 'if (c.HeldLot != lot) { c.HeldLot = lot; TrCounted(kTrNHeld,', 'if (false) { TrCounted(kTrNHeld,'],
     ['trip resume: a capture that threw is no capture', 'CloudedRecloudNpcCancel.cs', 'return false; }   // no capture, no cancel', '}   // '],
     ['trip resume: a capture that keeps throwing gives up', 'CloudedRecloudNpcCancel.cs', 'if (!RecloudCore.TrCaptureGiveUp(n))', 'if (true)'],
-    ['trip resume: a trigger cancel that threw is forgotten', 'CloudedRecloudNpcCancel.cs', 'catch (Exception) { TrForget(c.S); ', 'catch (Exception) { '],
+    ['trip resume: a trigger cancel that threw is forgotten', 'CloudedRecloudNpcCancel.cs', 'catch (Exception) { TrForget(s); c.At', 'catch (Exception) { c.At'],
     ['trip resume: a route cancel that threw is forgotten', 'CloudedRecloudRouteCancel.cs', 'catch (Exception) { TrForget(s); }', 'catch (Exception) { }'],
     ['trip resume: a Sim already there is not sent again', 'CloudedRecloudNpcCancel.cs', 'TripThere(gone, cancelling, !gone && s.LotCurrent == dest)) { TrDrop(id);', 'TripThere(gone, cancelling, false)) { TrDrop(id);'],
     ['trip rows: no rows in a travel world', 'CloudedRecloudNpcCancel.cs', 'GameUtils.IsFutureWorld()) && RowPut("trip", id, v)', 'false) && RowPut("trip", id, v)'],
@@ -643,6 +650,13 @@ console.log(`recloud wiring: ${WIRING.length} call sites ok, ${WIRING.length} mu
     ['trip resume: no keeper cancel for a held trip', 'CloudedRecloud.cs', '(TrHeld(x.S, lot.LotId) || !TrCapture(x.S, lot.LotId))) continue;\n                try', '(!TrCapture(x.S, lot.LotId))) continue;\n                try'],
     ['trip resume: a re-cloud route cancel that threw is forgotten', 'CloudedRecloud.cs', 'catch (Exception) { TrForget(x.S); }\r\n                    sRcRouteCancel', 'catch (Exception) { }\r\n                    sRcRouteCancel'],
     ['trip resume: a keeper cancel that threw is forgotten', 'CloudedRecloud.cs', 'catch (Exception) { TrForget(x.S); }\r\n                sRcRouteCancel', 'catch (Exception) { }\r\n                sRcRouteCancel'],
+    ['npc cancel: the purge looks up no Sim', 'CloudedRecloudNpcCancel.cs', 'if (RecloudCore.NpcCancelStep(e.Value.Sent, now - e.Value.At)', 'if (e.Value.S == null || RecloudCore.NpcCancelStep(e.Value.Sent, now - e.Value.At)'],
+    ['npc cancel: a full table is not purged per NPC', 'CloudedRecloudNpcCancel.cs', 'if (now - sRtNcFullAt < 1000000L) return false;', ''],
+    ['npc cancel: a purge that frees nothing is noted', 'CloudedRecloudNpcCancel.cs', 'sRtNcFullAt = now;', ''],
+    ['npc cancel: one Sim lookup per entry', 'CloudedRecloudNpcCancel.cs', 'Sim s = who[c];', 'Sim s = c.S;'],
+    ['trip capture: throws age out', 'CloudedRecloudNpcCancel.cs', 'int n = RecloudCore.TrThrew(sTrThrew, key, lot, CbNowUs());', 'int n = RecloudCore.TrThrew(sTrThrew, key, lot, 0);'],
+    ['trip capture: a world reset forgets the throws', 'CloudedRecloudNpcCancel.cs', 'sTrThrew.Clear(); ', ''],
+    ['statics steps: the field scan is sliced, and only a finished list is read', 'CloudedRecloud.cs', 'while ((fields = RcStaticFields(RecloudCore.kSliceBudgetUs)) == null) yield return read;', 'fields = RcStaticFields();'],
     ['npc cancel: a held Sim has a ceiling', 'CloudedRecloudNpcCancel.cs', 'if (!RecloudCore.NpcHeldOver(since, now)) { held++; continue; }', 'held++; continue;'],
     ['tied resume: held time wired', 'CloudedRecloudNpcCancel.cs', 'RecloudCore.TripUnhold(t, sTrHeld, now);', ''],
     ['route cancel: off by switch', 'CloudedRecloudRouteCancel.cs', 'if (!ShortcutOn("cloudedrecloudroutecancel")) return false;', ''],

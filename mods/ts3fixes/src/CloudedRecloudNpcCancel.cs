@@ -28,18 +28,19 @@ namespace Ts3Fixes
         static void RtNcFree(Sim s, ulong lot) { RtNc c; if (sRtNc.TryGetValue(SimKey(s), out c) && c.Lot == lot && c.Sent) c.TimedOut = true; }
 
         // full table: drop entries with no running cooldown; still full = false, the caller keeps its refusal
+        static long sRtNcFullAt;   // the last purge that left the table full: at most one such purge a second, not one per new NPC
         static bool RtNcRoom()
         {
             if (sRtNc.Count < 256) return true;
             long now = CbNowUs();
+            if (now - sRtNcFullAt < 1000000L) return false;
             List<ulong> old = new List<ulong>();
             foreach (KeyValuePair<ulong, RtNc> e in sRtNc)
-            {
-                Sim s = e.Value.S;
-                if (s == null || s.HasBeenDestroyed || RecloudCore.NpcCancelStep(e.Value.Sent, now - e.Value.At) == RecloudCore.kNcSend) old.Add(e.Key);
-            }
+                if (RecloudCore.NpcCancelStep(e.Value.Sent, now - e.Value.At) == RecloudCore.kNcSend) old.Add(e.Key);   // no S here: a lookup per entry is too slow; a gone Sim's entry ends with its cooldown
             foreach (ulong id in old) sRtNc.Remove(id);
-            return sRtNc.Count < 256;
+            if (sRtNc.Count < 256) return true;
+            sRtNcFullAt = now;
+            return false;
         }
 
         // null = may not be cancelled: the caller keeps its refusal
@@ -83,7 +84,7 @@ namespace Ts3Fixes
             if (block == "seen" && s.Posture != s.Standing) block = "not standing";
             c.Reason = RecloudCore.NpcCancelReason(tied, situation, hold);
             if (block == null) return c;
-            if (!c.Blocked) { c.Blocked = true; RtNcCount(c, 0, "blocked (" + block + ")"); }
+            if (!c.Blocked) { c.Blocked = true; RtNcCount(c, s, 0, "blocked (" + block + ")"); }
             return null;
         }
 
@@ -183,39 +184,43 @@ namespace Ts3Fixes
             int sent = 0, wait = 0, late = 0, held = 0;
             long now = CbNowUs();
             List<RtNc> send = new List<RtNc>();
+            Dictionary<RtNc, Sim> who = new Dictionary<RtNc, Sim>();   // S is a world search: read once per entry
             foreach (RtNc c in list)
             {
-                if (c.S == null) continue;   // gone: holds nothing
-                if (UdPlayer(c.S)) { DiagLine("recloud npc-cancel household-touched sim=" + RcSimName(c.S) + " (refused)"); late++; continue; }
+                Sim s = c.S;
+                if (s == null) continue;   // gone: holds nothing
+                if (UdPlayer(s)) { DiagLine("recloud npc-cancel household-touched sim=" + RcSimName(s) + " (refused)"); late++; continue; }
                 int step = RecloudCore.NpcCancelStep(c.Sent, now - c.At);
                 if (step == RecloudCore.kNcWait) wait++;
-                else if (step == RecloudCore.kNcTimedOut) { late++; if (!c.TimedOut) { c.TimedOut = true; RtNcCount(c, 2, "timed out"); } }
+                else if (step == RecloudCore.kNcTimedOut) { late++; if (!c.TimedOut) { c.TimedOut = true; RtNcCount(c, s, 2, "timed out"); } }
                 else
                 {
                     // a cancel that cannot be given back is not sent (as RxCancel): the lot waits
+                    who[c] = s;
                     string lost;
-                    try { lost = TrLost(c.S); }
+                    try { lost = TrLost(s); }
                     catch (Sims3.SimIFace.ResetException) { throw; }
                     catch (Exception x) { lost = "unreadable:" + x.GetType().Name; }
                     if (lost == null) { c.HeldAt = 0; send.Add(c); continue; }
-                    if (c.HeldLot != lot) { c.HeldLot = lot; TrCounted(kTrNHeld, "held lot=0x" + lot.ToString("X16") + " sim=" + c.S.SimDescription.SimDescriptionId + " " + RcSimName(c.S) + " reason=npc-cancel interaction=" + lost); }
+                    if (c.HeldLot != lot) { c.HeldLot = lot; TrCounted(kTrNHeld, "held lot=0x" + lot.ToString("X16") + " sim=" + s.SimDescription.SimDescriptionId + " " + RcSimName(s) + " reason=npc-cancel interaction=" + lost); }
                     long since = RecloudCore.NpcHeldSince(c.HeldAt, c.HeldSeen, now);   // per Sim: a change of lot keeps the clock
                     c.HeldSeen = now;
                     if (since != c.HeldAt) { c.HeldAt = since; c.HeldOver = false; }
                     if (!RecloudCore.NpcHeldOver(since, now)) { held++; continue; }
                     late++;   // past the ceiling: as timed out, nobody is cancelled and the lot is not asked again at once
-                    if (!c.HeldOver) { c.HeldOver = true; RtNcCount(c, 2, "held over ceiling"); }
+                    if (!c.HeldOver) { c.HeldOver = true; RtNcCount(c, s, 2, "held over ceiling"); }
                 }
             }
             if (late == 0 && held == 0)
                 foreach (RtNc c in send)
                 {
-                    if (!TrCapture(c.S, lot)) { held++; continue; }
+                    Sim s = who[c];
+                    if (!TrCapture(s, lot)) { held++; continue; }
                     p.Cancelled = true;   // one lot per round: the job queue takes at most one, and may still refuse it
-                    try { c.S.InteractionQueue.CancelAllInteractions(); }
-                    catch (Exception) { TrForget(c.S); c.At = now - RecloudCore.kNcCeilingUs; c.Sent = c.TimedOut = true; late++; break; }   // timed out from now: blocks the next tries too
+                    try { s.InteractionQueue.CancelAllInteractions(); }
+                    catch (Exception) { TrForget(s); c.At = now - RecloudCore.kNcCeilingUs; c.Sent = c.TimedOut = true; late++; break; }   // timed out from now: blocks the next tries too
                     c.At = now; c.Sent = true; c.TimedOut = false; sent++;
-                    RtNcCount(c, 1, "cancelled");
+                    RtNcCount(c, s, 1, "cancelled");
                 }
             return "npc cancel lot=0x" + lot.ToString("X16") + " sent=" + sent + " waiting=" + wait + " timedout=" + late + " held=" + held + (sent + wait + held > 0 ? " (retry)" : "");
         }
@@ -285,7 +290,7 @@ namespace Ts3Fixes
             return true;
         }
 
-        static readonly Dictionary<ulong, int> sTrThrew = new Dictionary<ulong, int>();   // captures that threw in a row, by SimDescriptionId
+        static readonly Dictionary<ulong, long[]> sTrThrew = new Dictionary<ulong, long[]>();   // captures that threw in a row (RecloudCore.TrThrew), by SimDescriptionId
         // just before a cancel: keep the Sim's visit; a queue without one is only logged by class
         static bool TrCapture(Sim s, ulong lot)
         {
@@ -318,7 +323,7 @@ namespace Ts3Fixes
             catch (Exception x)
             {
                 ulong key = SimKey(s);
-                int n; sTrThrew.TryGetValue(key, out n); sTrThrew[key] = ++n;
+                int n = RecloudCore.TrThrew(sTrThrew, key, lot, CbNowUs());
                 if (!RecloudCore.TrCaptureGiveUp(n)) { TrLine("capture threw " + x.GetType().Name); return false; }   // no capture, no cancel: the lot waits
                 // it keeps throwing: cancel without a trip, else the lot waits for good
                 TrForget(s);
@@ -447,14 +452,14 @@ namespace Ts3Fixes
             foreach (RtNc c in sRtNc.Values) if (c.Sent && c.Lot == lot && RecloudCore.CancelKept(now - c.At)) n++;
             if (n > 0) DiagLine("recloud npc-cancel lot-out lot=0x" + lot.ToString("X16") + " sims=" + n + " tracked=" + sRtNc.Count);
         }
-        static void RtNcCount(RtNc c, int outcome, string what)
+        static void RtNcCount(RtNc c, Sim s, int outcome, string what)
         {
             sRtNcN[c.Reason * 3 + outcome]++;
             if (sRtNcLines[outcome] >= 200) return;
             sRtNcLines[outcome]++;
             string t = "";
             for (int r = 0; r < 4; r++) t += " " + kRtNcNames[r] + "=" + sRtNcN[r * 3] + "/" + sRtNcN[r * 3 + 1] + "/" + sRtNcN[r * 3 + 2];
-            DiagLine("recloud npc-cancel " + what + " reason=" + kRtNcNames[c.Reason] + " lot=0x" + c.Lot.ToString("X16") + " sim=" + RcSimName(c.S) + " tracked=" + sRtNc.Count + " blocked/cancelled/timedout" + t);
+            DiagLine("recloud npc-cancel " + what + " reason=" + kRtNcNames[c.Reason] + " lot=0x" + c.Lot.ToString("X16") + " sim=" + RcSimName(s) + " tracked=" + sRtNc.Count + " blocked/cancelled/timedout" + t);
         }
     }
 }
