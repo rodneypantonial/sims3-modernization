@@ -716,8 +716,9 @@ static void TestH2Threaded() {
     assert(k.h2Released == k.g0wJobsHeld && k.h2ReleaseMaxUs > 0);  // no held job lost, each soon after
     TIMING_ASSERT("H2 held-job release < 100 ms", k.h2ReleaseMaxUs < 100000);
     assert(k.g0wJobsHeld > 0 && k.h2Released > 0 && k.h2Released <= k.g0wJobsHeld && k.g0wHoldUs > 0);
-    // no limit on g0wHoldMaxUs: with the watchdog at 60 s it times this thread's pass (a forced 300 ms stall reads 328 ms);
+    // no 250 ms limit on g0wHoldMaxUs: with the watchdog at 60 s it times this thread's pass (a forced 300 ms stall reads 328 ms);
     // release after the pass end is bounded above, a hold never released by g0wWatchdog == 0
+    TIMING_ASSERT("H2 held job < 5 s", k.g0wHoldMaxUs < 5000000);  // loose: catches a job held for seconds; the 250 ms watchdog is tested above
     assert(k.h2PassLockN[0] > 0 && k.h2PassLockUs[0] > 0);  // jobs running at entry: the pass waits out their hold
     const LONG held = k.g0wJobsHeld, rel = k.h2Released, lockN = k.h2PassLockN[0] + k.h2PassLockN[1];
     // Mode 0 (the off side of --ab h2): nothing held, starts land inside the pass, the same checker sees them
