@@ -237,6 +237,7 @@ static class T
         Port p = new Port(); PwPlay y = Run(p);
         Ok(y.Result == "written", "whole take: " + Last(p));
         Ok(Last(p).StartsWith("pw-own lot=0x0000000000000001 result=written reason=- longest=3.0 total=") && Last(p).EndsWith(" bytes=1234"), "log line " + Last(p));
+        { Port slow = new Port(); slow.NameMs = 50; Run(slow); Ok(Last(slow).Contains(" step=Seal-statics bytes="), "longest step named " + Last(slow)); }
         int at = p.Calls.IndexOf("base");
         Ok(at >= 0 && at < p.Calls.IndexOf("doors") && at < p.Calls.IndexOf("natopen") && at < p.Calls.IndexOf("recopen"), "baseline before the first read");
         int n = 0; for (int i = 0; i < p.Calls.Count; i++) if (p.Calls[i] == "read") { n++; Ok(p.Calls[i + 1] == "stamp", "stamp right after its read"); }

@@ -68,6 +68,7 @@ namespace Ts3Fixes
         ulong[] mIds;
         public string Reason;       // first thing that went wrong in this take
         public long Bytes;
+        public string At = "-";     // the step that runs now: its phase, and the part of the seal
         public bool Posted;         // the pack job is with the worker
         public int Records, Refused;   // shadow: records sealed, and of them those whose type a real take would have refused
         public readonly List<string> Unproven = new List<string>();   // up to 20 of their type names
@@ -212,6 +213,7 @@ namespace Ts3Fixes
                     {
                         // a shadow take passes: comparing is how a type gets proven
                         if (!Shadow && (no = Untyped()) != null) return No(PwEvent.Refused, no);
+                        At = "Seal-records";
                         no = P.RecSeal(lot);
                         if (Shadow) Note(); else if (no == null) no = Untyped();   // the seal writes records of its own
                         if (no != null) return No(no == "changed" ? PwEvent.Differs : no == "task-body" ? PwEvent.TaskCtx : PwEvent.Refused, no);
@@ -220,6 +222,7 @@ namespace Ts3Fixes
                     }
                     if (!mNamed)
                     {
+                        At = "Seal-statics";
                         long t = P.NowUs();
                         no = P.RecStale(lot);
                         mSnap.UsNamed = P.NowUs() - t;   // the first check repeats this compare: its budget must know the cost
@@ -231,10 +234,12 @@ namespace Ts3Fixes
                     if (rc != 0) return No(PwEvent.Refused, rc < 0 ? "ea-writer-unknown" : "ea-writer-used");
                     if (!mHanded)
                     {
+                        At = "Seal-hand";
                         if (!P.NatHand(mTake, lot, mDoors)) return No(PwEvent.Fail, "native-hand");
                         mHanded = true;
                         return PwEvent.More;
                     }
+                    At = "Seal-native";
                     rc = P.NatSeal(mTake);
                     return rc == 0 ? PwEvent.Done : rc == 1 ? PwEvent.More : No(PwEvent.Fail, "native-seal " + rc);
                 default: return No(PwEvent.Unknown, "phase " + p);
@@ -359,6 +364,7 @@ namespace Ts3Fixes
         readonly List<ulong> mAfter = new List<ulong>();   // the last take ended after its release began and left the lot in: only our writer tries again
         ulong mLot;                 // 0 = no take of ours is open
         long mT0, mLongest;
+        string mLongestAt = "-";
         bool mToEa;
         public string Result = "-";     // of the last take: written, half, stays
 
@@ -384,7 +390,7 @@ namespace Ts3Fixes
             if (mHold.TryGetValue(lot, out h) && P.LiveMs() < h.Until) return "pause";
             A.Shadow = shadow; A.Released = false;
             if (!Run.Begin(lot, shadow)) return Run.Why;
-            mLot = lot; mT0 = P.NowUs(); mLongest = 0; mToEa = false;
+            mLot = lot; mT0 = P.NowUs(); mLongest = 0; mLongestAt = "-"; mToEa = false;
             return null;
         }
 
@@ -420,8 +426,8 @@ namespace Ts3Fixes
         }
         public void Whole(ulong lot) { Run.Whole(lot); }             // a page-in brought the lot back whole
 
-        public void Step() { long t = P.NowUs(); Run.Step(); After(t); }
-        public void EaDone() { long t = P.NowUs(); Run.EaDone(mLot, true); After(t); }   // shadow: EA's page is written
+        public void Step() { long t = P.NowUs(); A.At = Run.Phase.ToString(); Run.Step(); After(t); }
+        public void EaDone() { long t = P.NowUs(); A.At = Run.Phase.ToString(); Run.EaDone(mLot, true); After(t); }   // shadow: EA's page is written
 
         // a page-in ends with the token maps our records read. After the swap the take goes on: finishing it here would hold the page-in up
         public void PageIn()
@@ -432,6 +438,7 @@ namespace Ts3Fixes
         public void Abort(ulong lot, PwEvent why, string name)
         {
             long t = P.NowUs();
+            A.At = "Abort-" + Run.Phase;
             if (mLot != 0 && (lot == 0 || lot == mLot) && A.Reason == null) A.Reason = name;
             Run.Abort(lot, why);
             if (why == PwEvent.Load) { mHold.Clear(); mAfter.Clear(); mDangleSeen = 0; }   // the game clears its count at a load
@@ -443,6 +450,7 @@ namespace Ts3Fixes
         public bool Expire(string name)
         {
             long t = P.NowUs();
+            A.At = "Expire-" + Run.Phase;
             if (mLot == 0 || !Run.Expire()) return false;
             if (A.Reason == null) A.Reason = name;
             After(t);
@@ -455,7 +463,7 @@ namespace Ts3Fixes
             // EA's writer is never run from here; back in play a Step ends the take
             if (Run.Phase == PwPhase.EaWrite && !A.Shadow) { mToEa = true; if (A.OutOfPlay()) Run.EaDone(mLot, false); else Run.Step(); }
             long now = P.NowUs();
-            if (now - t > mLongest) mLongest = now - t;
+            if (now - t > mLongest) { mLongest = now - t; mLongestAt = A.At; }
             if (Run.Phase != PwPhase.Idle) return;
             PwEnd end = Run.LastEnd;
             Result = end == PwEnd.Kept ? "written" : end == PwEnd.Half ? "half" : "stays";
@@ -470,7 +478,7 @@ namespace Ts3Fixes
                 mHold[mLot] = h;
             }
             if (!A.Shadow) P.Log("pw-own lot=0x" + mLot.ToString("X16") + " result=" + Result + " reason=" + (A.Reason ?? (end == PwEnd.Kept ? "-" : end.ToString()))
-                + " longest=" + (mLongest / 1000.0).ToString("F1") + " total=" + ((now - mT0) / 1000.0).ToString("F1") + " bytes=" + A.Bytes);
+                + " longest=" + (mLongest / 1000.0).ToString("F1") + " total=" + ((now - mT0) / 1000.0).ToString("F1") + " step=" + mLongestAt + " bytes=" + A.Bytes);
             mLot = 0;
         }
     }

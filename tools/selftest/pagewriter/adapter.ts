@@ -199,7 +199,9 @@ if (process.argv.includes('--mutate') && !bad) {
     ['unknown names pass', 'if (no != "same")', 'if (no == "changed")'],
     ['changed names pass', 'if (no != "same")', 'if (no == "unknown" || no == null)'],
     ['compare time not in the first check', 'mSnap.UsNamed = P.NowUs() - t;', ''],
-    ['longest step lost', 'if (now - t > mLongest) mLongest = now - t;', ''],
+    ['longest step lost', 'if (now - t > mLongest) { mLongest = now - t; mLongestAt = A.At; }', ''],
+    ['name of the longest step lost', 'mLongestAt = A.At;', ''],
+    ['part of the seal not named', 'At = "Seal-statics";', ''],
   ];
   let killed = 0;
   for (const [n, a, b] of muts) {
