@@ -62,9 +62,25 @@ Only if the main job fails or is unclear: resortguest-ctl, save-own-control.
    (clouded-sliced-ops.inl:243); a page-in in one call does not write it. cloud-j6-aged-sv now keeps the lot id (step 44, `agedLot`) and has two
    new steps for that lot: page-in in 2 or more slices after its re-cloud, and catch-up in 2 or more slices. The queue requires both lines too.
    The number of page-in slices is not forced: a small lot could finish in one slice, and the job then FAILs.
-3. Several lots at once, with the 200 ms check: not started.
-4. Family switch and choose-lot, timed: not started.
-5. Edit Town place, move, bulldoze: not started.
+3. Several lots at once: written, not run. clouding-several-switch-0101-ea, one job (about 30 min, estimate; limit 145), pins OPEN. Four lots go out
+   one after another (page-out has one slot, so several lots cannot go OUT at once), then one `recloud-in` must answer `asked 4 started 4`; twice.
+   All four must come back `census=equal` twice. stepLimit paths: recloud, pagein-slice, pagein-finish, page-first.
+4. Normal family switch: in the same job, after the two rounds. Goth home out, nothing keeps it out, Play on Goth in the picker; `play pick ... born=1
+   paged=1` is required, live within 180 s, no dialog, same object count. Total time = stamp of the `picker_play` step to the stamp of the next step
+   in the job log (1 s polling). It is read by hand: no queue check compares it with a limit except the 180 s.
+   Choose-lot (RealEstateManager.ChooseLot, path `choose-lot`): NOT covered. No agent op was found that opens EA's property choice, so the path
+   would always read HOLLOW; it is not in stepLimit.paths.
+   Check at the first run: the 200 ms limit skips steps with state=pause or load. If the `page-first` step of the switch says one of those, the
+   limit did not judge the switch.
+5. Edit Town place, move, bulldoze: NOT written (context limit). What the code says [read]:
+   - Entering Edit Town pages EVERY clouded lot back in (CloudedBorn.cs:3167 and :3117, `CbPageAll("edit town")`). So nothing can be placed "next to
+     a clouded lot" once that is done; the job can prove only that lots clouded right before Edit Town all come back and survive the edits.
+   - Steps: clouding-several-switch-sv steps 0 to 21 (four lots out), `lot_objects` of each kept BEFORE the page-out, `et_move_lot {action: enter}`,
+     wait for RecloudPending 0 (HOLLOW on the limit), `et_lot_cycle {cycles: 1, stay: true}` with `{result: true}` polled (place and bulldoze on an
+     empty plot), `et_move_lot {from: <decimal id of one of the four>}` with `{action: result}` polled for placed=true, `enter_live_mode`, then
+     lot_objects, save_census, save_game, load_save with reload, the same counts again. Repro start-edit-town-move-lot has the move steps.
+   - et_move_lot takes `from` by name or decimal id; for a lot with a family pass `from` too (the default skips those).
+   - Bulldozing a lot that was clouded: no op does it. et_lot_cycle bulldozes only what it placed itself. Needs a new agent op, not a fake check.
 
 Seen for 3 to 5 (names and comments only, not tried):
 - queue.ts FAILs a `clouding-step:` line over 200 ms in play in every clouding job. Job key `stepLimit: { "paths": [...] }` makes the job HOLLOW when a
@@ -78,7 +94,7 @@ Seen for 3 to 5 (names and comments only, not tried):
 
 ## Next agent
 
-- C3 to C5.
+- C5. Then pin clouding-several-switch-0101-ea and add it to Q in final-repin-1231.js.
 - Group 2: check that each job turns its switch on and reads it back. Seen in text only for npctrip-guest and recloud-gap-detach jobs 1 and 2.
 - Trace `act=settle` and `act=left`, fill the visitor draft, add it and proof-routetied-cancel-0101-ea to Q in final-repin-1231.js.
 - Cut the chains. Stop settings that exist in queue.ts: `stopQueueOnFail` (job or queue level, or --stop-on-fail), `independentJobs` (not together with
@@ -87,6 +103,8 @@ Seen for 3 to 5 (names and comments only, not tried):
 - Editing repros.json: `JSON.stringify(x, null, 2)` gives the file back byte for byte, so a small script is safe.
 
 ## Checks
+
+Third session: clouding-several-switch-0101-ea; see the commit message. Queue dry run not done (pins OPEN).
 
 Second session (2027-01-01): results for proof-j6-1231-ea are in the commit message. Group 1 gets no new minutes from C2.
 First session:

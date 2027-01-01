@@ -1,0 +1,175 @@
+{
+ "note": "Four clouded lots come back together, twice, then a normal family switch to a clouded home, in one load (about 30 min, estimate). 200 ms limit on the named step paths; a path that never reported = HOLLOW. Pins OPEN. Not run.",
+ "stopQueueOnFail": false,
+ "agentPackage": "OPEN",
+ "gateBranch": "bugfix/release-audit-0101",
+ "edition": "ea",
+ "rewind": "off",
+ "regexCases": {
+  "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": {
+   "match": [
+    "ts3fixes: settings on: kCloudedA, kCloudedRecloud, kCloudedZ",
+    "ts3fixes: settings on: kCloudedRecloud",
+    "ts3fixes: settings on: kCloudedBorn, kCloudedRecloud, kCloudedVacant"
+   ],
+   "noMatch": [
+    "ts3fixes: settings on: kCloudedRecloudX, kCloudedZ",
+    "ts3fixes: settings on: kCloudedBornUrns",
+    "ts3fixes: settings on: kCloudedRecloudAuto"
+   ]
+  },
+  "recloud in lot=0x6C11001BA64BDBA0 census=equal": {
+   "match": [
+    "recloud in lot=0x6C11001BA64BDBA0 census=equal objects=55/55"
+   ],
+   "noMatch": [
+    "recloud in lot=0x6C11001BA64BDBA0 census=differs objects=55/55"
+   ]
+  },
+  "recloud in lot=0x6C11001B93EA3970 census=equal": {
+   "match": [
+    "recloud in lot=0x6C11001B93EA3970 census=equal objects=55/55"
+   ],
+   "noMatch": [
+    "recloud in lot=0x6C11001B93EA3970 census=differs objects=55/55"
+   ]
+  },
+  "recloud in lot=0x6C11001AFEEEF710 census=equal": {
+   "match": [
+    "recloud in lot=0x6C11001AFEEEF710 census=equal objects=55/55"
+   ],
+   "noMatch": [
+    "recloud in lot=0x6C11001AFEEEF710 census=differs objects=55/55"
+   ]
+  },
+  "recloud in lot=0x6C11001FE4606BD0 census=equal": {
+   "match": [
+    "recloud in lot=0x6C11001FE4606BD0 census=equal objects=55/55"
+   ],
+   "noMatch": [
+    "recloud in lot=0x6C11001FE4606BD0 census=differs objects=55/55"
+   ]
+  },
+  "clouded: native fault": {
+   "match": [
+    "clouded: native fault 0xC0000005 at 0x00000000, step 'x'.",
+    "clouded: native fault at 0x1"
+   ],
+   "noMatch": [
+    "clouded: born list x lots=1",
+    "clouded: native ok"
+   ]
+  },
+  "cloudedborn: .* threw": {
+   "match": [
+    "cloudedborn: save flush threw NullReferenceException",
+    "cloudedborn: mark lot 0x7D6F001A00D62480 threw NullReferenceException (stays loaded)"
+   ],
+   "noMatch": [
+    "cloudedborn: rhleave hooked type=Sims3.Gameplay.Careers.LawEnforcement method=LeaveJobNow slot=RhSLjn01 ea"
+   ]
+  },
+  "clouded: fault in": {
+   "match": [
+    "clouded: fault in teardown (0x00AB5130)"
+   ],
+   "noMatch": [
+    "clouded: born list x lots=1"
+   ]
+  },
+  "[/]Users[/][^<]": {
+   "match": [
+    "path C:/Users/someone/x",
+    "path C:/Users/someone/Documents",
+    "C:/Users/someone/x"
+   ],
+   "noMatch": [
+    "no path here",
+    "path <user>/Documents",
+    "C:/Users/<user>/x"
+   ]
+  },
+  "recloud: out lot=0x[0-9A-F]+ (refused|fail|FAIL)": {
+   "match": [
+    "ts3fixes: recloud: out lot=0x7D6F001A00D62480 FAIL write -20 tokens 5",
+    "recloud: out lot=0x7D6F001A00D62480 refused x (aborted 0, lot untouched)"
+   ],
+   "noMatch": [
+    "recloud: slicing lot=0x7D6F001A00D62480 objects=734"
+   ]
+  },
+  "recloud in lot=0x[0-9A-F]+ census=differs": {
+   "match": [
+    "recloud in lot=0x6C11001BA64BDBA0 census=differs objects=55/55"
+   ],
+   "noMatch": [
+    "recloud in lot=0x6C11001BA64BDBA0 census=equal objects=55/55"
+   ]
+  },
+  "cloudedborn: play pick lot=0x[0-9A-F]{16} born=1 paged=1 ": {
+   "match": [
+    "ts3fixes: cloudedborn: play pick lot=0x6C11001AFEEEF710 born=1 paged=1 made=2 left=0"
+   ],
+   "noMatch": [
+    "ts3fixes: cloudedborn: play pick lot=0x6C11001AFEEEF710 born=0 paged=1 made=2 left=0"
+   ]
+  }
+ },
+ "jobs": [
+  {
+   "id": "clouding-several-switch",
+   "asi": "OPEN",
+   "iniBase": "OPEN",
+   "fixesPackage": "OPEN",
+   "releaseDefaults": true,
+   "noiseCheck": false,
+   "save": "menu",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "scriptErrorsMax": 0,
+   "timeoutMin": 145,
+   "ini": {
+    "Clouded.Born": 1,
+    "Startup.DxDiagCache": 1,
+    "Clouded.Verbose": 0,
+    "Clouded.KeepScriptState": 1,
+    "UserDiag.LinesPerPrefix": 8000
+   },
+   "run": {
+    "repro": "clouding-several-switch-sv"
+   },
+   "logRequire": {
+    "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
+    "recloud in lot=0x6C11001BA64BDBA0 census=equal": 2,
+    "recloud in lot=0x6C11001B93EA3970 census=equal": 2,
+    "recloud in lot=0x6C11001AFEEEF710 census=equal": 2,
+    "recloud in lot=0x6C11001FE4606BD0 census=equal": 2,
+    "cloudedborn: play pick lot=0x[0-9A-F]{16} born=1 paged=1 ": 1
+   },
+   "logForbid": {
+    "clouded: native fault": 0,
+    "cloudedborn: .* threw": 0,
+    "clouded: fault in": 0,
+    "[/]Users[/][^<]": 0,
+    "recloud: out lot=0x[0-9A-F]+ (refused|fail|FAIL)": 0,
+    "recloud in lot=0x[0-9A-F]+ census=differs": 0
+   },
+   "clearUserDirs": [
+    "ts3native/lw/clouded/skip"
+   ],
+   "stopQueueOnFail": true,
+   "offOnPurpose": {
+    "cloudedrecloudauto": "both rounds need exactly four lots out at the one ask; an automatic page-out would add a fifth or hold the slot"
+   },
+   "stepLimit": {
+    "paths": [
+     "recloud",
+     "pagein-slice",
+     "pagein-finish",
+     "page-first"
+    ]
+   }
+  }
+ ]
+}
