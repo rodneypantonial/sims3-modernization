@@ -333,7 +333,8 @@ namespace Ts3Fixes
                                 // household, selected or unknown scope keeps the whole lot; HouseholdToo never lifts a page-out (a cut)
                                 if (UdPlayer(s) || s == Sim.ActiveActor) player++;
                                 else if (RkHidden(true, h, s)) inside[s] = h;
-                                else door++;   // entering or leaving, visible: retry later
+                                else if (CloudedRhCloudCore.DoorHolds(UdOn(), UfLotSeen(lot) || UcOnScreen(h) || !FarFromViewers(h.Position))) door++;   // entering or leaving, in view: retry later
+                                // unseen NPC: no hold, ClearArea de-sims it like any NPC on the lot (hole and jig stay live)
                             }
                 }
                 int n = vector.Count;
