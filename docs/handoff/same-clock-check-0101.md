@@ -53,3 +53,8 @@ Not done:
 - DiscRemove deferred assert (selftest.cpp, design D case 11): cause [verified] by a forced 100 ms stall (fails); held by g_icGate it passes with the same stall (full EA run).
 - Proof (5 EA + 2 Steam in a row): `bash C:/ts3wt/scc-run/proof.sh > C:/ts3wt/scc-run/proof.out`; results in proof.out, logs proof-*.log. Started at this commit; read proof.out before claiming it. Not done: selftest-all.
 - Proof so far, head 8de0c82580: ea1 ok; ea2 FAIL selftest.cpp:719 `k.g0wHoldMaxUs < 250000`; ea3 FAIL gcmark-test.h:576 `g_tAvCount == 3`. Neither triaged (:719 may be the same preempted-thread shape, or the 60 s `g_g0wMaxHoldUs` change of f41010e118: check first). ea4, ea5, st1, st2 were still running: read proof.out. The proof restarts from zero after a fix.
+
+## 01-01 triage of the proof failures (latest)
+- All three were test faults, no product race (50f44df077). EA full run with a forced 300 ms stall in TpPass: selftest ok, g0wHoldMaxUs 328752 us. gcmark probe, watch set right after G5Init: 54 of 100 missed (all faults counted) before, 0 of 100 after. treedrop: by reading (128-dword scan over an 8-dword array), not reproduced.
+- Mutants (C:\ts3wt\scc-run\mut3.mjs): release 150 ms after pass end, avPending raised before the count, TdCallers accepting any value. All three killed (h2late at selftest.cpp:469, not at the H2 release assert; gcorder at g_tAvCount == 3; tdany at treedrop-test.h:166, Steam only: the block does not run in EA builds).
+- Proof NOT run: `bash C:/ts3wt/scc-run/proof.sh > C:/ts3wt/scc-run/proof.out` (5 EA + 2 Steam) on a quiet PC. Steam full run on 50f44df077: selftest ok. Not done: selftest-all.
