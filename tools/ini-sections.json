@@ -135,5 +135,8 @@
  "PcCheck": ["pccheck.cpp"],
  "AdaptDiag": ["adaptdiag.cpp"],
  "ImageGuard": ["imgguard.cpp"],
- "DirWatchGuard": ["dirwatch.cpp"]
+ "DirWatchGuard": ["dirwatch.cpp"],
+ "StartSplash": ["startsplash.cpp"],
+ "TuneCache": ["tunecache.cpp"],
+ "CasCache": ["cascache.cpp"]
 }

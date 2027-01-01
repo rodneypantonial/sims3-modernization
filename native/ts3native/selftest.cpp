@@ -13506,6 +13506,9 @@ static void TestP5() {
 #include "eafix-test.h"   // TestEaCrashFixes ([EaCrashFixes] ConformActor + ThumbPose, docs/67 §26.4 / §27.5)
 #include "imgguard-test.h"  // TestImageGuard ([ImageGuard], docs/232 Run 8d, EA port)
 #include "wastar-test.h"  // TestWorldAStarRefs ([EaCrashFixes] WorldAStarRefs, docs/67 §30)
+#include "tunecache-test.h"  // TestTuneCache ([TuneCache], docs/2300)
+#include "cascache-test.h"  // TestCasCache ([CasCache], docs/2301)
+#include "startsplash-test.h"  // TestStartSplash ([StartSplash], docs/2296)
 #include "earlyout-test.h"  // TestEarlyOut ([RouteEarlyOut] probe, docs/142)
 #include "routephases-test.h"  // TestRouteJobPhases ([RouteJobPhases], docs/150 §7)
 #include "goalgen-test.h"      // TestGoalGen, TestGoalSplit (docs/177: D1 and probe P-G)
@@ -15114,6 +15117,9 @@ int main(int argc, char** argv) {
     TestEqualsFast();  // docs/258 option C
     TestMintPairs();  // docs/139 §3 pair census
     TestS3ssCompat();  // docs/539 §22
+    TestTuneCache();
+    TestCasCache();
+    TestStartSplash();
     TestEaCrashFixes();
     TestImageGuard();
     TestUolCalls();
