@@ -509,6 +509,23 @@ namespace Ts3Fixes
         public const double kFadeRetryMs = 10000;   // [assumed value] a fade that failed holds the area this long, then the next scan tries again
         public delegate bool FadeAlive<K>(K s);
         public delegate void FadeUndo<K>(K s);
+        // docs/handoff/rhreset-0101: EA's reset of one rabbit-hole user resets the hole, and the hole resets every user it lists.
+        // Held = another living household-scope user is listed. A destroyed entry never holds.
+        public delegate bool HoleUser<K>(K s);
+        public static bool HoleHeld<K>(IEnumerable<K> users, K me, HoleUser<K> destroyed, HoleUser<K> player) where K : class
+        {
+            foreach (K u in users) if (u != null && !object.ReferenceEquals(u, me) && !destroyed(u) && player(u)) return true;
+            return false;
+        }
+        // one (Sim, hole) we saw before a fade; true = forget it. Only a destroyed Sim is taken off the list.
+        public delegate bool HoleListed();
+        public delegate void HoleRemove();
+        public static bool HoleDeadRef(bool destroyed, HoleListed listed, HoleRemove remove)
+        {
+            if (!destroyed) return !listed();
+            for (int n = 0; n < 16 && listed(); n++) remove();
+            return true;
+        }
         public static void FadePass<K>(Dictionary<K, double> fading, double nowMin, FadeAlive<K> alive, FadeUndo<K> undo)
         {
             foreach (KeyValuePair<K, double> e in new List<KeyValuePair<K, double>>(fading))

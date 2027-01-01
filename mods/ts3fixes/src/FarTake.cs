@@ -181,6 +181,7 @@ namespace Ts3Fixes
                 }
                 if (UdPlayer(s)) { UhCount(UhMust0); refuse = UD.kRefScope; return FarTake.Refused; }   // never: belt and braces
                 if (DhKeeps(s)) { UhCount(UhRefExcl); refuse = UD.kRefExcl; return FarTake.Refused; }   // desimsitkeep (K2): a running situation names it; the unload scan keeps the lot, the arrival guard pages in, the teleport gate lets EA's trip run
+                if (UdHoleHeld(s)) return FarTake.NotAvailable;   // household in the same rabbit hole: nothing taken, next pass
                 if (OsSitActHolds(s)) { UhCount(UhRefExcl); refuse = UD.kRefExcl; return FarTake.Refused; }
                 UhTake t = new UhTake(); t.S = s; t.D = d; t.Id = d.SimDescriptionId; t.Lot = lotId; t.L = s.LotCurrent; t.At = s.Position;
                 t.T0 = SimClock.ElapsedTime(TimeUnit.Minutes); t.WasOut = CbIndex(lotId) >= 0;

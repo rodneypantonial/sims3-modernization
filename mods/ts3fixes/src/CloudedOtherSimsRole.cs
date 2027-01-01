@@ -187,6 +187,7 @@ namespace Ts3Fixes
             if (OsRoleAsk(s, lot, type).Act != OtherSimsCore.kLeave) return false;   // the clock may have moved since the ask
             NPCAnimal animal = s.SimDescription.AssignedRole as NPCAnimal;
             if (animal != null) { animal.RemoveSimFromRole(); sOsAnimalsOut++; return true; }
+            if (UdHoleHeld(s)) return false;
             ulong id = s.SimDescription.SimDescriptionId;
             if (!sOsStaffOut.Contains(id)) sOsStaffOut.Add(id);
             s.SetObjectToReset();   // as UdFade: reset, then fade and destroy

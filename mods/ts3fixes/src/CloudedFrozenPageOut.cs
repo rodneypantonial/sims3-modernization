@@ -791,7 +791,7 @@ namespace Ts3Fixes
                         sRcRouteCancel[u] = CbNowUs(); c[kFpo + 21]++;
                         DiagLine("recloud frozen user-cancel lot=0x" + lot.LotId.ToString("X16") + " sim=" + RcSimName(u) + " scope=npc cancel=" + (ok ? "ea" : "none"));
                     }
-                    else if (st == FrozenPageOutCore.kUsFade && !sRcRouteFaded.ContainsKey(u))
+                    else if (st == FrozenPageOutCore.kUsFade && !sRcRouteFaded.ContainsKey(u) && !UdHoleHeld(u))
                     {
                         sRcRouteFaded[u] = true;
                         DiagLine("recloud frozen user-fade lot=0x" + lot.LotId.ToString("X16") + " sim=" + RcSimName(u) + " scope=npc (2 s ceiling)");

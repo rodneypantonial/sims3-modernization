@@ -8,6 +8,7 @@ using Sims3.Gameplay.Core;
 using Sims3.Gameplay.Interactions;
 using Sims3.Gameplay.Interfaces;
 using Sims3.Gameplay.Objects.Beds;
+using Sims3.Gameplay.Objects.RabbitHoles;
 using Sims3.Gameplay.Services;
 using Sims3.Gameplay.Situations;
 using Sims3.Gameplay.Utilities;
@@ -176,6 +177,7 @@ namespace Ts3Fixes
             if (!sCbSaveHooked) return false;
             foreach (UdWalk x in sUdWalks) if (x.S == s) return true;   // already walking off (the scan repeats each second)
             if (CiGhostTake(s)) return true;   // docs/370 §65.11: an urn ghost waits until off screen, then EA cancel + fade (no walk-off)
+            if (UdHoleHeld(s)) return false;   // not cancelled either: the next scan tries again
             try { if (s.InteractionQueue != null) s.InteractionQueue.CancelAllInteractions(); } catch (Exception) { }
             UdWalk w = new UdWalk(); w.S = s; w.T0 = CbNowUs(); w.Area = "0x" + lot.LotId.ToString("X16"); w.Lot = lot;
             bool small; try { small = s.SimDescription.ToddlerOrBelow; } catch (Exception) { small = true; }
@@ -205,7 +207,7 @@ namespace Ts3Fixes
             if (!sCbSaveHooked) { UdLog("clouded-desim: fade refused sim=" + s.FullName + " why=save hook"); return; }   // the callers refuse before this
             try
             {
-                if (s.HasBeenDestroyed || OsSitActHolds(s)) return;
+                if (s.HasBeenDestroyed || UdHoleHeld(s) || OsSitActHolds(s)) return;
                 SimDescription d = s.SimDescription;
                 if (!sUdFading.ContainsKey(s)) sUdFading[s] = SimClock.ElapsedTime(TimeUnit.Minutes);   // a second call never moves the ceiling
                 DsNote(s, player);
@@ -220,6 +222,60 @@ namespace Ts3Fixes
                 if (d != null && sUdGone.Count < 64) sUdGone.Add(d);
             }
             catch (Exception x) { UdUndo(s, "fade threw " + x.GetType().Name + ": " + x.Message); }
+        }
+
+        // Rabbit hole (docs/handoff/rhreset-0101): asked before every reset-and-fade of ours. True = a household, selected or
+        // unknown-scope Sim shares a hole with this NPC, so it is left for a later pass. False notes the holes that list it, for
+        // UdHoleTick (EA leaves a dead entry when the Target is a combo hole's member).
+        static readonly List<KeyValuePair<Sim, RabbitHole>> sUdHoleRefs = new List<KeyValuePair<Sim, RabbitHole>>();
+        static readonly Dictionary<Sim, bool> sUdHoleSaid = new Dictionary<Sim, bool>();
+        static bool UdHoleHeld(Sim s)
+        {
+            try
+            {
+                List<RabbitHole> mine = new List<RabbitHole>();
+                foreach (RabbitHole rh in Sims3.Gameplay.Queries.GetObjects<RabbitHole>())
+                {
+                    if (rh == null || rh.HasBeenDestroyed) continue;
+                    foreach (RabbitHole h in new RabbitHole[] { rh, rh.RabbitHoleProxy })
+                    {
+                        if (h == null || h.HasBeenDestroyed || mine.Contains(h) || h.ActorsUsingMe == null || !h.IsActorUsingMe(s)) continue;
+                        if (UnloadDesimCore.HoleHeld<Sim>(h.ActorsUsingMe, s, delegate(Sim x) { return x.HasBeenDestroyed; }, UdPlayer))
+                            return UdHoleKeep(s, "household in the hole");
+                        mine.Add(h);
+                    }
+                }
+                sUdHoleSaid.Remove(s);
+                foreach (RabbitHole h in mine)
+                {
+                    KeyValuePair<Sim, RabbitHole> e = new KeyValuePair<Sim, RabbitHole>(s, h);
+                    if (!sUdHoleRefs.Contains(e)) sUdHoleRefs.Add(e);
+                }
+                return false;
+            }
+            catch (Exception x) { return UdHoleKeep(s, "unreadable " + x.GetType().Name); }
+        }
+
+        static bool UdHoleKeep(Sim s, string why)
+        {
+            if (!sUdHoleSaid.ContainsKey(s)) { sUdHoleSaid[s] = true; UdLog("clouded-desim: hole-held sim=" + s.FullName + " why=" + why); }
+            return true;
+        }
+
+        static void UdHoleTick()
+        {
+            for (int i = sUdHoleRefs.Count - 1; i >= 0; i--)
+            {
+                Sim s = sUdHoleRefs[i].Key; RabbitHole h = sUdHoleRefs[i].Value;
+                try
+                {
+                    int n = 0;
+                    if (!h.HasBeenDestroyed && !UnloadDesimCore.HoleDeadRef(s.HasBeenDestroyed, delegate { return h.IsActorUsingMe(s); }, delegate { h.RemoveFromUseList(s); n++; })) continue;
+                    if (n > 0) UdLog("clouded-desim: hole-deadref removed=" + n + " hole=" + h.GetType().Name);
+                }
+                catch (Exception x) { UdLog("clouded-desim: hole-deadref threw " + x.GetType().Name); }
+                sUdHoleRefs.RemoveAt(i);
+            }
         }
 
         // R2: the Sims UdFade is fading, all callers (sim-minutes, UnloadDesimCore.FadePass). A far take is not in it.
@@ -662,6 +718,7 @@ namespace Ts3Fixes
             DsResumeTick();   // after a game save: the far takes resume (DesimSave.cs)
             long fcb = FcbStart(); FcTick(); FcbAdd(kFcbTickUs, fcb);   // farcost census timer; docs/406 §8.8 far-Sim career step (FarCareer.cs, farcareer)
             TgTick();   // docs/370 §136 far visits arrive
+            UdHoleTick();
             if (sUdFading.Count > 0)
                 try
                 {
@@ -703,7 +760,7 @@ namespace Ts3Fixes
             return clear ? CloudedCore.kCloudable : r;
         }
 
-        static void UdReset() { UhReset(); sFbFade.Clear(); DsReset(); DhReset(); DrReset(); FrbReset(); FcReset(); sCiGhosts.Clear(); sUdWalks.Clear(); sUdFading.Clear(); sUdGone.Clear(); sUdHomeForced.Clear(); sUdRecoverRefused = 0; sUdStash.Clear(); sUdCar.Clear(); sUdCarsOff = sUdCarsBack = 0; sDvGranted.Clear(); sUdKinds.Clear(); sUdFades = sUdStashed = sUdRestored = sUdBeds = 0; sUdLines = 0; sUdNatHome = null; sUdRsLater.Clear(); sUdRsPending = false; sUdRsRetry.Clear(); }
+        static void UdReset() { sUdHoleRefs.Clear(); sUdHoleSaid.Clear(); UhReset(); sFbFade.Clear(); DsReset(); DhReset(); DrReset(); FrbReset(); FcReset(); sCiGhosts.Clear(); sUdWalks.Clear(); sUdFading.Clear(); sUdGone.Clear(); sUdHomeForced.Clear(); sUdRecoverRefused = 0; sUdStash.Clear(); sUdCar.Clear(); sUdCarsOff = sUdCarsBack = 0; sDvGranted.Clear(); sUdKinds.Clear(); sUdFades = sUdStashed = sUdRestored = sUdBeds = 0; sUdLines = 0; sUdNatHome = null; sUdRsLater.Clear(); sUdRsPending = false; sUdRsRetry.Clear(); }
         static string sUdNatHome;   // last natural go-home to an out home (harness check only)
 
         // destination rule: a lot that is out pages in before a Sim is made for it or sent home to it; true = it was out

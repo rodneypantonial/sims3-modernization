@@ -1262,6 +1262,7 @@ namespace Ts3Fixes
                 }
                 else if (st == RecloudCore.kRtFade && !sRcRouteFaded.ContainsKey(x.S))
                 {
+                    if (UdHoleHeld(x.S)) continue;   // not marked: tried again
                     sRcRouteFaded[x.S] = true;
                     DiagLine("recloud route-fade" + at + who + " scope=npc (2 s ceiling)");
                     UdFade(x.S);
