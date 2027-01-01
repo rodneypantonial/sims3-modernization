@@ -623,6 +623,7 @@ console.log(`recloud wiring: ${WIRING.length} call sites ok, ${WIRING.length} mu
     ['trip retry: EA limits of days are final', 'FarSimVisit.cs', '? FsvEaFinal(s, own) : null', '? null : null'],
     ['tied resume: household guard wired', 'CloudedRecloudNpcCancel.cs', 'TripStep(t, gone, !gone && IsPlayerSim(s), cancelling, other != null,', ''],
     ['tied resume: other work wired', 'CloudedRecloudNpcCancel.cs', 'TripOtherWork(i.Autonomous, i.GetPriority().Level > InteractionPriorityLevel.Autonomous, i is VisitLot || i is VisitCommunityLot)', ''],
+    ['trip resume: off by its switch', 'CloudedRecloudNpcCancel.cs', '!ShortcutOn("cloudedrecloudtripresume")', 'false'],
     ['tied resume: held time wired', 'CloudedRecloudNpcCancel.cs', 'RecloudCore.TripUnhold(t, sTrHeld, now);', ''],
     ['route cancel: off by switch', 'CloudedRecloudRouteCancel.cs', 'if (!ShortcutOn("cloudedrecloudroutecancel")) return false;', ''],
     ['route cancel: household, selected and unknown refused', 'CloudedRecloudRouteCancel.cs', 'if (UdPlayer(s) || s.SimDescription == null ||', 'if ('],

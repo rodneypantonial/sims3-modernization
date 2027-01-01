@@ -363,6 +363,7 @@ namespace Ts3Fixes
             int a = RecloudCore.TripStep(t, gone, !gone && IsPlayerSim(s), cancelling, other != null, sRcLots.ContainsKey(t.Lot), sRcJob != null || sRcSlice != null, now);
             if (a == RecloudCore.kTrWait) { sTrRows.Put(id, RecloudCore.TripPack(t, now)); return; }
             string who = TrWho(id, t.Lot) + " dest=0x" + t.Dest.ToString("X16") + " after-s=" + (now - t.At) / 1000000L + " lot-was-out=" + (t.WasOut ? 1 : 0);
+            if (a == RecloudCore.kTrResume && !ShortcutOn("cloudedrecloudtripresume")) { TrDrop(id); TrCounted(kTrNDropped, "dropped" + who + " reason=switch-off"); return; }
             if (a == RecloudCore.kTrResume)
             {
                 string no;
