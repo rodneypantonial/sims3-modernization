@@ -1814,6 +1814,16 @@ namespace Ts3Fixes
         }
         sealed class RcStaticsMap { public readonly Dictionary<object, RcToken> Map = new Dictionary<object, RcToken>(new RcByRef()); public int Unread, Paths; }
 
+        // RcStaticFields and RcStaticsSteps as one step list; the first scan of a session stops at the budget too
+        static IEnumerator<int> RcSeedStatics(RcStaticsMap m, long budgetUs)
+        {
+            long t0 = CbNowUs();
+            while (budgetUs != long.MaxValue && RcStaticFields(budgetUs) == null) yield return 0;
+            IEnumerator<int> steps = RcStaticsSteps(m);
+            while (steps.MoveNext()) yield return steps.Current;
+            sRcStaticsUs += CbNowUs() - t0;
+        }
+
         static string RcBuildStatics()
         {
             long t0 = CbNowUs();
@@ -1950,6 +1960,15 @@ namespace Ts3Fixes
         // the cycle-free part (walk, classification, token build, statics reads) a frozen slice could do before OutBegin.
         static string RcSeed(Dictionary<ulong, int> kinds, long[] tm)
         {
+            string[] ans = new string[1];
+            IEnumerator<bool> it = RcSeedSteps(kinds, tm, ans, long.MaxValue);   // no budget: one call, no yield
+            while (it.MoveNext()) { }
+            return ans[0];
+        }
+
+        // the same in parts of budgetUs (own page writer): RwsSeed.Steps says what stays right when the world changes between two
+        static IEnumerator<bool> RcSeedSteps(Dictionary<ulong, int> kinds, long[] tm, string[] ans, long budgetUs)
+        {
             long t0 = CbNowUs(), tAdd = 0, ta;
             long nAdd = 0;
             FieldInfo wf = typeof(ScriptCore.LoadSaveManager).GetField("mObjectGroupWriter", BindingFlags.Static | BindingFlags.NonPublic);
@@ -1972,55 +1991,66 @@ namespace Ts3Fixes
                 sRcTokHh = new Dictionary<ulong, object>(); sRcTokLot = new Dictionary<ulong, object>(); sRcTokPruned = new Dictionary<ulong, object>();
             }
             RwpSeedBegin(visited);
-            string statics = RcBuildStatics();
+            RcStaticsMap m = new RcStaticsMap();
             bool proved = false;
             int objects = 0, sims = 0, lots = 0, descs = 0, hhs = 0;
-            foreach (GameObject o in Sims3.Gameplay.Queries.GetObjects<GameObject>())
+            RwsName name = delegate (object item)
             {
-                if (o == null || o.HasBeenDestroyed) continue;
-                int kind;
-                if (!kinds.TryGetValue(o.ObjectId.Value, out kind)) kind = RecloudCore.kHousehold; // new since the page set was read
-                if (!RecloudCore.Token(kind))   // the lot vector is the page; everything else is a token
-                {
-                    // an earlier lot's token for this page's object goes: the drop must not count its own objects as outside ones
-                    object pruned;
-                    if (sRcTokObject.TryGetValue(o.ObjectId.Value, out pruned)) { sRcTokPruned[o.ObjectId.Value] = pruned; sRcTokObject.Remove(o.ObjectId.Value); }   // rc1219 A2: an earlier lot's token still resolves
-                    Sim ps = o as Sim; if (ps != null && ps.SimDescription != null) sRcTokSim.Remove(ps.SimDescription.SimDescriptionId);
-                    continue;
-                }
-                RcToken k = RcTokenFor(o);
-                if (k == null) continue;
-                ta = CbNowUs();
-                add(o, RecloudCore.VisitedIndex(writer.AddObject(k)));
-                tAdd += CbNowUs() - ta; nAdd++;
-                if (!proved)
-                {
-                    if (!(bool)containsM.Invoke(visited, new object[] { o })) throw new InvalidOperationException("token map not filled: Add on " + addM.DeclaringType.FullName);
-                    proved = true;
-                }
-                if (k.Kind == RecloudCore.kTokSim) sims++; else if (k.Kind == RecloudCore.kTokLot) lots++; else objects++;
-            }
-            foreach (Household h in Household.sHouseholdList)
-            {
-                if (h == null) continue;
-                RcToken hk = RcTokenFor(h);
-                ta = CbNowUs();
-                add(h, RecloudCore.VisitedIndex(writer.AddObject(hk))); hhs++;
-                tAdd += CbNowUs() - ta; nAdd++;
-                foreach (SimDescription d in h.AllSimDescriptions) if (d != null)
-                {
-                    RcToken dk = RcTokenFor(d);
+                GameObject o = (GameObject)item;
+                    if (o == null || o.HasBeenDestroyed) return;
+                    int kind;
+                    if (!kinds.TryGetValue(o.ObjectId.Value, out kind)) kind = RecloudCore.kHousehold; // new since the page set was read
+                    if (!RecloudCore.Token(kind))   // the lot vector is the page; everything else is a token
+                    {
+                        // an earlier lot's token for this page's object goes: the drop must not count its own objects as outside ones
+                        object pruned;
+                        if (sRcTokObject.TryGetValue(o.ObjectId.Value, out pruned)) { sRcTokPruned[o.ObjectId.Value] = pruned; sRcTokObject.Remove(o.ObjectId.Value); }   // rc1219 A2: an earlier lot's token still resolves
+                        Sim ps = o as Sim; if (ps != null && ps.SimDescription != null) sRcTokSim.Remove(ps.SimDescription.SimDescriptionId);
+                        return;
+                    }
+                    RcToken k = RcTokenFor(o);
+                    if (k == null) return;
                     ta = CbNowUs();
-                    add(d, RecloudCore.VisitedIndex(writer.AddObject(dk))); descs++;
+                    add(o, RecloudCore.VisitedIndex(writer.AddObject(k)));
                     tAdd += CbNowUs() - ta; nAdd++;
+                    if (!proved)
+                    {
+                        if (!(bool)containsM.Invoke(visited, new object[] { o })) throw new InvalidOperationException("token map not filled: Add on " + addM.DeclaringType.FullName);
+                        proved = true;
+                    }
+                    if (k.Kind == RecloudCore.kTokSim) sims++; else if (k.Kind == RecloudCore.kTokLot) lots++; else objects++;
+            };
+            // households, descriptions and statics: the last part, in the call that looks at the objects again
+            string statics = null;
+            RwsRest last = delegate
+            {
+                sRcStatics = m.Map; sRcStaticsUnread = m.Unread;
+                statics = m.Map.Count + " statics (" + m.Paths + " broadcaster params in static objects) from " + sRcScan.Types + " types";
+                foreach (Household h in Household.sHouseholdList)
+                {
+                    if (h == null) continue;
+                    RcToken hk = RcTokenFor(h);
+                    ta = CbNowUs();
+                    add(h, RecloudCore.VisitedIndex(writer.AddObject(hk))); hhs++;
+                    tAdd += CbNowUs() - ta; nAdd++;
+                    foreach (SimDescription d in h.AllSimDescriptions) if (d != null)
+                    {
+                        RcToken dk = RcTokenFor(d);
+                        ta = CbNowUs();
+                        add(d, RecloudCore.VisitedIndex(writer.AddObject(dk))); descs++;
+                        tAdd += CbNowUs() - ta; nAdd++;
+                    }
                 }
-            }
-            ta = CbNowUs();
-            foreach (KeyValuePair<object, RcToken> e in sRcStatics) { add(e.Key, RecloudCore.VisitedIndex(writer.AddObject(e.Value))); nAdd++; }
-            tAdd += CbNowUs() - ta;
-            if (!proved) throw new InvalidOperationException("token map not proved: no outside object");
-            tm[0] = CbNowUs() - t0; tm[1] = tAdd; tm[2] = nAdd;
-            return "object " + objects + " sim " + sims + " lot " + lots + " description " + descs + " household " + hhs + " " + statics;
+                ta = CbNowUs();
+                foreach (KeyValuePair<object, RcToken> e in m.Map) { add(e.Key, RecloudCore.VisitedIndex(writer.AddObject(e.Value))); nAdd++; }
+                tAdd += CbNowUs() - ta;
+                if (!proved) throw new InvalidOperationException("token map not proved: no outside object");
+                tm[0] = CbNowUs() - t0; tm[1] = tAdd; tm[2] = nAdd;
+            };
+            IEnumerator<bool> parts = RwsSeed.Steps(RcSeedStatics(m, budgetUs),
+                delegate { return (object[])Sims3.Gameplay.Queries.GetObjects<GameObject>(); }, name, last, CbNowUs, budgetUs);
+            while (parts.MoveNext()) yield return true;
+            ans[0] = "object " + objects + " sim " + sims + " lot " + lots + " description " + descs + " household " + hhs + " " + statics;
         }
 
         // ---- out ----
