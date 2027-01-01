@@ -561961,6 +561961,34 @@
           "recloud: recloud out lot=0x0908001D21C2C960 ",
           "recloud: recloud refused lot=0x0908001D21C2C960 household lot"
         ]
+      },
+      "^rh_inside snap sims=[1-9]": {
+        "match": [
+          "rh_inside snap sims=3\nrh_inside sim=0x0000000000000001 lot=0x0000000000000002 interaction=Sims3.Gameplay.Careers.WorkInRabbitHole target=0x0000000000000003 start=5 hh=0 verdict=seen"
+        ],
+        "noMatch": [
+          "rh_inside snap sims=0"
+        ]
+      },
+      "^rh_inside check sims=[1-9][0-9]* same=[1-9]": {
+        "match": [
+          "rh_inside check sims=2 same=2 shiftend=0 left=0 lost=0 changed=0 restarted=0"
+        ],
+        "noMatch": [
+          "rh_inside check sims=0 same=0 shiftend=0 left=0 lost=0 changed=0 restarted=0",
+          "rh_inside check sims=2 same=0 shiftend=2 left=0 lost=0 changed=0 restarted=0"
+        ]
+      },
+      "^rh_inside check [^\\n]* lost=0 changed=0 restarted=0(\\n|$)": {
+        "match": [
+          "rh_inside check sims=2 same=2 shiftend=0 left=0 lost=0 changed=0 restarted=0",
+          "rh_inside check sims=2 same=2 shiftend=1 left=1 lost=0 changed=0 restarted=0\nrh_inside sim=0x0000000000000001 lot=0x0000000000000002 interaction=Sims3.Gameplay.Careers.WorkInRabbitHole target=0x0000000000000003 start=5 hh=0 verdict=shiftend"
+        ],
+        "noMatch": [
+          "rh_inside check sims=2 same=2 shiftend=0 left=0 lost=1 changed=0 restarted=0",
+          "rh_inside check sims=2 same=2 shiftend=0 left=0 lost=0 changed=1 restarted=0",
+          "rh_inside check sims=2 same=2 shiftend=0 left=0 lost=0 changed=0 restarted=1"
+        ]
       }
     },
     "steps": [
@@ -562251,6 +562279,14 @@
         "note": "Monday work shift: NPC workers are inside rabbit holes"
       },
       {
+        "cmd": "rh_inside",
+        "args": {
+          "mode": "snap"
+        },
+        "mustMatch": "^rh_inside snap sims=[1-9]",
+        "hollow": "nobody inside a rabbit hole before the take-out"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -562352,7 +562388,29 @@
           ]
         },
         "mustMatch": "^recloud: rhids lot=0x[0-9A-F]{16} n=[1-9][0-9]*$",
-        "hollow": "nobody inside at the take-out"
+        "hollow": "nobody inside at the take-out",
+        "keep": {
+          "RH": ""
+        }
+      },
+      {
+        "cmd": "rh_inside",
+        "args": {
+          "mode": "check",
+          "lot": "{{RH}}"
+        },
+        "mustMatch": "^rh_inside check sims=[1-9][0-9]* same=[1-9]",
+        "hollow": "no kept Sim on that lot to judge (nobody inside, or every shift ended or visitor left)",
+        "note": "while the lot is out"
+      },
+      {
+        "cmd": "rh_inside",
+        "args": {
+          "mode": "check",
+          "lot": "{{RH}}"
+        },
+        "mustMatch": "^rh_inside check [^\\n]* lost=0 changed=0 restarted=0(\\n|$)",
+        "note": "while the lot is out: no interaction lost, changed or restarted"
       },
       {
         "cmd": "reflect_call",
@@ -562415,6 +562473,25 @@
           "sameMaxS": 150
         },
         "note": "the taken-out lot is in again: kept NPCs count as live while it is out, so rhwho alone does not prove the page-in"
+      },
+      {
+        "cmd": "rh_inside",
+        "args": {
+          "mode": "check",
+          "lot": "{{RH}}"
+        },
+        "mustMatch": "^rh_inside check sims=[1-9][0-9]* same=[1-9]",
+        "hollow": "no kept Sim on that lot to judge (nobody inside, or every shift ended or visitor left)",
+        "note": "after the page-in"
+      },
+      {
+        "cmd": "rh_inside",
+        "args": {
+          "mode": "check",
+          "lot": "{{RH}}"
+        },
+        "mustMatch": "^rh_inside check [^\\n]* lost=0 changed=0 restarted=0(\\n|$)",
+        "note": "after the page-in: no interaction lost, changed or restarted"
       },
       {
         "cmd": "reflect_call",
@@ -562857,6 +562934,34 @@
         "noMatch": [
           "recloud: rhout id=0x00000000000001A2 sims=0 outside=0"
         ]
+      },
+      "^rh_inside snap sims=[1-9]": {
+        "match": [
+          "rh_inside snap sims=3\nrh_inside sim=0x0000000000000001 lot=0x0000000000000002 interaction=Sims3.Gameplay.Careers.WorkInRabbitHole target=0x0000000000000003 start=5 hh=0 verdict=seen"
+        ],
+        "noMatch": [
+          "rh_inside snap sims=0"
+        ]
+      },
+      "^rh_inside check sims=[1-9][0-9]* same=[1-9]": {
+        "match": [
+          "rh_inside check sims=2 same=2 shiftend=0 left=0 lost=0 changed=0 restarted=0"
+        ],
+        "noMatch": [
+          "rh_inside check sims=0 same=0 shiftend=0 left=0 lost=0 changed=0 restarted=0",
+          "rh_inside check sims=2 same=0 shiftend=2 left=0 lost=0 changed=0 restarted=0"
+        ]
+      },
+      "^rh_inside check [^\\n]* lost=0 changed=0 restarted=0(\\n|$)": {
+        "match": [
+          "rh_inside check sims=2 same=2 shiftend=0 left=0 lost=0 changed=0 restarted=0",
+          "rh_inside check sims=2 same=2 shiftend=1 left=1 lost=0 changed=0 restarted=0\nrh_inside sim=0x0000000000000001 lot=0x0000000000000002 interaction=Sims3.Gameplay.Careers.WorkInRabbitHole target=0x0000000000000003 start=5 hh=0 verdict=shiftend"
+        ],
+        "noMatch": [
+          "rh_inside check sims=2 same=2 shiftend=0 left=0 lost=1 changed=0 restarted=0",
+          "rh_inside check sims=2 same=2 shiftend=0 left=0 lost=0 changed=1 restarted=0",
+          "rh_inside check sims=2 same=2 shiftend=0 left=0 lost=0 changed=0 restarted=1"
+        ]
       }
     },
     "steps": [
@@ -563147,6 +563252,14 @@
         "note": "Monday work shift: NPC workers are inside rabbit holes"
       },
       {
+        "cmd": "rh_inside",
+        "args": {
+          "mode": "snap"
+        },
+        "mustMatch": "^rh_inside snap sims=[1-9]",
+        "hollow": "nobody inside a rabbit hole before the take-out"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -563239,7 +563352,10 @@
           ]
         },
         "mustMatch": "^recloud: rhids lot=0x[0-9A-F]{16} n=[1-9][0-9]*$",
-        "hollow": "nobody inside at the take-out"
+        "hollow": "nobody inside at the take-out",
+        "keep": {
+          "RH": ""
+        }
       },
       {
         "cmd": "reflect_call",
@@ -563250,7 +563366,10 @@
           ]
         },
         "mustMatch": "^recloud: rheject id=0x[0-9A-F]{16}$",
-        "hollow": "no kept NPC to send out"
+        "hollow": "no kept NPC to send out",
+        "keep": {
+          "EJ": ""
+        }
       },
       {
         "cmd": "reflect_call",
@@ -563321,6 +563440,27 @@
         "note": "the lot stays in (refused) or goes out without the NPC (out)"
       },
       {
+        "cmd": "rh_inside",
+        "args": {
+          "mode": "check",
+          "lot": "{{RH}}",
+          "skip": "{{EJ}}"
+        },
+        "mustMatch": "^rh_inside check sims=[1-9][0-9]* same=[1-9]",
+        "hollow": "no kept Sim on that lot to judge (nobody inside, or every shift ended or visitor left)",
+        "note": "after the hold, lot out or refused"
+      },
+      {
+        "cmd": "rh_inside",
+        "args": {
+          "mode": "check",
+          "lot": "{{RH}}",
+          "skip": "{{EJ}}"
+        },
+        "mustMatch": "^rh_inside check [^\\n]* lost=0 changed=0 restarted=0(\\n|$)",
+        "note": "after the hold, lot out or refused: no interaction lost, changed or restarted"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -563376,6 +563516,27 @@
         }
       },
       {
+        "cmd": "rh_inside",
+        "args": {
+          "mode": "check",
+          "lot": "{{RH}}",
+          "skip": "{{EJ}}"
+        },
+        "mustMatch": "^rh_inside check sims=[1-9][0-9]* same=[1-9]",
+        "hollow": "no kept Sim on that lot to judge (nobody inside, or every shift ended or visitor left)",
+        "note": "after the page-in"
+      },
+      {
+        "cmd": "rh_inside",
+        "args": {
+          "mode": "check",
+          "lot": "{{RH}}",
+          "skip": "{{EJ}}"
+        },
+        "mustMatch": "^rh_inside check [^\\n]* lost=0 changed=0 restarted=0(\\n|$)",
+        "note": "after the page-in: no interaction lost, changed or restarted"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -563395,6 +563556,552 @@
         },
         "mustMatch": "^recloud: rhwho n=([1-9][0-9]*) desc=\\1 live=\\1 twice=0$",
         "note": "after the page-in"
+      }
+    ]
+  },
+  {
+    "id": "rhcloud-inside-household-sv-0101",
+    "bug": "docs/1003: a household Sim inside a rabbit hole keeps its lot loaded",
+    "fix": "ts3fixes CloudedRabbitHoleLive.cs RkBegin",
+    "save": "menu",
+    "note": "NOT RUN (2027-01-01).",
+    "expect": "refused for the household reason, lot in, household interaction unchanged",
+    "regexCases": {
+      "done=True": {
+        "match": [
+          "secondpass done=True"
+        ],
+        "noMatch": [
+          "secondpass done=False"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      },
+      "^recloud-auto: off$": {
+        "match": [
+          "recloud-auto: off"
+        ],
+        "noMatch": [
+          "recloud-auto: on"
+        ]
+      },
+      "^rh_inside check sims=[1-9][0-9]* same=[1-9]": {
+        "match": [
+          "rh_inside check sims=2 same=2 shiftend=0 left=0 lost=0 changed=0 restarted=0"
+        ],
+        "noMatch": [
+          "rh_inside check sims=0 same=0 shiftend=0 left=0 lost=0 changed=0 restarted=0",
+          "rh_inside check sims=2 same=0 shiftend=2 left=0 lost=0 changed=0 restarted=0"
+        ]
+      },
+      "^rh_inside check [^\\n]* lost=0 changed=0 restarted=0(\\n|$)": {
+        "match": [
+          "rh_inside check sims=2 same=2 shiftend=0 left=0 lost=0 changed=0 restarted=0",
+          "rh_inside check sims=2 same=2 shiftend=1 left=1 lost=0 changed=0 restarted=0\nrh_inside sim=0x0000000000000001 lot=0x0000000000000002 interaction=Sims3.Gameplay.Careers.WorkInRabbitHole target=0x0000000000000003 start=5 hh=0 verdict=shiftend"
+        ],
+        "noMatch": [
+          "rh_inside check sims=2 same=2 shiftend=0 left=0 lost=1 changed=0 restarted=0",
+          "rh_inside check sims=2 same=2 shiftend=0 left=0 lost=0 changed=1 restarted=0",
+          "rh_inside check sims=2 same=2 shiftend=0 left=0 lost=0 changed=0 restarted=1"
+        ]
+      },
+      "hh=1 verdict=seen": {
+        "match": [
+          "rh_inside sim=0x0000000000000001 lot=0x0000000000000002 interaction=Sims3.Gameplay.Careers.WorkInRabbitHole target=0x0000000000000003 start=5 hh=1 verdict=seen"
+        ],
+        "noMatch": [
+          "rh_inside sim=0x0000000000000001 lot=0x0000000000000002 interaction=Sims3.Gameplay.Careers.WorkInRabbitHole target=0x0000000000000003 start=5 hh=0 verdict=seen"
+        ]
+      },
+      "hh=1 verdict=(same|shiftend)": {
+        "match": [
+          "rh_inside sim=0x0000000000000001 lot=0x0000000000000002 interaction=Sims3.Gameplay.Careers.WorkInRabbitHole target=0x0000000000000003 start=5 hh=1 verdict=same",
+          "rh_inside sim=0x0000000000000001 lot=0x0000000000000002 interaction=Sims3.Gameplay.Careers.WorkInRabbitHole target=0x0000000000000003 start=5 hh=1 verdict=shiftend"
+        ],
+        "noMatch": [
+          "rh_inside sim=0x0000000000000001 lot=0x0000000000000002 interaction=Sims3.Gameplay.Careers.WorkInRabbitHole target=0x0000000000000003 start=5 hh=1 verdict=lost",
+          "rh_inside sim=0x0000000000000001 lot=0x0000000000000002 interaction=Sims3.Gameplay.Careers.WorkInRabbitHole target=0x0000000000000003 start=5 hh=1 verdict=restarted",
+          "rh_inside sim=0x0000000000000001 lot=0x0000000000000002 interaction=Sims3.Gameplay.Careers.WorkInRabbitHole target=0x0000000000000003 start=5 hh=0 verdict=same"
+        ]
+      },
+      "^recloud: recloud (out |refused lot=0x[0-9A-F]{16}: .*household, selected or unknown-scope Sim)": {
+        "match": [
+          "recloud: recloud out lot=0x0000000000000002 objects=5 x",
+          "recloud: recloud refused lot=0x0000000000000002: rabbit-hole cloud kept: 1 household, selected or unknown-scope Sim(s) inside"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x0000000000000002: a Sim on the lot"
+        ]
+      },
+      "^recloud: recloud refused lot=0x[0-9A-F]{16}: .*household, selected or unknown-scope Sim": {
+        "match": [
+          "recloud: recloud refused lot=0x0000000000000002: rabbit-hole cloud kept: 1 household, selected or unknown-scope Sim(s) inside"
+        ],
+        "noMatch": [
+          "recloud: recloud out lot=0x0000000000000002 objects=5 x",
+          "recloud: recloud refused lot=0x0000000000000002: a Sim on the lot"
+        ]
+      },
+      "paged=False ": {
+        "match": [
+          "recloud: rhstay lot=0x0000000000000002 paged=False inside=0"
+        ],
+        "noMatch": [
+          "recloud: rhstay lot=0x0000000000000002 paged=True inside=0"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [0-9]+ marks [1-9]"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 60
+        }
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the first window ended after 900 s (agent cap); covers new game 2"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+        "note": "born lots right after load (game 2 is a born game). left may already be 0: rc1i-rerun1 filled all lots before the check, the fill must finish anyway for the re-cloud baselines, so marks [1-9] proves the born game",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [0-9]+ marks [1-9]"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 60
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10,
+        "note": "no hold: the fill pages every born lot in; each passed check records the re-cloud baseline (D3)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "every born lot paged in (bare int answer: path \"\")",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 20,
+          "maxS": 1200,
+          "sameMaxS": 660
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:off"
+          ]
+        },
+        "mustMatch": "^recloud-auto: off$",
+        "note": "no game-started re-cloud: only this repro moves the lot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "secondpass"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "secondpass"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "done=True"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "sameMaxS": 300
+        },
+        "note": "the born second pass holds the re-cloud slot until it is done"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 0
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 10
+        },
+        "waitS": 30,
+        "note": "Monday work shift: NPC workers are inside rabbit holes"
+      },
+      {
+        "soft": true,
+        "cmd": "go_to_work",
+        "setup": false,
+        "args": {
+          "sim": "active"
+        },
+        "waitS": 20,
+        "note": "household Sim to work: its commute pages the lot in when the lot is out; once inside it keeps the lot whole"
+      },
+      {
+        "cmd": "rh_inside",
+        "args": {
+          "mode": "snap"
+        },
+        "mustMatch": "hh=1 verdict=seen",
+        "hollow": "the household Sim was not inside a rabbit hole within 400 s",
+        "until": {
+          "cmd": "rh_inside",
+          "args": {
+            "mode": "snap"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "hh=1 verdict=seen"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 400,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 120
+          }
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-rhplayer"
+          ]
+        },
+        "mustMatch": "^recloud: begun",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-rhplayer"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (REFUSED|begun)"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 400,
+          "hollow": "the household Sim was not inside a rabbit hole within 400 s (the job may have been refused or the shift not started)",
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 120
+          }
+        },
+        "note": "a household Sim at work: the re-cloud of its lot is asked for (begun = queued); the next step reads the answer"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-poll"
+          ]
+        },
+        "mustMatch": "^recloud: recloud (out |refused lot=0x[0-9A-F]{16}: .*household, selected or unknown-scope Sim)",
+        "hollow": "the lot was refused for another reason, so it was never a clouding candidate",
+        "keep": {
+          "RH": ""
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: recloud (out|refused) lot=0x[0-9A-F]{16}"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 60
+          }
+        },
+        "note": "an out answer passes here and fails the next step"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-poll"
+          ]
+        },
+        "mustMatch": "^recloud: recloud refused lot=0x[0-9A-F]{16}: .*household, selected or unknown-scope Sim",
+        "note": "the household Sim keeps the lot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-rhstay"
+          ]
+        },
+        "mustMatch": "paged=False ",
+        "note": "the lot stays loaded"
+      },
+      {
+        "cmd": "rh_inside",
+        "args": {
+          "mode": "check",
+          "lot": "{{RH}}"
+        },
+        "mustMatch": "^rh_inside check sims=[1-9][0-9]* same=[1-9]",
+        "hollow": "no kept Sim on that lot to judge (nobody inside, or every shift ended or visitor left)",
+        "note": "after the refusal"
+      },
+      {
+        "cmd": "rh_inside",
+        "args": {
+          "mode": "check",
+          "lot": "{{RH}}"
+        },
+        "mustMatch": "^rh_inside check [^\\n]* lost=0 changed=0 restarted=0(\\n|$)",
+        "note": "after the refusal: no interaction lost, changed or restarted"
+      },
+      {
+        "cmd": "rh_inside",
+        "args": {
+          "mode": "check",
+          "lot": "{{RH}}"
+        },
+        "mustMatch": "hh=1 verdict=(same|shiftend)",
+        "note": "the household Sim has the same interaction"
       }
     ]
   },
