@@ -847,6 +847,75 @@ static void TestClPend() {
             CK("g unknown save time", load() == 0 && !has(L2));
             DeleteFileW(as);
         }
+        // g2-g5) docs/handoff/same-clock-1229.md: the earlier list cannot be copied or renamed, and file times a copy tool reset
+        {
+            wchar_t as[MAX_PATH], kept[MAX_PATH];
+            _snwprintf_s(as, MAX_PATH, _TRUNCATE, L"%s.saveas", nhd);
+            auto first = [&] {  // save 1 lists the lot and its page
+                start();
+                ClLot r = {};
+                r.id = L2, r.count = 7, r.flags = CL_PAGED, r.gen = 3;
+                char b[600];
+                const int len = ClFormat(b, sizeof b, g_clGuid, g_clTicks, 1, 1, L"C:\\none\\Pend Test.world", &r, 1);
+                assert(len > 0 && ClWriteAll(txt, b, (DWORD)len) && ClWriteAll(p3, "p", 1));
+                CK("g2 setup", load() == 1 && save(0) == 0 && rows(txt) == 1);
+                dropPrev();
+                Sleep(50), g_clSetN = 0, wcscpy_s(to, as), put = "viewed save";
+            };
+            auto loads = [&](const wchar_t* save, bool lot) { quit(), wcscpy_s(g_clOpenNhd, save); const int n = load(); return has(L2) == lot && n == (lot ? 1 : 0); };
+            // copy fails (read refused), rename works
+            first();
+            HANDLE y = CreateFileW(txt, GENERIC_READ, FILE_SHARE_DELETE, NULL, OPEN_EXISTING, 0, NULL);
+            assert(y != INVALID_HANDLE_VALUE);
+            CK("g2", save(0) == 0 && rows(txt) == 0);
+            CloseHandle(y);
+            ClPruneRun(dir, g_clSet, g_clSetN, true, &hash);
+            CK("g2", there(p3));
+            CK("g2 first save", loads(nhd, true));
+            CK("g2 save as", loads(as, false));
+            // copy and rename both fail (the .prev name is a folder): the old list is not replaced
+            first();
+            _snwprintf_s(kept, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.%016I64x.prev", dir, g_clTicks, ClPageTime(txt));
+            assert(CreateDirectoryW(kept, NULL));
+            CK("g3", save(0) == 0 && rows(txt) == 1 && rows(pend) == 0);
+            assert(RemoveDirectoryW(kept));
+            quit();  // a later session
+            ClPruneRun(dir, g_clSet, g_clSetN, true, &hash);
+            CK("g3", there(p3));
+            CK("g3 first save", loads(nhd, true));
+            CK("g3 save as", loads(as, false));
+            ClPruneRun(dir, g_clSet, g_clSetN, true, &hash);
+            CK("g3 after save as", there(p3) && loads(nhd, true));
+            // the first save's file time set after the second's: each still gets its own list
+            first();
+            CK("g4", save(0) == 0 && rows(txt) == 0);
+            Sleep(50);
+            {
+                FILETIME now;
+                GetSystemTimeAsFileTime(&now);
+                HANDLE z = CreateFileW(nhd, FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+                assert(z != INVALID_HANDLE_VALUE && SetFileTime(z, NULL, NULL, &now)), CloseHandle(z);
+            }
+            CK("g4 first save", loads(nhd, true));
+            CK("g4 save as", loads(as, false));
+            // lists without a save file note (an older build): by time, as before
+            {
+                wchar_t q[MAX_PATH], m[MAX_PATH];
+                WIN32_FIND_DATAW fd;
+                _snwprintf_s(q, MAX_PATH, _TRUNCATE, L"%s\\born.*.mark", dir);
+                const HANDLE hh = FindFirstFileW(q, &fd);
+                CK("g5 marked", hh != INVALID_HANDLE_VALUE);
+                if (hh != INVALID_HANDLE_VALUE) {
+                    do _snwprintf_s(m, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, fd.cFileName), DeleteFileW(m);
+                    while (FindNextFileW(hh, &fd));
+                    FindClose(hh);
+                }
+            }
+            CK("g5 no note, newest", loads(nhd, false));
+            age(nhd, 0);
+            CK("g5 no note, before both", loads(nhd, false));
+            g_clOpenNhd[0] = 0, DeleteFileW(as);
+        }
         // h) the Save As list cannot be written during the save and is written by the retry, over the first save's file
         {
             wchar_t as[MAX_PATH], shut[MAX_PATH];

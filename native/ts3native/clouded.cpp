@@ -3322,20 +3322,41 @@ static void ClRecPath(const wchar_t* dir, ClU64 ticks, wchar_t* f) {  // a faile
 static void ClPrevPath(const wchar_t* dir, ClU64 ticks, wchar_t* f) { _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.unwritten.prev", dir, ticks); }
 static bool g_clAside;  // ClManifestPrepare kept the earlier save's source: put back when this save fails
 // A second save at the same game clock (paused: save, then Save As) replaces the list the first save needs: kept as
-// born.<clock>.<its write time>.prev, and the load picks by time. A failed copy never stops the save.
-static void ClKeepPrev(const wchar_t* dir, const wchar_t* txt) {
+// born.<clock>.<its write time>.prev, and the load picks by save file (ClMarkPath), else by time. A failed copy renames the
+// list instead (needs no space). False = neither worked: the caller must not replace the list, or its lots' pages are pruned.
+// Never stops the save.
+static bool ClKeepPrev(const wchar_t* dir, const wchar_t* txt) {
     const ClU64 at = ClPageTime(txt);
-    if (!at) return;
+    if (!at) return true;
     wchar_t f[MAX_PATH];
     _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.%016I64x.prev", dir, g_clTicks, at);
     // mutant: ["the earlier list of this clock is not kept", "!CopyFileW(txt, f, FALSE)", "false"]
-    if (!CopyFileW(txt, f, FALSE)) Log("clouded: ERROR earlier list %S not kept (error %lu)", ClRel(txt), GetLastError());
+    if (CopyFileW(txt, f, FALSE)) return true;
+    const DWORD err = GetLastError();
+    // mutant: ["a list that cannot be copied is not renamed", "MoveFileExW(txt, f, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)", "false"]
+    const bool kept = MoveFileExW(txt, f, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+    Log("clouded: ERROR earlier list %S not copied (error %lu): %s", ClRel(txt), err, kept ? "renamed instead" : "nor renamed, it is not replaced");
+    return kept;
+}
+// born.<clock>.<list crc>.<save file mark>.mark (empty): which save file a list belongs to. Two saves at one clock are told apart
+// by it even when a copy tool changed their file times. A list without one (an older build) is chosen by time
+static void ClMarkPath(const wchar_t* dir, ClU64 ticks, DWORD crc, ClU64 mark, wchar_t* f) {
+    _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.%08lx.%016I64x.mark", dir, ticks, crc, mark);
+}
+static bool ClListOfSave(const wchar_t* dir, ClU64 ticks, const wchar_t* list, ClU64 mark) {
+    DWORD n = 0;
+    u8* p = mark ? ClReadAll(list, &n) : NULL;
+    if (!p) return false;
+    wchar_t f[MAX_PATH];
+    ClMarkPath(dir, ticks, ClCrc32(p, n), mark, f);
+    free(p);
+    return GetFileAttributesW(f) != INVALID_FILE_ATTRIBUTES;
 }
 // before the save writes anything: this save's manifest as born.<ticks>.pending, flushed. Returns the new g_clPend
 static int ClManifestPrepare() {
     ClLot* const keep = g_clPendRows;
     int n = 0;
-    g_clPend = -1, g_clPendN = 0, g_clPendLen = 0, g_clOweMarked = false, g_clAside = false;
+    g_clPend = -1, g_clPendN = 0, g_clPendLen = 0, g_clPendCrc = 0, g_clOweMarked = false, g_clAside = false;
     ClLate();
     // mutant: ["an unread list is written over as no lots", "if (g_clOwed) return g_clOweMarked = ClOweMark(), g_clPend = 0;", ""]
     if (g_clOwed) return g_clOweMarked = ClOweMark(), g_clPend = 0;
@@ -3405,7 +3426,8 @@ static int ClManifestWrite() {
         wchar_t d[MAX_PATH], p[MAX_PATH];
         if (g_clPend < 0 && g_clPendLen && ClDir(d)) {  // the save is on disk: its list is written again later
             ClPendPath(d, p, g_clLatePath), ClRecPath(d, g_clTicks, g_clLateRec);
-            ClKeepPrev(d, g_clLatePath);
+            // the earlier list cannot be kept: never written over; this save's list stays in its .unwritten record
+            if (!ClKeepPrev(d, g_clLatePath)) g_clLatePath[0] = 0;
             memcpy(g_clLateBuf, g_clPendBuf, g_clLateLen = g_clPendLen);
             g_clLateAt = g_clSaveAt;
         }
@@ -3415,7 +3437,9 @@ static int ClManifestWrite() {
     if (!ClDir(dir)) return -1;
     ClPendPath(dir, pend, txt);
     if (CoFlushOn()) CoBeforeRewrite(txt);  // docs/395: a flush of this path still holding it
-    ClKeepPrev(dir, txt);
+    // this save's list stays .pending: both lists name their pages
+    // mutant: ["a list that cannot be kept is replaced", "if (!ClKeepPrev(dir, txt)) return -1;", "ClKeepPrev(dir, txt);"]
+    if (!ClKeepPrev(dir, txt)) return -1;
     if (!MoveHeld(pend, txt, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
         // shortcut: the .pending stays and the load takes it, but a second save at the same clock writes over it: a crash in that save
         // loses the first save's manifest. Number the .pending files if that is ever seen.
@@ -3549,6 +3573,15 @@ static void ClSavePost(DWORD result, const wchar_t* nhd) {
         g_clSaveAt = nhd ? ClPageTime(nhd) : 0;
         n = commit && g_clGuid ? ClManifestWrite() : 0;
         if (commit) g_clPendRes = n < 0 ? -2 : 1;
+        // mutant: ["a save does not mark its list", "commit && g_clPendCrc", "false"]
+        if (commit && g_clPendCrc && nhd) {
+            wchar_t dir[MAX_PATH], f[MAX_PATH];
+            const ClU64 mark = ClFileMark(nhd);
+            if (mark && ClDir(dir)) {
+                ClMarkPath(dir, g_clTicks, g_clPendCrc, mark, f);
+                if (!ClWriteAll(f, "", 0)) Log("clouded: ERROR save file of list not noted (error %lu): chosen by file time", GetLastError());
+            }
+        }
         if (result == 0 && g_clSaveLoad) ClDeferWrite(nhd);
     } __except (ClFault(GetExceptionInformation())) {
         n = -99;
@@ -3589,6 +3622,7 @@ static bool ClPendTake(const wchar_t* dir, wchar_t* pend) {
         Log("clouded: born pending not used %S: %s", ClRel(pend), tn ? "the loaded save is older" : "the loaded save file is not known");
         return false;
     }
+    if (!ClKeepPrev(dir, txt)) return true;  // an earlier save's list stays; this one is read from the .pending
     const bool ok = MoveHeld(pend, txt, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
     Log("clouded: born pending taken %S renamed=%d (error %lu)", ClRel(pend), ok ? 1 : 0, ok ? 0 : GetLastError());
     ClLedger(true);  // the commit that did not run would have added it
@@ -3659,6 +3693,7 @@ static int ClOpenImpl() {
     ULONGLONG saveT = g_clAgain ? g_clOweAt : g_clOpenNhd[0] ? ClPageTime(g_clOpenNhd) : 0;  // before ClPendTake uses the name up
     if (!g_clAgain) g_clLoadAt = saveT;
     g_clStaleClock = g_clAgain ? g_clOweClock : g_clTicks;
+    const ClU64 fileMark = g_clOpenNhd[0] ? ClFileMark(g_clOpenNhd) : 0;  // also before ClPendTake
     const bool readPend = ClPendTake(dir, pend);
     bool any = readPend, exact = readPend;
     WIN32_FIND_DATAW d;
@@ -3682,6 +3717,7 @@ static int ClOpenImpl() {
     ULONGLONG owedAt = 0;
     _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.txt", dir, g_clTicks);
     ULONGLONG ownAt = ClPageTime(readPend ? pend : f);
+    bool mine = ClListOfSave(dir, g_clTicks, readPend ? pend : f, fileMark);  // the chosen list names the loaded save file
     wchar_t older[MAX_PATH] = L"";  // an earlier save's list of this same clock (ClKeepPrev): taken when it ranks above the later one
     _snwprintf_s(pat, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.*.prev", dir, g_clTicks);
     h = FindFirstFileW(pat, &d);
@@ -3689,7 +3725,11 @@ static int ClOpenImpl() {
         do {
             const ULONGLONG w = (ULONGLONG)d.ftLastWriteTime.dwHighDateTime << 32 | d.ftLastWriteTime.dwLowDateTime;
             // mutant: ["the kept list of the loaded save is passed over", "rank(w) > rank(ownAt)", "false"]
-            if (wcslen(d.cFileName) == 43 && rank(w) > rank(ownAt)) ownAt = w, _snwprintf_s(older, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, d.cFileName);
+            if (wcslen(d.cFileName) != 43) continue;
+            _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, d.cFileName);
+            const bool m = ClListOfSave(dir, g_clTicks, f, fileMark);
+            // mutant: ["the save file of a list is not asked", "(m == mine && rank(w) > rank(ownAt))", "rank(w) > rank(ownAt)"]
+            if ((m && !mine) || (m == mine && rank(w) > rank(ownAt))) ownAt = w, mine = m, wcscpy_s(older, f);
         } while (FindNextFileW(h, &d));
         FindClose(h);
     }
@@ -3707,8 +3747,12 @@ static int ClOpenImpl() {
     ClRecPath(dir, g_clTicks, rec), ClPrevPath(dir, g_clTicks, prev);
     if (rank(ClPageTime(prev)) > rank(ClPageTime(rec))) wcscpy_s(rec, prev);  // a save that did not finish wrote over the record
     const ULONGLONG recAt = ClPageTime(rec);
-    const bool useRec = recAt && rank(recAt) >= rank(ownAt) && rank(recAt) >= rank(owedAt);
-    if (useRec || rank(owedAt) < rank(ownAt)) owed = 0;
+    const bool recMine = recAt && ClListOfSave(dir, g_clTicks, rec, fileMark);
+    const bool useRec = recAt && (recMine != mine ? recMine : rank(recAt) >= rank(ownAt) && (mine || rank(recAt) >= rank(owedAt)));
+    if (useRec || mine || rank(owedAt) < rank(ownAt)) owed = 0;
+    // the .txt may be gone (renamed to .prev, the new one not in place)
+    // mutant: ["a kept list alone counts as none", "if (older[0] && !owed) any = exact = true;", ""]
+    if (older[0] && !owed) any = exact = true;
     if (useRec) any = exact = true;
     if (owed) any = true, exact = oExact != 0, saveT = oAt, g_clStaleClock = oClock;
     if (!any) {
