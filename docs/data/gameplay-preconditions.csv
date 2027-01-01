@@ -449,6 +449,23 @@ tripgrowbed_force,ForceTripGrowHandlers,Live,"none (forced repro, test set-up): 
 agingscan_force,ForceEaCachesHandlers,Live,"none (forced repro, test set-up): trigger: with no save lock held, reads Household.IsSomeActiveSimAging twice (the getter EA's IsEditTownValid calls); off: EA's world-wide cake scan runs (would 27290); on: the first read may be the one verify scan per world, the next is answered without the scan (8720)",stress,,handler,live
 startdup_force,ForceEaCachesHandlers,Live,"none (forced repro, test set-up): trigger: makes one EA FireSource out of world, nulls its [Persistable(false)] mReactToFire as a load does and runs FireSource.OnStartup again (the load-time startup): off, EA's second fire broadcaster stays next to the first (would 27291)",stress,,handler,live
 activeactornull_force,ForceEaCachesHandlers,Live,"none (forced repro, test set-up): trigger: with PlumbBob's selected Sim null for the calls only (the state ForceSelectActor(null) leaves after the last household Sim dies",stress,,handler,live
+fanwaits_force,ForceFansAndRopesHandlers,Live,"none (forced repro, test set-up): a star with an order and a fan beside him; lets the fan ask for an autograph as he does when he comes near",stress,,handler,none
+fanagain_force,ForceFansAndRopesHandlers,Live,"none (forced repro, test set-up): a star and a Sim who is on his list of waiting fans; lets the Sim come near once more",stress,,handler,none
+ropesgroup_force,ForceFansAndRopesHandlers,Live,"none (forced repro, test set-up): two NPCs in a group; lets the bouncer say no to the friend",stress,,handler,none
+ordersfirst_force,ForceQueueOrdersHandlers,Live,"none (forced repro, test set-up): an NPC with two orders; adds an action with a high priority",stress,,handler,none
+protestorders_force,ForceQueueOrdersHandlers,Live,"none (forced repro, test set-up): an NPC with two orders; ends a protest made for the test",stress,,handler,none
+venueorders_force,ForceQueueOrdersHandlers,Live,"none (forced repro, test set-up): an NPC indoors on a community lot; closes the venue by code",stress,,handler,none
+guestorders_force,ForceQueueOrdersHandlers,Live,"none (forced repro, test set-up): an NPC indoors in a home that is not the household's; runs EA's reminder for a guest left alone",stress,,handler,none
+showorders_force,ForceQueueOrdersHandlers,Live,"none (forced repro, test set-up): Showtime; hires an NPC as a singer and calls the start and the end of a show",stress,,handler,none
+bandorders_force,ForceQueueOrdersHandlers,Live,"none (forced repro, test set-up): an NPC with two orders; asks him to play along",stress,,handler,none
+thieforders_force,ForceQueueOrdersHandlers,Live,"none (forced repro, test set-up): an NPC with two orders; lets him catch the thief",stress,,handler,none
+mishaporders_force,ForceQueueOrdersHandlers,Live,"none (forced repro, test set-up): an NPC with two orders; lets lightning strike him",stress,,handler,none
+petcallorders_force,ForceQueueOrdersHandlers,Live,"none (forced repro, test set-up): a pet with two orders; calls it",stress,,handler,none
+jetpackorders_force,ForceQueueOrdersHandlers,Live,"none (forced repro, test set-up): an NPC with two orders; starts a flight",stress,,handler,none
+filmorders_force,ForceQueueOrdersHandlers,Live,"none (forced repro, test set-up): an NPC with two orders; sends him out of the shot",stress,,handler,none
+emergencyorders_force,ForceQueueOrdersHandlers,Live,"none (forced repro, test set-up): an NPC with two orders; ends an emergency made for the test",stress,,handler,none
+experimentstation_force,ForceQueueOrdersHandlers,Live,"none (forced repro, test set-up): an NPC and a herb; starts an experiment",stress,,handler,none
+ropesresume_force,ForceQueueOrdersHandlers,Live,"none (forced repro, test set-up): velvet ropes and an NPC with orders; stops him at the ropes and lets him in",stress,,handler,none
 pkg_abba_repro,PkgAbbaHandlers,MainMenu,Load Game screen save-list reads (30 in a row; forced: ts3native [PkgLock] ReproWiden widens the EA lock window),stress,at the main menu (arm:true before the load),handler,none
 dance_together_floor,DanceFloorHandlers,Live,"none: NPC pairs of a pool of up to 6 put on a club dance floor by setup_sims, then Dance Together pushed on them (one pair or every pair at once) (an NPC chooses it by autonomy in play); short-term context set Friendly when EA would refuse",cheat,"a lot with a dance floor and a dance object (Waylon's Haunt, BP); NPCs only: never the active household, a selectable Sim or a Sim with no household",handler,live
 career_ladder,CareerLadderHandlers,Live,none for townies (promote / demote cheat; joins a job first when the townie has none),cheat,townies only: active household skipped (issue #40 leak stress),handler,live
