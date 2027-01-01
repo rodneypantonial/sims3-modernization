@@ -113,3 +113,13 @@ Changes to the repro [all unverified until dry-run]:
 - Control arm: `patches {"unloaddesimfar": false}` with mustMatch on the read-back (check the op accepts the name),
   `farstate` expects `on=False`, no far-take line, lot paged in. Drop the far logRequire rows from that job.
 - Arm read-back on: `settings on: ... kUnloadDesimFar` plus `farstate` `on=True` (step 13).
+
+## Far arm game test: written (2027-01-01, third agent)
+- Queue `tools/harness/queues/farvisit-arm-0101.json` (jobs `farvisit-on`, `farvisit-off`), repros `far-visit-arm-on` / `-off`.
+  Pins `recloud-gap-detach-0101-ea169` (EA 1.69). NOT RUN. Generated once by a scratch script; edit the JSON directly now.
+- Settled: `patches` accepts `unloaddesimfar`; camera distance = `lot_info` centre + `cameraFarFrom` (200 m, HOLLOW);
+  `keep` on the trip answer (NPC, LOT, decimal LOTD); `count_sim` gives the once-only check.
+- TEST FORCING: `TeleportGateCheck trip` picks NPC and lot; an autonomy-chosen visit is not covered.
+- Limits: `farsimt4: ... rebuilt before` is capped at 20 lines per session (farheld=True is the primary proof);
+  no re-cloud op is called, so no busy answer is retried; a trip REFUSED reads HOLLOW-PRE.
+- Follow-up: save/load with the far record held (separate job).
