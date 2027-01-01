@@ -1,6 +1,6 @@
 {
   "note": "Rerun: the record index and pick list left by an earlier job made game 1 a non-measuring load, so no list was written; they are cleared before launch. RecordSkip player-path gates live: join, lot-less build, build, buy, pair, venue, bulldoze, move-in (agent op recskip_gate). New game 1 writes the list, new game 2 skips, no save. Needs fixes .recskip-gates4-1224 or newer. HOLLOW if nothing was skipped or a gate did not fire. EA 1.69. Pins OPEN: repin all four and the version line to the final EA set before the run.",
-  "agentPackage": "game-copy/ts3agent.package.OPEN",
+  "agentPackage": "game-copy/ts3agent.package.pwsmoke0101-ea169",
   "edition": "ea",
   "rewind": "off",
   "regexCases": {
@@ -122,9 +122,9 @@
         "clouded: recskip pagein lot=0x1 io 0"
       ]
     },
-    "^ts3native OPEN ": {
+    "^ts3native 0.36.381-clfinal1231b ": {
       "match": [
-        "ts3native OPEN x"
+        "ts3native 0.36.381-clfinal1231b x"
       ],
       "noMatch": [
         "ts3native 0.36.376-followfold1224b x"
@@ -139,9 +139,9 @@
     {
       "id": "recskip-gates-1224",
       "note": "all player-path gates a test can drive, then 60 s unpaused for the count; build and buy on community lots are stress",
-      "asi": "OPEN",
-      "iniBase": "OPEN",
-      "fixesPackage": "OPEN",
+      "asi": "game-copy/ts3native.asi.pwsmoke0101-ea169",
+      "iniBase": "game-copy/ts3native.ini.pwsmoke0101-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.pwsmoke0101-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -173,7 +173,7 @@
         "clouded: recskip world .* index rows [1-9][0-9]* pick [1-9]": 1,
         "clouded: recskip open rows=[1-9][0-9]* .*skipped-bytes=\\d+": 1,
         "recskip: gates reported=1": 1,
-        "^ts3native OPEN ": 1
+        "^ts3native 0.36.381-clfinal1231b ": 1
       },
       "clearUserDirs": [
         "ts3native/lw/clouded",
@@ -181,7 +181,7 @@
         "ts3native/lw/clouded/recskip"
       ],
       "rerunOf": "recskip-gates-1224",
-      "pinReason": "OPEN: final EA set",
+      "pinReason": "candidate set pwsmoke0101-ea169 (built from 7bceeaf3b4); repin before the run of the final build",
       "recloudAuto": true
     }
   ],

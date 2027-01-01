@@ -1,8 +1,8 @@
 {
   "note": "NOT RUN. Repin first (final-repin-1231.js). Run npctrip-visit before npctrip-save. Cancelled NPC trips come back. The visit is pushed by the test (sim_visit_lot).",
   "edition": "ea",
-  "gateBranch": "fold/clouding-final-1231",
-  "agentPackage": "OPEN",
+  "gateBranch": "merge/release-candidate-0101",
+  "agentPackage": "game-copy/ts3agent.package.pwsmoke0101-ea169",
   "rewind": "off",
   "rewindReason": "each job starts a new game",
   "independentJobs": true,
@@ -104,9 +104,9 @@
     {
       "id": "npctrip-visit",
       "note": "CORRECTNESS. plain NPC visit: cancelled, home lot clouds, resumed, same Sim on the library lot. First smoke.",
-      "asi": "OPEN",
-      "iniBase": "OPEN",
-      "fixesPackage": "OPEN",
+      "asi": "game-copy/ts3native.asi.pwsmoke0101-ea169",
+      "iniBase": "game-copy/ts3native.ini.pwsmoke0101-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.pwsmoke0101-ea169",
       "noiseCheck": false,
       "save": "menu",
       "gameArgs": [
@@ -121,7 +121,7 @@
         "UserDiag.LinesPerPrefix": 8000,
         "Far.Surface": 1
       },
-      "agentPackage": "OPEN",
+      "agentPackage": "game-copy/ts3agent.package.pwsmoke0101-ea169",
       "releaseDefaults": true,
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
@@ -149,9 +149,9 @@
     {
       "id": "npctrip-guest",
       "note": "CORRECTNESS. household guest: cancelled, home lot clouds, resumed, on the library lot. The repro turns cloudedrecloudtiedcancel on; it ships off.",
-      "asi": "OPEN",
-      "iniBase": "OPEN",
-      "fixesPackage": "OPEN",
+      "asi": "game-copy/ts3native.asi.pwsmoke0101-ea169",
+      "iniBase": "game-copy/ts3native.ini.pwsmoke0101-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.pwsmoke0101-ea169",
       "noiseCheck": false,
       "save": "menu",
       "gameArgs": [
@@ -166,7 +166,7 @@
         "UserDiag.LinesPerPrefix": 8000,
         "Far.Surface": 1
       },
-      "agentPackage": "OPEN",
+      "agentPackage": "game-copy/ts3agent.package.pwsmoke0101-ea169",
       "releaseDefaults": true,
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
@@ -191,9 +191,9 @@
     {
       "id": "npctrip-save",
       "note": "CORRECTNESS. NPC visit cancelled because her home lot is re-clouded, saved while pending, reloaded: saved, restored and resumed for the same Sim, and she reaches the library",
-      "asi": "OPEN",
-      "iniBase": "OPEN",
-      "fixesPackage": "OPEN",
+      "asi": "game-copy/ts3native.asi.pwsmoke0101-ea169",
+      "iniBase": "game-copy/ts3native.ini.pwsmoke0101-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.pwsmoke0101-ea169",
       "noiseCheck": false,
       "save": "menu",
       "gameArgs": [
@@ -208,7 +208,7 @@
         "UserDiag.LinesPerPrefix": 8000,
         "Far.Surface": 1
       },
-      "agentPackage": "OPEN",
+      "agentPackage": "game-copy/ts3agent.package.pwsmoke0101-ea169",
       "releaseDefaults": true,
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"

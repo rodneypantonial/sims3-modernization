@@ -1,8 +1,8 @@
 {
  "note": "Four clouded lots (forced page-outs), Edit Town in, place + bulldoze + move of a vacant lot, bulldoze of a lot that was clouded, out, two lots clouded again, in one load (about 25 min, estimate). The steps are the proof: the census counts in logRequire may include the page-in at the start. The page-in at the entry runs paused: its time is reported, not judged. Pins OPEN. Not run.",
  "stopQueueOnFail": false,
- "agentPackage": "OPEN",
- "gateBranch": "bugfix/release-audit-0101",
+ "agentPackage": "game-copy/ts3agent.package.pwsmoke0101-ea169",
+ "gateBranch": "merge/release-candidate-0101",
  "edition": "ea",
  "rewind": "off",
  "regexCases": {
@@ -110,9 +110,9 @@
  "jobs": [
   {
    "id": "clouding-edit-town",
-   "asi": "OPEN",
-   "iniBase": "OPEN",
-   "fixesPackage": "OPEN",
+   "asi": "game-copy/ts3native.asi.pwsmoke0101-ea169",
+   "iniBase": "game-copy/ts3native.ini.pwsmoke0101-ea169",
+   "fixesPackage": "game-copy/ts3fixes.package.pwsmoke0101-ea169",
    "releaseDefaults": true,
    "noiseCheck": false,
    "save": "menu",
