@@ -29,5 +29,8 @@ Branch `merge/pagewriter-release-0101` (C:\ts3wt\pw-join-0101). The writer's def
 - `bugfix/selftest-p5b-0101` (12880fcb2a): TestP5b 600 s hang fixed (test only), GetLastError printed at the rows put assert.
 - repros.json: `npctrip-*` and `pw-*` entries moved before the sweep block; `pw-stuck-save-sv` lost two regexCases that belong to no step of it.
 
-## Open check
-Both native selftests (Steam, EA 1.69) stopped at `selftest.cpp:2349` (`SvLock` cannot open a save-test file) on the first run. Logs: `probe-out/checks-0101/native-*.log`.
+## Open checks
+- Native selftest, Steam: first run stopped at `selftest.cpp:2349` (`SvLock` cannot open a save-test file); rerun passed (`selftest ok`). Cause not investigated, treat as unexplained.
+- Native selftest, EA 1.69: first run stopped at the same assert and was NOT rerun.
+- `selftest-all.ts --full` (TIMING) and `gate-check.ts` were not part of the last check set.
+- Logs: `probe-out/checks-0101/`.
