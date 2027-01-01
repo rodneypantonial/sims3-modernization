@@ -1812,52 +1812,61 @@ namespace Ts3Fixes
             sRcScanUs += CbNowUs() - t0;
             return fields;
         }
+        sealed class RcStaticsMap { public readonly Dictionary<object, RcToken> Map = new Dictionary<object, RcToken>(new RcByRef()); public int Unread, Paths; }
+
         static string RcBuildStatics()
         {
             long t0 = CbNowUs();
-            sRcStatics = new Dictionary<object, RcToken>(new RcByRef());
-            sRcStaticsUnread = 0;
+            RcStaticsMap m = new RcStaticsMap();
+            sRcStatics = m.Map;
+            try { foreach (int i in RcStaticsSteps(m)) { } }
+            finally { sRcStaticsUnread = m.Unread; }
+            sRcStaticsUs += CbNowUs() - t0;
+            return m.Map.Count + " statics (" + m.Paths + " broadcaster params in static objects) from " + sRcScan.Types + " types";
+        }
+
+        // fills m; yields every 16 fields, where a caller with a time budget may stop
+        static IEnumerable<int> RcStaticsSteps(RcStaticsMap m)
+        {
             Dictionary<Type, List<FieldInfo>> memo = sRcParamMemo;
-            int paths = 0;
+            int read = 0;
             List<FieldInfo> fields = RcStaticFields();
             foreach (FieldInfo f in fields)
             {
+                if ((++read & 15) == 0) yield return read;
                 Type t = f.DeclaringType;
                 bool whole = RcStaticType(f.FieldType);
                 object v = null;
-                try { v = f.GetValue(null); } catch (Exception) { sRcStaticsUnread++; }
+                try { v = f.GetValue(null); } catch (Exception) { m.Unread++; }
                 if (v == null) continue;
-                if (whole && !sRcStatics.ContainsKey(v))
+                if (whole && !m.Map.ContainsKey(v))
                 {
                     RcToken k = new RcToken(); k.Kind = RecloudCore.kTokStatic; k.Type = t.FullName; k.Field = f.Name;
-                    sRcStatics.Add(v, k);
+                    m.Map.Add(v, k);
                 }
                 // D2: ReactionBroadcasterParams inside a static tuning object (WashingMachineTuning, IncenseHolderTuning, ...):
                 // a broadcaster on a lot object refers to that shared instance; the page names it, never copies it
                 foreach (FieldInfo pf in RcParamFields(v.GetType(), memo))
                 {
                     object pv = null;
-                    try { pv = pf.GetValue(v); } catch (Exception) { sRcStaticsUnread++; }
-                    if (pv == null || sRcStatics.ContainsKey(pv)) continue;
+                    try { pv = pf.GetValue(v); } catch (Exception) { m.Unread++; }
+                    if (pv == null || m.Map.ContainsKey(pv)) continue;
                     RcToken k = new RcToken(); k.Kind = RecloudCore.kTokStaticPath; k.Type = t.FullName; k.Field = f.Name; k.Key = pf.Name;
-                    sRcStatics.Add(pv, k); paths++;
+                    m.Map.Add(pv, k); m.Paths++;
                 }
             }
-            int types = sRcScan.Types;
             // by key: plant definitions (static dictionary by plant name, docs/016 §2)
             Type pd = RcFindType("Sims3.Gameplay.Objects.Gardening.PlantDefinition");
             FieldInfo pfd = pd == null ? null : pd.GetField("mDictionary", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
             IDictionary dict = pfd == null ? null : pfd.GetValue(null) as IDictionary;
-            if (dict == null) sRcStaticsUnread++;
+            if (dict == null) m.Unread++;
             else
                 foreach (DictionaryEntry e in dict)
                 {
-                    if (e.Value == null || sRcStatics.ContainsKey(e.Value)) continue;
+                    if (e.Value == null || m.Map.ContainsKey(e.Value)) continue;
                     RcToken k = new RcToken(); k.Kind = RecloudCore.kTokStaticKey; k.Type = pd.FullName; k.Field = "mDictionary"; k.Key = (string)e.Key;
-                    sRcStatics.Add(e.Value, k);
+                    m.Map.Add(e.Value, k);
                 }
-            sRcStaticsUs += CbNowUs() - t0;
-            return sRcStatics.Count + " statics (" + paths + " broadcaster params in static objects) from " + types + " types";
         }
 
         // D1: the one place an outside object gets its page name (RecloudCore.TokenKind)

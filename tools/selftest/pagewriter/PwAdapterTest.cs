@@ -45,7 +45,9 @@ sealed class Port : IPwPort, IPwWorld
     public string RecOpen(ulong l, RwsHasher h) { C("recopen"); mHash = h; mRec = 0; mOpen = true; return RecNo; }
     public int H(object o) { int[] st = new int[1]; long[] hs = new long[1]; return mHash(new object[] { o }, new int[1], hs, st, null, null, 0, 1, 1); }
     public bool RecStep(out string no) { C("read"); Creates += Ring; no = H(mObjs[mRec]) == 0 ? null : "stamp"; mRec++; if (InRec != null) InRec(); return mRec == mObjs.Length; }
-    public string RecSeal(ulong l) { C("recseal"); if (SeedTwice) { HashOf = 8; H(mObjs[1]); } if (Late != null) { H(Late); Extra++; } return SealNo; } public object Late;
+    public string RecSeal(ulong l) { C("recseal"); if (SealParts-- > 0) { if (Between != null && SealParts == 0) Between(); return "more"; } if (SeedTwice) { Of["b"] = 8; H(mObjs[1]); } if (Late != null) { H(Late); Extra++; } return SealNo; } public object Late;
+    public int SealParts, StaleParts, NamedNow = 1; public Action Between, BetweenNames; public Dictionary<object, ulong> Of = new Dictionary<object, ulong>();   // a value of its own per record
+    ulong Val(object o) { ulong v; return Of.TryGetValue(o, out v) ? v : HashOf; }
     public int RecCount() { return mRec + 1 + Extra; } public void RecClose() { if (mOpen) C("recclose"); mOpen = false; }
     public void FreeBuffers() { C("free"); NatClose(); }   // as in the game: both are PwNatAbort
     public bool PackPost(int t) { C("packpost"); return true; }
@@ -66,9 +68,9 @@ sealed class Port : IPwPort, IPwWorld
     public int Ring, PackWait, HashRc; public bool SlowKids;
     public int IcVersion() { return PwCheckCore.kIcVersion; } public int PwCap() { return PwCheckCore.kPwCap; } public string ExecuteType(ulong id) { return "None"; } public int TaskContexts(ulong[] ids) { return Ctx; }
     public int RecordCount() { return mCount(); } public long SimStamp() { C("base"); return Sim; } public long RecloudGen() { return 7; }
-    public int NamedStatics() { return 1; } public string Names = "same"; public long NameMs = 1; public string RecStale(ulong l) { C("recstale"); Ms += NameMs; return Names; } public object[] TaskStates() { return new object[0]; }
-    public int Stamp(object[] r, byte[] f, ulong[] was, ulong[] loc, int from, int n) { C("stamp"); for (int i = from; i < from + n; i++) was[i] = HashOf; return StampRc; }
-    public int Hash(object[] r, byte[] f, ulong[] was, ulong[] loc, int t, int[] info) { C("hash"); LastWas = was; info[0] = HashRc == 0 ? 0 : 1; return HashRc; }
+    public int NamedStatics() { return NamedNow; } public string Names = "same"; public long NameMs = 1; public string RecStale(ulong l) { C("recstale"); Ms += NameMs; if (StaleParts-- > 0) { if (BetweenNames != null && StaleParts == 0) BetweenNames(); return "more"; } return Names; } public object[] TaskStates() { return new object[0]; }
+    public int Stamp(object[] r, byte[] f, ulong[] was, ulong[] loc, int from, int n) { C("stamp"); for (int i = from; i < from + n; i++) was[i] = Val(r[i]); return StampRc; }
+    public int Hash(object[] r, byte[] f, ulong[] was, ulong[] loc, int t, int[] info) { C("hash"); LastWas = was; bool same = HashRc == 0; for (int i = 0; i < r.Length; i++) same &= was[i] == Val(r[i]); info[0] = same ? 0 : 1; return same ? 0 : 1; }
     public ulong LotId() { return 1; } public ulong[] LotIds() { C("lotids"); return Page; } public int ArmCreates() { return 1; }
     public int CreateHead() { return Creates; } public int DestroyHead() { return 0; } public ulong CreatedId(int s) { return Ring != 0 && s >= Creates - 1 ? (ulong)(100 + s) : 0; } public ulong DestroyedId(int s) { return 0; }
     public ulong Holder(ulong i) { return 0; } public ulong LotOf(ulong i) { return 2; }
@@ -133,6 +135,8 @@ static class T
         }
         p = new Port(); p.ThrowAt = "packcancel"; s = ShRun(p); try { s.Tick(); } catch (Exception) { Ok(false, "shadow: tick threw"); } Ok(!s.Pending, "shadow: a throwing cancel ends the job");
         p = new Port(); p.Still = true; p.NatLeft = 10000; s = ShRun(p); Ok(!s.Pending && Sh(p).Contains("result=timeout") && Count(p, "natclose") > 0 && Count(p, "packcancel") > 0, "shadow: its own time bound " + Sh(p));
+        p = new Port(); s = new PwShadow(p); s.BoundUs = 2000; s.Run(1, false); Ok(Sh(p).Contains("result=timeout-over-2ms") && !s.Play.Open && !s.Pending && !p.Out && p.Calls.Contains("natclose"), "shadow: over its bound it ends and says so: " + Sh(p));
+        Ok(new PwShadow(p).BoundUs == 150000, "shadow: 150 ms");
         p = new Port(); s = new PwShadow(p); s.Run(1, true); Ok(Sh(p).Contains("result=partial-lot") && p.Calls.Count == 0, "shadow: a partial lot is skipped");
         p = new Port(); p.Queued = 1; s = ShRun(p); Ok(!s.Pending && Sh(p).Contains("result=ea-writer-used"), "shadow: EA's writer queued " + Sh(p));
         p = new Port(); p.List = Lst("steam167", "System.Int32"); s = ShRun(p); s.Tick();
@@ -268,6 +272,16 @@ static class T
         {
             p = new Port(); p.Names = names; Stays(p, "statics", "names " + names); Ok(!p.Calls.Contains("natseal") && p.Calls.Contains("natclose"), "no native seal, closed");
         }
+        p = new Port(); p.SealParts = 3; p.StaleParts = 2; Run(p);
+        Ok(Count(p, "recseal") == 4 && Count(p, "recstale") == 3 && p.Out && Last(p).Contains("result=written"), "a seal in parts is a page: " + Last(p));
+        foreach (string what in new string[] { "record", "names", "late-record" })
+        {
+            Port late = new Port(); late.SealParts = 3; late.StaleParts = 2;
+            if (what == "record") late.Between = delegate { late.Of["a"] = 9; }; else if (what == "names") late.BetweenNames = delegate { late.NamedNow = -1; }; else late.BetweenNames = delegate { late.Of["c"] = 9; };
+            Run(late);
+            Ok(!late.Calls.Contains("release") && !late.Calls.Contains("swap") && !late.Calls.Contains("drop") && !late.Out && late.Ids == 0 && Last(late).Contains(what == "names" ? "reason=check statics" : "reason=check hash"), what + " changed between two parts of the seal: refused, nothing released: " + Last(late));
+        }
+        p = new Port(); p.StaleParts = 2; p.NameMs = 70; Stays(p, "check over-budget", "all parts of the compare count in the first check");
         p = new Port(); p.NameMs = 201; Stays(p, "check over-budget", "the compare counts in the first check");
         p = new Port(); PwAdapter c = new PwAdapter(p); c.Slice(PwPhase.Open, 1); c.Slice(PwPhase.Seed, 1); while (c.Slice(PwPhase.Managed, 1) == PwEvent.More) { }
         Ok(c.Slice(PwPhase.Seal, 1) == PwEvent.More && !p.Calls.Contains("recstale") && c.Check(1) == PwEvent.Differs && c.Reason == "check statics-not-compared", "no check without the compare: " + c.Reason);

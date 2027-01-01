@@ -22,6 +22,9 @@ namespace Ts3Fixes
             uint native;
             Dictionary<object, RcToken> named;      // the seed's map: every build makes a new one, so this one stays as it was
             int namedUnread;
+            RcStaticsMap now;           // the map of a running NamedStep: its own, the shared one is never touched
+            IEnumerator<int> nowStep;
+            bool nowBuilt;
 
             const BindingFlags kPrivate = BindingFlags.Static | BindingFlags.Instance | BindingFlags.NonPublic;
             static FieldInfo[] sStatics;
@@ -106,6 +109,26 @@ namespace Ts3Fixes
                 finally { sRcStatics = map; sRcStaticsUnread = unread; sRcStaticsUs = us; sRcScanUs = scanUs; }
             }
 
+            // As NamedStatics, built in parts. What changes in a part already read is seen by the final check, which builds the whole map in one call.
+            public int NamedStep(long budgetUs)
+            {
+                try
+                {
+                    long t0 = CbNowUs();
+                    if (now == null) { now = new RcStaticsMap(); nowBuilt = false; nowStep = RcStaticsSteps(now).GetEnumerator(); }
+                    if (!nowBuilt)
+                    {
+                        while (nowStep.MoveNext()) if (CbNowUs() - t0 >= budgetUs) return PwRec.kMore;
+                        nowBuilt = true;
+                        return PwRec.kMore;     // the compare gets a call of its own
+                    }
+                    RcStaticsMap m = now;
+                    now = null; nowStep = null;
+                    return RwsWriterRecords.NamedStatics(named, namedUnread, m.Map, m.Unread, NameOf);
+                }
+                catch (Exception x) { now = null; nowStep = null; DiagLine("pw-own named step " + x.GetType().Name + " " + x.Message); return 0; }
+            }
+
             static string NameOf(object token)
             {
                 RcToken k = (RcToken)token;
@@ -174,7 +197,7 @@ namespace Ts3Fixes
                 if (writer != null) Quiet(delegate { writer.Dispose(); });
                 if (stream != null) Quiet(delegate { stream.Dispose(); });
                 if (tasks != null) Quiet(delegate { tasks.Dispose(); });
-                native = 0; writer = null; stream = null; tasks = null; records = null; named = null;
+                native = 0; writer = null; stream = null; tasks = null; records = null; named = null; now = null; nowStep = null;
                 // shortcut: a swapped lot is not in sRcLots until step 6 books it; then this must run after the booking
                 if (!Shadow) Quiet(RcDropTokensIdle);
             }

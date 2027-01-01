@@ -33,6 +33,7 @@ namespace Ts3Fixes
         void NatClose();                            // throws an unswapped page away
         string RecOpen(ulong lot, RwsHasher hash);  // the hasher is called in the slice that wrote the records
         bool RecStep(out string refused);           // true: no record left
+        // RecSeal and RecStale answer "more" when their time budget ran out: call again in a later step
         string RecSeal(ulong lot); int RecCount(); void RecClose();
         string RecStale(ulong lot);                 // after RecSeal: the named statics against those of the seed; only "same" lets the page be used
         void FreeBuffers();
@@ -64,7 +65,7 @@ namespace Ts3Fixes
         bool mHanded;               // script, doors and row numbers are with the native side
         public void Named(int take) { mTake = take; }
         public bool Shadow;         // of the running take: EA's page is the one used, so no type is gated
-        bool mStarted, mDetached, mChanged, mNamed;   // mNamed: the statics of the sealed records answered "same"
+        bool mStarted, mDetached, mChanged, mSealing, mNamed;   // mNamed: the statics of the sealed records answered "same"
         ulong[] mIds;
         public string Reason;       // first thing that went wrong in this take
         public long Bytes;
@@ -112,7 +113,7 @@ namespace Ts3Fixes
 
         void Clear(ulong lot)
         {
-            mSnap = null; mIndex = null; mWorld = null; mDoors = null; mLot = lot; mIds = null; mSealed = -1; mStarted = mDetached = mChanged = mNamed = mHanded = false; Reason = null; Bytes = 0;
+            mSnap = null; mIndex = null; mWorld = null; mDoors = null; mLot = lot; mIds = null; mSealed = -1; mStarted = mDetached = mChanged = mSealing = mNamed = mHanded = false; Reason = null; Bytes = 0;
             Posted = false; Records = Refused = 0; Unproven.Clear();
         }
 
@@ -212,9 +213,10 @@ namespace Ts3Fixes
                     if (mSealed < 0)        // a split native seal comes here again: the records are sealed once
                     {
                         // a shadow take passes: comparing is how a type gets proven
-                        if (!Shadow && (no = Untyped()) != null) return No(PwEvent.Refused, no);
+                        if (!mSealing && !Shadow && (no = Untyped()) != null) return No(PwEvent.Refused, no);
                         At = "Seal-records";
                         no = P.RecSeal(lot);
+                        if (no == "more") { mSealing = true; return PwEvent.More; }
                         if (Shadow) Note(); else if (no == null) no = Untyped();   // the seal writes records of its own
                         if (no != null) return No(no == "changed" ? PwEvent.Differs : no == "task-body" ? PwEvent.TaskCtx : PwEvent.Refused, no);
                         mSealed = Records = P.RecCount();
@@ -225,7 +227,8 @@ namespace Ts3Fixes
                         At = "Seal-statics";
                         long t = P.NowUs();
                         no = P.RecStale(lot);
-                        mSnap.UsNamed = P.NowUs() - t;   // the first check repeats this compare: its budget must know the cost
+                        mSnap.UsNamed += P.NowUs() - t;   // all its parts: the first check repeats this compare: its budget must know the cost
+                        if (no == "more") return PwEvent.More;
                         if (no != "same") return No(PwEvent.Refused, "statics");
                         mNamed = true;
                         return PwEvent.More;
@@ -487,7 +490,8 @@ namespace Ts3Fixes
     // answer is collected on a later tick. Nothing here returns anything to the caller.
     public sealed class PwShadow
     {
-        public const long kBoundUs = 20000000;   // of the steps in the one sim step, and again of the wait for the worker
+        public const long kBoundUs = 20000000;   // of the wait for the worker, no step waits on it
+        public long BoundUs = 150000;   // of the steps in the one sim step (kCloudedOwnPageShadowMs); asked between two steps
         readonly IPwPort P;
         public readonly PwPlay Play;
         ulong mLot;
@@ -523,7 +527,7 @@ namespace Ts3Fixes
                 for (int after = 0; Play.Open && after < 8; )
                 {
                     if (late != null) after++;   // an ended take needs a step or two; a bound all the same
-                    else if (P.NowUs() - mT0 > kBoundUs) { late = "timeout"; Play.Abort(0, PwEvent.PageIn, late); continue; }
+                    else if (P.NowUs() - mT0 > BoundUs) { late = "timeout-over-" + BoundUs / 1000 + "ms"; Play.Abort(0, PwEvent.PageIn, late); continue; }
                     long t = P.NowUs();
                     if (Play.Run.Phase == PwPhase.EaWrite) Play.EaDone(); else Play.Step();
                     mLongest = Math.Max(mLongest, P.NowUs() - t);

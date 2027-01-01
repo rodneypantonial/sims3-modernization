@@ -11,3 +11,9 @@ Branch `bugfix/pw-slices-0101` from `e2f61b2b77`. Stopped at the context limit. 
 
 ## Finding 5, a conflict
 The native shadow open needs EA's row, so EA writes first and ours follows in the same step. Slices after that need the lot frozen longer and EA's drop delayed. Not decided. Smaller way: a 150 ms bound with a tunable for the smoke.
+
+## State 2 (edits A and B built, WIP)
+- A: RecSeal and RecStale run in parts of 50 ms (`kSealBudgetUs`). The final Check is unchanged and still hashes and compares everything in one call. Seed and Open are not cut: no simple cut.
+- B: the shadow take ends over `kCloudedOwnPageShadowMs` (150) with `result=timeout-over-150ms`; the bound is asked between two steps.
+- Passed: pagewriter adapter and stuck without mutants, recloudwriteslice without mutants.
+- Not run: both mutant runs (anchors were edited), fixes builds for 1.69 and 1.67, pwnatbodies. The two pw-shadow-smoke-0101 queues do not raise the bound yet.
