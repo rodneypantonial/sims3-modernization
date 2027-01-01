@@ -131,6 +131,14 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFirebravepanic value="True" />
     <kFiresafe value="True" />
     <kOrphanroommate value="False" />
+    <kLecturequeue value="True" />
+    <kProfessorwait value="True" />
+    <kLectureload value="True" />
+    <kStaleclassmate value="True" />
+    <kLectureretry value="True" />
+    <kLecturenoboard value="True" />
+    <kLecturechairs value="True" />
+    <kLecturestart value="False" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />

@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/8501-university-lectures.md` (2026-12-22, decompiled, built, NOT RUN): lectures and labs: `lecturequeue` (72030-72032), `professorwait` (72033-72035), `lectureload` (72036-72038), `staleclassmate` (72039-72041), `lectureretry` (72042-72044), `lecturenoboard` (72045-72047), `lecturechairs` (72048-72050) ON, `lecturestart` (72051-72053) OFF. Repros `<switch>-force`, queues `force-<switch>-1222`.
