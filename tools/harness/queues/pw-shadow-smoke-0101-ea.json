@@ -144,14 +144,15 @@
     "ts3fixes: recloud in lot=0x6C11001BA64BDBA0 census=equal objects=55/55 same=1 kept=0/0 tokens=9 byref=0 ms=1.0 passes=1 pose=equal"
    ]
   },
-  "^clouded: pwnat script objects=[0-9]+ lot=0x[0-9A-F]{16} ": {
+  "^clouded: pwnat script objects=[1-9][0-9]* lot=0x[0-9A-F]{16} ": {
    "match": [
     "clouded: pwnat script objects=1 lot=0x6C11001BA64BDBA0 size=5120 mem=20480 comp=FFFF error=0: ok",
     "clouded: pwnat script objects=3 lot=0x6C11001BA64BDBA0 size=5120 mem=20480 comp=FFFF error=0: more than one record"
    ],
    "noMatch": [
     "clouded: pwnat script objects=-1 lot=0x6C11001BA64BDBA0 size=5120 mem=20480 comp=FFFF error=0: temp not readable",
-    "clouded: pwnat script objects=1 lot=0x6C11 size=1"
+    "clouded: pwnat script objects=1 lot=0x6C11 size=1",
+    "clouded: pwnat script objects=0 lot=0x6C11001BA64BDBA0 size=32 mem=32 comp=0000 error=0: not exactly one record"
    ]
   },
   "^clouded: pwnat script objects=(?!1 )": {
@@ -202,7 +203,7 @@
     "^ts3fixes: pw-shadow lot=0x[0-9A-F]{16} gen=- result=ok records=[1-9][0-9]* objects=[1-9][0-9]* refused=[0-9]+ longest=[0-9.]+ total=[0-9.]+$": 5,
     "^clouded: pwnat pair lot=0x[0-9A-F]{16} gen=[1-9][0-9]* own=[1-9][0-9]* ea=[1-9][0-9]* result=ok rc=[1-9][0-9]* error=0$": 5,
     "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=equal objects=([0-9]+)/\\1 ": 5,
-    "^clouded: pwnat script objects=[0-9]+ lot=0x[0-9A-F]{16} ": 5
+    "^clouded: pwnat script objects=[1-9][0-9]* lot=0x[0-9A-F]{16} ": 5
    },
    "logForbid": {
     "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=differs": 0,
