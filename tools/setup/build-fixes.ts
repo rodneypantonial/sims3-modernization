@@ -131,6 +131,12 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFirebravepanic value="True" />
     <kFiresafe value="True" />
     <kOrphanroommate value="False" />
+    <kSimBotFullHome value="True" />
+    <kBestFriendArrive value="True" />
+    <kSimBotCureFire value="True" />
+    <kSimBotHum value="True" />
+    <kSimBotWalkWater value="True" />
+    <kSimBotGuards value="True" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />
