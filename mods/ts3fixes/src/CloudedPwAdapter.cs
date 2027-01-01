@@ -277,7 +277,9 @@ namespace Ts3Fixes
         }
 
         // sPwPlay first: with the switch never on RcOut asks nothing and no switch line is logged
-        static long PwWaitMs(ulong id) { return sPwPlay != null && PwOn() ? sPwPlay.WaitMs(id) : 0; }
+        static long PwWaitMs(ulong id) { return sPwPlay != null && PwOn() ? sPwPlay.HoldMs(id) : 0; }
+        // no: what PwBegin answered. A reader's cancel from inside this step ends the freeze: no writer then
+        static bool PwToEa(ulong id, string no) { return sFpoCancelWhy == null && sPwPlay.ToEa(id, no); }
         // from the swap to the end of the drop or its booking: the lot is out, and neither sRcSlice nor sRcLots says so yet
         static bool PwDropping(ulong lot) { return sPwPort != null && sPwPort.Dropping(lot); }
         // the page-in gates and the trip wait: until the lot is booked; PwStuck ends the wait of the others

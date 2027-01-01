@@ -37,7 +37,10 @@ const pins: Pin[] = [
   ['both paths one record', r => r.split('RcDropFacts(id, lot, vector, kept, before, pose, fieldRefs)').length === 3 && r.includes('RcDropRecord(sl, rkDrop, rkKept, rkKinds, seeded);'), 'pl.Record = delegate { return RcDropFacts', 'pl.Record = delegate { return Other', 'r'],
   ['facts have no side effect', r => !/sSgDue|CbEnsureStore|RcHullsOut|CdForget|FpRcHold|sRsf|CiResAdd/.test(body(r, 'static RcSlice RcDropFacts(')), 'return sl;\n        }', 'CiResAdd(id, vector);\n            return sl;\n        }', 'r'],
   ['own path: all of the row', r => /pl\.Rows = [^\n]*s\.Stepped = stepped; RcDropRecord\([^\n]*s\.Drop = rkDrop; RcDropDue\(s\); RcDropOut\(s, rkDrop\);/.test(r), 'RcDropDue(s); RcDropOut', 'RcDropOut', 'r'],
-  ['partial lot refused', r => r.includes('bool part = rkKept != null || RkOn(id) || rkDrop.Exists(RcIsHull);') && r.includes('pl.Gates = delegate { if (part) return "partial-lot";'), 'if (part) return', 'if (false) return', 'r'],
+  ['partial lot: EA\'s writer', r => r.includes('if (why == null && PwOn() && !(rkKept != null || RkOn(id) || rkDrop.Exists(RcIsHull)))'), ' && !(rkKept != null || RkOn(id) || rkDrop.Exists(RcIsHull))', '', 'r'],
+  ['to EA only when allowed', r => /if \(!PwToEa\(id, no\)\)\n\s*\{[^]{0,400}?yield break;\n\s*\}\n\s*DiagLine\("pw-own lot=[^\n]*\n\s*\}\n\s*RcLapBegin\(\);/.test(r), 'if (!PwToEa(id, no))', 'if (false)', 'r'],
+  ['a cancel in the step: no writer', (_, p) => p.includes('return sFpoCancelWhy == null && sPwPlay.ToEa(id, no);'), 'sFpoCancelWhy == null && ', '', 'p'],
+  ['our pause does not hold the lot', (_, p) => p.includes('PwOn() ? sPwPlay.HoldMs(id) : 0;'), 'sPwPlay.HoldMs(id)', 'sPwPlay.WaitMs(id)', 'p'],
   ['nothing before the row', (_, p) => { const b = body(p, 'public bool Swap('); const row = b.indexOf('if (!PwPackNat.Row(take, lot)) throw'), kid = b.indexOf('PwCheckCore.HasKid(snap,');
     return kid >= 0 && kid < row && b.indexOf('L.Rows(s);') > row && b.indexOf('mOut[lot] = s;') > kid && b.indexOf('mOut[lot] = s;') < row; }, 'if (!PwPackNat.Row(take, lot)) throw new InvalidOperationException("row refused");\n                    L.Rows(s);', 'L.Rows(s);\n                if (!PwPackNat.Row(take, lot)) return false;\n                try\n                {', 'p'],
   ['moved child refuses', (_, p) => /if \(!PwCheckCore\.HasKid\(snap, [^\n]*\n\s*\{\n[^\n]*\n\s*return false;/.test(p), 'id=" + k.Item.ObjectId.Value.ToString("X16"));\n                        return false;', 'id=");', 'p'],
@@ -88,7 +91,7 @@ const wires: [string, boolean][] = [
   ['lost refs read', G.includes('static partial void PwSaveLost(ref int lost) { if (sPwPlay != null) lost = sPwPlay.TakeLost(); }')],
   ['lost refs read only by the warning', B.split('PwSaveLost(ref lost);').length === 2 && /static void PwSaveWarn[^]{0,200}PwSaveLost\(ref lost\);/.test(B)],
   ['warns once, never stops', /if \(broken > 0 \|\| lost > 0\) SgNotice\([^\n]*SbCopyText\(SbCopyOld\(travel\)\)\);/.test(B) && /static void PwSaveWarn/.test(B) && /catch \(Exception x\) \{ ShortcutLog\("save-barrier: page writer owed threw/.test(B)],
-  ['switch 0 makes no adapter', R.split('PwBegin(').length === 2 && /why == null && PwOn\(\)\)\n\s*\{(?:(?!\n {16}\})[^])*?PwBegin\(/.test(R) && /static long PwWaitMs\(ulong id\) \{ return sPwPlay != null && /.test(G)],
+  ['switch 0 makes no adapter', R.split('PwBegin(').length === 2 && /why == null && PwOn\(\)[^\n]*\)\n\s*\{(?:(?!\n {16}\})[^])*?PwBegin\(/.test(R) && /static long PwWaitMs\(ulong id\) \{ return sPwPlay != null && /.test(G)],
   ['switch 0: nothing to do without an adapter', [/static bool PwBroken\(ulong lot\) \{ return sPwPlay != null && /, /static void PwWhole\(ulong lot\) \{ if \(sPwPlay != null\) [^\n]*if \(sPwPort != null\)/,
     /static void PwTick\(\)\s*\{\s*if \(sPwPlay == null\) return;/, /static void PwLeave\(ulong id, string why\)\s*\{\s*if \(sPwPlay == null\) return;/,
     /static void PwWorldLoad\(\) \{ if \(sPwPlay != null\)[^\n]*if \(sPwPort != null\)/].every(r => r.test(G)) && G.split('new PwPlay(').length === 2 && /static string PwBegin[^]{0,120}new PwPlay\(/.test(G)],
@@ -102,7 +105,6 @@ const wires: [string, boolean][] = [
   ['half wired refuses', /return L\.Record == null \|\| L\.Rows == null \? "no-drop-record" : null;/.test(G) && G.includes('w.States = delegate { return PwCheckCore.TaskStatesOf(w, ids); };')],
   ['old native refuses the writer', G.includes('if (CloudedIc.Version() < PwNat.kIc) return PwNat.kOld;') && read('CloudedPwNat.cs').includes('kIc = 25;') && !/Version\(\) >= 24/.test(read('CloudedBorn.cs'))],
   ['refused slice names the step', G.includes('}) ? rc : -100;')],
-  ['no fallback to EA', /while \(PwStep\(\)\) yield return true;[^]{0,500}?yield break;\n/.test(R)],
 ];
 let bad = 0;
 for (const [n, ok] of wires) if (!ok) { bad++; console.log(`FAIL wiring: ${n}`); }
@@ -118,6 +120,12 @@ if (process.argv.includes('--mutate') && !bad) {
   }
   console.log(`wiring mutants: ${pinned} of ${pins.length} killed`);
   const muts: [string, string, string][] = [
+    ['EA after a stop', ' && Run.LastEnd == PwEnd.Retry;', ';'],
+    ['EA never', 'return begun == "pause" || ', 'return false && '],
+    ['EA on any answer', 'return begun == "pause" || ', 'return begun != null || '],
+    ['released lot forgotten', 'if (A.Released && end != PwEnd.Kept) mAfter.Add(mLot);', ''],
+    ['released lot kept for good', 'mAfter.Remove(mLot);', ''],
+    ['released lot not held', 'Broken(lot) || mAfter.Contains(lot) ? WaitMs', 'Broken(lot) ? WaitMs'],
     ['children not held', '!PwCheckCore.Hold(mWorld, s, 0, ids.Length)', 'false'],
     ['rings not read in a slice', 'PwCheckCore.Drain(mWorld, mSnap);   // every slice', '// every slice'],
     ['rings not read while packing', '{ PwCheckCore.Drain(mWorld, mSnap); return PwEvent.More; }', 'return PwEvent.More;'],
@@ -169,7 +177,7 @@ if (process.argv.includes('--mutate') && !bad) {
     ['bytes lost', 'Bytes = bytes;', ''],
     ['page-in losses not counted', ' + (int)Math.Max(0, d - mDangleSeen)', ''],
     ['take losses said again', 'mLostSeen = Run.LostRefs; mDangleSeen = d;', 'mDangleSeen = d;'],
-    ['old count kept over a load', 'mHold.Clear(); mDangleSeen = 0; }', 'mHold.Clear(); }'],
+    ['old count kept over a load', 'mHold.Clear(); mAfter.Clear(); mDangleSeen = 0; }', 'mHold.Clear(); }'],
     ['losses from before counted', 'mDangleSeen = p.IdsLost(); }', '}'],
     ['hold not called', 'if (!PwCheckCore.Hold(mWorld, s, 0, ids.Length))', 'if (false)'],
     ['hold answer ignored', 'if (!PwCheckCore.Hold(mWorld, s, 0, ids.Length))', 'if (!PwCheckCore.Hold(mWorld, s, 0, ids.Length) && false)'],

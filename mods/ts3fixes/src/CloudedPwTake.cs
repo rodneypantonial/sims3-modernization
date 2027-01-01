@@ -298,6 +298,7 @@ namespace Ts3Fixes
         public string Why { get { return mWhy; } }
         public int Owed { get { return mOwed.Count; } }
         public int HalfOwed { get { return mHalf.Count; } }
+        public bool Unclosed { get { return mUnclosed != 0; } }   // something of a take is still open: no writer may start
 
         // false: no take, Why says the reason and the lot stays in (shadow: the caller runs EA's writer as
         // today, unless Broken(lot): then no writer may write it).
