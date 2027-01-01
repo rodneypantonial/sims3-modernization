@@ -68,7 +68,7 @@ namespace Ts3Fixes
             // the seed between its parts: the walk, the shadow take's own maps, and the numbers of the log line
             IEnumerator<bool> seeding;
             Dictionary<ulong, object> myObj, mySim, myDesc, myHh, myLot, myPruned;
-            int parts; long longestUs, totalUs;
+            int parts; long longestUs, totalUs, finalUs;
 
             // the header as PersistWriter.End writes it, the tokens of everything outside the lot, the task states. In parts of
             // kSliceBudgetUs; kSeedMore: call again
@@ -99,7 +99,7 @@ namespace Ts3Fixes
                     long t0 = CbNowUs();
                     more = seeding.MoveNext();
                     long t = CbNowUs() - t0;
-                    parts++; totalUs += t; if (t > longestUs) longestUs = t;
+                    parts++; totalUs += t; finalUs = t; if (t > longestUs) longestUs = t;
                     if (!more) { named = sRcStatics; namedUnread = sRcStaticsUnread; }
                 }
                 finally
@@ -114,7 +114,7 @@ namespace Ts3Fixes
                 if (more) return PwRecordWrite.kSeedMore;
                 seeding = null;
                 DiagLine("pw-own seed lot=0x" + Lot.ToString("X16") + " slices=" + parts + " longest=" + (longestUs / 1000.0).ToString("F1")
-                    + " total=" + (totalUs / 1000.0).ToString("F1") + " restarts=0");
+                    + " total=" + (totalUs / 1000.0).ToString("F1") + " final=" + (finalUs / 1000.0).ToString("F1") + " restarts=0");
                 return writer.AddObject(tasks);
             }
 
