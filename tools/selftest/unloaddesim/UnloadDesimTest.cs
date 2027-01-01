@@ -21,6 +21,40 @@ static class UnloadDesimTest
     }
 
     class ResetException : Exception { }
+
+    class HU { public bool Gone, Player; public HU(bool player, bool gone) { Player = player; Gone = gone; } }
+    static object Held(HU me, params HU[] users)
+    {
+        return Try(delegate { return UnloadDesimCore.HoleHeld<HU>(users, me, delegate(HU x) { return x.Gone; }, delegate(HU x) { return x.Player; }); });
+    }
+    // docs/handoff/rhreset-0101. Household, selected and unknown scope are one answer of the player test (UdPlayer, pinned in run.ts)
+    static void Holes()
+    {
+        HU npc = new HU(false, false), other = new HU(false, false), hh = new HU(true, false), sel = new HU(true, false), unknown = new HU(true, false);
+        Eq(true, Held(npc, npc, hh), "hole: household Sim holds");
+        Eq(true, Held(npc, npc, sel), "hole: selected Sim holds");
+        Eq(true, Held(npc, unknown, npc), "hole: unknown-scope Sim holds");
+        Eq(true, Held(npc, null, new HU(true, true), other, hh), "hole: a household Sim behind null and destroyed entries holds");
+        Eq(false, Held(npc, npc, other), "hole: NPCs only do not hold");
+        Eq(false, Held(npc, npc, new HU(true, true)), "hole: a destroyed entry does not hold");
+        Eq(false, Held(npc, npc, null), "hole: a null entry does not hold");
+        Eq(false, Held(npc), "hole: no users");
+        Eq(false, Held(hh, hh, other), "hole: the asked Sim does not hold itself");
+        Eq(false, UnloadDesimCore.HoleRetryDue(1000 + 4999999, 1000), "hole retry: not before 5 s");
+        Eq(true, UnloadDesimCore.HoleRetryDue(1000 + 5000000, 1000), "hole retry: at 5 s");
+        int listed = 2, removed = 0;
+        UnloadDesimCore.HoleListed on = delegate { return listed > 0; };
+        UnloadDesimCore.HoleRemove off = delegate { listed--; removed++; };
+        Eq(false, UnloadDesimCore.HoleDeadRef(false, on, off), "dead ref: a live listed Sim is still watched");
+        Eq(0, removed, "dead ref: a live Sim is never removed");
+        Eq(true, UnloadDesimCore.HoleDeadRef(true, on, off), "dead ref: a destroyed Sim is done");
+        Eq(2, removed, "dead ref: a destroyed Sim is removed, every listing");
+        Eq(true, UnloadDesimCore.HoleDeadRef(false, on, off), "dead ref: a live Sim that left is forgotten");
+        Eq(2, removed, "dead ref: nothing more removed");
+        int tries = 0;
+        UnloadDesimCore.HoleDeadRef(true, delegate { return true; }, delegate { tries++; });
+        Eq(16, tries, "dead ref: a removal that does not take is bounded");
+    }
     static int Main()
     {
         // a destroyed save task goes through the household make passes, not counted as a lost Sim
@@ -620,6 +654,8 @@ static class UnloadDesimTest
         UnloadDesimCore.LaterPass<string, int>(quit, delegate(string d, int h) { quit.Clear(); throw new InvalidOperationException(); },
             delegate(string d, Exception x) { return UnloadDesimCore.RetryFail<string, int>(quit, carried, d, 0, x, fail); });
         Eq(0, carried.Count, "retry: a throw during a world quit carries nobody into the next world");
+
+        Holes();
 
         Console.WriteLine(fails == 0 ? "unloaddesim: all cases pass" : "unloaddesim: " + fails + " FAIL");
         return fails == 0 ? 0 : 1;
