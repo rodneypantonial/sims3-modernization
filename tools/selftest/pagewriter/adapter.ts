@@ -56,6 +56,11 @@ const pins: Pin[] = [
   ['take cap under the freeze cap', r => Number(/kTakeMs = (\d+)/.exec(r)?.[1]) * 1000 < Number(/long kCapUs = (\d+)L/.exec(r)?.[1]), 'kTakeMs = 25000', 'kTakeMs = 60000', 'r'],
   ['a cancel from the drive keeps its reason', r => /why = why \?\? late;\n\s*PwLeave\(id, why\);[^\n]*\n\s*FpoFClear\(\);/.test(r), 'PwLeave(id, why);   // before', '// before', 'r'],
   ['record threw: refused', (_, p) => p.includes('return "drop-record-threw";'), 'return "drop-record-threw";', 'return null;', 'p'],
+  ...([['same-ids census', 'if (!FrozenPageOutCore.SameIds(vector, now)) { MgMovedNote(id);', 'if (false) { MgMovedNote(id);'],
+    ['page recheck', 'return RcPageRecheck(pageVec, all, page) ?? ', 'return '], ['pet settle', ' ?? RcPetSettle(id, lot);\n', ';\n'],
+    ['commit tests before the release', 'RcOwnRecheck(id, lot, vector, pageVec, page, kinds) ?? ', ''], ['alarm refusal', 'AcRefusal(lot) ?? CiOutGate(lot, ci); };', 'CiOutGate(lot, ci); };']] as const).map(([n, a, b]): Pin =>
+    [`own path: ${n}`, r => { const c = body(r, 'static string RcOwnRecheck('); return r.includes('pl.Release = delegate { return RcIdsStale(id, ci, 0) ?? RcOwnRecheck(id, lot, vector, pageVec, page, kinds) ?? RhRecloudGate(lot) ?? AcRefusal(lot) ?? CiOutGate(lot, ci); };')
+      && c.includes('if (!FrozenPageOutCore.SameIds(vector, now)) { MgMovedNote(id); return ') && c.includes('return RcPageRecheck(pageVec, all, page) ?? RcPetSettle(id, lot);'); }, a, b, 'r']),
 ];
 const wires: [string, boolean][] = [
   ['the type list is the running edition\'s', G.includes('new PwKeep(e == 1 ? PwKeepList.Steam167 : e == 2 ? PwKeepList.Ea169 : null)')],
