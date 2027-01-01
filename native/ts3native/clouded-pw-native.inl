@@ -359,7 +359,10 @@ static const uint32_t PW_SEAL_US = 50000;  // a seal call starts no further part
 static const char* const kPwPart[2][3] = {{"seal-sections", "seal-handles", ""}, {"seal-table", "seal-commit", "seal-check"}};
 // The parts of seal step 1: kPwNatMore = the next part may wait for another call, 0 = the step is complete, < 0 failed.
 static int PwNatTail(PwNatSess* s, PwNat* t) {
-    if (s->part) return PwNatFinish(t);
+    if (s->part) {  // the section writer ended the session itself: the handle table ran after the first part's checks
+        const int rc = PwNatFinish(t);
+        return rc >= 0 && (s->ea.scriptOpen(s->ea.g) || s->ea.scriptLeft(s->ea.g)) ? kPwNatScript : rc;
+    }
     s->ea.scriptBegin(s->ea.g);
     int rc = s->ea.scriptOpen(s->ea.g) ? PwNatFinish(t) : kPwNatScript;
     if (rc == kPwNatMore && s->ea.scriptOpen(s->ea.g)) {  // the section writer did not end it: no cut while it is open

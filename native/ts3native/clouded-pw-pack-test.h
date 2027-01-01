@@ -517,12 +517,18 @@ static void TestPwPack() {
         TpwPost(40, 4);
         PwPackCancel(40);
         assert(TpwPoll(40) == PW_E_NONE && PwPruneHeld(page));
+        wchar_t next[MAX_PATH];  // EA's fallback begins while the cancelled job still runs: another name, no wait
+        assert(ClOutName(next, g_tpwDir, TPW_ID, 4) == 5 && _wcsicmp(next, page));
         TpwRun();
         assert(TpwNone(4) && TpwAllFree());
+        assert(ClOutName(next, g_tpwDir, TPW_ID, 4) == 4 && !_wcsicmp(next, page));  // released
         ClLot row = {}, zero = {};
         TpwPost(41, 4);
         assert(!PwPackRow(41, false, &row));  // not run yet
-        TpwRun(), PwPackCancel(41);
+        TpwRun();
+        assert(ClOutName(next, g_tpwDir, TPW_ID, 4) == 5);  // done, not collected: held too
+        PwPackCancel(41);
+        assert(ClOutName(next, g_tpwDir, TPW_ID, 4) == 4);
         assert(TpwNone(4) && TpwAllFree() && !PwPackRow(41, false, &row) && !PwPruneHeld(page));
         TpwPost(42, 4), TpwRun();
         DeleteFileW(hdr);
