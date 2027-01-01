@@ -582831,6 +582831,13 @@
         "note": "bulldoze a lot that was clouded (residential, vacant, so no message dialog)"
       },
       {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900
+        },
+        "note": "press no dialog again: the window of step 22 is capped at 900 s and can end before the exit"
+      },
+      {
         "cmd": "enter_live_mode",
         "waitS": 5,
         "until": {

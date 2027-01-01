@@ -2,7 +2,7 @@
 
 Branch `test/npc-trip-queues-0101`, from `feature/npc-trip-resume-0101` at 25429e5ae5. EA 1.69. No job has run in game.
 
-Two queues in `tools/harness/queues/drafts` (`.json.draft`, so queue.ts and the gate skip them). `FILL` marks a pin of the joined build, which does not exist yet.
+Two queues in `tools/harness/queues` (`.json`). `OPEN` marks a pin of the joined build, which is not set yet.
 
 | queue | job | proves | timeoutMin |
 |---|---|---|---|
@@ -27,7 +27,7 @@ The trigger is switched off right after the cancel, so the trip stays pending fo
 ## At pin time
 
 1. Build the joined set for EA 1.69, with the agent package rebuilt from the same tree, and register it.
-2. Fill every `FILL`, move the two files to `tools/harness/queues` without `.draft`, and remove their line in `drafts/README.md`.
+2. Fill every `OPEN` pin in the two queue files.
 3. Run `queue.ts <file> --dry-run`. Run `npc-trip-0101-ea` first.
 
 ## Notes
