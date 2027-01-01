@@ -14,7 +14,7 @@ if (process.argv.includes('--mutate')) {
   const dir = mkdtempSync(join(tmpdir(), 'pwcmp-'));
   const run = (text: string, n: number): string => {
     const file = join(dir, `m${n}.ts`); writeFileSync(file, text);
-    try { execFileSync(process.execPath, [import.meta.filename], { env: { ...process.env, PWCMP: file }, stdio: 'pipe', timeout: 30000 }); return 'pass'; }
+    try { execFileSync(process.execPath, [import.meta.filename], { env: { ...process.env, PWCMP: file }, stdio: 'pipe', windowsHide: true, timeout: 30000 }); return 'pass'; }
     catch (e: any) { return /^FAIL /m.test(String(e.stdout)) ? 'failed' : `no FAIL line, exit ${e.status ?? e.code}`; }
   };
   if (run(src, 0) !== 'pass') { console.log('unmutated test does not pass: no mutant proves anything'); process.exit(1); }

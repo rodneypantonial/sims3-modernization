@@ -12,15 +12,15 @@ const OUT = join(ROOT, 'build', 'selftest', 'pwcheck');
 mkdirSync(OUT, { recursive: true });
 const HASH = 'clouded-writehash.inl', CHECK = 'clouded-pw-check.inl';
 const vs = execFileSync(join(process.env['ProgramFiles(x86)']!, 'Microsoft Visual Studio/Installer/vswhere.exe'),
-  ['-latest', '-products', '*', '-requires', 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64', '-property', 'installationPath'], { encoding: 'utf8' }).trim();
+  ['-latest', '-products', '*', '-requires', 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64', '-property', 'installationPath'], { encoding: 'utf8', windowsHide: true }).trim();
 copyFileSync(join(import.meta.dirname, 'pwcheck-test.cpp'), join(OUT, 'pwcheck-test.cpp'));
 writeFileSync(join(OUT, 'b.cmd'), `@call "${vs}\\VC\\Auxiliary\\Build\\vcvars32.bat" >nul 2>nul\r\n@cd /d "%~dp0"\r\n@cl /nologo /O2 /MT /W4 /WX /wd4505 /wd4100 /wd4189 /wd4702 /Fet.exe pwcheck-test.cpp\r\n`);
 
 function run(edit: (file: string, src: string) => string, args: string[]) {
   for (const f of [HASH, CHECK]) writeFileSync(join(OUT, f), edit(f, readFileSync(join(NAT, f), 'utf8').replace(/\r\n/g, '\n')));
-  const b = spawnSync('cmd.exe', ['/d', '/c', join(OUT, 'b.cmd')], { encoding: 'utf8', timeout: 120e3 });
+  const b = spawnSync('cmd.exe', ['/d', '/c', join(OUT, 'b.cmd')], { encoding: 'utf8', windowsHide: true, timeout: 120e3 });
   if (b.status !== 0) return { built: false, rc: -1, text: b.stdout };
-  const r = spawnSync(join(OUT, 't.exe'), args, { encoding: 'utf8', timeout: 60e3 });
+  const r = spawnSync(join(OUT, 't.exe'), args, { encoding: 'utf8', windowsHide: true, timeout: 60e3 });
   return { built: true, rc: r.status, text: r.stdout };
 }
 const base = run((_f, s) => s, process.argv.includes('--bench') ? ['--bench'] : []);
@@ -77,9 +77,9 @@ const CORE = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedPwCheckC
 function runCs(src: string) {
   const cs = join(OUT, 'CloudedPwCheckCore.cs'), exe = join(OUT, 'm.exe');
   writeFileSync(cs, src);
-  const b = spawnSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`, join(import.meta.dirname, 'PwCheckTest.cs'), cs, join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedRhCloudCore.cs')], { encoding: 'utf8', timeout: 120e3 });
+  const b = spawnSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`, join(import.meta.dirname, 'PwCheckTest.cs'), cs, join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedRhCloudCore.cs')], { encoding: 'utf8', windowsHide: true, timeout: 120e3 });
   if (b.status !== 0) return { built: false, rc: -1, text: b.stdout };
-  const r = spawnSync(exe, [], { encoding: 'utf8', timeout: 60e3 });
+  const r = spawnSync(exe, [], { encoding: 'utf8', windowsHide: true, timeout: 60e3 });
   return { built: true, rc: r.status, text: r.stdout };
 }
 const cbase = runCs(CORE);

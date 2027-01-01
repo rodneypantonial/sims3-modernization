@@ -33,16 +33,16 @@ function cut(text: string, start: string) {
 }
 mkdirSync(OUT, { recursive: true });
 const vs = execFileSync(join(process.env['ProgramFiles(x86)']!, 'Microsoft Visual Studio/Installer/vswhere.exe'),
-  ['-latest', '-products', '*', '-requires', 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64', '-property', 'installationPath'], { encoding: 'utf8' }).trim();
+  ['-latest', '-products', '*', '-requires', 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64', '-property', 'installationPath'], { encoding: 'utf8', windowsHide: true }).trim();
 copyFileSync(join(import.meta.dirname, 'pwnative-test.cpp'), join(OUT, 'pwnative-test.cpp'));
 writeFileSync(join(OUT, 'pwnative-deps.inl'), DEPS.flatMap(([f, names]) => names.map((n) => cut(read(f), n))).join(''));
 writeFileSync(join(OUT, 'b.cmd'), `@call "${vs}\\VC\\Auxiliary\\Build\\vcvars32.bat" >nul 2>nul\r\n@cd /d "%~dp0"\r\n@cl /nologo /O2 /MT /EHsc /W4 /WX /wd4505 /wd4100 /wd4127 /wd4189 /wd4456 /wd4457 /wd4702 /Fet.exe pwnative-test.cpp\r\n`);
 
 function run(src: string[]) {
   FILES.forEach((f, i) => writeFileSync(join(OUT, f), src[i]));
-  const b = spawnSync('cmd.exe', ['/d', '/c', join(OUT, 'b.cmd')], { encoding: 'utf8', timeout: 120e3 });
+  const b = spawnSync('cmd.exe', ['/d', '/c', join(OUT, 'b.cmd')], { encoding: 'utf8', windowsHide: true, timeout: 120e3 });
   if (b.status !== 0) return { built: false, rc: -1, text: b.stdout };
-  const r = spawnSync(join(OUT, 't.exe'), [], { encoding: 'utf8', timeout: 20e3 });
+  const r = spawnSync(join(OUT, 't.exe'), [], { encoding: 'utf8', windowsHide: true, timeout: 20e3 });
   return { built: true, rc: r.status, text: r.stdout };
 }
 const base = run(SRC);

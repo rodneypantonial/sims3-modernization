@@ -18,7 +18,7 @@ namespace Ts3Fixes
 `;
 for (const [name, ed, src] of TABLES) {
   const types = new Map<string, boolean>();
-  for (const row of execFileSync('git', ['-C', ROOT, 'show', src], { encoding: 'utf8', maxBuffer: 1 << 26 }).split(/\r?\n/).slice(1)) {
+  for (const row of execFileSync('git', ['-C', ROOT, 'show', src], { encoding: 'utf8', maxBuffer: 1 << 26, windowsHide: true }).split(/\r?\n/).slice(1)) {
     if (!row) continue;
     const [type, , verdict] = row.split('\t');
     types.set(type, types.get(type) !== false && verdict === 'equal');
