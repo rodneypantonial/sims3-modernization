@@ -90,3 +90,20 @@ static BOOL FdMoveFileExW(const wchar_t* from, const wchar_t* to, DWORD flags) {
     return FALSE;
 }
 #define MoveFileExW FdMoveFileExW
+
+// A test hold released by the product's own wait, not by a timed helper thread: on a saturated machine eight 25 ms waits took
+// 1125 ms and a 60 ms helper had still not run (2026-01-01). Set n holds and the number of waits before they close.
+static HANDLE g_fdHold[2];
+static int g_fdHoldN, g_fdHoldWaits;
+static DWORD g_fdHoldThread;
+static ULONGLONG g_fdSlept;  // ms the product asked to sleep on any thread: the bound checks read it, not the wall clock
+static void FdSleep(DWORD ms) {
+    g_fdSlept += ms;
+    if (g_fdHoldWaits && GetCurrentThreadId() == g_fdHoldThread && !--g_fdHoldWaits)
+        for (int i = 0; i < g_fdHoldN; i++) CloseHandle(g_fdHold[i]);
+    Sleep(ms);
+}
+static void FdHoldRelease(int waits, HANDLE a, HANDLE b = NULL) {
+    g_fdHold[0] = a, g_fdHold[1] = b, g_fdHoldN = b ? 2 : 1, g_fdHoldThread = GetCurrentThreadId(), g_fdHoldWaits = waits;
+}
+#define Sleep FdSleep

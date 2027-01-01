@@ -794,15 +794,15 @@ static void TestClPend() {
             start(), manifest(txt, L2, 0x77), manifest(pend, L1, 0x77), age(pend, 10), age(nhd, 11);
             assert(there(lf));
             HANDLE a[3] = {holdAll(txt), holdAll(pend), holdAll(lf)};
-            ULONGLONG worst = 0, total = 0, t0;
-            auto timed = [&] { const ULONGLONG d = GetTickCount64() - t0; worst = d > worst ? d : worst, total += d; };
+            ULONGLONG worst = 0, total = 0, t0;  // ms slept, not wall time: a loaded machine cannot fail it
+            auto timed = [&] { const ULONGLONG d = g_fdSlept - t0; worst = d > worst ? d : worst, total += d; };
 #ifndef CLT_OLD
             g_heldSpent = 0, g_heldFrom = GetTickCount64();
 #endif
             for (int i = 0; i < 4; i++) {
-                wcscpy_s(g_clOpenNhd, nhd), t0 = GetTickCount64(), load(), timed();
-                t0 = GetTickCount64(), save(0), timed();
-                quit(), lots(1), t0 = GetTickCount64(), save(0), timed();
+                wcscpy_s(g_clOpenNhd, nhd), t0 = g_fdSlept, load(), timed();
+                t0 = g_fdSlept, save(0), timed();
+                quit(), lots(1), t0 = g_fdSlept, save(0), timed();
             }
             printf("clouded-test lost-lots hold: longest call %llu ms, 12 calls %llu ms\n", worst, total);
             CK("hold", worst < 600 && total < 1500);
@@ -1117,9 +1117,8 @@ static void TestClPend() {
             auto unlock = [] { CloseHandle(held[0]), CloseHandle(held[1]); };
             // a lock that frees up during the scan: restored
             twin(), age(p1, 11), age(c1, 11), lock();
-            const HANDLE th = CreateThread(NULL, 0, [](void*) -> DWORD { Sleep(80), CloseHandle(held[0]), CloseHandle(held[1]); return 0; }, NULL, 0, NULL);
-            assert(open(12) == 2 && g_clSet[1].gen == 3 && ClStaleOf(L1) == 1), idle();
-            WaitForSingleObject(th, INFINITE), CloseHandle(th);
+            FdHoldRelease(2, held[0], held[1]);
+            assert(open(12) == 2 && g_clSet[1].gen == 3 && ClStaleOf(L1) == 1 && !g_fdHoldWaits), idle();
             // a page that stays locked: kept, told, and a later load (whose list is newer than the page) takes it
             twin(), age(p1, 11), age(c1, 11), lock();
             assert(open(12) == 1 && ClStaleOf(L1) == 2 && there(k) && there(r1));
@@ -1369,9 +1368,8 @@ static void TestClPend() {
                 x = CreateFileW(txt, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);
                 assert(x != INVALID_HANDLE_VALUE);
                 g_heldSpent = 0;  // the load waits through HeldWait (8 x 25 ms, window budget)
-                const HANDLE t6 = CreateThread(NULL, 0, [](void*) -> DWORD { Sleep(100), CloseHandle(x); return 0; }, NULL, 0, NULL);
-                assert(ClOpenImpl() > 0), idle();
-                WaitForSingleObject(t6, INFINITE), CloseHandle(t6);
+                FdHoldRelease(2, x);
+                assert(ClOpenImpl() > 0 && !g_fdHoldWaits), idle();
             }
             {   // a newer page of another game is not damaged: it keeps its place, the older one is not restored
                 wipe(), manifest(txt, L2, 0x77), page(11);
@@ -2278,12 +2276,10 @@ static void TestClPageCopyMore() {
     printf("clouded page copy more ok\n");
 }
 // another process stands in: holds `path` with `share` for `ms`
-struct TestHold { HANDLE h; DWORD ms; };
-static DWORD WINAPI TestHoldFor(void* p) { TestHold* t = (TestHold*)p; Sleep(t->ms), CloseHandle(t->h); return 0; }
-static HANDLE TestHoldFile(TestHold* t, const wchar_t* path, DWORD share, DWORD ms) {
-    t->h = CreateFileW(path, GENERIC_READ, share, NULL, OPEN_EXISTING, 0, NULL), t->ms = ms;
-    assert(t->h != INVALID_HANDLE_VALUE);
-    return CreateThread(NULL, 0, TestHoldFor, t, 0, NULL);
+static void TestHoldFile(const wchar_t* path, DWORD share) {  // let go at the product's 2nd wait
+    const HANDLE h = CreateFileW(path, GENERIC_READ, share, NULL, OPEN_EXISTING, 0, NULL);
+    assert(h != INVALID_HANDLE_VALUE);
+    FdHoldRelease(2, h);
 }
 // a short lock loses no write and no load read; a lasting one keeps the old file and reports its code
 static void TestClHeld() {
@@ -2294,14 +2290,12 @@ static void TestClHeld() {
     DWORD n = 0;
     g_heldSpent = 0;
     assert(ClWriteAll(f, "old", 3, true));
-    TestHold t;
-    HANDLE th = TestHoldFile(&t, f, FILE_SHARE_READ, 60);  // a scanner: reads, forbids rename over
-    assert(ClWriteAll(f, "new1", 4, true));
-    WaitForSingleObject(th, INFINITE), CloseHandle(th);
-    th = TestHoldFile(&t, f, 0, 60);
+    TestHoldFile(f, FILE_SHARE_READ);  // a scanner: reads, forbids rename over
+    assert(ClWriteAll(f, "new1", 4, true) && !g_fdHoldWaits);
+    TestHoldFile(f, 0);
     u8* p = ClReadHeld(f, &n);
     assert(p && n == 4 && !memcmp(p, "new1", 4));
-    free(p), WaitForSingleObject(th, INFINITE), CloseHandle(th);
+    free(p), assert(!g_fdHoldWaits);
     const HANDLE z = CreateFileW(f, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
     assert(z != INVALID_HANDLE_VALUE);
     assert(!ClWriteAll(f, "no", 2, true));
@@ -2316,9 +2310,9 @@ static void TestClHeld() {
     const HANDLE y = CreateFileW(f, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
     assert(y != INVALID_HANDLE_VALUE);
     g_heldSpent = 0, g_heldFrom = GetTickCount64();
-    const ULONGLONG from = GetTickCount64();
+    const ULONGLONG from = g_fdSlept;
     for (int i = 0; i < 20; i++) assert(!ClWriteAll(f, "no", 2, true));
-    assert(GetTickCount64() - from < 2500);  // 40 waits, not 160 (4 s and more)
+    assert(g_fdSlept - from < 2500);  // 40 waits, not 160 (4 s and more)
     CloseHandle(y), DeleteFileW(f);
     g_heldSpent = 0;
 }
