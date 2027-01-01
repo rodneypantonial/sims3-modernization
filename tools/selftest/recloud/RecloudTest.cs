@@ -296,6 +296,10 @@ static class RecloudTest
         RecloudCore.TripRows rows = new RecloudCore.TripRows(RowPutT, RowDelT);
         for (ulong i = 1; i <= (ulong)RecloudCore.kTrRowCap + 1; i++) rows.Put(i, v);
         Chk(rows.Count == 40 && sRowsT.Count == 40 && !rows.Take(99) && rows.Take(1), "trip rows: capped");
+        rows.Put(41, v);
+        Chk(rows.Unsaved == 1, "trip rows: a trip over the cap is counted once");
+        rows.End(41);
+        Chk(rows.Unsaved == 0, "trip rows: an ended trip is not counted");
         v = RecloudCore.TripPack(s, 100); rows.Put(1, v);
         Chk(sRowsT[1] == v, "trip rows: a full set still updates its own");
         rows.End(1);
@@ -306,7 +310,13 @@ static class RecloudTest
         Chk(!sRowsT.ContainsKey(500), "trip rows: an ended trip removes a row not yet taken");
         RecloudCore.TripRows bad = new RecloudCore.TripRows(RowPutFail, RowDelT);
         bad.Put(1, v);
-        Chk(bad.Count == 0, "trip rows: a failed put is not counted");
+        bad.Put(1, v);
+        Chk(bad.Count == 0 && bad.Unsaved == 1, "trip rows: a failed put is not a row, and is counted once");
+        RecloudCore.TripRec h = new RecloudCore.TripRec();
+        RecloudCore.TripUnpack(new ulong[] { 1, 7, 9, 0, 0 }, 1000, h);
+        long after = 2000 + 2 * extra;
+        RecloudCore.TripUnhold(h, 2000, after);
+        Chk(RecloudCore.TripRestored(true, false, after - h.At, after - h.LoadedAt) == RecloudCore.kTrWait, "trip restore: a pause does not use up the wait after load");
     }
 
     static void TripResume()

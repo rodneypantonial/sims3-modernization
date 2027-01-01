@@ -7,7 +7,7 @@ Branch `feature/npc-trip-resume-0101` (from `7b290a108c`). Extends `docs/handoff
 - Every `VisitLot` / `VisitCommunityLot` cancelled by the NPC cancel (`cloudedrecloudnpccancel`, on by default), the route cancel (`cloudedrecloudroutecancel`), the re-cloud's own route cancel (`RcRouteClear`) or the keeper cancel (`RcRouteCancelEarly`) is noted and pushed again. Independent of `cloudedrecloudtiedcancel`.
 - The route cancel (`RxCancel`) does not cancel, and the lot waits, when the queue holds something that cannot be pushed again: a Sim in `GoHereWithSituation`, a non-visit interaction aimed at a lot, a second visit elsewhere, or a pushed / higher-priority action.
 - A lot that never went out: the trip is pushed at the 10 min expiry instead of dropped.
-- Save / load / quit: pending trips are memory only, held during a save and forgotten on load or quit. The Sim keeps no state from us; its queue is just empty and EA autonomy takes over. The trip itself is lost there.
+- Save / load / quit: pending trips are held during a save and kept in the per-save row store, in home worlds only (section "Built" below) [inferred: not run in game].
 
 ## Game test: log lines (prefix `recloud tied-resume `)
 
@@ -40,9 +40,11 @@ Branch `feature/npc-trip-resume-0101` (from `7b290a108c`). Extends `docs/handoff
 
 Owner `trip` in the per-save row store, key = SimDescriptionId, values `[1, dest lot, clouded lot, wasOut, time left us]`. Codec, restore decision and row set (cap 40): `RecloudCore.cs`; wiring: `CloudedRecloudNpcCancel.cs` (`TrRestore`, `TrDrop`, `TrWorldReset`). No native change, no new switch.
 
-- Rows are written at capture and about once a second; removed when a trip is resumed or dropped. World quit keeps them.
-- Restore once per world, live and not saving. A live trip is not overwritten. Refused rows are removed and counted.
-- A restored Sim that is not spawned waits while time is left, and at least 60 s after the load. A missing Sim description is dropped.
-- Log: `recloud tied-resume saved n=`, `recloud tied-resume restored n= waiting n= dropped n=`.
+- Rows are written at capture and about once a second; removed when a trip is resumed or dropped. World quit keeps them [inferred].
+- Restore once per world, live and not saving. A live trip is not overwritten. Refused rows are removed and counted [verified: offline tests].
+- A restored Sim that is not spawned waits while time is left, and at least 60 s after the load. A missing Sim description is dropped [verified: offline tests]. Pauses do not use up the wait [verified: offline tests].
+- No trip rows in vacation, university or future worlds: trips there are memory only. The 200 rows are shared by all worlds and managed code cannot see another world's rows [verified: `simrows.cpp` `RowLine`]. At most 40 trip rows per home world; rows pending at a town move stay [inferred].
+- A trip with no row (over the cap, put refused, travel world) is counted as `unsaved n=` on the saved line.
+- Log: `recloud tied-resume saved n= unsaved n=`, `recloud tied-resume restored n= waiting n= dropped n=`.
 
-Game run: cancel a trip, save, reload, grep `tied-resume saved|restored|resumed`. Also check a Sim not spawned at load, quit to menu and reload, travel and return. Known limits: town move loses the rows; a cancel still queued at save time drops as `other-work`.
+Game run: cancel a trip, save, reload, grep `tied-resume saved|restored|resumed`. Also check a Sim not spawned at load, quit to menu and reload, travel and return. Known limits: town move loses the trips [inferred]; a cancel still queued at save time drops as `other-work`.

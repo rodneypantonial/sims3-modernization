@@ -206,7 +206,8 @@ namespace Ts3Fixes
         sealed class Trip : RecloudCore.TripRec { public List<InteractionInstance> Old; }
         static readonly Dictionary<ulong, Trip> sTr = new Dictionary<ulong, Trip>();   // by SimDescriptionId; each ends by expiry
         static readonly RecloudCore.TripRows sTrRows = new RecloudCore.TripRows(TrRowPut, TrRowDel);
-        static bool TrRowPut(ulong id, ulong[] v) { return RowPut("trip", id, v); }
+        // Home worlds only: the store's 200 rows span all worlds, and rows of a travel world never visited again would stay for good
+        static bool TrRowPut(ulong id, ulong[] v) { return !(Sims3.SimIFace.GameUtils.IsOnVacation() || Sims3.SimIFace.GameUtils.IsUniversityWorld() || Sims3.SimIFace.GameUtils.IsFutureWorld()) && RowPut("trip", id, v); }
         static bool TrRowDel(ulong id) { return RowRemove("trip", id); }
         static void TrDrop(ulong id) { sTr.Remove(id); sTrRows.End(id); }
         static bool sTrRead;   // this world's rows are restored
@@ -290,7 +291,7 @@ namespace Ts3Fixes
             if (sTrHeld != 0)
             {
                 long now = CbNowUs();
-                foreach (Trip t in sTr.Values) t.At = RecloudCore.TripUnheld(t.At, sTrHeld, now);
+                foreach (Trip t in sTr.Values) RecloudCore.TripUnhold(t, sTrHeld, now);
                 sTrHeld = 0;
             }
             if (!sTrRead && RowsReady()) TrRestore();

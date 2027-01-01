@@ -85,7 +85,7 @@ namespace Ts3Fixes
         static void PlayedSeal()
         {
             if (sPlayedComplete) DiagLine("played: seal " + SimClock.CurrentTicks);
-            try { if (RowsSave() && sTrRows.Count > 0) DiagLine("recloud tied-resume saved n=" + sTrRows.Count); } catch (Exception) { }   // SimRows.cs; before HmSave, whose "ownend" uses the save mark up
+            try { if (RowsSave() && sTrRows.Count + sTrRows.Unsaved > 0) DiagLine("recloud tied-resume saved n=" + sTrRows.Count + " unsaved n=" + sTrRows.Unsaved); } catch (Exception) { }   // SimRows.cs; before HmSave, whose "ownend" uses the save mark up
         }
 
         static void MarkPlayed(Household h)

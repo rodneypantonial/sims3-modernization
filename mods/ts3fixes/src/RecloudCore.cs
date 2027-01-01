@@ -1429,6 +1429,12 @@ namespace Ts3Fixes
             if (spawned) return kTrResume;
             return age < kCancelKeptUs || sinceLoad < kTrLoadWaitUs ? kTrWait : kTrGone;
         }
+        // a hold (pause, build/buy, save) gives its time back to both clocks
+        public static void TripUnhold(TripRec r, long heldSinceUs, long nowUs)
+        {
+            r.At = TripUnheld(r.At, heldSinceUs, nowUs);
+            if (r.LoadedAt != 0) r.LoadedAt = TripUnheld(r.LoadedAt, heldSinceUs, nowUs);
+        }
         public static bool TripThere(bool gone, bool cancelling, bool atDest) { return !gone && !cancelling && atDest; }
 
         public delegate bool TripRowPut(ulong id, ulong[] values);
@@ -1440,7 +1446,9 @@ namespace Ts3Fixes
             readonly TripRowDel mDel;
             readonly Dictionary<ulong, bool> mIds = new Dictionary<ulong, bool>();
             public TripRows(TripRowPut put, TripRowDel del) { mPut = put; mDel = del; }
+            readonly Dictionary<ulong, bool> mLost = new Dictionary<ulong, bool>();   // no row: over the cap or the put refused
             public int Count { get { return mIds.Count; } }
+            public int Unsaved { get { return mLost.Count; } }
             public bool Take(ulong id)   // a row read at load; false = over the cap
             {
                 if (!mIds.ContainsKey(id) && mIds.Count >= kTrRowCap) return false;
@@ -1450,11 +1458,12 @@ namespace Ts3Fixes
             public void Put(ulong id, ulong[] values)
             {
                 bool had = mIds.ContainsKey(id);
-                if (!had && mIds.Count >= kTrRowCap) return;
-                if (mPut(id, values)) mIds[id] = true;
+                if (!had && mIds.Count >= kTrRowCap) { mLost[id] = true; return; }
+                if (mPut(id, values)) { mIds[id] = true; mLost.Remove(id); }
+                else if (!had) mLost[id] = true;
             }
-            public void End(ulong id) { mIds.Remove(id); mDel(id); }
-            public void Clear() { mIds.Clear(); }   // world quit: the rows stay
+            public void End(ulong id) { mIds.Remove(id); mLost.Remove(id); mDel(id); }
+            public void Clear() { mIds.Clear(); mLost.Clear(); }   // world quit: the rows stay
         }
 
         // other work at resume time: an idle Sim's own autonomous action is not (the visit queues behind it)
