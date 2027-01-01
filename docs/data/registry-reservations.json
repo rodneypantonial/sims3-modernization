@@ -17513,6 +17513,16 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-22960",
+      "kind": "fixes",
+      "from": 22960,
+      "to": 22999,
+      "by": "svc-build-1221",
+      "what": "activityboostsave / logiclevelinit / scoutgardenboost / recipeteach / partyguestdup / rockbandtravel (+hh) would / fixed / fixed hh / errors per fix: 22960-22963 activityboostsave, 22964-22967 logiclevelinit, 22968-22971 scoutgardenboost, 22972-22975 recipeteach, 22976-22978 partyguestdup (would / fixed / errors, no hh; 22979 spare), 22980-22983 rockbandtravel; 22984 boosts seen, 22985 boosts ended, 22986 saves that stripped, 22987 other gains, 22988 logic trait lines, 22989 garden seed gifts, 22990 recipes dropped; 22991-22999 spare",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
