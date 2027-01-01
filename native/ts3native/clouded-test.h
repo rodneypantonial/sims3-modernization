@@ -443,7 +443,12 @@ static void TestClPend() {
     }
     // .nhd older (the game stopped before the save was in place), or not known: the .txt counts
     manifest(pend, L1, 0x77), manifest(txt, L2, 0x77), age(pend, 10), age(nhd, 9);
-    lots(0), wcscpy_s(g_clOpenNhd, nhd), assert(ClOpenImpl() == 1 && g_clSet[0].id == L2 && there(pend) && !g_clOpenNhd[0]);
+    {
+        lots(0), wcscpy_s(g_clOpenNhd, nhd);
+        const int got = ClOpenImpl();
+        if (got != 1 || g_clSet[0].id != L2) printf("older .nhd: load=%d lot=0x%I64X pend=%d\n", got, g_clSet[0].id, there(pend));
+        assert(got == 1 && g_clSet[0].id == L2 && there(pend) && !g_clOpenNhd[0]);
+    }
     lots(0), assert(ClOpenImpl() == 1 && g_clSet[0].id == L2 && there(pend));
     // the list is held at the load: -3, no list written by a save at this or a later clock, and both loads bring its lots back
     for (ClU64 later = 0; later <= 1; later++) {
@@ -795,6 +800,7 @@ static void TestClPend() {
             assert(there(lf));
             HANDLE a[3] = {holdAll(txt), holdAll(pend), holdAll(lf)};
             ULONGLONG worst = 0, total = 0, t0;  // ms slept, not wall time: a loaded machine cannot fail it
+            const ULONGLONG wall = GetTickCount64();  // ceiling for a stall that is not a Sleep
             auto timed = [&] { const ULONGLONG d = g_fdSlept - t0; worst = d > worst ? d : worst, total += d; };
 #ifndef CLT_OLD
             g_heldSpent = 0, g_heldFrom = GetTickCount64();
@@ -805,7 +811,7 @@ static void TestClPend() {
                 quit(), lots(1), t0 = g_fdSlept, save(0), timed();
             }
             printf("clouded-test lost-lots hold: longest call %llu ms, 12 calls %llu ms\n", worst, total);
-            CK("hold", worst < 600 && total < 1500);
+            CK("hold", worst < 600 && total < 1500 && GetTickCount64() - wall < 30000);
             for (HANDLE y : a) CloseHandle(y);
 #ifndef CLT_OLD
             g_heldSpent = 0;
@@ -1313,9 +1319,9 @@ static void TestClPend() {
                 for (int i = 0; i < 2; i++) {
                     x = CreateFileW(i ? rm : m, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);
                     assert(x != INVALID_HANDLE_VALUE);
-                    const HANDLE closer = CreateThread(NULL, 0, [](void*) -> DWORD { Sleep(200), CloseHandle(x); return 0; }, NULL, 0, NULL);
+                    FdHoldRelease(2, x);
                     i ? ClStaleCarry(dir, &r, 0) : ClOlderCarry(dir, &r, 1);
-                    WaitForSingleObject(closer, INFINITE), CloseHandle(closer);
+                    assert(!g_fdHoldWaits);
                 }
                 ULONGLONG v[CL_RETRY_N];
                 assert(ClOlderAt(dir, r, 0x55, 0) == 1 && ClRetryRead(rm, v) == 3 && v[2] == 0x55);
@@ -2310,9 +2316,10 @@ static void TestClHeld() {
     const HANDLE y = CreateFileW(f, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
     assert(y != INVALID_HANDLE_VALUE);
     g_heldSpent = 0, g_heldFrom = GetTickCount64();
-    const ULONGLONG from = g_fdSlept;
+    const ULONGLONG from = g_fdSlept, wall = GetTickCount64();
     for (int i = 0; i < 20; i++) assert(!ClWriteAll(f, "no", 2, true));
     assert(g_fdSlept - from < 2500);  // 40 waits, not 160 (4 s and more)
+    assert(GetTickCount64() - wall < 30000);  // a stall that is not a Sleep
     CloseHandle(y), DeleteFileW(f);
     g_heldSpent = 0;
 }
@@ -3622,9 +3629,9 @@ static void TestClouded() {
                     assert(CreateDirectoryW(part, NULL) && ClWriteAll(held, "x", 1));
                     HANDLE hs = CreateFileW(held, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
                     assert(hs != INVALID_HANDLE_VALUE && !SwRename(part, half) && GetFileAttributesW(part) != INVALID_FILE_ATTRIBUTES);
-                    HANDLE th = CreateThread(NULL, 0, [](void* h) -> DWORD { return Sleep(300), CloseHandle((HANDLE)h), 0; }, hs, 0, NULL);
-                    assert(th && SwRename(part, half) && GetFileAttributesW(part) == INVALID_FILE_ATTRIBUTES);
-                    WaitForSingleObject(th, INFINITE), CloseHandle(th), RemoveTree(half);
+                    FdHoldRelease(2, hs);
+                    assert(SwRename(part, half) && !g_fdHoldWaits && GetFileAttributesW(part) == INVALID_FILE_ATTRIBUTES);
+                    RemoveTree(half);
                     ts3native_counters.saveReady = ready0, to = nsrc, g_swInfoSite = site0;
                 }
                 DeleteFileW(as), DeleteFileW(fresh), DeleteFileW(other);

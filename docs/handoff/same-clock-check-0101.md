@@ -1,18 +1,24 @@
-# Handoff: bugfix/same-clock-check-0101 (base 033e624f3c) - WIP, test-only
+# Handoff: bugfix/same-clock-check-0101 (base 033e624f3c) - test-only, repeat proof still open
 
-Cause [verified]: timed test holds. On a saturated machine (CPU 100%, selftest at below-normal priority) eight nominal 25 ms
-HeldWait sleeps took 1125 ms and the 60 ms helper thread had still not run ("write ok=0 err=5 spent=8 ms=1125 thread=258"),
-so "new1" (clouded-test.h TestClHeld) failed at either of its two asserts. Line 1121 (stale scan, 80 ms helper against the
-scan's 250 ms) is the same shape [inferred: not reproduced here]. No product fault seen.
+Cause [verified]: timed test holds. On a saturated machine eight nominal 25 ms HeldWait sleeps took 1125 ms and a 60 ms helper
+thread had still not run, so "new1" (TestClHeld) failed. Line 1121 is the same shape [inferred]. No product fault seen.
 
-Done: flakediag.h releases a hold from the product's Nth Sleep (no helper thread); used for new1, line 1121, the locked
-manifest load. "40 waits, not 160" (< 2500) and "hold" (< 600 / < 1500) now bound the ms the product asked to sleep, same
-numbers. A block that is not a Sleep is no longer caught by these two.
-A default-priority --clouded run at 033e624f3c passed (rc 0).
+Done: flakediag.h releases a hold from the product's Nth Sleep; used for new1, line 1121, the locked manifest load, the two
+"busy mark at save time" holds and the SwRename held file. "40 waits" and "hold" bound the ms the product asked to sleep, plus
+a 30 s wall ceiling (a deadlock never returns either way; no watchdog exists). The 200 ms FlushWait helper stays: the product
+joins that thread, no race.
+
+Line 446 (load, .pending newer than the loaded .nhd: the .txt must count): seen once, only on the WIP of 033e624f3c that chose
+lists by a .mark hash (removed since); the next run passed, cause not explained [verified from 6288d5f584's handoff]. It guards
+against taking an unsaved save's list, so a real failure would be a product fault. It now prints load, lot and pend on failure.
+
+Review of 033e624f3c: no race found [inferred, by reading]. Lists are written by the sim thread only; CoBeforeRewrite / CoDrain
+run before ClKeepPrev (late path: ClWriteAll calls CoBeforeRewrite). ClKeepPrev has no HeldWait retry: a momentary hold makes it
+return false, which leaves the list and keeps the new one .pending (safe side).
 
 Not done:
-- A/B counts base 01f997d385 vs head, >= 40 each (runner: C:\ts3wt\scc-run\loop.mjs <exe> <label> <runs> <parallel>).
-- Full native selftest (build.cmd) and one clean --clouded after the last edit: see the commit / report.
-- Same timed-helper shape left at clouded-test.h ~1310 (200 ms vs 2 s) and ~3625 (300 ms, SwRename 20 x 100 ms).
-- Line 446: not looked into further. ".prev alone counts" cover: not done.
-- TEMP test folders have fixed names (ts3n-clpend-test etc.): parallel runs need their own TEMP.
+- Repeat proof (head >= 40, base 20, count per assert): memory load was 97.8%, over the 90% limit. Runner:
+  `node C:\ts3wt\scc-run\loop.mjs <exe> <label> <runs> <parallel>` (<= 2). Base exe: build C:\ts3wt\scc-base\native (sources of 01f997d385).
+- build.cmd (asi + tools). selftest-only.cmd (full selftest.exe) was run after the last edit: see the commit message.
+- ".prev alone counts" cover.
+- C:\ts3wt\scc-run and C:\ts3wt\scc-base are kept for the loop; no reparse points in them on 2027-01-01. Remove afterwards.
