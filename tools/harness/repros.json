@@ -589624,5 +589624,4168 @@
         "note": "round 3: paged in with no effect lost"
       }
     ]
+  },
+  {
+    "id": "npctrip-visit-sv",
+    "bug": "a re-cloud cancelled the trip of an NPC and the NPC never went (docs/handoff/npc-trip-resume-0101.md)",
+    "save": "menu",
+    "memory": true,
+    "fix": "switch cloudedrecloudnpccancel",
+    "note": "NOT RUN in game.",
+    "expect": "plain NPC visit: cancelled, home lot clouds, resumed, same Sim on the library lot, twice",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "oneFlip": "the polled dialog title is absent until the one dialog opens; nothing counts up before it"
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "sameMaxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "waitS": 1,
+        "note": "the others stay at home, the visitor stays where he is sent"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "normal speed throughout: the day runs from Sunday 08:04 to early Monday, before work"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RtOn",
+          "args": []
+        },
+        "mustMatch": "^true$",
+        "note": "switch read back in game: RtOn is true"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RtHomesOn",
+          "args": []
+        },
+        "mustMatch": "^true$",
+        "note": "switch read back in game: RtHomesOn is true"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "cloudedrecloudnpccancel"
+          ]
+        },
+        "mustMatch": "^true$",
+        "note": "switch read back"
+      },
+      {
+        "cmd": "look",
+        "args": {},
+        "mustMatch": "^(?![\\s\\S]*Jamie Jolina)[\\s\\S]*\"household\":",
+        "note": "Jamie is not in the active household (so not selected either)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:off"
+          ]
+        },
+        "note": "trigger held during setup, so the park is not out already when the guitar is placed"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10,
+        "note": "no hold: the fill pages every born lot in; each passed check records the re-cloud baseline (D3)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "every born lot paged in (bare int answer: path \"\")",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 20,
+          "maxS": 1200,
+          "sameMaxS": 660
+        }
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "Jamie Jolina",
+          "enabled": false
+        },
+        "waitS": 1,
+        "note": "the only resident (Sunset Valley.world script stream) goes only where she is sent"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "active"
+        },
+        "mustMatch": "\"queued\":true",
+        "waitS": 5,
+        "until": {
+          "cmd": "reflect_get",
+          "args": {
+            "path": "@sim.LotCurrent.LotId"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 7787005350115304000
+            }
+          ],
+          "everyS": 5,
+          "maxS": 420,
+          "hollow": "the selected Sim never reached home",
+          "progress": {
+            "cmd": "sim_where",
+            "args": {
+              "sim": "active"
+            },
+            "maxS": 180
+          }
+        },
+        "note": "the selected Sim travels to home"
+      },
+      {
+        "cmd": "camera_away",
+        "args": {
+          "lot": "7787005354166349920",
+          "park": "7787005354294925872"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "Jamie Jolina"
+        },
+        "mustMatch": "\"lot\":\"House Plan B - 2br, 1ba\"",
+        "hollow": "Jamie is not at home for the drain",
+        "note": "home occupied: the drain cannot take it"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:on"
+          ]
+        },
+        "note": "trigger on again: every take-out below is its own"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:sum"
+          ]
+        },
+        "waitS": 480,
+        "note": "drain: the trigger takes the other lots; the camera holds the home under test"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RcIsOut",
+          "args": [
+            "7787005354166349920"
+          ]
+        },
+        "mustMatch": "^false$",
+        "hollow": "the home under test went out in the drain"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:off"
+          ]
+        },
+        "note": "trigger held during setup, so the park is not out already when the guitar is placed"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "(?:recloud-auto: (?:pre-refused|start)|npc-cancel [^\\n]*) ?lot=0x6C11001CBF267060"
+        },
+        "mustMatch": "^log_match: none$",
+        "hollow": "the drain already logged a line for her lot: later waits would read it"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "cloudedrecloudtiedcancel": false
+        },
+        "note": "switch off (control arm)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "cloudedrecloudtiedcancel"
+          ]
+        },
+        "mustMatch": "^false$",
+        "note": "switch read back"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "cloudedrecloudroutecancel": false
+        },
+        "note": "npccancel alone: route cancel off"
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "sim": "Jamie Jolina",
+          "lot": "lot:7787005354294925872",
+          "autonomous": false
+        },
+        "mustMatch": "\"queued\":true",
+        "hollow": "visit refused"
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "Jamie Jolina"
+        },
+        "until": {
+          "cmd": "sim_where",
+          "args": {
+            "sim": "Jamie Jolina"
+          },
+          "all": [
+            {
+              "path": "routing",
+              "equals": true
+            },
+            {
+              "path": "lot",
+              "equals": "House Plan B - 2br, 1ba"
+            }
+          ],
+          "everyS": 1,
+          "maxS": 60,
+          "hollow": "not walking while still on the far home lot"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:on"
+          ]
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:now"
+          ]
+        }
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "recloud npc-cancel cancelled reason=\\w+ lot=0x6C11001CBF267060 sim=Jamie Jolina "
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "recloud npc-cancel cancelled reason=\\w+ lot=0x6C11001CBF267060 sim=Jamie Jolina "
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none$)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 90,
+          "hollow": "no cancel of the walking Sim on the home lot",
+          "oneFlip": "log_match answers none until the one line lot 0x6C11001CBF267060 sim Jamie Jolina is written"
+        }
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "recloud tied-resume kept sim=\\d+ lot=0x6C11001CBF267060"
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "recloud tied-resume kept sim=\\d+ lot=0x6C11001CBF267060"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none$)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60,
+          "hollow": "trip not captured"
+        },
+        "keep": {
+          "gid": "/sim=(\\d+)/"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RcIsOut",
+          "args": [
+            "7787005354166349920"
+          ]
+        },
+        "mustMatch": "^true$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RcIsOut",
+            "args": [
+              "7787005354166349920"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^true$"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 300,
+          "oneFlip": "RcIsOut of the home under test is one bool: it turns true once, when its re-cloud ends"
+        },
+        "note": "switch on: the home clouds"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "recloud tied-resume (?:resumed|refused|dropped) sim={{gid}} lot=0x6C11001CBF267060"
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "recloud tied-resume (?:resumed|refused|dropped) sim={{gid}} lot=0x6C11001CBF267060"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none$)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60,
+          "hollow": "no resume result (held line says why)"
+        },
+        "mustMatch": "^log_match: recloud tied-resume resumed"
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "Jamie Jolina"
+        },
+        "until": {
+          "cmd": "sim_where",
+          "args": {
+            "sim": "Jamie Jolina"
+          },
+          "all": [
+            {
+              "path": "lot",
+              "equals": "Papyrus Memorial Library"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 420,
+          "hollow": "resumed but never reached the destination",
+          "progress": {
+            "cmd": "sim_where",
+            "args": {
+              "sim": "Jamie Jolina"
+            },
+            "path": "x",
+            "maxS": 180
+          }
+        }
+      },
+      {
+        "cmd": "os_visitor",
+        "args": {
+          "do": "state",
+          "id": "{{gid}}"
+        },
+        "mustMatch": "\"sim_lot\":\"0x6C11001CC6D05A30\"",
+        "hollow": "not on the library lot"
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "Jamie Jolina"
+        },
+        "mustMatch": "^(?![\\s\\S]*\"lot\":\"House Plan B)[\\s\\S]*Jamie Jolina",
+        "note": "still exists and was not put on her home lot"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Jamie Jolina"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "sim_where",
+          "args": {
+            "sim": "Jamie Jolina"
+          },
+          "all": [
+            {
+              "path": "lot",
+              "equals": "House Plan B - 2br, 1ba"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 420,
+          "progress": {
+            "cmd": "sim_where",
+            "args": {
+              "sim": "Jamie Jolina"
+            },
+            "path": "x",
+            "maxS": 180
+          }
+        },
+        "note": "the resident returns: the home pages in before she is on it",
+        "mustMatch": "\"queued\":true"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RcIsOut",
+          "args": [
+            "7787005354166349920"
+          ]
+        },
+        "mustMatch": "^false$",
+        "note": "home of Jamie Jolina 0x6C11001CBF267060 is loaded: the resident is back",
+        "waitS": 60
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:off"
+          ]
+        },
+        "waitS": 540,
+        "note": "with the 60 s above: 600 s since the cancel"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "sim": "Jamie Jolina",
+          "lot": "lot:7787005354294925872",
+          "autonomous": false
+        },
+        "mustMatch": "\"queued\":true",
+        "hollow": "visit refused"
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "Jamie Jolina"
+        },
+        "until": {
+          "cmd": "sim_where",
+          "args": {
+            "sim": "Jamie Jolina"
+          },
+          "all": [
+            {
+              "path": "routing",
+              "equals": true
+            },
+            {
+              "path": "lot",
+              "equals": "House Plan B - 2br, 1ba"
+            }
+          ],
+          "everyS": 1,
+          "maxS": 60,
+          "hollow": "not walking while still on the far home lot"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:on"
+          ]
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:now"
+          ]
+        }
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "resumed sim={{gid}} [^]*npc-cancel cancelled reason=\\w+ lot=0x6C11001CBF267060 sim=Jamie Jolina "
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "resumed sim={{gid}} [^]*npc-cancel cancelled reason=\\w+ lot=0x6C11001CBF267060 sim=Jamie Jolina "
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none$)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 90,
+          "hollow": "no cancel of the walking Sim on the home lot",
+          "oneFlip": "log_match answers none until the one line lot 0x6C11001CBF267060 sim Jamie Jolina is written"
+        }
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "resumed sim={{gid}} [^]*tied-resume kept sim=\\d+ lot=0x6C11001CBF267060"
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "resumed sim={{gid}} [^]*tied-resume kept sim=\\d+ lot=0x6C11001CBF267060"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none$)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60,
+          "hollow": "trip not captured"
+        },
+        "keep": {
+          "gid": "/sim=(\\d+)/"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RcIsOut",
+          "args": [
+            "7787005354166349920"
+          ]
+        },
+        "mustMatch": "^true$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RcIsOut",
+            "args": [
+              "7787005354166349920"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^true$"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 300,
+          "oneFlip": "RcIsOut of the home under test is one bool: it turns true once, when its re-cloud ends"
+        },
+        "note": "switch on: the home clouds"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "resumed sim={{gid}} [^]*kept sim={{gid}} [^]*tied-resume (?:resumed|refused|dropped) sim={{gid}} lot=0x6C11001CBF267060"
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "resumed sim={{gid}} [^]*kept sim={{gid}} [^]*tied-resume (?:resumed|refused|dropped) sim={{gid}} lot=0x6C11001CBF267060"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none$)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60,
+          "hollow": "no resume result (held line says why)"
+        },
+        "mustMatch": "tied-resume resumed sim={{gid}} lot=0x6C11001CBF267060"
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "Jamie Jolina"
+        },
+        "until": {
+          "cmd": "sim_where",
+          "args": {
+            "sim": "Jamie Jolina"
+          },
+          "all": [
+            {
+              "path": "lot",
+              "equals": "Papyrus Memorial Library"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 420,
+          "hollow": "resumed but never reached the destination",
+          "progress": {
+            "cmd": "sim_where",
+            "args": {
+              "sim": "Jamie Jolina"
+            },
+            "path": "x",
+            "maxS": 180
+          }
+        }
+      },
+      {
+        "cmd": "os_visitor",
+        "args": {
+          "do": "state",
+          "id": "{{gid}}"
+        },
+        "mustMatch": "\"sim_lot\":\"0x6C11001CC6D05A30\"",
+        "hollow": "not on the library lot"
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "Jamie Jolina"
+        },
+        "mustMatch": "^(?![\\s\\S]*\"lot\":\"House Plan B)[\\s\\S]*Jamie Jolina",
+        "note": "still exists and was not put on her home lot"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Jamie Jolina"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "sim_where",
+          "args": {
+            "sim": "Jamie Jolina"
+          },
+          "all": [
+            {
+              "path": "lot",
+              "equals": "House Plan B - 2br, 1ba"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 420,
+          "progress": {
+            "cmd": "sim_where",
+            "args": {
+              "sim": "Jamie Jolina"
+            },
+            "path": "x",
+            "maxS": 180
+          }
+        },
+        "note": "the resident returns: the home pages in before she is on it",
+        "mustMatch": "\"queued\":true"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RcIsOut",
+          "args": [
+            "7787005354166349920"
+          ]
+        },
+        "mustMatch": "^false$",
+        "note": "home of Jamie Jolina 0x6C11001CBF267060 is loaded: the resident is back",
+        "waitS": 60
+      }
+    ],
+    "switches": [],
+    "regexCases": {
+      "^true$": {
+        "match": [
+          "true"
+        ],
+        "noMatch": [
+          "false"
+        ]
+      },
+      "^(?![\\s\\S]*Jamie Jolina)[\\s\\S]*\"household\":": {
+        "match": [
+          "{\"household\":\"Smith\",\"members\":[\"A B\"]}"
+        ],
+        "noMatch": [
+          "{\"household\":\"Jolina\",\"members\":[\"Jamie Jolina\"]}"
+        ]
+      },
+      "\"queued\":true": {
+        "match": [
+          "{\"queued\":true,\"lot\":\"x\"}"
+        ],
+        "noMatch": [
+          "{\"queued\":false,\"test\":\"Def_TestFailed\"}"
+        ]
+      },
+      "\"lot\":\"House Plan B - 2br, 1ba\"": {
+        "match": [
+          "{\"sim\":\"Jamie Jolina\",\"lot\":\"House Plan B - 2br, 1ba\"}"
+        ],
+        "noMatch": [
+          "{\"sim\":\"Jamie Jolina\",\"lot\":\"Papyrus Memorial Library\"}"
+        ]
+      },
+      "^false$": {
+        "match": [
+          "false"
+        ],
+        "noMatch": [
+          "true"
+        ]
+      },
+      "^log_match: none$": {
+        "match": [
+          "log_match: none"
+        ],
+        "noMatch": [
+          "log_match: recloud-auto: start lot=0x6C11001CBF267060"
+        ]
+      },
+      "(?:recloud-auto: (?:pre-refused|start)|npc-cancel [^\\n]*) ?lot=0x6C11001CBF267060": {
+        "match": [
+          "recloud-auto: start lot=0x6C11001CBF267060 ",
+          "recloud npc-cancel blocked (seen) reason=route lot=0x6C11001CBF267060 sim=A B"
+        ],
+        "noMatch": [
+          "recloud-auto: start lot=0x0000000000000001 "
+        ]
+      },
+      "recloud npc-cancel cancelled reason=\\w+ lot=0x6C11001CBF267060 sim=Jamie Jolina ": {
+        "match": [
+          "recloud npc-cancel cancelled reason=tied lot=0x6C11001CBF267060 sim=Jamie Jolina tracked=1"
+        ],
+        "noMatch": [
+          "recloud npc-cancel blocked (pregnant or household guest / phone tie) reason=tied lot=0x6C11001CBF267060 sim=Jamie Jolina tracked=1"
+        ]
+      },
+      "^log_match: (?!none$)": {
+        "match": [
+          "log_match: recloud x"
+        ],
+        "noMatch": [
+          "log_match: none"
+        ]
+      },
+      "recloud tied-resume kept sim=\\d+ lot=0x6C11001CBF267060": {
+        "match": [
+          "recloud tied-resume kept sim=12 lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 x"
+        ],
+        "noMatch": [
+          "recloud tied-resume not-a-visit sim=12 lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 x"
+        ]
+      },
+      "^log_match: recloud tied-resume resumed": {
+        "match": [
+          "log_match: recloud tied-resume resumed sim={{gid}} lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 x"
+        ],
+        "noMatch": [
+          "log_match: recloud tied-resume refused sim={{gid}} lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 x"
+        ]
+      },
+      "recloud tied-resume (?:resumed|refused|dropped) sim={{gid}} lot=0x6C11001CBF267060": {
+        "match": [
+          "recloud tied-resume resumed sim={{gid}} lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 x"
+        ],
+        "noMatch": [
+          "recloud tied-resume kept sim={{gid}} lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 x"
+        ]
+      },
+      "\"sim_lot\":\"0x6C11001CC6D05A30\"": {
+        "match": [
+          "{\"sim_lot\":\"0x6C11001CC6D05A30\"}"
+        ],
+        "noMatch": [
+          "{\"sim_lot\":\"0x6C11001CBF267060\"}"
+        ]
+      },
+      "^(?![\\s\\S]*\"lot\":\"House Plan B)[\\s\\S]*Jamie Jolina": {
+        "match": [
+          "{\"sim\":\"Jamie Jolina\",\"lot\":\"\"}"
+        ],
+        "noMatch": [
+          "{\"sim\":\"Jamie Jolina\",\"lot\":\"House Plan B - 2br, 1ba\"}"
+        ]
+      },
+      "resumed sim={{gid}} [^]*npc-cancel cancelled reason=\\w+ lot=0x6C11001CBF267060 sim=Jamie Jolina ": {
+        "match": [
+          "recloud tied-resume resumed sim={{gid}} lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 x\nrecloud npc-cancel cancelled reason=tied lot=0x6C11001CBF267060 sim=Jamie Jolina tracked=1"
+        ],
+        "noMatch": [
+          "recloud npc-cancel cancelled reason=tied lot=0x6C11001CBF267060 sim=Jamie Jolina tracked=1\nrecloud tied-resume resumed sim={{gid}} lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 x"
+        ]
+      },
+      "resumed sim={{gid}} [^]*tied-resume kept sim=\\d+ lot=0x6C11001CBF267060": {
+        "match": [
+          "recloud tied-resume resumed sim={{gid}} lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 x\nrecloud tied-resume kept sim=12 lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 x"
+        ],
+        "noMatch": [
+          "recloud tied-resume kept sim=12 lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 x\nrecloud tied-resume resumed sim={{gid}} lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 x"
+        ]
+      },
+      "tied-resume resumed sim={{gid}} lot=0x6C11001CBF267060": {
+        "match": [
+          "log_match: recloud tied-resume resumed sim={{gid}} lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 x"
+        ],
+        "noMatch": [
+          "log_match: recloud tied-resume dropped sim={{gid}} lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 x"
+        ]
+      },
+      "resumed sim={{gid}} [^]*kept sim={{gid}} [^]*tied-resume (?:resumed|refused|dropped) sim={{gid}} lot=0x6C11001CBF267060": {
+        "match": [
+          "recloud tied-resume resumed sim={{gid}} lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 x\nrecloud tied-resume kept sim={{gid}} lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 x\nrecloud tied-resume resumed sim={{gid}} lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 x"
+        ],
+        "noMatch": [
+          "recloud tied-resume resumed sim={{gid}} lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 x\nrecloud tied-resume kept sim={{gid}} lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 x"
+        ]
+      }
+    }
+  },
+  {
+    "id": "npctrip-guest-sv",
+    "bug": "the same for a guest of a household party (docs/handoff/tied-resume-0101.md)",
+    "save": "menu",
+    "memory": true,
+    "fix": "switch cloudedrecloudtiedcancel",
+    "note": "NOT RUN in game.",
+    "expect": "household guest: cancelled, home lot clouds, resumed, on the library lot, twice",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "oneFlip": "the polled dialog title is absent until the one dialog opens; nothing counts up before it"
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "sameMaxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "waitS": 1,
+        "note": "the others stay at home, the visitor stays where he is sent"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "normal speed throughout: the day runs from Sunday 08:04 to early Monday, before work"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RtOn",
+          "args": []
+        },
+        "mustMatch": "^true$",
+        "note": "switch read back in game: RtOn is true"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RtHomesOn",
+          "args": []
+        },
+        "mustMatch": "^true$",
+        "note": "switch read back in game: RtHomesOn is true"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "cloudedrecloudnpccancel"
+          ]
+        },
+        "mustMatch": "^true$",
+        "note": "switch read back"
+      },
+      {
+        "cmd": "look",
+        "args": {},
+        "mustMatch": "^(?![\\s\\S]*Jamie Jolina)[\\s\\S]*\"household\":",
+        "note": "Jamie is not in the active household (so not selected either)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:off"
+          ]
+        },
+        "note": "trigger held during setup, so the park is not out already when the guitar is placed"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10,
+        "note": "no hold: the fill pages every born lot in; each passed check records the re-cloud baseline (D3)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "every born lot paged in (bare int answer: path \"\")",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 20,
+          "maxS": 1200,
+          "sameMaxS": 660
+        }
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "Jamie Jolina",
+          "enabled": false
+        },
+        "waitS": 1,
+        "note": "the only resident (Sunset Valley.world script stream) goes only where she is sent"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "active"
+        },
+        "mustMatch": "\"queued\":true",
+        "waitS": 5,
+        "until": {
+          "cmd": "reflect_get",
+          "args": {
+            "path": "@sim.LotCurrent.LotId"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 7787005350115304000
+            }
+          ],
+          "everyS": 5,
+          "maxS": 420,
+          "hollow": "the selected Sim never reached home",
+          "progress": {
+            "cmd": "sim_where",
+            "args": {
+              "sim": "active"
+            },
+            "maxS": 180
+          }
+        },
+        "note": "the selected Sim travels to home"
+      },
+      {
+        "cmd": "camera_away",
+        "args": {
+          "lot": "7787005354166349920",
+          "park": "7787005354294925872"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "Jamie Jolina"
+        },
+        "mustMatch": "\"lot\":\"House Plan B - 2br, 1ba\"",
+        "hollow": "Jamie is not at home for the drain",
+        "note": "home occupied: the drain cannot take it"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:on"
+          ]
+        },
+        "note": "trigger on again: every take-out below is its own"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:sum"
+          ]
+        },
+        "waitS": 480,
+        "note": "drain: the trigger takes the other lots; the camera holds the home under test"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RcIsOut",
+          "args": [
+            "7787005354166349920"
+          ]
+        },
+        "mustMatch": "^false$",
+        "hollow": "the home under test went out in the drain"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:off"
+          ]
+        },
+        "note": "trigger held during setup, so the park is not out already when the guitar is placed"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "(?:recloud-auto: (?:pre-refused|start)|npc-cancel [^\\n]*) ?lot=0x6C11001CBF267060"
+        },
+        "mustMatch": "^log_match: none$",
+        "hollow": "the drain already logged a line for her lot: later waits would read it"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "cloudedrecloudtiedcancel": false
+        },
+        "note": "switch off (control arm)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "cloudedrecloudtiedcancel"
+          ]
+        },
+        "mustMatch": "^false$",
+        "note": "switch read back"
+      },
+      {
+        "cmd": "throw_party",
+        "args": {
+          "include": "Jamie Jolina",
+          "hours": 6
+        },
+        "keep": {
+          "gid": "includedId"
+        },
+        "note": "household party at the home lot"
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "sim": "Jamie Jolina",
+          "lot": "lot:7787005354294925872",
+          "autonomous": false
+        },
+        "mustMatch": "\"queued\":true",
+        "hollow": "visit refused"
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "Jamie Jolina"
+        },
+        "until": {
+          "cmd": "sim_where",
+          "args": {
+            "sim": "Jamie Jolina"
+          },
+          "all": [
+            {
+              "path": "routing",
+              "equals": true
+            },
+            {
+              "path": "lot",
+              "equals": "House Plan B - 2br, 1ba"
+            }
+          ],
+          "everyS": 1,
+          "maxS": 60,
+          "hollow": "not walking while still on the far home lot"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:on"
+          ]
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:now"
+          ]
+        }
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "recloud npc-cancel blocked \\(pregnant or household guest / phone tie\\) reason=tied lot=0x6C11001CBF267060 sim=Jamie Jolina "
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "recloud npc-cancel blocked \\(pregnant or household guest / phone tie\\) reason=tied lot=0x6C11001CBF267060 sim=Jamie Jolina "
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none$)"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 90,
+          "sameMaxS": 80
+        },
+        "mustMatch": "^log_match: (?!none$)",
+        "note": "CONTROL, switch off: the tie blocks the cancel",
+        "hollow": "she was not held for the pregnancy tie"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RcIsOut",
+          "args": [
+            "7787005354166349920"
+          ]
+        },
+        "mustMatch": "^false$",
+        "waitS": 5,
+        "note": "CONTROL, switch off: the lot stays loaded"
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "Jamie Jolina"
+        },
+        "mustMatch": "\"routing\":true",
+        "hollow": "she arrived before the switch-on arm"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "cloudedrecloudtiedcancel": true
+        },
+        "note": "switch on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "cloudedrecloudtiedcancel"
+          ]
+        },
+        "mustMatch": "^true$",
+        "note": "switch read back"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:now"
+          ]
+        }
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "recloud npc-cancel cancelled reason=tied lot=0x6C11001CBF267060 sim=Jamie Jolina "
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "recloud npc-cancel cancelled reason=tied lot=0x6C11001CBF267060 sim=Jamie Jolina "
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none$)"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 90,
+          "sameMaxS": 80
+        },
+        "mustMatch": "^log_match: (?!none$)",
+        "note": "the cancel path ran on the tied NPC"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "recloud tied-resume kept sim={{gid}} lot=0x6C11001CBF267060"
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "recloud tied-resume kept sim={{gid}} lot=0x6C11001CBF267060"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none$)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60,
+          "hollow": "trip not captured"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RcIsOut",
+          "args": [
+            "7787005354166349920"
+          ]
+        },
+        "mustMatch": "^true$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RcIsOut",
+            "args": [
+              "7787005354166349920"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^true$"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 300,
+          "oneFlip": "RcIsOut of the home under test is one bool: it turns true once, when its re-cloud ends"
+        },
+        "note": "switch on: the home clouds"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "recloud tied-resume (?:resumed|refused|dropped) sim={{gid}} lot=0x6C11001CBF267060"
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "recloud tied-resume (?:resumed|refused|dropped) sim={{gid}} lot=0x6C11001CBF267060"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none$)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60,
+          "hollow": "no resume result (held line says why)"
+        },
+        "mustMatch": "^log_match: recloud tied-resume resumed"
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "Jamie Jolina"
+        },
+        "until": {
+          "cmd": "sim_where",
+          "args": {
+            "sim": "Jamie Jolina"
+          },
+          "all": [
+            {
+              "path": "lot",
+              "equals": "Papyrus Memorial Library"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 420,
+          "hollow": "resumed but never reached the destination",
+          "progress": {
+            "cmd": "sim_where",
+            "args": {
+              "sim": "Jamie Jolina"
+            },
+            "path": "x",
+            "maxS": 180
+          }
+        }
+      },
+      {
+        "cmd": "os_visitor",
+        "args": {
+          "do": "state",
+          "id": "{{gid}}"
+        },
+        "mustMatch": "\"sim_lot\":\"0x6C11001CC6D05A30\"",
+        "hollow": "not on the library lot"
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "Jamie Jolina"
+        },
+        "mustMatch": "^(?![\\s\\S]*\"lot\":\"House Plan B)[\\s\\S]*Jamie Jolina",
+        "note": "still exists and was not put on her home lot"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Jamie Jolina"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "sim_where",
+          "args": {
+            "sim": "Jamie Jolina"
+          },
+          "all": [
+            {
+              "path": "lot",
+              "equals": "House Plan B - 2br, 1ba"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 420,
+          "progress": {
+            "cmd": "sim_where",
+            "args": {
+              "sim": "Jamie Jolina"
+            },
+            "path": "x",
+            "maxS": 180
+          }
+        },
+        "note": "the resident returns: the home pages in before she is on it",
+        "mustMatch": "\"queued\":true"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RcIsOut",
+          "args": [
+            "7787005354166349920"
+          ]
+        },
+        "mustMatch": "^false$",
+        "note": "home of Jamie Jolina 0x6C11001CBF267060 is loaded: the resident is back",
+        "waitS": 60
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:off"
+          ]
+        },
+        "waitS": 540,
+        "note": "with the 60 s above: 600 s since the cancel"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "cloudedrecloudtiedcancel": false
+        },
+        "note": "switch off again (control arm)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "cloudedrecloudtiedcancel"
+          ]
+        },
+        "mustMatch": "^false$"
+      },
+      {
+        "cmd": "throw_party",
+        "args": {
+          "include": "Jamie Jolina",
+          "hours": 6
+        },
+        "keep": {
+          "gid": "includedId"
+        },
+        "note": "for a try 1 party that is over; a refusal while it still runs is fine",
+        "soft": "ok"
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "sim": "Jamie Jolina",
+          "lot": "lot:7787005354294925872",
+          "autonomous": false
+        },
+        "mustMatch": "\"queued\":true",
+        "hollow": "visit refused"
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "Jamie Jolina"
+        },
+        "until": {
+          "cmd": "sim_where",
+          "args": {
+            "sim": "Jamie Jolina"
+          },
+          "all": [
+            {
+              "path": "routing",
+              "equals": true
+            },
+            {
+              "path": "lot",
+              "equals": "House Plan B - 2br, 1ba"
+            }
+          ],
+          "everyS": 1,
+          "maxS": 60,
+          "hollow": "not walking while still on the far home lot"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:on"
+          ]
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:now"
+          ]
+        }
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "resumed sim={{gid}} [^]*npc-cancel blocked \\(pregnant or household guest / phone tie\\) reason=tied lot=0x6C11001CBF267060 sim=Jamie Jolina "
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "resumed sim={{gid}} [^]*npc-cancel blocked \\(pregnant or household guest / phone tie\\) reason=tied lot=0x6C11001CBF267060 sim=Jamie Jolina "
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none$)"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 90,
+          "sameMaxS": 80
+        },
+        "mustMatch": "^log_match: (?!none$)",
+        "note": "CONTROL, switch off: the tie blocks the cancel",
+        "hollow": "she was not held for the pregnancy tie"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RcIsOut",
+          "args": [
+            "7787005354166349920"
+          ]
+        },
+        "mustMatch": "^false$",
+        "waitS": 5,
+        "note": "CONTROL, switch off: the lot stays loaded"
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "Jamie Jolina"
+        },
+        "mustMatch": "\"routing\":true",
+        "hollow": "she arrived before the switch-on arm"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "cloudedrecloudtiedcancel": true
+        },
+        "note": "switch on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "cloudedrecloudtiedcancel"
+          ]
+        },
+        "mustMatch": "^true$",
+        "note": "switch read back"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:now"
+          ]
+        }
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "resumed sim={{gid}} [^]*npc-cancel cancelled reason=tied lot=0x6C11001CBF267060 sim=Jamie Jolina "
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "resumed sim={{gid}} [^]*npc-cancel cancelled reason=tied lot=0x6C11001CBF267060 sim=Jamie Jolina "
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none$)"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 90,
+          "sameMaxS": 80
+        },
+        "mustMatch": "^log_match: (?!none$)",
+        "note": "the cancel path ran on the tied NPC"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "resumed sim={{gid}} [^]*tied-resume kept sim={{gid}} lot=0x6C11001CBF267060"
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "resumed sim={{gid}} [^]*tied-resume kept sim={{gid}} lot=0x6C11001CBF267060"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none$)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60,
+          "hollow": "trip not captured"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RcIsOut",
+          "args": [
+            "7787005354166349920"
+          ]
+        },
+        "mustMatch": "^true$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RcIsOut",
+            "args": [
+              "7787005354166349920"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^true$"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 300,
+          "oneFlip": "RcIsOut of the home under test is one bool: it turns true once, when its re-cloud ends"
+        },
+        "note": "switch on: the home clouds"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "resumed sim={{gid}} [^]*kept sim={{gid}} [^]*tied-resume (?:resumed|refused|dropped) sim={{gid}} lot=0x6C11001CBF267060"
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "resumed sim={{gid}} [^]*kept sim={{gid}} [^]*tied-resume (?:resumed|refused|dropped) sim={{gid}} lot=0x6C11001CBF267060"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none$)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60,
+          "hollow": "no resume result (held line says why)"
+        },
+        "mustMatch": "tied-resume resumed sim={{gid}} lot=0x6C11001CBF267060"
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "Jamie Jolina"
+        },
+        "until": {
+          "cmd": "sim_where",
+          "args": {
+            "sim": "Jamie Jolina"
+          },
+          "all": [
+            {
+              "path": "lot",
+              "equals": "Papyrus Memorial Library"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 420,
+          "hollow": "resumed but never reached the destination",
+          "progress": {
+            "cmd": "sim_where",
+            "args": {
+              "sim": "Jamie Jolina"
+            },
+            "path": "x",
+            "maxS": 180
+          }
+        }
+      },
+      {
+        "cmd": "os_visitor",
+        "args": {
+          "do": "state",
+          "id": "{{gid}}"
+        },
+        "mustMatch": "\"sim_lot\":\"0x6C11001CC6D05A30\"",
+        "hollow": "not on the library lot"
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "Jamie Jolina"
+        },
+        "mustMatch": "^(?![\\s\\S]*\"lot\":\"House Plan B)[\\s\\S]*Jamie Jolina",
+        "note": "still exists and was not put on her home lot"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Jamie Jolina"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "sim_where",
+          "args": {
+            "sim": "Jamie Jolina"
+          },
+          "all": [
+            {
+              "path": "lot",
+              "equals": "House Plan B - 2br, 1ba"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 420,
+          "progress": {
+            "cmd": "sim_where",
+            "args": {
+              "sim": "Jamie Jolina"
+            },
+            "path": "x",
+            "maxS": 180
+          }
+        },
+        "note": "the resident returns: the home pages in before she is on it",
+        "mustMatch": "\"queued\":true"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RcIsOut",
+          "args": [
+            "7787005354166349920"
+          ]
+        },
+        "mustMatch": "^false$",
+        "note": "home of Jamie Jolina 0x6C11001CBF267060 is loaded: the resident is back",
+        "waitS": 60
+      }
+    ],
+    "switches": [
+      "cloudedrecloudtiedcancel"
+    ],
+    "regexCases": {
+      "^true$": {
+        "match": [
+          "true"
+        ],
+        "noMatch": [
+          "false"
+        ]
+      },
+      "^(?![\\s\\S]*Jamie Jolina)[\\s\\S]*\"household\":": {
+        "match": [
+          "{\"household\":\"Smith\",\"members\":[\"A B\"]}"
+        ],
+        "noMatch": [
+          "{\"household\":\"Jolina\",\"members\":[\"Jamie Jolina\"]}"
+        ]
+      },
+      "\"queued\":true": {
+        "match": [
+          "{\"queued\":true,\"lot\":\"x\"}"
+        ],
+        "noMatch": [
+          "{\"queued\":false,\"test\":\"Def_TestFailed\"}"
+        ]
+      },
+      "\"lot\":\"House Plan B - 2br, 1ba\"": {
+        "match": [
+          "{\"sim\":\"Jamie Jolina\",\"lot\":\"House Plan B - 2br, 1ba\"}"
+        ],
+        "noMatch": [
+          "{\"sim\":\"Jamie Jolina\",\"lot\":\"Papyrus Memorial Library\"}"
+        ]
+      },
+      "^false$": {
+        "match": [
+          "false"
+        ],
+        "noMatch": [
+          "true"
+        ]
+      },
+      "^log_match: none$": {
+        "match": [
+          "log_match: none"
+        ],
+        "noMatch": [
+          "log_match: recloud-auto: start lot=0x6C11001CBF267060"
+        ]
+      },
+      "(?:recloud-auto: (?:pre-refused|start)|npc-cancel [^\\n]*) ?lot=0x6C11001CBF267060": {
+        "match": [
+          "recloud-auto: start lot=0x6C11001CBF267060 ",
+          "recloud npc-cancel blocked (seen) reason=route lot=0x6C11001CBF267060 sim=A B"
+        ],
+        "noMatch": [
+          "recloud-auto: start lot=0x0000000000000001 "
+        ]
+      },
+      "^log_match: (?!none$)": {
+        "match": [
+          "log_match: recloud x"
+        ],
+        "noMatch": [
+          "log_match: none"
+        ]
+      },
+      "recloud npc-cancel blocked \\(pregnant or household guest / phone tie\\) reason=tied lot=0x6C11001CBF267060 sim=Jamie Jolina ": {
+        "match": [
+          "recloud npc-cancel blocked (pregnant or household guest / phone tie) reason=tied lot=0x6C11001CBF267060 sim=Jamie Jolina tracked=1"
+        ],
+        "noMatch": [
+          "recloud npc-cancel cancelled reason=tied lot=0x6C11001CBF267060 sim=Jamie Jolina tracked=1"
+        ]
+      },
+      "\"routing\":true": {
+        "match": [
+          "{\"lot\":\"\",\"routing\":true}"
+        ],
+        "noMatch": [
+          "{\"lot\":\"\",\"routing\":false}"
+        ]
+      },
+      "recloud npc-cancel cancelled reason=tied lot=0x6C11001CBF267060 sim=Jamie Jolina ": {
+        "match": [
+          "recloud npc-cancel cancelled reason=tied lot=0x6C11001CBF267060 sim=Jamie Jolina tracked=1"
+        ],
+        "noMatch": [
+          "recloud npc-cancel blocked (pregnant or household guest / phone tie) reason=tied lot=0x6C11001CBF267060 sim=Jamie Jolina tracked=1"
+        ]
+      },
+      "recloud tied-resume kept sim={{gid}} lot=0x6C11001CBF267060": {
+        "match": [
+          "recloud tied-resume kept sim={{gid}} lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 x"
+        ],
+        "noMatch": [
+          "recloud tied-resume not-a-visit sim={{gid}} lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 x"
+        ]
+      },
+      "^log_match: recloud tied-resume resumed": {
+        "match": [
+          "log_match: recloud tied-resume resumed sim={{gid}} lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 x"
+        ],
+        "noMatch": [
+          "log_match: recloud tied-resume refused sim={{gid}} lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 x"
+        ]
+      },
+      "recloud tied-resume (?:resumed|refused|dropped) sim={{gid}} lot=0x6C11001CBF267060": {
+        "match": [
+          "recloud tied-resume resumed sim={{gid}} lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 x"
+        ],
+        "noMatch": [
+          "recloud tied-resume kept sim={{gid}} lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 x"
+        ]
+      },
+      "\"sim_lot\":\"0x6C11001CC6D05A30\"": {
+        "match": [
+          "{\"sim_lot\":\"0x6C11001CC6D05A30\"}"
+        ],
+        "noMatch": [
+          "{\"sim_lot\":\"0x6C11001CBF267060\"}"
+        ]
+      },
+      "^(?![\\s\\S]*\"lot\":\"House Plan B)[\\s\\S]*Jamie Jolina": {
+        "match": [
+          "{\"sim\":\"Jamie Jolina\",\"lot\":\"\"}"
+        ],
+        "noMatch": [
+          "{\"sim\":\"Jamie Jolina\",\"lot\":\"House Plan B - 2br, 1ba\"}"
+        ]
+      },
+      "resumed sim={{gid}} [^]*npc-cancel blocked \\(pregnant or household guest / phone tie\\) reason=tied lot=0x6C11001CBF267060 sim=Jamie Jolina ": {
+        "match": [
+          "recloud tied-resume resumed sim={{gid}} lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 x\nrecloud npc-cancel blocked (pregnant or household guest / phone tie) reason=tied lot=0x6C11001CBF267060 sim=Jamie Jolina tracked=1"
+        ],
+        "noMatch": [
+          "recloud npc-cancel blocked (pregnant or household guest / phone tie) reason=tied lot=0x6C11001CBF267060 sim=Jamie Jolina tracked=1\nrecloud tied-resume resumed sim={{gid}} lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 x"
+        ]
+      },
+      "resumed sim={{gid}} [^]*npc-cancel cancelled reason=tied lot=0x6C11001CBF267060 sim=Jamie Jolina ": {
+        "match": [
+          "recloud tied-resume resumed sim={{gid}} lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 x\nrecloud npc-cancel cancelled reason=tied lot=0x6C11001CBF267060 sim=Jamie Jolina tracked=1"
+        ],
+        "noMatch": [
+          "recloud npc-cancel cancelled reason=tied lot=0x6C11001CBF267060 sim=Jamie Jolina tracked=1\nrecloud tied-resume resumed sim={{gid}} lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 x"
+        ]
+      },
+      "resumed sim={{gid}} [^]*tied-resume kept sim={{gid}} lot=0x6C11001CBF267060": {
+        "match": [
+          "recloud tied-resume resumed sim={{gid}} lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 x\nrecloud tied-resume kept sim={{gid}} lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 x"
+        ],
+        "noMatch": [
+          "recloud tied-resume kept sim={{gid}} lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 x\nrecloud tied-resume resumed sim={{gid}} lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 x"
+        ]
+      },
+      "tied-resume resumed sim={{gid}} lot=0x6C11001CBF267060": {
+        "match": [
+          "log_match: recloud tied-resume resumed sim={{gid}} lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 x"
+        ],
+        "noMatch": [
+          "log_match: recloud tied-resume dropped sim={{gid}} lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 x"
+        ]
+      },
+      "resumed sim={{gid}} [^]*kept sim={{gid}} [^]*tied-resume (?:resumed|refused|dropped) sim={{gid}} lot=0x6C11001CBF267060": {
+        "match": [
+          "recloud tied-resume resumed sim={{gid}} lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 x\nrecloud tied-resume kept sim={{gid}} lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 x\nrecloud tied-resume resumed sim={{gid}} lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 x"
+        ],
+        "noMatch": [
+          "recloud tied-resume resumed sim={{gid}} lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 x\nrecloud tied-resume kept sim={{gid}} lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 x"
+        ]
+      }
+    }
+  },
+  {
+    "id": "npctrip-osvisitor-sv",
+    "bug": "a burglar or repo man on a far lot keeps that lot loaded",
+    "save": "menu",
+    "fix": "switch kCloudedOsVisitors",
+    "note": "NOT RUN in game.",
+    "expect": "stress: forced service request on an NPC lot: burglar twice, repo twice: settled by the mod, lot clouds",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 240
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        }
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "sameMaxS": 890
+        }
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 290
+        }
+      },
+      {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedOtherSims",
+          "value": true
+        }
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        }
+      },
+      {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedOtherSims",
+          "value": true
+        }
+      },
+      {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedOtherSimsOwnPass",
+          "value": true
+        }
+      },
+      {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedOsVisitors",
+          "value": true
+        }
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the agent caps one window at 900 s: armed again"
+      },
+      {
+        "cmd": "os_visitor",
+        "args": {
+          "do": "spawn",
+          "kind": "burglar",
+          "lot": "6C11001CBF267060"
+        },
+        "keep": {
+          "vid1": "id",
+          "vname1": "name"
+        },
+        "note": "stress: forced service request on an NPC lot"
+      },
+      {
+        "cmd": "os_visitor",
+        "args": {
+          "do": "state",
+          "id": "{{vid1}}"
+        },
+        "mustMatch": "\"situation\":true",
+        "hollow": "no situation running"
+      },
+      {
+        "cmd": "os_visitor",
+        "args": {
+          "do": "state",
+          "id": "{{vid1}}"
+        },
+        "until": {
+          "cmd": "os_visitor",
+          "args": {
+            "do": "state",
+            "id": "{{vid1}}"
+          },
+          "all": [
+            {
+              "path": "sim_lot",
+              "equals": "0x6C11001CBF267060"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "hollow": "visitor never reached the lot",
+          "oneFlip": "sim_lot of the spawned visitor becomes the far lot once"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001CBF267060"
+          ]
+        },
+        "mustMatch": "^recloud: begun",
+        "hollow": "re-cloud refused"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-poll"
+          ]
+        }
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "other-sims: type=\\S+ sim={{vname1}} id=\\S+ lot=\\S+ act=settle "
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "other-sims: type=\\S+ sim={{vname1}} id=\\S+ lot=\\S+ act=settle "
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none$)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "hollow": "visitor not settled by the mod",
+          "oneFlip": "log_match answers none until the one line type S sim vname1 id S lot S act settle is written"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RcIsOut",
+          "args": [
+            "7787005354166349920"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RcIsOut",
+            "args": [
+              "7787005354166349920"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^true$"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600,
+          "hollow": "lot never clouded",
+          "oneFlip": "RcIsOut of this lot turns true once, when it is out"
+        }
+      },
+      {
+        "cmd": "os_visitor",
+        "args": {
+          "do": "state",
+          "id": "{{vid1}}"
+        },
+        "mustMatch": "\"situation\":false",
+        "hollow": "visitor situation still running"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the agent caps one window at 900 s: armed again"
+      },
+      {
+        "cmd": "os_visitor",
+        "args": {
+          "do": "spawn",
+          "kind": "burglar",
+          "lot": "6C11001CBF267060"
+        },
+        "keep": {
+          "vid2": "id",
+          "vname2": "name"
+        },
+        "note": "stress: forced service request on an NPC lot"
+      },
+      {
+        "cmd": "os_visitor",
+        "args": {
+          "do": "state",
+          "id": "{{vid2}}"
+        },
+        "mustMatch": "\"situation\":true",
+        "hollow": "no situation running"
+      },
+      {
+        "cmd": "os_visitor",
+        "args": {
+          "do": "state",
+          "id": "{{vid2}}"
+        },
+        "until": {
+          "cmd": "os_visitor",
+          "args": {
+            "do": "state",
+            "id": "{{vid2}}"
+          },
+          "all": [
+            {
+              "path": "sim_lot",
+              "equals": "0x6C11001CBF267060"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "hollow": "visitor never reached the lot",
+          "oneFlip": "sim_lot of the spawned visitor becomes the far lot once"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001CBF267060"
+          ]
+        },
+        "mustMatch": "^recloud: begun",
+        "hollow": "re-cloud refused"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-poll"
+          ]
+        }
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "other-sims: type=\\S+ sim={{vname1}} id=\\S+ lot=\\S+ act=settle [^]*other-sims: type=\\S+ sim={{vname2}} id=\\S+ lot=\\S+ act=settle "
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "other-sims: type=\\S+ sim={{vname1}} id=\\S+ lot=\\S+ act=settle [^]*other-sims: type=\\S+ sim={{vname2}} id=\\S+ lot=\\S+ act=settle "
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none$)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "hollow": "visitor not settled by the mod",
+          "oneFlip": "log_match answers none until the one line type S sim vname2 id S lot S act settle is written"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RcIsOut",
+          "args": [
+            "7787005354166349920"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RcIsOut",
+            "args": [
+              "7787005354166349920"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^true$"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600,
+          "hollow": "lot never clouded",
+          "oneFlip": "RcIsOut of this lot turns true once, when it is out"
+        }
+      },
+      {
+        "cmd": "os_visitor",
+        "args": {
+          "do": "state",
+          "id": "{{vid2}}"
+        },
+        "mustMatch": "\"situation\":false",
+        "hollow": "visitor situation still running"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the agent caps one window at 900 s: armed again"
+      },
+      {
+        "cmd": "os_visitor",
+        "args": {
+          "do": "spawn",
+          "kind": "repo",
+          "lot": "6C11001CBF267060"
+        },
+        "keep": {
+          "vid3": "id",
+          "vname3": "name"
+        },
+        "note": "stress: forced service request on an NPC lot"
+      },
+      {
+        "cmd": "os_visitor",
+        "args": {
+          "do": "state",
+          "id": "{{vid3}}"
+        },
+        "mustMatch": "\"situation\":true",
+        "hollow": "no situation running"
+      },
+      {
+        "cmd": "os_visitor",
+        "args": {
+          "do": "state",
+          "id": "{{vid3}}"
+        },
+        "until": {
+          "cmd": "os_visitor",
+          "args": {
+            "do": "state",
+            "id": "{{vid3}}"
+          },
+          "all": [
+            {
+              "path": "sim_lot",
+              "equals": "0x6C11001CBF267060"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "hollow": "visitor never reached the lot",
+          "oneFlip": "sim_lot of the spawned visitor becomes the far lot once"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001CBF267060"
+          ]
+        },
+        "mustMatch": "^recloud: begun",
+        "hollow": "re-cloud refused"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-poll"
+          ]
+        }
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "other-sims: type=\\S+ sim={{vname1}} id=\\S+ lot=\\S+ act=settle [^]*other-sims: type=\\S+ sim={{vname2}} id=\\S+ lot=\\S+ act=settle [^]*other-sims: type=\\S+ sim={{vname3}} id=\\S+ lot=\\S+ act=settle "
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "other-sims: type=\\S+ sim={{vname1}} id=\\S+ lot=\\S+ act=settle [^]*other-sims: type=\\S+ sim={{vname2}} id=\\S+ lot=\\S+ act=settle [^]*other-sims: type=\\S+ sim={{vname3}} id=\\S+ lot=\\S+ act=settle "
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none$)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "hollow": "visitor not settled by the mod",
+          "oneFlip": "log_match answers none until the one line type S sim vname3 id S lot S act settle is written"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RcIsOut",
+          "args": [
+            "7787005354166349920"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RcIsOut",
+            "args": [
+              "7787005354166349920"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^true$"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600,
+          "hollow": "lot never clouded",
+          "oneFlip": "RcIsOut of this lot turns true once, when it is out"
+        }
+      },
+      {
+        "cmd": "os_visitor",
+        "args": {
+          "do": "state",
+          "id": "{{vid3}}"
+        },
+        "mustMatch": "\"situation\":false",
+        "hollow": "visitor situation still running"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the agent caps one window at 900 s: armed again"
+      },
+      {
+        "cmd": "os_visitor",
+        "args": {
+          "do": "spawn",
+          "kind": "repo",
+          "lot": "6C11001CBF267060"
+        },
+        "keep": {
+          "vid4": "id",
+          "vname4": "name"
+        },
+        "note": "stress: forced service request on an NPC lot"
+      },
+      {
+        "cmd": "os_visitor",
+        "args": {
+          "do": "state",
+          "id": "{{vid4}}"
+        },
+        "mustMatch": "\"situation\":true",
+        "hollow": "no situation running"
+      },
+      {
+        "cmd": "os_visitor",
+        "args": {
+          "do": "state",
+          "id": "{{vid4}}"
+        },
+        "until": {
+          "cmd": "os_visitor",
+          "args": {
+            "do": "state",
+            "id": "{{vid4}}"
+          },
+          "all": [
+            {
+              "path": "sim_lot",
+              "equals": "0x6C11001CBF267060"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "hollow": "visitor never reached the lot",
+          "oneFlip": "sim_lot of the spawned visitor becomes the far lot once"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001CBF267060"
+          ]
+        },
+        "mustMatch": "^recloud: begun",
+        "hollow": "re-cloud refused"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-poll"
+          ]
+        }
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "other-sims: type=\\S+ sim={{vname1}} id=\\S+ lot=\\S+ act=settle [^]*other-sims: type=\\S+ sim={{vname2}} id=\\S+ lot=\\S+ act=settle [^]*other-sims: type=\\S+ sim={{vname3}} id=\\S+ lot=\\S+ act=settle [^]*other-sims: type=\\S+ sim={{vname4}} id=\\S+ lot=\\S+ act=settle "
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "other-sims: type=\\S+ sim={{vname1}} id=\\S+ lot=\\S+ act=settle [^]*other-sims: type=\\S+ sim={{vname2}} id=\\S+ lot=\\S+ act=settle [^]*other-sims: type=\\S+ sim={{vname3}} id=\\S+ lot=\\S+ act=settle [^]*other-sims: type=\\S+ sim={{vname4}} id=\\S+ lot=\\S+ act=settle "
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none$)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "hollow": "visitor not settled by the mod",
+          "oneFlip": "log_match answers none until the one line type S sim vname4 id S lot S act settle is written"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RcIsOut",
+          "args": [
+            "7787005354166349920"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RcIsOut",
+            "args": [
+              "7787005354166349920"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^true$"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600,
+          "hollow": "lot never clouded",
+          "oneFlip": "RcIsOut of this lot turns true once, when it is out"
+        }
+      },
+      {
+        "cmd": "os_visitor",
+        "args": {
+          "do": "state",
+          "id": "{{vid4}}"
+        },
+        "mustMatch": "\"situation\":false",
+        "hollow": "visitor situation still running"
+      }
+    ],
+    "regexCases": {
+      "\"situation\":true": {
+        "match": [
+          "{\"situation\":true}"
+        ],
+        "noMatch": [
+          "{\"situation\":false}"
+        ]
+      },
+      "^recloud: begun": {
+        "match": [
+          "recloud: begun recloud:0x6C11001CBF267060"
+        ],
+        "noMatch": [
+          "recloud: REFUSED bad lot id"
+        ]
+      },
+      "other-sims: type=\\S+ sim={{vname1}} id=\\S+ lot=\\S+ act=settle ": {
+        "match": [
+          "other-sims: type=x.y sim={{vname1}} id=1F lot=6C act=settle why=x"
+        ],
+        "noMatch": [
+          "other-sims: type=x.y sim={{vname1}} id=1F lot=6C act=failed why=x"
+        ]
+      },
+      "^log_match: (?!none$)": {
+        "match": [
+          "log_match: recloud x"
+        ],
+        "noMatch": [
+          "log_match: none"
+        ]
+      },
+      "^true$": {
+        "match": [
+          "true"
+        ],
+        "noMatch": [
+          "false"
+        ]
+      },
+      "\"situation\":false": {
+        "match": [
+          "{\"situation\":false}"
+        ],
+        "noMatch": [
+          "{\"situation\":true}"
+        ]
+      },
+      "other-sims: type=\\S+ sim={{vname1}} id=\\S+ lot=\\S+ act=settle [^]*other-sims: type=\\S+ sim={{vname2}} id=\\S+ lot=\\S+ act=settle ": {
+        "match": [
+          "other-sims: type=x.y sim={{vname1}} id=1F lot=6C act=settle why=x\nother-sims: type=x.y sim={{vname2}} id=1F lot=6C act=settle why=x"
+        ],
+        "noMatch": [
+          "other-sims: type=x.y sim={{vname1}} id=1F lot=6C act=settle why=x\nother-sims: type=x.y sim={{vname2}} id=1F lot=6C act=failed why=x"
+        ]
+      },
+      "other-sims: type=\\S+ sim={{vname1}} id=\\S+ lot=\\S+ act=settle [^]*other-sims: type=\\S+ sim={{vname2}} id=\\S+ lot=\\S+ act=settle [^]*other-sims: type=\\S+ sim={{vname3}} id=\\S+ lot=\\S+ act=settle ": {
+        "match": [
+          "other-sims: type=x.y sim={{vname1}} id=1F lot=6C act=settle why=x\nother-sims: type=x.y sim={{vname2}} id=1F lot=6C act=settle why=x\nother-sims: type=x.y sim={{vname3}} id=1F lot=6C act=settle why=x"
+        ],
+        "noMatch": [
+          "other-sims: type=x.y sim={{vname1}} id=1F lot=6C act=settle why=x\nother-sims: type=x.y sim={{vname2}} id=1F lot=6C act=settle why=x\nother-sims: type=x.y sim={{vname3}} id=1F lot=6C act=failed why=x"
+        ]
+      },
+      "other-sims: type=\\S+ sim={{vname1}} id=\\S+ lot=\\S+ act=settle [^]*other-sims: type=\\S+ sim={{vname2}} id=\\S+ lot=\\S+ act=settle [^]*other-sims: type=\\S+ sim={{vname3}} id=\\S+ lot=\\S+ act=settle [^]*other-sims: type=\\S+ sim={{vname4}} id=\\S+ lot=\\S+ act=settle ": {
+        "match": [
+          "other-sims: type=x.y sim={{vname1}} id=1F lot=6C act=settle why=x\nother-sims: type=x.y sim={{vname2}} id=1F lot=6C act=settle why=x\nother-sims: type=x.y sim={{vname3}} id=1F lot=6C act=settle why=x\nother-sims: type=x.y sim={{vname4}} id=1F lot=6C act=settle why=x"
+        ],
+        "noMatch": [
+          "other-sims: type=x.y sim={{vname1}} id=1F lot=6C act=settle why=x\nother-sims: type=x.y sim={{vname2}} id=1F lot=6C act=settle why=x\nother-sims: type=x.y sim={{vname3}} id=1F lot=6C act=settle why=x\nother-sims: type=x.y sim={{vname4}} id=1F lot=6C act=failed why=x"
+        ]
+      }
+    }
+  },
+  {
+    "id": "npctrip-service-sv",
+    "bug": "a maid, repairman or pizza carrier left on a far lot keeps that lot loaded",
+    "save": "menu",
+    "fix": "switch kCloudedOtherSims",
+    "note": "NOT RUN in game.",
+    "expect": "three workers (forced place) removed from a far lot, lot clouds; household orders bring workers (same one: soft)",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 240
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        }
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "sameMaxS": 890
+        }
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 290
+        }
+      },
+      {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedOtherSims",
+          "value": true
+        }
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        }
+      },
+      {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedOtherSims",
+          "value": true
+        }
+      },
+      {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedOtherSimsOwnPass",
+          "value": true
+        }
+      },
+      {
+        "cmd": "service_order",
+        "args": {
+          "do": "place",
+          "kind": "Maid",
+          "lot": "6C11001CBF267060"
+        },
+        "keep": {
+          "sidMaid": "id",
+          "snameMaid": "name"
+        },
+        "note": "forced place"
+      },
+      {
+        "cmd": "service_order",
+        "args": {
+          "do": "place",
+          "kind": "Repairman",
+          "lot": "6C11001CBF267060"
+        },
+        "keep": {
+          "sidRepairman": "id",
+          "snameRepairman": "name"
+        },
+        "note": "forced place"
+      },
+      {
+        "cmd": "service_order",
+        "args": {
+          "do": "place",
+          "kind": "PizzaDelivery",
+          "lot": "6C11001CBF267060"
+        },
+        "keep": {
+          "sidPizzaDelivery": "id",
+          "snamePizzaDelivery": "name"
+        },
+        "note": "forced place"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "other-sims: type=\\S+ sim={{snameMaid}} id=\\S+ lot=\\S+ act=left "
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "other-sims: type=\\S+ sim={{snameMaid}} id=\\S+ lot=\\S+ act=left "
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none$)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "hollow": "placed Maid did not leave the far lot",
+          "oneFlip": "log_match answers none until the one line ype S sim snameMaid id S lot S act left is written"
+        }
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "other-sims: type=\\S+ sim={{snameRepairman}} id=\\S+ lot=\\S+ act=left "
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "other-sims: type=\\S+ sim={{snameRepairman}} id=\\S+ lot=\\S+ act=left "
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none$)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "hollow": "placed Repairman did not leave the far lot",
+          "oneFlip": "log_match answers none until the one line sim snameRepairman id S lot S act left is written"
+        }
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "other-sims: type=\\S+ sim={{snamePizzaDelivery}} id=\\S+ lot=\\S+ act=left "
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "other-sims: type=\\S+ sim={{snamePizzaDelivery}} id=\\S+ lot=\\S+ act=left "
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none$)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "hollow": "placed PizzaDelivery did not leave the far lot",
+          "oneFlip": "log_match answers none until the one line snamePizzaDelivery id S lot S act left is written"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RcIsOut",
+          "args": [
+            "7787005354166349920"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RcIsOut",
+            "args": [
+              "7787005354166349920"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^true$"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600,
+          "hollow": "lot never clouded",
+          "oneFlip": "RcIsOut of this lot turns true once, when it is out"
+        }
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the agent caps one window at 900 s: armed again"
+      },
+      {
+        "cmd": "service_order",
+        "args": {
+          "do": "order",
+          "kind": "Maid"
+        }
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the agent caps one window at 900 s: armed again"
+      },
+      {
+        "cmd": "service_order",
+        "args": {
+          "do": "order",
+          "kind": "Repairman"
+        }
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the agent caps one window at 900 s: armed again"
+      },
+      {
+        "cmd": "service_order",
+        "args": {
+          "do": "order",
+          "kind": "PizzaDelivery"
+        }
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the agent caps one window at 900 s: armed again"
+      },
+      {
+        "cmd": "service_order",
+        "args": {
+          "do": "state",
+          "kind": "Maid"
+        },
+        "until": {
+          "cmd": "service_order",
+          "args": {
+            "do": "state",
+            "kind": "Maid"
+          },
+          "all": [
+            {
+              "path": "on_home_lot",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 900,
+          "hollow": "no worker arrived",
+          "oneFlip": "on_home_lot turns true once, when the ordered Maid arrives"
+        }
+      },
+      {
+        "cmd": "service_order",
+        "args": {
+          "do": "state",
+          "kind": "Maid"
+        },
+        "mustMatch": "\"id\":\"{{sidMaid}}\"",
+        "hollow": "EA picked another pool worker",
+        "soft": "ok"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the agent caps one window at 900 s: armed again"
+      },
+      {
+        "cmd": "service_order",
+        "args": {
+          "do": "state",
+          "kind": "Repairman"
+        },
+        "until": {
+          "cmd": "service_order",
+          "args": {
+            "do": "state",
+            "kind": "Repairman"
+          },
+          "all": [
+            {
+              "path": "on_home_lot",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 900,
+          "hollow": "no worker arrived",
+          "oneFlip": "on_home_lot turns true once, when the ordered Repairman arrives"
+        }
+      },
+      {
+        "cmd": "service_order",
+        "args": {
+          "do": "state",
+          "kind": "Repairman"
+        },
+        "mustMatch": "\"id\":\"{{sidRepairman}}\"",
+        "hollow": "EA picked another pool worker",
+        "soft": "ok"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the agent caps one window at 900 s: armed again"
+      },
+      {
+        "cmd": "service_order",
+        "args": {
+          "do": "state",
+          "kind": "PizzaDelivery"
+        },
+        "until": {
+          "cmd": "service_order",
+          "args": {
+            "do": "state",
+            "kind": "PizzaDelivery"
+          },
+          "all": [
+            {
+              "path": "on_home_lot",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 900,
+          "hollow": "no worker arrived",
+          "oneFlip": "on_home_lot turns true once, when the ordered PizzaDelivery arrives"
+        }
+      },
+      {
+        "cmd": "service_order",
+        "args": {
+          "do": "state",
+          "kind": "PizzaDelivery"
+        },
+        "mustMatch": "\"id\":\"{{sidPizzaDelivery}}\"",
+        "hollow": "EA picked another pool worker",
+        "soft": "ok"
+      }
+    ],
+    "regexCases": {
+      "other-sims: type=\\S+ sim={{snameMaid}} id=\\S+ lot=\\S+ act=left ": {
+        "match": [
+          "other-sims: type=x.y sim={{snameMaid}} id=1F lot=6C act=left why=x"
+        ],
+        "noMatch": [
+          "other-sims: type=x.y sim={{snameMaid}} id=1F lot=6C act=failed why=x"
+        ]
+      },
+      "^log_match: (?!none$)": {
+        "match": [
+          "log_match: recloud x"
+        ],
+        "noMatch": [
+          "log_match: none"
+        ]
+      },
+      "other-sims: type=\\S+ sim={{snameRepairman}} id=\\S+ lot=\\S+ act=left ": {
+        "match": [
+          "other-sims: type=x.y sim={{snameRepairman}} id=1F lot=6C act=left why=x"
+        ],
+        "noMatch": [
+          "other-sims: type=x.y sim={{snameRepairman}} id=1F lot=6C act=failed why=x"
+        ]
+      },
+      "other-sims: type=\\S+ sim={{snamePizzaDelivery}} id=\\S+ lot=\\S+ act=left ": {
+        "match": [
+          "other-sims: type=x.y sim={{snamePizzaDelivery}} id=1F lot=6C act=left why=x"
+        ],
+        "noMatch": [
+          "other-sims: type=x.y sim={{snamePizzaDelivery}} id=1F lot=6C act=failed why=x"
+        ]
+      },
+      "^true$": {
+        "match": [
+          "true"
+        ],
+        "noMatch": [
+          "false"
+        ]
+      },
+      "\"id\":\"{{sidMaid}}\"": {
+        "match": [
+          "{\"id\":\"{{sidMaid}}\"}"
+        ],
+        "noMatch": [
+          "{\"id\":\"7\"}"
+        ]
+      },
+      "\"id\":\"{{sidRepairman}}\"": {
+        "match": [
+          "{\"id\":\"{{sidRepairman}}\"}"
+        ],
+        "noMatch": [
+          "{\"id\":\"7\"}"
+        ]
+      },
+      "\"id\":\"{{sidPizzaDelivery}}\"": {
+        "match": [
+          "{\"id\":\"{{sidPizzaDelivery}}\"}"
+        ],
+        "noMatch": [
+          "{\"id\":\"7\"}"
+        ]
+      }
+    }
+  },
+  {
+    "id": "npctrip-save-sv",
+    "bug": "a pending cancelled NPC trip was lost by save and reload (docs/handoff/npc-trip-resume-0101.md, trip rows)",
+    "fix": "switch cloudedrecloudnpccancel",
+    "save": "menu",
+    "memory": true,
+    "note": "NOT RUN in game.",
+    "expect": "NPC visit cancelled because her home lot is re-clouded, saved while pending, reloaded: saved, restored and resumed for the same Sim, and she reaches the library",
+    "switches": [],
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "oneFlip": "the polled dialog title is absent until the one dialog opens; nothing counts up before it"
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "sameMaxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "waitS": 1,
+        "note": "the others stay at home, the visitor stays where he is sent"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "normal speed throughout: the day runs from Sunday 08:04 to early Monday, before work"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RtOn",
+          "args": []
+        },
+        "mustMatch": "^true$",
+        "note": "switch read back in game: RtOn is true"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RtHomesOn",
+          "args": []
+        },
+        "mustMatch": "^true$",
+        "note": "switch read back in game: RtHomesOn is true"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "cloudedrecloudnpccancel"
+          ]
+        },
+        "mustMatch": "^true$",
+        "note": "switch read back"
+      },
+      {
+        "cmd": "look",
+        "args": {},
+        "mustMatch": "^(?![\\s\\S]*Jamie Jolina)[\\s\\S]*\"household\":",
+        "note": "Jamie is not in the active household (so not selected either)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:off"
+          ]
+        },
+        "note": "trigger held during setup, so the park is not out already when the guitar is placed"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10,
+        "note": "no hold: the fill pages every born lot in; each passed check records the re-cloud baseline (D3)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "every born lot paged in (bare int answer: path \"\")",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 20,
+          "maxS": 1200,
+          "sameMaxS": 660
+        }
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "Jamie Jolina",
+          "enabled": false
+        },
+        "waitS": 1,
+        "note": "the only resident (Sunset Valley.world script stream) goes only where she is sent"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "active"
+        },
+        "mustMatch": "\"queued\":true",
+        "waitS": 5,
+        "until": {
+          "cmd": "reflect_get",
+          "args": {
+            "path": "@sim.LotCurrent.LotId"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 7787005350115304000
+            }
+          ],
+          "everyS": 5,
+          "maxS": 420,
+          "hollow": "the selected Sim never reached home",
+          "progress": {
+            "cmd": "sim_where",
+            "args": {
+              "sim": "active"
+            },
+            "maxS": 180
+          }
+        },
+        "note": "the selected Sim travels to home"
+      },
+      {
+        "cmd": "camera_away",
+        "args": {
+          "lot": "7787005354166349920",
+          "park": "7787005354294925872"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "Jamie Jolina"
+        },
+        "mustMatch": "\"lot\":\"House Plan B - 2br, 1ba\"",
+        "hollow": "Jamie is not at home for the drain",
+        "note": "home occupied: the drain cannot take it"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:on"
+          ]
+        },
+        "note": "trigger on again: every take-out below is its own"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:sum"
+          ]
+        },
+        "waitS": 480,
+        "note": "drain: the trigger takes the other lots; the camera holds the home under test"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RcIsOut",
+          "args": [
+            "7787005354166349920"
+          ]
+        },
+        "mustMatch": "^false$",
+        "hollow": "the home under test went out in the drain"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:off"
+          ]
+        },
+        "note": "trigger held during setup, so the park is not out already when the guitar is placed"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "(?:recloud-auto: (?:pre-refused|start)|npc-cancel [^\\n]*) ?lot=0x6C11001CBF267060"
+        },
+        "mustMatch": "^log_match: none$",
+        "hollow": "the drain already logged a line for her lot: later waits would read it"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "cloudedrecloudtiedcancel": false
+        },
+        "note": "switch off (control arm)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "cloudedrecloudtiedcancel"
+          ]
+        },
+        "mustMatch": "^false$",
+        "note": "switch read back"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "cloudedrecloudroutecancel": false
+        },
+        "note": "npccancel alone: route cancel off"
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "sim": "Jamie Jolina",
+          "lot": "lot:7787005354294925872",
+          "autonomous": false
+        },
+        "mustMatch": "\"queued\":true",
+        "hollow": "visit refused"
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "Jamie Jolina"
+        },
+        "until": {
+          "cmd": "sim_where",
+          "args": {
+            "sim": "Jamie Jolina"
+          },
+          "all": [
+            {
+              "path": "routing",
+              "equals": true
+            },
+            {
+              "path": "lot",
+              "equals": "House Plan B - 2br, 1ba"
+            }
+          ],
+          "everyS": 1,
+          "maxS": 60,
+          "hollow": "not walking while still on the far home lot"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:on"
+          ]
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:now"
+          ]
+        }
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "recloud npc-cancel cancelled reason=\\w+ lot=0x6C11001CBF267060 sim=Jamie Jolina "
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "recloud npc-cancel cancelled reason=\\w+ lot=0x6C11001CBF267060 sim=Jamie Jolina "
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none$)"
+            }
+          ],
+          "everyS": 1,
+          "maxS": 90,
+          "hollow": "no cancel of the walking Sim on the home lot",
+          "oneFlip": "log_match answers none until the one line lot 0x6C11001CBF267060 sim Jamie Jolina is written"
+        }
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "recloud tied-resume kept sim=\\d+ lot=0x6C11001CBF267060"
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "recloud tied-resume kept sim=\\d+ lot=0x6C11001CBF267060"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none$)"
+            }
+          ],
+          "everyS": 1,
+          "maxS": 60,
+          "hollow": "trip not captured"
+        },
+        "keep": {
+          "gid": "/sim=(\\d+)/"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:off"
+          ]
+        },
+        "note": "no new attempt on her lot: the trip stays pending, at most 60 s"
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "Jamie Jolina"
+        },
+        "until": {
+          "cmd": "sim_where",
+          "args": {
+            "sim": "Jamie Jolina"
+          },
+          "all": [
+            {
+              "path": "routing",
+              "equals": false
+            }
+          ],
+          "everyS": 1,
+          "maxS": 30,
+          "hollow": "the cancelled visit is still running, a save now would keep it in the queue"
+        }
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "NpcTripSave0101"
+        },
+        "waitS": 2,
+        "note": "the trip is pending; scratch save made by this run",
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 300,
+          "oneFlip": "save_in_progress turns false once, when this save ends"
+        }
+      },
+      {
+        "cmd": "save_result",
+        "mustMatch": "\"state\":\"ok\""
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "kept sim={{gid}} lot=0x6C11001CBF267060 [^\\n]*(?:\\n(?![^\\n]*tied-resume (?:resumed|refused|dropped) sim={{gid}} )[^\\n]*)*\\n[^\\n]*tied-resume saved n=\\d+ unsaved n=\\d+"
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "kept sim={{gid}} lot=0x6C11001CBF267060 [^\\n]*(?:\\n(?![^\\n]*tied-resume (?:resumed|refused|dropped) sim={{gid}} )[^\\n]*)*\\n[^\\n]*tied-resume saved n=\\d+ unsaved n=\\d+"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none$)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 30,
+          "hollow": "no trip of this Sim was pending at the save"
+        },
+        "mustMatch": "tied-resume saved n=[1-9]\\d* unsaved n=0$",
+        "note": "n=0 unsaved n=1 = the row was refused: FAIL"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        }
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "NpcTripSave0101.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 900,
+          "oneFlip": "in_world turns true once, at the end of this load"
+        },
+        "note": "reload: the trips in memory are gone, only the row is left"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "Jamie Jolina",
+          "enabled": false
+        },
+        "note": "she starts nothing on her own"
+      },
+      {
+        "cmd": "camera_away",
+        "args": {
+          "lot": "7787005354166349920",
+          "park": "7787005354294925872"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "kept sim={{gid}} lot=0x6C11001CBF267060 [^]*tied-resume saved n=[1-9]\\d* unsaved n=0\\n[^]*tied-resume restored n=\\d+ waiting n=\\d+ dropped n=\\d+"
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "kept sim={{gid}} lot=0x6C11001CBF267060 [^]*tied-resume saved n=[1-9]\\d* unsaved n=0\\n[^]*tied-resume restored n=\\d+ waiting n=\\d+ dropped n=\\d+"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none$)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120,
+          "oneFlip": "log_match answers none until the one line me restored n d waiting n d dropped n d is written"
+        },
+        "mustMatch": "tied-resume restored n=[1-9]\\d* waiting n=\\d+ dropped n=0$"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "tied-resume restored n=[1-9][^\\n]*(?:\\n(?![^\\n]*tied-resume kept sim={{gid}} )[^\\n]*)*\\n[^\\n]*tied-resume (?:resumed|refused|dropped) sim={{gid}} lot=0x6C11001CBF267060 "
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "tied-resume restored n=[1-9][^\\n]*(?:\\n(?![^\\n]*tied-resume kept sim={{gid}} )[^\\n]*)*\\n[^\\n]*tied-resume (?:resumed|refused|dropped) sim={{gid}} lot=0x6C11001CBF267060 "
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none$)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180,
+          "oneFlip": "log_match answers none until the one line dropped sim gid lot 0x6C11001CBF267060 is written"
+        },
+        "mustMatch": "tied-resume resumed sim={{gid}} ",
+        "note": "no new kept line of this Sim in between, so the trip can only come from the row"
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "Jamie Jolina"
+        },
+        "until": {
+          "cmd": "sim_where",
+          "args": {
+            "sim": "Jamie Jolina"
+          },
+          "all": [
+            {
+              "path": "lot",
+              "equals": "Papyrus Memorial Library"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 420,
+          "progress": {
+            "cmd": "sim_where",
+            "args": {
+              "sim": "Jamie Jolina"
+            },
+            "path": "x",
+            "maxS": 180
+          }
+        }
+      },
+      {
+        "cmd": "os_visitor",
+        "args": {
+          "do": "state",
+          "id": "{{gid}}"
+        },
+        "mustMatch": "\"sim_lot\":\"0x6C11001CC6D05A30\""
+      }
+    ],
+    "regexCases": {
+      "^true$": {
+        "match": [
+          "true"
+        ],
+        "noMatch": [
+          "false"
+        ]
+      },
+      "^(?![\\s\\S]*Jamie Jolina)[\\s\\S]*\"household\":": {
+        "match": [
+          "{\"household\":\"Smith\",\"members\":[\"A B\"]}"
+        ],
+        "noMatch": [
+          "{\"household\":\"Jolina\",\"members\":[\"Jamie Jolina\"]}"
+        ]
+      },
+      "\"queued\":true": {
+        "match": [
+          "{\"queued\":true,\"lot\":\"x\"}"
+        ],
+        "noMatch": [
+          "{\"queued\":false,\"test\":\"Def_TestFailed\"}"
+        ]
+      },
+      "\"lot\":\"House Plan B - 2br, 1ba\"": {
+        "match": [
+          "{\"sim\":\"Jamie Jolina\",\"lot\":\"House Plan B - 2br, 1ba\"}"
+        ],
+        "noMatch": [
+          "{\"sim\":\"Jamie Jolina\",\"lot\":\"Papyrus Memorial Library\"}"
+        ]
+      },
+      "^false$": {
+        "match": [
+          "false"
+        ],
+        "noMatch": [
+          "true"
+        ]
+      },
+      "^log_match: none$": {
+        "match": [
+          "log_match: none"
+        ],
+        "noMatch": [
+          "log_match: recloud-auto: start lot=0x6C11001CBF267060"
+        ]
+      },
+      "(?:recloud-auto: (?:pre-refused|start)|npc-cancel [^\\n]*) ?lot=0x6C11001CBF267060": {
+        "match": [
+          "recloud-auto: start lot=0x6C11001CBF267060 ",
+          "recloud npc-cancel blocked (seen) reason=route lot=0x6C11001CBF267060 sim=A B"
+        ],
+        "noMatch": [
+          "recloud-auto: start lot=0x0000000000000001 "
+        ]
+      },
+      "recloud npc-cancel cancelled reason=\\w+ lot=0x6C11001CBF267060 sim=Jamie Jolina ": {
+        "match": [
+          "recloud npc-cancel cancelled reason=tied lot=0x6C11001CBF267060 sim=Jamie Jolina tracked=1"
+        ],
+        "noMatch": [
+          "recloud npc-cancel blocked (pregnant or household guest / phone tie) reason=tied lot=0x6C11001CBF267060 sim=Jamie Jolina tracked=1"
+        ]
+      },
+      "^log_match: (?!none$)": {
+        "match": [
+          "log_match: recloud x"
+        ],
+        "noMatch": [
+          "log_match: none"
+        ]
+      },
+      "recloud tied-resume kept sim=\\d+ lot=0x6C11001CBF267060": {
+        "match": [
+          "recloud tied-resume kept sim=12 lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 x"
+        ],
+        "noMatch": [
+          "recloud tied-resume not-a-visit sim=12 lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 x"
+        ]
+      },
+      "\"state\":\"ok\"": {
+        "match": [
+          "{\"state\":\"ok\"}"
+        ],
+        "noMatch": [
+          "{\"state\":\"failed\"}"
+        ]
+      },
+      "tied-resume saved n=[1-9]\\d* unsaved n=0$": {
+        "match": [
+          "log_match: recloud tied-resume saved n=1 unsaved n=0"
+        ],
+        "noMatch": [
+          "log_match: recloud tied-resume saved n=0 unsaved n=1"
+        ]
+      },
+      "kept sim={{gid}} lot=0x6C11001CBF267060 [^\\n]*(?:\\n(?![^\\n]*tied-resume (?:resumed|refused|dropped) sim={{gid}} )[^\\n]*)*\\n[^\\n]*tied-resume saved n=\\d+ unsaved n=\\d+": {
+        "match": [
+          "recloud tied-resume kept sim={{gid}} lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 x\nx\nrecloud tied-resume saved n=1 unsaved n=0"
+        ],
+        "noMatch": [
+          "recloud tied-resume kept sim={{gid}} lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 x\nrecloud tied-resume resumed sim={{gid}} lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 x\nrecloud tied-resume saved n=1 unsaved n=0",
+          "recloud tied-resume kept sim=9 lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 x\nrecloud tied-resume saved n=1 unsaved n=0",
+          "recloud tied-resume kept sim={{gid}} lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 x\nx"
+        ]
+      },
+      "tied-resume restored n=[1-9]\\d* waiting n=\\d+ dropped n=0$": {
+        "match": [
+          "log_match: recloud tied-resume restored n=1 waiting n=0 dropped n=0"
+        ],
+        "noMatch": [
+          "log_match: recloud tied-resume restored n=0 waiting n=0 dropped n=1"
+        ]
+      },
+      "kept sim={{gid}} lot=0x6C11001CBF267060 [^]*tied-resume saved n=[1-9]\\d* unsaved n=0\\n[^]*tied-resume restored n=\\d+ waiting n=\\d+ dropped n=\\d+": {
+        "match": [
+          "recloud tied-resume kept sim={{gid}} lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 x\nrecloud tied-resume saved n=1 unsaved n=0\nx\nrecloud tied-resume restored n=1 waiting n=0 dropped n=0"
+        ],
+        "noMatch": [
+          "recloud tied-resume kept sim={{gid}} lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 x\nrecloud tied-resume saved n=0 unsaved n=1\nrecloud tied-resume restored n=1 waiting n=0 dropped n=0",
+          "recloud tied-resume kept sim={{gid}} lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 x\nrecloud tied-resume saved n=1 unsaved n=0"
+        ]
+      },
+      "tied-resume resumed sim={{gid}} ": {
+        "match": [
+          "log_match: recloud tied-resume resumed sim={{gid}} lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 x"
+        ],
+        "noMatch": [
+          "log_match: recloud tied-resume refused sim={{gid}} lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 x",
+          "log_match: recloud tied-resume resumed sim=9 lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 x"
+        ]
+      },
+      "tied-resume restored n=[1-9][^\\n]*(?:\\n(?![^\\n]*tied-resume kept sim={{gid}} )[^\\n]*)*\\n[^\\n]*tied-resume (?:resumed|refused|dropped) sim={{gid}} lot=0x6C11001CBF267060 ": {
+        "match": [
+          "recloud tied-resume restored n=1 waiting n=0 dropped n=0\nx\nrecloud tied-resume resumed sim={{gid}} lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 x"
+        ],
+        "noMatch": [
+          "recloud tied-resume restored n=1 waiting n=0 dropped n=0\nrecloud tied-resume kept sim={{gid}} lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 x\nrecloud tied-resume resumed sim={{gid}} lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 x",
+          "recloud tied-resume restored n=0 waiting n=0 dropped n=1\nrecloud tied-resume resumed sim={{gid}} lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 x",
+          "recloud tied-resume restored n=1 waiting n=0 dropped n=0\nrecloud tied-resume resumed sim=9 lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 x"
+        ]
+      },
+      "\"sim_lot\":\"0x6C11001CC6D05A30\"": {
+        "match": [
+          "{\"sim_lot\":\"0x6C11001CC6D05A30\"}"
+        ],
+        "noMatch": [
+          "{\"sim_lot\":\"0x6C11001CBF267060\"}"
+        ]
+      }
+    }
   }
 ]

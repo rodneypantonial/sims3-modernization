@@ -1,0 +1,157 @@
+{
+  "note": "NOT RUN, build set not built yet. Before use: see drafts/README.md. Burglar, repo man and service Sims on a far lot. Stress: the spawn and the service orders are forced.",
+  "gateBranch": "FILL",
+  "agentPackage": "FILL",
+  "rewind": "off",
+  "rewindReason": "each job starts a new game",
+  "independentJobs": true,
+  "regexCases": {
+    "other-sims: type=\\S+ sim=.+ act=settle ": {
+      "match": [
+        "ts3fixes: other-sims: type=visitor.burglar sim=A B id=1F lot=6C act=settle why=returns"
+      ],
+      "noMatch": [
+        "ts3fixes: other-sims: type=visitor.burglar sim=A B id=1F lot=6C act=hold why=x"
+      ]
+    },
+    "other-sims: type=\\S+ sim=.+ act=left ": {
+      "match": [
+        "ts3fixes: other-sims: type=service.maid sim=A B id=1F lot=6C act=left why=body gone"
+      ],
+      "noMatch": [
+        "ts3fixes: other-sims: type=service.maid sim=A B id=1F lot=6C act=failed why=timeout"
+      ]
+    },
+    "^FAIL\\b": {
+      "match": [
+        "FAIL x"
+      ],
+      "noMatch": [
+        "ts3fixes: FAILx"
+      ]
+    },
+    "clouded: native fault": {
+      "match": [
+        "clouded: native fault at 0x1"
+      ],
+      "noMatch": [
+        "clouded: native ok"
+      ]
+    },
+    "clouded: fault in": {
+      "match": [
+        "clouded: fault in x"
+      ],
+      "noMatch": [
+        "clouded: page in x"
+      ]
+    },
+    "cloudedborn: .* threw": {
+      "match": [
+        "ts3fixes: cloudedborn: fill threw X"
+      ],
+      "noMatch": [
+        "ts3fixes: cloudedborn: status left 0"
+      ]
+    }
+  },
+  "jobs": [
+    {
+      "releaseDefaults": true,
+      "recloudAuto": true,
+      "noiseCheck": false,
+      "scriptErrorsMax": 0,
+      "logForbid": {
+        "^FAIL\\b": 0,
+        "clouded: native fault": 0,
+        "clouded: fault in": 0,
+        "cloudedborn: .* threw": 0
+      },
+      "id": "npctrip-osvisitor",
+      "note": "CORRECTNESS. stress: forced service request on an NPC lot: burglar twice, repo twice: settled by the mod, lot clouds. The repro turns kCloudedOtherSims, kCloudedOtherSimsOwnPass and kCloudedOsVisitors on; they are off in the source defaults.",
+      "save": "menu",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "ini": {
+        "Clouded.Verbose": 1
+      },
+      "run": {
+        "repro": "npctrip-osvisitor-sv"
+      },
+      "timeoutMin": 126,
+      "asi": "FILL",
+      "iniBase": "FILL",
+      "fixesPackage": "FILL",
+      "agentPackage": "FILL",
+      "logRequire": {
+        "other-sims: type=\\S+ sim=.+ act=settle ": 4
+      }
+    },
+    {
+      "releaseDefaults": true,
+      "recloudAuto": true,
+      "noiseCheck": false,
+      "scriptErrorsMax": 0,
+      "logForbid": {
+        "^FAIL\\b": 0,
+        "clouded: native fault": 0,
+        "clouded: fault in": 0,
+        "cloudedborn: .* threw": 0
+      },
+      "id": "npctrip-service-1",
+      "note": "CORRECTNESS. three workers (forced place) removed from a far lot, lot clouds; household orders bring workers (same one: soft). Run twice on purpose: the repeat is part of the test. The repro turns kCloudedOtherSims and kCloudedOtherSimsOwnPass on.",
+      "save": "menu",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "ini": {
+        "Clouded.Verbose": 1
+      },
+      "run": {
+        "repro": "npctrip-service-sv"
+      },
+      "timeoutMin": 116,
+      "asi": "FILL",
+      "iniBase": "FILL",
+      "fixesPackage": "FILL",
+      "agentPackage": "FILL",
+      "logRequire": {
+        "other-sims: type=\\S+ sim=.+ act=left ": 3
+      }
+    },
+    {
+      "releaseDefaults": true,
+      "recloudAuto": true,
+      "noiseCheck": false,
+      "scriptErrorsMax": 0,
+      "logForbid": {
+        "^FAIL\\b": 0,
+        "clouded: native fault": 0,
+        "clouded: fault in": 0,
+        "cloudedborn: .* threw": 0
+      },
+      "id": "npctrip-service-2",
+      "note": "CORRECTNESS. three workers (forced place) removed from a far lot, lot clouds; household orders bring workers (same one: soft). Run twice on purpose: the repeat is part of the test. The repro turns kCloudedOtherSims and kCloudedOtherSimsOwnPass on.",
+      "save": "menu",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "ini": {
+        "Clouded.Verbose": 1
+      },
+      "run": {
+        "repro": "npctrip-service-sv"
+      },
+      "timeoutMin": 116,
+      "asi": "FILL",
+      "iniBase": "FILL",
+      "fixesPackage": "FILL",
+      "agentPackage": "FILL",
+      "logRequire": {
+        "other-sims: type=\\S+ sim=.+ act=left ": 3
+      }
+    }
+  ],
+  "edition": "ea"
+}
