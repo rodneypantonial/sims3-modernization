@@ -70,17 +70,24 @@ Only if the main job fails or is unclear: resortguest-ctl, save-own-control.
    in the job log (1 s polling). It is read by hand: no queue check compares it with a limit except the 180 s.
    Choose-lot (RealEstateManager.ChooseLot, path `choose-lot`): NOT covered. No agent op was found that opens EA's property choice, so the path
    would always read HOLLOW; it is not in stepLimit.paths.
-   Check at the first run: the 200 ms limit skips steps with state=pause or load. If the `page-first` step of the switch says one of those, the
-   limit did not judge the switch.
-5. Edit Town place, move, bulldoze: NOT written (context limit). What the code says [read]:
-   - Entering Edit Town pages EVERY clouded lot back in (CloudedBorn.cs:3167 and :3117, `CbPageAll("edit town")`). So nothing can be placed "next to
-     a clouded lot" once that is done; the job can prove only that lots clouded right before Edit Town all come back and survive the edits.
-   - Steps: clouding-several-switch-sv steps 0 to 21 (four lots out), `lot_objects` of each kept BEFORE the page-out, `et_move_lot {action: enter}`,
-     wait for RecloudPending 0 (HOLLOW on the limit), `et_lot_cycle {cycles: 1, stay: true}` with `{result: true}` polled (place and bulldoze on an
-     empty plot), `et_move_lot {from: <decimal id of one of the four>}` with `{action: result}` polled for placed=true, `enter_live_mode`, then
-     lot_objects, save_census, save_game, load_save with reload, the same counts again. Repro start-edit-town-move-lot has the move steps.
-   - et_move_lot takes `from` by name or decimal id; for a lot with a family pass `from` too (the default skips those).
-   - Bulldozing a lot that was clouded: no op does it. et_lot_cycle bulldozes only what it placed itself. Needs a new agent op, not a fake check.
+   The 200 ms limit does NOT judge the `page-first` step of the switch [read in code]: leaving live mode pauses the clock (docs/205 sec. 2.3c), CsState
+   tests the pause before play, and stepVerdict skips `pause` (or `load` with a loading screen up). The same holds for `page-all` at the Edit Town
+   entry. The limit is unchanged; queue.ts now adds a line to the result with the longest time of every path named in stepLimit.paths, also under
+   50 ms, and `NOT JUDGED over 200` when a skipped one was longer. It is the longest of the whole job per path, not of one step.
+   The total switch time is still read from the job log.
+5. Edit Town: written, not run. clouding-edit-town-0101-ea, repro clouding-edit-town-sv, one job (about 25 min, estimate; limit 150), pins OPEN.
+   Four lots out, read back with RcIsOut right before the entry (else HOLLOW), enter, all four in again, place and bulldoze on an empty plot
+   (et_lot_cycle), move the lot 0x6C11001BA64BDBA0 (et_move_lot), leave, the move still there, then the other three cloud again and come back.
+   census=equal once for the moved lot, twice for the others. No autopilot accept from before the entry on: a blocking dialog fails the wait.
+   Gaps:
+   - Entering Edit Town pages EVERY clouded lot in (CloudedBorn.cs:3167, :3117), so an edit beside a lot that is still clouded cannot happen.
+     et_lot_cycle picks the first fitting empty plot by id; nothing makes it a neighbour of the four lots.
+   - The moved lot is not clouded again at its new plot, and nothing is saved and reloaded: the edit is proven kept for this session only.
+   - Bulldozing a lot that was clouded: no op, NOT built (context limit). Judged small from the code: `et_move_lot {action: bulldoze, lot}` next to
+     `enter`, in Edit Town only, RunAsync around `EditTownModel.BulldozeLot(id)` as et_lot_cycle does (MemStressHandlers.cs:402), polled on
+     `LotIsEmpty`. It deletes a lot, so it must refuse a lot with a household, the active lot and an unknown id. Needs an agent build.
+     `recskip_gate {op: bulldoze}` exists but picks its own lot in live mode and calls Lot.Bulldoze, not the Edit Town tool.
+   - First run: if et_move_lot says no empty plot fits, or the lot is refused, put another of the four lots in `from`.
 
 Seen for 3 to 5 (names and comments only, not tried):
 - queue.ts FAILs a `clouding-step:` line over 200 ms in play in every clouding job. Job key `stepLimit: { "paths": [...] }` makes the job HOLLOW when a
@@ -94,7 +101,7 @@ Seen for 3 to 5 (names and comments only, not tried):
 
 ## Next agent
 
-- C5. Then pin clouding-several-switch-0101-ea and add it to Q in final-repin-1231.js.
+- The bulldoze op (C5). Pin clouding-several-switch-0101-ea and clouding-edit-town-0101-ea and add them to Q in final-repin-1231.js.
 - Group 2: check that each job turns its switch on and reads it back. Seen in text only for npctrip-guest and recloud-gap-detach jobs 1 and 2.
 - Trace `act=settle` and `act=left`, fill the visitor draft, add it and proof-routetied-cancel-0101-ea to Q in final-repin-1231.js.
 - Cut the chains. Stop settings that exist in queue.ts: `stopQueueOnFail` (job or queue level, or --stop-on-fail), `independentJobs` (not together with
@@ -103,6 +110,8 @@ Seen for 3 to 5 (names and comments only, not tried):
 - Editing repros.json: `JSON.stringify(x, null, 2)` gives the file back byte for byte, so a small script is safe.
 
 ## Checks
+
+Fourth session: clouding-edit-town-0101-ea and the path times in queue.ts; results in the commit messages. Queue dry run not done (pins OPEN).
 
 Third session: clouding-several-switch-0101-ea; see the commit message. Queue dry run not done (pins OPEN).
 
