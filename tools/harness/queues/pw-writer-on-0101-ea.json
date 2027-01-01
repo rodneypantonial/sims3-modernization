@@ -121,7 +121,7 @@
     "-disablestoryprogression"
    ],
    "scriptErrorsMax": 0,
-   "timeoutMin": 170,
+   "timeoutMin": 180,
    "ini": {
     "Clouded.Born": 1,
     "Startup.DxDiagCache": 1,

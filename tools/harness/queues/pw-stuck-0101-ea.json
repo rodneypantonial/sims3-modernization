@@ -1,5 +1,5 @@
 {
- "note": "NOT RUN, pins OPEN, run after pw-writer-on. A lot whose booking keeps throwing: saved while stuck, and booked before the save (about 30 min each, estimate).",
+ "note": "NOT RUN, pins OPEN, run after pw-writer-on. cloudedownpage=1 (ships off). A lot whose booking keeps throwing: saved while stuck, and booked before the save (about 30 min each, estimate).",
  "stopQueueOnFail": false,
  "agentPackage": "OPEN",
  "gateBranch": "feature/pw-tests-0101",

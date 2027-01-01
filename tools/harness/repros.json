@@ -598263,7 +598263,7 @@
     "bug": "docs/handoff/pw-join-1231.md: the own page writer (cloudedownpage) has never run in the game",
     "fix": "cloudedownpage (default off): a frozen re-cloud writes the lot page with our own writer, never EA's",
     "save": "menu",
-    "note": "Four lots out and back twice with our writer on, a third time out, then save and reload. NOT RUN. Needs kSealCounted true, else every lot goes to EA's writer and the queue count is not met.",
+    "note": "Four lots out and back twice with our writer on, a third time out, then save and reload. NOT RUN. Needs kSealCounted true, else every lot stays loaded and the run stops as HOLLOW.",
     "expect": "our writer wrote pages; every lot back with equal census, also after the reload",
     "regexCases": {
       "cloudedborn: ep-venue recloud queued=[1-9]": {
@@ -598371,12 +598371,30 @@
           "recloud: own page lot=0x6C11001FE4606BD0: own-page written"
         ]
       },
-      "pw-own lot=0x[0-9A-F]+ to EA.s writer: ": {
+      "^ts3fixes: pw-own lot=0x[0-9A-F]{16} result=": {
         "match": [
-          "ts3fixes: pw-own lot=0x6C11001BA64BDBA0 to EA's writer: stays: seal"
+          "ts3fixes: pw-own lot=0x6C11001BA64BDBA0 result=written reason=- longest=12.5 total=300.0 bytes=40960",
+          "ts3fixes: pw-own lot=0x6C11001BA64BDBA0 result=stays reason=not-proven longest=12.5 total=300.0 bytes=0"
         ],
         "noMatch": [
-          "ts3fixes: pw-own lot=0x6C11001BA64BDBA0 result=written reason=-"
+          "ts3fixes: pw-own switch cloudedownpage=1 native=1 pack=1 ic=25 need=25"
+        ]
+      },
+      "result=written ": {
+        "match": [
+          "ts3fixes: pw-own lot=0x6C11001BA64BDBA0 result=written reason=- longest=12.5 total=300.0 bytes=40960"
+        ],
+        "noMatch": [
+          "ts3fixes: pw-own lot=0x6C11001BA64BDBA0 result=stays reason=not-proven longest=12.5 total=300.0 bytes=0",
+          "[]"
+        ]
+      },
+      "^ts3fixes: pw-own lot=0x[0-9A-F]{16} result=(stays|half) ": {
+        "match": [
+          "ts3fixes: pw-own lot=0x6C11001BA64BDBA0 result=stays reason=not-proven longest=12.5 total=300.0 bytes=0"
+        ],
+        "noMatch": [
+          "ts3fixes: pw-own lot=0x6C11001BA64BDBA0 result=written reason=- longest=12.5 total=300.0 bytes=40960"
         ]
       }
     },
@@ -598664,7 +598682,30 @@
           "sameMaxS": 300,
           "hollow": "lot 0x6C11001BA64BDBA0 did not page out in 300 s"
         },
-        "note": "page out, by our writer or EA's"
+        "note": "page out, by our writer or EA's; soft: the next step stops the run and names the reasons",
+        "soft": true
+      },
+      {
+        "cmd": "native_log",
+        "args": {
+          "match": "^ts3fixes: pw-own lot=0x[0-9A-F]{16} result="
+        },
+        "until": {
+          "cmd": "native_log",
+          "args": {
+            "match": "^ts3fixes: pw-own lot=0x[0-9A-F]{16} result="
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "result=written "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 6,
+          "hollow": "our writer wrote no page; the lines name each lot's reason"
+        },
+        "note": "stop early: zero pages by our writer proves nothing"
       },
       {
         "cmd": "sim_go_home",
@@ -599562,12 +599603,12 @@
         "note": "page out, by our writer or EA's"
       },
       {
-        "cmd": "log_match",
+        "cmd": "native_log",
         "args": {
-          "match": "pw-own lot=0x[0-9A-F]+ to EA.s writer: "
+          "match": "^ts3fixes: pw-own lot=0x[0-9A-F]{16} result=(stays|half) "
         },
         "optional": true,
-        "note": "REPORT: lots that went to EA's writer and why"
+        "note": "REPORT: takes our writer gave up, with the reason (last 20)"
       },
       {
         "cmd": "save_game",
@@ -599859,6 +599900,32 @@
         "noMatch": [
           "pwstuck: state lot=0x6C11001BA64BDBA0 held=1 next=12 stuck=1 told=1 out=0 err=-"
         ]
+      },
+      "^ts3fixes: pw-own lot=0x[0-9A-F]{16} result=": {
+        "match": [
+          "ts3fixes: pw-own lot=0x6C11001BA64BDBA0 result=written reason=- longest=12.5 total=300.0 bytes=40960",
+          "ts3fixes: pw-own lot=0x6C11001BA64BDBA0 result=stays reason=not-proven longest=12.5 total=300.0 bytes=0"
+        ],
+        "noMatch": [
+          "ts3fixes: pw-own switch cloudedownpage=1 native=1 pack=1 ic=25 need=25"
+        ]
+      },
+      "result=written ": {
+        "match": [
+          "ts3fixes: pw-own lot=0x6C11001BA64BDBA0 result=written reason=- longest=12.5 total=300.0 bytes=40960"
+        ],
+        "noMatch": [
+          "ts3fixes: pw-own lot=0x6C11001BA64BDBA0 result=stays reason=not-proven longest=12.5 total=300.0 bytes=0",
+          "[]"
+        ]
+      },
+      "^recloud: begun recloud:0x[0-9A-F]{16}$": {
+        "match": [
+          "recloud: begun recloud:0x6C11001BA64BDBA0"
+        ],
+        "noMatch": [
+          "recloud: REFUSED own page pause lot=0x6C11001BA64BDBA0"
+        ]
       }
     },
     "steps": [
@@ -600125,7 +600192,30 @@
           "sameMaxS": 300,
           "hollow": "lot 0x6C11001B93EA3970 did not page out in 300 s"
         },
-        "note": "page out, by our writer or EA's"
+        "note": "page out, by our writer or EA's; soft: the next step stops the run and names the reasons",
+        "soft": true
+      },
+      {
+        "cmd": "native_log",
+        "args": {
+          "match": "^ts3fixes: pw-own lot=0x[0-9A-F]{16} result="
+        },
+        "until": {
+          "cmd": "native_log",
+          "args": {
+            "match": "^ts3fixes: pw-own lot=0x[0-9A-F]{16} result="
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "result=written "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 6,
+          "hollow": "our writer wrote no page; the lines name each lot's reason"
+        },
+        "note": "stop early: zero pages by our writer proves nothing"
       },
       {
         "cmd": "sim_go_home",
@@ -600160,7 +600250,9 @@
           "args": [
             "recloud:0x6C11001BA64BDBA0"
           ]
-        }
+        },
+        "mustMatch": "^recloud: begun recloud:0x[0-9A-F]{16}$",
+        "hollow": "the armed page-out was refused"
       },
       {
         "cmd": "reflect_call",
@@ -600186,7 +600278,8 @@
           ],
           "everyS": 2,
           "maxS": 120,
-          "hollow": "our writer never reached the drop of the lot"
+          "hollow": "our writer never reached the drop of the lot",
+          "sameMaxS": 100
         }
       },
       {
@@ -600545,6 +600638,32 @@
         "noMatch": [
           "pwstuck: state lot=0x6C11001BA64BDBA0 held=1 next=12 stuck=1 told=1 out=0 err=-"
         ]
+      },
+      "^ts3fixes: pw-own lot=0x[0-9A-F]{16} result=": {
+        "match": [
+          "ts3fixes: pw-own lot=0x6C11001BA64BDBA0 result=written reason=- longest=12.5 total=300.0 bytes=40960",
+          "ts3fixes: pw-own lot=0x6C11001BA64BDBA0 result=stays reason=not-proven longest=12.5 total=300.0 bytes=0"
+        ],
+        "noMatch": [
+          "ts3fixes: pw-own switch cloudedownpage=1 native=1 pack=1 ic=25 need=25"
+        ]
+      },
+      "result=written ": {
+        "match": [
+          "ts3fixes: pw-own lot=0x6C11001BA64BDBA0 result=written reason=- longest=12.5 total=300.0 bytes=40960"
+        ],
+        "noMatch": [
+          "ts3fixes: pw-own lot=0x6C11001BA64BDBA0 result=stays reason=not-proven longest=12.5 total=300.0 bytes=0",
+          "[]"
+        ]
+      },
+      "^recloud: begun recloud:0x[0-9A-F]{16}$": {
+        "match": [
+          "recloud: begun recloud:0x6C11001BA64BDBA0"
+        ],
+        "noMatch": [
+          "recloud: REFUSED own page pause lot=0x6C11001BA64BDBA0"
+        ]
       }
     },
     "steps": [
@@ -600811,7 +600930,30 @@
           "sameMaxS": 300,
           "hollow": "lot 0x6C11001B93EA3970 did not page out in 300 s"
         },
-        "note": "page out, by our writer or EA's"
+        "note": "page out, by our writer or EA's; soft: the next step stops the run and names the reasons",
+        "soft": true
+      },
+      {
+        "cmd": "native_log",
+        "args": {
+          "match": "^ts3fixes: pw-own lot=0x[0-9A-F]{16} result="
+        },
+        "until": {
+          "cmd": "native_log",
+          "args": {
+            "match": "^ts3fixes: pw-own lot=0x[0-9A-F]{16} result="
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "result=written "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 6,
+          "hollow": "our writer wrote no page; the lines name each lot's reason"
+        },
+        "note": "stop early: zero pages by our writer proves nothing"
       },
       {
         "cmd": "sim_go_home",
@@ -600846,7 +600988,9 @@
           "args": [
             "recloud:0x6C11001BA64BDBA0"
           ]
-        }
+        },
+        "mustMatch": "^recloud: begun recloud:0x[0-9A-F]{16}$",
+        "hollow": "the armed page-out was refused"
       },
       {
         "cmd": "reflect_call",
@@ -600872,7 +601016,8 @@
           ],
           "everyS": 2,
           "maxS": 120,
-          "hollow": "our writer never reached the drop of the lot"
+          "hollow": "our writer never reached the drop of the lot",
+          "sameMaxS": 100
         }
       },
       {
@@ -601019,7 +601164,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 90
+          "maxS": 90,
+          "sameMaxS": 70
         }
       },
       {
