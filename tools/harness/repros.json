@@ -252729,13 +252729,13 @@
           "tpgate: trip sim=Wayne Bumble lot=0xF5900033BA9E89D0 queued=False farpick=True"
         ]
       },
-      "clouded-tpgate: far-take sim=(.+) lot=(0x[0-9A-F]{16}) travel=[0-9]+min where=trip VisitCommunityLot count=[0-9]+$[^]*clouded-tpgate: far-arrive sim=\\1 lot=\\2 state=": {
+      "clouded-tpgate: far-take sim=(.+) lot=(0x[0-9A-F]{16}) travel=[0-9]+min where=test VisitCommunityLot count=[0-9]+$[^]*clouded-tpgate: far-arrive sim=\\1 lot=\\2 state=": {
         "match": [
-          "ts3fixes: clouded-tpgate: far-take sim=Ann Lee lot=0x7D6F001A00D62480 travel=4min where=trip VisitCommunityLot count=2\nother line\nts3fixes: clouded-tpgate: far-arrive sim=Ann Lee lot=0x7D6F001A00D62480 state=clouded"
+          "ts3fixes: clouded-tpgate: far-take sim=Ann Lee lot=0x7D6F001A00D62480 travel=4min where=test VisitCommunityLot count=2\nother line\nts3fixes: clouded-tpgate: far-arrive sim=Ann Lee lot=0x7D6F001A00D62480 state=clouded"
         ],
         "noMatch": [
-          "ts3fixes: clouded-tpgate: far-take sim=Ann Lee lot=0x7D6F001A00D62480 travel=4min where=trip VisitCommunityLot count=2\nts3fixes: clouded-tpgate: far-arrive sim=Hannah Smyth lot=0xF5900033BA9E8C60 state=clouded",
-          "ts3fixes: clouded-tpgate: far-take sim=Ann Lee lot=0x7D6F001A00D62480 travel=4min where=trip VisitCommunityLot count=2\nts3fixes: clouded-tpgate: far-arrive sim=Ann Lee lot=0xF5900033BA9E8C60 state=clouded"
+          "ts3fixes: clouded-tpgate: far-take sim=Ann Lee lot=0x7D6F001A00D62480 travel=4min where=test VisitCommunityLot count=2\nts3fixes: clouded-tpgate: far-arrive sim=Hannah Smyth lot=0xF5900033BA9E8C60 state=clouded",
+          "ts3fixes: clouded-tpgate: far-take sim=Ann Lee lot=0x7D6F001A00D62480 travel=4min where=test VisitCommunityLot count=2\nts3fixes: clouded-tpgate: far-arrive sim=Ann Lee lot=0xF5900033BA9E8C60 state=clouded"
         ]
       },
       "^tpgate: refused=[0-9]+ car=[0-9]+ far-take=[1-9][0-9]* far-declined=[0-9]+ backstop=0 held=[0-9]+ ceiling=0 arrive=[0-9]+ far=True$": {
@@ -253031,12 +253031,12 @@
       {
         "cmd": "log_match",
         "args": {
-          "match": "clouded-tpgate: far-take sim=(.+) lot=(0x[0-9A-F]{16}) travel=[0-9]+min where=trip VisitCommunityLot count=[0-9]+$[^]*clouded-tpgate: far-arrive sim=\\1 lot=\\2 state="
+          "match": "clouded-tpgate: far-take sim=(.+) lot=(0x[0-9A-F]{16}) travel=[0-9]+min where=test VisitCommunityLot count=[0-9]+$[^]*clouded-tpgate: far-arrive sim=\\1 lot=\\2 state="
         },
         "until": {
           "cmd": "log_match",
           "args": {
-            "match": "clouded-tpgate: far-take sim=(.+) lot=(0x[0-9A-F]{16}) travel=[0-9]+min where=trip VisitCommunityLot count=[0-9]+$[^]*clouded-tpgate: far-arrive sim=\\1 lot=\\2 state="
+            "match": "clouded-tpgate: far-take sim=(.+) lot=(0x[0-9A-F]{16}) travel=[0-9]+min where=test VisitCommunityLot count=[0-9]+$[^]*clouded-tpgate: far-arrive sim=\\1 lot=\\2 state="
           },
           "all": [
             {
@@ -274959,13 +274959,13 @@
           "tpgate: trip sim=Wayne Bumble lot=0xF5900033BA9E89D0 queued=False farpick=True"
         ]
       },
-      "clouded-tpgate: far-take sim=(.+) lot=(0x[0-9A-F]{16}) travel=[0-9]+min where=trip VisitCommunityLot count=[0-9]+$[^]*clouded-tpgate: far-arrive sim=\\1 lot=\\2 state=": {
+      "clouded-tpgate: far-take sim=(.+) lot=(0x[0-9A-F]{16}) travel=[0-9]+min where=test VisitCommunityLot count=[0-9]+$[^]*clouded-tpgate: far-arrive sim=\\1 lot=\\2 state=": {
         "match": [
-          "ts3fixes: clouded-tpgate: far-take sim=Ann Lee lot=0x7D6F001A00D62480 travel=4min where=trip VisitCommunityLot count=2\nother line\nts3fixes: clouded-tpgate: far-arrive sim=Ann Lee lot=0x7D6F001A00D62480 state=clouded"
+          "ts3fixes: clouded-tpgate: far-take sim=Ann Lee lot=0x7D6F001A00D62480 travel=4min where=test VisitCommunityLot count=2\nother line\nts3fixes: clouded-tpgate: far-arrive sim=Ann Lee lot=0x7D6F001A00D62480 state=clouded"
         ],
         "noMatch": [
-          "ts3fixes: clouded-tpgate: far-take sim=Ann Lee lot=0x7D6F001A00D62480 travel=4min where=trip VisitCommunityLot count=2\nts3fixes: clouded-tpgate: far-arrive sim=Hannah Smyth lot=0xF5900033BA9E8C60 state=clouded",
-          "ts3fixes: clouded-tpgate: far-take sim=Ann Lee lot=0x7D6F001A00D62480 travel=4min where=trip VisitCommunityLot count=2\nts3fixes: clouded-tpgate: far-arrive sim=Ann Lee lot=0xF5900033BA9E8C60 state=clouded"
+          "ts3fixes: clouded-tpgate: far-take sim=Ann Lee lot=0x7D6F001A00D62480 travel=4min where=test VisitCommunityLot count=2\nts3fixes: clouded-tpgate: far-arrive sim=Hannah Smyth lot=0xF5900033BA9E8C60 state=clouded",
+          "ts3fixes: clouded-tpgate: far-take sim=Ann Lee lot=0x7D6F001A00D62480 travel=4min where=test VisitCommunityLot count=2\nts3fixes: clouded-tpgate: far-arrive sim=Ann Lee lot=0xF5900033BA9E8C60 state=clouded"
         ]
       },
       "^tpgate: refused=[0-9]+ car=[0-9]+ far-take=[1-9][0-9]* far-declined=[0-9]+ backstop=0 held=[0-9]+ ceiling=0 arrive=[0-9]+ far=True$": {
@@ -275257,12 +275257,12 @@
       {
         "cmd": "log_match",
         "args": {
-          "match": "clouded-tpgate: far-take sim=(.+) lot=(0x[0-9A-F]{16}) travel=[0-9]+min where=trip VisitCommunityLot count=[0-9]+$[^]*clouded-tpgate: far-arrive sim=\\1 lot=\\2 state="
+          "match": "clouded-tpgate: far-take sim=(.+) lot=(0x[0-9A-F]{16}) travel=[0-9]+min where=test VisitCommunityLot count=[0-9]+$[^]*clouded-tpgate: far-arrive sim=\\1 lot=\\2 state="
         },
         "until": {
           "cmd": "log_match",
           "args": {
-            "match": "clouded-tpgate: far-take sim=(.+) lot=(0x[0-9A-F]{16}) travel=[0-9]+min where=trip VisitCommunityLot count=[0-9]+$[^]*clouded-tpgate: far-arrive sim=\\1 lot=\\2 state="
+            "match": "clouded-tpgate: far-take sim=(.+) lot=(0x[0-9A-F]{16}) travel=[0-9]+min where=test VisitCommunityLot count=[0-9]+$[^]*clouded-tpgate: far-arrive sim=\\1 lot=\\2 state="
           },
           "all": [
             {

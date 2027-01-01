@@ -58,3 +58,25 @@ Not checked: results on other machines or unmerged branches.
 2. New repro: a visit order to a clouded lot for an NPC that is seen at the start. Arm A: camera moved away; expect the
    skip line, the walk, the far take on arrival, lot still clouded. Arm B: camera on the lot; expect loaded-because-seen
    and no route failure.
+
+## Release matter: why the far arm never passed (2027-01-01, static read of 24d9cd7275)
+Sources: docs/handoff/far-tpgate-1212.md, archived queue notes, code. No result files for these jobs are committed.
+- 12-07 hollow (pick far-excluded), fixed 74993c5ea. 12-08 rerun1 harness (wrong registry), fixed 200c45ad6.
+- 12-08 rerun2 our bug (taken inside R_far, rebuilt next frame), fixed 25a3482e8 + ab7808572.
+- 12-12 born scan paged the lot in before the take, fixed by `TgTripQueued` (on this head).
+- 12-12 read-back used world-wide counters, fixed in the repro (078c96fa8). rerun3 was never run.
+- Found now: the repro was stale. Since R12 (`kCloudedVenueRunGate` off) the take runs at the test stage
+  (`VgGate`, `where=test <type>`); `TgTripStart` is only in the uninstalled fallback `VnRunGate`, so `where=trip`
+  never matches. Fixed in repros.json (12 strings); the 7 regexCases pass with the `m` flag. Not run.
+  This corrects the "Cause" section above: H1 is `VgDecide` / `VgGate`, not `TgTripStart`.
+- The far visit does not run EA's interaction (cancelled at the take): the visit is the far record on the lot.
+
+## Left to do
+1. Queue for the proof (not written): job `bp-fargate-open-tpgate` from
+   `tools/harness/queues/archive/clouded-far-gate-1208z-rerun3-1213.json`, new build set of this head (fixes + agent,
+   registered), `gateBranch` this branch. Re-check old `logRequire` switch lines against present defaults.
+2. Add to the repro: lot check after far-arrive (`state=clouded`); then camera to the lot and
+   `farsimt4: <name> rebuilt before approach` (the NPC comes back).
+3. Control arm: `patches {"unloaddesimfar": false}` (check the op knows the name), expect `far=False`, no far-take,
+   the lot paged in. The far `logRequire` rows must move out of the control job.
+4. Dry-run, test-audit. Then part 2 (the switch `farvisitheading`), not started.
