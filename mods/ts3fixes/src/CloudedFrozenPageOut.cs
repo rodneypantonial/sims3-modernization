@@ -550,6 +550,7 @@ namespace Ts3Fixes
             if (run == FrozenPageOutCore.kRunCancel || (late != null && sRcSlice == null))
             {
                 why = why ?? late;
+                PwLeave(id, why);   // before the clear, which has no reason left to give
                 FpoFClear(); FpoCancel(id, why); c[kFpo + 13]++;
                 string gone = "recloud: REFUSED frozen lot cancelled (" + why + ")";
                 UhRefused(id, gone, false);   // Drive stopped short of RcOutTry's own call; a "(retry)" why releases nothing
