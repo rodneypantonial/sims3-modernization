@@ -286,6 +286,7 @@ namespace Ts3Fixes
                 case "dnpdisposelistener": return EpLive(typeof(LfDnp), 0);
                 case "dnpsubjzero": return EpLive(typeof(LwSubjectHook), 1, "sLwCache", sLwCache, null);
                 case "dnpupdateguard": return EpLive(typeof(WlMgr), 1);
+                case "doctorcarryon": return EpLive(typeof(CryJobHook), 0);
                 case "doorbumpdedup": return EpJoin(EpJoin(EpLive(typeof(NpcPopGhostHook), 0), EpLive(typeof(NpcPopRoommateHook), 0, "sRjSd", sRjSd, null)), EpLive(typeof(NpcPopServicesHook), 0));
                 case "doorgen": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(DoorGenBuffHook), 2), EpLive(typeof(DoorGenBuffHook2), 2)), EpLive(typeof(DoorGenDescHook), 4)), EpLive(typeof(DoorGenDoorHook), 5)), EpLive(typeof(DoorGenFireHook), 2)), EpLive(typeof(DoorGenHouseholdHook), 4)), EpLive(typeof(DoorGenLotHook), 2)), EpLive(typeof(DoorGenOccultHook), 1)), EpLive(typeof(DoorGenPoolHook), 2)), EpLive(typeof(DoorGenResortHook), 6)), EpLive(typeof(DoorGenRoleHook), 2)), EpLive(typeof(DoorGenRoleTaskHook), 1)), EpLive(typeof(DoorGenServiceHook), 1)), EpLive(typeof(DoorGenSimHook), 2)), EpLive(typeof(DoorGenVipHook), 2));
                 case "doorlockowner": return EpLive(typeof(BDlHook), 2);
@@ -369,6 +370,7 @@ namespace Ts3Fixes
                 case "fieldtripadult": return EpLive(typeof(FtaHook), 2, "sFtaSchoolLot", sFtaSchoolLot, null, "sFtaFailed", sFtaFailed, null, "sFtaCarpool", sFtaCarpool, typeof(bool), "sFtaCarpool", sFtaCarpool, null);
                 case "fightbroadcastend": return EpLive(typeof(BFbHook), 1);
                 case "fightstaycap": return EpLive(typeof(FightStayCapHook), 1);
+                case "filmcarryon": return EpLive(typeof(CryJobHook), 0);
                 case "filtergridleak": return EpLive(typeof(FglHook), 0);
                 case "fireblastbake": return EpJoin(EpJoin(EpLive(typeof(WlgEndHook), 0), EpLive(typeof(WlgFireHook), 0, "sWlgGood", sWlgGood, typeof(bool), "sWlgEpic", sWlgEpic, typeof(bool))), EpLive(typeof(WlgJigHook), 0, "sWlgPreSync", sWlgPreSync, typeof(int), "sWlgPreSync", sWlgPreSync, "static"));
                 case "firebravepanic": return EpJoin(EpJoin(EpJoin(EpLive(typeof(FfrBraveHook), 0), EpLive(typeof(FfrFireHook), 0)), EpLive(typeof(FfrReactHook), 0)), EpLive(typeof(FfrStartHook), 0));
@@ -558,6 +560,7 @@ namespace Ts3Fixes
                 case "jetpackflyingbuff": return EpLive(typeof(JetpackBuffHook), 1);
                 case "jiltbreakup": return EpLive(typeof(WcHook), 1, "sWcJilter", sWcJilter, null, "sWcAlarm", sWcAlarm, null, "sWcWait", sWcWait, typeof(float), "sWcWait", sWcWait, "static");
                 case "jiltbreakuphh": return EpLive(typeof(WcHook), 1, "sWcJilter", sWcJilter, null, "sWcAlarm", sWcAlarm, null, "sWcWait", sWcWait, typeof(float), "sWcWait", sWcWait, "static");
+                case "jobfrommap": return EpJoin(EpLive(typeof(CryJobHook), 0), EpLive(typeof(CryMapHook), 0));
                 case "jobyield": return EpLive(typeof(RouteBackoffHook), 4);
                 case "jobyieldfp": return EpJoin(EpLive(typeof(FpYieldHook), 3), EpLive(typeof(RouteBackoffHook), 4));
                 case "jobyieldready": return EpLive(typeof(RouteBackoffHook), 4);
@@ -1127,6 +1130,7 @@ namespace Ts3Fixes
                 case "stuckcheckbusy": return EpLive(typeof(StuckCheckBusyHook), 1);
                 case "stuckcheckown": return EpLive(typeof(RouteBackoffHook), 4);
                 case "stuckhbskip": return EpLive(typeof(StuckCheckBusyHook), 1);
+                case "stylistcarryon": return EpLive(typeof(CryJobHook), 0);
                 case "subroutefail": return EpJoin(EpLive(typeof(SrfPlayHook), 1), EpLive(typeof(SrfTryHook), 1));
                 case "supervampelder": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(LsfCloseHook), 1), EpLive(typeof(LsfFruitHook), 1)), EpLive(typeof(LsfGenderHook), 1)), EpLive(typeof(LsfGhostHook), 1)), EpLive(typeof(LsfLifespanHook), 1)), EpLive(typeof(LsfPetAgingHook), 1));
                 case "supervampelderhh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(LsfCloseHook), 1), EpLive(typeof(LsfFruitHook), 1)), EpLive(typeof(LsfGenderHook), 1)), EpLive(typeof(LsfGhostHook), 1)), EpLive(typeof(LsfLifespanHook), 1)), EpLive(typeof(LsfPetAgingHook), 1));

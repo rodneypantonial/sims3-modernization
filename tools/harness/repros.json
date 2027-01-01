@@ -330011,6 +330011,1559 @@
     "cleanup": []
   },
   {
+      "id": "doctorcarryon-force",
+      "bug": "after each patient the doctor waits for the next click, although EA wrote a method that finds the nearest patient; after a job outside the hospital only the film career sends its Sim back to work (docs/9203)",
+      "fix": "ts3fixes JobCarryOn.cs: doctorcarryon (default on, improvement: fewer clicks, with EA's own actions), docs/9203",
+      "save": "Baseline-BP-Spring",
+      "note": "Case trace: A clinic of two hours needs a click for every patient, and a TV near by wins against them. After it the doctor stands in the park, \"missing work\", until somebody notices. Built 2026-12-22 from code, not yet run in game. Repair of 1 Jan 2027, switch on only: marks = a reaction of EA, a click and the home button in the queue at the minute look; pushed = a reaction, a click or a cancel takes our step off the queue; plans = what the end of the job takes for plans of the player; begun, gone and late are clicks in the middle of the talk, after the patient has stopped asking, and before a reaction. missed = three steps in a row come to nothing (gone: the patient had stopped asking). far = the only patient is on another lot. Not yet run in game.",
+      "expect": "off: 'verdict: BROKEN' (would 79180 up). on: 'verdict: FIXED' (fixed 79181 up). errors 79182 = 0.",
+      "switches": [
+        "doctorcarryon"
+      ],
+      "steps": [
+        {
+          "cmd": "clock_hour",
+          "args": {
+            "hour": 10
+          },
+          "setup": true,
+          "waitS": 1,
+          "note": "daytime, Sims instantiated"
+        },
+        {
+          "cmd": "patches",
+          "args": {
+            "doctorcarryon": false
+          },
+          "mustMatch": "\"doctorcarryon\":false",
+          "waitS": 1,
+          "note": "arm off"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "setup"
+          },
+          "waitS": 1,
+          "note": "off arm: an NPC doctor at a clinic with one waiting patient"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "trigger"
+          },
+          "waitS": 1,
+          "note": "off arm: looks at the doctor as every minute"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "read"
+          },
+          "mustMatch": "\\(switch off\\).*verdict: BROKEN",
+          "note": "off arm verdict"
+        },
+        {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.DoctorcarryonCheck",
+            "args": [
+              "result"
+            ]
+          },
+          "mustMatch": "\\(switch off\\): would \\d+=[1-9]",
+          "note": "off arm counters (also written to ts3native.log)"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "undo"
+          },
+          "waitS": 1,
+          "note": "off arm: undo the setup"
+        },
+        {
+          "cmd": "patches",
+          "args": {
+            "doctorcarryon": true
+          },
+          "mustMatch": "\"doctorcarryon\":true",
+          "waitS": 1,
+          "note": "arm on"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "setup"
+          },
+          "waitS": 1,
+          "note": "on arm: an NPC doctor at a clinic with one waiting patient"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "trigger"
+          },
+          "waitS": 1,
+          "note": "on arm: looks at the doctor as every minute"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "read"
+          },
+          "mustMatch": "\\(switch on\\).*verdict: FIXED",
+          "note": "on arm verdict"
+        },
+        {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.DoctorcarryonCheck",
+            "args": [
+              "result"
+            ]
+          },
+          "mustMatch": "\\(switch on\\): .*fixed \\d+=[1-9].*errors \\d+=0\\b",
+          "note": "on arm counters (also written to ts3native.log)"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "undo"
+          },
+          "waitS": 1,
+          "note": "on arm: undo the setup"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "setup"
+          },
+          "waitS": 2,
+          "note": "repair, reaction: an NPC doctor at a clinic with one waiting patient"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "ready"
+          },
+          "waitS": 1,
+          "until": {
+            "cmd": "doctorcarryon_force",
+            "args": {
+              "op": "ready"
+            },
+            "all": [
+              {
+                "path": "ready",
+                "equals": true
+              }
+            ],
+            "everyS": 2,
+            "maxS": 40
+          },
+          "note": "the test Sims are still where they were put"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "marks",
+            "kind": "reaction"
+          },
+          "mustMatch": "marks \\(switch on\\): .*reaction in the queue.*verdict: FIXED",
+          "note": "a reaction in the queue: only waited for, then it goes on"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "undo"
+          },
+          "waitS": 2,
+          "note": "repair, reaction: undo the setup"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "setup"
+          },
+          "waitS": 2,
+          "note": "repair, click: an NPC doctor at a clinic with one waiting patient"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "ready"
+          },
+          "waitS": 1,
+          "until": {
+            "cmd": "doctorcarryon_force",
+            "args": {
+              "op": "ready"
+            },
+            "all": [
+              {
+                "path": "ready",
+                "equals": true
+              }
+            ],
+            "everyS": 2,
+            "maxS": 40
+          },
+          "note": "the test Sims are still where they were put"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "marks",
+            "kind": "click"
+          },
+          "mustMatch": "marks \\(switch on\\): .*click in the queue.*verdict: FIXED",
+          "note": "a click in the queue: counts as the player's order, no help"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "undo"
+          },
+          "waitS": 2,
+          "note": "repair, click: undo the setup"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "setup"
+          },
+          "waitS": 2,
+          "note": "repair, home: an NPC doctor at a clinic with one waiting patient"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "ready"
+          },
+          "waitS": 1,
+          "until": {
+            "cmd": "doctorcarryon_force",
+            "args": {
+              "op": "ready"
+            },
+            "all": [
+              {
+                "path": "ready",
+                "equals": true
+              }
+            ],
+            "everyS": 2,
+            "maxS": 40
+          },
+          "note": "the test Sims are still where they were put"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "marks",
+            "kind": "home"
+          },
+          "mustMatch": "marks \\(switch on\\): .*home in the queue.*verdict: FIXED",
+          "note": "a home in the queue: counts as the player's order, no help"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "undo"
+          },
+          "waitS": 2,
+          "note": "repair, home: undo the setup"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "setup"
+          },
+          "waitS": 2,
+          "note": "pushed, reaction: an NPC doctor at a clinic with one waiting patient"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "ready"
+          },
+          "waitS": 1,
+          "until": {
+            "cmd": "doctorcarryon_force",
+            "args": {
+              "op": "ready"
+            },
+            "all": [
+              {
+                "path": "ready",
+                "equals": true
+              }
+            ],
+            "everyS": 2,
+            "maxS": 40
+          },
+          "note": "the test Sims are still where they were put"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "pushed",
+            "kind": "reaction"
+          },
+          "mustMatch": "pushed \\(switch on\\): .*then reaction,.*verdict: FIXED",
+          "note": "a reaction takes our step off the queue: it is tried again after it"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "undo"
+          },
+          "waitS": 2,
+          "note": "pushed, reaction: undo the setup"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "setup"
+          },
+          "waitS": 2,
+          "note": "pushed, click: an NPC doctor at a clinic with one waiting patient"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "ready"
+          },
+          "waitS": 1,
+          "until": {
+            "cmd": "doctorcarryon_force",
+            "args": {
+              "op": "ready"
+            },
+            "all": [
+              {
+                "path": "ready",
+                "equals": true
+              }
+            ],
+            "everyS": 2,
+            "maxS": 40
+          },
+          "note": "the test Sims are still where they were put"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "pushed",
+            "kind": "click"
+          },
+          "mustMatch": "pushed \\(switch on\\): .*then click,.*verdict: FIXED",
+          "note": "a click ends our step: the Sim is left alone"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "undo"
+          },
+          "waitS": 2,
+          "note": "pushed, click: undo the setup"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "setup"
+          },
+          "waitS": 2,
+          "note": "pushed, cancel: an NPC doctor at a clinic with one waiting patient"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "ready"
+          },
+          "waitS": 1,
+          "until": {
+            "cmd": "doctorcarryon_force",
+            "args": {
+              "op": "ready"
+            },
+            "all": [
+              {
+                "path": "ready",
+                "equals": true
+              }
+            ],
+            "everyS": 2,
+            "maxS": 40
+          },
+          "note": "the test Sims are still where they were put"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "pushed",
+            "kind": "cancel"
+          },
+          "mustMatch": "pushed \\(switch on\\): .*then cancel,.*verdict: FIXED",
+          "note": "the player's click on the cross ends our step: the Sim is left alone, also ten minutes later"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "undo"
+          },
+          "waitS": 2,
+          "note": "pushed, cancel: undo the setup"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "setup"
+          },
+          "waitS": 2,
+          "note": "missed: an NPC doctor at a clinic, two patients"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "ready"
+          },
+          "waitS": 1,
+          "until": {
+            "cmd": "doctorcarryon_force",
+            "args": {
+              "op": "ready"
+            },
+            "all": [
+              {
+                "path": "ready",
+                "equals": true
+              }
+            ],
+            "everyS": 2,
+            "maxS": 40
+          },
+          "note": "the test Sims are still where they were put"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "missed"
+          },
+          "mustMatch": "missed \\(switch on\\): .*after failure 3: a step at once False, after the pause False;.*verdict: FIXED",
+          "max": 900,
+          "note": "three steps in a row come to nothing, not by the player: it goes on after the first two, and stops after the third"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "undo"
+          },
+          "waitS": 2,
+          "note": "missed: undo the setup"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "setup"
+          },
+          "waitS": 2,
+          "note": "pushed, begun: an NPC doctor at a clinic, two patients"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "ready"
+          },
+          "waitS": 1,
+          "until": {
+            "cmd": "doctorcarryon_force",
+            "args": {
+              "op": "ready"
+            },
+            "all": [
+              {
+                "path": "ready",
+                "equals": true
+              }
+            ],
+            "everyS": 2,
+            "maxS": 40
+          },
+          "note": "the test Sims are still where they were put"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "pushed",
+            "kind": "begun"
+          },
+          "mustMatch": "pushed \\(switch on\\): .*then begun, counted \\d+ to \\d+, patient still on the list False, a second patient waits,.*a new step at once False, at the look after it False; verdict: FIXED",
+          "note": "the player's click in the middle of the talk, when EA has counted the patient: the second patient is not taken, also ten minutes later"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "undo"
+          },
+          "waitS": 2,
+          "note": "pushed, begun: undo the setup"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "setup"
+          },
+          "waitS": 2,
+          "note": "pushed, gone: an NPC doctor at a clinic, two patients"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "ready"
+          },
+          "waitS": 1,
+          "until": {
+            "cmd": "doctorcarryon_force",
+            "args": {
+              "op": "ready"
+            },
+            "all": [
+              {
+                "path": "ready",
+                "equals": true
+              }
+            ],
+            "everyS": 2,
+            "maxS": 40
+          },
+          "note": "the test Sims are still where they were put"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "pushed",
+            "kind": "gone"
+          },
+          "mustMatch": "pushed \\(switch on\\): .*then gone, patient still on the list False, a second patient waits,.*a new step at once False, at the look after it False; verdict: FIXED",
+          "note": "the player's click when the patient has just stopped asking: the second patient is not taken, also ten minutes later"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "undo"
+          },
+          "waitS": 2,
+          "note": "pushed, gone: undo the setup"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "setup"
+          },
+          "waitS": 2,
+          "note": "pushed, late: an NPC doctor at a clinic, two patients"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "ready"
+          },
+          "waitS": 1,
+          "until": {
+            "cmd": "doctorcarryon_force",
+            "args": {
+              "op": "ready"
+            },
+            "all": [
+              {
+                "path": "ready",
+                "equals": true
+              }
+            ],
+            "everyS": 2,
+            "maxS": 40
+          },
+          "note": "the test Sims are still where they were put"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "pushed",
+            "kind": "late"
+          },
+          "mustMatch": "pushed \\(switch on\\): .*then late, clicked before the reaction,.*taken off for HigherPriorityNext; a new step at once False, at the look after it False; verdict: FIXED",
+          "note": "the player's click, and a reaction before the step has ended: the click counts"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "undo"
+          },
+          "waitS": 2,
+          "note": "pushed, late: undo the setup"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "setup"
+          },
+          "waitS": 2,
+          "note": "missed, gone: an NPC doctor at a clinic, two patients"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "ready"
+          },
+          "waitS": 1,
+          "until": {
+            "cmd": "doctorcarryon_force",
+            "args": {
+              "op": "ready"
+            },
+            "all": [
+              {
+                "path": "ready",
+                "equals": true
+              }
+            ],
+            "everyS": 2,
+            "maxS": 40
+          },
+          "note": "the test Sims are still where they were put"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "missed",
+            "kind": "gone"
+          },
+          "mustMatch": "missed \\(switch on\\), the patient had stopped asking: .*after failure 3: a step at once False, after the pause False;.*verdict: FIXED",
+          "max": 900,
+          "note": "the same when the patient was off the list of the waiting at the end of each step"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "undo"
+          },
+          "waitS": 2,
+          "note": "missed, gone: undo the setup"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "setup"
+          },
+          "waitS": 2,
+          "note": "far: an NPC doctor at a clinic, two patients"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "ready"
+          },
+          "waitS": 1,
+          "until": {
+            "cmd": "doctorcarryon_force",
+            "args": {
+              "op": "ready"
+            },
+            "all": [
+              {
+                "path": "ready",
+                "equals": true
+              }
+            ],
+            "everyS": 2,
+            "maxS": 40
+          },
+          "note": "the test Sims are still where they were put"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "far"
+          },
+          "mustMatch": "far \\(switch on\\): .*another lot True; the doctor is sent to him False, then the patient on the lot is taken True; verdict: FIXED",
+          "max": 900,
+          "note": "the only one on the list is on another lot: the doctor is not sent there, and takes the next patient on the lot"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "undo"
+          },
+          "waitS": 2,
+          "note": "far: undo the setup"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "setup"
+          },
+          "waitS": 2,
+          "note": "by hand, click: an NPC doctor at a clinic, two patients"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "ready"
+          },
+          "waitS": 1,
+          "until": {
+            "cmd": "doctorcarryon_force",
+            "args": {
+              "op": "ready"
+            },
+            "all": [
+              {
+                "path": "ready",
+                "equals": true
+              }
+            ],
+            "everyS": 2,
+            "maxS": 40
+          },
+          "note": "the test Sims are still where they were put"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "byhand",
+            "kind": "click"
+          },
+          "mustMatch": "byhand \\(switch on\\): .*was clicked away; a new step at once False, later False; verdict: FIXED",
+          "max": 700,
+          "note": "the player's own order to vaccinate is clicked away: no help"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "undo"
+          },
+          "waitS": 2,
+          "note": "by hand, click: undo the setup"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "setup"
+          },
+          "waitS": 2,
+          "note": "by hand, over: an NPC doctor at a clinic, two patients"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "ready"
+          },
+          "waitS": 1,
+          "until": {
+            "cmd": "doctorcarryon_force",
+            "args": {
+              "op": "ready"
+            },
+            "all": [
+              {
+                "path": "ready",
+                "equals": true
+              }
+            ],
+            "everyS": 2,
+            "maxS": 40
+          },
+          "note": "the test Sims are still where they were put"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "byhand",
+            "kind": "over"
+          },
+          "mustMatch": "byhand \\(switch on\\): .*was over; a new step at once True, later True; verdict: FIXED",
+          "max": 700,
+          "note": "the player's own order to vaccinate is over: the help goes on"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "undo"
+          },
+          "waitS": 2,
+          "note": "by hand, over: undo the setup"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "setup"
+          },
+          "waitS": 2,
+          "note": "plans: an NPC doctor at a clinic with one waiting patient"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "ready"
+          },
+          "waitS": 1,
+          "until": {
+            "cmd": "doctorcarryon_force",
+            "args": {
+              "op": "ready"
+            },
+            "all": [
+              {
+                "path": "ready",
+                "equals": true
+              }
+            ],
+            "everyS": 2,
+            "maxS": 40
+          },
+          "note": "the test Sims are still where they were put"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "plans"
+          },
+          "mustMatch": "plans \\(switch on\\): .*verdict: FIXED",
+          "note": "what the end of a job takes for plans of the player: only the click"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "undo"
+          },
+          "waitS": 2,
+          "note": "plans: undo the setup"
+        },
+        {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.DoctorcarryonCheck",
+            "args": [
+              "result"
+            ]
+          },
+          "mustMatch": "\\(switch on\\): .*fixed \\d+=[1-9].*errors \\d+=0\\b",
+          "note": "on arm counters after the repaired cases: no errors"
+        },
+        {
+          "cmd": "patches",
+          "args": {
+            "doctorcarryon": true
+          },
+          "note": "switch back to the default"
+        }
+      ],
+      "cleanup": [
+        {
+          "cmd": "patches",
+          "args": {
+            "doctorcarryon": true
+          },
+          "note": "switch back to the default"
+        },
+        {
+          "cmd": "doctorcarryon_force",
+          "args": {
+            "op": "undo"
+          },
+          "note": "undo the setup"
+        }
+      ],
+      "regexCases": {
+        "\\(switch off\\).*verdict: BROKEN": {
+          "match": [
+            "{\"line\": \"doctorcarryon force (switch off): the doctor stands idle while a patient waits True; would 1, fixed 0, errors 0; verdict: BROKEN\", \"x\": 1}"
+          ],
+          "noMatch": [
+            "{\"line\": \"doctorcarryon force (switch on): the doctor stands idle while a patient waits True; would 0, fixed 1, errors 0; verdict: FIXED\", \"x\": 1}",
+            "{\"line\": \"doctorcarryon force (switch off): the doctor stands idle while a patient waits True; would 1, fixed 0, errors 0; verdict: NOBUG\", \"x\": 1}"
+          ]
+        },
+        "\\(switch on\\).*verdict: FIXED": {
+          "match": [
+            "{\"line\": \"doctorcarryon force (switch on): the doctor stands idle while a patient waits True; would 0, fixed 1, errors 0; verdict: FIXED\", \"x\": 1}"
+          ],
+          "noMatch": [
+            "{\"line\": \"doctorcarryon force (switch off): the doctor stands idle while a patient waits True; would 1, fixed 0, errors 0; verdict: BROKEN\", \"x\": 1}",
+            "{\"line\": \"doctorcarryon force (switch on): the doctor stands idle while a patient waits True; would 0, fixed 1, errors 0; verdict: NOBUG\", \"x\": 1}"
+          ]
+        },
+        "\"doctorcarryon\":false": {
+          "match": [
+            "{\"doctorcarryon\":false,\"x\":true}"
+          ],
+          "noMatch": [
+            "{\"doctorcarryon\":true}"
+          ]
+        },
+        "\"doctorcarryon\":true": {
+          "match": [
+            "{\"doctorcarryon\":true}"
+          ],
+          "noMatch": [
+            "{\"doctorcarryon\":false}"
+          ]
+        },
+        "\\(switch off\\): would \\d+=[1-9]": {
+          "match": [
+            "doctorcarryon result (switch off): would 79180=1, fixed 79181=0, errors 79182=0"
+          ],
+          "noMatch": [
+            "doctorcarryon result (switch on): would 79180=1, fixed 79181=1, errors 79182=0",
+            "doctorcarryon result (switch off): would 79180=0, fixed 79181=0, errors 79182=0"
+          ]
+        },
+        "\\(switch on\\): .*fixed \\d+=[1-9].*errors \\d+=0\\b": {
+          "match": [
+            "doctorcarryon result (switch on): would 79180=1, fixed 79181=1, errors 79182=0"
+          ],
+          "noMatch": [
+            "doctorcarryon result (switch off): would 79180=1, fixed 79181=0, errors 79182=0",
+            "doctorcarryon result (switch on): would 79180=1, fixed 79181=1, errors 79182=2",
+            "doctorcarryon result (switch on): would 79180=1, fixed 79181=0, errors 79182=0"
+          ]
+        },
+        "marks \\(switch on\\): .*reaction in the queue.*verdict: FIXED": {
+          "match": [
+            "{\"line\": \"doctorcarryon marks (switch on): reaction in the queue, flag UserDirected False, level High; takes the patient during it False, after it True; verdict: FIXED\", \"x\": 1}"
+          ],
+          "noMatch": [
+            "{\"line\": \"doctorcarryon marks (switch on): reaction in the queue, flag UserDirected False, level High; takes the patient during it False, after it True; verdict: BROKEN\", \"x\": 1}",
+            "{\"line\": \"doctorcarryon marks (switch off): reaction in the queue, flag UserDirected False, level High; takes the patient during it False, after it True; verdict: NOBUG\", \"x\": 1}"
+          ]
+        },
+        "marks \\(switch on\\): .*click in the queue.*verdict: FIXED": {
+          "match": [
+            "{\"line\": \"doctorcarryon marks (switch on): click in the queue, flag UserDirected True, level UserDirected; takes the patient during it False, after it False; verdict: FIXED\", \"x\": 1}"
+          ],
+          "noMatch": [
+            "{\"line\": \"doctorcarryon marks (switch on): click in the queue, flag UserDirected True, level UserDirected; takes the patient during it False, after it False; verdict: BROKEN\", \"x\": 1}",
+            "{\"line\": \"doctorcarryon marks (switch off): click in the queue, flag UserDirected True, level UserDirected; takes the patient during it False, after it False; verdict: NOBUG\", \"x\": 1}"
+          ]
+        },
+        "marks \\(switch on\\): .*home in the queue.*verdict: FIXED": {
+          "match": [
+            "{\"line\": \"doctorcarryon marks (switch on): home in the queue, flag UserDirected False, level UserDirected; takes the patient during it False, after it False; verdict: FIXED\", \"x\": 1}"
+          ],
+          "noMatch": [
+            "{\"line\": \"doctorcarryon marks (switch on): home in the queue, flag UserDirected False, level UserDirected; takes the patient during it False, after it False; verdict: BROKEN\", \"x\": 1}",
+            "{\"line\": \"doctorcarryon marks (switch off): home in the queue, flag UserDirected False, level UserDirected; takes the patient during it False, after it False; verdict: NOBUG\", \"x\": 1}"
+          ]
+        },
+        "pushed \\(switch on\\): .*then reaction,.*verdict: FIXED": {
+          "match": [
+            "{\"line\": \"doctorcarryon pushed (switch on): the patient was in the queue, then reaction, taken off for HigherPriorityNext; a new step at once False, at the look after it True; verdict: FIXED\", \"x\": 1}"
+          ],
+          "noMatch": [
+            "{\"line\": \"doctorcarryon pushed (switch on): the patient was in the queue, then reaction, taken off for HigherPriorityNext; a new step at once False, at the look after it True; verdict: BROKEN\", \"x\": 1}",
+            "{\"line\": \"doctorcarryon pushed (switch off): the patient was in the queue, then reaction, taken off for HigherPriorityNext; a new step at once False, at the look after it True; verdict: NOBUG\", \"x\": 1}"
+          ]
+        },
+        "pushed \\(switch on\\): .*then click,.*verdict: FIXED": {
+          "match": [
+            "{\"line\": \"doctorcarryon pushed (switch on): the patient was in the queue, then click, taken off for HigherPriorityNext; a new step at once False, at the look after it False; verdict: FIXED\", \"x\": 1}"
+          ],
+          "noMatch": [
+            "{\"line\": \"doctorcarryon pushed (switch on): the patient was in the queue, then click, taken off for HigherPriorityNext; a new step at once False, at the look after it False; verdict: BROKEN\", \"x\": 1}",
+            "{\"line\": \"doctorcarryon pushed (switch off): the patient was in the queue, then click, taken off for HigherPriorityNext; a new step at once False, at the look after it False; verdict: NOBUG\", \"x\": 1}"
+          ]
+        },
+        "pushed \\(switch on\\): .*then cancel,.*verdict: FIXED": {
+          "match": [
+            "{\"line\": \"doctorcarryon pushed (switch on): the patient was in the queue, then cancel, taken off for UserCanceled; a new step at once False, at the look after it False; verdict: FIXED\", \"x\": 1}"
+          ],
+          "noMatch": [
+            "{\"line\": \"doctorcarryon pushed (switch on): the patient was in the queue, then cancel, taken off for UserCanceled; a new step at once False, at the look after it False; verdict: BROKEN\", \"x\": 1}",
+            "{\"line\": \"doctorcarryon pushed (switch off): the patient was in the queue, then cancel, taken off for UserCanceled; a new step at once False, at the look after it False; verdict: NOBUG\", \"x\": 1}"
+          ]
+        },
+        "plans \\(switch on\\): .*verdict: FIXED": {
+          "match": [
+            "{\"line\": \"doctorcarryon plans (switch on): plans of the player: our own step False, a reaction False, a click True; verdict: FIXED\", \"x\": 1}"
+          ],
+          "noMatch": [
+            "{\"line\": \"doctorcarryon plans (switch on): plans of the player: our own step False, a reaction False, a click True; verdict: BROKEN\", \"x\": 1}",
+            "{\"line\": \"doctorcarryon plans (switch off): plans of the player: our own step False, a reaction False, a click True; verdict: NOBUG\", \"x\": 1}"
+          ]
+        },
+        "missed \\(switch on\\): .*after failure 3: a step at once False, after the pause False;.*verdict: FIXED": {
+          "match": [
+            "{\"line\": \"doctorcarryon missed (switch on): after failure 1: a step at once True (the other patient True), after the pause True; after failure 2: a step at once False, after the pause True; after failure 3: a step at once False, after the pause False; verdict: FIXED\"}"
+          ],
+          "noMatch": [
+            "{\"line\": \"doctorcarryon missed (switch on): after failure 1: a step at once True (the other patient True), after the pause True; after failure 2: a step at once False, after the pause True; after failure 3: a step at once False, after the pause False; verdict: BROKEN\"}",
+            "{\"line\": \"doctorcarryon missed (switch on): after failure 1: a step at once False, after the pause False; verdict: BROKEN\"}"
+          ]
+        },
+        "pushed \\(switch on\\): .*then begun, counted \\d+ to \\d+, patient still on the list False, a second patient waits,.*a new step at once False, at the look after it False; verdict: FIXED": {
+          "match": [
+            "{\"line\": \"doctorcarryon pushed (switch on): the patient was in the queue, then begun, counted 0 to 1, patient still on the list False, a second patient waits, taken off for UserCanceled; a new step at once False, at the look after it False; verdict: FIXED\"}"
+          ],
+          "noMatch": [
+            "{\"line\": \"doctorcarryon pushed (switch on): the patient was in the queue, then begun, counted 0 to 1, patient still on the list False, a second patient waits, taken off for UserCanceled; a new step at once True, at the look after it True; verdict: BROKEN\"}",
+            "{\"line\": \"doctorcarryon pushed (switch on): the patient was in the queue, then begun, counted 0 to 1, patient still on the list False, a second patient waits, taken off for UserCanceled; a new step at once False, at the look after it True; verdict: BROKEN\"}",
+            "{\"line\": \"doctorcarryon pushed (switch on): the patient was in the queue, then cancel, taken off for UserCanceled; a new step at once False, at the look after it False; verdict: FIXED\"}"
+          ]
+        },
+        "pushed \\(switch on\\): .*then gone, patient still on the list False, a second patient waits,.*a new step at once False, at the look after it False; verdict: FIXED": {
+          "match": [
+            "{\"line\": \"doctorcarryon pushed (switch on): the patient was in the queue, then gone, patient still on the list False, a second patient waits, taken off for UserCanceled; a new step at once False, at the look after it False; verdict: FIXED\"}"
+          ],
+          "noMatch": [
+            "{\"line\": \"doctorcarryon pushed (switch on): the patient was in the queue, then gone, patient still on the list False, a second patient waits, taken off for UserCanceled; a new step at once True, at the look after it True; verdict: BROKEN\"}",
+            "{\"line\": \"doctorcarryon pushed (switch on): the patient was in the queue, then gone, patient still on the list False, a second patient waits, taken off for UserCanceled; a new step at once False, at the look after it True; verdict: BROKEN\"}",
+            "{\"line\": \"doctorcarryon pushed (switch on): the patient was in the queue, then cancel, taken off for UserCanceled; a new step at once False, at the look after it False; verdict: FIXED\"}"
+          ]
+        },
+        "pushed \\(switch on\\): .*then late, clicked before the reaction,.*taken off for HigherPriorityNext; a new step at once False, at the look after it False; verdict: FIXED": {
+          "match": [
+            "{\"line\": \"doctorcarryon pushed (switch on): the patient was in the queue, then late, clicked before the reaction, a second patient waits, taken off for HigherPriorityNext; a new step at once False, at the look after it False; verdict: FIXED\"}"
+          ],
+          "noMatch": [
+            "{\"line\": \"doctorcarryon pushed (switch on): the patient was in the queue, then late, clicked before the reaction, a second patient waits, taken off for HigherPriorityNext; a new step at once True, at the look after it True; verdict: BROKEN\"}",
+            "{\"line\": \"doctorcarryon pushed (switch on): the patient was in the queue, then late, clicked before the reaction, a second patient waits, taken off for HigherPriorityNext; a new step at once False, at the look after it True; verdict: BROKEN\"}",
+            "{\"line\": \"doctorcarryon pushed (switch on): the patient was in the queue, then cancel, taken off for UserCanceled; a new step at once False, at the look after it False; verdict: FIXED\"}"
+          ]
+        },
+        "missed \\(switch on\\), the patient had stopped asking: .*after failure 3: a step at once False, after the pause False;.*verdict: FIXED": {
+          "match": [
+            "{\"line\": \"doctorcarryon missed (switch on), the patient had stopped asking: after failure 1: a step at once True (the other patient True), after the pause True; after failure 2: a step at once False, after the pause True; after failure 3: a step at once False, after the pause False; verdict: FIXED\"}"
+          ],
+          "noMatch": [
+            "{\"line\": \"doctorcarryon missed (switch on), the patient had stopped asking: after failure 1: a step at once True (the other patient True), after the pause True; after failure 2: a step at once False, after the pause True; after failure 3: a step at once False, after the pause False; verdict: BROKEN\"}",
+            "{\"line\": \"doctorcarryon missed (switch on): after failure 1: a step at once True (the other patient True), after the pause True; after failure 2: a step at once False, after the pause True; after failure 3: a step at once False, after the pause False; verdict: FIXED\"}"
+          ]
+        },
+        "far \\(switch on\\): .*another lot True; the doctor is sent to him False, then the patient on the lot is taken True; verdict: FIXED": {
+          "match": [
+            "{\"line\": \"doctorcarryon far (switch on): EA's search names one on another lot True; the doctor is sent to him False, then the patient on the lot is taken True; verdict: FIXED\"}"
+          ],
+          "noMatch": [
+            "{\"line\": \"doctorcarryon far (switch on): EA's search names one on another lot True; the doctor is sent to him True, then the patient on the lot is taken True; verdict: BROKEN\"}"
+          ]
+        },
+        "byhand \\(switch on\\): .*was clicked away; a new step at once False, later False; verdict: FIXED": {
+          "match": [
+            "{\"line\": \"doctorcarryon byhand (switch on): the player's own order was clicked away; a new step at once False, later False; verdict: FIXED\"}"
+          ],
+          "noMatch": [
+            "{\"line\": \"doctorcarryon byhand (switch on): the player's own order was clicked away; a new step at once True, later False; verdict: BROKEN\"}"
+          ]
+        },
+        "byhand \\(switch on\\): .*was over; a new step at once True, later True; verdict: FIXED": {
+          "match": [
+            "{\"line\": \"doctorcarryon byhand (switch on): the player's own order was over; a new step at once True, later True; verdict: FIXED\"}"
+          ],
+          "noMatch": [
+            "{\"line\": \"doctorcarryon byhand (switch on): the player's own order was over; a new step at once True, later False; verdict: BROKEN\"}"
+          ]
+        }
+      }
+    },
+  {
+      "id": "stylistcarryon-force",
+      "bug": "a Sim who leaves a job for a need stays away, and nothing sends him back (docs/9203)",
+      "fix": "ts3fixes JobCarryOn.cs: stylistcarryon (default on, improvement: fewer clicks, with EA's own actions), docs/9203",
+      "save": "Baseline-BP-Spring",
+      "note": "Case trace: The stylist goes home to eat and then watches TV, the client waits, the time of the job runs out. Built 2026-12-22 from code, not yet run in game. Repair of 1 Jan 2027, switch on only: pushed = a reaction, a click or a cancel takes the way back off the queue. late is a click before a reaction. missed = three steps in a row come to nothing. Not yet run in game.",
+      "expect": "off: 'verdict: BROKEN' (would 79186 up). on: 'verdict: FIXED' (fixed 79187 up). errors 79188 = 0.",
+      "switches": [
+        "stylistcarryon"
+      ],
+      "steps": [
+        {
+          "cmd": "clock_hour",
+          "args": {
+            "hour": 10
+          },
+          "setup": true,
+          "waitS": 1,
+          "note": "daytime, Sims instantiated"
+        },
+        {
+          "cmd": "patches",
+          "args": {
+            "stylistcarryon": false
+          },
+          "mustMatch": "\"stylistcarryon\":false",
+          "waitS": 1,
+          "note": "arm off"
+        },
+        {
+          "cmd": "stylistcarryon_force",
+          "args": {
+            "op": "setup"
+          },
+          "waitS": 1,
+          "note": "off arm: an NPC stylist who has left the client of a begun makeover"
+        },
+        {
+          "cmd": "stylistcarryon_force",
+          "args": {
+            "op": "trigger"
+          },
+          "waitS": 1,
+          "note": "off arm: looks at the stylist twice, a minute apart"
+        },
+        {
+          "cmd": "stylistcarryon_force",
+          "args": {
+            "op": "read"
+          },
+          "mustMatch": "\\(switch off\\).*verdict: BROKEN",
+          "note": "off arm verdict"
+        },
+        {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.StylistcarryonCheck",
+            "args": [
+              "result"
+            ]
+          },
+          "mustMatch": "\\(switch off\\): would \\d+=[1-9]",
+          "note": "off arm counters (also written to ts3native.log)"
+        },
+        {
+          "cmd": "stylistcarryon_force",
+          "args": {
+            "op": "undo"
+          },
+          "waitS": 1,
+          "note": "off arm: undo the setup"
+        },
+        {
+          "cmd": "patches",
+          "args": {
+            "stylistcarryon": true
+          },
+          "mustMatch": "\"stylistcarryon\":true",
+          "waitS": 1,
+          "note": "arm on"
+        },
+        {
+          "cmd": "stylistcarryon_force",
+          "args": {
+            "op": "setup"
+          },
+          "waitS": 1,
+          "note": "on arm: an NPC stylist who has left the client of a begun makeover"
+        },
+        {
+          "cmd": "stylistcarryon_force",
+          "args": {
+            "op": "trigger"
+          },
+          "waitS": 1,
+          "note": "on arm: looks at the stylist twice, a minute apart"
+        },
+        {
+          "cmd": "stylistcarryon_force",
+          "args": {
+            "op": "read"
+          },
+          "mustMatch": "\\(switch on\\).*verdict: FIXED",
+          "note": "on arm verdict"
+        },
+        {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.StylistcarryonCheck",
+            "args": [
+              "result"
+            ]
+          },
+          "mustMatch": "\\(switch on\\): .*fixed \\d+=[1-9].*errors \\d+=0\\b",
+          "note": "on arm counters (also written to ts3native.log)"
+        },
+        {
+          "cmd": "stylistcarryon_force",
+          "args": {
+            "op": "undo"
+          },
+          "waitS": 1,
+          "note": "on arm: undo the setup"
+        },
+        {
+          "cmd": "stylistcarryon_force",
+          "args": {
+            "op": "setup"
+          },
+          "waitS": 2,
+          "note": "pushed, reaction: an NPC stylist who has left the client of a begun makeover"
+        },
+        {
+          "cmd": "stylistcarryon_force",
+          "args": {
+            "op": "ready"
+          },
+          "waitS": 1,
+          "until": {
+            "cmd": "stylistcarryon_force",
+            "args": {
+              "op": "ready"
+            },
+            "all": [
+              {
+                "path": "ready",
+                "equals": true
+              }
+            ],
+            "everyS": 2,
+            "maxS": 40
+          },
+          "note": "the test Sims are still where they were put"
+        },
+        {
+          "cmd": "stylistcarryon_force",
+          "args": {
+            "op": "pushed",
+            "kind": "reaction"
+          },
+          "mustMatch": "pushed \\(switch on\\): .*then reaction,.*verdict: FIXED",
+          "note": "a reaction takes our step off the queue: it is tried again after it"
+        },
+        {
+          "cmd": "stylistcarryon_force",
+          "args": {
+            "op": "undo"
+          },
+          "waitS": 2,
+          "note": "pushed, reaction: undo the setup"
+        },
+        {
+          "cmd": "stylistcarryon_force",
+          "args": {
+            "op": "setup"
+          },
+          "waitS": 2,
+          "note": "pushed, click: an NPC stylist who has left the client of a begun makeover"
+        },
+        {
+          "cmd": "stylistcarryon_force",
+          "args": {
+            "op": "ready"
+          },
+          "waitS": 1,
+          "until": {
+            "cmd": "stylistcarryon_force",
+            "args": {
+              "op": "ready"
+            },
+            "all": [
+              {
+                "path": "ready",
+                "equals": true
+              }
+            ],
+            "everyS": 2,
+            "maxS": 40
+          },
+          "note": "the test Sims are still where they were put"
+        },
+        {
+          "cmd": "stylistcarryon_force",
+          "args": {
+            "op": "pushed",
+            "kind": "click"
+          },
+          "mustMatch": "pushed \\(switch on\\): .*then click,.*verdict: FIXED",
+          "note": "a click ends our step: the Sim is left alone"
+        },
+        {
+          "cmd": "stylistcarryon_force",
+          "args": {
+            "op": "undo"
+          },
+          "waitS": 2,
+          "note": "pushed, click: undo the setup"
+        },
+        {
+          "cmd": "stylistcarryon_force",
+          "args": {
+            "op": "setup"
+          },
+          "waitS": 2,
+          "note": "pushed, cancel: an NPC stylist who has left the client of a begun makeover"
+        },
+        {
+          "cmd": "stylistcarryon_force",
+          "args": {
+            "op": "ready"
+          },
+          "waitS": 1,
+          "until": {
+            "cmd": "stylistcarryon_force",
+            "args": {
+              "op": "ready"
+            },
+            "all": [
+              {
+                "path": "ready",
+                "equals": true
+              }
+            ],
+            "everyS": 2,
+            "maxS": 40
+          },
+          "note": "the test Sims are still where they were put"
+        },
+        {
+          "cmd": "stylistcarryon_force",
+          "args": {
+            "op": "pushed",
+            "kind": "cancel"
+          },
+          "mustMatch": "pushed \\(switch on\\): .*then cancel,.*verdict: FIXED",
+          "note": "the player's click on the cross ends our step: the Sim is left alone, also ten minutes later"
+        },
+        {
+          "cmd": "stylistcarryon_force",
+          "args": {
+            "op": "undo"
+          },
+          "waitS": 2,
+          "note": "pushed, cancel: undo the setup"
+        },
+        {
+          "cmd": "stylistcarryon_force",
+          "args": {
+            "op": "setup"
+          },
+          "waitS": 2,
+          "note": "missed: an NPC stylist who has left the client of a begun makeover"
+        },
+        {
+          "cmd": "stylistcarryon_force",
+          "args": {
+            "op": "ready"
+          },
+          "waitS": 1,
+          "until": {
+            "cmd": "stylistcarryon_force",
+            "args": {
+              "op": "ready"
+            },
+            "all": [
+              {
+                "path": "ready",
+                "equals": true
+              }
+            ],
+            "everyS": 2,
+            "maxS": 40
+          },
+          "note": "the test Sims are still where they were put"
+        },
+        {
+          "cmd": "stylistcarryon_force",
+          "args": {
+            "op": "missed"
+          },
+          "mustMatch": "missed \\(switch on\\): .*after failure 3: a step at once False, after the pause False;.*verdict: FIXED",
+          "max": 900,
+          "note": "three steps in a row come to nothing, not by the player: it goes on after the first two, and stops after the third"
+        },
+        {
+          "cmd": "stylistcarryon_force",
+          "args": {
+            "op": "undo"
+          },
+          "waitS": 2,
+          "note": "missed: undo the setup"
+        },
+        {
+          "cmd": "stylistcarryon_force",
+          "args": {
+            "op": "setup"
+          },
+          "waitS": 2,
+          "note": "pushed, late: an NPC stylist who has left the client of a begun makeover"
+        },
+        {
+          "cmd": "stylistcarryon_force",
+          "args": {
+            "op": "ready"
+          },
+          "waitS": 1,
+          "until": {
+            "cmd": "stylistcarryon_force",
+            "args": {
+              "op": "ready"
+            },
+            "all": [
+              {
+                "path": "ready",
+                "equals": true
+              }
+            ],
+            "everyS": 2,
+            "maxS": 40
+          },
+          "note": "the test Sims are still where they were put"
+        },
+        {
+          "cmd": "stylistcarryon_force",
+          "args": {
+            "op": "pushed",
+            "kind": "late"
+          },
+          "mustMatch": "pushed \\(switch on\\): .*then late, clicked before the reaction,.*taken off for HigherPriorityNext; a new step at once False, at the look after it False; verdict: FIXED",
+          "note": "the player's click, and a reaction before the step has ended: the click counts"
+        },
+        {
+          "cmd": "stylistcarryon_force",
+          "args": {
+            "op": "undo"
+          },
+          "waitS": 2,
+          "note": "pushed, late: undo the setup"
+        },
+        {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.StylistcarryonCheck",
+            "args": [
+              "result"
+            ]
+          },
+          "mustMatch": "\\(switch on\\): .*fixed \\d+=[1-9].*errors \\d+=0\\b",
+          "note": "on arm counters after the repaired cases: no errors"
+        },
+        {
+          "cmd": "patches",
+          "args": {
+            "stylistcarryon": true
+          },
+          "note": "switch back to the default"
+        }
+      ],
+      "cleanup": [
+        {
+          "cmd": "patches",
+          "args": {
+            "stylistcarryon": true
+          },
+          "note": "switch back to the default"
+        },
+        {
+          "cmd": "stylistcarryon_force",
+          "args": {
+            "op": "undo"
+          },
+          "note": "undo the setup"
+        }
+      ],
+      "regexCases": {
+        "\\(switch off\\).*verdict: BROKEN": {
+          "match": [
+            "{\"line\": \"stylistcarryon force (switch off): the stylist does not go back to the client True; would 1, fixed 0, errors 0; verdict: BROKEN\", \"x\": 1}"
+          ],
+          "noMatch": [
+            "{\"line\": \"stylistcarryon force (switch on): the stylist does not go back to the client True; would 0, fixed 1, errors 0; verdict: FIXED\", \"x\": 1}",
+            "{\"line\": \"stylistcarryon force (switch off): the stylist does not go back to the client True; would 1, fixed 0, errors 0; verdict: NOBUG\", \"x\": 1}"
+          ]
+        },
+        "\\(switch on\\).*verdict: FIXED": {
+          "match": [
+            "{\"line\": \"stylistcarryon force (switch on): the stylist does not go back to the client True; would 0, fixed 1, errors 0; verdict: FIXED\", \"x\": 1}"
+          ],
+          "noMatch": [
+            "{\"line\": \"stylistcarryon force (switch off): the stylist does not go back to the client True; would 1, fixed 0, errors 0; verdict: BROKEN\", \"x\": 1}",
+            "{\"line\": \"stylistcarryon force (switch on): the stylist does not go back to the client True; would 0, fixed 1, errors 0; verdict: NOBUG\", \"x\": 1}"
+          ]
+        },
+        "\"stylistcarryon\":false": {
+          "match": [
+            "{\"stylistcarryon\":false,\"x\":true}"
+          ],
+          "noMatch": [
+            "{\"stylistcarryon\":true}"
+          ]
+        },
+        "\"stylistcarryon\":true": {
+          "match": [
+            "{\"stylistcarryon\":true}"
+          ],
+          "noMatch": [
+            "{\"stylistcarryon\":false}"
+          ]
+        },
+        "\\(switch off\\): would \\d+=[1-9]": {
+          "match": [
+            "stylistcarryon result (switch off): would 79186=1, fixed 79187=0, errors 79188=0"
+          ],
+          "noMatch": [
+            "stylistcarryon result (switch on): would 79186=1, fixed 79187=1, errors 79188=0",
+            "stylistcarryon result (switch off): would 79186=0, fixed 79187=0, errors 79188=0"
+          ]
+        },
+        "\\(switch on\\): .*fixed \\d+=[1-9].*errors \\d+=0\\b": {
+          "match": [
+            "stylistcarryon result (switch on): would 79186=1, fixed 79187=1, errors 79188=0"
+          ],
+          "noMatch": [
+            "stylistcarryon result (switch off): would 79186=1, fixed 79187=0, errors 79188=0",
+            "stylistcarryon result (switch on): would 79186=1, fixed 79187=1, errors 79188=2",
+            "stylistcarryon result (switch on): would 79186=1, fixed 79187=0, errors 79188=0"
+          ]
+        },
+        "pushed \\(switch on\\): .*then reaction,.*verdict: FIXED": {
+          "match": [
+            "{\"line\": \"stylistcarryon pushed (switch on): the way back was in the queue, then reaction, taken off for HigherPriorityNext; a new step at once False, at the look after it True; verdict: FIXED\", \"x\": 1}"
+          ],
+          "noMatch": [
+            "{\"line\": \"stylistcarryon pushed (switch on): the way back was in the queue, then reaction, taken off for HigherPriorityNext; a new step at once False, at the look after it True; verdict: BROKEN\", \"x\": 1}",
+            "{\"line\": \"stylistcarryon pushed (switch off): the way back was in the queue, then reaction, taken off for HigherPriorityNext; a new step at once False, at the look after it True; verdict: NOBUG\", \"x\": 1}"
+          ]
+        },
+        "pushed \\(switch on\\): .*then click,.*verdict: FIXED": {
+          "match": [
+            "{\"line\": \"stylistcarryon pushed (switch on): the way back was in the queue, then click, taken off for HigherPriorityNext; a new step at once False, at the look after it False; verdict: FIXED\", \"x\": 1}"
+          ],
+          "noMatch": [
+            "{\"line\": \"stylistcarryon pushed (switch on): the way back was in the queue, then click, taken off for HigherPriorityNext; a new step at once False, at the look after it False; verdict: BROKEN\", \"x\": 1}",
+            "{\"line\": \"stylistcarryon pushed (switch off): the way back was in the queue, then click, taken off for HigherPriorityNext; a new step at once False, at the look after it False; verdict: NOBUG\", \"x\": 1}"
+          ]
+        },
+        "pushed \\(switch on\\): .*then cancel,.*verdict: FIXED": {
+          "match": [
+            "{\"line\": \"stylistcarryon pushed (switch on): the way back was in the queue, then cancel, taken off for UserCanceled; a new step at once False, at the look after it False; verdict: FIXED\", \"x\": 1}"
+          ],
+          "noMatch": [
+            "{\"line\": \"stylistcarryon pushed (switch on): the way back was in the queue, then cancel, taken off for UserCanceled; a new step at once False, at the look after it False; verdict: BROKEN\", \"x\": 1}",
+            "{\"line\": \"stylistcarryon pushed (switch off): the way back was in the queue, then cancel, taken off for UserCanceled; a new step at once False, at the look after it False; verdict: NOBUG\", \"x\": 1}"
+          ]
+        },
+        "missed \\(switch on\\): .*after failure 3: a step at once False, after the pause False;.*verdict: FIXED": {
+          "match": [
+            "{\"line\": \"stylistcarryon missed (switch on): after failure 1: a step at once False, after the pause True; after failure 2: a step at once False, after the pause True; after failure 3: a step at once False, after the pause False; verdict: FIXED\"}"
+          ],
+          "noMatch": [
+            "{\"line\": \"stylistcarryon missed (switch on): after failure 1: a step at once False, after the pause True; after failure 2: a step at once False, after the pause True; after failure 3: a step at once False, after the pause False; verdict: BROKEN\"}",
+            "{\"line\": \"stylistcarryon missed (switch on): after failure 1: a step at once False, after the pause False; verdict: BROKEN\"}"
+          ]
+        },
+        "pushed \\(switch on\\): .*then late, clicked before the reaction,.*taken off for HigherPriorityNext; a new step at once False, at the look after it False; verdict: FIXED": {
+          "match": [
+            "{\"line\": \"stylistcarryon pushed (switch on): the way back was in the queue, then late, clicked before the reaction, taken off for HigherPriorityNext; a new step at once False, at the look after it False; verdict: FIXED\"}"
+          ],
+          "noMatch": [
+            "{\"line\": \"stylistcarryon pushed (switch on): the way back was in the queue, then late, clicked before the reaction, taken off for HigherPriorityNext; a new step at once True, at the look after it True; verdict: BROKEN\"}",
+            "{\"line\": \"stylistcarryon pushed (switch on): the way back was in the queue, then late, clicked before the reaction, taken off for HigherPriorityNext; a new step at once False, at the look after it True; verdict: BROKEN\"}",
+            "{\"line\": \"stylistcarryon pushed (switch on): the way back was in the queue, then cancel, taken off for UserCanceled; a new step at once False, at the look after it False; verdict: FIXED\"}"
+          ]
+        }
+      }
+    },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",

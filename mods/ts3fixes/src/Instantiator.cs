@@ -107,6 +107,10 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kDoctorcarryon = true;  // ON by default (improvement: fewer clicks, with EA's own actions); doctorcarryon (docs/9203): a doctor takes the next patient, comes back from a break, and goes back to the hospital
+        [Tunable] public static bool kFilmcarryon = true;  // ON by default (improvement: fewer clicks, with EA's own actions); filmcarryon (docs/9203): a film star promotes to or auditions the next Sim, and comes back from a break
+        [Tunable] public static bool kStylistcarryon = true;  // ON by default (improvement: fewer clicks, with EA's own actions); stylistcarryon (docs/9203): a stylist comes back to the client after a break
+        [Tunable] public static bool kJobfrommap = true;  // ON by default (EA's own way, for the second button, too); jobfrommap (docs/9203): "go to the job" on the map starts at once, also during the shift at the workplace
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)
