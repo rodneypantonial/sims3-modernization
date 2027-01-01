@@ -716,7 +716,8 @@ static void TestH2Threaded() {
     assert(k.h2Released == k.g0wJobsHeld && k.h2ReleaseMaxUs > 0);  // no held job lost, each soon after
     TIMING_ASSERT("H2 held-job release < 100 ms", k.h2ReleaseMaxUs < 100000);
     assert(k.g0wJobsHeld > 0 && k.h2Released > 0 && k.h2Released <= k.g0wJobsHeld && k.g0wHoldUs > 0);
-    TIMING_ASSERT("H2 window hold < 250 ms", k.g0wHoldMaxUs < 250000);
+    // no limit on g0wHoldMaxUs: with the watchdog at 60 s it times this thread's pass (a forced 300 ms stall reads 328 ms);
+    // release after the pass end is bounded above, a hold never released by g0wWatchdog == 0
     assert(k.h2PassLockN[0] > 0 && k.h2PassLockUs[0] > 0);  // jobs running at entry: the pass waits out their hold
     const LONG held = k.g0wJobsHeld, rel = k.h2Released, lockN = k.h2PassLockN[0] + k.h2PassLockN[1];
     // Mode 0 (the off side of --ab h2): nothing held, starts land inside the pass, the same checker sees them
@@ -15473,6 +15474,7 @@ int main(int argc, char** argv) {
     if (argc > 1 && !strcmp(argv[1], "--played")) return TestPlayed(), TestSimRows(), puts("played ok"), 0;  // the played file, lost-Sim list and rows checks alone
     if (argc > 1 && !strcmp(argv[1], "--p5b")) return TestP5b(), puts("p5b ok"), 0;  // TestP5b (with P5c, P5 faults) alone
     if (argc > 1 && !strcmp(argv[1], "--watchpt")) { for (int i = argc > 2 ? atoi(argv[2]) : 1; i > 0; i--) memset(ts3native_counters.wpFollow, 0, sizeof(ts3native_counters.wpFollow)), g_wpOwnFn = 0, TestWatchpoint(); return puts("watchpt ok"), 0; }
+    if (argc > 1 && !strcmp(argv[1], "--gcmark")) { QueryPerformanceFrequency(&g_qpf); for (int i = argc > 2 ? atoi(argv[2]) : 1; i > 0; i--) TestGcMarkHelpers(); return puts("gcmark ok"), 0; }
     if (argc > 1 && !strcmp(argv[1], "--saveslim")) return TestSaveSlim(), 0;  // the [SaveSlim] checks alone
     if (argc > 1 && !strcmp(argv[1], "--pwrepack")) return TestPwRepack(argc, argv);  // clouded-pw-pack-test.h
     if (argc > 1 && !strcmp(argv[1], "--pwpack")) return TestPwPack(), puts("pwpack ok"), 0;  // the packer checks alone (no timing asserts)

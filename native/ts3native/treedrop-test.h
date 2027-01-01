@@ -161,7 +161,7 @@ static void TestTreeDropDiag() {
     TdOnBind((DWORD)(uintptr_t)entry, 5, 0);  // other id, bound: counted only
     TdOnBind((DWORD)(uintptr_t)entry, 0, 0);  // other id, failed: a capped line
     assert(k.bindFails == k2.bindFails + 2 && k.binds == k2.binds + 2 && k.watchedEvents == k2.watchedEvents + 2 && g_tdLines == 1);
-    DWORD fakeStack[8] = {0, 1, 2, 3, 4, 5, 6, 7};
+    DWORD fakeStack[128] = {0, 1, 2, 3, 4, 5, 6, 7};  // TdCallers reads 128 dwords: all ours, else stack junk can look like a caller
     DWORD cs[6];
     assert(TdCallers(fakeStack, cs, 6) == 0);  // no code addresses on a data stack
     const DWORD ea0 = g_tdDestroyEa, f0 = g_tdFind;

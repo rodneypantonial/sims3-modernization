@@ -25,6 +25,12 @@ static LONG CALLBACK TAvPendingSeen(EXCEPTION_POINTERS* e) {
     return EXCEPTION_CONTINUE_EXECUTION;
 }
 static void TWatchAvPending(bool on) {  // a hardware write breakpoint on avPending in every helper
+    if (on) {  // debug registers set on a thread that has not started yet are lost: one empty window until each has run
+        InterlockedExchange(&g_g5.active, 1), SetEvent(g_g5.wake);
+        for (LONG i = 0; i < g_g5.n; i++)
+            while (!*(G5E* volatile*)&g_g5.h[i].base) Sleep(0);
+        G5Join();
+    }
     for (LONG i = 0; i < g_g5.n; i++) {
         CONTEXT c = {};
         c.ContextFlags = CONTEXT_DEBUG_REGISTERS;
@@ -572,7 +578,7 @@ static void TestGcMarkHelpers() {
         TWatchAvPending(false);
         RemoveVectoredExceptionHandler(veh);
         TCheck(ref, 0, "fault latch");
-        if (g_tAvCount != 3) printf("gc mark helpers: avPending raised with g5HelperAv %ld, want 3 (-1 = not seen)\n", g_tAvCount);
+        if (g_tAvCount != 3) printf("gc mark helpers: avPending raised with g5HelperAv %ld, want 3 (-1 = not seen); faults %ld, armed %ld, share %ld, mode %ld\n", g_tAvCount, k.g5HelperAv, g_tAvArm, g_tShare, k.g5Mode);
         assert(g_tAvCount == 3);  // counted before it is raised, else the coordinator reads 2 and does not latch
         assert(k.g5HelperAv == 3 && k.g5Mode == 0);
         g_tAvArm = 0;
