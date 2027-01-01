@@ -90,3 +90,38 @@ Per record the pass also logs `resortstaff: pass-record id= lot= record= hired= 
 - Repros `resortstaff-{smoke,keep,off,sell}-ip` in `tools/harness/repros.json`; queue `tools/harness/queues/resort-staff-1228-ea.json` (est 8, 14, 9, 8 min).
 - New C#: ops `resort-out` / `resort-in` (first resort lot), `resort-pass` reports `held=N`, posts `bar`/`desk`/`stand` are looked up on the first resort only.
 - To do: compile; selftests `resortstaff` (+`--mutate`), `householdexempt`; `fix-repro-check.ts`; build and register `fixes.resort-staff-1228` (queue name `ts3fixes.package.resort-staff-1228-ea169`); queue dry run; then PLAN.md, fix ledger, docs/51, docs/index.md.
+
+## Rerun 3 result (2026-12-30): HOLLOW, this fixture cannot page the resort out
+- Job `resortstaff-keep`, 7 page-out walks on Sparkling Sands (`0x08F30052DC063AB0`): 3 `walk stale` (Sim near / route end changed), 1 `a route ends on or crosses the lot (household: Malala Sayah reach)`, 3 `pinned: rabbit hole` [verified, job native log].
+- `pinned: rabbit hole` is the last check (`CloudedRecloud.cs` `RcObjectsRefusal`, `RecloudCore.PinReason`), reached after the household, Sim and route rules pass. Waiting, a far household or a quiet hour cannot lift it. Guest check-ins (0), staff and hire records did not refuse.
+- Born path: the second new game had the three staffed resorts loaded at `resort-own-staffed` (no `own waiting` line), so a reload is no page-out either [inferred for the reason].
+- Only Sparkling Sands has 3 staffed posts (La Costa Verde 2, Hobart's Hideaway 1). No rerun is queued: it would be HOLLOW again. A test needs a staffed resort with no rabbit hole (player-built fixture, or a 1-post harness variant after checking Hobart's for a rabbit hole).
+- Open product question: a resort lot with a rabbit hole never re-clouds, so there the fix matters only if the lot is born clouded.
+
+## Rerun 4 (2026-12-30): 1-post resort without a rabbit hole, NOT RUN
+- Hobart's Hideaway (1 post) and La Costa Verde (2) pin on a rabbit hole too, La Costa also on a role giver [verified, `cloudedborn: refused ... pins:` native-log lines]. So no Isla Paradiso resort ever clouds, neither born nor re-clouded, while `[Clouded] RabbitHoleCloud=0` (the shipped value).
+- Can a resort cloud in play: yes, one without a rabbit hole (a player-built one), not owned by the active household (`HhDeedHolds(active, lot)`, CloudedCensus.cs:399), no guest check-ins (CloudedResort.cs `RzResortFact`), `kCloudedResorts` on [verified by reading]. So the case tested is a player's own resort after a family switch.
+- New op `resort-own-free` (CloudedResortStaff.cs): takes the staffed resort with the fewest posts (Hobart's), destroys its rabbit holes, buys it. `resortstaff-keep-ip` hires one post (#1, uniform 1); the record read-back (same Sim and uniform, record created empty otherwise) tells kept from newly hired. `resortstaff-{smoke,off,sell}-ip` still need 3 posts and stay unable to page out.
+- Queue `release-resortstaff-rerun4-1230-ea` (fixes `ts3fixes.package.resortstaff4-1230-ea169`, est 13 min, timeout 39): dry run OK, resortstaff, repro-wiring and queue-wiring selftests pass. Needs a new gate. `householdexempt` selftest FAILs on a pinned site in CloudedIdentity.cs, a file this change does not touch (135/135 mutants killed).
+- Hollow or FAIL risks: Hobart's never passed the later `rcheck` steps in a run (only the rabbit hole is known); destroying the rabbit hole may raise script errors (`scriptErrorsMax: 0`); staff or guests near or on the lot can refuse the page-out.
+
+## Rerun 5 (2026-12-30): audit fix on rerun 4, NOT RUN
+- Rerun 4 audit (FIX FIRST): the 20-line "kept" log cap and the `held=` counter were shared by all resorts [verified by reading]. Now the harness-hired posts count separately (`sRsfHeld`).
+- `resortstaff-keep-ip`: page-out `maxS`/`sameMaxS` 300, `retryOn` 290; cleanup prints `recloud-poll` (the refusal reason) on fail.
+- No earlier wrong-lot stop added: a pin is judged only after the family switch, so the first page-out step is the first reliable point [inferred].
+- Queue `release-resortstaff-rerun5-1230-ea`: `ts3fixes`, `ts3agent`, `ts3native.asi` `.resortstaff5-1230-ea169` from `8cf46a8848`, ini `release-queues-1230-ea169` (native source unchanged since it). Selftests resortstaff and householdexempt pass. Needs a new gate.
+
+## NRaas empties or disposes the staff of a resort that is out (2027-01-01, Steam 1.67, PASS)
+- Cause [verified, decompiled Register and Overwatch]: NRaas takes a post that is not in the world for a deleted one. Register's
+  `ServicePoolCleanup` disposes the hired Sim as "Too Many", and every NRaas Sim disposal swaps his record for an empty one. EA's next pass hires
+  a stranger. Seen in game: `hired=...DCC0 uniform=1`, then `hired=0 uniform=-1`, then another Sim.
+- Fix (`CloudedResortStaff.cs`): the record of every post that is out is remembered (`sRsfRec`) and put back on a staffing pass, a move and the
+  page-in. `Service.IsSimAssignedTask` answers yes for a Sim hired for a post that is out, so Register leaves him alone.
+- `resortstaff-keep-ip`: the page-out waits up to 1200 s (guests and visitors on the lot refuse it), the game is paused while the lot is out (a
+  visitor paged it in after 10 s), NRaas Register's clean-up is called twice while the lot is out (skipped without NRaas), and the post is hired
+  again after the load.
+- Why hired again: Overwatch's `CleanupServicePools` empties every record with nobody on shift at each world load, on loaded lots too. That is not
+  clouding. It has its own fix on `main` (PR #2411, `staffkeep`).
+- Result: all steps PASS. Same Sim and uniform while out, after the page-in, and after save and load. The job itself is marked FAIL for one
+  script error file: an NRaas ErrorTrap correction list of destroyed doors, without an exception.
+- Not tested: EA 1.69; a resort that is already out when Overwatch's load step runs; bar posts as the post under test.
