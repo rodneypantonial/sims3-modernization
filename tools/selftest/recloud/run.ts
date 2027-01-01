@@ -647,7 +647,7 @@ console.log(`recloud wiring: ${WIRING.length} call sites ok, ${WIRING.length} mu
     ["1213 the sliced drop that threw keeps its entry", 'CloudedRecloud.cs', "sRcDamaged = true; RcDropThrew(s, x); } FpoRelease(s.Id);", "sRcDamaged = true; } FpoRelease(s.Id);"],
     ["a sliced drop that threw with the lot still loaded (GapIn) is not booked out", 'CloudedRecloud.cs', "if (!s.GapIn) { sRcDamaged = true; RcDropThrew(s, x); } FpoRelease(s.Id);", "{ sRcDamaged = true; RcDropThrew(s, x); } FpoRelease(s.Id);"],
     ["1213 the entry is made before anything that can fail", 'CloudedRecloud.cs', "sRcLots[s.Id] = r = RcLotFill(s.Rec ?? new RcLot(), s);", "r = RcLotFill(s.Rec ?? new RcLot(), s);"],
-    ["1213 the entry has the dropped ids for the handle gate", 'CloudedRecloud.cs', "r.Dropped = new List<ulong>(s.Vector); r.Dropped.AddRange(s.NativeOnly);", ""],
+    ["1213 the entry has the dropped ids for the handle gate", 'CloudedRecloud.cs', "r.Dropped.AddRange(v); r.Dropped.AddRange(s.NativeOnly);", ""],
     ["1213 what a drop that threw left standing is a half loaded lot", 'CloudedRecloud.cs', "CloudedIc.KeptOn(s.Id)) > 0 && !sSgPartial.ContainsKey(s.Id)) sSgPartial[s.Id] = 1;", "CloudedIc.KeptOn(s.Id)) > 0) { }"],
     ["1213 a save check that threw is judged", 'CloudedRecloud.cs', "try { CbFinish(k, lot); } catch (Exception x) { SgFinishThrew(k, x); } sCbFinishing = 0; if (s.Ends)", "CbFinish(k, lot); sCbFinishing = 0; if (s.Ends)"],
     ["1213 a check that threw is judged", 'CloudedBorn.cs', "try { judged = CbFinish(k, lot); } catch (Exception x) { SgFinishThrew(k, x); }", "judged = CbFinish(k, lot);"],

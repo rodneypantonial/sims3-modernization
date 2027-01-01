@@ -1,14 +1,15 @@
 # Lane pw-stuck-0101: a lot whose booking keeps throwing (2027-01-01)
 
 Branch `bugfix/pw-stuck-0101`, worktree `C:/ts3wt/pw-stuck-0101`, from 4032f1d9bb.
-**State: only fix 1 (clock) is in the tree, as WIP. Fixes 2 to 4 are written in a script, not applied and never run.** The agent stopped at its context cap.
+**State: fixes 1 to 4 are in and compiled (EA 1.69 and Steam 1.67). Nothing ran in the game.**
 
-## Go on here
-The edits are in `C:/ts3wt/_selftest-logs/pwstuck-apply.mjs <stage 1..4>` (each anchor must match exactly once, else it throws and writes nothing to that file). Stage 1 is applied already.
-1. Fix the one failing mutant of stage 1, "first throw on the live clock": in `tools/selftest/pagewriter/PwStuckTest.cs` change `long Now = 1000000;` to `50000000`
-   (with the small value, wall clock minus Live passes the same limits). The test itself passes; 2 of 3 mutants die.
-2. For each stage 2, 3, 4: apply, `node tools/selftest/pagewriter/adapter.ts --mutate`, commit on its own.
-3. Then pagewriter/run.ts with mutants, cloudedhouseboats, recloud (limit 1500 s or more), rhcloud (stage 3 edits its RcLotOf pin), fx 1.67 and 1.69 builds. None of these has run.
+## Checks
+- `pagewriter/adapter.ts --mutate`: 16 of 16 stuck mutants, 44 of 44 wiring, 75 of 75 adapter mutants killed.
+- cloudedhouseboats, rhcloud (with mutants), saveguard: pass. saveguard needed the pin of 0c8c1bbc6b and the two page writer stubs of 3e054ee1f5; `saveguard/run.ts` is now the same file as on merge/pagewriter-final-0101.
+- `build-fixes.ts` for both games: exit 0, 0 unresolved.
+- Two text pins followed fix 3 (`r.Dropped.AddRange(v)`): recloud/run.ts and tokenprune/run.ts.
+- recloud: pass from a copy of run.ts with its core mutants switched off; its wiring pins and their mutations ran.
+- `pagewriter/run.ts`: pass, 148 of 148 mutants killed.
 
 ## The fixes
 1. Clock: `mUnbooked` and `Stuck` use `CbNowUs()`, not `Live` (CloudedPwAdapter.cs).
