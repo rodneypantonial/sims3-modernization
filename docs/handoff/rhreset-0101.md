@@ -50,3 +50,9 @@ To do:
 1. Job `rhreset-household-hole` (not started). Base: repros.json `rhcloud-inside-household-sv-0101` up to `clock_hour 10`, then `rh_inside` snap (an NPC line hh=0 gives the hole as target=). Household Sim into that hole: `do_interaction` {target, interaction: visit} (FindTarget in ts3agent ControlHandlers.cs:477; check how Util.FindObject takes an id) or EA's VisitRabbitHole as in ForceRhTryBabyHandlers.cs. Asking the far take for that NPC needs a new test-only op: FarRhEaCheck.cs modes calling FxTakeForUnload(npc, 0, 0, out refuse), refusing IsPlayerSim. Log to match: "clouded-desim: hole-held sim=<name> why=household in the hole". Then chain 17 queue list, chains doc, regexCases, sweep-* last.
 2. Compile ts3fixes and ts3agent on EA 1.69 and Steam 1.67 (NOT done since ae6eab310e); suites with mutants rhcloud, householdexempt, farsimt4, farsceneact; fix-repro-check, fixes-require, interaction-sweep-report --self-check, test-audit.
 Untracked leftover `.rh-edit.py` in the worktree root (delete was refused by a hook).
+
+## 2027-01-01 verification (13775bf03c)
+- ts3fixes compiles, EA 1.69 and Steam 1.67; refs-resolve-check clean.
+- With mutants: unloaddesim 159/159 (195 shape checks), rhcloud 60/60, householdexempt 135/135, othersimsdeath 48/48 plus 16 wiring.
+- Pass: farsimt4, farsceneact, outfitwait, fix-repro-check, fixes-require, interaction-sweep-report --self-check.
+- Still open from "To do" above: item 1 (game job), ts3agent compile, test-audit; full selftest and gate. This replaces item 2's compile and suite list for ts3fixes.
