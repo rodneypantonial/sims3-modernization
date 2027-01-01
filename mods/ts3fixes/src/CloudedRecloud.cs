@@ -2306,6 +2306,7 @@ namespace Ts3Fixes
                     string pw = PwBegin(pl);
                     if (pw == null) { while (PwStep()) yield return true; pw = sPwPlay.Result; }
                     if (pw != "written") c[kRcRefused]++;
+                    if (pw == "stays" && sPwPlay.A.Reason != null) pw += ": " + sPwPlay.A.Reason;   // the queues read "(retry)" / "(stays)" in the answer, as on EA's path
                     ans[0] = "recloud: " + (pw == "written" ? "own page" : "recloud refused") + " lot=0x" + id.ToString("X16") + ": own-page " + pw;
                     yield break;
                 }
