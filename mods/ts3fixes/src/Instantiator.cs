@@ -107,6 +107,11 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kPromdateage = true;  // ON by default (EA bug fix); promdateage (docs/12232): a prom date is no date while one of the two is a teen and the other is not
+        [Tunable] public static bool kBoothflirty = true;  // ON by default (EA bug fix); boothflirty (docs/12232): a flirting, attractive Sim draws with the larger of the two values
+        [Tunable] public static bool kBachelorleft = true;  // ON by default (EA bug fix); bachelorleft (docs/12232): a bachelor party that is cut short takes costume and party mood off its guests
+        [Tunable] public static bool kBachelorretry = true;  // ON by default (EA bug fix); bachelorretry (docs/12232): a bachelor party cancelled before it began can be planned again
+        [Tunable] public static bool kCelebinvitelost = true;  // ON by default (EA bug fix); celebinvitelost (docs/12232): the invitation to a celebrity's party waits until such a party exists, also over a load
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)
