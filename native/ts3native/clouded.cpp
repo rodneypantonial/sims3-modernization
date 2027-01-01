@@ -2979,6 +2979,16 @@ static int ClOutAbortImpl() {
     return 1;
 }
 // 0 ok; -1..-8 refused, the lot untouched; <= -9 failed (nothing written)
+// A cancelled pack job may still be about to rename its .pkg: the fallback takes the next generation, never that name and never a wait.
+// mutant: ["the fallback takes the page of a running job", "if (!PwPruneHeld(page)) return gen;", "return gen;"]
+static DWORD ClOutName(wchar_t* page, const wchar_t* dir, ClU64 id, DWORD gen) {
+    for (;; gen++) {  // ends: one page per pack slot at most is held
+        wchar_t name[40];
+        ClPageName(name, 40, id, gen);
+        _snwprintf_s(page, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, name);
+        if (!PwPruneHeld(page)) return gen;
+    }
+}
 static int ClOutBeginImpl(ClU64 id) {
     ClRhArmBegin();  // docs/1003: an arm belongs to one cycle
     if (!g_clLive || g_clOut.pkg || PwNatOpenNow()) return -1;  // one managed script session
@@ -2991,7 +3001,7 @@ static int ClOutBeginImpl(ClU64 id) {
     if (!lot) return -3;
     if (!CL_RD(lot + 0x2D0)) return -4;  // no object layer
     if (ClLotObjects(lot) <= 0) return -5;
-    wchar_t dir[MAX_PATH], name[40];
+    wchar_t dir[MAX_PATH];
     if (!ClDir(dir)) return -6;
     if (ClBad(dir, id)) return -7;  // lot-source-keep-1227: it stays loaded, so its loss never goes into a new page
     if (g_clReq || ClFind(g_clSet, g_clSetN, id) >= 0 || g_clSetN >= CL_MAX) return -7;  // a page-in in flight, already clouded, or the set is full
@@ -3000,10 +3010,10 @@ static int ClOutBeginImpl(ClU64 id) {
     const DWORD gen = ClNextGenIn(dir, id);
     if (!gen) return -8;
     memset(&g_clOut, 0, sizeof g_clOut);
-    ClPageName(name, 40, id, gen);
-    _snwprintf_s(g_clOut.page, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, name), _snwprintf_s(g_clOut.temp, MAX_PATH, _TRUNCATE, L"%s.temp", g_clOut.page);
+    const DWORD use = ClOutName(g_clOut.page, dir, id, gen);
+    _snwprintf_s(g_clOut.temp, MAX_PATH, _TRUNCATE, L"%s.temp", g_clOut.page);
     DeleteFileW(g_clOut.temp);
-    g_clOut.lot = lot, g_clOut.id = id, g_clOut.gen = gen;
+    g_clOut.lot = lot, g_clOut.id = id, g_clOut.gen = use;
     g_clStep = "recloud package new";
     g_clOut.pkg = ClOpen(g_clOut.temp, true);
     if (!g_clOut.pkg) {
