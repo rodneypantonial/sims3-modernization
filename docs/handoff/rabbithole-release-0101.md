@@ -1,0 +1,22 @@
+# Rabbit-hole cloud: branch to join into the release (handoff, 2027-01-01)
+
+Branch `test/rabbithole-jobs-0101`, worktree `C:\ts3wt\rabbithole-jobs-0101`. Nothing pinned, built for release or run in game.
+
+## Contains
+- `bugfix/rabbithole-door-0101` @ 6cfb1a98a0 and the four gap jobs (queue `rabbithole-gaps-0101-ea`, chain release-0101-18,
+  agent ops `rh_onlot`, `rh_jig`, `rh_door`).
+- Product diagnostic line `recloud rh door npc=N unseen, not held lot=0x..` (`CloudedRhCloudCore.DoorNote`, called in `RkBegin`):
+  once per take-out that goes on with unseen NPCs at the door. No behaviour change. Job `rhcloud-door-npc` is HOLLOW without it
+  for the last take-out of its lot.
+- `test/rabbithole-inside-0101` @ 0217b25b78: queue `rabbithole-cloud-1231-ea` with smoke job, chain release-0101-17,
+  test-audit warning, final-repin check of jobs added after the release table.
+
+## Checked
+ts3agent and ts3fixes compile (1.69, 1.67); suites rhcloud, rhinside, rhonlot, rhjig, rhdoor with mutants all killed;
+fix-repro-check, final-repin, test-audit self-checks; test-audit on both queues leaves `unregistered-pin` (pins OPEN).
+Known from the old base: `pw-stuck-save-sv`. No queue dry run, selftest-all, native build, gate or game run.
+
+## Next
+Merge into `merge/pagewriter-release-0101` after that branch's own checks have ended (`git merge-tree`: no conflicts at
+5bc7b2571a). `C:\ts3wt\rabbithole-door-0101` holds an older, uncommitted partial join (door fix plus inside test at
+64738d7bf6). Its extra `rh_inside check ... new=2` fixture lines were not pushed and are not here; take them if they are.
