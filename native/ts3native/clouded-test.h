@@ -1554,6 +1554,7 @@ static void TestClSource() {
     wpp = (DWORD)(uintptr_t)wm, CL_WM_PP = (DWORD)(uintptr_t)&wpp, wm[0x41] = 1;
     assert(ClDir(dir));
     auto put = [](const wchar_t* f, const void* d, DWORD n) {
+        WAIT_WHILE(g_clCopyPending, 1);  // a page-in above queued a copy job, which reads the page this rewrites (error 32)
         HANDLE h = CreateFileW(f, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
         DWORD w = 0;
         const bool wrote = h != INVALID_HANDLE_VALUE && WriteFile(h, d, n, &w, NULL) && w == n;
