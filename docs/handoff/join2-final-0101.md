@@ -79,3 +79,42 @@ INVALID: the rows native-steam / native-ea / native-retail. `join2-final3-0101-n
 script (join2step-ea.cmd): it ignores the argument and built this worktree's EA selftest three times into
 `_selftest-logs/join2step-ea/` (overwriting that folder's files). Steam and retail native and the Steam selftest were NOT
 run. To do: copy `join4-native.cmd` instead, point its `cd` at this worktree, run steam, ea, retail.
+
+## Fourth agent (2027-01-01): open points
+
+- save_game resend: no change needed. "previous request still pending" is raised only by `mailboxSend` (tools/probe/agent.js:351),
+  before the request is written, and the probe server posts once per call under `agent_lock` (ts3probe.py:750). So a save_game
+  that got this answer was not and will not be carried out. An earlier save_game that got "no reply" is another call and is
+  never resent.
+- "recloud: sim-check over": no hit in tools/, mods/, native/, PLAN.md.
+- "7 duplicate ids": not reproduced. repros.json has no double id at 16435757b4 (2421 rows), 44a2b4f8dc (2228), a71324fbe3 (2218)
+  or the merge (2424). No row was lost to it.
+- Duplicate rows in docs/51, docs/ai-usage.md, change-ledger 2026-12 and PLAN.md: none new.
+- The other-Sims `## 887.` is now `## 890.` (row ledger-890). It had no V-/I- ids and no reference pointed at it.
+
+### Lines only r7 (44a2b4f8dc) has that the merge lacks
+
+All other listed lines were already in merge base 62eceabda3 and r7 did not change them; later join2 commits rewrote them, so the
+3-way merge took join2's version. Checked by line and commit subject, not behaviour by behaviour.
+
+| Block | r7 | Merge | Verdict |
+|---|---|---|---|
+| CloudedOtherSims*.cs (58 lines) | shared base | newer other-Sims code (2b3c84d433, 0e33cc89cc, 53ff7ac465; role and service stubs are now built) | replaced on purpose |
+| CloudedVisitorClear.cs (22 of 23) | shared base | join2 version | replaced on purpose |
+| native played.cpp, played-test.h | shared base | 5 askers `kPlAskers` instead of 4 (89c300dfb1) | replaced on purpose |
+| HbSailLive, ScopeCore, DesimSave, Instantiator (1 each) | shared base | join2 version | replaced on purpose |
+| CloudedRecloudTrigger.cs (12; 5 r7-only): 8 ms budget starts after the Sim scan | own | `RtCheckWhole`: budget from `t1`, after the list; late = "(retry)" and more time next try | same behaviour |
+| same, log "recloud: sim-check over" | own | log "recloud sim-check caller=... held=... limit-us=..." | replaced (every check is logged) |
+| CloudedRecloudNpcCancel.cs, CloudedVisitorClear.cs:416 (`t0` inlined) | own | `t0` kept and passed to `RtCheckWhole` | same behaviour |
+| PatchHandlers.cs:153 names list | own line | every r7 name is in the merged list | nothing lost |
+
+No lost fix found, so nothing was put back.
+
+### Still open
+
+- Point 4, `--path-loads`: not started (context limit). r7: `queueLoad` and the `--extra <index>` branch in
+  `_selftest-logs/j2f/save-matrix.r7.ts` (380-400, 1134-1269, 1336-1378), `reloadSides` in `j2f/queue.r7.ts`. join2's `--extra`
+  takes a side name (save-matrix.ts, `if (values.extra)`), so use other flag names, and add it only to the queues
+  `clouding-savematrix-frozen-requeue-quiet-town-1231` and `clouding-savematrix-recloud-frozen-1229`.
+- The earlier native-steam/ea/retail logs (`join2-final3-0101-native-*`) are invalid: each compiled the EA selftest only.
+  Real builds: `_selftest-logs/join2-final4-0101-native-*.log`.

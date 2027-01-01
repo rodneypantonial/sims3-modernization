@@ -19342,6 +19342,16 @@
       "what": "page-in hold 60 steps: script start-up drain and short-lot guard",
       "at": "2026-12-30T21:45:03.493Z",
       "worktree": "C:\\ts3wt\\pagein-hold-ledger-1231"
+    },
+    {
+      "id": "ledger-890",
+      "kind": "ledger",
+      "from": 890,
+      "to": 890,
+      "by": "join2-final-0101",
+      "what": "clouded lots other Sims section (was a second 887)",
+      "at": "2027-01-01T03:16:52.251Z",
+      "worktree": "C:\\ts3wt\\join2-fixes-0101"
     }
   ]
 }
