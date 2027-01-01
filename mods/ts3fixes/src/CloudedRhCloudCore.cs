@@ -27,6 +27,9 @@ namespace Ts3Fixes
         // without unloaddesim nothing clears it, so it holds as before. Household / selected / unknown scope never get here.
         public static bool DoorHolds(bool desim, bool seen) { return seen || !desim; }
 
+        // the take-out went on with NPCs at the door that held nothing (unseen): one line, so a job can tell the rule ran
+        public static string DoorNote(int unseen, ulong lot) { return unseen > 0 ? "recloud rh door npc=" + unseen + " unseen, not held lot=0x" + lot.ToString("X16") : null; }
+
         // page-in, first try (docs/370 §22 exact count): a Sim standing on the lot is in the native vector but is no foreign object;
         // left in, every first try fails until the 60 settle waits run out. kept ids are already off the count.
         public static int WithoutSims(int beside, ulong[] ids, int n, Predicate<ulong> isSim, Predicate<ulong> kept)
