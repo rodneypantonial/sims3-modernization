@@ -216,7 +216,7 @@ namespace Ts3Fixes
         static long sTrReadTried;
         static int sTrReadN, sTrReadWait, sTrReadBad;
         // world quit / reset: memory only, the rows belong to the save
-        static void TrWorldReset() { sTr.Clear(); sTrBack.Clear(); sTrRows.Clear(); sTrRead = false; sTrReadTried = 0; sTrReadN = sTrReadWait = sTrReadBad = 0; }
+        static void TrWorldReset() { sTr.Clear(); sTrBack.Clear(); sTrHeldSaid.Clear(); sTrRows.Clear(); sTrRead = false; sTrReadTried = 0; sTrReadN = sTrReadWait = sTrReadBad = 0; }
         static int sTrLines, sTrNav;
         static void TrLine(string s) { if (sTrLines++ < 400) DiagLine("recloud tied-resume " + s); }
         static string TrWho(ulong id, ulong lot) { return " sim=" + id + " lot=0x" + lot.ToString("X16"); }
@@ -249,6 +249,20 @@ namespace Ts3Fixes
             }
             int lost = RecloudCore.TripLostAt(visit, to, auto, above);
             return lost < 0 ? null : q[lost].GetType().Name;
+        }
+
+        // the re-cloud route cancels: same hold as RtNcCancel and RxCancel (true = do not cancel, the lot waits)
+        static readonly Dictionary<Sim, ulong> sTrHeldSaid = new Dictionary<Sim, ulong>();
+        static bool TrHeld(Sim s, ulong lot)
+        {
+            string lost;
+            try { lost = TrLost(s); }
+            catch (Sims3.SimIFace.ResetException) { throw; }
+            catch (Exception x) { lost = "unreadable:" + x.GetType().Name; }
+            if (lost == null) return false;
+            ulong said;
+            if (!sTrHeldSaid.TryGetValue(s, out said) || said != lot) { sTrHeldSaid[s] = lot; TrCounted(kTrNHeld, "held lot=0x" + lot.ToString("X16") + " sim=" + RcSimName(s) + " reason=route-cancel interaction=" + lost); }
+            return true;
         }
 
         // just before a cancel: keep the Sim's visit; a queue without one is only logged by class
