@@ -1,8 +1,8 @@
 {
- "note": "NOT RUN. First game run of the page writer shadow (cloudedownpageshadow, docs/handoff/pw-join-1231.md rounds 9-12), EA 1.69. BEFORE THE RUN: build ts3fixes, ts3native and ts3agent from merge/pagewriter-join-1231 after the mutation test is done, register the build set, pin it here. Done: set pwshadow0101-ea169. Proves: EA's writer leaves our seal usable right after its write (else result=ea-writer-used, and the pw-shadow count fails); at least 5 lots give a pair with both halves; those lots come back with census equal and the same object count, no new script errors, no crash. Reports (no limit, test mode): longest= and total= of each pw-shadow line, ms. Does not prove: that our page is correct or readable (EA's page stays in use), anything with cloudedownpage on, save or reload, the 25 GB stop, the 20 pair stop, other worlds, frame cost. The pw-shadow and pair counts are lines, one per lot because a lot that is out cannot be written again before its page-in. AFTER, offline, in the pw-offline worktree (branch feature/pw-offline-0101), on the pwpairs folder beside ts3native.log: node tools/selftest/pwbytes/page.ts --pairs <folder> --keep <CloudedPwKeepList.cs>. Delete the pairs afterwards.",
- "gateBranch": "merge/pagewriter-join-1231",
+ "note": "NOT RUN. First game run of the page writer shadow (cloudedownpageshadow, docs/handoff/pw-join-1231.md rounds 9-12), EA 1.69. BEFORE THE RUN: the gate must pass on a commit that registers set pwsmoke0101-ea169 (built from 7bceeaf3b4): docs/handoff/pw-smoke-0101.md. Proves: EA's writer leaves our seal usable right after its write (else result=ea-writer-used, and the pw-shadow count fails); at least 5 lots give a pair with both halves; those lots come back with census equal and the same object count, no new script errors, no crash. Reports (no limit, test mode): longest= and total= of each pw-shadow line, ms. Does not prove: that our page is correct or readable (EA's page stays in use), anything with cloudedownpage on, save or reload, the 25 GB stop, the 20 pair stop, other worlds, frame cost. The pw-shadow and pair counts are lines, one per lot because a lot that is out cannot be written again before its page-in. AFTER, offline, in the pw-offline worktree (branch feature/pw-offline-0101), on the pwpairs folder beside ts3native.log: node tools/selftest/pwbytes/page.ts --pairs <folder> --keep <CloudedPwKeepList.cs>. Delete the pairs afterwards.",
+ "gateBranch": "merge/release-candidate-0101",
  "edition": "ea",
- "agentPackage": "game-copy/ts3agent.package.pwshadow0101-ea169",
+ "agentPackage": "game-copy/ts3agent.package.pwsmoke0101-ea169",
  "rewind": "off",
  "stopQueueOnFail": true,
  "regexCases": {
@@ -143,16 +143,37 @@
    "noMatch": [
     "ts3fixes: recloud in lot=0x6C11001BA64BDBA0 census=equal objects=55/55 same=1 kept=0/0 tokens=9 byref=0 ms=1.0 passes=1 pose=equal"
    ]
+  },
+  "^clouded: pwnat script objects=[0-9]+ lot=0x[0-9A-F]{16} ": {
+   "match": [
+    "clouded: pwnat script objects=1 lot=0x6C11001BA64BDBA0 size=5120 mem=20480 comp=FFFF error=0: ok",
+    "clouded: pwnat script objects=3 lot=0x6C11001BA64BDBA0 size=5120 mem=20480 comp=FFFF error=0: more than one record"
+   ],
+   "noMatch": [
+    "clouded: pwnat script objects=-1 lot=0x6C11001BA64BDBA0 size=5120 mem=20480 comp=FFFF error=0: temp not readable",
+    "clouded: pwnat script objects=1 lot=0x6C11 size=1"
+   ]
+  },
+  "^clouded: pwnat script objects=(?!1 )": {
+   "match": [
+    "clouded: pwnat script objects=3 lot=0x6C11001BA64BDBA0 size=5120 mem=20480 comp=FFFF error=0: more than one record",
+    "clouded: pwnat script objects=10 lot=0x6C11001BA64BDBA0 size=5120 mem=20480 comp=FFFF error=0: more than one record",
+    "clouded: pwnat script objects=0 lot=0x6C11001BA64BDBA0 size=5120 mem=20480 comp=FFFF error=0: no record",
+    "clouded: pwnat script objects=-1 lot=0x6C11001BA64BDBA0 size=5120 mem=20480 comp=FFFF error=0: temp not readable"
+   ],
+   "noMatch": [
+    "clouded: pwnat script objects=1 lot=0x6C11001BA64BDBA0 size=5120 mem=20480 comp=FFFF error=0: ok"
+   ]
   }
  },
  "jobs": [
   {
    "id": "pw-shadow-smoke-ea-0101",
    "note": "[est 20-25 min] correctness only",
-   "asi": "game-copy/ts3native.asi.pwshadow0101-ea169",
-   "iniBase": "game-copy/ts3native.ini.pwshadow0101-ea169",
-   "fixesPackage": "game-copy/ts3fixes.package.pwshadow0101-ea169",
-   "pinReason": "pwshadow0101-ea169: built from bd3b9486e5",
+   "asi": "game-copy/ts3native.asi.pwsmoke0101-ea169",
+   "iniBase": "game-copy/ts3native.ini.pwsmoke0101-ea169",
+   "fixesPackage": "game-copy/ts3fixes.package.pwsmoke0101-ea169",
+   "pinReason": "pwsmoke0101-ea169: built from 7bceeaf3b4",
    "releaseDefaults": true,
    "noiseCheck": false,
    "save": "menu",
@@ -180,7 +201,8 @@
     "^ts3fixes: pw-shadow switch cloudedownpageshadow=1 cloudedownpage=0 native=1 ic=[0-9]+ need=[0-9]+ pairs=20$": 1,
     "^ts3fixes: pw-shadow lot=0x[0-9A-F]{16} gen=- result=ok records=[1-9][0-9]* objects=[1-9][0-9]* refused=[0-9]+ longest=[0-9.]+ total=[0-9.]+$": 5,
     "^clouded: pwnat pair lot=0x[0-9A-F]{16} gen=[1-9][0-9]* own=[1-9][0-9]* ea=[1-9][0-9]* result=ok rc=[1-9][0-9]* error=0$": 5,
-    "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=equal objects=([0-9]+)/\\1 ": 5
+    "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=equal objects=([0-9]+)/\\1 ": 5,
+    "^clouded: pwnat script objects=[0-9]+ lot=0x[0-9A-F]{16} ": 5
    },
    "logForbid": {
     "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=differs": 0,
@@ -192,7 +214,8 @@
     "cloudedborn: .* threw": 0,
     "recloud: (FAIL|out lot=0x[0-9A-F]+ FAIL)": 0,
     "^ts3fixes: pw-shadow lot=0x[0-9A-F]{16} gen=- result=ea-writer-(used|unknown) ": 0,
-    "^ts3fixes: recloud in lot=0x[0-9A-F]{16} .*( pose=differs| unresolved=| nulled=| Dangling=| grew=| walk-incomplete)": 0
+    "^ts3fixes: recloud in lot=0x[0-9A-F]{16} .*( pose=differs| unresolved=| nulled=| Dangling=| grew=| walk-incomplete)": 0,
+    "^clouded: pwnat script objects=(?!1 )": 0
    }
   }
  ]

@@ -597692,20 +597692,20 @@
         "note": "the in-play trigger does not use the slot, so 9580 can only rise for the ep-venue queue"
       },
       {
-        "cmd": "patches",
-        "args": {
-          "cloudedownpage": false,
-          "cloudedownpageshadow": true
-        },
-        "note": "before any page-out this repro forces, the venue one included"
-      },
-      {
         "cmd": "reflect_set",
         "args": {
           "path": "Ts3Fixes.Instantiator.kCloudedOwnPageShadowPairs",
           "value": 20
         },
         "note": "disk: at most 20 file pairs; read back by pairs=20 in the switch line"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "cloudedownpage": false,
+          "cloudedownpageshadow": true
+        },
+        "note": "before any page-out this repro forces, the venue one included"
       },
       {
         "cmd": "reflect_call",
