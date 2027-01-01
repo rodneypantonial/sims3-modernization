@@ -30,10 +30,11 @@ sealed class Port : IPwPort, IPwWorld
     public bool Exempt(ulong l) { return House; } public bool Gone(ulong l) { return false; } public bool Dirty(ulong l) { return IsDirty; }
     public string Ready(ulong l) { return NotReady; }
     public IPwWorld World(ulong l, PwSnapCount c) { mCount = c; return this; }
-    public object BaseRecord(ulong l) { return this; } public ulong[] PageIds(ulong l) { return new ulong[] { 11 }; }
+    public object BaseRecord(ulong l) { return this; } public ulong[] Ids2; public ulong[] PageIds(ulong l) { return Ids2 ?? new ulong[] { 11 }; }
     public PwScript[] Scripts(ulong l) { C("scripts"); return NoScripts ? null : Script; }
     public int Doors(ulong l, byte[] b) { C("doors"); b[0] = 5; BitConverter.GetBytes(DoorA).CopyTo(b, 8); BitConverter.GetBytes(DoorB).CopyTo(b, 16); return DoorsRc; }
     public ulong DoorA, DoorB; public bool Door = true; public bool IsDoor(ulong i) { return Door; }
+    public ulong? EaA, EaB; public ulong EaDoor(ulong l, int at) { return at == 8 ? EaA ?? (DoorsRc == 0 ? 0 : DoorA) : EaB ?? (DoorsRc == 0 ? 0 : DoorB); }
     public int NatOpen(ulong l) { C("natopen"); return NatRc; } public int NatStart(ulong[] i) { C(i.Length == 1 && i[0] == 11 ? "natstart" : "natstart-ids"); return StartRc; }
     public int NatSlice() { C("natslice"); Ms += 3; Creates += Ring; return SliceNo != 0 ? SliceNo : NatLeft-- > 0 ? 1 : 0; }
     // the temp page: complete after a good seal, gone after a close, the page after the swap
@@ -283,6 +284,12 @@ static class T
             p = new Port(); if (second) p.DoorB = 12; else p.DoorA = 12; Stays(p, "doors-not-a-door", "a door outside the page"); Ok(!p.Calls.Contains("natopen"), "refused before the writer");
         }
         p = new Port(); p.DoorA = p.DoorB = 11; Run(p); Ok(p.Packed != null && p.Packed[8] == 11 && p.Packed[16] == 11, "both doors");
+        // both are doors of the page, in the wrong slots
+        p = new Port(); p.Ids2 = new ulong[] { 11, 12 }; p.DoorA = 12; p.DoorB = 11; p.EaA = 11; p.EaB = 12; Stays(p, "doors-other-door", "swapped slots"); Ok(!p.Calls.Contains("natopen") && !p.Calls.Contains("release") && p.Packed == null, "refused before the writer and the release");
+        p = new Port(); p.DoorA = 11; p.EaA = 0; Stays(p, "doors-other-door", "EA has no first door");
+        p = new Port(); p.DoorB = 11; p.EaB = 0; Stays(p, "doors-other-door", "EA has no second door");
+        p = new Port(); p.EaB = 11; Stays(p, "doors-other-door", "a door of EA's that we read as none");
+        p = new Port(); p.DoorsRc = 0; p.EaA = 11; Stays(p, "doors-other-door", "no record, but EA has a door");
         p = new Port(); p.DoorsRc = -1; Stays(p, "doors-unknown", "doors"); Ok(!p.Calls.Contains("natopen"), "doors refuse before the writer");
         p = new Port(); p.NotReady = "x"; Stays(p, "x", "not ready"); Ok(!p.Calls.Contains("base"), "ready first");
         p = new Port(); p.NatRc = -1; Stays(p, "native-open -1", "native");
@@ -355,6 +362,7 @@ static class T
         p = new Port(); p.SeedTwice = true; y = Run(p); Ok(y.Result == "written" && p.LastWas.Length == 3 && p.LastWas[1] == 8 && p.LastWas[0] == 7, "a second write stamps its record again");
         p = new Port(); p.List = "pagewriter-keep 1 x 1\nSystem.String"; p.Late = new Random(1); y = Run(p); Ok(y.Result == "stays" && !p.Out && Last(p).Contains("type-unproven System.Random"), "a record the seal adds is checked too " + Last(p));
         p = new Port(); p.InRelease = delegate { p.DoorA = 11; }; y = Run(p); Ok(y.Result == "stays" && !p.Out && Last(p).Contains("doors-changed"), "a door changed since the open " + Last(p));
+        p = new Port(); p.DoorA = 11; p.InRelease = delegate { p.EaA = 0; }; y = Run(p); Ok(y.Result == "stays" && !p.Out && Last(p).Contains("doors-other-door"), "EA names another door after the release " + Last(p));
         p = new Port(); p.DetachRc = 0; y = Run(p); Ok(y.Result == "half" && p.Halves == 1 && !p.Calls.Contains("drop") && Last(p).Contains("changed-before-detach"), "changed before detach");
         p = new Port(); p.DetachThrows = true; y = Run(p); Ok(y.Result == "half" && p.Halves == 1 && p.Calls.FindAll(delegate(string s) { return s == "detach"; }).Count == 1 && !p.Calls.Contains("drop"), "a detach that threw is not run again");
         p = new Port(); p.DropRc = -1; y = Run(p); Ok(y.Result == "half" && p.Halves == 1, "failed drop");

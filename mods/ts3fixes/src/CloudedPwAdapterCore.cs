@@ -24,6 +24,7 @@ namespace Ts3Fixes
         PwScript[] Scripts(ulong lot);              // objects of the page with a script task or context; null = unknown
         int Doors(ulong lot, byte[] into);          // 24 bytes of 07CD07EC: 1 taken, 0 none, below 0 unknown
         bool IsDoor(ulong id);
+        ulong EaDoor(ulong lot, int at);            // what EA's own getter names for the id at that byte of the record; 0 = none
         int NatOpen(ulong lot); int NatStart(ulong[] ids);   // 0 = done; the seed runs between them
         int NatSlice();                             // 1 more, 0 done, below 0 ended
         int EaQueued();                             // objects and tasks in EA's own writer; -1: not known
@@ -138,16 +139,25 @@ namespace Ts3Fixes
             byte[] doors = new byte[24];
             int d = P.Doors(lot, doors);
             if (d < 0) return No(PwEvent.Refused, "doors-unknown");
+            if (d == 0) doors = null;
             // a nonzero id must be a door among the page's objects, else the record is not this lot's
-            for (int at = 8; d > 0 && at < 24; at += 8)
+            for (int at = 8; doors != null && at < 24; at += 8)
             {
                 ulong door = BitConverter.ToUInt64(doors, at);
                 if (door != 0 && (Array.IndexOf(ids, door) < 0 || !P.IsDoor(door))) return No(PwEvent.Refused, "doors-not-a-door");
             }
-            mDoors = d == 0 ? null : doors;
+            if (!DoorsAsEa(lot, doors)) return No(PwEvent.Refused, "doors-other-door");
+            mDoors = doors;
             mIds = ids;
             int rc = P.NatOpen(lot);
             return rc == 0 ? PwEvent.Done : No(PwEvent.Refused, "native-open " + rc);
+        }
+
+        // Swapped slots or a wrong offset can name another real door of the lot: each id must be the one EA's getter gives for its slot.
+        bool DoorsAsEa(ulong lot, byte[] doors)
+        {
+            for (int at = 8; at < 24; at += 8) if (P.EaDoor(lot, at) != (doors == null ? 0 : BitConverter.ToUInt64(doors, at))) return false;
+            return true;
         }
 
         static T[] Grow<T>(T[] a, int n) { T[] b = new T[a.Length + n]; a.CopyTo(b, 0); return b; }
@@ -297,6 +307,7 @@ namespace Ts3Fixes
             byte[] doors = new byte[24];   // read at the open, many frames ago
             int d = P.Doors(lot, doors);
             if (d < 0 || BitConverter.ToString(d == 0 ? new byte[0] : doors) != BitConverter.ToString(mDoors ?? new byte[0])) return No(PwEvent.Differs, "doors-changed");
+            if (!DoorsAsEa(lot, mDoors)) return No(PwEvent.Differs, "doors-other-door");
             return Final(lot, true);   // same call as Check (PwCore.OneCall): nothing yields between them
         }
 

@@ -70,6 +70,8 @@ namespace Ts3Fixes
 
             public int Doors(ulong lot, byte[] into) { return PwDoorsNat.Take(lot, into); }
             public bool IsDoor(ulong id) { return RcObj(id) is Sims3.Gameplay.Abstracts.Door; }
+            // lot entry +0x18 (byte 8) is the calculated door, +0x1C (byte 16) the override (lotfd.cpp LtFrontDoor)
+            public ulong EaDoor(ulong lot, int at) { return Sims3.SimIFace.World.GetLotFrontDoor(lot, at == 8 ? Sims3.SimIFace.eFrontDoorType.kFrontDoorTypeCalculated : Sims3.SimIFace.eFrontDoorType.kFrontDoorTypeOverride).Value; }
             public int NatOpen(ulong lot)
             {
                 if (Shadow) return Rec().Trapped(delegate { return PwShadowOpen(lot); }, false);
