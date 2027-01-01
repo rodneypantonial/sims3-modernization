@@ -262,6 +262,12 @@ namespace Ts3Fixes
         static bool PwDropping(ulong lot) { return sPwPort != null && sPwPort.Dropping(lot); }
         static bool PwBroken(ulong lot) { return sPwPlay != null && sPwPlay.Broken(lot); }
         static void PwWhole(ulong lot) { if (sPwPlay != null) sPwPlay.Whole(lot); }
+        static bool PwFlush(ulong lot)
+        {
+            if (sPwPlay == null || !sPwPlay.Flush(lot)) return false;
+            RecloudCore.NoteFlush(sRcFlushedAt, lot, CbNowUs());
+            return true;
+        }
 
         // a save or trip: every take ends, what is owed is paid, the rest is counted for the warning
         static partial void PwSavePass(bool travel, ref int broken)

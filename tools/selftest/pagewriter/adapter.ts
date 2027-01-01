@@ -50,6 +50,7 @@ const pins: Pin[] = [
   ['shadow: no result for EA\'s path', r => { const i = r.indexOf('if (PwShadowOn())'), b = r.slice(i, r.indexOf('finally', i)); return i > 0 && !/ans\[|\brc\b|yield/.test(b); }, 'through = true; }', 'through = true; ans[0] = "x"; }', 'r'],
   ['shadow: off means off', (_, p) => p.includes('if (!ShortcutOn("cloudedownpageshadow")) return false;') && p.includes('return !ShortcutOn("cloudedownpage");'), 'return !ShortcutOn("cloudedownpage");', 'return true;', 'p'],
   ['counted seal for the shadow port only', (_, p) => p.includes('return PwNat.Seal(take); }, Shadow || kSealCounted);') && p.includes('const bool kSealCounted = false;') && p.split('.Shadow = true').length === 2, 'const bool kSealCounted = false;', 'const bool kSealCounted = true;', 'p'],
+  ['a page-in finishes our own drop', r => body(r, 'static bool RcSliceFlush(').includes('if (PwFlush(id)) return true;'), 'if (PwFlush(id)) return true;', '', 'r'],
   ['record threw: refused', (_, p) => p.includes('return "drop-record-threw";'), 'return "drop-record-threw";', 'return null;', 'p'],
 ];
 const wires: [string, boolean][] = [
@@ -122,6 +123,9 @@ if (process.argv.includes('--mutate') && !bad) {
     ['page-in does nothing', 'Abort(0, PwEvent.PageIn, "page-in");', ';'],
     ['page-in forces a drop', ' && Run.Phase != PwPhase.Drop', ''],
     ['page-in forces a detach', ' && Run.Phase != PwPhase.Detach', ''],
+    ['flush does not finish', 'Abort(lot, PwEvent.PageIn, "page-in");\n            return true;', 'return true;'],
+    ['flush takes any lot', 'lot != mLot || ', ''],
+    ['flush before the swap', ' || Run.Phase != PwPhase.Detach && Run.Phase != PwPhase.Drop) return false;', ') return false;'],
     ['page-in without a take', 'if (mLot != 0 && Run.Phase', 'if (Run.Phase'],
     ['EA writer not asked', 'if (rc != 0) return No(PwEvent.Refused, rc < 0', 'if (false) return No(PwEvent.Refused, rc < 0'],
     ['unknown EA writer passes', 'if (rc != 0) return No(PwEvent.Refused', 'if (rc > 0) return No(PwEvent.Refused'],

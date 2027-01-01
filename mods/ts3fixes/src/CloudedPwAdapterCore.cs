@@ -396,6 +396,14 @@ namespace Ts3Fixes
         }
 
         public bool Broken(ulong lot) { return Run.Broken(lot); }   // no writer, EA's included
+
+        // a page-in of the lot whose own drop is running: the rest of it now. A paused game gives the take no step, the page-in would wait on it
+        public bool Flush(ulong lot)
+        {
+            if (mLot == 0 || lot != mLot || Run.Phase != PwPhase.Detach && Run.Phase != PwPhase.Drop) return false;
+            Abort(lot, PwEvent.PageIn, "page-in");
+            return true;
+        }
         public void Whole(ulong lot) { Run.Whole(lot); }             // a page-in brought the lot back whole
 
         public void Step() { long t = P.NowUs(); Run.Step(); After(t); }

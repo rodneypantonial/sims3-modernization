@@ -2489,6 +2489,9 @@ namespace Ts3Fixes
         // leaves: the rest drops now and the op ends here with the same end checks; the answer waits for the next recloud-poll
         static bool RcSliceFlush(ulong id, string why)
         {
+#if TS3_PAGEWRITER
+            if (PwFlush(id)) return true;   // our own page writer's drop is not sRcSlice
+#endif
             if (!RcSlicing(id)) return false;
             RcSlice s = sRcSlice;
             sRcSlice = null;

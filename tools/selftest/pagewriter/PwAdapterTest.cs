@@ -317,6 +317,12 @@ static class T
         p.Calls.Clear(); y.PageIn(); Ok(y.Open && y.Run.Phase == PwPhase.Drop && p.Calls.Count == 0, "a page-in does not wait for a drop");
         p = new Port(); p.DetachRc = 0; y = new PwPlay(p); y.Begin(1); for (int i = 0; i < 99 && y.Run.Phase != PwPhase.Detach; i++) y.Step();
         p.Calls.Clear(); y.PageIn(); Ok(y.Open && y.Run.Phase == PwPhase.Detach && p.Calls.Count == 0, "a page-in does not wait for a detach");
+        p = new Port(); p.DropLeft = 5; y = new PwPlay(p); y.Begin(1); for (int i = 0; i < 99 && y.Run.Phase != PwPhase.Drop; i++) y.Step();
+        p.Calls.Clear(); Ok(!y.Flush(2) && y.Open && p.Calls.Count == 0, "another lot's page-in leaves the drop");
+        Ok(y.Flush(1) && !y.Open && y.Result == "written" && p.Calls.Contains("drop"), "its own page-in finishes the drop with no step");
+        p = new Port(); y = new PwPlay(p); y.Begin(1); for (int i = 0; i < 99 && y.Run.Phase != PwPhase.Detach; i++) y.Step();
+        p.Calls.Clear(); Ok(y.Flush(1) && !y.Open && y.Result == "written" && p.Calls.Contains("detach"), "its own page-in finishes the detach with no step");
+        p = new Port(); y = new PwPlay(p); y.Begin(1); y.Step(); Ok(!y.Flush(1) && y.Open, "no drop to flush before the swap");
         p = new Port(); y = new PwPlay(p); y.PageIn(); Ok(!y.Open && p.Lines.Count == 0, "a page-in without a take");
         p = new Port(); p.DetachRc = 0; p.HalfNo = true; y = Run(p); int tried = p.Halves; y.PageIn(); Ok(y.Result == "half" && p.Halves == tried, "a page-in without a take does not pay a half-out lot");
         p = new Port(); p.House = true; y = new PwPlay(p); Ok(y.Begin(1) == "household", "household");
