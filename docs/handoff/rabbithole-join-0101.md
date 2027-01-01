@@ -32,3 +32,16 @@ on a wrong reason (ancestry only showed the branch as unmerged). The merge commi
 - Where to add the op: harness ops in `CloudedRabbitHoleLive.cs` `RhHarness` (`recloud-rhids` lists the kept NPCs).
 - Visible NPC at the door: the hold is `door > 0` in `RkBegin` (a Sim on the users list but not at the hide position), so it is the
   Sim, not an object. Read only, not changed; the "allowed for lots in view" half was not traced.
+
+## 2027-01-01 third session (stopped at the context cap, no code changed)
+- Risk A (jig created while the lot is out), by reading, not run [inferred]: no half-loaded lot and no extra wait from the jig
+  alone. The first native page-in answers -7 (`clouded.cpp:2717-2719`); `CloudedBorn.cs:1979` sends it to `CbClearEnsure` in the
+  same call. The jig is no ensure object, pond or kept id, so `CbSpawns` lists it and `KeepBeside` matches on the first try; Mark 5
+  sets the hint and the second native page-in (`:1570`) loads. `CbKeptNote` keeps it as a spawn; `CbFinish` may move it if the
+  loaded layer overlaps it. So no fix was written. A test pinning this is still to add.
+- Seen on the way, not traced [inferred]: `CbSpawns` skips Sims while the native count may include them, so a visible Sim on the
+  lot would fail the first-try equality (`CloudedBorn.cs:1526-1529`) and wait on the lag retries. Check `NativeLessSims` / the
+  lot vector before judging.
+- `door > 0` (`CloudedRabbitHoleLive.cs`, `RkBegin`) has no seen / unseen test, so an unseen lot is held too [verified by
+  reading]. Not changed.
+- Not done: compile 1.69 / 1.67; risk B (walking honoree or guest, household Sim on the way); rhcloud `--mutate`; recloud suite.
