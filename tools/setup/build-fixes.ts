@@ -131,6 +131,11 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFirebravepanic value="True" />
     <kFiresafe value="True" />
     <kOrphanroommate value="False" />
+    <kMoonatwork value="True" />
+    <kLunacyatwork value="True" />
+    <kBiteatwork value="True" />
+    <kBotinitusatwork value="True" />
+    <kZombiepickbusy value="True" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />

@@ -107,6 +107,11 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kMoonatwork = true;  // ON by default (EA bug fix); moonatwork (docs/10800): a werewolf in a rabbit hole changes when he has come out
+        [Tunable] public static bool kLunacyatwork = true;  // ON by default (EA bug fix); lunacyatwork (docs/10800): the moonlight madness does not make a Sim walk out of work or school
+        [Tunable] public static bool kBiteatwork = true;  // ON by default (EA bug fix); biteatwork (docs/10800): a bitten Sim who turns in a rabbit hole becomes a vampire there
+        [Tunable] public static bool kBotinitusatwork = true;  // ON by default (EA bug fix); botinitusatwork (docs/10800): a Sim with Botinitus turns into a PlantSim after he has come out
+        [Tunable] public static bool kZombiepickbusy = true;  // ON by default (logic improvement); zombiepickbusy (docs/10800): the full moon does not make a zombie of a Sim who is with somebody, or at work
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)
