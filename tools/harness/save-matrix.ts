@@ -22,6 +22,8 @@
 //   node tools/harness/save-matrix.ts --self-check      log parsing and diff filtering, no game
 //   --refuse-first (with --recloud-first --cases reload, no --lot; docs/370 §106.2): spawner spawn and AshPile on a lot, its re-cloud
 //     held past the old clear point and refused by a save; the seeded objects stay; then that lot goes out in the reload case
+//   --recloud-auto: with --recloud-first, no forced re-cloud and no camera move: waits up to 600 s for the shipped trigger's own out line
+//     (job key recloudAuto); none = hollow repro
 //   --lot 0x<16 hex>: with --recloud-first, cloud that lot only; fails if it cannot be clouded
 //   --recloud-first: before the first case, one re-cloud through recloud-free.ts (NPC visits and tied queues that refuse it are
 //     cleared first, non-household Sims only; household and unknown scope never touched) until a lot is out (objects>=1), so the
@@ -72,6 +74,7 @@ const { values } = parseArgs({ options: {
   'save-held': { type: 'boolean' }, 'double-save': { type: 'boolean' }, extra: { type: 'string' },
   // with --recloud-first and the reload case: the newest save of every save path the cases made is loaded too, after ON and OFF (sides path-*)
   'path-loads': { type: 'boolean' },
+  'recloud-auto': { type: 'boolean' }, // with --recloud-first: wait for the shipped trigger, force nothing
   lot: { type: 'string' }, // with --recloud-first: cloud this lot only, never another
   'setup-repro': { type: 'string' }, // repros.json id run first in the loaded game (repro.ts run --no-load), before the world check
   'refuse-first': { type: 'boolean' }, // with --recloud-first --cases reload: seed a lot and have its clouding refused before the case
@@ -81,6 +84,7 @@ const { values } = parseArgs({ options: {
 if (values['refuse-first'] && (!values['recloud-first'] || values.lot !== undefined || values.cases !== 'reload')) { console.error('--refuse-first needs --recloud-first --cases reload and no --lot'); process.exit(2); }
 if (values['save-held'] && !values['recloud-first']) { console.error('--save-held needs --recloud-first'); process.exit(2); }
 if (values['path-loads'] && (!values['recloud-first'] || values['trip-reload'] || values.stay)) { console.error('--path-loads needs --recloud-first and no --trip-reload or --stay'); process.exit(2); }
+if (values['recloud-auto'] && (!values['recloud-first'] || values.lot !== undefined || values['refuse-first'] || values['trip-reload'] || /\bkCloudedOtherSims\b/.test(values.set!))) { console.error('--recloud-auto needs --recloud-first and no --lot, --refuse-first, --trip-reload or --set kCloudedOtherSims'); process.exit(2); }
 if (values['double-save'] && !values['save-held']) { console.error('--double-save needs --save-held'); process.exit(2); }
 if (values.lot !== undefined && (!values['recloud-first'] || !/^0x[0-9a-f]{16}$/i.test(values.lot))) { console.error(`--lot needs --recloud-first and 0x plus 16 hex digits, not ${values.lot}`); process.exit(2); }
 let LOT = values.lot && '0x' + values.lot.slice(2).toUpperCase(); // --refuse-first sets it to the seeded lot
@@ -1283,6 +1287,42 @@ export const comparable = (all: Record<string, LotObj[]>) => (lot: string): numb
 // the claim of a reload check: saves that had a lot out, and loads whose lot was compared by id
 export const lotsById = (p: { outAt?: string[]; on?: { save?: string; byId?: string }; off?: { save?: string; byId?: string } }): string =>
   `lot out at save: ${p.outAt?.join(', ') || 'none recorded'}; compared by id: ${[p.on, p.off].filter(x => x?.byId).map(x => `${x!.save} ${x!.byId}`).join(', ') || 'none'}`;
+// --recloud-auto: the lots the shipped trigger itself took out in this world and that no later line brought back, oldest first.
+// A forced op writes only `recloud out lot=`, which does not count.
+// mutant: ["a forced re-cloud counts","recloud-auto: lot=(0x[0-9A-F]{16}) out ","(?:recloud-auto: |recloud out )lot=(0x[0-9A-F]{16}) "]
+export function autoOuts(log: string): { lot: string; line: string; at: number }[] {
+  const from = Math.max(0, log.lastIndexOf('recloud: world quit with ')), out = new Map<string, { lot: string; line: string; at: number }>(); // the quit world's lots are gone
+  for (const m of log.slice(from).matchAll(/recloud-auto: lot=(0x[0-9A-F]{16}) out [^\r\n]*|recloud in lot=(0x[0-9A-F]{16}) /g)) {
+    out.delete(m[1] ?? m[2]);
+    if (m[1]) out.set(m[1], { lot: m[1], line: m[0], at: from + m.index });
+  }
+  return [...out.values()];
+}
+// waits for a censused lot the trigger took out. `lots` = the census just taken; a lot already out lists nothing there, so its rows
+// come from `kept` (the census of an earlier call, when it was in) and are written back into `lots` for the caller's compare.
+// Any recloud-* op silences the trigger for 120 s: each out line is asked about once.
+// mutant: ["a lot paged in again counts","/ clouded=1 /.test(state) && ","" ]
+// mutant: ["a lot that still lists everything counts","(await io.live(o.lot)) < lots[o.lot].length","true"]
+// mutant: ["a clouded lot's empty census replaces the kept one","if (kept[lot] && out.has(lot)) lots[lot] = kept[lot];","if (false) {}"]
+export async function autoOut(io: Pick<FreeIO, 'log' | 'sleep' | 'now'> & { state: (lot: string) => Promise<string>; live: (lot: string) => Promise<number> },
+  lots: Record<string, LotObj[]>, kept: Record<string, LotObj[]>, maxS = 600): Promise<string> {
+  const out = new Set(autoOuts(io.log()).map(o => o.lot));
+  for (const lot of new Set([...Object.keys(lots), ...Object.keys(kept)])) {
+    if (kept[lot] && out.has(lot)) lots[lot] = kept[lot];
+    else if (lots[lot]?.length) kept[lot] = lots[lot];
+  }
+  const end = io.now() + maxS * 1000, asked = new Set<string>();
+  for (;;) {
+    for (const o of autoOuts(io.log())) {
+      if (asked.has(o.lot + o.at) || !comparable(lots)(o.lot)) continue;
+      asked.add(o.lot + o.at);
+      const state = await io.state(o.lot);
+      if (/ clouded=1 /.test(state) && (await io.live(o.lot)) < lots[o.lot].length) return `recloud-first: PASS recloud out lot=${o.lot} by the trigger: ${o.line}`;
+    }
+    if (io.now() >= end) return `FAIL: hollow repro: recloud-first: no natural recloud-auto out line for a censused lot still clouded within ${maxS} s (${asked.size} lots asked: loaded again or same objects)`;
+    await io.sleep(5000); // selftest-pure-ok: injected clock, the self-check passes a fake one
+  }
+}
 // reads the census through the agent: list_lots, list_objects on the lot given (or the selected Sim's), sims_activity
 async function takeCensus(agent: (cmd: string, args?: object) => Promise<any>, lot?: string): Promise<Census & { lot: string }> {
   const lots: any[] = (await agent('list_lots')).result ?? [];
@@ -1709,6 +1749,26 @@ if (values['self-check']) {
     assert.deepEqual(rows.map(c => [c.name, c.status]), [['travel-home clouded lot', 'skip']]);
     await assert.rejects(reCloud('travel-home', async () => 'FAIL: recloud-first: job still running after 600 s: x', rows), /job still running/);
   }
+  { // --recloud-auto
+    const H = '0xF59000345CBEAE40', objs: LotObj[] = [{ id: '5', type: 'Sofa' }, { id: '6', type: 'Chair' }];
+    const nat = `ts3fixes: recloud-auto: lot=${H} out home=0 n=1 hour=1 answer=x\n`, forced = `ts3fixes: recloud: recloud out lot=${H} objects=2 \n`, back = `ts3fixes: recloud in lot=${H} census=equal \n`;
+    const run = async (text: string, o: { clouded?: number; left?: number; lots?: Record<string, LotObj[]>; kept?: Record<string, LotObj[]> } = {}) => {
+      let t = 0, asks = 0; const lots = o.lots ?? { [H]: objs };
+      const v = await autoOut({ log: () => text, now: () => t, sleep: async ms => { t += ms; }, state: async () => { asks++; return `recloud: instate lot=${H} clouded=${o.clouded ?? 1} sliced=0`; }, live: async () => o.left ?? 0 }, lots, o.kept ?? {}, 20);
+      return { v, asks, lots };
+    };
+    const none = /^FAIL: hollow repro: recloud-first: no natural recloud-auto out line/;
+    const ok = await run(forced + nat); assert.ok(ok.v.startsWith(`recloud-first: PASS recloud out lot=${H} `)); assert.equal(ok.asks, 1);
+    for (const l of ['', forced, `ts3fixes: recloud-auto: lot=${H} stays answer=x\n`, nat + back, nat + 'ts3fixes: recloud: world quit with 1\n']) { const r = await run(l); assert.match(r.v, none, l); assert.equal(r.asks, 0, 'nothing asked, the trigger is not silenced'); }
+    const again = await run(nat, { clouded: 0 }); assert.match(again.v, none, 'paged in again'); assert.equal(again.asks, 1, 'each line asked once');
+    assert.match((await run(nat, { left: 2 })).v, none, 'still lists its objects');
+    assert.match((await run(nat, { lots: {} })).v, none, 'a lot nobody censused');
+    // the next save (--path-loads: its census rows are the reload reference): still out, no new line, lists nothing now
+    const kept = {}; await run(nat, { kept }); const next = await run(nat, { lots: { [H]: [] }, kept });
+    assert.match(next.v, /^recloud-first: PASS /); assert.deepEqual(next.lots[H], objs, 'rows from when it was in');
+    const now = [objs[0], { id: '9', type: 'Lamp' }], inAgain = await run(nat + back + nat, { lots: { [H]: now }, kept: {} }); assert.deepEqual(inAgain.lots[H], now); }
+  { const src = readFileSync(import.meta.filename, 'utf8'); // wired in front of every forced op and camera move
+    assert.match(src, /async function putOut\([^\n]*\n  if \(values\['recloud-auto'\]\) return waitAuto\(/); assert.match(src, /lots, autoKept\);\n  deadline \+= /); }
   { const L = '0x08F3005501B73BF0', o = (id: string, type = 'Chair') => ({ id, type }), rock = 'Sims3.Gameplay.Objects.SpaceRock';
     const cl = (n: number, l = L) => `cloudedborn: spawngate cleared ${n} oneshot 0 native-drop=${n} lot=${l} via=recloud kept=0 hh=0 sum=${n}\n`;
     const il = (ids: string, total = ids.split(',').length, round = 1) => `cloudedborn: spawngate ids lot=${L} round=${round} total=${total} ids=${ids}\n`;
@@ -2831,7 +2891,7 @@ const CASES: Case[] = [
     try {
       before = placed ? await censusPlaced(placed) : undefined; // pages the placed lot in; save() puts it out again
       if (values['recloud-first']) {
-        from = logSize();
+        from = values['recloud-auto'] ? 0 : logSize(); // the trigger may have taken the lot out before the save before
         lots = await takeLotCensus(ag); // the save before left every lot in
         const v = await putOut(undefined, lots); if (!v.startsWith('recloud-first: PASS')) throw new Error(`reload-on: ${v}`);
         const lot = /recloud out lot=(0x[0-9A-F]{16}) /.exec(v)![1];
@@ -3246,7 +3306,20 @@ async function cameraOffLot(lot: string): Promise<boolean> {
   }
   return clear;
 }
+const autoKept: Record<string, LotObj[]> = {}; // --recloud-auto: each lot's census from when it was last in
+async function waitAuto(lots: Record<string, LotObj[]>): Promise<string> {
+  const t0 = Date.now();
+  await ag('set_speed', { speed: 'normal' }); // the trigger works only while the clock runs
+  const v = await autoOut({ sleep, now: Date.now, log: () => logFrom(Math.max(0, logSize() - (1 << 24))),
+    state: async lot => String((await ag('reflect_call', { path: 'Ts3Fixes.Fixes.CloudedBornCheck', args: [`recloud-instate:${lot}`] })).result),
+    live: async lot => { const r = await ag('list_objects', { lot: String(BigInt(lot)), limit: 100000, include_sims: false }); return r.ok && Array.isArray(r.result) ? r.result.length : Infinity; } }, lots, autoKept);
+  deadline += Date.now() - t0; // the wait is not the case's time
+  log(v);
+  cloudOut = /^recloud-first: PASS .*?recloud out lot=(0x[0-9A-F]{16}) /.exec(v)?.[1];
+  return v;
+}
 async function putOut(budgetS?: number, lots?: Record<string, LotObj[]>, first?: string, pos?: Map<string, PosMap>): Promise<string> {
+  if (values['recloud-auto']) return waitAuto(lots ?? await takeLotCensus(ag));
   const reread = lots && (async (lot: string) => {
     if (pos && !pos.has(lot)) pos.set(lot, await readPos(ag, lots[lot] ?? []));
     const now = (await ag('list_objects', { lot: String(BigInt(lot)), limit: 100000, include_sims: false })).result ?? [];
