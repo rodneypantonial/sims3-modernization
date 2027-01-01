@@ -588,7 +588,7 @@ console.log(`recloud wiring: ${WIRING.length} call sites ok, ${WIRING.length} mu
     ['trip resume: a GoHereWith walk is never cancelled', 'CloudedRecloudNpcCancel.cs', 'return "GoHereWithSituation";', 'return null;'],
     ['trip resume: the queue check is wired', 'CloudedRecloudNpcCancel.cs', 'int lost = RecloudCore.TripLostAt(visit, to, auto, above);', 'int lost = -1;'],
     ['trip resume: captured with the tied switch off', 'CloudedRecloudNpcCancel.cs', 'static bool TrCapture(Sim s, ulong lot)\n        {\n            try', 'static bool TrCapture(Sim s, ulong lot)\n        {\n            if (!ShortcutOn("cloudedrecloudtiedcancel")) return false;\n            try'],
-    ['npc cancel: a trip that cannot be pushed again is not cancelled', 'CloudedRecloudNpcCancel.cs', 'if (lost == null) { send.Add(c); continue; }', 'if (true) { send.Add(c); continue; }'],
+    ['npc cancel: a trip that cannot be pushed again is not cancelled', 'CloudedRecloudNpcCancel.cs', 'if (lost == null) { c.HeldAt = 0; send.Add(c); continue; }', 'if (true) { c.HeldAt = 0; send.Add(c); continue; }'],
     ['npc cancel: one held Sim means nobody is cancelled', 'CloudedRecloudNpcCancel.cs', 'if (late == 0 && held == 0)', 'if (late == 0)'],
     ['npc cancel: an unreadable queue holds', 'CloudedRecloudNpcCancel.cs', 'catch (Exception x) { lost = "unreadable:" + x.GetType().Name; }', 'catch (Exception x) { lost = null; }'],
     ['npc cancel: a held lot is asked again', 'CloudedRecloudNpcCancel.cs', '(sent + wait + held > 0 ? " (retry)" : "")', '(sent + wait > 0 ? " (retry)" : "")'],
