@@ -261,7 +261,8 @@ namespace Ts3Fixes
     // Single take driver, sim thread only.
     public sealed class PwTakeRun
     {
-        public const int kTakeMs = 60000, kDropMs = 15000, kOwedMs = 1000, kOwedMaxMs = 60000;
+        // under the frozen steps' cap (FrozenPageOutCore.kCapUs, 30 s): the take ends as its own Cap and is counted, not as a cancel
+        public const int kTakeMs = 25000, kDropMs = 15000, kOwedMs = 1000, kOwedMaxMs = 60000;
         struct Wait { public int Drops, Hits; public long Until; }
 
         readonly IPwGame G;
@@ -483,7 +484,7 @@ namespace Ts3Fixes
             if (mP != was && e != PwEvent.Done) mTakeWhy = was + "-" + e;
             if (was == PwPhase.Compare && (e == PwEvent.Done || e == PwEvent.Differs) && mPend == PwEvent.More)
                 Counts.Shadow(mLot, mS.Answer == PwEvent.Differs, e == PwEvent.Done, mCause, mFacts, mCtx, mEnded);
-            if (mP == PwPhase.Compare && was != mP) try { mStart = G.LiveMs(); } catch (Exception ex) { Threw(ex); }   // its own 60 s
+            if (mP == PwPhase.Compare && was != mP) try { mStart = G.LiveMs(); } catch (Exception ex) { Threw(ex); }   // its own kTakeMs
             if (mP == PwPhase.End) Finish(was, e);
         }
 

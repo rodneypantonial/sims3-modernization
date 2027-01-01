@@ -21,7 +21,7 @@ function run(text: string, tag: string, take = join(SRC, 'CloudedPwTake.cs'), ke
 }
 
 // wiring: the switch ships 0, every end of the frozen steps closes the take, no way on to EA's writer behind the switch
-const R = read('CloudedRecloud.cs') + '\n' + read('CloudedIdentity.cs'), F = read('CloudedFrozenPageOut.cs'), G = read('CloudedPwAdapter.cs'), B = read('CloudedSaveBarrier.cs');
+const R = ['CloudedRecloud.cs', 'CloudedIdentity.cs', 'CloudedFrozenPageOut.cs', 'CloudedPwTake.cs', 'CloudedFrozenPageOutCore.cs'].map(read).join('\n'), F = read('CloudedFrozenPageOut.cs'), G = read('CloudedPwAdapter.cs'), B = read('CloudedSaveBarrier.cs');
 // the drop record: game code, so its order is pinned in the text; every wire has a mutant below that must break it
 const body = (t: string, head: string) => { const i = t.indexOf(head); return i < 0 ? '' : t.slice(i, t.indexOf('\n        }\n', i)); };
 type Pin = [string, (r: string, p: string) => boolean, string, string, 'r' | 'p'];
@@ -53,6 +53,8 @@ const pins: Pin[] = [
   ['a page-in finishes our own drop', r => body(r, 'static bool RcSliceFlush(').includes('if (PwFlush(id)) return true;'), 'if (PwFlush(id)) return true;', '', 'r'],
   ['a booking that throws stops no page-in', (_, p) => p.includes('catch (Exception) { mUnbooked[lot] = true; throw; }') && p.includes('return Dropping(lot) && !mUnbooked.ContainsKey(lot);'), 'mUnbooked[lot] = true; throw;', 'throw;', 'p'],
   ['paged in: nothing left to book', (_, p) => p.includes('public void Whole(ulong lot) { mOut.Remove(lot); mUnbooked.Remove(lot); }') && p.includes('if (sPwPort != null) sPwPort.Whole(lot);'), 'if (sPwPort != null) sPwPort.Whole(lot);', '', 'p'],
+  ['take cap under the freeze cap', r => Number(/kTakeMs = (\d+)/.exec(r)?.[1]) * 1000 < Number(/long kCapUs = (\d+)L/.exec(r)?.[1]), 'kTakeMs = 25000', 'kTakeMs = 60000', 'r'],
+  ['a cancel from the drive keeps its reason', r => /why = why \?\? late;\n\s*PwLeave\(id, why\);[^\n]*\n\s*FpoFClear\(\);/.test(r), 'PwLeave(id, why);   // before', '// before', 'r'],
   ['record threw: refused', (_, p) => p.includes('return "drop-record-threw";'), 'return "drop-record-threw";', 'return null;', 'p'],
 ];
 const wires: [string, boolean][] = [
