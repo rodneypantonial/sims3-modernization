@@ -9,8 +9,9 @@ using System.Text;
 namespace Ts3Fixes
 {
     // The list compares names only: a mod or a store item can ship a type of the same full name. The type, its element type and
-    // its generic arguments must each come from one of EA's assemblies: the very ones given, or the one of the given name.
-    // Not caught: a core mod that replaces an EA DLL keeps its assembly name.
+    // its generic arguments must each come from one of EA's assemblies: the very ones given, or the only loaded one of the given name.
+    // Not caught: a mod's assembly that is alone under that name (a core mod that replaces an EA DLL too). The code knows the store
+    // assembly's content for 1.67 only (AutShadow kShaOther), and its MVID survives a rewrite.
     public sealed class PwEaTypes
     {
         readonly string mName; readonly Assembly[] mKnown;
@@ -27,9 +28,23 @@ namespace Ts3Fixes
         bool Ask(Type t)
         {
             if (t.IsArray) return From(t.GetElementType());
-            if (Array.IndexOf(mKnown, t.Assembly) < 0 && t.Assembly.GetName().Name != mName) return false;
+            if (Array.IndexOf(mKnown, t.Assembly) < 0 && !Only(t.Assembly)) return false;
             if (t.IsGenericType) foreach (Type a in t.GetGenericArguments()) if (!From(a)) return false;
             return true;
+        }
+
+        // the one loaded assembly of the name; two of them: neither, nothing tells which is EA's. Read at each new type: it can load late
+        bool Only(Assembly a)
+        {
+            if (a.GetName().Name != mName) return false;
+            Assembly one = null;
+            foreach (Assembly b in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                if (b.GetName().Name != mName) continue;
+                if (one != null) return false;
+                one = b;
+            }
+            return one == a;
         }
     }
 

@@ -2291,24 +2291,27 @@ namespace Ts3Fixes
             if (stepped && why == null)
             {
                 yield return true;   // F step 5 ends here; the rest (gates, native begin, seed, write, detach) is one step: the native write is S7
-                if (why == null && PwOn())
+                // partial and hull lots go to EA's writer. shortcut: until it is known whether PwPackNat.Row marks a row partial (RkRegister / RkArm)
+                if (why == null && PwOn() && !(rkKept != null || RkOn(id) || rkDrop.Exists(RcIsHull)))
                 {
-                    // our own page writer: the lot goes out through it or stays loaded, EA's writer is not its fallback
+                    // our own page writer. Refused before its release step: EA's writer below takes the lot in this same step. Later: the lot stays loaded
                     PwLot pl = new PwLot();
                     pl.Lot = lot; pl.Vector = vector; pl.Kinds = kinds;
-                    // shortcut: partial and hull lots are refused until it is known whether PwPackNat.Row marks a row partial (RkRegister / RkArm)
-                    bool part = rkKept != null || RkOn(id) || rkDrop.Exists(RcIsHull);
                     pl.Record = delegate { return RcDropFacts(id, lot, vector, kept, before, pose, fieldRefs); };
                     pl.Rows = delegate (RcSlice s) { s.Same = s.Same && !RecloudCore.SavePageIn(CloudedIc.PagedState(Lo(id), Hi(id))); s.Stepped = stepped; RcDropRecord(s, rkDrop, null, null, "own-page"); s.Drop = rkDrop; RcDropDue(s); RcDropOut(s, rkDrop); };
-                    pl.Gates = delegate { if (part) return "partial-lot"; ohSeen.Write = true; int pr = RtGameOp(id) ? RtRingGate(lot, CloudedCore.kCloudable) : CloudedCore.kCloudable; return RcStale(id, vector, swGen) ?? FlRefusal(lot) ?? (pr == CloudedCore.kCloudable ? null : CloudedCore.Name(pr)) ?? OhRefusal(lot, rkDrop, kept, ohSeen) ?? RcTaskRefusal(id, kinds, sHsKeepPort.ContainsKey(id) ? rkKept : null); };
+                    pl.Gates = delegate { ohSeen.Write = true; int pr = RtGameOp(id) ? RtRingGate(lot, CloudedCore.kCloudable) : CloudedCore.kCloudable; return RcStale(id, vector, swGen) ?? FlRefusal(lot) ?? (pr == CloudedCore.kCloudable ? null : CloudedCore.Name(pr)) ?? OhRefusal(lot, rkDrop, kept, ohSeen) ?? RcTaskRefusal(id, kinds, sHsKeepPort.ContainsKey(id) ? rkKept : null); };
                     pl.Release = delegate { return RcIdsStale(id, ci, 0) ?? RcOwnRecheck(id, lot, vector, pageVec, page, kinds) ?? RhRecloudGate(lot) ?? AcRefusal(lot) ?? RtStay(id, RtNpcHold(lot)) ?? CiOutGate(lot, ci); };   // Release, Confirm and Swap are one call: nothing yields between this and the row
                     pl.Confirm = delegate { return AcRunning(lot, vector); };
-                    string pw = PwBegin(pl);
+                    string no = PwBegin(pl), pw = no;
                     if (pw == null) { while (PwStep()) yield return true; pw = sPwPlay.Result; }
-                    if (pw != "written") c[kRcRefused]++;
                     if (pw == "stays" && sPwPlay.A.Reason != null) pw += ": " + sPwPlay.A.Reason;   // the queues read "(retry)" / "(stays)" in the answer, as on EA's path
+                    if (!PwToEa(id, no))
+                    {
+                    if (pw != "written") c[kRcRefused]++;
                     ans[0] = "recloud: " + (pw == "written" ? "own page" : "recloud refused") + " lot=0x" + id.ToString("X16") + ": own-page " + pw;
                     yield break;
+                    }
+                    DiagLine("pw-own lot=0x" + id.ToString("X16") + " to EA's writer: " + pw);
                 }
                 RcLapBegin();
                 long genNow = 0;   // 0 = not read in this step

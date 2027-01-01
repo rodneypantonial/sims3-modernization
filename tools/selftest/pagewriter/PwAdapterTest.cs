@@ -167,6 +167,9 @@ static class T
         Ok(!ea.From(typeof(PwEaTypes)) && ea.From(typeof(Dictionary<string, List<int[]>>)), "the given assembly, not another");
         Ok(ea.From(store) && !ea.From(prefix), "the name is exact, not a prefix");
         Ok(!ea.From(same), "the kept answer");
+        Type second = Fake("Sims3StoreObjects", "S2");
+        ea = new PwEaTypes("Sims3StoreObjects", typeof(object).Assembly);
+        Ok(!ea.From(store) && !ea.From(second) && ea.From(typeof(string)), "two assemblies of the name: neither");
     }
 
     static void KeepLists()
@@ -197,8 +200,29 @@ static class T
         Ok(q.Calls.FindAll(c => c == "recseal").Count == seals && Last(q).Contains("type-unproven"), "the type rule is back: " + Last(q));
     }
 
+    // who may write the lot after a take that did not
+    static void ToEa()
+    {
+        Port p = new Port(); p.NotReady = "x"; PwPlay y = new PwPlay(p); Ok(y.Begin(1) == null && !y.ToEa(1, null), "not while the take is open");
+        while (y.Open) y.Step();
+        Ok(y.Result == "stays" && y.ToEa(1, null), "refused at the open: EA's writer");
+        Ok(y.WaitMs(1) > 0 && y.HoldMs(1) == 0, "our pause does not hold the lot");
+        string no = y.Begin(1); Ok(no == "pause" && y.ToEa(1, no), "in the pause: EA's writer at once");
+        Ok(!y.ToEa(1, "household") && !y.ToEa(1, "unclosed") && !y.ToEa(1, "busy") && !y.ToEa(1, "begin-X"), "other answers keep the lot in");
+        p = new Port(); p.GateNo = "g"; y = Run(p); Ok(y.Result == "stays" && y.ToEa(1, null), "refused by the gates: EA's writer");
+        p = new Port(); p.ReleaseNo = "r"; y = Run(p); no = y.Begin(1);
+        Ok(y.Result == "stays" && !y.ToEa(1, null) && no == "pause" && !y.ToEa(1, no) && y.HoldMs(1) > 0, "refused in the release: never, also in the pause");
+        p.Ms += 700000; p.ReleaseNo = null; p.NotReady = "x"; Ok(y.Begin(1) == null, "asked again"); while (y.Open) y.Step();
+        Ok(y.ToEa(1, null), "a later take refused before its release");
+        p = new Port(); p.ReleaseNo = "r"; p.ReattachLoses = 1; y = Run(p); Ok(y.Broken(1) && !y.ToEa(1, null) && !y.ToEa(1, "pause") && y.HoldMs(1) > 0, "ids owed: never");
+        foreach (PwEvent e in new PwEvent[] { PwEvent.Save, PwEvent.Travel, PwEvent.Household })
+        { p = new Port(); y = new PwPlay(p); y.Begin(1); y.Step(); y.Abort(1, e, "s"); Ok(!y.Open && !y.ToEa(1, null), e + " stop: never"); }
+        y = Run(new Port()); Ok(y.Result == "written" && !y.ToEa(1, null), "written: never");
+    }
+
     static int Main()
     {
+        ToEa();
         Port p = new Port(); PwPlay y = Run(p);
         Ok(y.Result == "written", "whole take: " + Last(p));
         Ok(Last(p).StartsWith("pw-own lot=0x0000000000000001 result=written reason=- longest=3.0 total=") && Last(p).EndsWith(" bytes=1234"), "log line " + Last(p));

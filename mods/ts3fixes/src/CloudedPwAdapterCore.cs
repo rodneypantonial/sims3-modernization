@@ -287,7 +287,8 @@ namespace Ts3Fixes
             return Final(lot, false);   // last: the gates run game code
         }
 
-        public PwEvent Release(ulong lot) { string no = P.Release(lot); return no == null ? PwEvent.Done : No(PwEvent.Refused, no); }
+        public bool Released;   // this take got to its release step, whatever that answered
+        public PwEvent Release(ulong lot) { Released = true; string no = P.Release(lot); return no == null ? PwEvent.Done : No(PwEvent.Refused, no); }
 
         public PwEvent Confirm(ulong lot)
         {
@@ -346,7 +347,7 @@ namespace Ts3Fixes
         public void Log(string line) { P.Log(line); }
     }
 
-    // One take in play. Where the take asks for EA's writer the lot stays loaded instead and is tried again after a pause.
+    // One take in play. Where the take asks for EA's writer ToEa says whether EA's may take the lot now, else it stays loaded for another try after a pause.
     public sealed class PwPlay
     {
         struct Hold { public int N; public long Until; }
@@ -355,6 +356,7 @@ namespace Ts3Fixes
         public readonly PwAdapter A;
         public readonly PwTakeRun Run;
         readonly Dictionary<ulong, Hold> mHold = new Dictionary<ulong, Hold>();
+        readonly List<ulong> mAfter = new List<ulong>();   // the last take ended after its release began and left the lot in: only our writer tries again
         ulong mLot;                 // 0 = no take of ours is open
         long mT0, mLongest;
         bool mToEa;
@@ -380,7 +382,7 @@ namespace Ts3Fixes
             Hold h;
             if (mLot != 0) return "busy";
             if (mHold.TryGetValue(lot, out h) && P.LiveMs() < h.Until) return "pause";
-            A.Shadow = shadow;
+            A.Shadow = shadow; A.Released = false;
             if (!Run.Begin(lot, shadow)) return Run.Why;
             mLot = lot; mT0 = P.NowUs(); mLongest = 0; mToEa = false;
             return null;
@@ -393,6 +395,17 @@ namespace Ts3Fixes
             long ms = Run.WaitMs(lot, false);
             if (mHold.TryGetValue(lot, out h)) ms = Math.Max(ms, h.Until - P.LiveMs());
             return ms;
+        }
+
+        // as WaitMs, but 0 when EA's writer may take the lot during our pause
+        public long HoldMs(ulong lot) { return Open || Run.Unclosed || Broken(lot) || mAfter.Contains(lot) ? WaitMs(lot) : 0; }
+
+        // May EA's writer take this lot now, in the step in which Begin said no or the take ended? begun: what Begin answered.
+        // Only if nothing of ours is open and the take never got to its release. Not after a stop: the lot, a save or a trip wants it in.
+        public bool ToEa(ulong lot, string begun)
+        {
+            if (Open || Run.Unclosed || Broken(lot) || mAfter.Contains(lot) || P.LotOut(lot)) return false;
+            return begun == "pause" || begun == null && Run.LastEnd == PwEnd.Retry;
         }
 
         public bool Broken(ulong lot) { return Run.Broken(lot); }   // no writer, EA's included
@@ -420,7 +433,7 @@ namespace Ts3Fixes
             long t = P.NowUs();
             if (mLot != 0 && (lot == 0 || lot == mLot) && A.Reason == null) A.Reason = name;
             Run.Abort(lot, why);
-            if (why == PwEvent.Load) { mHold.Clear(); mDangleSeen = 0; }   // the game clears its count at a load
+            if (why == PwEvent.Load) { mHold.Clear(); mAfter.Clear(); mDangleSeen = 0; }   // the game clears its count at a load
             After(t);
             if (why == PwEvent.Load) A.WorldGone();
         }
@@ -435,6 +448,8 @@ namespace Ts3Fixes
             if (Run.Phase != PwPhase.Idle) return;
             PwEnd end = Run.LastEnd;
             Result = end == PwEnd.Kept ? "written" : end == PwEnd.Half ? "half" : "stays";
+            mAfter.Remove(mLot);
+            if (A.Released && end != PwEnd.Kept) mAfter.Add(mLot);
             if (end == PwEnd.Kept || end == PwEnd.Half) mHold.Remove(mLot);
             else if (mToEa)
             {
