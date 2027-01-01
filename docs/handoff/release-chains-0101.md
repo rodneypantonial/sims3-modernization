@@ -20,8 +20,8 @@ Do not copy the files into the watchdog backlog: the path to chain.ts is relativ
 | release-0101-12 | 2 | 9 | 194 | no | rabbithole-cloud-1231-ea, rabbithole-resort-1231-ea, homes-at-load-1231-ea, homewake-force-1231-ea169 |
 | release-0101-13 | 2 | 6 | 232 | no | homewake-matrix-1231-ea, recloud-gap-detach-1231-ea, proof-routetied-cancel-0101-ea |
 | release-0101-14 | 2 | 1 | 110 | no | proof-routetied-cancel-0101-ea |
-| release-0101-15 | 2 | 2 | 197 | no | clouding-recskip-count-rerun1-1224, clouding-recskip-gates-rerun1-1224 |
-| release-0101-16 | 1 | 2 | 55 | no | clouding-several-switch-0101-ea, clouding-edit-town-0101-ea |
+| release-0101-15 | 2 | 1 | 108 | no | clouding-recskip-gates-rerun1-1224 |
+| release-0101-16 | 1 | 2 | 65 | yes | clouding-several-switch-0101-ea, clouding-edit-town-0101-ea |
 
 Group 1: 76 jobs, 1405 min. Group 2: 24 jobs, 1145 min. Minutes come from release-queues-0101.md and release-queue-state-1231.md; for the npc and routetied jobs they are time limits.
 The three jobs added on `bugfix/release-audit-0101` go at the end of release-0101-06 (87 min free); what does not fit goes to 09 (84 min free) or 04 (111 min free).
@@ -55,4 +55,4 @@ After the merge of `bugfix/release-gaps-0101`: queue, save-matrix, final-repin, 
 
 ## Added later
 
-clouding-several-switch-0101-ea and clouding-edit-town-0101-ea (audit branch) are in release-0101-16: about 55 min (estimates), job limits 145 and 150 min. Not in the group totals above.
+clouding-several-switch-0101-ea and clouding-edit-town-0101-ea (audit branch) are in release-0101-16: about 65 min (estimates), job limits 175 and 150 min. Not in the group totals above.

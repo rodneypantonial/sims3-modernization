@@ -43,10 +43,10 @@ The first column is the plan's grouping. The files that run are `tools/harness/c
 | 10 (172 min, 9 jobs) | old chain 7: visit-home-rerun1, clouding-off-l1-rerun1, alarmcarry | 6 | 118 m | late proofs | final |
 | 10 | recloud-gap-detach-1231-ea | 3 jobs | 54 e | gap detach, ships off | final |
 | 11 (50 min, 2 jobs) | proof-routetied-cancel-0101-ea | sv-proof-routecancel, sv-proof-tiedcancel | 50 e (limit 110 each) | route and tied cancel; both switches ship off, the repros set them to true and read them | final |
-| release-0101-15 (197 min limits, 2 jobs, last) | clouding-recskip-count-rerun1-1224, clouding-recskip-gates-rerun1-1224 | recskip-count-1224, recskip-gates-1224 | limit 91, 106 | records skipped on a new game, and the page-in gates of the player paths; RecordSkip ships off, the jobs set it on | OPEN |
-| release-0101-16 (about 55 min estimate, 2 jobs) | clouding-several-switch-0101-ea, clouding-edit-town-0101-ea | clouding-several-switch, clouding-edit-town | 30 e, 25 e (limit 145, 150) | several lots back at once and a family switch; edits in Edit Town with lots clouded before the entry | OPEN |
+| release-0101-15 (108 min limit, 1 job, last) | clouding-recskip-gates-rerun1-1224 | recskip-gates-1224 | limit 108 | records skipped on a new game, and the page-in gates of the player paths; RecordSkip ships on in the managed code (kCloudedRecordSkip); the job sets it and the ini key and reads it back | OPEN |
+| release-0101-16 (about 65 min estimate, 2 jobs) | clouding-several-switch-0101-ea, clouding-edit-town-0101-ea | clouding-several-switch, clouding-edit-town | 40 e, 25 e (limit 175, 150) | several lots back at once and a family switch; edits in Edit Town with lots clouded before the entry | OPEN |
 
-release-0101-15: pins and the version line `^ts3native OPEN ` are OPEN; final-repin-1231.js pins both queues with the rest.
+release-0101-15: pins and the version line `^ts3native OPEN ` are OPEN; final-repin-1231.js pins the queue with the rest.
 Open work (recskip, Steam travel, FloorOwnerScrub queues): `release-gaps-0101.md`.
 
 ## Steam 1.67, Alienware: 13 jobs in existing queues, all need the final Steam set (asi, ini, fixes, agent)
