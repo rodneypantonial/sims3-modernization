@@ -606442,5 +606442,707 @@
         "note": "the EA bug: the household interaction is gone"
       }
     ]
+  },
+  {
+    "id": "far-visit-arm-on",
+    "bug": "far visit arm ships ON (unloaddesimfar): an unseen NPC visiting a clouded venue must stay a far record",
+    "fix": "ts3fixes CloudedTeleportGate.cs TgRefuse at every placement site, TgState (Clouded / Unloading / Loading / Loaded), PlaceSim backstop; far arm TgTripStart (H1) / TgRouteStart (DoRoute) / TgFarTake (FX-1 v2 TakeForUnload reason 5)",
+    "save": "menu",
+    "note": "NOT RUN. TEST FORCING: TeleportGateCheck trip forces NPC pick and order; autonomy-chosen visits are not covered. far-held prints lot=0, so far-take/far-arrive prove the lot. Save/load not covered (follow-up).",
+    "expect": "switch on; far-take + far-arrive for the named NPC and lot; lot clouded; NPC not rebuilt; back once after the lot is paged in",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "born lots right after load (1206: Play pages in every NPC home since 6b53d70d2, so left 0 after Play is valid; a bare re-cloud follows so later steps keep born rows)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks ",
+        "soft": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "farsim": true,
+          "farsimshadow": false,
+          "farsimt3": true,
+          "farhold": true,
+          "farsimt4": true,
+          "farsimoneinst": true,
+          "farsimnraas": true
+        },
+        "waitS": 2,
+        "note": "docs/410 S1: farsimoneinst + farsimnraas are far-first gate inputs; docs/385 gate: far stack on (farsim, farsimt3, farhold, farsimt4; shadow off); unloaddesimfar + unloaddesim are on in the package"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 40,
+        "mustMatch": "farsim: shadow started, model v",
+        "note": "live far driver (sFs) up"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "mustMatch": "^clouded-desim: far state on=True ",
+        "note": "switch read-back"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "secondpass"
+          ]
+        },
+        "note": "second pass done before any pick (TODO: until.cmd args copied from save-join-saveas-sv)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "secondpass"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^secondpass .* done=True$"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.TeleportGateCheck",
+          "args": [
+            "pick"
+          ]
+        },
+        "note": "setup fault = HOLLOW: no unseen far-takeable NPC",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.TeleportGateCheck",
+            "args": [
+              "pick"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^tpgate: pick sim="
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180,
+          "hollow": "no unseen NPC (TgNoNpc: seen/busy/near camera)"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.TeleportGateCheck",
+          "args": [
+            "trip"
+          ]
+        },
+        "waitS": 15,
+        "mustMatch": "^tpgate: trip sim=.+ lot=0x[0-9A-F]{16} queued=True farpick=(True|False)$",
+        "keep": {
+          "NPC": "/trip sim=(.+) lot=/",
+          "LOT": "/lot=(0x[0-9A-F]{16}) queued/"
+        },
+        "note": "TEST FORCING: the harness picks NPC and lot and queues EA VisitCommunityLot; the take is the shipped path. A visit chosen by autonomy is NOT covered"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "clouded-tpgate: far-take sim={{NPC}} lot={{LOT}} travel=[0-9]+min where=test VisitCommunityLot"
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "clouded-tpgate: far-take sim={{NPC}} lot={{LOT}} travel=[0-9]+min where=test VisitCommunityLot"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: ts3fixes: clouded-tpgate: far-take "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60
+        },
+        "note": "named NPC taken for named lot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.TeleportGateCheck",
+          "args": [
+            "lot"
+          ]
+        },
+        "note": "lot clouded, NPC held as far record",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.TeleportGateCheck",
+            "args": [
+              "lot"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^tpgate: lot={{LOT}} state=clouded sim={{NPC}} alive=False farheld=True$"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "fast"
+        }
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "clouded-tpgate: far-arrive sim={{NPC}} lot={{LOT}} state=clouded"
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "clouded-tpgate: far-arrive sim={{NPC}} lot={{LOT}} state=clouded"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: ts3fixes: clouded-tpgate: far-arrive "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "travel 1-120 sim-min"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "fast"
+        },
+        "waitS": 90,
+        "note": "minutes after the arrival"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.TeleportGateCheck",
+          "args": [
+            "lot"
+          ]
+        },
+        "mustMatch": "^tpgate: lot={{LOT}} state=clouded sim={{NPC}} alive=False farheld=True$",
+        "note": "still clouded, still not rebuilt"
+      }
+    ]
+  },
+  {
+    "id": "far-visit-arm-off",
+    "bug": "far visit arm ships ON (unloaddesimfar): an unseen NPC visiting a clouded venue must stay a far record",
+    "fix": "control: unloaddesimfar off",
+    "save": "menu",
+    "note": "NOT RUN. Same TEST FORCING trip, switch off: no far-take line for this NPC.",
+    "expect": "far state on=False; no far-take for the named NPC",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "born lots right after load (1206: Play pages in every NPC home since 6b53d70d2, so left 0 after Play is valid; a bare re-cloud follows so later steps keep born rows)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks ",
+        "soft": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "farsim": true,
+          "farsimshadow": false,
+          "farsimt3": true,
+          "farhold": true,
+          "farsimt4": true,
+          "farsimoneinst": true,
+          "farsimnraas": true
+        },
+        "waitS": 2,
+        "note": "docs/410 S1: farsimoneinst + farsimnraas are far-first gate inputs; docs/385 gate: far stack on (farsim, farsimt3, farhold, farsimt4; shadow off); unloaddesimfar + unloaddesim are on in the package"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 40,
+        "mustMatch": "farsim: shadow started, model v",
+        "note": "live far driver (sFs) up"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "unloaddesimfar": false
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "mustMatch": "^clouded-desim: far state on=False ",
+        "note": "switch read-back off"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "secondpass"
+          ]
+        },
+        "note": "second pass done before any pick (TODO: until.cmd args copied from save-join-saveas-sv)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "secondpass"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^secondpass .* done=True$"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.TeleportGateCheck",
+          "args": [
+            "pick"
+          ]
+        },
+        "note": "setup fault = HOLLOW: no unseen far-takeable NPC",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.TeleportGateCheck",
+            "args": [
+              "pick"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^tpgate: pick sim="
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180,
+          "hollow": "no unseen NPC (TgNoNpc: seen/busy/near camera)"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.TeleportGateCheck",
+          "args": [
+            "trip"
+          ]
+        },
+        "waitS": 15,
+        "mustMatch": "^tpgate: trip sim=.+ lot=0x[0-9A-F]{16} queued=True farpick=(True|False)$",
+        "keep": {
+          "NPC": "/trip sim=(.+) lot=/",
+          "LOT": "/lot=(0x[0-9A-F]{16}) queued/"
+        },
+        "note": "TEST FORCING: the harness picks NPC and lot and queues EA VisitCommunityLot; the take is the shipped path. A visit chosen by autonomy is NOT covered"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "fast"
+        },
+        "waitS": 90
+      }
+    ]
   }
 ]

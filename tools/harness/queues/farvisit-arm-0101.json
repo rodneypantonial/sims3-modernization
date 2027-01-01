@@ -1,0 +1,189 @@
+{
+  "note": "far visit arm game test (unloaddesimfar ships ON). TEST FORCING: the trip is queued by TeleportGateCheck; autonomy-chosen visits not covered. TODO: pins, gate branch.",
+  "stopQueueOnFail": false,
+  "rewind": "off",
+  "agentPackage": "game-copy/ts3agent.package.integration-1212d",
+  "regexCases": {
+    "^ts3fixes: settings on: (.*, )?kUnloadDesimFar(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedBorn, kUnloadDesimFar"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kUnloadDesimFarX"
+      ]
+    },
+    "clouded-desim: household-touched": {
+      "match": [
+        "ts3fixes: clouded-desim: household-touched sim=Ann Bee (refused)"
+      ],
+      "noMatch": [
+        "ts3fixes: clouded-desim: fade sim=Ann Bee kind=Human/Adult stash=0"
+      ]
+    },
+    "clouded-desim: far-order-bad": {
+      "match": [
+        "ts3fixes: clouded-desim: far-order-bad lot=0x0908001F397A8970 sim=Ann Bee (paged out before far confirm, must be 0)"
+      ],
+      "noMatch": [
+        "ts3fixes: clouded-desim: far-held sim=Ann Bee lot=0x0908001F397A8970"
+      ]
+    },
+    "far surface: error": {
+      "match": [
+        "ts3fixes: far surface: error NullReferenceException in TakeForUnload"
+      ],
+      "noMatch": [
+        "ts3fixes: far surface v2 on, models fs=2 fo=0"
+      ]
+    },
+    "farsimt4: .*must be 0": {
+      "match": [
+        "ts3fixes: farsimt4: 1 description(s) with no Sim after the save flush (must be 0)"
+      ],
+      "noMatch": [
+        "ts3fixes: farsimt4: Ann Bee is a placeholder on the home lot (T4)"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedA, kCloudedBorn, kCloudedZ",
+        "ts3fixes: settings on: kCloudedBorn",
+        "ts3fixes: settings on: kCastFill, kCloudedBorn, kCloudedVacant"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kCloudedBornX, kCloudedZ",
+        "ts3fixes: settings on: kCloudedBornX"
+      ]
+    },
+    "clouded: native fault": {
+      "match": [
+        "clouded: native fault 0xC0000005 at 0x00000000, step 'x'."
+      ],
+      "noMatch": [
+        "clouded: born list x lots=1"
+      ]
+    },
+    "clouded: fault in": {
+      "match": [
+        "clouded: fault in teardown (0x00AB5130)"
+      ],
+      "noMatch": [
+        "clouded: born list x lots=1"
+      ]
+    },
+    "clouded-tpgate: backstop sim=": {
+      "match": [
+        "ts3fixes: clouded-tpgate: backstop sim=Ann Lee lot=0x7D6F001A00D62480 state=clouded what=x (must be 0)"
+      ],
+      "noMatch": [
+        "ts3fixes: clouded-tpgate: refused sim=Ann Lee"
+      ]
+    },
+    "clouded-tpgate: ceiling sim=": {
+      "match": [
+        "ts3fixes: clouded-tpgate: ceiling sim=Ann Lee lot=0x7D6F001A00D62480 state=loading ms=60000 what=x (EA route)"
+      ],
+      "noMatch": [
+        "ts3fixes: clouded-tpgate: held sim=Ann Lee"
+      ]
+    },
+    "clouded-desim: far gate open$": {
+      "match": [
+        "ts3fixes: clouded-desim: far gate open"
+      ],
+      "noMatch": [
+        "ts3fixes: clouded-desim: far gate closed (first missing farhold)"
+      ]
+    }
+  },
+  "jobs": [
+    {
+      "id": "farvisit-on",
+      "note": "far arm on",
+      "asi": "game-copy/ts3native.asi.integration-1212d",
+      "iniBase": "game-copy/ts3native.ini.integration-1212d",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212d",
+      "agentPackage": "game-copy/ts3agent.package.integration-1212d",
+      "releaseDefaults": true,
+      "noiseCheck": false,
+      "save": "menu",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "scriptErrorsMax": 0,
+      "timeoutMin": 60,
+      "ini": {
+        "Clouded.Born": 1,
+        "Startup.DxDiagCache": 1,
+        "Clouded.Verbose": 0,
+        "Clouded.ReserveIds": 1,
+        "Clouded.KeepScriptState": 1,
+        "UserDiag.LinesPerPrefix": 8000,
+        "Far.Surface": 1
+      },
+      "run": {
+        "repro": "far-visit-arm-on"
+      },
+      "clearUserDirs": [
+        "ts3native/lw/clouded/skip"
+      ],
+      "logRequire": {
+        "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kUnloadDesimFar(, |$)": 1,
+        "clouded-desim: far gate open$": 1
+      },
+      "logForbid": {
+        "clouded-desim: household-touched": 0,
+        "clouded-desim: far-order-bad": 0,
+        "far surface: error": 0,
+        "farsimt4: .*must be 0": 0,
+        "clouded-tpgate: backstop sim=": 0,
+        "clouded-tpgate: ceiling sim=": 0,
+        "clouded: native fault": 0,
+        "clouded: fault in": 0
+      }
+    },
+    {
+      "id": "farvisit-off",
+      "note": "control: unloaddesimfar off",
+      "asi": "game-copy/ts3native.asi.integration-1212d",
+      "iniBase": "game-copy/ts3native.ini.integration-1212d",
+      "fixesPackage": "game-copy/ts3fixes.package.integration-1212d",
+      "agentPackage": "game-copy/ts3agent.package.integration-1212d",
+      "releaseDefaults": true,
+      "noiseCheck": false,
+      "save": "menu",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "scriptErrorsMax": 0,
+      "timeoutMin": 60,
+      "ini": {
+        "Clouded.Born": 1,
+        "Startup.DxDiagCache": 1,
+        "Clouded.Verbose": 0,
+        "Clouded.ReserveIds": 1,
+        "Clouded.KeepScriptState": 1,
+        "UserDiag.LinesPerPrefix": 8000,
+        "Far.Surface": 1
+      },
+      "run": {
+        "repro": "far-visit-arm-off"
+      },
+      "clearUserDirs": [
+        "ts3native/lw/clouded/skip"
+      ],
+      "logRequire": {},
+      "logForbid": {
+        "clouded-desim: household-touched": 0,
+        "clouded-desim: far-order-bad": 0,
+        "far surface: error": 0,
+        "farsimt4: .*must be 0": 0,
+        "clouded-tpgate: backstop sim=": 0,
+        "clouded-tpgate: ceiling sim=": 0,
+        "clouded: native fault": 0,
+        "clouded: fault in": 0
+      }
+    }
+  ]
+}
