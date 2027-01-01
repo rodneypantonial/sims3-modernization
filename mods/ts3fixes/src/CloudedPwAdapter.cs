@@ -70,12 +70,15 @@ namespace Ts3Fixes
 
             public int Doors(ulong lot, byte[] into) { return PwDoorsNat.Take(lot, into); }
             public bool IsDoor(ulong id) { return RcObj(id) is Sims3.Gameplay.Abstracts.Door; }
+            // lot entry +0x18 (byte 8) is the calculated door, +0x1C (byte 16) the override (lotfd.cpp LtFrontDoor)
+            public ulong EaDoor(ulong lot, int at) { return Sims3.SimIFace.World.GetLotFrontDoor(lot, at == 8 ? Sims3.SimIFace.eFrontDoorType.kFrontDoorTypeCalculated : Sims3.SimIFace.eFrontDoorType.kFrontDoorTypeOverride).Value; }
             public int NatOpen(ulong lot)
             {
                 if (Shadow) return Rec().Trapped(delegate { return PwShadowOpen(lot); }, false);
                 return Rec().Trapped(delegate { return PwNat.Open(lot); }, false);
             }
             public int NatStart(ulong[] ids) { return Rec().Trapped(delegate { return PwNat.Start(ids); }, false); }
+            public void ProvenPass() { mEa.Fresh(); }
             public bool Proven(Type t)
             {
                 if (mKeep == null) { int e = CloudedIc.Edition(); mKeep = new PwKeep(e == 1 ? PwKeepList.Steam167 : e == 2 ? PwKeepList.Ea169 : null); }   // retail 1.67: no table
@@ -336,6 +339,7 @@ namespace Ts3Fixes
                 return;
             }
             if (!sPwPlay.Open) return;
+            if (why == "frozen-timeout" && sPwPlay.Expire(why)) return;
             PwEvent e = why == "household" ? PwEvent.Household
                 : why == "quit" ? PwEvent.Quit : why == "lot-gone" ? PwEvent.LotGone : PwEvent.Arrive;
             sPwPlay.Abort(id, e, why ?? "cancelled");

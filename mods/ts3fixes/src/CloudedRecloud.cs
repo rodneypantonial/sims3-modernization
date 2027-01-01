@@ -2288,6 +2288,7 @@ namespace Ts3Fixes
                 ci = new CiWalk(lot); ci.Gen = ciGen; ci.Sims = ciSims;
                 while (!ci.Step(CbNowUs() + RecloudCore.kSliceBudgetUs)) yield return false;   // a household arrival or a save ends the freeze here
             }
+            bool pwRan = false;
             if (stepped && why == null)
             {
                 yield return true;   // F step 5 ends here; the rest (gates, native begin, seed, write, detach) is one step: the native write is S7
@@ -2303,7 +2304,9 @@ namespace Ts3Fixes
                     pl.Release = delegate { return RcIdsStale(id, ci, 0) ?? RcOwnRecheck(id, lot, vector, pageVec, page, kinds) ?? RhRecloudGate(lot) ?? AcRefusal(lot) ?? RtStay(id, RtNpcHold(lot)) ?? CiOutGate(lot, ci); };   // Release, Confirm and Swap are one call: nothing yields between this and the row
                     pl.Confirm = delegate { return AcRunning(lot, vector); };
                     string no = PwBegin(pl), pw = no;
-                    if (pw == null) { while (PwStep()) yield return true; pw = sPwPlay.Result; }
+                    if (pw == null) { pwRan = true; while (PwStep()) yield return true; pw = sPwPlay.Result; }
+                    // the step that ended the take had its own work: EA's gates, seed and write get the next one. All that they rest on is asked again below
+                    if (pwRan && pw != "written") yield return true;
                     if (pw == "stays" && sPwPlay.A.Reason != null) pw += ": " + sPwPlay.A.Reason;   // the queues read "(retry)" / "(stays)" in the answer, as on EA's path
                     if (!PwToEa(id, no))
                     {
@@ -2314,6 +2317,11 @@ namespace Ts3Fixes
                     DiagLine("pw-own lot=0x" + id.ToString("X16") + " to EA's writer: " + pw);
                 }
                 RcLapBegin();
+                if (PwWaitMs(id) > 0)   // partial and hull lots too: something of our writer may have been left open since the freeze began
+                {
+                    c[kRcRefused]++;
+                    ans[0] = "recloud: recloud refused lot=0x" + id.ToString("X16") + ": own page pause (retry)"; yield break;
+                }
                 long genNow = 0;   // 0 = not read in this step
                 List<ulong> now = RcLotIds(id);
                 List<ulong> lotAll = new List<ulong>(now);
@@ -2342,7 +2350,7 @@ namespace Ts3Fixes
                     ans[0] = "recloud: " + cl; yield break;
                 }
                 RcLap("walkstale");
-                if (why == null && pageSliced) why = RcPageRecheck(pageVec, lotAll, page);   // no yield from here to the write
+                if (why == null && (pageSliced || pwRan)) why = RcPageRecheck(pageVec, lotAll, page);   // no yield from here to the write
                 RcLap("pagerecheck");
                 if (why == null) FpoGlobalRelease(id, true);
                 RcLap("globalrelease");

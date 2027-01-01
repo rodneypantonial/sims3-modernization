@@ -30,16 +30,17 @@ sealed class Port : IPwPort, IPwWorld
     public bool Exempt(ulong l) { return House; } public bool Gone(ulong l) { return false; } public bool Dirty(ulong l) { return IsDirty; }
     public string Ready(ulong l) { return NotReady; }
     public IPwWorld World(ulong l, PwSnapCount c) { mCount = c; return this; }
-    public object BaseRecord(ulong l) { return this; } public ulong[] PageIds(ulong l) { return new ulong[] { 11 }; }
+    public object BaseRecord(ulong l) { return this; } public ulong[] Ids2; public ulong[] PageIds(ulong l) { return Ids2 ?? new ulong[] { 11 }; }
     public PwScript[] Scripts(ulong l) { C("scripts"); return NoScripts ? null : Script; }
     public int Doors(ulong l, byte[] b) { C("doors"); b[0] = 5; BitConverter.GetBytes(DoorA).CopyTo(b, 8); BitConverter.GetBytes(DoorB).CopyTo(b, 16); return DoorsRc; }
     public ulong DoorA, DoorB; public bool Door = true; public bool IsDoor(ulong i) { return Door; }
+    public ulong? EaA, EaB; public ulong EaDoor(ulong l, int at) { return at == 8 ? EaA ?? (DoorsRc == 0 ? 0 : DoorA) : EaB ?? (DoorsRc == 0 ? 0 : DoorB); }
     public int NatOpen(ulong l) { C("natopen"); return NatRc; } public int NatStart(ulong[] i) { C(i.Length == 1 && i[0] == 11 ? "natstart" : "natstart-ids"); return StartRc; }
     public int NatSlice() { C("natslice"); Ms += 3; Creates += Ring; return SliceNo != 0 ? SliceNo : NatLeft-- > 0 ? 1 : 0; }
     // the temp page: complete after a good seal, gone after a close, the page after the swap
     public int SliceNo, StartRc, NatLeft = 1, SealRc, Lost; public bool Temp;
     public int Queued; public int EaQueued() { return Queued; }
-    public string List; PwKeep mKeep; public bool Proven(Type t) { return List == null || (mKeep ?? (mKeep = new PwKeep(List))).Proven(t); }
+    public void ProvenPass() { C("types"); } public string List; PwKeep mKeep; public bool Proven(Type t) { return List == null || (mKeep ?? (mKeep = new PwKeep(List))).Proven(t); }
     public int[] Seals; int sealAt; public bool NatHand(int t, ulong l, byte[] d) { C("hand"); Packed = d; return true; } public int NatSeal(int t) { C("natseal"); int rc = Seals != null ? Seals[sealAt++] : SealRc; Temp = rc == 0; return rc; }
     public void NatClose() { C("natclose"); if (Temp && !Out) Lost++; Temp = false; }
     public string RecOpen(ulong l, RwsHasher h) { C("recopen"); mHash = h; mRec = 0; mOpen = true; return RecNo; }
@@ -167,7 +168,9 @@ static class T
         Ok(!ea.From(typeof(PwEaTypes)) && ea.From(typeof(Dictionary<string, List<int[]>>)), "the given assembly, not another");
         Ok(ea.From(store) && !ea.From(prefix), "the name is exact, not a prefix");
         Ok(!ea.From(same), "the kept answer");
+        ea.Fresh(); Ok(ea.From(store) && !ea.From(same), "one assembly of the name: as before");
         Type second = Fake("Sims3StoreObjects", "S2");
+        ea.Fresh(); Ok(!ea.From(store) && !ea.From(second) && ea.From(typeof(string)), "a second one loaded later: the kept yes is gone");
         ea = new PwEaTypes("Sims3StoreObjects", typeof(object).Assembly);
         Ok(!ea.From(store) && !ea.From(second) && ea.From(typeof(string)), "two assemblies of the name: neither");
     }
@@ -218,6 +221,17 @@ static class T
         foreach (PwEvent e in new PwEvent[] { PwEvent.Save, PwEvent.Travel, PwEvent.Household })
         { p = new Port(); y = new PwPlay(p); y.Begin(1); y.Step(); y.Abort(1, e, "s"); Ok(!y.Open && !y.ToEa(1, null), e + " stop: never"); }
         y = Run(new Port()); Ok(y.Result == "written" && !y.ToEa(1, null), "written: never");
+        p = new Port(); y = new PwPlay(p); long w = 0;
+        for (int i = 0; i < 3; i++)
+        {
+            p.Ms += w + 1; Ok(y.Begin(1) == null, "timeout round " + i); y.Step();
+            Ok(y.Expire("frozen-timeout") && !y.Open && y.Result == "stays" && y.ToEa(1, null) && y.ToEa(1, "pause") && y.HoldMs(1) == 0, "a frozen timeout: EA's writer may have the lot");
+            Ok(y.WaitMs(1) > w, "the pause grows with each timeout"); w = y.WaitMs(1);
+        }
+        Ok(!y.Expire("frozen-timeout"), "no take: nothing to end");
+        p = new Port(); y = new PwPlay(p); y.Begin(1);
+        for (int i = 0; i < 99 && y.Run.Phase != PwPhase.Detach; i++) y.Step();
+        Ok(y.Run.Phase == PwPhase.Detach && !y.Expire("frozen-timeout") && y.Open && y.HoldMs(1) >= 1, "after the swap: the drop is finished, not counted as a cap");
     }
 
     static int Main()
@@ -264,6 +278,7 @@ static class T
         c.Slice(PwPhase.Open, 1); c.Slice(PwPhase.Seed, 1); while (c.Slice(PwPhase.Managed, 1) == PwEvent.More) { }
         c.Slice(PwPhase.Seal, 1); Ok(c.Check(1) == PwEvent.Differs, "the next take compares again");
 
+        p = new Port(); Run(p); Ok(Count(p, "types") == 2, "loaded assemblies asked once per pass, not per object: " + Count(p, "types"));
         p = new Port(); p.DoorsRc = 0; Run(p); Ok(p.Packed == null, "no doors, no resource");
         foreach (bool second in new bool[] { false, true })
         {
@@ -272,6 +287,12 @@ static class T
             p = new Port(); if (second) p.DoorB = 12; else p.DoorA = 12; Stays(p, "doors-not-a-door", "a door outside the page"); Ok(!p.Calls.Contains("natopen"), "refused before the writer");
         }
         p = new Port(); p.DoorA = p.DoorB = 11; Run(p); Ok(p.Packed != null && p.Packed[8] == 11 && p.Packed[16] == 11, "both doors");
+        // both are doors of the page, in the wrong slots
+        p = new Port(); p.Ids2 = new ulong[] { 11, 12 }; p.DoorA = 12; p.DoorB = 11; p.EaA = 11; p.EaB = 12; Stays(p, "doors-other-door", "swapped slots"); Ok(!p.Calls.Contains("natopen") && !p.Calls.Contains("release") && p.Packed == null, "refused before the writer and the release");
+        p = new Port(); p.DoorA = 11; p.EaA = 0; Stays(p, "doors-other-door", "EA has no first door");
+        p = new Port(); p.DoorB = 11; p.EaB = 0; Stays(p, "doors-other-door", "EA has no second door");
+        p = new Port(); p.EaB = 11; Stays(p, "doors-other-door", "a door of EA's that we read as none");
+        p = new Port(); p.DoorsRc = 0; p.EaA = 11; Stays(p, "doors-other-door", "no record, but EA has a door");
         p = new Port(); p.DoorsRc = -1; Stays(p, "doors-unknown", "doors"); Ok(!p.Calls.Contains("natopen"), "doors refuse before the writer");
         p = new Port(); p.NotReady = "x"; Stays(p, "x", "not ready"); Ok(!p.Calls.Contains("base"), "ready first");
         p = new Port(); p.NatRc = -1; Stays(p, "native-open -1", "native");
@@ -344,6 +365,7 @@ static class T
         p = new Port(); p.SeedTwice = true; y = Run(p); Ok(y.Result == "written" && p.LastWas.Length == 3 && p.LastWas[1] == 8 && p.LastWas[0] == 7, "a second write stamps its record again");
         p = new Port(); p.List = "pagewriter-keep 1 x 1\nSystem.String"; p.Late = new Random(1); y = Run(p); Ok(y.Result == "stays" && !p.Out && Last(p).Contains("type-unproven System.Random"), "a record the seal adds is checked too " + Last(p));
         p = new Port(); p.InRelease = delegate { p.DoorA = 11; }; y = Run(p); Ok(y.Result == "stays" && !p.Out && Last(p).Contains("doors-changed"), "a door changed since the open " + Last(p));
+        p = new Port(); p.DoorA = 11; p.InRelease = delegate { p.EaA = 0; }; y = Run(p); Ok(y.Result == "stays" && !p.Out && Last(p).Contains("doors-other-door"), "EA names another door after the release " + Last(p));
         p = new Port(); p.DetachRc = 0; y = Run(p); Ok(y.Result == "half" && p.Halves == 1 && !p.Calls.Contains("drop") && Last(p).Contains("changed-before-detach"), "changed before detach");
         p = new Port(); p.DetachThrows = true; y = Run(p); Ok(y.Result == "half" && p.Halves == 1 && p.Calls.FindAll(delegate(string s) { return s == "detach"; }).Count == 1 && !p.Calls.Contains("drop"), "a detach that threw is not run again");
         p = new Port(); p.DropRc = -1; y = Run(p); Ok(y.Result == "half" && p.Halves == 1, "failed drop");

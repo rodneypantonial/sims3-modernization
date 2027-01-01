@@ -27,6 +27,8 @@ const R = ['CloudedRecloud.cs', 'CloudedIdentity.cs', 'CloudedFrozenPageOut.cs',
 const body = (t: string, head: string) => { const i = t.indexOf(head); return i < 0 ? '' : t.slice(i, t.indexOf('\n        }\n', i)); };
 type Pin = [string, (r: string, p: string) => boolean, string, string, 'r' | 'p'];
 const pins: Pin[] = [
+  ['each door slot asks its own type', (_, p) => p.includes('GetLotFrontDoor(lot, at == 8 ? Sims3.SimIFace.eFrontDoorType.kFrontDoorTypeCalculated : Sims3.SimIFace.eFrontDoorType.kFrontDoorTypeOverride).Value;'), 'at == 8 ?', 'at != 8 ?', 'p'],
+  ['a pass asks for newly loaded assemblies', (_, p) => p.includes('public void ProvenPass() { mEa.Fresh(); }'), 'mEa.Fresh();', '', 'p'],
   ['short page-in drops the booking, not whole', (_, p) => p.includes('static void PwInShort(ulong lot) { if (sPwPort != null && !sPwPort.LotOut(lot)) sPwPort.Whole(lot); }'), '!sPwPort.LotOut(lot)) sPwPort.Whole(lot);', '!sPwPort.LotOut(lot)) PwWhole(lot);', 'p'],
   ['short page-in reaches the adapter', r => r.includes('if (rc == 0) PwWhole(k.Id); else PwInShort(k.Id);'), 'else PwInShort(k.Id);', '', 'r'],
   ['entry before the game is read', r => { const b = body(r, 'static void RcDropThrew('), i = b.indexOf('sRcLots[s.Id] = r = RcLotFill(s.Rec ?? new RcLot(), s);'); return i > 0 && b.indexOf('RcObj(') > i && b.indexOf('sRsf.') > i; },
@@ -39,6 +41,10 @@ const pins: Pin[] = [
   ['own path: all of the row', r => /pl\.Rows = [^\n]*s\.Stepped = stepped; RcDropRecord\([^\n]*s\.Drop = rkDrop; RcDropDue\(s\); RcDropOut\(s, rkDrop\);/.test(r), 'RcDropDue(s); RcDropOut', 'RcDropOut', 'r'],
   ['partial lot: EA\'s writer', r => r.includes('if (why == null && PwOn() && !(rkKept != null || RkOn(id) || rkDrop.Exists(RcIsHull)))'), ' && !(rkKept != null || RkOn(id) || rkDrop.Exists(RcIsHull))', '', 'r'],
   ['to EA only when allowed', r => /if \(!PwToEa\(id, no\)\)\n\s*\{[^]{0,400}?yield break;\n\s*\}\n\s*DiagLine\("pw-own lot=[^\n]*\n\s*\}\n\s*RcLapBegin\(\);/.test(r), 'if (!PwToEa(id, no))', 'if (false)', 'r'],
+  ['EA\'s write not in the step that ended our take', r => r.includes('if (pwRan && pw != "written") yield return true;'), 'if (pwRan && pw != "written") yield return true;', '', 'r'],
+  ['page set asked again after our take', r => r.includes('(pageSliced || pwRan)) why = RcPageRecheck'), '(pageSliced || pwRan)', '(pageSliced)', 'r'],
+  ['our pause asked at the commit', r => /RcLapBegin\(\);\n\s*if \(PwWaitMs\(id\) > 0\)[^\n]*\n\s*\{[^}]{0,200}?yield break;/.test(r), 'if (PwWaitMs(id) > 0)   //', 'if (false)   //', 'r'],
+  ['a frozen timeout is no stop', (_, p) => p.includes('if (why == "frozen-timeout" && sPwPlay.Expire(why)) return;'), ' && sPwPlay.Expire(why)', '', 'p'],
   ['a cancel in the step: no writer', (_, p) => p.includes('return sFpoCancelWhy == null && sPwPlay.ToEa(id, no);'), 'sFpoCancelWhy == null && ', '', 'p'],
   ['our pause does not hold the lot', (_, p) => p.includes('PwOn() ? sPwPlay.HoldMs(id) : 0;'), 'sPwPlay.HoldMs(id)', 'sPwPlay.WaitMs(id)', 'p'],
   ['nothing before the row', (_, p) => { const b = body(p, 'public bool Swap('); const row = b.indexOf('if (!PwPackNat.Row(take, lot)) throw'), kid = b.indexOf('PwCheckCore.HasKid(snap,');
@@ -136,10 +142,15 @@ if (process.argv.includes('--mutate') && !bad) {
     ['no script gate at the seal', 'if (ScriptHit(lot)) return PwEvent.TaskCtx;\n                    if (', 'if ('],
     ['unknown doors pass', 'if (d < 0)', 'if (d < -9)'],
     ['door ids not checked', 'door != 0 && (', 'false && ('],
-    ['second door id not checked', 'at < 24; at += 8)', 'at < 16; at += 8)'],
+    ['second door id not checked', 'doors != null && at < 24;', 'doors != null && at < 16;'],
     ['door outside the page passes', 'Array.IndexOf(ids, door) < 0 || ', ''],
     ['any page object is a door', ' || !P.IsDoor(door)', ''],
-    ['empty doors stored', 'd == 0 ? null : doors', 'doors'],
+    ['empty doors stored', 'if (d == 0) doors = null;', ''],
+    ['door identity not asked at the open', 'if (!DoorsAsEa(lot, doors))', 'if (false)'],
+    ['door identity not asked after the release', 'if (!DoorsAsEa(lot, mDoors))', 'if (false)'],
+    ['second door not compared with EA', 'for (int at = 8; at < 24; at += 8) if (P.EaDoor', 'for (int at = 8; at < 16; at += 8) if (P.EaDoor'],
+    ['first door not compared with EA', 'for (int at = 8; at < 24; at += 8) if (P.EaDoor', 'for (int at = 16; at < 24; at += 8) if (P.EaDoor'],
+    ['no record passes unasked', 'bool DoorsAsEa(ulong lot, byte[] doors)\n        {\n', 'bool DoorsAsEa(ulong lot, byte[] doors)\n        {\n            if (doors == null) return true;\n'],
     ['no stamp', '!PwCheckCore.Stamp(mWorld, mSnap, first, n)', 'false'],
     ['second write keeps the old stamp', 'if (n == 1) {', 'if (n == -1) {'],
     ['records after the seal not counted', '+ P.RecCount() - mSealed', ''],
@@ -168,6 +179,8 @@ if (process.argv.includes('--mutate') && !bad) {
     ['shadow writer closed unanswered', 'if (!(Shadow && Posted)) P.NatClose();', 'P.NatClose();'],
     ['shadow throw reaches EA', 'Quiet(delegate { P.Log(Line(lot, "threw-"', 'throw; Quiet(delegate { P.Log(Line(lot, "threw-"'],
     ['shadow swallows a reset', 'if (x.GetType().Name == "ResetException") throw;', ''],
+    ['timeout without the take\'s own cap', 'if (mLot == 0 || !Run.Expire()) return false;', 'if (mLot == 0) return false; Run.Abort(mLot, PwEvent.Arrive);'],
+    ['an open take holds nothing', 'Open || Run.Unclosed ? Math.Max(1, WaitMs(lot))', 'Open || Run.Unclosed ? 0'],
     ['shadow without a time bound', 'else if (P.NowUs() - mT0 > kBoundUs)', 'else if (false)'],
     ['partial lot taken by the shadow', 'if (partial || mTake != 0)', 'if (mTake != 0)'],
     ['records sealed on every seal step', 'if (mSealed < 0)        //', 'if (true)        //'],
@@ -185,6 +198,7 @@ if (process.argv.includes('--mutate') && !bad) {
     ['check without the compare', 'if (!mNamed) return No(PwEvent.Differs, "check statics-not-compared");', ''],
     ['records of the seal unchecked', 'else if (no == null) no = Untyped();', ''],
     ['doors not read again', 'return No(PwEvent.Differs, "doors-changed");', '{ }'],
+    ['kept type answers not asked again', 'P.ProvenPass();\n', '\n'],
     ['type rule gone', 'if (!P.Proven(o.GetType())) return', 'if (false) return'],
     ['shadow gated by type', 'if (!Shadow && (no = Untyped()) != null)', 'if ((no = Untyped()) != null)'],
     ['no take gated by type', 'if (!Shadow && (no = Untyped()) != null)', 'if (false)'],
@@ -223,6 +237,8 @@ if (process.argv.includes('--mutate') && !bad) {
     ['the first of two passes', 'if (one != null) return false;', 'if (one != null) break;'],
     ['the last of two passes', 'if (one != null) return false;', ''],
     ['not compared', 'return one == a;', 'return false;'],
+    ['a kept yes outlives a second assembly', 'mLoaded = n; mTypes.Clear();', 'mLoaded = n;'],
+    ['loaded assemblies not counted', 'if (b.GetName().Name == mName) n++;', ';'],
   ];
   for (const [n, a, b] of keeps) {
     writeFileSync(kf, keep.replace(a, () => b));

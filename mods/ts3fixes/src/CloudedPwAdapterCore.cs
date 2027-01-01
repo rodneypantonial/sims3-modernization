@@ -24,9 +24,11 @@ namespace Ts3Fixes
         PwScript[] Scripts(ulong lot);              // objects of the page with a script task or context; null = unknown
         int Doors(ulong lot, byte[] into);          // 24 bytes of 07CD07EC: 1 taken, 0 none, below 0 unknown
         bool IsDoor(ulong id);
+        ulong EaDoor(ulong lot, int at);            // what EA's own getter names for the id at that byte of the record; 0 = none
         int NatOpen(ulong lot); int NatStart(ulong[] ids);   // 0 = done; the seed runs between them
         int NatSlice();                             // 1 more, 0 done, below 0 ended
         int EaQueued();                             // objects and tasks in EA's own writer; -1: not known
+        void ProvenPass();                          // before each pass that asks Proven: forgets answers a newly loaded assembly changed
         bool Proven(Type t);                        // compared equal with EA's writer on this edition (PwKeep)
         bool NatHand(int take, ulong lot, byte[] doors);   // once, before the first NatSeal; doors null = the lot has none
         int NatSeal(int take);                      // 1: more steps; 0: the temp is complete, nothing posted yet
@@ -138,16 +140,25 @@ namespace Ts3Fixes
             byte[] doors = new byte[24];
             int d = P.Doors(lot, doors);
             if (d < 0) return No(PwEvent.Refused, "doors-unknown");
+            if (d == 0) doors = null;
             // a nonzero id must be a door among the page's objects, else the record is not this lot's
-            for (int at = 8; d > 0 && at < 24; at += 8)
+            for (int at = 8; doors != null && at < 24; at += 8)
             {
                 ulong door = BitConverter.ToUInt64(doors, at);
                 if (door != 0 && (Array.IndexOf(ids, door) < 0 || !P.IsDoor(door))) return No(PwEvent.Refused, "doors-not-a-door");
             }
-            mDoors = d == 0 ? null : doors;
+            if (!DoorsAsEa(lot, doors)) return No(PwEvent.Refused, "doors-other-door");
+            mDoors = doors;
             mIds = ids;
             int rc = P.NatOpen(lot);
             return rc == 0 ? PwEvent.Done : No(PwEvent.Refused, "native-open " + rc);
+        }
+
+        // Swapped slots or a wrong offset can name another real door of the lot: each id must be the one EA's getter gives for its slot.
+        bool DoorsAsEa(ulong lot, byte[] doors)
+        {
+            for (int at = 8; at < 24; at += 8) if (P.EaDoor(lot, at) != (doors == null ? 0 : BitConverter.ToUInt64(doors, at))) return false;
+            return true;
         }
 
         static T[] Grow<T>(T[] a, int n) { T[] b = new T[a.Length + n]; a.CopyTo(b, 0); return b; }
@@ -243,6 +254,7 @@ namespace Ts3Fixes
 
         string Untyped()
         {
+            P.ProvenPass();
             foreach (object o in mSnap.Records) if (!P.Proven(o.GetType())) return "type-unproven " + PwKeep.Name(o.GetType());
             return null;
         }
@@ -297,6 +309,7 @@ namespace Ts3Fixes
             byte[] doors = new byte[24];   // read at the open, many frames ago
             int d = P.Doors(lot, doors);
             if (d < 0 || BitConverter.ToString(d == 0 ? new byte[0] : doors) != BitConverter.ToString(mDoors ?? new byte[0])) return No(PwEvent.Differs, "doors-changed");
+            if (!DoorsAsEa(lot, mDoors)) return No(PwEvent.Differs, "doors-other-door");
             return Final(lot, true);   // same call as Check (PwCore.OneCall): nothing yields between them
         }
 
@@ -398,7 +411,8 @@ namespace Ts3Fixes
         }
 
         // as WaitMs, but 0 when EA's writer may take the lot during our pause
-        public long HoldMs(ulong lot) { return Open || Run.Unclosed || Broken(lot) || mAfter.Contains(lot) ? WaitMs(lot) : 0; }
+        // Open or unclosed: at least 1, no writer starts while something of a take is open
+        public long HoldMs(ulong lot) { return Open || Run.Unclosed ? Math.Max(1, WaitMs(lot)) : Broken(lot) || mAfter.Contains(lot) ? WaitMs(lot) : 0; }
 
         // May EA's writer take this lot now, in the step in which Begin said no or the take ended? begun: what Begin answered.
         // Only if nothing of ours is open and the take never got to its release. Not after a stop: the lot, a save or a trip wants it in.
@@ -436,6 +450,16 @@ namespace Ts3Fixes
             if (why == PwEvent.Load) { mHold.Clear(); mAfter.Clear(); mDangleSeen = 0; }   // the game clears its count at a load
             After(t);
             if (why == PwEvent.Load) A.WorldGone();
+        }
+
+        // the freeze timed out: a failed take with its growing pause, in which EA's writer may have the lot; not a stop
+        public bool Expire(string name)
+        {
+            long t = P.NowUs();
+            if (mLot == 0 || !Run.Expire()) return false;
+            if (A.Reason == null) A.Reason = name;
+            After(t);
+            return true;
         }
 
         void After(long t)
