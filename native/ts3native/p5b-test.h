@@ -173,7 +173,25 @@ static DWORD WINAPI P5bWorker(LPVOID) {
 static void TestP5cIn(void* lock, const DWORD* hitKey, const DWORD* missKey, int* list);  // p5c-test.h
 static void TestP5Fault(void* lock, int* list);  // p5fault-test.h
 
+// The job loop's 5 s diagnosis is silent when the sim itself blocks (an act, a section before the loop, P5c, fault injection):
+// 2027-01-01 a merge run printed nothing for 20 min here. Cause not found; this ends such a run and says where it stood.
+struct P5bDog { HANDLE sim, done; };
+static DWORD WINAPI P5bWatchdog(void* p) {
+    const P5bDog& d = *(const P5bDog*)p;
+    if (WaitForSingleObject(d.done, 600000) != WAIT_TIMEOUT) return 0;  // a healthy TestP5b takes under a minute
+    const DWORD eip = P5cEip(d.sim);
+    printf("P5b FAIL: no end after 600 s: sim eip %08lx (look it up in selftest.map), worker step %ld, window %ld, waiters %ld, "
+           "need destroy %ld, probe %ld\n", eip, g_p5bStep, g_p5bWin, g_p5bIn, g_p5bNeedDestroy, g_p5bProbe);
+    TerminateProcess(GetCurrentProcess(), 3);
+    return 0;
+}
+
 static void TestP5b() {
+    static P5bDog dog;
+    DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &dog.sim, 0, FALSE, DUPLICATE_SAME_ACCESS);
+    dog.done = CreateEventA(NULL, TRUE, FALSE, NULL);
+    const HANDLE watchdog = CreateThread(NULL, 0, P5bWatchdog, &dog, 0, NULL);
+    assert(dog.sim && dog.done && watchdog);
     Ts3nCounters& k = ts3native_counters;
     QueryPerformanceFrequency(&g_qpf);  // UsSince divides by it; the game sets it at attach, run alone no test has yet
     g_p4Heap = g_p4Heap ? g_p4Heap : HeapCreate(0, 0, 0);  // the capture's heap and line buffer: P4's install sets both
@@ -570,4 +588,7 @@ static void TestP5b() {
     g_rtSimTidSlot = savedSim;
     g_srWmSlot = savedWm;
     g_p5bLp = NULL;
+    SetEvent(dog.done);
+    WaitForSingleObject(watchdog, INFINITE);
+    CloseHandle(watchdog), CloseHandle(dog.done), CloseHandle(dog.sim);
 }
