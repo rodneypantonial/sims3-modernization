@@ -14,9 +14,17 @@ namespace Ts3Fixes
     // assembly's content for 1.67 only (AutShadow kShaOther), and its MVID survives a rewrite.
     public sealed class PwEaTypes
     {
-        readonly string mName; readonly Assembly[] mKnown;
+        readonly string mName; readonly Assembly[] mKnown; int mLoaded;
         readonly Dictionary<Type, bool> mTypes = new Dictionary<Type, bool>();
         public PwEaTypes(string name, params Assembly[] known) { mName = name; mKnown = known; }
+
+        // Once per pass over the records: another assembly of the name has loaded since, so the kept answers no longer hold.
+        public void Fresh()
+        {
+            int n = 0;
+            foreach (Assembly b in AppDomain.CurrentDomain.GetAssemblies()) if (b.GetName().Name == mName) n++;
+            if (n != mLoaded) { mLoaded = n; mTypes.Clear(); }
+        }
 
         public bool From(Type t)
         {

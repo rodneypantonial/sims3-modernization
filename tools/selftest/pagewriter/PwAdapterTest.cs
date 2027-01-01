@@ -40,7 +40,7 @@ sealed class Port : IPwPort, IPwWorld
     // the temp page: complete after a good seal, gone after a close, the page after the swap
     public int SliceNo, StartRc, NatLeft = 1, SealRc, Lost; public bool Temp;
     public int Queued; public int EaQueued() { return Queued; }
-    public string List; PwKeep mKeep; public bool Proven(Type t) { return List == null || (mKeep ?? (mKeep = new PwKeep(List))).Proven(t); }
+    public void ProvenPass() { C("types"); } public string List; PwKeep mKeep; public bool Proven(Type t) { return List == null || (mKeep ?? (mKeep = new PwKeep(List))).Proven(t); }
     public int[] Seals; int sealAt; public bool NatHand(int t, ulong l, byte[] d) { C("hand"); Packed = d; return true; } public int NatSeal(int t) { C("natseal"); int rc = Seals != null ? Seals[sealAt++] : SealRc; Temp = rc == 0; return rc; }
     public void NatClose() { C("natclose"); if (Temp && !Out) Lost++; Temp = false; }
     public string RecOpen(ulong l, RwsHasher h) { C("recopen"); mHash = h; mRec = 0; mOpen = true; return RecNo; }
@@ -168,7 +168,9 @@ static class T
         Ok(!ea.From(typeof(PwEaTypes)) && ea.From(typeof(Dictionary<string, List<int[]>>)), "the given assembly, not another");
         Ok(ea.From(store) && !ea.From(prefix), "the name is exact, not a prefix");
         Ok(!ea.From(same), "the kept answer");
+        ea.Fresh(); Ok(ea.From(store) && !ea.From(same), "one assembly of the name: as before");
         Type second = Fake("Sims3StoreObjects", "S2");
+        ea.Fresh(); Ok(!ea.From(store) && !ea.From(second) && ea.From(typeof(string)), "a second one loaded later: the kept yes is gone");
         ea = new PwEaTypes("Sims3StoreObjects", typeof(object).Assembly);
         Ok(!ea.From(store) && !ea.From(second) && ea.From(typeof(string)), "two assemblies of the name: neither");
     }
@@ -276,6 +278,7 @@ static class T
         c.Slice(PwPhase.Open, 1); c.Slice(PwPhase.Seed, 1); while (c.Slice(PwPhase.Managed, 1) == PwEvent.More) { }
         c.Slice(PwPhase.Seal, 1); Ok(c.Check(1) == PwEvent.Differs, "the next take compares again");
 
+        p = new Port(); Run(p); Ok(Count(p, "types") == 2, "loaded assemblies asked once per pass, not per object: " + Count(p, "types"));
         p = new Port(); p.DoorsRc = 0; Run(p); Ok(p.Packed == null, "no doors, no resource");
         foreach (bool second in new bool[] { false, true })
         {

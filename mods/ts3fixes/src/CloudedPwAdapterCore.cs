@@ -28,6 +28,7 @@ namespace Ts3Fixes
         int NatOpen(ulong lot); int NatStart(ulong[] ids);   // 0 = done; the seed runs between them
         int NatSlice();                             // 1 more, 0 done, below 0 ended
         int EaQueued();                             // objects and tasks in EA's own writer; -1: not known
+        void ProvenPass();                          // before each pass that asks Proven: forgets answers a newly loaded assembly changed
         bool Proven(Type t);                        // compared equal with EA's writer on this edition (PwKeep)
         bool NatHand(int take, ulong lot, byte[] doors);   // once, before the first NatSeal; doors null = the lot has none
         int NatSeal(int take);                      // 1: more steps; 0: the temp is complete, nothing posted yet
@@ -253,6 +254,7 @@ namespace Ts3Fixes
 
         string Untyped()
         {
+            P.ProvenPass();
             foreach (object o in mSnap.Records) if (!P.Proven(o.GetType())) return "type-unproven " + PwKeep.Name(o.GetType());
             return null;
         }

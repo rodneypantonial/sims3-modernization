@@ -28,6 +28,7 @@ const body = (t: string, head: string) => { const i = t.indexOf(head); return i 
 type Pin = [string, (r: string, p: string) => boolean, string, string, 'r' | 'p'];
 const pins: Pin[] = [
   ['each door slot asks its own type', (_, p) => p.includes('GetLotFrontDoor(lot, at == 8 ? Sims3.SimIFace.eFrontDoorType.kFrontDoorTypeCalculated : Sims3.SimIFace.eFrontDoorType.kFrontDoorTypeOverride).Value;'), 'at == 8 ?', 'at != 8 ?', 'p'],
+  ['a pass asks for newly loaded assemblies', (_, p) => p.includes('public void ProvenPass() { mEa.Fresh(); }'), 'mEa.Fresh();', '', 'p'],
   ['short page-in drops the booking, not whole', (_, p) => p.includes('static void PwInShort(ulong lot) { if (sPwPort != null && !sPwPort.LotOut(lot)) sPwPort.Whole(lot); }'), '!sPwPort.LotOut(lot)) sPwPort.Whole(lot);', '!sPwPort.LotOut(lot)) PwWhole(lot);', 'p'],
   ['short page-in reaches the adapter', r => r.includes('if (rc == 0) PwWhole(k.Id); else PwInShort(k.Id);'), 'else PwInShort(k.Id);', '', 'r'],
   ['entry before the game is read', r => { const b = body(r, 'static void RcDropThrew('), i = b.indexOf('sRcLots[s.Id] = r = RcLotFill(s.Rec ?? new RcLot(), s);'); return i > 0 && b.indexOf('RcObj(') > i && b.indexOf('sRsf.') > i; },
@@ -197,6 +198,7 @@ if (process.argv.includes('--mutate') && !bad) {
     ['check without the compare', 'if (!mNamed) return No(PwEvent.Differs, "check statics-not-compared");', ''],
     ['records of the seal unchecked', 'else if (no == null) no = Untyped();', ''],
     ['doors not read again', 'return No(PwEvent.Differs, "doors-changed");', '{ }'],
+    ['kept type answers not asked again', 'P.ProvenPass();\n', '\n'],
     ['type rule gone', 'if (!P.Proven(o.GetType())) return', 'if (false) return'],
     ['shadow gated by type', 'if (!Shadow && (no = Untyped()) != null)', 'if ((no = Untyped()) != null)'],
     ['no take gated by type', 'if (!Shadow && (no = Untyped()) != null)', 'if (false)'],
@@ -235,6 +237,8 @@ if (process.argv.includes('--mutate') && !bad) {
     ['the first of two passes', 'if (one != null) return false;', 'if (one != null) break;'],
     ['the last of two passes', 'if (one != null) return false;', ''],
     ['not compared', 'return one == a;', 'return false;'],
+    ['a kept yes outlives a second assembly', 'mLoaded = n; mTypes.Clear();', 'mLoaded = n;'],
+    ['loaded assemblies not counted', 'if (b.GetName().Name == mName) n++;', ';'],
   ];
   for (const [n, a, b] of keeps) {
     writeFileSync(kf, keep.replace(a, () => b));

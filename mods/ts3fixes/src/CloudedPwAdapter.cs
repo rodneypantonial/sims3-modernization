@@ -78,6 +78,7 @@ namespace Ts3Fixes
                 return Rec().Trapped(delegate { return PwNat.Open(lot); }, false);
             }
             public int NatStart(ulong[] ids) { return Rec().Trapped(delegate { return PwNat.Start(ids); }, false); }
+            public void ProvenPass() { mEa.Fresh(); }
             public bool Proven(Type t)
             {
                 if (mKeep == null) { int e = CloudedIc.Edition(); mKeep = new PwKeep(e == 1 ? PwKeepList.Steam167 : e == 2 ? PwKeepList.Ea169 : null); }   // retail 1.67: no table
