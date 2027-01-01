@@ -169,6 +169,8 @@ const pins: [string, string, string, string][] = [
   ['the trigger scan acts', rd('CloudedRecloudTrigger.cs'), 'occupied = true; if (VcOn()) OsActOn(lot); }', 'occupied = true; }'],
   ['officer: household, selected or unknown scope stays', vis, 'if (CqHousehold(cop, out hh)) return "officer is household:" + hh;', ''],
   ['a role Sim who left loses his clock', rd('CloudedOtherSimsRoleHours.cs'), 'OtherSimsRoleHoursCore.DropLeft(sOsRhHere, OsRhWhere, OsRhHolds, CbNowUs(), kOsRhScanUs, kOsRhScans);', ''],
+  ['officer: a household caller keeps the call', vis, 'if (p != null && p.RequestingSim != null && CqHousehold(p.RequestingSim, out hh)) return "household caller";', ''],
+  ['officer: a held police kind is not dismissed by the settle', vis, 'if (HeldSimsCore.HeldBack(HeldSimsCore.kPolice, Instantiator.kCloudedOtherSimsHeldKinds)) return "police held back";', ''],
   ['officer in sight stays', vis, 'return TownieUnseen(cop, null) ? null : "officer in sight";', 'return null;'],
   ['death: a carried or carrying Sim is held', urn, '|| d.IsMermaid || OsInSlot(s, OsCarriers(', '|| d.IsMermaid || Nothing('],
   ['death: an orphan urn is seen to', urn, 'if (final && grave != null) OsUrnOrphan(grave, d, lot, pos, settled || (ri != null && grave.InWorld));', ''],

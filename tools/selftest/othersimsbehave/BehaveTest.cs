@@ -379,6 +379,8 @@ namespace Ts3Fixes
             Officer("officer of unknown scope (read failed) off the lot", v => OffLot(v, CloudScopeCore.kThrew, false), v => OffLot(v, CloudScopeCore.kOtherHh, false));
             Officer("officer with a scope code past the list off the lot", v => OffLot(v, 99, false), v => OffLot(v, CloudScopeCore.kOtherHh, false));
             Officer("household officer on the lot", v => { v.Cop.ScopeCode = CloudScopeCore.kActiveHh; v.Cop.PlayerSim = true; }, v => { v.Cop.ScopeCode = CloudScopeCore.kOtherHh; v.Cop.PlayerSim = false; });
+            Officer("the call was made by a household Sim who left the lot", v => v.Ps.RequestingSim = HouseholdSim("caller", null), v => v.Ps.RequestingSim = null);
+            Officer("police is a held kind", v => Instantiator.kCloudedOtherSimsHeldKinds = "police", v => Instantiator.kCloudedOtherSimsHeldKinds = "");
             Officer("burglar in sight", v => v.B.InSight = true, v => v.B.InSight = false);
             Officer("burglar in a car", v => v.B.Parent = new Vehicle(), v => v.B.Parent = null);
             Officer("save, trip or pause (DrHeld)", v => sTestHeld = true, v => sTestHeld = false);

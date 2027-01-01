@@ -126,6 +126,9 @@ namespace Ts3Fixes
             string hh;
             if (cop == null) return null;
             if (CqHousehold(cop, out hh)) return "officer is household:" + hh;
+            PoliceSituation p = ServiceSituation.FindServiceSituationInvolving(cop) as PoliceSituation;
+            if (p != null && p.RequestingSim != null && CqHousehold(p.RequestingSim, out hh)) return "household caller";
+            if (HeldSimsCore.HeldBack(HeldSimsCore.kPolice, Instantiator.kCloudedOtherSimsHeldKinds)) return "police held back";
             return TownieUnseen(cop, null) ? null : "officer in sight";
         }
 

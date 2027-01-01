@@ -137,6 +137,8 @@ const MUTANTS: [string, string, string, string][] = [
   // 3: officer (and burglar) left alone until the next scan
   ['3', V, 'if (CqHousehold(cop, out hh)) return "officer is household:" + hh;', ''],
   ['3', V, 'return TownieUnseen(cop, null) ? null : "officer in sight";', 'return null;'],
+  ['3', V, 'if (p != null && p.RequestingSim != null && CqHousehold(p.RequestingSim, out hh)) return "household caller";', ''],
+  ['3', V, 'if (HeldSimsCore.HeldBack(HeldSimsCore.kPolice, Instantiator.kCloudedOtherSimsHeldKinds)) return "police held back";', ''],
   ['3', V, 'string stays = OsOfficerStays(cop);\n            if (stays != null) { why = stays; return; }\n            if (OsCarUsed(officer)) { why = "a Sim is in the police car"; return; }\n            if (officer != null)', 'if (OsCarUsed(officer)) { why = "a Sim is in the police car"; return; }\n            if (officer != null)'],
   ['3', V, 'string stays = OsOfficerStays(cop);\n            if (stays != null) { why = stays; return; }\n            if (OsCarUsed(officer)) { why = "a Sim is in the police car"; return; }\n            bool curfew', 'if (OsCarUsed(officer)) { why = "a Sim is in the police car"; return; }\n            bool curfew'],
   ['3', V, 'string stays = OsOfficerStays(cop);\n                if (stays != null) { why = stays; return; }\n                m.Nudged = true;', 'm.Nudged = true;'],
