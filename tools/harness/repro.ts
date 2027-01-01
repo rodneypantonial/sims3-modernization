@@ -419,6 +419,12 @@ for (const s0 of (r.steps ?? []).slice(stepFrom, stepTo)) {
       if (u.failOn && get(last?.result, u.failOn) && await bad(s, stepNo, `${stamp()} FAIL: ${s.cmd} ${u.failOn}: ${JSON.stringify(last.result).slice(0, 400)}`)) { met = false; break; }
       // mutant: ["maxS stop drops the hollow text", "* 1000 && await bad(s, stepNo, `${stamp()} FAIL: ${hollowTag(u)}", "* 1000 && await bad(s, stepNo, `${stamp()} FAIL: "]
       if (Date.now() - t0 > (u.maxS ?? 300) * 1000 && await bad(s, stepNo, `${stamp()} FAIL: ${hollowTag(u)}${s.cmd} until ${JSON.stringify(u.all)} not met in ${u.maxS ?? 300} s${u.diag ? `; ${await hangText(censusIo)};` : ''}${mv ? ` (moves: ${mv.line || 'no move seen'})` : ''}: ${JSON.stringify(show(last?.result, u.show) ?? last?.error).slice(0, u.show ? 1200 : 2000)}`)) { met = false; break; } // 2000: a timed-out poll keeps the whole state (travel_state travel_phase / inworld_post_init were cut at 200)
+      // "each": a command sent after every poll that did not end the wait (frozen requeue r7: routers reset while the requeue runs)
+      // mutant: ["until each never sent", "if (u.each) {", "if (false) {"]
+      if (u.each) {
+        const x = await ag(u.each.cmd, u.each.args ?? {});
+        if (!x?.ok || x.result?.count) console.log(`${stamp()}   each ${u.each.cmd}: ${JSON.stringify(x?.ok ? x.result : x?.error).slice(0, 300)}`);
+      }
       await sleep((u.everyS ?? 5) * 1000);
     }
     if (met) console.log(`${stamp()}   until met after ${((Date.now() - t0) / 1000).toFixed(0)} s: ${JSON.stringify(show(last.result, u.show)).slice(0, u.show ? 1200 : 160)}`);

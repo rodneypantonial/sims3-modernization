@@ -33,6 +33,7 @@ const add = (l: string) => () => fs.appendFileSync(join(process.env.TS3_BIN!, 't
 const CASES: Record<string, Case> = {
   logPair: { until: LM, val: at(0), tick: add(PAIR), exit: 0, out: MET(0) },
   logOtherSim: { until: LM, val: at(0), tick: add('take sim=C lot=2\narrive sim=D lot=2\narrive sim=C lot=3\n'), exit: 1, out: /not met in 60 s: "log_match: none"/, not: /until met/ },
+  eachSent: { until: { ...LM, each: { cmd: 'fix' } }, val: at(0), sig: () => { add(PAIR)(); return 0; }, exit: 0, out: MET(5) },
   logBeforeRun: { until: LM, val: at(0), log: PAIR, exit: 1, out: /not met in 60 s: "log_match: none"/, not: /until met/ },
   delta: { until: { all: [{ path: 'v', atLeast: 10, delta: true }], maxS: 600 }, val: t => 1000 + t / 10, exit: 0, out: MET(100) },
   stuck: { until: { all: DONE, maxS: 600, progress: SIG, hollow: 'no visit' }, val: at(400), exit: 1, out: /FAIL: hollow repro: no visit; poll until .*: no progress \(sig n\)/, not: /until met|not met in/ },
