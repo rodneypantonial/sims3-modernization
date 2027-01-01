@@ -97,7 +97,7 @@ static HANDLE g_fdHold[2];
 static int g_fdHoldN, g_fdHoldWaits;
 static DWORD g_fdHoldThread;
 static ULONGLONG g_fdSlept;  // ms the product asked to sleep on any thread: the bound checks read it, not the wall clock
-static void FdSleep(DWORD ms) {
+static void WINAPI FdSleep(DWORD ms) {  // WINAPI: test machine code calls &Sleep as stdcall
     g_fdSlept += ms;
     if (g_fdHoldWaits && GetCurrentThreadId() == g_fdHoldThread && !--g_fdHoldWaits)
         for (int i = 0; i < g_fdHoldN; i++) CloseHandle(g_fdHold[i]);
