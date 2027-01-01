@@ -3053,6 +3053,7 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-12-29 | 01:23 | 5h -, 7d 74% | G | cvl-census-bp-1228 | |
 | 2026-12-29 | 20:38 | 5h -, 7d 82% | G | cvl-townie-1228 | |
 | 2026-12-29 | 20:57 | 5h -, 7d 82% | G | cvl-child-1228 | |
+| 2026-12-29 | 08:26 | 5h -, 7d 75% | G | cvl-census-mark-1229 | |
 | 2026-12-25 | 02:39 | 5h -, 7d 13% | G | simnotex-off-crash | |
 | 2026-12-25 | 02:40 | 5h -, 7d 13% | G | simnotex-on-world | |
 | 2026-12-25 | 02:53 | 5h -, 7d 13% | G | simnotex-off-crash | |
@@ -3136,3 +3137,4 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-12-27 | 10:52 | 5h 30%, 7d 11% | G | save-nopagein-sample | |
 | 2027-01-01 | 02:39 | 5h -, 7d 16% | G | pagein-maxreq-smoke | |
 | 2027-01-01 | 02:58 | 5h -, 7d 17% | G | pagein-maxreq-tour | |
+| 2026-12-30 | 18:51 | 5h -, 7d 90% | G | clouded-frozen-requeue-bp-rerun2-1230 | |

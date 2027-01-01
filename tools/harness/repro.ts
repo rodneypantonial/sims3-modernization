@@ -14,6 +14,7 @@ import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSyn
 import { dirname, join, resolve } from 'node:path';
 import { mayBeStuck } from './stuck-rule.ts';
 import { logTail, stallGuard, watchGame } from './game-alive.ts';
+import { cloudCensus, hangText, lotTypes, type Io } from './lot-census.ts';
 import { BIN, GAME_EXE } from './game-exe.ts';
 import { cloudedSweep, type Deps as SweepDeps } from './clouded-sweep.ts';
 import { venueGated } from './sweep-venues.ts';
@@ -24,7 +25,7 @@ import { cameraAway } from './camera-pose.ts';
 import { pidOf } from './rewind-smoke.ts';
 import { readSwitches } from './session-reuse.ts';
 import { farRetry, logMatchAnswer, nativeLogAnswer, mustMatchFail, mustMatchOnPoll, mustMatchRetry, valueWindowStep, verdictFail, stepFailText } from './fixes-require.ts';
-import { armWait, menuReload, classifyRefusal, hollowTag, ignoredKeys, showKeys as show, MENU_LOCKED, MODAL_MAX_S, menuDrop, modalStuck, progressBad, progressSignal, progressStuck, sameStuck, softGate, loadNotSent, softVerdict, untilAll, untilMenuSettled, untilUnlocked, slowReply } from './repro-loop.ts';
+import { armWait, menuReload, classifyRefusal, hollowTag, ignoredKeys, showKeys as show, MENU_LOCKED, MODAL_MAX_S, menuDrop, modalStuck, progressBad, progressSignal, progressStuck, sameStuck, softGate, notSent, softVerdict, untilAll, untilMenuSettled, untilUnlocked, slowReply } from './repro-loop.ts';
 import { runTiers, TIER_HOLLOW } from './tiers.ts';
 import { deleteScratch, noSave, keepSave, stageSave, claimSave, exitClaimed, sweepClaimed } from './scratch-files.ts';
 import { farFail, fillStep, keepLoad, keepOpen, keepStore, keepVars, movesSeen, newMoves, walkTarget } from './walk-target.ts';
@@ -58,12 +59,18 @@ let logStart = 0; try { logStart = statSync(join(BIN, 'ts3native.log')).size; } 
 // lot (a world-wide counter cannot). Answers "log_match: <last matched line>" or "log_match: none"; also as an until command.
 // mutant: ["log_match reads lines from before the run", "logTail(1 << 24, logStart)", "logTail(1 << 24, 0)"]
 const logMatch = (match: string) => ({ ok: true, result: logMatchAnswer(logTail(1 << 24, logStart), match) });
+// lot-census.ts; also "diag": true on an until: a stopped wait says hang or lag, with the frame counter and the last log line
+const censusIo: Io = { ag: (c, a, t) => ag(c, a, t), log: l => console.log(`${stamp()} ${l}`), sleep: ms => sleep(ms), now: Date.now,
+  logSize: () => { try { return statSync(join(BIN, 'ts3native.log')).size; } catch { return 0; } }, logFrom: start => logTail(1 << 24, Math.max(start, logStart)),
+  beat: async () => { try { return (await (await fetch('http://127.0.0.1:47891/agentstatus', { signal: AbortSignal.timeout(10000) })).json()).heartbeat ?? null; } catch { return null; } },
+  typesFile: join(import.meta.dirname, '../../probe-out/lot-census/types.json') };
 const valueMarks = new Map<string, number>(); // value_mark / value_check windows (fixes-require.ts valueWindowStep)
 // timeoutS: a step's own reply timeout, as profile-world.ts. A forced step may wait inside EA's code: curing a vampire rebuilds the outfits
 // (12 s), a route plan in the agent's task polls up to 1000 frames (r22-w1). After 8 s it counted as hung and took the repros behind it along.
 const ag = async (c: string, args?: object, timeoutS = c === 'set_speed' || /_(force|saveload)$/.test(c) ? 60 : 8): Promise<any> => {
   if (c === 'log_match') return logMatch((args as { match: string }).match);
   if (c === 'native_log') return { ok: true, result: nativeLogAnswer(logTail(1 << 24, logStart), (args as { match: string }).match) };
+  if (c === 'lot_types' || c === 'cloud_census') try { return { ok: true, result: await (c === 'lot_types' ? lotTypes(censusIo) : cloudCensus(censusIo, args ?? {})) }; } catch (e) { return { ok: false, error: String(e) }; }
   const q = new URLSearchParams({ cmd: c, timeout: String(timeoutS * 1000) });
   if (args) q.set('args', JSON.stringify(args));
   const t0 = Date.now();
@@ -317,9 +324,8 @@ for (const s0 of (r.steps ?? []).slice(stepFrom, stepTo)) {
     ? await clockSteps(args, x => ag(s.cmd, x, s.timeoutS), sleep)
     : await ag(s.cmd, args, s.timeoutS);
   let resL = res0;
-  for (let i = 0; loadNotSent(s.cmd, resL) && i < 24; i++) {
+  for (let i = 0; notSent(s.cmd, resL) && i < 120; i++) { // up to 10 min: a busy sim thread answers in tens of seconds
     await sleep(5000);
-    if (!(await ag('game_state'))?.ok) continue; // the earlier request still has no answer
     console.log(`${stamp()} ${s.cmd}: not sent (previous request still pending); sending it again (${i + 1})`);
     resL = await ag(s.cmd, args, s.timeoutS);
   }
@@ -412,7 +418,7 @@ for (const s0 of (r.steps ?? []).slice(stepFrom, stepTo)) {
     const ok = (res: any) => { const moved = mv ? movesSeen(mv, u.moves, res, Date.now()) : true; return moved && res?.ok && untilAll(u.all, base, p => get(res.result, p)); };
     let last: any = null, met = true;
     const seenMenu: { since?: number } = {}, seenModal: { title?: string; since?: number } = {}, seenSame: { v?: string; since?: number } = {};
-    let unknownLogged = false, lastRetry = ''; // lastRetry: the last answer retryOn retried on, named when the wait gives up
+    let unknownLogged = false, lastRetry = '', eachSent = 0, eachOk = 0; // lastRetry: the last answer retryOn retried on, named when the wait gives up
     const retried = () => lastRetry ? `; last refusal: ${lastRetry.slice(0, 300)}` : '';
     const pr = u.progress, seenPr: { v?: string; since?: number } = {}, signal = pr ? progressSignal(pr, { ag, log: join(BIN, 'ts3native.log'), saves: join(process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3'), 'Saves') }) : null;
     const prBad = pr ? progressBad(pr, u.maxS ?? 300) : '';
@@ -439,7 +445,7 @@ for (const s0 of (r.steps ?? []).slice(stepFrom, stepTo)) {
       if (stuck && await bad(s, stepNo, `${stamp()} FAIL: ${s.cmd} until: ${stuck}`)) { met = false; break; }
       // "progress": neither the polled values nor the signal moved for progress.maxS (repro-loop.ts progressStuck)
       const still = pr ? progressStuck(seenPr, { ok: last?.ok, value: u.all.map((x: any) => get(last?.result, x.path)) }, await signal!(), Date.now(), pr) : '';
-      if (still && await bad(s, stepNo, `${stamp()} FAIL: ${hollowTag(u)}${s.cmd} until ${JSON.stringify(u.all)}: ${still}`)) { met = false; break; }
+      if (still && await bad(s, stepNo, `${stamp()} FAIL: ${hollowTag(u)}${s.cmd} until ${JSON.stringify(u.all)}: ${still}${u.diag ? `; ${await hangText(censusIo)}` : ''}`)) { met = false; break; }
       if (!last?.ok) seenSame.since = undefined; // a silent game (load, blocked sim thread) is stallGuard's, as for progress
       // "sameMaxS": the polled value (all[0].path) unchanged that long fails the wait (docs/370 §210), not after maxS; a hollow until says so here too (hollowTag)
       const same = u.sameMaxS && last?.ok ? sameStuck(seenSame, get(last.result, u.all[0]?.path ?? ''), Date.now(), u.sameMaxS) : '';
@@ -460,11 +466,20 @@ for (const s0 of (r.steps ?? []).slice(stepFrom, stepTo)) {
       }
       if (u.failOn && get(last?.result, u.failOn) && await bad(s, stepNo, `${stamp()} FAIL: ${s.cmd} ${u.failOn}: ${JSON.stringify(last.result).slice(0, 400)}`)) { met = false; break; }
       // mutant: ["maxS stop drops the hollow text", "* 1000 && await bad(s, stepNo, `${stamp()} FAIL: ${hollowTag(u)}", "* 1000 && await bad(s, stepNo, `${stamp()} FAIL: "]
-      if (Date.now() - t0 > (u.maxS ?? 300) * 1000 && await bad(s, stepNo, `${stamp()} FAIL: ${hollowTag(u)}${s.cmd} until ${JSON.stringify(u.all)} not met in ${u.maxS ?? 300} s${mv ? ` (moves: ${mv.line || 'no move seen'})` : ''}: ${JSON.stringify(show(last?.result, u.show) ?? last?.error).slice(0, u.show ? 1200 : 2000)}${retried()}`)) { met = false; break; } // 2000: a timed-out poll keeps the whole state (travel_state travel_phase / inworld_post_init were cut at 200)
+      if (Date.now() - t0 > (u.maxS ?? 300) * 1000 && await bad(s, stepNo, `${stamp()} FAIL: ${hollowTag(u)}${s.cmd} until ${JSON.stringify(u.all)} not met in ${u.maxS ?? 300} s${u.diag ? `; ${await hangText(censusIo)};` : ''}${mv ? ` (moves: ${mv.line || 'no move seen'})` : ''}: ${JSON.stringify(show(last?.result, u.show) ?? last?.error).slice(0, u.show ? 1200 : 2000)}${retried()}`)) { met = false; break; } // 2000: a timed-out poll keeps the whole state (travel_state travel_phase / inworld_post_init were cut at 200)
+      // "each": a command sent after every poll that did not end the wait (frozen requeue r7: routers reset while the requeue runs)
+      // mutant: ["until each never sent", "if (u.each) {", "if (false) {"]
+      if (u.each) {
+        const x = await ag(u.each.cmd, u.each.args ?? {});
+        eachSent++; if (x?.ok) eachOk++;
+        if (!x?.ok || x.result?.count) console.log(`${stamp()}   each ${u.each.cmd}: ${JSON.stringify(x?.ok ? x.result : x?.error).slice(0, 300)}`);
+      }
       await sleep((u.everyS ?? 5) * 1000);
     }
     if (met) console.log(`${stamp()}   until met after ${((Date.now() - t0) / 1000).toFixed(0)} s: ${JSON.stringify(show(last.result, u.show)).slice(0, u.show ? 1200 : 160)}`);
     if (met && mv) console.log(`${stamp()}   ${mv.line}`);
+    // mutant: ["each failing on every poll passes", "if (eachSent && !eachOk) await bad(", "if (false) await bad("]
+    if (eachSent && !eachOk) await bad(s, stepNo, `${stamp()} FAIL: ${s.cmd} until: each ${u.each.cmd} failed on every poll (${eachSent})`);
     const mp = met && onPoll ? mustMatchFail(s, last) : null;
     if (mp) await bad(s, stepNo, 'FAIL: ' + mp);
     const lost = met && s.cmd === 'save_game' ? notWritten({ ...s, args }, await ag('game_state')) : null;

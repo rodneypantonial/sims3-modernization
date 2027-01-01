@@ -92,7 +92,7 @@ export function classifyRefusal(text: string): { cls: RefusalClass; why: string 
   const r = REFUSALS.find(e => e.re.test(text));
   return r ? { cls: r.cls, why: r.why } : { cls: 'unknown', why: 'unlisted' };
 }
-export type Until1 = { cmd: string; args?: unknown; all: UntilCond[]; everyS?: number; maxS?: number; failOn?: string; hollow?: string; modalMaxS?: number; sameMaxS?: number; oneFlip?: string; timeoutS?: number; progress?: Progress };
+export type Until1 = { cmd: string; args?: unknown; all: UntilCond[]; everyS?: number; maxS?: number; failOn?: string; hollow?: string; modalMaxS?: number; sameMaxS?: number; oneFlip?: string; timeoutS?: number; progress?: Progress; each?: { cmd: string; args?: unknown } };
 // fail-fast on a stuck dialog (c13 sv-smoke 12-05: World.OnWorldLoadFailed's dialog stayed up 15 min under a 900 s load_world until):
 // a poll answer with modal true and one modal_title (agent picker_state) for more than maxS fails the wait with that title. The loading
 // screen ("Loading...") is no dialog. A changed title restarts the clock. Returns the FAIL text or ''. load_world steps use it by
@@ -279,7 +279,7 @@ const WAIT_KEYS = 'waitUntil minS maxS sameMaxS between', BASE_KEYS = 'cmd args 
 const PROF_KEYS = `${BASE_KEYS} ${WAIT_KEYS} optional max show pausesClock tally expectLog`;
 const STEP_KEYS: Record<Runner, string> = { repro: `${BASE_KEYS} ${WAIT_KEYS} optional max show keysFromPrev expectError probe soft snapshot keep preNeed expectRefused tiers retryS cameraFarFrom farFrom listedDialogs freeSave`,
   prof: `${PROF_KEYS} keep`, loop: `${PROF_KEYS} count`, reload: `${BASE_KEYS} soft` };
-const UNTIL_KEYS: Record<Runner, string> = { repro: 'cmd args all everyS maxS timeoutS hollow failOn show sameMaxS oneFlip retryOn moves modalMaxS progress naOn', prof: 'cmd args all everyS maxS timeoutS hollow failOn show sameMaxS oneFlip',
+const UNTIL_KEYS: Record<Runner, string> = { repro: 'cmd args all everyS maxS timeoutS hollow failOn show sameMaxS oneFlip retryOn moves modalMaxS progress naOn diag each', prof: 'cmd args all everyS maxS timeoutS hollow failOn show sameMaxS oneFlip',
   loop: 'cmd args all everyS maxS timeoutS hollow failOn show sameMaxS oneFlip', reload: 'cmd args all everyS maxS timeoutS hollow' };
 const CLEANUP_KEYS: Partial<Record<Runner, string>> = { repro: 'cmd args max waitS optional note', prof: 'cmd args max waitS optional note' };
 const COMPARE = ['equals', 'notEquals', 'atLeast', 'atMost', 'matches'];
@@ -309,6 +309,7 @@ export function ignoredKeys(e: any, runner: 'repro' | 'prof'): string[] {
     }
     if (s.until) {
       keys(s.until, UNTIL_KEYS[run], `${where} until`);
+      if (s.until.each !== undefined) keys(s.until.each, 'cmd args', `${where} until.each`);
       if (s.until.moves !== undefined) keys(s.until.moves, 'times minM x z', `${where} until.moves`); // walk-target.ts movesSeen
       for (const c of s.until.all ?? []) {
         keys(c, `path delta ${COMPARE.join(' ')}`, `${where} until.all`);
@@ -530,11 +531,11 @@ export async function untilUnlocked(call: () => Promise<any>, r0: any,
 // in_world false during LeaveInWorldState; the load request ran before MainMenu.Init, MainMenu then overrode it and the game sat
 // at the menu for 900 s). Polls EA's GameStates.IsWorldShuttingDown + HasPendingState every 2 s until both are false; fails
 // after maxS. An answer that is not a bool (older agent, reflect error) is logged once and the load goes on as before.
-// a load the agent never sent: the menu-settle poll still waited for its reply (r1f 2026-12-08 bp-clouded-rhhh-steps: "previous
-// request still pending", the until then sat 900 s at the menu with the game alive); repro.ts re-sends it once the agent answers
-// any command refused with "previous request still pending" was never posted to the mailbox, so it is safe to send again
-// (followfold-chain2 2026-12-26 pet-recreate-dog-off: autopilot refused behind a stalled sim thread)
-export const loadNotSent = (cmd: string, r: any): boolean => !r?.ok && /previous request still pending/.test(String(r?.error ?? ''));
+// a step the agent never sent: an earlier request still sat in the mailbox (r1f 2026-12-08 load_world, cvl-census-1229-r3
+// dialog_expect, followfold-chain2 2026-12-26 autopilot). "previous request still pending" = never posted, so any command is
+// safe to send again; repro.ts sends it until the mailbox is free.
+export const notSent = (cmd: string, r: any): boolean => !r?.ok && (/previous request still pending/.test(String(r?.error ?? ''))
+  || ['load_world', 'load_save', 'dialog_expect', 'reflect_call'].includes(cmd) && /still pending/.test(String(r?.error ?? '')));
 export const settledVal =(r: any): boolean | null => !r?.ok ? null : r.result === false || r.result === 'False' ? false : r.result === true || r.result === 'True' ? true : null;
 export async function untilMenuSettled(ag: (cmd: string, args?: any) => Promise<any>,
   io: { sleep: (ms: number) => Promise<unknown>; now: () => number; log: (l: string) => void }, maxS = 300): Promise<string | null> {
@@ -670,11 +671,13 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
     assert.deepEqual([t, lines.length], [0, 1]); assert.match(lines[0], /cannot read the game state/);
     assert.equal(settledVal({ ok: true, result: { x: 1 } }), null);
     // real answer of r1f 2026-12-08 bp-clouded-rhhh-steps; "no reply" may have started the load, so it is not re-sent
-    assert.equal(loadNotSent('load_world', { ok: false, error: 'RPCException: Error: previous request still pending' }), true);
-    assert.equal(loadNotSent('load_world', { ok: false, error: "no reply to 'load_world' (game paused, loading or blocked?)" }), false);
-    assert.equal(loadNotSent('load_world', { ok: true, result: { loading: 'Bridgeport.world' } }), false);
-    assert.equal(loadNotSent('autopilot', { ok: false, error: 'RPCException: Error: previous request still pending' }), true);
-    assert.equal(loadNotSent('autopilot', { ok: false, error: "no reply to 'autopilot' (game paused, loading or blocked?)" }), false); }
+    assert.equal(notSent('load_world', { ok: false, error: 'RPCException: Error: previous request still pending' }), true);
+    assert.equal(notSent('load_world', { ok: false, error: "no reply to 'load_world' (game paused, loading or blocked?)" }), false);
+    assert.equal(notSent('load_world', { ok: true, result: { loading: 'Bridgeport.world' } }), false);
+    assert.equal(notSent('autopilot', { ok: false, error: 'RPCException: Error: previous request still pending' }), true);
+    assert.equal(notSent('autopilot', { ok: false, error: "no reply to 'autopilot' (game paused, loading or blocked?)" }), false);
+    assert.equal(notSent('dialog_expect', { ok: false, error: 'RPCException: Error: previous request still pending' }), true);
+    assert.equal(notSent('save_game', { ok: false, error: 'RPCException: Error: previous request still pending' }), true); }
   // onArm: once per firing, before its steps, with the arm and firing number
   { const s0 = sim(() => 1), seen: string[] = [];
     await runLoop(L({ perArm: 2 }), 30 * 60000, { ...s0.io, onArm: async (a, n) => { seen.push(`${a}${n}:${s0.log.length}`); } });

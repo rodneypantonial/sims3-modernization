@@ -28,6 +28,18 @@ static class SaveCompleteTest
         Check(SaveAllCore.AfterSliced(stale, 0, t, hour) == 2, "stale walk: retried by count, not by time");
         Check(SaveAllCore.Counted(stale, t, t) && SaveAllCore.AfterSliced(stale, SaveAllCore.kWalkRetries, t, t) == 1, "a stale walk inside 60 s is counted and limited");
         Check(SaveAllCore.AfterSliced(late, SaveAllCore.kWalkRetries - 1, t, hour) == 2, "timed-out walk: retried");
+        Check(SaveAllCore.SecondRequeue("recloud: REFUSED frozen lot cancelled (frozen-timeout)", 0), "second pass: timed-out lot requeued");
+        Check(SaveAllCore.SecondRequeue("recloud: REFUSED frozen lot cancelled (save)", SaveAllCore.kWalkRetries - 1), "second pass: last retry");
+        Check(!SaveAllCore.SecondRequeue("recloud: REFUSED frozen lot cancelled (frozen-timeout)", SaveAllCore.kWalkRetries), "second pass: retries have a limit");
+        Check(!SaveAllCore.SecondRequeue("recloud: REFUSED frozen lot cancelled (household)", 0), "second pass: household not requeued");
+        const string slow = "recloud: recloud refused lot=0x1: the Sim check ran out of time (retry)";
+        Check(SaveAllCore.SecondRequeue(slow, 0) && !SaveAllCore.SecondRequeue(slow, SaveAllCore.kWalkRetries), "second pass: (retry) refusal requeued within the cap");
+        Check(!SaveAllCore.SecondRequeue("recloud: recloud refused lot=0x1: a household lives here", 0), "second pass: final refusal stays final");
+        var feed = new System.Collections.Generic.List<ulong> { 1, 2 };
+        var wait = new System.Collections.Generic.Dictionary<ulong, long> { { 1, 100 } };
+        Check(SaveAllCore.SecondNext(feed, wait, 99) == 1 && SaveAllCore.SecondNext(feed, wait, 100) == 0, "second pass: a waiting retry lets the next lot go first");
+        feed.RemoveAt(1);
+        Check(SaveAllCore.SecondNext(feed, wait, 99) == -1, "second pass: a lone retry waits");
         Check(SaveAllCore.AfterSliced(late, SaveAllCore.kWalkRetries, t, t) == 1, "walk retries have a limit");
         Check(SaveAllCore.AfterSliced("recloud: REFUSED frozen lot cancelled (save)", 0, t, t) == 2, "a freeze a save ended: retried");
         Check(SaveAllCore.AfterSliced("recloud: REFUSED frozen lot cancelled (household)", 0, t, t) == 1, "household arrived: stays in");

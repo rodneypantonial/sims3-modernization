@@ -19332,6 +19332,16 @@
       "what": "msp-reroll-saved-id",
       "at": "2026-12-30T08:39:13.828Z",
       "worktree": "C:\\ts3wt\\msp-audit-1230"
+    },
+    {
+      "id": "ledger-887",
+      "kind": "ledger",
+      "from": 887,
+      "to": 887,
+      "by": "pagein-hold-ledger-1231",
+      "what": "page-in hold 60 steps: script start-up drain and short-lot guard",
+      "at": "2026-12-30T21:45:03.493Z",
+      "worktree": "C:\\ts3wt\\pagein-hold-ledger-1231"
     }
   ]
 }

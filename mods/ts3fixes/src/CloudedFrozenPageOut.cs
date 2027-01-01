@@ -140,7 +140,7 @@ namespace Ts3Fixes
         }
         static bool FpoOn() { return Instantiator.kCloudedFrozenPageOut && RecloudOn(); }
         static bool FpoFrozen(ulong id) { return sFpoId != 0 && sFpoId == id; }
-        static void FpoReset() { sFpoDirty.Clear(); sFpoRing0 = -1; sFpoArriveWho = 0; sFpoId = 0; sFpoIt = null; sFpoRunning = false; sFpoCancelWhy = null; sFpoHeld.Clear(); sFpoHeldState = 0; sFpoOwn.Clear(); sFpoCasc.Clear(); sFpoSpawnRe.Clear(); sFpoSpawnDue.Clear(); sFpoKill.Clear(); sFpoLotH.Clear(); MgReset(); }   // world reset / quit: the world ends, no shift needed
+        static void FpoReset() { sFpoDirty.Clear(); sFpoTmoLot = 0; sFpoTmoDue = false; sFpoRing0 = -1; sFpoArriveWho = 0; sFpoId = 0; sFpoIt = null; sFpoRunning = false; sFpoCancelWhy = null; sFpoHeld.Clear(); sFpoHeldState = 0; sFpoOwn.Clear(); sFpoCasc.Clear(); sFpoSpawnRe.Clear(); sFpoSpawnDue.Clear(); sFpoKill.Clear(); sFpoLotH.Clear(); MgReset(); }   // world reset / quit: the world ends, no shift needed
 
         // S4 addendum (docs/399 sec. 14.4): the game's Dispose of an object our drop destroyed destroys its kids (Plant.Dispose: soil, seed) at
         // the ScriptTick drain, after the drop window; the ring then holds those as the game's. Kids are noted before our Destroy of the owner
@@ -377,6 +377,7 @@ namespace Ts3Fixes
             Lot lot = LotManager.GetLot(id);
             if (lot == null || FarLotExempt(lot)) return false;   // household / selected / unknown scope or no lot: RcOut's own gates answer
             sFpoOwn.Clear(); sFpoCasc.Clear(); sFpoSpawnRe.Clear(); sFpoId = id; sFpoTicks = SimClock.CurrentTicks; sFpoUs = CbNowUs();
+            if (sFpoTmoDue && id == sFpoTmoLot) { sFpoTmoDue = false; sFpoUs -= FrozenPageOutCore.kCapUs + 1; }   // harness "recloud-tmo" only: this one freeze starts past its cap
             sFpoLotH.Clear(); FpoLotSnap(id, sFpoTicks);   // sec. 10.3 O4: every handle there at the freeze starts at the freeze
             sFpoRing0 = CloudedIc.DestroyRec(0, 0);   // S4: the game's destroys of census ids count from here
             sFpoDestroyCls.Clear(); MgBegin();   // docs/402: a new freeze, no tombstones yet
@@ -562,6 +563,28 @@ namespace Ts3Fixes
             if (late != null && sRcSlice != null) { c[kFpo + 13]++; RcSliceFlush(id, late); return null; }   // the row was written in that step: today's flush path
             if (sRcSlice == null) FpoCancel(id, r == null ? "none" : r.Length > 90 ? r.Substring(0, 90) : r);   // refused before the row: the lot stays live
             return r;
+        }
+
+        // harness "recloud-tmo:<lot>" (test only, docs/handoff/recloud-frozen-timeout-1229.md): the lot goes into the born second pass feed and its
+        // next freeze is already past the 30 s cap, so the product cancel, requeue and retry run. Off until the op is sent; FpoReset clears it.
+        static ulong sFpoTmoLot;
+        static bool sFpoTmoDue;
+
+        static string FpoTmoOp(string hex)
+        {
+            ulong id;
+            if (!RcParse(hex, out id)) return "recloud: REFUSED bad lot id";
+            Lot lot = LotManager.GetLot(id);
+            if (lot == null || FarLotExempt(lot)) return "recloud: REFUSED tmo: no lot, or household, selected or unknown scope";
+            sFpoTmoLot = id; sFpoTmoDue = true; sCb2Epoch = sCbEpoch; sCb2Feed.Add(id);
+            string a = "recloud-tmo: armed lot=0x" + id.ToString("X16"); DiagLine(a); return a;
+        }
+
+        // route cancels and fades of one attempt on the armed lot, read before the job clears them
+        static void FpoTmoNpc(string op)
+        {
+            if (sFpoTmoLot == 0 || op != "recloud:0x" + sFpoTmoLot.ToString("X16")) return;
+            DiagLine("recloud-tmo: npc lot=0x" + sFpoTmoLot.ToString("X16") + " route-cancels=" + sRcRouteCancel.Count + " faded=" + sRcRouteFaded.Count);
         }
 
         static void FpoFClear() { sFpoIt = null; sFpoAns = null; sFpoItId = 0; }

@@ -10870,7 +10870,7 @@ The actions are read in the disassembly and each has a blind second namer. In th
 - [inferred, sub-agent read of the decompile, not re-read] `PetPool` counts descriptions, not bodies; a wild horse without a body is made again at the next herd check; strays are picked only without a body. Check: docs/12387 §6 questions 1-3.
 - [inferred] Far visitors of a lot that is paged in get bodies after the lot shows (near wake, one per real second, `FarSimT4Core.cs:66-78`). Check: page-in repro with one far trip record, frame of first body against frame of lot shown.
 
-## 885. Clouded lots, the other Sims (2026-12-28; static only, managed code, no game run; docs/12392)
+## 887. Clouded lots, the other Sims (2026-12-28; static only, managed code, no game run; docs/12392)
 - [verified, EA 1.69 and 1.67 IL, agent read] `ServiceSituation.EndService()` does not remove the worker: `mDestroyWorkerOnExit` is set to false (S:2100850-2100863). The body goes only through `Service.OnAssignmentFinished`, for a worker in the NPC household, `DeathStyle` 0, not socializing (S:404006-404164).
 - [verified, EA 1.69 IL] Urn ghosts and lamp genies are in the NPC household (S:1292501, S:552485).
 - [inferred] A butler ended early either loops (recurrent request) or is lost for good (none); `kIsRecurrent` is not read. Held as `service.butler`. Check: read the tuning XML.
@@ -10975,6 +10975,8 @@ Nothing of the cancel has run in the game. Verified offline only: the cause in c
 | I-886-2 | handoff clouded-sims-join-1228 | [inferred] Our InternalCall natives `CloudedNative::Version`, `CloudedNative::LodDist` and `UnseenTableNative::PosUnseen` never yield the calling task (the `OsFvFindHook::FindHook` allow lines of 32d6299cc rest on this). Version returns a constant and LodDist reads one float [verified in source]. PosUnseen ends in `UfSphereUnseen` (unseenfb.cpp), which calls the game camera and frustum natives through pointers; those were not read. | read `UfCamFresh`, `g_unFrustum` and `g_unInFrustum` targets for any scheduler call | - | no path to a task switch | static | open |
 
 ## 887. Page-in hold of 60 simulate steps: script start-up drain and short-lot guard (2026-12-31, static only, no run; docs/handoff/pagein-hold-1231.md)
+
+Decided 2027-01-01 (main session): a Sim-held lot from the feed is marked "(stays)" and r7 does not queue it again (RecloudCore.cs:1376, DesimReturn.cs:243); only a timed-out check requeues it, the auto trigger (on by default) brings the others back.
 
 Addresses are Steam 1.67; EA 1.69 in brackets, matched by a unique masked 32-byte prologue: bind `0xD7EC50` (`0xD7F010`), script tick `0xD80BC0` (`0xD80F80`), start-up walk `0xD7FE80` (`0xD80240`), host loop `0xD81840` (`0xD81C00`), bind drain `0x94EF80` (`0x94F6A0`), lot query `0xD798F0` (`0xD79CB0`).
 

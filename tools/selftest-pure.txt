@@ -105,6 +105,7 @@ tools/selftest/bookcarry/run.ts
 tools/selftest/bookhand/run.ts
 tools/selftest/buffupdate/run.ts
 tools/selftest/burglarapt/run.ts
+tools/selftest/frozenrequeue/run.ts PURE
 tools/selftest/burnttilefloor/run.ts PURE
 tools/selftest/camsafe/run.ts
 tools/selftest/careerfix/run.ts
@@ -666,6 +667,8 @@ tools/harness/carry-diff.ts PURE
 tools/harness/liveness-ratio.ts PURE
 tools/harness/lottype-pair.ts PURE
 tools/harness/npc-ledger.ts TIMING
+tools/harness/lot-census.ts PURE
+tools/harness/census-sync-routes.ts PURE
 tools/harness/lot-check.ts PURE
 tools/harness/page-files.ts TIMING
 tools/harness/precheck.ts PURE
@@ -954,3 +957,4 @@ tools/selftest/othersims-off/run.ts PURE
 tools/harness/pagein-share.ts PURE
 tools/selftest/cloudedmodevents/run.ts PURE
 tools/selftest/othersims-core/run.ts PURE
+tools/selftest/autonomyall/run.ts PURE
