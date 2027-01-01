@@ -1556,7 +1556,9 @@ static void TestClSource() {
     auto put = [](const wchar_t* f, const void* d, DWORD n) {
         HANDLE h = CreateFileW(f, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
         DWORD w = 0;
-        assert(h != INVALID_HANDLE_VALUE && WriteFile(h, d, n, &w, NULL) && w == n);
+        const bool wrote = h != INVALID_HANDLE_VALUE && WriteFile(h, d, n, &w, NULL) && w == n;
+        if (!wrote) FdHolders(h == INVALID_HANDLE_VALUE ? "test put CreateFileW" : "test put WriteFile", f, GetLastError());
+        assert(wrote);
         CloseHandle(h);
     };
     auto page = [&](DWORD gen, DWORD count, bool damaged, DWORD stamp, bool listed = true) {

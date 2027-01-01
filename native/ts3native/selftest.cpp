@@ -542,6 +542,9 @@ static void TestLocoWindow() {
     k.g0wReady = 1;
     k.g0wMode = 1;
     g_icSleepMs = 0;
+    // a preempted test thread must not run into the watchdog (250 ms); a missing G0wDrop still ends, after 60 s. Case 5 has the real limit
+    const LONG holdUs = g_g0wMaxHoldUs;
+    g_g0wMaxHoldUs = 60000000;
     // 1. hold, through the game's calling convention
     g_lpCase = 1;
     CallThunk((void*)0x55, 1.5f);
@@ -572,10 +575,12 @@ static void TestLocoWindow() {
     assert(k.g0wDrop[G0W_SYNCPLAN] == 1 && k.g0wWatchdog == 0);
     // 5. watchdog: a raw wait with the window up ends after ~250 ms, logged once
     g_lpCase = 5;
+    g_g0wMaxHoldUs = holdUs;
     CallThunk((void*)0x55, 1.0f);
     assert(g_lpMs >= 240 && k.g0wWatchdog == 1 && k.g0wHoldMaxUs >= 240000);
     TIMING_ASSERT("H2 watchdog wait < 2 s", g_lpMs < 2000);
     Collect(kH1);
+    g_g0wMaxHoldUs = 60000000;
     // 6. nested
     const LONG passes = k.g0wPasses;
     g_lpCase = 6;
@@ -611,6 +616,7 @@ static void TestLocoWindow() {
     LeaveCriticalSection((CRITICAL_SECTION*)g_rgLock);
     k.rtClosing = 0;
     assert(!AsyncBusy() && g_rgOffSimOpen == 0 && g_g0Win == 0 && g_g0wIn == 0);
+    g_g0wMaxHoldUs = holdUs;
     g_g0wOrig = (LocoUpdateFn)(uintptr_t)LOCO_UPDATE;
     memset(&k.g0wReady, 0, sizeof(LONG) * 16);
 }

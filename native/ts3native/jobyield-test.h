@@ -36,9 +36,10 @@ static void TestJobYield() {
 
     // 1. switch off: never busy, nothing counted (C# plans as before and waits natively)
     g_icSleepMs = 60;
+    g_icGate = GetCurrentThreadId();  // this job's body stays until step 2 lets it go: no sleep length to race
     assert(Start(kH1));
     WAIT_CLAIMED(kH1);
-    assert(g_async.lock && GetOptionHook(0, 8, kWouldHi, 1) == 1);  // watchdoglockskip: the job holds +0x918 (60 ms job)
+    assert(g_async.lock && GetOptionHook(0, 8, kWouldHi, 1) == 1);  // watchdoglockskip: the job holds +0x918 (gated job)
     assert(JyAsk() == 0 && k.jyAsks == 0);
     // 2. on: busy while the job runs, only at the task's root interpreter state; the step-aside loop ends with the job
     k.jyMode = 1;
@@ -63,6 +64,7 @@ static void TestJobYield() {
     FakeTask(kNested, 7);  // a native->managed call during the task may not yield: not busy, the plan waits as before
     assert(JyAsk() == 0 && k.jyBusy == 1);
     FakeTask(kRoot, 7);
+    g_icGate = 0;
     WAIT_WHILE(JyAsk(), 1);
     assert(g_async.state != A_RUNNING && k.jyBusy >= 2);
     WaitReady(kH1);

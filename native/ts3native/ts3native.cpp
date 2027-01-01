@@ -4801,9 +4801,9 @@ static bool RtQuietWorld(const void* lock);  // rtsites.cpp: M1 world conditions
 static void TwArm(bool on);  // steerro.cpp: S2 tripwire stubs armed for one job (0.18.0)
 static bool LendBackstop();  // tailunlock.cpp: CE-4, a TailUnlock / P5b window still open on the worker taken back
 // Worker side of [LocoWindow] (design H2): does the sim's window hold this job's start? The first hold notes the time; after
-// kG0wMaxHoldUs the worker lets go (watchdog: a sim wait for a held job that no G0wDrop covers would otherwise deadlock).
+// g_g0wMaxHoldUs the worker lets go (watchdog: a sim wait for a held job that no G0wDrop covers would otherwise deadlock).
 struct G0wHold { bool held, expired; LARGE_INTEGER t0; };
-static const LONG kG0wMaxHoldUs = 250000;
+static LONG g_g0wMaxHoldUs = 250000;  // the selftest raises it outside its watchdog case
 static bool G0wHolds(G0wHold& h) {
     if (!g_g0Win || h.expired) return false;
     if (!h.held) {
@@ -4813,10 +4813,10 @@ static bool G0wHolds(G0wHold& h) {
         if (g_hxOpen) InterlockedIncrement(&ts3native_counters.hxHeld);
         return true;
     }
-    if (UsSince(h.t0) < kG0wMaxHoldUs) return true;
+    if (UsSince(h.t0) < g_g0wMaxHoldUs) return true;
     h.expired = true;
     if (InterlockedIncrement(&ts3native_counters.g0wWatchdog) == 1)
-        Log("loco window: a job start was held %ld ms, started anyway (watchdog; a sim wait without G0wDrop?)", kG0wMaxHoldUs / 1000);
+        Log("loco window: a job start was held %ld ms, started anyway (watchdog; a sim wait without G0wDrop?)", g_g0wMaxHoldUs / 1000);
     return false;
 }
 // The job-start wait (docs/203 S5): until no guarded routing call is open elsewhere and the H2 window lets go. Mode 0 = the

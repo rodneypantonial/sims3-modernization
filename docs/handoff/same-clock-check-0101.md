@@ -28,3 +28,11 @@ Not done:
 - Full `selftest-only.cmd` stops at `selftest.cpp:450` (`g_async.state != A_RUNNING && JobFor(kH1)->state != J_DONE && c.g0wJobsHeld >= 1`), before the clouded tests. Cause not checked; not shown to be unrelated.
 - Not done: `node tools/selftest-all.ts` 0 FAIL, more `--clouded` runs, push.
 - Next: rerun the full selftest on an idle machine; if line 450 repeats, run it on master to compare.
+
+## 01-01 later: deterministic selftest holds (agent stopped at context limit)
+- selftest.cpp:450 = test timing [read]: the 250 ms watchdog (G0wHolds) releases the held job when the test thread is preempted. Fix: `g_g0wMaxHoldUs` (60 s in TestLocoWindow, real value in case 5).
+- jobyield-test.h:41 = test timing [read]: the 60 ms job ended before the check. Fix: `g_icGate` hold for steps 1-2. Same shape still open in steps 3, 6, 7 (collect / drop waits, 300 ms jobs).
+- p5c-test.h:409 = wall-time comparison of two consecutive 120-job blocks [read]: load drift or preemption between s0 and the acquire return moves share / mean waits; no product race seen [inferred]. Unchanged. The guarded behaviour is also asserted without time (inJ[1][C_WR]==0, inJ[2][C_WR]>0). Idea: alternate phases job by job.
+- clouded-test.h put(): failure now prints operation, path, GetLastError, holders. No retry (class unknown).
+- Full selftest-only.cmd with Sleep(400) before line 450 and Sleep(200) before jobyield-test.h:41: past JobYield and the H2 lines, then `unhandled exception C0000005 at 00000001` after the P-GS route phases line (C:\ts3wt\scc-run\full1.log, exe+map in out-scc). NOT triaged; load 100%.
+- Not done: mutants, clean full run, selftest-all.
