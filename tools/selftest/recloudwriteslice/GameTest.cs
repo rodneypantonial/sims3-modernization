@@ -341,7 +341,7 @@ namespace Ts3Fixes
             return null;
         }
         sealed class RcStaticsMap { public Dictionary<object, RcToken> Map = new Dictionary<object, RcToken>(Live); public int Unread; }
-        static IEnumerable<int> RcStaticsSteps(RcStaticsMap m) { m.Unread = Fixes.Unread; if (BuildThrows) throw new InvalidOperationException("build"); yield return 1; yield return 2; }
+        static IEnumerator<int> RcStaticsSteps(RcStaticsMap m) { m.Unread = Fixes.Unread; if (BuildThrows) throw new InvalidOperationException("build"); yield return 1; yield return 2; }
         public static int Named(IPwRecGame g) { return ((PwRecGame)g).NamedStatics(); }
         public static string Shared() { return System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(sRcStatics) + " " + sRcStaticsUnread + " " + sRcStaticsUs + " " + sRcScanUs; }
         static void TkpSeedLot(ulong lot) { Calls.Add("tkp " + lot); }

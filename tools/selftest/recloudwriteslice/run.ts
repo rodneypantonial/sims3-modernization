@@ -58,6 +58,7 @@ const coreMutants: [string, string][] = [
   ['state = kAborted;                   // until complete', ''],
   ['stale == null || stale() ||', 'stale != null && stale() ||'],
   [' || !Unchanged(t0, budgetUs)', ''],
+  [' || !Unchanged(0, long.MaxValue)', ''],
   ['if (blind) return false;', ''],
   ['if (!read) return false;', ''],
   ['r.Hashes(first, h)', 'r.Hashes(0, h)'],

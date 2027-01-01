@@ -115,7 +115,7 @@ namespace Ts3Fixes
                 try
                 {
                     long t0 = CbNowUs();
-                    if (now == null) { now = new RcStaticsMap(); nowBuilt = false; nowStep = RcStaticsSteps(now).GetEnumerator(); }
+                    if (now == null) { now = new RcStaticsMap(); nowBuilt = false; nowStep = RcStaticsSteps(now); }
                     if (!nowBuilt)
                     {
                         while (nowStep.MoveNext()) if (CbNowUs() - t0 >= budgetUs) return PwRec.kMore;

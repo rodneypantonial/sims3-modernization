@@ -194,6 +194,8 @@ static partial class SliceTest
         }
         f = new Fake(); p = Pw(f, 10, out d); while (!p.Step(30)) { }
         Check("pw: abort between two parts of the seal", !p.Seal(() => false, null, none, 1) && p.More && p.Abort(RecloudWriteSliceCore.kWhySave) == "save" && !p.More && Theirs());
+        f = new Fake(); f.Lose = true; p = Pw(f, 4, out d); while (!p.Step(30)) { }
+        Check("pw: a lost table entry: no page", !p.Seal(() => false, null, none) && f.Written == 9 && Theirs());
         foreach (int at in new int[] { 2, 30 })
         {
             f = new Fake(); p = Pw(f, 10, out d); while (!p.Step(30)) { }

@@ -1819,14 +1819,14 @@ namespace Ts3Fixes
             long t0 = CbNowUs();
             RcStaticsMap m = new RcStaticsMap();
             sRcStatics = m.Map;
-            try { foreach (int i in RcStaticsSteps(m)) { } }
+            try { IEnumerator<int> steps = RcStaticsSteps(m); while (steps.MoveNext()) { } }
             finally { sRcStaticsUnread = m.Unread; }
             sRcStaticsUs += CbNowUs() - t0;
             return m.Map.Count + " statics (" + m.Paths + " broadcaster params in static objects) from " + sRcScan.Types + " types";
         }
 
-        // fills m; yields every 16 fields, where a caller with a time budget may stop
-        static IEnumerable<int> RcStaticsSteps(RcStaticsMap m)
+        // fills m; yields every 16 fields, where a caller with a time budget may stop. IEnumerator: the game's mscorlib has not what an IEnumerable iterator needs
+        static IEnumerator<int> RcStaticsSteps(RcStaticsMap m)
         {
             Dictionary<Type, List<FieldInfo>> memo = sRcParamMemo;
             int read = 0;
