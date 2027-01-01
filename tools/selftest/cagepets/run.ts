@@ -12,7 +12,7 @@ mkdirSync(out, { recursive: true });
 const exe = join(out, 'cagepets-test.exe');
 execFileSync(CSC, ['/nologo', '/langversion:5', `/out:${exe}`, join(import.meta.dirname, 'CagePetsTest.cs'),
   join(ROOT, 'mods', 'ts3agent', 'src', 'plugin', 'Handlers', 'CagePetsCore.cs')], { stdio: 'inherit' });
-execFileSync(exe, [], { stdio: 'inherit', timeout: 60000 });
+execFileSync(exe, [], { stdio: 'inherit', timeout: 60000 }); // selftest-pure-ok: a hang limit only
 
 // The game job's own poll steps: a lot that was never clouded is HOLLOW, a lot refused for its cage is a plain FAIL.
 const LOT = '0x6C11001CBF267060', repros = JSON.parse(readFileSync(join(ROOT, 'tools', 'harness', 'repros.json'), 'utf8'));

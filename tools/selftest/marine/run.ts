@@ -17,7 +17,7 @@ function run(src: string, tag: string): boolean {
   const cf = join(out, `core-${tag}.cs`), exe = join(out, `test-${tag}.exe`);
   writeFileSync(cf, src);
   execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${exe}`, join(import.meta.dirname, 'MarineTest.cs'), cf], { stdio: 'inherit' });
-  try { execFileSync(exe, [], { stdio: tag === 'base' ? 'inherit' : 'pipe', timeout: 60000 }); return true; } catch { return false; }
+  try { execFileSync(exe, [], { stdio: tag === 'base' ? 'inherit' : 'pipe', timeout: 60000 }); return true; } catch { return false; } // selftest-pure-ok: a hang limit only
 }
 
 if (!run(core, 'base')) fail('core test failed');

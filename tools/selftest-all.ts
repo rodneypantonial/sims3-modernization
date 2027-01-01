@@ -585,6 +585,8 @@ const INTERNAL = ['tools/mts-helper/', '.claude/hooks/']; // hooks: the maintain
 const NO_SELF_CHECK: Record<string, string> = {
   'tools/selftest/saveaudit/lib.ts': 'helper of tools/selftest/saveaudit/run.ts, which exercises it',
   'tools/selftest/recloudtrigger/route-legs.ts': 'helper of the clouded route-leg checks (recloudtrigger/run.ts and the other callers), which exercise it',
+  'tools/selftest/recloud/gap.ts': 'helper of recloud/run.ts (gap cancel cases), which exercises it',
+  'tools/selftest/recloud/lotids.ts': 'helper of recloud/run.ts (lotids reader cases), which exercises it',
   '.claude/hooks/rgb-off.ts': 'spawns the local AlienFX CLI and always exits 0; no logic to check',
   'tools/plugin-claude-autoclear/tools/cache-cold-backtest.ts': 'shipped to users as is; reads their own transcripts, nothing to assert offline',
   'tools/claude-handoff-lab/del.ts': 'live handoff lab helper: needs a real claude session, not run offline',
