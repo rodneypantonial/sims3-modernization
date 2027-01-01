@@ -131,6 +131,10 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFirebravepanic value="True" />
     <kFiresafe value="True" />
     <kOrphanroommate value="False" />
+    <kEatoutsideevents value="True" />
+    <kSpacoupontravel value="True" />
+    <kSpacouponfree value="True" />
+    <kDonatecancel value="True" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />
