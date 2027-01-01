@@ -278890,9 +278890,9 @@
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900
         },
         "note": "the autopilot accepts new-game dialogs"
       },
@@ -559101,7 +559101,7 @@
           "hour": 2
         },
         "waitS": 60,
-        "note": "night: nobody at work in City Hall"
+        "note": "TEST FORCING: clock jump. night: nobody at work in City Hall"
       },
       {
         "cmd": "list_lots",
@@ -559235,7 +559235,7 @@
           ]
         },
         "mustMatch": "^recloud: in asked [1-9][0-9]* started [0-9]+ ",
-        "note": "bring it back; log: recloud in ... census=equal (queue logRequire)"
+        "note": "TEST FORCING: forced page-in. bring it back; log: recloud in ... census=equal (queue logRequire)"
       },
       {
         "soft": true,
@@ -559286,7 +559286,7 @@
           "hour": 2
         },
         "waitS": 60,
-        "note": "night again before the second page-out: nobody at work in City Hall"
+        "note": "TEST FORCING: clock jump. night again before the second page-out: nobody at work in City Hall"
       },
       {
         "cmd": "reflect_call",
@@ -559933,7 +559933,7 @@
           "hour": 2
         },
         "waitS": 60,
-        "note": "night: nobody at work in City Hall"
+        "note": "TEST FORCING: clock jump. night: nobody at work in City Hall"
       },
       {
         "cmd": "list_lots",
@@ -562268,7 +562268,8 @@
         "args": {
           "hour": 0
         },
-        "waitS": 5
+        "waitS": 5,
+        "note": "TEST FORCING: clock jump. "
       },
       {
         "cmd": "clock_hour",
@@ -562276,7 +562277,7 @@
           "hour": 10
         },
         "waitS": 30,
-        "note": "Monday work shift: NPC workers are inside rabbit holes"
+        "note": "TEST FORCING: clock jump. Monday work shift: NPC workers are inside rabbit holes"
       },
       {
         "cmd": "rh_inside",
@@ -562284,7 +562285,55 @@
           "mode": "snap"
         },
         "mustMatch": "^rh_inside snap sims=[1-9]",
-        "hollow": "nobody inside a rabbit hole before the take-out"
+        "hollow": "nobody inside a rabbit hole before the take-out",
+        "keep": {
+          "N": "/^rh_inside snap sims=([0-9]+)/"
+        },
+        "waitS": 30
+      },
+      {
+        "cmd": "rh_inside",
+        "args": {
+          "mode": "snap"
+        },
+        "keep": {
+          "N": "/^rh_inside snap sims=([0-9]+)/"
+        },
+        "waitS": 30,
+        "note": "settle: NPCs still arriving"
+      },
+      {
+        "cmd": "rh_inside",
+        "args": {
+          "mode": "snap"
+        },
+        "keep": {
+          "N": "/^rh_inside snap sims=([0-9]+)/"
+        },
+        "waitS": 30,
+        "note": "settle"
+      },
+      {
+        "cmd": "rh_inside",
+        "args": {
+          "mode": "snap"
+        },
+        "mustMatch": "^rh_inside snap sims={{N}}\\b",
+        "hollow": "the count inside rabbit holes was still changing after 90 s of settling"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-rhsnap"
+          ]
+        },
+        "mustMatch": "^recloud: rhsnap holes [1-9][0-9]* jobs [0-9]+$",
+        "keep": {
+          "HOLES": "/holes ([0-9]+) /"
+        },
+        "note": "rabbit hole count before the take-out"
       },
       {
         "cmd": "reflect_call",
@@ -562328,7 +562377,8 @@
             "path": "minutes_total",
             "maxS": 120
           }
-        }
+        },
+        "note": "TEST FORCING: forced take-out (the automatic trigger is off)"
       },
       {
         "cmd": "reflect_call",
@@ -562420,7 +562470,8 @@
             "recloud-in"
           ]
         },
-        "mustMatch": "^recloud: in asked [0-9]+ started [0-9]+ "
+        "mustMatch": "^recloud: in asked [0-9]+ started [0-9]+ ",
+        "note": "TEST FORCING: forced page-in"
       },
       {
         "soft": true,
@@ -562505,6 +562556,17 @@
         "note": "after the page-in: every NPC that was inside, by id, once"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-rhsnap"
+          ]
+        },
+        "mustMatch": "^recloud: rhsnap holes {{HOLES}} jobs ",
+        "note": "no second rabbit hole after the page-in (rhdiff ignores extra ones)"
+      },
+      {
         "cmd": "dialog_expect",
         "args": {
           "seconds": 900,
@@ -562512,6 +562574,64 @@
           "all_seconds": 900
         },
         "note": "the window from step 7 lasts 900 s and may end during this walk"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 0
+        },
+        "waitS": 5,
+        "note": "TEST FORCING: clock jump"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 10
+        },
+        "waitS": 30,
+        "note": "TEST FORCING: clock jump"
+      },
+      {
+        "cmd": "rh_inside",
+        "args": {
+          "mode": "snap"
+        },
+        "mustMatch": "^rh_inside snap sims=[1-9]",
+        "hollow": "nobody inside a rabbit hole before the take-out",
+        "keep": {
+          "N": "/^rh_inside snap sims=([0-9]+)/"
+        },
+        "waitS": 30
+      },
+      {
+        "cmd": "rh_inside",
+        "args": {
+          "mode": "snap"
+        },
+        "keep": {
+          "N": "/^rh_inside snap sims=([0-9]+)/"
+        },
+        "waitS": 30,
+        "note": "settle: NPCs still arriving"
+      },
+      {
+        "cmd": "rh_inside",
+        "args": {
+          "mode": "snap"
+        },
+        "keep": {
+          "N": "/^rh_inside snap sims=([0-9]+)/"
+        },
+        "waitS": 30,
+        "note": "settle"
+      },
+      {
+        "cmd": "rh_inside",
+        "args": {
+          "mode": "snap"
+        },
+        "mustMatch": "^rh_inside snap sims={{N}}\\b",
+        "hollow": "the count inside rabbit holes was still changing after 90 s of settling"
       },
       {
         "cmd": "reflect_call",
@@ -562555,7 +562675,8 @@
             "path": "minutes_total",
             "maxS": 120
           }
-        }
+        },
+        "note": "TEST FORCING: forced take-out (the automatic trigger is off)"
       },
       {
         "cmd": "reflect_call",
@@ -562607,7 +562728,10 @@
           ]
         },
         "mustMatch": "^recloud: rhids lot=0x[0-9A-F]{16} n=[1-9][0-9]*$",
-        "hollow": "nobody inside at the take-out"
+        "hollow": "nobody inside at the take-out",
+        "keep": {
+          "RH2": ""
+        }
       },
       {
         "cmd": "reflect_call",
@@ -562654,6 +562778,25 @@
           "maxS": 60
         },
         "note": "the save paged the lot in and nothing is left out"
+      },
+      {
+        "cmd": "rh_inside",
+        "args": {
+          "mode": "check",
+          "lot": "{{RH2}}"
+        },
+        "mustMatch": "^rh_inside check sims=[1-9][0-9]* same=[1-9]",
+        "hollow": "no kept Sim on that lot to judge (nobody inside, or every shift ended or visitor left)",
+        "note": "second lot, after the save paged it in"
+      },
+      {
+        "cmd": "rh_inside",
+        "args": {
+          "mode": "check",
+          "lot": "{{RH2}}"
+        },
+        "mustMatch": "^rh_inside check [^\\n]* lost=0 changed=0 restarted=0( new=[0-9]+)?(\\n|$)",
+        "note": "second lot, after the save paged it in"
       },
       {
         "cmd": "reflect_call",
@@ -563241,7 +563384,8 @@
         "args": {
           "hour": 0
         },
-        "waitS": 5
+        "waitS": 5,
+        "note": "TEST FORCING: clock jump. "
       },
       {
         "cmd": "clock_hour",
@@ -563249,7 +563393,7 @@
           "hour": 10
         },
         "waitS": 30,
-        "note": "Monday work shift: NPC workers are inside rabbit holes"
+        "note": "TEST FORCING: clock jump. Monday work shift: NPC workers are inside rabbit holes"
       },
       {
         "cmd": "rh_inside",
@@ -563257,7 +563401,41 @@
           "mode": "snap"
         },
         "mustMatch": "^rh_inside snap sims=[1-9]",
-        "hollow": "nobody inside a rabbit hole before the take-out"
+        "hollow": "nobody inside a rabbit hole before the take-out",
+        "keep": {
+          "N": "/^rh_inside snap sims=([0-9]+)/"
+        },
+        "waitS": 30
+      },
+      {
+        "cmd": "rh_inside",
+        "args": {
+          "mode": "snap"
+        },
+        "keep": {
+          "N": "/^rh_inside snap sims=([0-9]+)/"
+        },
+        "waitS": 30,
+        "note": "settle: NPCs still arriving"
+      },
+      {
+        "cmd": "rh_inside",
+        "args": {
+          "mode": "snap"
+        },
+        "keep": {
+          "N": "/^rh_inside snap sims=([0-9]+)/"
+        },
+        "waitS": 30,
+        "note": "settle"
+      },
+      {
+        "cmd": "rh_inside",
+        "args": {
+          "mode": "snap"
+        },
+        "mustMatch": "^rh_inside snap sims={{N}}\\b",
+        "hollow": "the count inside rabbit holes was still changing after 90 s of settling"
       },
       {
         "cmd": "reflect_call",
@@ -563268,7 +563446,7 @@
           ]
         },
         "mustMatch": "^recloud: askhold on$",
-        "note": "test hold after the rabbit hole keep set and the page set, ceiling 120 s real"
+        "note": "TEST FORCING: held take-out. test hold after the rabbit hole keep set and the page set, ceiling 120 s real"
       },
       {
         "cmd": "reflect_call",
@@ -563312,7 +563490,8 @@
             "path": "minutes_total",
             "maxS": 120
           }
-        }
+        },
+        "note": "TEST FORCING: forced take-out (the automatic trigger is off)"
       },
       {
         "cmd": "reflect_call",
@@ -563369,7 +563548,8 @@
         "hollow": "no kept NPC to send out",
         "keep": {
           "EJ": ""
-        }
+        },
+        "note": "TEST FORCING: forced NPC exit"
       },
       {
         "cmd": "reflect_call",
@@ -563408,7 +563588,8 @@
           ]
         },
         "mustMatch": "^recloud: askrelease state=released$",
-        "hollow": "the hold ended by its ceiling, not by the test"
+        "hollow": "the hold ended by its ceiling, not by the test",
+        "note": "TEST FORCING: releases the held take-out"
       },
       {
         "cmd": "reflect_call",
@@ -563437,7 +563618,7 @@
           "maxS": 120,
           "oneFlip": "inside-eject re-cloud: recloud-poll repeats one running-job text until the job writes its result"
         },
-        "note": "the lot stays in (refused) or goes out without the NPC (out)"
+        "note": "a \"refused\" answer passes this job too: it then does NOT prove clouding, only that Sims inside are unchanged. the lot stays in (refused) or goes out without the NPC (out)"
       },
       {
         "cmd": "rh_inside",
@@ -563490,7 +563671,8 @@
             "recloud-in"
           ]
         },
-        "mustMatch": "^recloud: in asked [0-9]+ started [0-9]+ "
+        "mustMatch": "^recloud: in asked [0-9]+ started [0-9]+ ",
+        "note": "TEST FORCING: forced page-in"
       },
       {
         "soft": true,
@@ -563935,7 +564117,8 @@
         "args": {
           "hour": 0
         },
-        "waitS": 5
+        "waitS": 5,
+        "note": "TEST FORCING: clock jump. "
       },
       {
         "cmd": "clock_hour",
@@ -563943,7 +564126,7 @@
           "hour": 10
         },
         "waitS": 30,
-        "note": "Monday work shift: NPC workers are inside rabbit holes"
+        "note": "TEST FORCING: clock jump. Monday work shift: NPC workers are inside rabbit holes"
       },
       {
         "soft": true,
@@ -564014,7 +564197,7 @@
             "maxS": 120
           }
         },
-        "note": "a household Sim at work: the re-cloud of its lot is asked for (begun = queued); the next step reads the answer"
+        "note": "TEST FORCING: forced take-out (the automatic trigger is off). a household Sim at work: the re-cloud of its lot is asked for (begun = queued); the next step reads the answer"
       },
       {
         "cmd": "reflect_call",
@@ -564102,6 +564285,151 @@
         },
         "mustMatch": "hh=1 verdict=(same|shiftend)",
         "note": "the household Sim has the same interaction"
+      }
+    ]
+  },
+  {
+    "id": "rhcloud-smoke-sv-0101",
+    "bug": "smoke for queue rabbithole-cloud-1231: the measurement answers",
+    "fix": "none (test only)",
+    "save": "menu",
+    "note": "NOT RUN. TEST FORCING: clock jump.",
+    "expect": "rh_inside snap sims>=1; rhsnap holes>=1",
+    "regexCases": {
+      "^rh_inside snap sims=[1-9]": {
+        "match": [
+          "rh_inside snap sims=3\nrh_inside sim=0x0000000000000001 lot=0x0000000000000002 interaction=Sims3.Gameplay.Careers.WorkInRabbitHole target=0x0000000000000003 start=5 hh=0 verdict=seen"
+        ],
+        "noMatch": [
+          "rh_inside snap sims=0"
+        ]
+      },
+      "^recloud: rhsnap holes [1-9][0-9]* jobs [0-9]+$": {
+        "match": [
+          "recloud: rhsnap holes 9 jobs 40"
+        ],
+        "noMatch": [
+          "recloud: rhsnap holes 0 jobs 40"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 0
+        },
+        "waitS": 5,
+        "note": "TEST FORCING: clock jump"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 10
+        },
+        "waitS": 30,
+        "note": "TEST FORCING: clock jump"
+      },
+      {
+        "cmd": "rh_inside",
+        "args": {
+          "mode": "snap"
+        },
+        "mustMatch": "^rh_inside snap sims=[1-9]",
+        "hollow": "nobody inside a rabbit hole"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-rhsnap"
+          ]
+        },
+        "mustMatch": "^recloud: rhsnap holes [1-9][0-9]* jobs [0-9]+$"
       }
     ]
   },
@@ -594671,8 +594999,25 @@
     "note": "NOT RUN (2027-01-01). RabbitHoleCloud=1. City Hall: camera far, the visit of an NPC inside is cancelled (FORCED exit), re-cloud asked while it is at the door.",
     "expect": "lot out with no \"at the door (retry)\", back census=equal, the NPC description exactly once",
     "regexCases": {
-      "recloud rh door npc=[1-9][0-9]* unseen, not held lot={{hex16:LOT}}(?:(?!recloud rh-keep lot={{hex16:LOT}} )[\\s\\S])*recloud rh-keep lot={{hex16:LOT}} (?![\\s\\S]*recloud rh-keep lot={{hex16:LOT}} )": {"match": ["ts3fixes: recloud rh door npc=1 unseen, not held lot={{hex16:LOT}}\nts3fixes: recloud rh-keep lot={{hex16:LOT}} kept=3 inside-npc=0\n", "ts3fixes: recloud rh-keep lot={{hex16:LOT}} kept=3 inside-npc=0\nx\nts3fixes: recloud rh door npc=1 unseen, not held lot={{hex16:LOT}}\nts3fixes: recloud rh-keep lot={{hex16:LOT}} kept=3 inside-npc=0\n"], "noMatch": ["ts3fixes: recloud rh-keep lot={{hex16:LOT}} kept=3 inside-npc=0\n", "ts3fixes: recloud rh door npc=1 unseen, not held lot={{hex16:LOT}}\nts3fixes: recloud rh-keep lot={{hex16:LOT}} kept=3 inside-npc=0\nts3fixes: recloud rh-keep lot={{hex16:LOT}} kept=3 inside-npc=0\n", "ts3fixes: recloud rh door npc=0 unseen, not held lot={{hex16:LOT}}\nts3fixes: recloud rh-keep lot={{hex16:LOT}} kept=3 inside-npc=0\n"]},
-      "^log_match: .*recloud rh-keep lot={{hex16:LOT}} ": {"match": ["log_match: ts3fixes: recloud rh-keep lot={{hex16:LOT}} kept=3 inside-npc=0"], "noMatch": ["log_match: none"]},
+      "recloud rh door npc=[1-9][0-9]* unseen, not held lot={{hex16:LOT}}(?:(?!recloud rh-keep lot={{hex16:LOT}} )[\\s\\S])*recloud rh-keep lot={{hex16:LOT}} (?![\\s\\S]*recloud rh-keep lot={{hex16:LOT}} )": {
+        "match": [
+          "ts3fixes: recloud rh door npc=1 unseen, not held lot={{hex16:LOT}}\nts3fixes: recloud rh-keep lot={{hex16:LOT}} kept=3 inside-npc=0\n",
+          "ts3fixes: recloud rh-keep lot={{hex16:LOT}} kept=3 inside-npc=0\nx\nts3fixes: recloud rh door npc=1 unseen, not held lot={{hex16:LOT}}\nts3fixes: recloud rh-keep lot={{hex16:LOT}} kept=3 inside-npc=0\n"
+        ],
+        "noMatch": [
+          "ts3fixes: recloud rh-keep lot={{hex16:LOT}} kept=3 inside-npc=0\n",
+          "ts3fixes: recloud rh door npc=1 unseen, not held lot={{hex16:LOT}}\nts3fixes: recloud rh-keep lot={{hex16:LOT}} kept=3 inside-npc=0\nts3fixes: recloud rh-keep lot={{hex16:LOT}} kept=3 inside-npc=0\n",
+          "ts3fixes: recloud rh door npc=0 unseen, not held lot={{hex16:LOT}}\nts3fixes: recloud rh-keep lot={{hex16:LOT}} kept=3 inside-npc=0\n"
+        ]
+      },
+      "^log_match: .*recloud rh-keep lot={{hex16:LOT}} ": {
+        "match": [
+          "log_match: ts3fixes: recloud rh-keep lot={{hex16:LOT}} kept=3 inside-npc=0"
+        ],
+        "noMatch": [
+          "log_match: none"
+        ]
+      },
       "cloudedborn: status left [0-9]+ marks [1-9]": {
         "match": [
           "cloudedborn: status left 0 marks 1 ok 0 failed 0",
@@ -595131,7 +595476,8 @@
             }
           ],
           "everyS": 1,
-          "maxS": 600, "sameMaxS": 300
+          "maxS": 600,
+          "sameMaxS": 300
         }
       },
       {

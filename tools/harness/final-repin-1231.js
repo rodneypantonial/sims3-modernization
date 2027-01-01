@@ -81,6 +81,8 @@ if(self){
     }
   }
   if(!jobs)errors.push('no jobs read from the release table');
+  for(const [n,p] of Object.entries(plan))for(const [id,job] of holders(p.after))for(const key in KINDS) // also jobs added after the table
+    if(/OPEN/.test(job[key]||'')&&!keepPin(n,key,job[key]))errors.push(n+' '+id+': '+key+' left OPEN');
   console.log(errors.length?errors.join('\n'):'ok '+jobs+' table jobs repinned or kept');
   process.exit(errors.length?1:0);
 }
