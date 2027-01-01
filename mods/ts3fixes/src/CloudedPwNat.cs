@@ -1,5 +1,5 @@
-// Own page writer's native half as the adapter sees it (clouded-pw-ic.inl, clouded-pw-doors.inl). Ready() stays false,
-// so no take starts. CloudedIc guards an older or unregistered ts3native.
+// Own page writer's native half as the adapter sees it (clouded-pw-ic.inl, clouded-pw-doors.inl). Ready() asks it:
+// CloudedIc guards an older or unregistered ts3native (version 0), which is a no, never a throw.
 namespace Ts3Fixes
 {
     public static class PwNat
@@ -7,7 +7,8 @@ namespace Ts3Fixes
         public const string kMissing = "native-writer-missing";
         public const int kIc = 25;                   // door icall and take numbers; some 24 builds have neither
         public const string kOld = "native-writer-old-ic-need-25";
-        public static bool Ready() { return false; }
+        // op 28 with count 0 only disarms; a build without our writer does not give its answer
+        public static bool Ready() { return CloudedIc.Version() >= kIc && CloudedIc.Mark(28, 0, 0, 0, 0, 0, 0) == 0x50575348; }
         // PwNatOpen(id) @ 65882cbac0: finds the native lot itself. -2 = not now (no world, a save being written, lot missing or empty), nothing opened:
         // the lot stays loaded and is tried again after the pause. Abort on a closed writer does nothing.
         // 0 open, -10 address row missing, -11 busy, -12 to -18 an opening step failed, -19 fault
@@ -22,10 +23,10 @@ namespace Ts3Fixes
         public static int TaskCtx(ulong[] ids) { return CloudedIc.PwTaskCtx(ids); } // script contexts of these objects; below 0 = unknown = a script
     }
 
-    // the pack job of clouded-pw-pack.inl. Ready stays a refusal until a game run has proved the writer
+    // the pack job of clouded-pw-pack.inl, in the same native build
     public static class PwPackNat
     {
-        public static bool Ready() { return false; }
+        public static bool Ready() { return PwNat.Ready(); }
         public static bool Post(int take) { return CloudedIc.PwPost(take); }              // false: the buffers stay the take's
         public static int Poll(int take, out int bytes) { return CloudedIc.PwPoll(take, out bytes); } // 0 pending, 1 done, below 0 failed
         public static bool Row(int take, ulong lot) { return CloudedIc.PwRow(take, (uint)lot, (uint)(lot >> 32)); } // only after Poll said 1

@@ -263,7 +263,7 @@ namespace Ts3Fixes
         static bool PwOn()
         {
             bool on = ShortcutOn("cloudedownpage");
-            if (!sPwSaid) { sPwSaid = true; DiagLine("pw-own switch cloudedownpage=" + (on ? 1 : 0) + " native=" + (PwNat.Ready() ? 1 : 0) + " pack=" + (PwPackNat.Ready() ? 1 : 0) + " ic=" + CloudedIc.Version() + " need=" + PwNat.kIc); }
+            if (!sPwSaid) { sPwSaid = true; DiagLine("pw-own switch cloudedownpage=" + (on ? 1 : 0) + (on ? " native=" + (PwNat.Ready() ? 1 : 0) + " pack=" + (PwPackNat.Ready() ? 1 : 0) : "") + " ic=" + CloudedIc.Version() + " need=" + PwNat.kIc); }
             return on;
         }
 

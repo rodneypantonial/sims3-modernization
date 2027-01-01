@@ -20,7 +20,10 @@ export function switchProblems(src: Map<string, string>, cpp: string): string[] 
   only(/\bPwDoorsNat\.Take\b/, 'CloudedPwAdapter.cs');
   only(/\bPwPackNat\.(Post|Poll|Row|Cancel)\b/, 'CloudedPwAdapter.cs');
   const all = [...src.values()].join('\n');
-  if ([...(src.get('CloudedPwNat.cs') ?? '').matchAll(/bool Ready\(\) \{ return false; \}/g)].length !== 2) bad.push('PwNat.Ready is not a constant refusal: PwOn logs it with the switch at 0');
+  const natSrc = src.get('CloudedPwNat.cs') ?? '', natAd = src.get('CloudedPwAdapter.cs') ?? '';
+  if (!natSrc.includes('bool Ready() { return CloudedIc.Version() >= kIc && CloudedIc.Mark(28, 0, 0, 0, 0, 0, 0) == 0x50575348; }')) bad.push('PwNat.Ready does not ask for the version, then op 28');
+  if (!natSrc.includes('bool Ready() { return PwNat.Ready(); }')) bad.push('PwPackNat.Ready does not ask PwNat');
+  if (!natAd.includes('(on ? " native=" + (PwNat.Ready()')) bad.push('PwOn asks native with the switch at 0');
   if (!/if \(why == null && PwOn\(\)\)[\s\S]{0,2000}?PwBegin\(/.test(src.get('CloudedRecloud.cs') ?? '')) bad.push('PwBegin is not behind PwOn');
   if ((all.match(/\bPwBegin\(/g) ?? []).length !== 2) bad.push('PwBegin has another caller');
   // two makers: PwBegin (behind PwOn) and the shadow run (behind PwShadowOn, its PwPlay inside PwShadow)
@@ -145,7 +148,10 @@ writeFileSync(join(OUT, 'pwmeta.inl'), PACK.match(/^struct PwMeta \{[^]*?^\};$/m
 unit('pwrow-test.cpp', 'clouded-pw-row.inl', rowMuts);
 if (process.argv.includes('--mutate') && !problems.length) {
   const swap: [string, string, string, string][] = [
-    ['ready says yes', 'CloudedPwNat.cs', 'bool Ready() { return false; }', 'bool Ready() { return true; }'],
+    ['ready without the version', 'CloudedPwNat.cs', 'CloudedIc.Version() >= kIc && ', ''],
+    ['ready without op 28', 'CloudedPwNat.cs', ' && CloudedIc.Mark(28, 0, 0, 0, 0, 0, 0) == 0x50575348', ''],
+    ['pack always ready', 'CloudedPwNat.cs', 'return PwNat.Ready();', 'return true;'],
+    ['switch 0 asks native', 'CloudedPwAdapter.cs', '(on ? " native="', '(true ? " native="'],
     ['take without the switch', 'CloudedRecloud.cs', 'why == null && PwOn()', 'why == null'],
     ['shadow without its switch', 'CloudedRecloud.cs', 'if (PwShadowOn()) {', '{'],
     ['shadow switch ignored', 'CloudedPwAdapter.cs', 'if (!ShortcutOn("cloudedownpageshadow")) return false;', ''],
