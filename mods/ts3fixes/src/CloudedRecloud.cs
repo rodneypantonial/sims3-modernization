@@ -2657,6 +2657,7 @@ namespace Ts3Fixes
             public Dictionary<ulong, bool> RhIds;   // docs/1003: its keep set, ids as CloudedRhCloudCore.Content
             public bool RhKept;   // docs/1003: a partial page-out (RabbitHoleCloud), its kept rabbit holes stay on the lot
             public ulong Id; public Lot Lot; public List<ulong> Vector, NativeOnly, OrphanFx; public List<RcKept> Kept; public List<string> KeptLayout, Before, Pose; public Dictionary<ulong, RecloudCore.FxSlot> FxSlots;
+            public RcLot Rec;   // own page writer: the lot's entry, made before the swap; null = made at the booking
             public List<ulong> All; public int Ensure; public FpLot Fp;   // All: the page set with the kept; Ensure, Fp: for RcDropDue, RcDropOut
             public Dictionary<string, string> Refs, State; public Dictionary<object, bool> OutsideDead; public uint Census; public bool Same; public string Seeded;
             public List<GameObject> Live; public Dictionary<ulong, object> LiveFrom; public int LiveCount; public long AbsorbUs;   // docs/384 §4.1 absorb index
@@ -2889,10 +2890,14 @@ namespace Ts3Fixes
 
         static void RcSliceFlushAny(string why) { if (sFpoIt != null) FpoFCancel(sFpoItId, why); if (sRcSlice != null) RcSliceFlush(sRcSlice.Id, why); }
 
-        static RcLot RcLotOf(RcSlice s)
+        static RcLot RcLotOf(RcSlice s) { return RcLotFill(new RcLot(), s); }
+        // again on the same entry: the list keeps its room, so a booking allocates nothing for it unless the drop lists grew
+        static RcLot RcLotFill(RcLot r, RcSlice s)
         {
-            RcLot r = new RcLot(); r.Id = s.Id; r.Census = s.Before; r.Kept = s.Kept; r.KeptLayout = s.KeptLayout; r.Same = s.Same; r.Pose = s.Pose; r.Refs = s.Refs; r.State = s.State; r.FxSlots = s.FxSlots; r.RhKept = s.RhKept; r.RhIds = s.RhIds; r.KeepIds = s.RkKept;
-            r.Dropped = new List<ulong>(s.Vector); r.Dropped.AddRange(s.NativeOnly);   // RcDropPending
+            r.Id = s.Id; r.Census = s.Before; r.Kept = s.Kept; r.KeptLayout = s.KeptLayout; r.Same = s.Same; r.Pose = s.Pose; r.Refs = s.Refs; r.State = s.State; r.FxSlots = s.FxSlots; r.RhKept = s.RhKept; r.RhIds = s.RhIds; r.KeepIds = s.RkKept;
+            List<ulong> v = s.Vector ?? s.All;   // no Vector before RcDropRecord
+            if (r.Dropped == null) r.Dropped = new List<ulong>(v.Count + s.NativeOnly.Count); else r.Dropped.Clear();
+            r.Dropped.AddRange(v); r.Dropped.AddRange(s.NativeOnly);   // RcDropPending
             return r;
         }
 
@@ -2903,7 +2908,7 @@ namespace Ts3Fixes
             RcLot r;
             if (!sRcLots.TryGetValue(s.Id, out r) || r.Census != s.Before)
             {
-                sRcLots[s.Id] = r = RcLotOf(s);
+                sRcLots[s.Id] = r = RcLotFill(s.Rec ?? new RcLot(), s);
                 try { r.OutT = FrozenPageOutCore.OutClock(FpoFrozen(s.Id), sFpoTicks, Sims3.Gameplay.Utilities.SimClock.CurrentTicks); } catch (Exception y) { SgThrew(s.Id, "re-cloud drop clock", y); }
             }
             // after the entry: it reads the game, and a throw here must not leave an unblocked page-in without one
@@ -3877,6 +3882,9 @@ namespace Ts3Fixes
 
         static void RcStep()
         {
+#if TS3_PAGEWRITER
+            if (!sSaveBarrier && !SaveInProgress()) PwStuckTell();   // also while paused
+#endif
             if (!RcPaused() && !sSaveBarrier && !SaveInProgress()) { PwTick(); PwShadowTick(); }
             // no sim-state work while paused; none during a save or our pre-save page-in (R5, docs/370 §66): the job waits
             if (!RecloudCore.StepRuns(sRcJob != null, RcPaused(), sSaveBarrier || SaveInProgress()))

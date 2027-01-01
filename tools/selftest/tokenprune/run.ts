@@ -48,7 +48,7 @@ const shape: [string, boolean][] = [
   ['destroy record: game destroys only, not our drop or a frozen lot', tp.includes('TokenPruneCore.RecordDestroy(sMgOwn > 0 || sRcSlice != null || sFpoId != 0, g != null && g.HasBeenDestroyed, inSet, sTkpGone.Count)') && /static void TkpDestroyed\(object o, ulong id\)\s*\{\s*if \(id == 0 \|\| !TkpOn\(\)\) return;/.test(tp)],
   ['destroy hook records after EA\'s Destroy (not a tombstoned one)', /try \{ DestroyOrig\(\); \} finally \{ sMgDying = was; \}[^]*?FpoDestroyNote\(this, id\);[^\n]*\n\s*TkpDestroyed\(this, id\);/.test(drpl) && (drpl.match(/TkpDestroyed\(/g) || []).length === 1 && drpl.indexOf('MgDestroy(this, id)) return;') < drpl.indexOf('TkpDestroyed(this, id)')],
   ['out ids synced from every out lot before a seen step', tp.includes('else if (!TkpOutSync(c)) return;') && tp.includes('c.Out.Sync(sRcLots, sTkpOutDropped, sTkpOutCensus);') && tp.includes('delegate (RcLot r) { return r.Dropped; }') && tp.includes('delegate (RcLot r) { return r.Census; }')],
-  ['the drop ids are the out lot\'s', rc.includes('r.Dropped = new List<ulong>(s.Vector); r.Dropped.AddRange(s.NativeOnly);') && rc.includes('r.Census = s.Before;')],
+  ['the drop ids are the out lot\'s', rc.includes('r.Dropped.AddRange(v); r.Dropped.AddRange(s.NativeOnly);') && rc.includes('r.Census = s.Before;')],
   ['the drop runs inside sMgOwn', /sMgOwn\+\+;[^\n]*\n[^]*?g\.Destroy\(\); s\.Destroyed\+\+;[^]*?finally \{ sMgOwn--;/.test(rc)],
   // call sites
   ['seed numbered right before RcSeed', rc.includes('try { TkpSeedLot(id); seeded = RcSeed(kinds, seedTm); }') && (rc.match(/RcSeed\(kinds, seedTm\)/g) || []).length === 1],

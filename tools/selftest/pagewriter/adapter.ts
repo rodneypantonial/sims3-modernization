@@ -2,6 +2,7 @@
 import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { execFileSync, CSC } from '../csc-shim.ts';
+import { stuckLot } from './stuck.ts';
 
 const ROOT = join(import.meta.dirname, '..', '..', '..'), SRC = join(ROOT, 'mods', 'ts3fixes', 'src'), out = join(ROOT, 'build', 'pw-adapter');
 mkdirSync(out, { recursive: true });
@@ -28,8 +29,9 @@ type Pin = [string, (r: string, p: string) => boolean, string, string, 'r' | 'p'
 const pins: Pin[] = [
   ['short page-in drops the booking, not whole', (_, p) => p.includes('static void PwInShort(ulong lot) { if (sPwPort != null && !sPwPort.LotOut(lot)) sPwPort.Whole(lot); }'), '!sPwPort.LotOut(lot)) sPwPort.Whole(lot);', '!sPwPort.LotOut(lot)) PwWhole(lot);', 'p'],
   ['short page-in reaches the adapter', r => r.includes('if (rc == 0) PwWhole(k.Id); else PwInShort(k.Id);'), 'else PwInShort(k.Id);', '', 'r'],
-  ['entry before the game is read', r => { const b = body(r, 'static void RcDropThrew('), i = b.indexOf('sRcLots[s.Id] = r = RcLotOf(s);'); return i > 0 && b.indexOf('RcObj(') > i && b.indexOf('sRsf.') > i; },
+  ['entry before the game is read', r => { const b = body(r, 'static void RcDropThrew('), i = b.indexOf('sRcLots[s.Id] = r = RcLotFill(s.Rec ?? new RcLot(), s);'); return i > 0 && b.indexOf('RcObj(') > i && b.indexOf('sRsf.') > i; },
     'static void RcDropThrew(RcSlice s, Exception x)\n        {\n', 'static void RcDropThrew(RcSlice s, Exception x)\n        {\n            sRsf.StillLive(s.Id, s.Vector.FindAll(o => RcObj(o) != null));\n', 'r'],
+  ['a booking uses the entry made before the swap', r => body(r, 'static void RcDropThrew(').includes('RcLotFill(s.Rec ?? new RcLot(), s);'), 'RcLotFill(s.Rec ?? new RcLot(), s)', 'RcLotOf(s)', 'r'],
   ['every field filled', r => { const b = body(r, 'static RcSlice RcDropFacts(') + body(r, 'static void RcDropRecord(');
     return ['Id', 'Lot', 'All', 'Kept', 'Before', 'Pose', 'Refs', 'KeptLayout', 'NativeOnly', 'Ensure', 'OrphanFx', 'FxSlots', 'Same', 'Census', 'State', 'Fp', 'T0', 'RkKept', 'RhKept', 'RhIds', 'Vector', 'Seeded'].every(f => new RegExp(`sl\\.${f} = `).test(b)); }, 'sl.State = RsStateOut(vector);', '', 'r'],
   ['both paths one record', r => r.split('RcDropFacts(id, lot, vector, kept, before, pose, fieldRefs)').length === 3 && r.includes('RcDropRecord(sl, rkDrop, rkKept, rkKinds, seeded);'), 'pl.Record = delegate { return RcDropFacts', 'pl.Record = delegate { return Other', 'r'],
@@ -57,9 +59,11 @@ const pins: Pin[] = [
   ['counted seal for the shadow port only', (_, p) => p.includes('return PwNat.Seal(take); }, Shadow || kSealCounted);') && p.includes('const bool kSealCounted = false;') && p.split('.Shadow = true').length === 2, 'const bool kSealCounted = false;', 'const bool kSealCounted = true;', 'p'],
   ['a page-in finishes our own drop', r => body(r, 'static bool RcSliceFlush(').includes('if (PwFlush(id)) return true;'), 'if (PwFlush(id)) return true;', '', 'r'],
   ['unbooked: a page-in waits for the entry', (_, p) => p.includes('return Dropping(lot) && !(mUnbooked.ContainsKey(lot) && RcIsOut(lot));'), ' && RcIsOut(lot));', ');', 'p'],
-  ['unbooked: the first throw counts', (_, p) => p.includes('catch (Exception) { if (!mUnbooked.ContainsKey(lot)) mUnbooked[lot] = Live; throw; }'), 'if (!mUnbooked.ContainsKey(lot)) mUnbooked', 'mUnbooked', 'p'],
-  ['unbooked: the wait has a limit', (_, p) => p.includes('mUnbooked.TryGetValue(lot, out t) && Live - t >= RecloudCore.kDropStuckUs && Blocks(lot);'), 'Live - t >= RecloudCore.kDropStuckUs && ', 'false && ', 'p'],
+  ['unbooked: the first throw counts', (_, p) => p.includes('catch (Exception) { if (!mUnbooked.ContainsKey(lot)) mUnbooked[lot] = CbNowUs(); throw; }'), 'if (!mUnbooked.ContainsKey(lot)) mUnbooked', 'mUnbooked', 'p'],
+  ['unbooked: the wait has a limit', (_, p) => p.includes('mUnbooked.TryGetValue(lot, out t) && CbNowUs() - t >= RecloudCore.kDropStuckUs && Blocks(lot);'), 'CbNowUs() - t >= RecloudCore.kDropStuckUs && ', 'false && ', 'p'],
   ['unbooked past the limit: trips and other lots go on', r => body(r, 'static bool RcDropStuck(').includes('if (PwStuck(id)) return true;'), 'if (PwStuck(id)) return true;', '', 'r'],
+  ['a stuck lot is told, also while paused', r => r.includes('if (!sSaveBarrier && !SaveInProgress()) PwStuckTell();'), 'PwStuckTell();   // also', '// also', 'r'],
+  ['told again only in another world', (_, p) => /void WorldGone\(\) \{[^\n]*mTold\.Clear\(\);/.test(p), ' mTold.Clear();', '', 'p'],
   ['paged in: nothing left to book', (_, p) => p.includes('public void Whole(ulong lot) { mOut.Remove(lot); mUnbooked.Remove(lot); }') && p.includes('if (sPwPort != null) sPwPort.Whole(lot);'), 'if (sPwPort != null) sPwPort.Whole(lot);', '', 'p'],
   ['take cap under the freeze cap', r => Number(/kTakeMs = (\d+)/.exec(r)?.[1]) * 1000 < Number(/long kCapUs = (\d+)L/.exec(r)?.[1]), 'kTakeMs = 25000', 'kTakeMs = 60000', 'r'],
   ['a cancel from the drive keeps its reason', r => /why = why \?\? late;\n\s*PwLeave\(id, why\);[^\n]*\n\s*FpoFClear\(\);/.test(r), 'PwLeave(id, why);   // before', '// before', 'r'],
@@ -103,6 +107,7 @@ const wires: [string, boolean][] = [
 let bad = 0;
 for (const [n, ok] of wires) if (!ok) { bad++; console.log(`FAIL wiring: ${n}`); }
 const base = run(src, '');
+if (!stuckLot(SRC, out, process.argv.includes('--mutate'))) bad++;
 if (base !== 'pass') { bad++; console.log(`FAIL adapter: ${base}`); }
 
 if (process.argv.includes('--mutate') && !bad) {

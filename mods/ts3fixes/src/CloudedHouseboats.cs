@@ -409,15 +409,28 @@ namespace Ts3Fixes
             for (int i = 0; i < CloudedIc.Count(); i++) { ulong x = CloudedIc.Id(i); if (HbUnitBorn(x) == unit) ids.Add(x); }
             if (ids.IndexOf(id) < 0) ids.Add(id);
             // a unit pages in whole: while one member's drop is not finished, all wait for that member
-            foreach (ulong x in ids) if (RcSinceFlushUs(x) < RecloudCore.kFlushSettleUs) { sCbAfterFlush.Defer(x, why); return false; }
+            List<ulong> held = new List<ulong>();
+            foreach (ulong x in ids)
+            {
+                if (RcSinceFlushUs(x) >= RecloudCore.kFlushSettleUs) continue;
+                sCbAfterFlush.Defer(x, why);
+#if TS3_PAGEWRITER
+                // a stuck member (its booking keeps throwing) holds back only itself and pages in alone later. A stuck port lot, or a lot
+                // not known, still holds the unit: hull and gangway come with the port lot, and the houseboat lot is parented to the hull
+                Lot s = PwStuck(x) ? LotManager.GetLot(x) : null;
+                if (s != null && !s.IsPortLot()) { held.Add(x); continue; }
+#endif
+                return false;
+            }
+            ids.RemoveAll(held.Contains);
             bool[] port = new bool[ids.Count];
             for (int i = 0; i < ids.Count; i++) { Lot l = LotManager.GetLot(ids[i]); port[i] = l != null && l.IsPortLot(); }
             bool ok = true;
             sHbPaging = true;
             try { foreach (int i in CloudedHouseboatsCore.PageOrder(port)) ok &= CbPageIn(ids[i], why + " (unit " + unit + ")"); }
             finally { sHbPaging = false; }
-            HbLog("cloudedhouseboats: pagein unit=" + unit + " lots=" + ids.Count + " why=" + why + " ok=" + ok);
-            return ok;
+            HbLog("cloudedhouseboats: pagein unit=" + unit + " lots=" + ids.Count + " why=" + why + " ok=" + ok + (held.Count > 0 ? " stuck=" + held.Count : ""));
+            return ok && !held.Contains(id);
         }
 
         // once per world session in live mode: a unit with born and loaded members (native refused one at load) pages its born ones in

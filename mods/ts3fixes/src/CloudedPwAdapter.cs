@@ -24,9 +24,9 @@ namespace Ts3Fixes
             public long Live, LastUs;
             readonly Dictionary<ulong, RcSlice> mOut = new Dictionary<ulong, RcSlice>();   // swapped, not finished: a booking is asked again in a later take
             PwGameWorld mWorld;
-            readonly Dictionary<ulong, long> mUnbooked = new Dictionary<ulong, long>();   // a booking of it threw: Live at the first throw
+            readonly Dictionary<ulong, long> mUnbooked = new Dictionary<ulong, long>();   // a booking of it threw: wall clock at the first throw (Live stands still while paused or saving)
             public void Whole(ulong lot) { mOut.Remove(lot); mUnbooked.Remove(lot); }   // paged in: nothing is left to book
-            public void WorldGone() { mUnbooked.Clear(); if (mRec != null) mRec.Close(); if (mWorld != null) mWorld.Named = null; mWorld = null; L = null; mOut.Clear(); }   // a load abort calls no closer
+            public void WorldGone() { mUnbooked.Clear(); mTold.Clear(); if (mRec != null) mRec.Close(); if (mWorld != null) mWorld.Named = null; mWorld = null; L = null; mOut.Clear(); }   // a load abort calls no closer
 
             public long LiveMs() { return Live / 1000; }
             public long NowUs() { return CbNowUs(); }
@@ -126,7 +126,8 @@ namespace Ts3Fixes
                 L.Slice = null;
                 string no = L.Confirm();
                 if (no != null) return no;
-                try { L.Slice = L.Record(); } catch (Exception x) { DiagLine("pw-own drop record threw " + x.GetType().Name + ": " + x.Message); return "drop-record-threw"; }
+                // the entry a booking needs is made here too: no memory for it refuses the take while the lot is still loaded
+                try { RcSlice s = L.Record(); s.Rec = RcLotOf(s); L.Slice = s; } catch (Exception x) { DiagLine("pw-own drop record threw " + x.GetType().Name + ": " + x.Message); return "drop-record-threw"; }
                 return null;
             }
 
@@ -184,7 +185,7 @@ namespace Ts3Fixes
                 // not swapped, or its detach was cancelled: in with no row, or booked by RcGapCancel. Nothing to book
                 if (!mOut.TryGetValue(lot, out s)) return !LotOut(lot) || RcIsOut(lot);
                 try { RcDropThrew(s, new InvalidOperationException("own page: half out")); }
-                catch (Exception) { if (!mUnbooked.ContainsKey(lot)) mUnbooked[lot] = Live; throw; }   // still owed (no writer, save warning), tried again
+                catch (Exception) { if (!mUnbooked.ContainsKey(lot)) mUnbooked[lot] = CbNowUs(); throw; }   // still owed (no writer, save warning), tried again
                 mOut.Remove(lot);
                 return true;
             }
@@ -201,7 +202,14 @@ namespace Ts3Fixes
             public bool Blocks(ulong lot) { return Dropping(lot) && !(mUnbooked.ContainsKey(lot) && RcIsOut(lot)); }
             // past the limit no trip and no other lot's page-in waits for this one. It still does not bind: that could lose the kept objects.
             // Its page row stays, a full copy, and the booking is tried again (PayHalf); once it is in, the lot pages in as usual
-            public bool Stuck(ulong lot) { long t; return mUnbooked.TryGetValue(lot, out t) && Live - t >= RecloudCore.kDropStuckUs && Blocks(lot); }
+            public bool Stuck(ulong lot) { long t; return mUnbooked.TryGetValue(lot, out t) && CbNowUs() - t >= RecloudCore.kDropStuckUs && Blocks(lot); }
+            readonly Dictionary<ulong, bool> mTold = new Dictionary<ulong, bool>();   // once per lot in a world session
+            public void StuckTell()
+            {
+                if (mUnbooked.Count == 0) return;
+                foreach (ulong lot in new List<ulong>(mUnbooked.Keys))
+                    if (!mTold.ContainsKey(lot) && Stuck(lot)) { mTold[lot] = true; SgNotice("This lot cannot be shown yet: " + SgOne(lot) + ". Its contents are kept. The mod keeps trying; you can play on."); }
+            }
             public bool LotOut(ulong lot) { return CbIndex(lot) >= 0; }
             public void Log(string line) { DiagLine(line); }
         }
@@ -275,6 +283,13 @@ namespace Ts3Fixes
         // the page-in gates and the trip wait: until the lot is booked; PwStuck ends the wait of the others
         static bool PwBlocks(ulong lot) { return sPwPort != null && sPwPort.Blocks(lot); }
         static bool PwStuck(ulong lot) { return sPwPort != null && sPwPort.Stuck(lot); }
+        static void PwStuckTell()
+        {
+            if (sPwPort == null) return;
+            try { sPwPort.StuckTell(); }
+            catch (Sims3.SimIFace.ResetException) { throw; }
+            catch (Exception x) { DiagLine("pw-own stuck notice threw " + x.GetType().Name); }
+        }
         static bool PwBroken(ulong lot) { return sPwPlay != null && sPwPlay.Broken(lot); }
         static void PwWhole(ulong lot) { if (sPwPlay != null) sPwPlay.Whole(lot); if (sPwPort != null) sPwPort.Whole(lot); }
         // in but short (-21), row gone: nothing is left to book, and the take core keeps what it owes (not whole)
