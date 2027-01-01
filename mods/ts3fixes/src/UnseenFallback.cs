@@ -731,7 +731,7 @@ namespace Ts3Fixes
         // it [inferred: a path that crosses the lot edge]. PlanOk is read by D only, never by SafeSpot or the watchdog.
         static bool? UfVerdict(Sim sim, Lot lot, RouteProfile prof, Vector3 pos)
         {
-            SpotVerdicts v = Verdicts(lot);
+            SpotVerdicts v = Verdicts(lot, sim);
             bool? ok = SpotVerdict(sim, lot, v, prof, pos, false, false, false);
             if (ok.HasValue) return ok;
             return v.PlanOk.ContainsKey(KeyOf(prof, pos)) ? (bool?)true : null;
@@ -742,12 +742,14 @@ namespace Ts3Fixes
         static void UfFillNote()
         {
             UfFill f = sUfFill;
+            Route rt = f.Route as Route;
+            Sim who = rt != null && rt.Follower != null ? rt.Follower.Target as Sim : null;  // spotwho: whose plan this was
             int[] c = PatchCounters();
             for (int k = 0; k < 2; k++)
             {
                 Lot lot = k == 0 ? f.GoalLot : f.StartLot;
                 if (lot == null || lot.IsWorldLot || (k == 1 && lot == f.GoalLot)) continue;
-                SpotVerdicts v = Verdicts(lot);
+                SpotVerdicts v = Verdicts(lot, who);
                 if (v.PlanOk.Count >= 256) continue;  // shortcut: a full lot list stops growing until its verdicts expire (a sim-day)
                 v.PlanOk[KeyOf(f.Prof, k == 0 ? f.Goal : f.Start)] = true;
                 c[327]++;
