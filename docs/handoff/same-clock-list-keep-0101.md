@@ -24,3 +24,15 @@ Lines: about 40. Cost: two 64 KB reads, about 1 ms [inferred]. Test: cases g4, g
 differ only in the middle (must fall back to time order), plus time the key on the largest .nhd at hand.
 
 ## Line 446 assert
+Did not return in the --clouded loop (count in the commit message). Not explained: that load has no save file name, so the
+.pending is never taken; a transient hold on the just-written .txt (scanner) would fit [inferred].
+
+## Timing-flaky checks seen with the machine loaded (not this change)
+- "new1" page copy check (clouded-test.h 2303): also fails on base 01f997d385 (line 2261 there).
+- line 1121 (a lock freed after 80 ms during the stale scan), "hold: worst < 600 && total < 1500", tailunlock-test.h 255.
+
+## Proof and builds
+Each hole 1 revert fails its case: no rename g2; ClManifestWrite replaces anyway g3 (5 checks with the hold timing);
+ClPendTake replaces anyway g3 (3 checks). Folder guard: l, n, g, g save as, h save as failed without it.
+build.cmd: ts3native.asi built, its full selftest stopped at the "new1" check. build-retail.cmd: exit 0.
+builds.json: not registered (game test not run, not merged).
