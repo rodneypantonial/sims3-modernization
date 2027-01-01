@@ -10,5 +10,4 @@
 - `TestSaveKeep`, `SvLock` and `savewrite.cpp` are identical in candidate 2f075ac980: it can hit the same assert.
 - Not a product lock fault. Aside, not changed: `FlushPath` (savewrite.cpp) opens a freshly copied file with share 0 and no retry; a held
   file there makes that copy count as failed (the game's own step runs instead). Same on master.
-- Checks: native selftest Steam (build.cmd) passed; `--savekeep 7` 34 of 34 with the fix. EA 1.69: see the commit follow-up or rerun
-  the ea.cmd of the pagewriter checks with this worktree's paths.
+- Checks at af975e0374: native selftest Steam (build.cmd) and EA 1.69 passed once each; `--savekeep 7` 34 of 34 with the fix.
