@@ -12,7 +12,7 @@ export function stuckLot(srcDir: string, out: string, mutate: boolean): boolean 
   const ad = 'CloudedPwAdapter.cs';
   const port = cut(ad, 'readonly Dictionary<ulong, long> mUnbooked', 'public void WorldGone()') + cut(ad, 'public bool HalfOut(', 'public bool OutOfPlay()')
     + cut(ad, 'public bool Dropping(', 'public bool LotOut(');
-  const game = '';
+  const game = cut('CloudedHouseboats.cs', 'static bool HbPageUnit(', '// once per world session in live mode');
   const stub = readFileSync(join(import.meta.dirname, 'PwStuckTest.cs'), 'utf8');
   const run = (p: string, g: string) => {
     const cs = join(out, 'stuck.cs'), exe = join(out, 'stuck.exe');
@@ -29,6 +29,12 @@ export function stuckLot(srcDir: string, out: string, mutate: boolean): boolean 
   const muts: [string, string, string][] = [
     ['first throw on the live clock', 'mUnbooked[lot] = CbNowUs()', 'mUnbooked[lot] = Live'],
     ['limit on the live clock', 'CbNowUs() - t >=', 'Live - t >='],
+    ['a stuck member holds back the unit', '{ held.Add(x); continue; }', '{ }'],
+    ['a stuck member is paged in', 'ids.RemoveAll(held.Contains);', ''],
+    ['a stuck port lot is left out', 's != null && !s.IsPortLot()', 's != null'],
+    ['any waiting member is left out', 'PwStuck(x) ? LotManager.GetLot(x) : null', 'LotManager.GetLot(x)'],
+    ['a stuck member is not asked again', 'sCbAfterFlush.Defer(x, why);', ''],
+    ['a stuck lot reported as in', 'return ok && !held.Contains(id);', 'return ok;'],
     ['every throw starts the wait again', 'if (!mUnbooked.ContainsKey(lot)) mUnbooked', 'mUnbooked'],
   ];
   let killed = 0;
