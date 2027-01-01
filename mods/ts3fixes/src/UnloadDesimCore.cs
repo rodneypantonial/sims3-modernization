@@ -517,6 +517,9 @@ namespace Ts3Fixes
             foreach (K u in users) if (u != null && !object.ReferenceEquals(u, me) && !destroyed(u) && player(u)) return true;
             return false;
         }
+        // a held NPC is asked again only after this long: the callers run every frame or second
+        public const long kHoleRetryUs = 5000000;   // [assumed value]
+        public static bool HoleRetryDue(long nowUs, long heldUs) { return nowUs - heldUs >= kHoleRetryUs; }
         // one (Sim, hole) we saw before a fade; true = forget it. Only a destroyed Sim is taken off the list.
         public delegate bool HoleListed();
         public delegate void HoleRemove();

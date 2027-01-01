@@ -136,6 +136,8 @@ namespace Ts3Fixes
             {
                 if (UdHandOff(s, lot, reason)) walk++;
             }
+            // a held NPC is still there: the lot goes out at a later pass, never with the Sim on it
+            foreach (Sim s in touch) if (sUdHoleSaid.ContainsKey(s)) { refs += "rabbit hole held (retry)"; return false; }
             if (touch.Count > 0)
                 UdLog("clouded-desim: lot=0x" + lot.LotId.ToString("X16") + " sims=" + touch.Count + " walkoff=" + walk + " refs=" + reason);
             // the area is clear only once no Sim we touched is still on it: EA's fade destroys one sim-minute later (alarm),
@@ -228,21 +230,26 @@ namespace Ts3Fixes
         // unknown-scope Sim shares a hole with this NPC, so it is left for a later pass. False notes the holes that list it, for
         // UdHoleTick (EA leaves a dead entry when the Target is a combo hole's member).
         static readonly List<KeyValuePair<Sim, RabbitHole>> sUdHoleRefs = new List<KeyValuePair<Sim, RabbitHole>>();
-        static readonly Dictionary<Sim, bool> sUdHoleSaid = new Dictionary<Sim, bool>();
+        static readonly Dictionary<Sim, long> sUdHoleSaid = new Dictionary<Sim, long>();   // held NPCs: when last asked
         static bool UdHoleHeld(Sim s)
         {
+            long at;
+            if (sUdHoleSaid.TryGetValue(s, out at) && !UnloadDesimCore.HoleRetryDue(CbNowUs(), at)) return true;
             try
             {
                 List<RabbitHole> mine = new List<RabbitHole>();
                 foreach (RabbitHole rh in Sims3.Gameplay.Queries.GetObjects<RabbitHole>())
                 {
                     if (rh == null || rh.HasBeenDestroyed) continue;
-                    foreach (RabbitHole h in new RabbitHole[] { rh, rh.RabbitHoleProxy })
+                    // a combo hole: the NPC and the household Sim can be listed one on the member, one on the proxy
+                    RabbitHole[] pair = { rh, rh.RabbitHoleProxy };
+                    if (!UdHoleLists(pair[0], s) && !UdHoleLists(pair[1], s)) continue;
+                    foreach (RabbitHole h in pair)
                     {
-                        if (h == null || h.HasBeenDestroyed || mine.Contains(h) || h.ActorsUsingMe == null || !h.IsActorUsingMe(s)) continue;
+                        if (h == null || h.HasBeenDestroyed || h.ActorsUsingMe == null) continue;
                         if (UnloadDesimCore.HoleHeld<Sim>(h.ActorsUsingMe, s, delegate(Sim x) { return x.HasBeenDestroyed; }, UdPlayer))
                             return UdHoleKeep(s, "household in the hole");
-                        mine.Add(h);
+                        if (UdHoleLists(h, s) && !mine.Contains(h)) mine.Add(h);
                     }
                 }
                 sUdHoleSaid.Remove(s);
@@ -256,9 +263,12 @@ namespace Ts3Fixes
             catch (Exception x) { return UdHoleKeep(s, "unreadable " + x.GetType().Name); }
         }
 
+        static bool UdHoleLists(RabbitHole h, Sim s) { return h != null && !h.HasBeenDestroyed && h.ActorsUsingMe != null && h.IsActorUsingMe(s); }
+
         static bool UdHoleKeep(Sim s, string why)
         {
-            if (!sUdHoleSaid.ContainsKey(s)) { sUdHoleSaid[s] = true; UdLog("clouded-desim: hole-held sim=" + s.FullName + " why=" + why); }
+            if (!sUdHoleSaid.ContainsKey(s)) UdLog("clouded-desim: hole-held sim=" + s.FullName + " why=" + why);
+            sUdHoleSaid[s] = CbNowUs();
             return true;
         }
 
