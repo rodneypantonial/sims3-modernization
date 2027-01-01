@@ -210,11 +210,13 @@ namespace Ts3Fixes
         static bool TrRowPut(ulong id, ulong[] v) { return !(Sims3.SimIFace.GameUtils.IsOnVacation() || Sims3.SimIFace.GameUtils.IsUniversityWorld() || Sims3.SimIFace.GameUtils.IsFutureWorld()) && RowPut("trip", id, v); }
         static bool TrRowDel(ulong id) { return RowRemove("trip", id); }
         static void TrDrop(ulong id) { sTr.Remove(id); sTrRows.End(id); }
+        // when each Sim's visit was given back (by SimDescriptionId). shortcut: not saved, persist it if a reload ping-pong shows
+        static readonly Dictionary<ulong, long> sTrBack = new Dictionary<ulong, long>();
         static bool sTrRead;   // this world's rows are restored
         static long sTrReadTried;
         static int sTrReadN, sTrReadWait, sTrReadBad;
         // world quit / reset: memory only, the rows belong to the save
-        static void TrWorldReset() { sTr.Clear(); sTrRows.Clear(); sTrRead = false; sTrReadTried = 0; sTrReadN = sTrReadWait = sTrReadBad = 0; }
+        static void TrWorldReset() { sTr.Clear(); sTrBack.Clear(); sTrRows.Clear(); sTrRead = false; sTrReadTried = 0; sTrReadN = sTrReadWait = sTrReadBad = 0; }
         static int sTrLines, sTrNav;
         static void TrLine(string s) { if (sTrLines++ < 400) DiagLine("recloud tied-resume " + s); }
         static string TrWho(ulong id, ulong lot) { return " sim=" + id + " lot=0x" + lot.ToString("X16"); }
@@ -231,6 +233,9 @@ namespace Ts3Fixes
         // a second visit, or a pushed / higher action. RxCancel and RtNcCancel then do not cancel.
         static string TrLost(Sim s)
         {
+            // no ping-pong: a visit just given back is not cancelled again for 10 min; the lot goes out later
+            long back;
+            if (sTrBack.TryGetValue(s.SimDescription.SimDescriptionId, out back) && RecloudCore.CancelKept(CbNowUs() - back)) return "just-resumed";
             if (s.Autonomy.SituationComponent.InSituationOfType(typeof(Sims3.Gameplay.Objects.Vehicles.GoHereWithSituation))) return "GoHereWithSituation";
             List<InteractionInstance> q = new List<InteractionInstance>();
             foreach (InteractionInstance i in s.InteractionQueue.InteractionList) if (i != null) q.Add(i);
@@ -369,7 +374,7 @@ namespace Ts3Fixes
                 string no;
                 int p = RecloudCore.TripPush(t, destOut, now, delegate(out string n, out bool f) { return FsvPush(s, dest, t, out n, out f); }, delegate { return TrQueued(s, dest); }, out no);
                 if (p == RecloudCore.kTrWait) sTrRows.Put(id, RecloudCore.TripPack(t, now)); else TrDrop(id);
-                if (p == RecloudCore.kTrResume) { TrCounted(kTrNResumed, "resumed" + who); return; }
+                if (p == RecloudCore.kTrResume) { sTrBack[id] = now; TrCounted(kTrNResumed, "resumed" + who); return; }
                 t.Last = no;
                 if (t.Said.Contains("|" + no + "|")) return;
                 t.Said += "|" + no + "|";
