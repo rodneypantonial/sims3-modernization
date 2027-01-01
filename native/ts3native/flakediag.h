@@ -107,3 +107,12 @@ static void FdHoldRelease(int waits, HANDLE a, HANDLE b = NULL) {
     g_fdHold[0] = a, g_fdHold[1] = b, g_fdHoldN = b ? 2 : 1, g_fdHoldThread = GetCurrentThreadId(), g_fdHoldWaits = waits;
 }
 #define Sleep FdSleep
+// The same for a job held by an event gate (selftest.cpp g_icGate): it opens when this thread starts the product's wait for it.
+static volatile LONG* g_fdGate;
+static DWORD g_fdGateThread;
+static DWORD WINAPI FdWaitMany(DWORD n, const HANDLE* h, BOOL all, DWORD ms) {
+    if (g_fdGate && GetCurrentThreadId() == g_fdGateThread) InterlockedExchange(g_fdGate, 0), g_fdGate = NULL;
+    return WaitForMultipleObjects(n, h, all, ms);
+}
+static void FdGateOnWait(volatile LONG* gate) { g_fdGateThread = GetCurrentThreadId(), g_fdGate = gate; }
+#define WaitForMultipleObjects FdWaitMany

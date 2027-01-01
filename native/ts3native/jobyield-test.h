@@ -12,11 +12,13 @@ static bool JyArmed(DWORD h) {
     return g_rfbHandle == h && g_rfbWhy == RFB_QFULL && g_scSyncH == h && g_ufH == h && g_kdScopeH == h && g_kdScope == 2 && g_kdScopeIa == 7;
 }
 static bool JyClear() { return !g_rfbHandle && !g_scSyncH && !g_ufH && !g_kdScopeH; }
-static void JyJob() {  // a 60 ms job of route kH1 runs
+static void JyJob() {  // a job of route kH1 runs, its body parked until the test or the product's wait opens g_icGate
+    g_icGate = GetCurrentThreadId();
     assert(Start(kH1));
     WAIT_CLAIMED(kH1);
 }
 static void JyJobEnd(u8* out) {
+    g_icGate = 0;
     WaitReady(kH1);
     assert(IcPlanHook(out, kH1) == out);
     g_rfbHandle = 0, g_scSyncH = 0, g_ufH = 0, g_kdScopeH = 0;
@@ -35,10 +37,8 @@ static void TestJobYield() {
     FakeTask(kRoot, 7);
 
     // 1. switch off: never busy, nothing counted (C# plans as before and waits natively)
-    g_icSleepMs = 60;
-    g_icGate = GetCurrentThreadId();  // this job's body stays until step 2 lets it go: no sleep length to race
-    assert(Start(kH1));
-    WAIT_CLAIMED(kH1);
+    g_icSleepMs = 0;  // every job below is held by g_icGate, never by a sleep length
+    JyJob();  // stays until step 2 lets it go
     assert(g_async.lock && GetOptionHook(0, 8, kWouldHi, 1) == 1);  // watchdoglockskip: the job holds +0x918 (gated job)
     assert(JyAsk() == 0 && k.jyAsks == 0);
     // 2. on: busy while the job runs, only at the task's root interpreter state; the step-aside loop ends with the job
@@ -51,11 +51,10 @@ static void TestJobYield() {
         const RouteIsActiveFn act0 = g_routeIsActive;
         g_routeIsActive = JyFakeActive, g_jyTestActive = 0;  // no game code here: the route is not followed
         const u8 r = JyAskH(0x27100000u, 0);
-        if (g_async.state == A_RUNNING)  // the 60 ms job may have ended in between: then nothing is busy anyway
-            assert(r == 0 && g_jyPark.full == full0 + 1 && g_jyLostN == lost0 + 1 && k.jyBusy == busy0 && JypLive(g_jyPark) == JYP_SLOTS);
+        assert(r == 0 && g_jyPark.full == full0 + 1 && g_jyLostN == lost0 + 1 && k.jyBusy == busy0 && JypLive(g_jyPark) == JYP_SLOTS);
         g_jyPark.r[JYP_SLOTS - 1].handle = 0;  // control: one free slot, the same ask is busy again (it sleeps)
         const u8 r2 = JyAskH(0x27100000u, 0);
-        if (g_async.state == A_RUNNING) assert(r2 == 1 && k.jyBusy == busy0 + 1);
+        assert(r2 == 1 && k.jyBusy == busy0 + 1);
         g_routeIsActive = act0;
         g_jyPark = save;
         JyCounts();
@@ -73,11 +72,11 @@ static void TestJobYield() {
     assert(GetOptionHook(0, 8, kWouldHi, 1) == 0);  // watchdoglockskip: no job, no skip
 
     // 3. waits by site: a plan of the running route before READY waits at collect; CANCEL while it runs waits at drop
-    assert(Start(kH1));
-    WAIT_CLAIMED(kH1);
+    JyJob();
+    FdGateOnWait(&g_icGate);
     assert(IcPlanHook(out, kH1) == out && k.swN[SW_COLLECT] == 1 && k.swYieldable[SW_COLLECT] == 1 && k.swUs[SW_COLLECT] > 0);
-    assert(Start(kH1));
-    WAIT_CLAIMED(kH1);
+    JyJob();
+    FdGateOnWait(&g_icGate);
     FakeTask(kNested, 7);  // CANCEL from a nested call: counted, not yieldable
     Cancel(kH1);
     FakeTask(kRoot, 7);
@@ -94,8 +93,8 @@ static void TestJobYield() {
     // household) polls until the worker has looked at the job, asks nothing, and ends with the job, uncut
     k.cowMode = 1;
     const LONG cut0 = k.kdCutUnk + k.kdCutSeen + k.kdCutNpc + k.kdCutUnseen + k.budgetCapped;
-    assert(Start(kH1));
-    WAIT_CLAIMED(kH1);
+    JyJob();
+    FdGateOnWait(&g_icGate);
     const DWORD cowSeq = g_asyncSeq;
     WaitAsyncDone(SW_DISC);
     assert(g_async.state != A_RUNNING && k.cowAsks == 0 && k.cowCut == 0 && g_cowReq == 0 && g_cowDecided == (LONG)cowSeq && k.swN[SW_DISC] == 1);
@@ -107,7 +106,6 @@ static void TestJobYield() {
     {
         const RouteIsActiveFn act0 = g_routeIsActive;
         g_routeIsActive = JyFakeActive, g_jyTestActive = 0, g_jyFollowed = 0;
-        g_icSleepMs = 300;  // every ask below falls inside its job
         memset(&g_jyPark, 0, sizeof(g_jyPark));
         g_jyParkedN = g_jyBackN = g_jyDropN = g_jyLostN = g_jyActiveN = 0;
         // the first busy answer takes route kH2's records out of the slots; other routes' marks come and go while its task
@@ -117,6 +115,7 @@ static void TestJobYield() {
         assert(JyAskH(kH2, 0) == 1 && JyClear() && g_jyParkedN == 1);
         g_kdScopeH = 0x25000077, g_kdScope = 3, g_rfbHandle = 0x25000077, g_rfbWhy = RFB_NOSTART;
         assert(JyAskH(kH2, 0) == 1 && g_kdScopeH == 0x25000077 && g_jyParkedN == 1);  // still asleep: another route's slot is not touched
+        g_icGate = 0;
         WAIT_WHILE(JyAskH(kH2, 0), 1);
         assert(JyArmed(kH2) && g_jyBackN == 1 && JypLive(g_jyPark) == 0);
         assert(JyAskH(kH2, 0) == 0 && JyArmed(kH2) && g_jyBackN == 1);  // nothing comes back twice
@@ -162,7 +161,7 @@ static void TestJobYield() {
     // older routing epoch, never busy with JobYield off; the jobs end and collect as before
     {
         k.jyMode = 1;
-        g_icSleepMs = 300;
+        g_icGateH = kH2, g_icGate = GetCurrentThreadId();  // kH1's body runs through, kH2's parks
         g_jyOwnAsks = g_jyOwnDone = g_jyOwnDrainDue = 0;
         assert(Start(kH1) && Start(kH2));
         WAIT_WHILE(!(JobFor(kH1)->state == J_DONE && g_async.state == A_RUNNING && g_async.handle == kH2), 1);
@@ -185,16 +184,16 @@ static void TestJobYield() {
         k.jyMode = 0;
         assert(JyAskH(kH1, 3) == 0 && JyAskH(kH2, 3) == 0 && g_jyOwnAsks == 6);  // off: not even counted
         k.jyMode = 1;
-        assert(g_async.state == A_RUNNING && g_async.handle == kH2);  // every ask above fell inside kH2's 300 ms job
+        assert(g_async.state == A_RUNNING && g_async.handle == kH2);  // every ask above fell inside kH2's job
         const LONG coll0 = k.swN[SW_COLLECT];
         assert(Ready(kH1) == 1 && IcPlanHook(out, kH1) == out && k.swN[SW_COLLECT] == coll0);  // collected, no wait
+        g_icGate = 0, g_icGateH = 0;
         WaitReady(kH2);
         assert(IcPlanHook(out, kH2) == out);
         g_rfbHandle = 0, g_scSyncH = 0, g_ufH = 0, g_kdScopeH = 0;
         g_jyOwnAsks = g_jyOwnDone = g_jyOwnDrainDue = 0;
     }
 
-    g_icSleepMs = 0;
     memset((void*)&k.jyMode, 0, sizeof(Ts3nCounters) - offsetof(Ts3nCounters, jyMode));
     printf("JobYield (docs/183): counters v109; JOBBUSY off / on / nested / no job, step-aside loop ends with the job; sim job "
            "waits at collect / drop, yieldable flag, none counted without a job, >= 300 ms line; records parked / back / dropped, "

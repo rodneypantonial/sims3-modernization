@@ -14,6 +14,7 @@ static DWORD WINAPI WpTestProc(LPVOID) {
     const DWORD r = v;  // a read: no hit
     assert(r == 0 && g_wpHits[s] == h0);
     v = 1;
+    if (g_wpHits[s] != h0 + 1 || !g_wpLastEip[s]) printf("watchpoint miss: hits %ld -> %ld, eip %08lX, last pass set %ld thread(s), %ld failed\n", h0, g_wpHits[s], g_wpLastEip[s], g_wpThreads, g_wpSetFail);
     assert(g_wpHits[s] == h0 + 1 && g_wpLastEip[s] != 0);
     SetEvent(g_wpEvArmed);
     WaitForSingleObject(g_wpEvMain, INFINITE);  // the main thread wrote v = 2

@@ -38,3 +38,9 @@ Not done:
 - C0000005 triaged 01-01 [verified]: test fault of 567d8c817d. `#define Sleep FdSleep` was __cdecl; syncphases-test.h machine code calls `&Sleep` as stdcall. Fixed (WINAPI). Then 2 full runs: 1 ok, 1 stopped later at watchpt-test.h:17 (`g_wpHits[s] == h0 + 1`), cause not checked.
 - Mutant (watchdog releases the held job at once): fails at selftest.cpp:450, killed (mut1.log). ts3native.cpp restored.
 - Not done: JobYield and clouded put() mutants, clean full run, triage of the C0000005, selftest-all.
+
+## 01-01 third pass (stopped at context cap; WIP, compile only)
+- Watchpoint miss (watchpt-test.h:17): not reproduced, 216 basic + own + lot iterations of `selftest.exe --watchpt N` without a miss. Failure now prints hits, eip, threads set / failed. Candidate [inferred, read]: `WpApply` waits 5000 ms for its helper thread, then returns with the caller's DR possibly unset (set = 0 in the print). That would be a product limit under load, not test timing; not shown.
+- JobYield: jobs held by `g_icGate` (new `g_icGateH` for step 7); collect / drop / disc waits open it from the product's own `WaitForMultipleObjects` (`FdGateOnWait`, flakediag.h). Compiles; NOT run, mutants NOT run. Mutant for :41: watchdoglockskip answers 0 while a job holds +0x918. Mutant for waits: drop the `SwNote` count in `WaitJobDone`.
+- H2 threaded window test: `g_g0wMaxHoldUs` 60 s there, restored after; case 5 keeps 250 ms. Compiles; NOT run, mutant NOT run (drop the `G0wDrop` in `WaitJobDone` must fail).
+- Open: p5c-test.h:409, clouded put() (no change), 5 full EA runs, Steam tables (`selftest-only.cmd` takes only an out folder: check how build.cmd selects `ts3addr-retail167.h` and compile selftest.cpp with the same define), selftest-all.

@@ -396,6 +396,7 @@ static void WaitFail(const char* what, const char* file, int line) {
 static volatile LONG g_icHoldLock, g_icLockTaken, g_icInvoke, g_icSleepMs, g_icEntered;  // g_icEntered: FakeIc bodies started (after the worker's claim and epoch check)
 static volatile LONG g_icGate;  // test thread id while set: FakeIc bodies on any other thread park until the test clears it (a deterministic stand-in for a long body, no sleep length to race)
 static volatile LONG g_icInClose;  // CE-1 (docs/154): IC bodies run while rtClosing is set (a world close already drained)
+static volatile DWORD g_icGateH;  // set: g_icGate parks only this route's body
 static LONG __fastcall FakeLockAcquire(void* lock, void*, const DWORD* deadline) {
     if (*deadline == 0xFFFFFFFF) { EnterCriticalSection((CRITICAL_SECTION*)lock); return 1; }
     return TryEnterCriticalSection((CRITICAL_SECTION*)lock) ? 1 : -2;
@@ -408,7 +409,7 @@ static u8* __cdecl FakeIc(u8* out, DWORD handle) {
     *(DWORD*)(out + 4) = handle;
     *(DWORD*)(out + 0x40) = GetCurrentThreadId();
     InterlockedIncrement(&g_icEntered);
-    WAIT_WHILE(g_icGate && (DWORD)g_icGate != GetCurrentThreadId(), 0);
+    WAIT_WHILE(g_icGate && (DWORD)g_icGate != GetCurrentThreadId() && (!g_icGateH || g_icGateH == handle), 0);
     if (ts3native_counters.rtClosing) InterlockedIncrement(&g_icInClose);
     if (g_icHoldLock) { EnterCriticalSection(&g_fakeLock); g_icLockTaken = 1; }
     if (g_icInvoke) {  // the portal-lock query: runs on the owner even though it is not waiting for us
@@ -704,6 +705,9 @@ static void TestH2Threaded() {
     memset(&k.h2Released, 0, sizeof(LONG) * 6);  // TestLocoWindow's held starts released at pass end
     g_icSleepMs = 2;  // the job holds +0x918 ~2 ms (ServeAsync's whole-job hold)
     // Mode 1: the window holds every start that is not already running at entry
+    // a preempted test thread must not run into the watchdog (250 ms); a missing G0wDrop still ends, after 60 s, and fails g0wWatchdog == 0
+    const LONG holdUs = g_g0wMaxHoldUs;
+    g_g0wMaxHoldUs = 60000000;
     LONG started = g_tpStarts;
     assert(TpRun(1, 300) == 0);
     // g0wJobStartInPass is exact (v84 inPass order): 0 here, as the independent TpIc check
@@ -742,6 +746,7 @@ static void TestH2Threaded() {
     TIMING_ASSERT("h2pass-lock-wait", k.h2PassLockN[1] == none + 1 && k.h2PassLockUs[1] - noneUs >= 20000);  // needs the pass to reach the lock within the holder's 40 ms
     // nothing left
     assert(!AsyncBusy() && g_rgOffSimOpen == 0 && g_g0Win == 0 && g_g0wIn == 0 && t_g0wDepth == 0 && k.watchdogs == wd0);
+    g_g0wMaxHoldUs = holdUs;
     g_icSleepMs = 0;
     g_icPlanOrig = icSaved;
     g_g0wOrig = (LocoUpdateFn)(uintptr_t)LOCO_UPDATE;
@@ -15466,6 +15471,7 @@ int main(int argc, char** argv) {
     if (argc > 1 && !strcmp(argv[1], "--monojit")) return TestMonoJit(), 0;  // docs/396: the [MonoJit] checks alone (tools/selftest/cloudwarm/covmut.ts)
     if (argc > 1 && !strcmp(argv[1], "--played")) return TestPlayed(), TestSimRows(), puts("played ok"), 0;  // the played file, lost-Sim list and rows checks alone
     if (argc > 1 && !strcmp(argv[1], "--p5b")) return TestP5b(), puts("p5b ok"), 0;  // TestP5b (with P5c, P5 faults) alone
+    if (argc > 1 && !strcmp(argv[1], "--watchpt")) { for (int i = argc > 2 ? atoi(argv[2]) : 1; i > 0; i--) memset(ts3native_counters.wpFollow, 0, sizeof(ts3native_counters.wpFollow)), g_wpOwnFn = 0, TestWatchpoint(); return puts("watchpt ok"), 0; }
     if (argc > 1 && !strcmp(argv[1], "--saveslim")) return TestSaveSlim(), 0;  // the [SaveSlim] checks alone
     if (argc > 1 && !strcmp(argv[1], "--pwrepack")) return TestPwRepack(argc, argv);  // clouded-pw-pack-test.h
     if (argc > 1 && !strcmp(argv[1], "--pwpack")) return TestPwPack(), puts("pwpack ok"), 0;  // the packer checks alone (no timing asserts)
