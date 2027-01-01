@@ -13,6 +13,8 @@ Not run in game.
 - savekept: duplicate `MuDue` stub removed. `tools/selftest-pure.txt`: pagein-share, cloudedmodevents and othersims-core listed PURE (no clock read; they read repo files and write only their own build/selftest output). cloudedheldkinds: stale `Leave` mutant replaced, 70 killed.
 - Suite results: `C:/ts3wt/_selftest-logs/join2-finish/res.txt` (its rc=1 for cloudedheldkinds --mutate is from before the mutant fix).
 
+- Found by the suites after the merge: `os_visitor` and `service_order` (ts3agent) had no row in gameplay-preconditions.csv; `scanshare/run.ts` was missing in LOCAL_ONLY. Both added. queue-wiring and `selftest-all.ts --self-check` run again after this: see wiring.log and all2.log in the same log folder.
+
 ## Left
 1. Fast-forward merge/clouding-join2-0101.
 2. Game run.
