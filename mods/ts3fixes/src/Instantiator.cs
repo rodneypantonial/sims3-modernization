@@ -107,6 +107,12 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kResortuniformheir = true;  // ON by default (EA bug fix); resortuniformheir (docs/9801): the successor of an employee with a uniform of his own gets the uniform of the resort
+        [Tunable] public static bool kResortuniformorder = true;  // ON by default (EA bug fix); resortuniformorder (docs/9801): "assign uniform" for one employee, from the desk, bar, stand or the finance window, also works on one who has a uniform of his own
+        [Tunable] public static bool kResortfirstclerk = true;  // ON by default (EA bug fix); resortfirstclerk (docs/9801): the first employee of a new desk, bar or stand keeps the job
+        [Tunable] public static bool kResortcrewleave = true;  // ON by default (EA bug fix); resortcrewleave (docs/9801): a maintenance worker who is sent home leaves and is not put back to work on the way out
+        [Tunable] public static bool kResortstandowner = true;  // ON by default (EA bug fix); resortstandowner (docs/9801): guests can buy at a food stand the owner runs himself, and the owner goes on with "Do it yourself" after each sale
+        [Tunable] public static bool kResortstandfood = true;  // ON by default (EA bug fix); resortstandfood (docs/9801): a food stand that came with the world has its low quality menu
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)
