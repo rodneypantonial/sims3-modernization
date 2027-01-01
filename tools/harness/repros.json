@@ -582057,13 +582057,13 @@
   {
     "id": "clouding-edit-town-sv",
     "regexCases": {
-      "^recloud: in asked 3 started 3 ": {
+      "^recloud: in asked 2 started 2 ": {
         "match": [
-          "recloud: in asked 3 started 3 pending 3 deferred 0"
+          "recloud: in asked 2 started 2 pending 2 deferred 0"
         ],
         "noMatch": [
-          "recloud: in asked 4 started 4 pending 4 deferred 0",
-          "recloud: in asked 3 started 2 pending 2 deferred 0"
+          "recloud: in asked 3 started 3 pending 3 deferred 0",
+          "recloud: in asked 2 started 1 pending 1 deferred 0"
         ]
       },
       "\"cycles_done\":1(?!\\d)": {
@@ -582087,8 +582087,8 @@
     "bug": "no test enters Edit Town with clouded lots, edits and leaves (docs/handoff/release-audit-0101.md C5)",
     "fix": "none: test of the Edit Town page-in (CbPageAll \"edit town\", CloudedBorn.cs)",
     "save": "menu",
-    "note": "NOT RUN (2027-01-01). Edit Town pages every clouded lot in first, so the edits are never beside a lot that is still clouded. The place tool takes an empty plot of its own choice. Bulldozing a lot that was clouded and save + reload are not covered. No save written.",
-    "expect": "four lots read back clouded; entry and exit without a dialog; all four back census=equal; place, bulldoze and move done; the move still there in live mode; the three lots that were not moved cloud again and come back census=equal",
+    "note": "NOT RUN (2027-01-01). Edit Town pages every clouded lot in first, so the edits are never beside a lot that is still clouded. The place tool takes an empty plot of its own choice. Save + reload is not covered. No save written.",
+    "expect": "four lots read back clouded; entry and exit without a dialog; all four back census=equal; place, bulldoze and move done; the move still there in live mode; the bulldozed lot empty with no old object, also after the last page-in; the two other lots cloud again and come back census=equal",
     "steps": [
       {
         "cmd": "game_state",
@@ -582788,6 +582788,37 @@
         "note": "move a lot that was clouded; the result polls press Accept on the place dialog"
       },
       {
+        "cmd": "et_move_lot",
+        "args": {
+          "action": "bulldoze",
+          "lot": "7787005346646521616"
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "et_move_lot",
+          "args": {
+            "action": "bulldoze_result"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            },
+            {
+              "path": "empty",
+              "equals": true
+            },
+            {
+              "path": "old_back",
+              "equals": 0
+            }
+          ],
+          "everyS": 3,
+          "maxS": 180
+        },
+        "note": "bulldoze a lot that was clouded (residential, vacant, so no message dialog)"
+      },
+      {
         "cmd": "enter_live_mode",
         "waitS": 5,
         "until": {
@@ -582818,6 +582849,62 @@
           "above": 10
         },
         "note": "the moved lot has its objects"
+      },
+      {
+        "cmd": "et_move_lot",
+        "args": {
+          "action": "bulldoze_result"
+        },
+        "until": {
+          "cmd": "et_move_lot",
+          "args": {
+            "action": "bulldoze_result"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            },
+            {
+              "path": "empty",
+              "equals": true
+            },
+            {
+              "path": "old_back",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 10
+        },
+        "note": "live mode: the bulldozed lot is empty, no old object on it"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RcIsOut",
+          "args": [
+            "7787005346646521616"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RcIsOut",
+            "args": [
+              "7787005346646521616"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 10
+        },
+        "note": "clouding does not list the bulldozed lot as out"
       },
       {
         "cmd": "set_speed",
@@ -582904,63 +582991,6 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
-            "recloud:0x6C11001AFEEEF710"
-          ]
-        },
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-            "args": [
-              "recloud-poll"
-            ]
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "^recloud: recloud out lot=0x6C11001AFEEEF710 "
-            }
-          ],
-          "retryOn": {
-            "path": "",
-            "matches": "^(?!recloud: running)(?!recloud: recloud out lot=0x6C11001AFEEEF710 )",
-            "maxS": 300,
-            "cmd": "reflect_call",
-            "args": {
-              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-              "args": [
-                "recloud:0x6C11001AFEEEF710"
-              ]
-            }
-          },
-          "everyS": 5,
-          "maxS": 340,
-          "sameMaxS": 300,
-          "hollow": "lot 0x6C11001AFEEEF710 did not page out in 300 s"
-        },
-        "note": "page out"
-      },
-      {
-        "cmd": "sim_go_home",
-        "args": {
-          "sim": "Nick Alto"
-        },
-        "optional": true,
-        "note": "household at home: the chosen lots passed the near-household rule with the family there"
-      },
-      {
-        "cmd": "sim_go_home",
-        "args": {
-          "sim": "Vita Alto"
-        },
-        "optional": true,
-        "note": "household at home: the chosen lots passed the near-household rule with the family there"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
             "recloud:0x6C11001FE4606BD0"
           ]
         },
@@ -583022,8 +583052,37 @@
           "sameMaxS": 270,
           "hollow": "lots did not page in"
         },
-        "note": "the three lots clouded after Edit Town come back; a fourth or a missing one makes this FAIL",
-        "mustMatch": "^recloud: in asked 3 started 3 "
+        "note": "the two lots clouded after Edit Town come back; a third (the bulldozed one) or a missing one makes this FAIL",
+        "mustMatch": "^recloud: in asked 2 started 2 "
+      },
+      {
+        "cmd": "et_move_lot",
+        "args": {
+          "action": "bulldoze_result"
+        },
+        "until": {
+          "cmd": "et_move_lot",
+          "args": {
+            "action": "bulldoze_result"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            },
+            {
+              "path": "empty",
+              "equals": true
+            },
+            {
+              "path": "old_back",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 10
+        },
+        "note": "the page-in brought nothing of the bulldozed lot back"
       }
     ]
   },

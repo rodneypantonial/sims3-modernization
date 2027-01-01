@@ -917,6 +917,7 @@ tools/selftest/worldquitreset/run.ts PURE
 tools/harness/sweep-venues.ts PURE
 tools/harness/sweep-hhaway.ts PURE
 tools/selftest/slottake/run.ts PURE
+tools/selftest/etbulldoze/run.ts PURE
 tools/selftest/farawayhomes/run.ts PURE
 tools/selftest/worldquitreset/run.ts PURE
 .claude/hooks/no-switch-off.ts TIMING

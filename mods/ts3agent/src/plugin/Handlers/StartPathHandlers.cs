@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using Sims3.Gameplay;
+using Sims3.Gameplay.Abstracts;
+using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.Core;
 using Sims3.SimIFace;
@@ -337,13 +339,17 @@ namespace Ts3Agent
             return r;
         }
 
-        // et_move_lot {action?: enter | move (default) | result, from?, to?}
+        // et_move_lot {action?: enter | move (default) | result | bulldoze | bulldoze_result, from?, to?, lot?}
         //   enter: live mode -> Edit Town (GameStates.TransitionToEditTown, the Options menu path).
         //   move (in Edit Town): the move tool's two map clicks (OnToolSelected, OnLotPick(from) -> Placing, OnLotPick(to) ->
         //     OnPlace -> PlaceTask as a UI single task). from: default the first built residential lot (by id) with no household,
         //     not locked; to: default the first empty unowned plot of its type the contents fit.
         //   result: {placing, place_task_ran (its place dialog opened), accepted, placed (from empty, to built), ui_tasks}; the
         //     first poll >= 2 s after the dialog opened presses its Accept (EditTownPlaceDialog.OnAcceptButtonClick).
+        //   bulldoze {lot: id} (in Edit Town): what the bulldoze tool runs after its confirm (EditTownBulldozeTool
+        //     .ConfirmBulldozeSelection: EditTownModel.BulldozeLot, then ResetMaptags). Refusals: EtBulldozeCore. A community lot ends
+        //     in EA's message dialog, done only after it is closed.
+        //   bulldoze_result (Edit Town or live): {done, error?, empty, objects, old_back (objects of the old lot there again)}.
         static object EtMoveLot(Args a)
         {
             string action = a.Str("action", "move");
@@ -355,11 +361,13 @@ namespace Ts3Agent
                 r["entering"] = true;
                 return r;
             }
+            if (action == "bulldoze") return EtBulldoze(a);
+            if (action == "bulldoze_result") return EtBulldozeResult();
             if (kMoveTool == null || kPlaceDialog == null) throw new McpException("EditTownMoveRotateTool / EditTownPlaceDialog not found in UI");
             object tool = kMoveTool.GetProperty("Instance", BindingFlags.Public | BindingFlags.Static).GetValue(null, null);
             IEditTownModel m = Sims3.UI.Responder.Instance.EditTownModel;
             if (action == "result") return EtMoveResult(tool, m);
-            if (action != "move") throw new McpException("action: enter | move | result");
+            if (action != "move") throw new McpException("action: enter | move | result | bulldoze | bulldoze_result");
             if (SubState() != "EditTownState") throw new McpException("not in Edit Town (" + SubState() + "): et_move_lot {action: enter} first");
             List<Lot> lots = new List<Lot>();
             foreach (Lot l in LotManager.AllLots) if (l != null && !l.IsWorldLot && !l.IsHouseboatLot() && l.CommercialLotSubType != CommercialLotSubType.kEP10_Port) lots.Add(l);
@@ -400,6 +408,78 @@ namespace Ts3Agent
             r["queued"] = true;
             r["accepted"] = false;
             sEtMove = r;
+            return r;
+        }
+
+        static Dictionary<string, object> sEtBull;
+        static Lot sEtBullLot;
+        static List<string> sEtBullBefore, sEtBullEnd;
+
+        // type and place of every object on the lot, Sims and the lot itself left out
+        static List<string> LotSigs(Lot lot)
+        {
+            List<string> r = new List<string>();
+            foreach (GameObject o in lot.GetObjects<GameObject>())
+            {
+                if (o is Sim || o is Lot) continue;
+                Vector3 p = o.Position;
+                r.Add(o.GetType().FullName + "@" + Util.Round(p.x) + "," + Util.Round(p.y) + "," + Util.Round(p.z));
+            }
+            return r;
+        }
+
+        static object EtBulldoze(Args a)
+        {
+            if (SubState() != "EditTownState") throw new McpException("not in Edit Town (" + SubState() + "): et_move_lot {action: enter} first");
+            if (sEtBull != null && !(bool)sEtBull["done"]) throw new McpException("et_move_lot bulldoze still running");
+            IEditTownModel m = Sims3.UI.Responder.Instance.EditTownModel;
+            ulong id;
+            Lot lot = ulong.TryParse(a.Str("lot"), out id) ? LotManager.GetLot(id) : null;
+            bool found = lot != null && !lot.IsWorldLot, household = true, active = true, editable = false, empty = false;
+            if (found)
+            {
+                UIBinInfo info = m.FindLotBinInfo(id);
+                Household mine = Household.ActiveHousehold;
+                household = info == null || info.HouseholdId != ulong.MaxValue || lot.Household != null || m.LotIsOwned(id);
+                active = mine == null || lot == LotManager.ActiveLot || lot == mine.LotHome;
+                if (mine != null) foreach (Sim s in mine.AllActors) if (s != null && s.LotCurrent == lot) active = true;
+                editable = m.GetLotValidity(id) == LotValidity.Valid && !m.IsLotLocked(id) && !lot.IsHouseboatLot() && lot.CommercialLotSubType != CommercialLotSubType.kEP10_Port;
+                empty = m.LotIsEmpty(id);
+            }
+            string no = EtBulldozeCore.Refusal(found, household, active, editable, empty);
+            if (no != "") throw new McpException("et_move_lot bulldoze refused " + a.Str("lot") + ": " + no);
+            Dictionary<string, object> r = Util.Obj();
+            r["done"] = false;
+            r["lot"] = lot.Name;
+            r["lot_id"] = Util.Id(id);
+            sEtBullLot = lot;
+            sEtBullBefore = LotSigs(lot);
+            sEtBullEnd = new List<string>();
+            r["objects_before"] = sEtBullBefore.Count;
+            sEtBull = r;
+            RunAsync("et_move_lot bulldoze", delegate
+            {
+                try
+                {
+                    m.BulldozeLot(id);  // yielding context: runs inline (KickSimsOffLotAndBulldoze)
+                    Type tags = typeof(UIBinInfo).Assembly.GetType("Sims3.UI.GameEntry.EditTownMaptagController");  // internal
+                    Call(tags.GetProperty("Instance", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic).GetValue(null, null), "ResetMaptags");
+                    sEtBullEnd = LotSigs(lot);
+                }
+                catch (Exception e) { r["error"] = DescribeError(e); throw; }
+                finally { r["done"] = true; }
+            });
+            return r;
+        }
+
+        static object EtBulldozeResult()
+        {
+            if (sEtBull == null) throw new McpException("no et_move_lot bulldoze started");
+            Dictionary<string, object> r = new Dictionary<string, object>(sEtBull);
+            List<string> now = LotSigs(sEtBullLot);
+            r["empty"] = World.LotIsEmpty(sEtBullLot.LotId);
+            r["objects"] = now.Count;
+            r["old_back"] = (bool)r["done"] ? EtBulldozeCore.OldBack(sEtBullBefore, sEtBullEnd, now) : -1;
             return r;
         }
 

@@ -77,16 +77,23 @@ Only if the main job fails or is unclear: resortguest-ctl, save-own-control.
    The total switch time is still read from the job log.
 5. Edit Town: written, not run. clouding-edit-town-0101-ea, repro clouding-edit-town-sv, one job (about 25 min, estimate; limit 150), pins OPEN.
    Four lots out, read back with RcIsOut right before the entry (else HOLLOW), enter, all four in again, place and bulldoze on an empty plot
-   (et_lot_cycle), move the lot 0x6C11001BA64BDBA0 (et_move_lot), leave, the move still there, then the other three cloud again and come back.
-   census=equal once for the moved lot, twice for the others. No autopilot accept from before the entry on: a blocking dialog fails the wait.
+   (et_lot_cycle), move the lot 0x6C11001BA64BDBA0 (et_move_lot), bulldoze one more of the four, leave, the move still there and the
+   bulldozed lot empty, then the other two cloud again and come back. census=equal once for the moved and the bulldozed lot, twice for the others.
+   Still about 25 min: one page-out less, one bulldoze more (estimate). No autopilot accept from before the entry on: a blocking dialog fails the wait.
    Gaps:
    - Entering Edit Town pages EVERY clouded lot in (CloudedBorn.cs:3167, :3117), so an edit beside a lot that is still clouded cannot happen.
      et_lot_cycle picks the first fitting empty plot by id; nothing makes it a neighbour of the four lots.
    - The moved lot is not clouded again at its new plot, and nothing is saved and reloaded: the edit is proven kept for this session only.
-   - Bulldozing a lot that was clouded: no op, NOT built (context limit). Judged small from the code: `et_move_lot {action: bulldoze, lot}` next to
-     `enter`, in Edit Town only, RunAsync around `EditTownModel.BulldozeLot(id)` as et_lot_cycle does (MemStressHandlers.cs:402), polled on
-     `LotIsEmpty`. It deletes a lot, so it must refuse a lot with a household, the active lot and an unknown id. Needs an agent build.
-     `recskip_gate {op: bulldoze}` exists but picks its own lot in live mode and calls Lot.Bulldoze, not the Edit Town tool.
+   - Bulldozing a lot that was clouded: built, not run. `et_move_lot {action: bulldoze, lot}` and `bulldoze_result`
+     (StartPathHandlers.cs, rules in EtBulldozeCore.cs). It makes the calls of EA's tool after its confirm: EditTownModel.BulldozeLot, then
+     ResetMaptags [read in the EA 1.69 IL]; the confirm dialog itself is not shown. Refused: unknown id, a lot with a household or an unknown
+     owner, the active lot (also the active household's home, or one of its Sims on the lot), a locked or not valid lot, an empty lot.
+     The repro bulldozes 0x6C11001AFEEEF710 (residential, vacant). `old_back` counts objects of the old lot, by type and place, that were gone
+     when the bulldoze ended and are there again. It must be 0 with `empty` true in Edit Town, in live mode, and after the last page-in.
+     A community lot ends in EA's message dialog, which blocks: take a residential one.
+     Not covered: the skip list or page file of the bulldozed lot after a save and reload; clouding the empty lot itself.
+     The repro needs an agent package with this op. It compiles against EA 1.69 (assemblies-ea169) and game-copy/assemblies; not installed,
+     not registered.
    - First run: if et_move_lot says no empty plot fits, or the lot is refused, put another of the four lots in `from`.
 
 Seen for 3 to 5 (names and comments only, not tried):
@@ -101,7 +108,7 @@ Seen for 3 to 5 (names and comments only, not tried):
 
 ## Next agent
 
-- The bulldoze op (C5). Pin clouding-several-switch-0101-ea and clouding-edit-town-0101-ea and add them to Q in final-repin-1231.js.
+- Pin clouding-several-switch-0101-ea and clouding-edit-town-0101-ea and add them to Q in final-repin-1231.js.
 - Group 2: check that each job turns its switch on and reads it back. Seen in text only for npctrip-guest and recloud-gap-detach jobs 1 and 2.
 - Trace `act=settle` and `act=left`, fill the visitor draft, add it and proof-routetied-cancel-0101-ea to Q in final-repin-1231.js.
 - Cut the chains. Stop settings that exist in queue.ts: `stopQueueOnFail` (job or queue level, or --stop-on-fail), `independentJobs` (not together with
@@ -110,6 +117,11 @@ Seen for 3 to 5 (names and comments only, not tried):
 - Editing repros.json: `JSON.stringify(x, null, 2)` gives the file back byte for byte, so a small script is safe.
 
 ## Checks
+
+Fifth session, the bulldoze op: etbulldoze self-check 9/9. queue.ts mutant "a skipped long step not marked": killed (that one mutant, by a
+one-off script, baseline passed). The 7 mutants in EtBulldozeCore.cs are NOT run: run-mutants.ts refuses them on a lane, so they are for the
+merger: `run-mutants.ts mods/ts3agent/src/plugin/EtBulldozeCore.cs --check "node tools/selftest/etbulldoze/run.ts"`. realism.ts --self-check
+failed on 36488956a7 already (the result poll in live mode was read as Edit Town); fixed.
 
 Fourth session: clouding-edit-town-0101-ea and the path times in queue.ts; results in the commit messages. Queue dry run not done (pins OPEN).
 
