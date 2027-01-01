@@ -2695,7 +2695,13 @@ namespace Ts3Fixes
         // handles, so EA refuses the binds: a real short load (docs/handoff/short-pagein-rootcause-1213.md "Forced repro")
         static ulong sRcRace;
         // reported as stuck and still pending: out of the sliced queue, where it would hold back every other lot
-        static bool RcDropStuck(ulong id) { RcLot r; return sRcLots.TryGetValue(id, out r) && r.PendTold && RcDropPending(id); }
+        static bool RcDropStuck(ulong id)
+        {
+#if TS3_PAGEWRITER
+            if (PwStuck(id)) return true;
+#endif
+            RcLot r; return sRcLots.TryGetValue(id, out r) && r.PendTold && RcDropPending(id);
+        }
         // report only: the handles of a dropped lot are gone, the page-in that waited for them may go ([9340] waits, [9341] longest ms).
         // The wait runs from the first ask that found a handle to the first ask that found none
         static void RcDropWaited(RcLot r, long us)

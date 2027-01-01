@@ -24,7 +24,7 @@ namespace Ts3Fixes
             public long Live, LastUs;
             readonly Dictionary<ulong, RcSlice> mOut = new Dictionary<ulong, RcSlice>();   // swapped, not finished: a booking is asked again in a later take
             PwGameWorld mWorld;
-            readonly Dictionary<ulong, bool> mUnbooked = new Dictionary<ulong, bool>();   // a booking of it threw: no page-in waits for the next try
+            readonly Dictionary<ulong, long> mUnbooked = new Dictionary<ulong, long>();   // a booking of it threw: Live at the first throw
             public void Whole(ulong lot) { mOut.Remove(lot); mUnbooked.Remove(lot); }   // paged in: nothing is left to book
             public void WorldGone() { mUnbooked.Clear(); if (mRec != null) mRec.Close(); if (mWorld != null) mWorld.Named = null; mWorld = null; L = null; mOut.Clear(); }   // a load abort calls no closer
 
@@ -181,7 +181,7 @@ namespace Ts3Fixes
                 // not swapped, or its detach was cancelled: in with no row, or booked by RcGapCancel. Nothing to book
                 if (!mOut.TryGetValue(lot, out s)) return !LotOut(lot) || RcIsOut(lot);
                 try { RcDropThrew(s, new InvalidOperationException("own page: half out")); }
-                catch (Exception) { mUnbooked[lot] = true; throw; }   // still owed (no writer, save warning), tried again
+                catch (Exception) { if (!mUnbooked.ContainsKey(lot)) mUnbooked[lot] = Live; throw; }   // still owed (no writer, save warning), tried again
                 mOut.Remove(lot);
                 return true;
             }
@@ -194,7 +194,11 @@ namespace Ts3Fixes
             public int IdsHeld(ulong lot) { List<CloudedIdentityCore.Ref> r; return (sCiOut.TryGetValue(lot, out r) ? r.Count : 0) + (CiUrnsHeld(lot) ? 1 : 0); }
             public long IdsLost() { return sCiDangling + sCiUrnDangling; }
             public bool Dropping(ulong lot) { return mOut.ContainsKey(lot); }
-            public bool Blocks(ulong lot) { return Dropping(lot) && !mUnbooked.ContainsKey(lot); }
+            // a throw after the sRcLots entry stops no page-in; without the entry nothing checks the dropped handles or puts the kept objects back
+            public bool Blocks(ulong lot) { return Dropping(lot) && !(mUnbooked.ContainsKey(lot) && RcIsOut(lot)); }
+            // past the limit no trip and no other lot's page-in waits for this one. It still does not bind: that could lose the kept objects.
+            // Its page row stays, a full copy, and the booking is tried again (PayHalf); once it is in, the lot pages in as usual
+            public bool Stuck(ulong lot) { long t; return mUnbooked.TryGetValue(lot, out t) && Live - t >= RecloudCore.kDropStuckUs && Blocks(lot); }
             public bool LotOut(ulong lot) { return CbIndex(lot) >= 0; }
             public void Log(string line) { DiagLine(line); }
         }
@@ -265,8 +269,9 @@ namespace Ts3Fixes
         static long PwWaitMs(ulong id) { return sPwPlay != null && PwOn() ? sPwPlay.WaitMs(id) : 0; }
         // from the swap to the end of the drop or its booking: the lot is out, and neither sRcSlice nor sRcLots says so yet
         static bool PwDropping(ulong lot) { return sPwPort != null && sPwPort.Dropping(lot); }
-        // the page-in gates and the trip wait: not for a booking that keeps throwing, the row is the last good copy
+        // the page-in gates and the trip wait: until the lot is booked; PwStuck ends the wait of the others
         static bool PwBlocks(ulong lot) { return sPwPort != null && sPwPort.Blocks(lot); }
+        static bool PwStuck(ulong lot) { return sPwPort != null && sPwPort.Stuck(lot); }
         static bool PwBroken(ulong lot) { return sPwPlay != null && sPwPlay.Broken(lot); }
         static void PwWhole(ulong lot) { if (sPwPlay != null) sPwPlay.Whole(lot); if (sPwPort != null) sPwPort.Whole(lot); }
         // in but short (-21), row gone: nothing is left to book, and the take core keeps what it owes (not whole)
