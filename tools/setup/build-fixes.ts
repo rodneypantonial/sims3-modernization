@@ -131,6 +131,11 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFirebravepanic value="True" />
     <kFiresafe value="True" />
     <kOrphanroommate value="False" />
+    <kRingsretry value="True" />
+    <kWeddinggather value="True" />
+    <kMarryrefused value="True" />
+    <kWeddingguestpartner value="True" />
+    <kWeddingcakepick value="True" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />

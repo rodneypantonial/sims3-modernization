@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/9500-weddings.md` (2026-12-22, decompiled, built, NOT RUN): weddings, all ON: `ringsretry` (82000-82002), `weddinggather` (82003-82005), `marryrefused` (82006-82008), `weddingguestpartner` (82012-82014), `weddingcakepick` (82015-82017). Repros `<switch>-force`, queues `force-<switch>-1222`.
