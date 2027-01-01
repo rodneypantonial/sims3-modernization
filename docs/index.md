@@ -1461,3 +1461,5 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - `docs/handoff/pw-doors-0101.md` (2027-01-01, branch `bugfix/pw-doors-0101`): own page writer: front door ids compared with `World.GetLotFrontDoor` per slot (`doors-other-door`), type answers cleared when a second store assembly loads; not run in the game.
 - `docs/handoff/pw-slices-0101.md`: own page writer, step name in the pw-own line; design for slicing Seed, RecSeal, RecStale, NatSeal (not built); shadow conflict
 - `docs/handoff/pw-native-seal-0101.md`: own page writer, native seal resumable (50 ms; parts seal-sections, seal-handles, seal-table, seal-commit, seal-check), abort between parts
+- `docs/handoff/pagewriter-release-0101.md`: page writer release branch: what is joined, what the release build still needs, places to change for writer ON.
+- `docs/handoff/selftest-p5b-0101.md`: TestP5b 600 s hang (test-only race, fixed, `selftest.exe --p5b`) and the open played-test.h:459 assert.
