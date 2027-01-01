@@ -847,7 +847,7 @@ static void TestClPend() {
             CK("g unknown save time", load() == 0 && !has(L2));
             DeleteFileW(as);
         }
-        // g2-g5) docs/handoff/same-clock-1229.md: the earlier list cannot be copied or renamed, and file times a copy tool reset
+        // g2, g3) docs/handoff/same-clock-1229.md: the earlier list cannot be copied, or neither copied nor renamed
         {
             wchar_t as[MAX_PATH], kept[MAX_PATH];
             _snwprintf_s(as, MAX_PATH, _TRUNCATE, L"%s.saveas", nhd);
@@ -878,6 +878,7 @@ static void TestClPend() {
             _snwprintf_s(kept, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.%016I64x.prev", dir, g_clTicks, ClPageTime(txt));
             assert(CreateDirectoryW(kept, NULL));
             CK("g3", save(0) == 0 && rows(txt) == 1 && rows(pend) == 0);
+            CK("g3 save as, still held", loads(as, false));  // its list stayed .pending and is read from there
             assert(RemoveDirectoryW(kept));
             quit();  // a later session
             ClPruneRun(dir, g_clSet, g_clSetN, true, &hash);
@@ -886,34 +887,6 @@ static void TestClPend() {
             CK("g3 save as", loads(as, false));
             ClPruneRun(dir, g_clSet, g_clSetN, true, &hash);
             CK("g3 after save as", there(p3) && loads(nhd, true));
-            // the first save's file time set after the second's: each still gets its own list
-            first();
-            CK("g4", save(0) == 0 && rows(txt) == 0);
-            Sleep(50);
-            {
-                FILETIME now;
-                GetSystemTimeAsFileTime(&now);
-                HANDLE z = CreateFileW(nhd, FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
-                assert(z != INVALID_HANDLE_VALUE && SetFileTime(z, NULL, NULL, &now)), CloseHandle(z);
-            }
-            CK("g4 first save", loads(nhd, true));
-            CK("g4 save as", loads(as, false));
-            // lists without a save file note (an older build): by time, as before
-            {
-                wchar_t q[MAX_PATH], m[MAX_PATH];
-                WIN32_FIND_DATAW fd;
-                _snwprintf_s(q, MAX_PATH, _TRUNCATE, L"%s\\born.*.mark", dir);
-                const HANDLE hh = FindFirstFileW(q, &fd);
-                CK("g5 marked", hh != INVALID_HANDLE_VALUE);
-                if (hh != INVALID_HANDLE_VALUE) {
-                    do _snwprintf_s(m, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, fd.cFileName), DeleteFileW(m);
-                    while (FindNextFileW(hh, &fd));
-                    FindClose(hh);
-                }
-            }
-            CK("g5 no note, newest", loads(nhd, false));
-            age(nhd, 0);
-            CK("g5 no note, before both", loads(nhd, false));
             g_clOpenNhd[0] = 0, DeleteFileW(as);
         }
         // h) the Save As list cannot be written during the save and is written by the retry, over the first save's file

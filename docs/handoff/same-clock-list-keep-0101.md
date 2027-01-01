@@ -1,23 +1,26 @@
-# Handoff: bugfix/same-clock-list-keep-0101 (WIP, selftest RED)
+# Handoff: bugfix/same-clock-list-keep-0101
 
-Base 01f997d385. Task: two holes left by docs/handoff/same-clock-1229.md. Stopped at the context cap.
+Base 01f997d385. Hole 1 fixed; hole 2 taken out (code kept on lane/same-clock-mark-wip-0101, 6288d5f584).
 
-Both holes confirmed by code read, not yet by a red test:
-1. ClKeepPrev only logged a failed copy; the list was then replaced and the prune took its pages.
-2. No born list names its save file; ClOpenImpl ranks by file time only.
+## Hole 1
+ClKeepPrev returns bool: copy the earlier list to .prev, else rename it, else the callers (ClManifestWrite, late write,
+ClPendTake) do not replace it. In that last case save B's own list stays born.<clock>.pending. The load of B takes it (B's .nhd
+is not older than it) and reads it from there if it still cannot be renamed [verified, case g3 "save as, still held"].
+A second fault on that .pending (a later same-clock save writes over it, a failed save drops it) is not handled.
+Also a kept .prev alone now counts as "a list exists" (no test: needs a third failure).
 
-Done in clouded.cpp (compiles, /W4 /WX):
-- ClKeepPrev returns bool: copy, else rename, else false. Callers (ClManifestWrite, late write, ClPendTake) then do not replace the list.
-- ClSavePost writes an empty born.<clock>.<list crc>.<save mark>.mark; ClOpenImpl prefers a list whose mark matches the loaded .nhd,
-  else the old time order. A kept .prev alone now counts as "a list exists". Product diff about 70 lines (limit given for hole 2: 60).
-- clouded-test.h: cases g2 to g5 added before case h.
+## The five red checks (l, n, g, g save as, h save as)
+Caused by the WIP, base passes (0 failed). Cases l and n put a folder at the .txt path to fail the rename; ClKeepPrev renamed
+that folder to .prev, and the test's clear() does not remove folders, so later cases found an unreadable .prev. Fixed: a folder
+is never renamed aside. No old check changed.
 
-Red: `native\ts3native\selftest-only.cmd out-sc`, then `out-sc\selftest.exe --clouded`: lost-lots fails
-l and n (`save(0) == 0 && there(pend)`), g (`load() != -3`), g save as, h save as. Not analysed. No g2 to g5 failure printed.
-One earlier run also asserted at clouded-test.h line 446 (load, .pending older than the .nhd); the next run passed it.
-Suspects: l and n expect the old rename-over-held behaviour (ClKeepPrev now returns false on a held .txt); "save as" may be the
-test's identical .nhd bytes for both saves, or a stale .mark: check first.
+## Hole 2, not built: load choice by save file
+Problem: two same-clock saves whose file times a copy or restore tool changed load the wrong list.
+Dropped form: .mark sidecar with a hash of the whole .nhd at each list write and each load; about 70 product lines, cost not
+measured, clouding steps have a 200 ms limit.
+Design: same sidecar born.<clock>.<list crc>.<key>.mark, key = CRC32 of (file size, first 64 KB, last 64 KB). First check on
+two real same-clock .nhd files that the key differs (a DBPF index sits at the end [inferred]); else use a value the save carries.
+Lines: about 40. Cost: two 64 KB reads, about 1 ms [inferred]. Test: cases g4, g5 from the side branch, plus two saves that
+differ only in the middle (must fall back to time order), plus time the key on the largest .nhd at hand.
 
-Left: fix red, show each new case fails without its fix, mutant lines for clouded.cpp are in (run at fold), build.cmd and
-build-retail.cmd, docs/370 note, docs/index.md line, builds.json.
-Cost note: ClFileMark hashes the whole .nhd at each save that writes a list, and at each load.
+## Line 446 assert
