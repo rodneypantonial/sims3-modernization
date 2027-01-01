@@ -276,13 +276,14 @@ export type StepDone = { r: any; secs: number; why: 'fixed' | 'signal' | 'cap' |
 export const slowReply = (cmd: string, ms: number): string => ms > 8000 ? `SLOW REPLY ${cmd}: ${(ms / 1000).toFixed(1)} s` : '';
 export type Runner = 'repro' | 'prof' | 'loop' | 'reload';
 const WAIT_KEYS = 'waitUntil minS maxS sameMaxS between', BASE_KEYS = 'cmd args note setup waitS timeoutS mustMatch hollow until';
-const PROF_KEYS = `${BASE_KEYS} ${WAIT_KEYS} optional max show pausesClock tally expectLog`;
-const STEP_KEYS: Record<Runner, string> = { repro: `${BASE_KEYS} ${WAIT_KEYS} optional max show keysFromPrev expectError probe soft snapshot keep preNeed expectRefused tiers retryS cameraFarFrom farFrom listedDialogs freeSave`,
+const PROF_KEYS = `${BASE_KEYS} ${WAIT_KEYS} optional max show pausesClock tally expectLog mustMatchRetryS`;
+const STEP_KEYS: Record<Runner, string> = { repro: `${BASE_KEYS} ${WAIT_KEYS} optional max show keysFromPrev expectError probe soft snapshot keep preNeed expectRefused tiers retryS cameraFarFrom farFrom listedDialogs freeSave mustMatchRetryS`,
   prof: `${PROF_KEYS} keep`, loop: `${PROF_KEYS} count`, reload: `${BASE_KEYS} soft` };
 const UNTIL_KEYS: Record<Runner, string> = { repro: 'cmd args all everyS maxS timeoutS hollow failOn show sameMaxS oneFlip retryOn moves modalMaxS progress naOn diag each', prof: 'cmd args all everyS maxS timeoutS hollow failOn show sameMaxS oneFlip',
   loop: 'cmd args all everyS maxS timeoutS hollow failOn show sameMaxS oneFlip', reload: 'cmd args all everyS maxS timeoutS hollow' };
 const CLEANUP_KEYS: Partial<Record<Runner, string>> = { repro: 'cmd args max waitS optional note', prof: 'cmd args max waitS optional note' };
 const COMPARE = ['equals', 'notEquals', 'atLeast', 'atMost', 'matches'];
+// mutant: ["a retry window is refused", "max show pausesClock tally expectLog mustMatchRetryS", "max show pausesClock tally expectLog"]
 // mutant: ["unknown step keys pass", "!known.includes(k)", "false"]
 // mutant: ["a second comparison passes", "cmp.length > 1", "false"]
 // mutant: ["a wait key without waitUntil passes", "if (s.waitUntil === undefined) for", "if (false) for"]
@@ -983,6 +984,7 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
   { // ignoredKeys: what a runner passes over
     const ig = (s: any, run: 'repro' | 'prof' = 'repro') => ignoredKeys({ steps: [s] }, run);
     assert.deepEqual(ig({ cmd: 'a', args: {}, waitS: 1, timeoutS: 9, until: { cmd: 'b', all: [{ path: 'x', equals: 1 }], sameMaxS: 5 } }), []);
+    assert.deepEqual(ig({ cmd: 'a', mustMatch: 'x', mustMatchRetryS: 9 }), []); assert.deepEqual(ig({ cmd: 'a', mustMatch: 'x', mustMatchRetryS: 9 }, 'prof'), []); // both call mustMatchRetry
     assert.deepEqual(ig({ cmd: 'a', waitUntl: 1 }), ['step 0 a: waitUntl']);
     assert.deepEqual(ig({ cmd: 'a', pausesClock: true }), ['step 0 a: pausesClock']); assert.deepEqual(ig({ cmd: 'a', pausesClock: true }, 'prof'), []);
     assert.deepEqual(ig({ cmd: 'a', soft: true }, 'prof'), ['step 0 a: soft']);
