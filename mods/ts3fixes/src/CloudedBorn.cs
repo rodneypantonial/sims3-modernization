@@ -1485,6 +1485,7 @@ namespace Ts3Fixes
         }
 
         // stays live through this lot's page-in: native's keep identity, or the boat set of a houseboat port (docs/1003 sec. 12)
+        static bool CbIsSim(ulong id) { ObjectGuid o = new ObjectGuid(id); return Simulator.GetProxy(o) != null && GameObject.GetObject<Sim>(o) != null; }
         static Predicate<ulong> CbKeptLive(ulong id)
         {
             Dictionary<ulong, bool> sail = HsSkip(id);
@@ -1523,7 +1524,14 @@ namespace Ts3Fixes
             bool any = sSgLastTry == id;   // save guard's last try: a placeholder in use stays, and a destroyed one still listed is no reason to wait
             if (any) e.RemoveAll(g => CbInUse(g, anySim));
             int nk = CloudedCore.BesideKept(n, CloudedIc.KeptOn(id));   // §56.5: the lot's objects beside its kept ones (native count)
-            if (!CloudedCore.KeepBeside(nk, e.Count, p.Count, sp.Count, tries > 0 || last))
+            bool again = tries > 0 || last;
+            int ns = nk;   // first try only: Sims standing on the lot are not counted (all born lots, not only RabbitHoleCloud)
+            if (!again && nk > e.Count + p.Count + sp.Count)
+            {
+                int vn; ulong[] vv = CbLotIds(id, out vn);
+                ns = CloudedRhCloudCore.WithoutSims(nk, vv, vn, CbIsSim, CbKeptLive(id));
+            }
+            if (!CloudedCore.KeepBeside(ns, e.Count, p.Count, sp.Count, again))
             {
                 // the first try may see a native object before its script init: only a refused retry is a real foreign lot (§22)
                 if (tries == 0) lag = CloudedCore.kLagView;

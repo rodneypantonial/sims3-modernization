@@ -24,6 +24,11 @@ static class RhCloudTest
         Ok(R.Decide(true, true, 0, 0, 1, 0) == R.kCloud, "one kept object is a keep set");
 
         Ok(R.Decide(true, true, 0, 0, 3, 1) == R.kKeep, "a Sim at the door keeps");
+        Ok(!R.DoorHolds(true, false), "an unseen NPC at the door holds nothing");
+        Ok(R.DoorHolds(true, true), "a seen NPC at the door keeps");
+        Ok(R.DoorHolds(false, false), "no de-sim: nothing would clear it, keeps");
+        System.Predicate<ulong> sim = i => i == 1 || i == 3 || i == 4;
+        Ok(R.WithoutSims(3, new ulong[] { 1, 2, 3, 4 }, 3, sim, i => i == 3) == 2, "Sims on the lot are not foreign objects");
 
         // hidden: an NPC on the users list at the hide position, switch on; the walk-out; the churn counter
         Ok(R.Hidden(true, false, true, 0.24f), "hidden NPC");

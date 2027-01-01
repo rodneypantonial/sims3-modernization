@@ -23,6 +23,18 @@ namespace Ts3Fixes
             return kCloud;
         }
 
+        // An NPC visible at the door keeps the lot only while it is seen. Unseen it is cleared like any NPC on the lot (ClearArea);
+        // without unloaddesim nothing clears it, so it holds as before. Household / selected / unknown scope never get here.
+        public static bool DoorHolds(bool desim, bool seen) { return seen || !desim; }
+
+        // page-in, first try (docs/370 §22 exact count): a Sim standing on the lot is in the native vector but is no foreign object;
+        // left in, every first try fails until the 60 settle waits run out. kept ids are already off the count.
+        public static int WithoutSims(int beside, ulong[] ids, int n, Predicate<ulong> isSim, Predicate<ulong> kept)
+        {
+            for (int i = 0; i < n; i++) if (!kept(ids[i]) && isSim(ids[i])) beside--;
+            return beside;
+        }
+
         // Live scan and page-out: may this Sim be left out of "a Sim is on the lot / refers to the lot"? Only an NPC on a rabbit hole's
         // users list that stands at the hide position: EA lists it before the walk-in and unlists it after the walk-out, so a listed
         // Sim on a door slot is visible and counts [verified RabbitHole.cs AnimateEnterRabbitHole / AnimateExitRabbitHole].
@@ -122,6 +134,8 @@ namespace Ts3Fixes
         public static int Left(int onLot, int keptLive) { return keptLive > 0 && onLot >= keptLive ? onLot - keptLive : onLot; }
     }
 }
+// mutant: ["an unseen NPC at the door still holds","return seen || !desim;","return true;"]
+// mutant: ["a Sim on the lot fails the first page-in try","isSim(ids[i])) beside--;","isSim(ids[i])) { }"]
 // mutant: ["unlisted hidden","!player && listed && distSq","!player && distSq"]
 // mutant: ["hide radius not squared","kHideM * kHideM","kHideM"]
 // mutant: ["another Sim on the lot ignored","other || listed + kept == 0","listed + kept == 0"]
