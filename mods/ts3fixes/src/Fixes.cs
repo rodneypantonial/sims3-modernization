@@ -849,6 +849,7 @@ namespace Ts3Fixes
             ApplyCalledOff();    // CalledOff.cs (docs/12285): babymachineleft, mealguestleft; hooks only when on at load
             ApplyOppItems();           // OppItems.cs (docs/12297): oppphotocount, oppstaylateagain, oppdoubleall, oppcheapest; hooks only when on at load
             ApplyFamilyFire();         // FamilyFire.cs (docs/12150): fireinsurecar, fireownedlot, firebravepanic, firesafe, orphanroommate; hooks only when on at load
+            ApplyGuestRules();         // GuestRules.cs (docs/9501): invitedletin, callmealgroup; hooks only when on at load
             ApplySmcSetActor();        // SmcSetActor.cs: StateMachineClient.SetActor for servingshare (docs/686 §14), a one-int test while nothing is armed
             ApplyElevSkip();           // docs/686 §33 (ElevSkip.cs): elevskip / elevskiphh / elevskiphhunseen, elevtriplog; elevskip ON by default since the 2026-11-27 import, the rest off (counts either way); swaps ElevatorDoorsPortalComponent.TryTeleportSkip and ElevatorPortalComponent.OnPortalStart, the line step is in CrowdPort.cs CpLineHook
             ApplyElevParked();         // docs/686 §34 (ElevParked.cs): elevparked / elevparkedhh; elevparked ON by default since the 2026-11-27 import, elevparkedhh off (counts either way); swaps ElevatorDoorsPortalComponent.OnApproachingPortalObject
@@ -2242,6 +2243,8 @@ namespace Ts3Fixes
         // [8612-8618] posturecastguard (PostureCastGuard.cs, docs/719): eat / newspaper / brain power / hot tub seat change refused / hot tub fun exit by EA's base / exempt / errors; 8619 wedding guests not seated at WatchAndReactFromSeat.Run (watched standing).
         // [8200-8204] basementgreet(hh) (BasementSweep.cs, docs/748; 8205-8209 spare): basement visitors greeted (on) / would (off) /
         //   swimmers left to EA / errors / household Sims greeted (of 8200).
+        // [82030-82035] invitedletin / callmealgroup (GuestRules.cs, docs/9501; block 82030-82059): would / fixed / errors each, in that order.
+        // [82036-82038] callboxguests (GuestRules.cs, docs/9501): would / fixed / errors each, in that order.
         // [9654-9661] houseboatnodest (HouseboatNoDest.cs, docs/2006; reservation fixes-9654), logging only: no-destination plans looked at /
         //   dumps / of them on a houseboat lot / lot at the spot not LotCurrent / plan start not routable / goal not routable / capped / errors.
         // [11950-11952] jazzparamremap (JazzParamRemap.cs, docs/2211): jazz parameter names swapped for the name the state machine defines / listed name seen with the switch off / errors.
@@ -3295,6 +3298,9 @@ namespace Ts3Fixes
                 case "firebravepanic": return Instantiator.kFirebravepanic;  // FamilyFire.cs (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first, ON (EA bug fix)
                 case "firesafe": return Instantiator.kFiresafe;  // FamilyFire.cs (docs/12150): children and pets leave a burning house, ON (EA bug fix)
                 case "orphanroommate": return Instantiator.kOrphanroommate;  // FamilyFire.cs (docs/12150): a roommate does not count as the adult who looks after the children, off
+                case "invitedletin": return Instantiator.kInvitedletin;  // GuestRules.cs (docs/9501): a guest the player called over is let in when he arrives, ON (the player has said yes on the phone already; EA lets party guests and group guests in the same way)
+                case "callmealgroup": return Instantiator.kCallmealgroup;  // GuestRules.cs (docs/9501): calling to a meal: family and guests stay on the menu while the cook is in a group, and nobody is called across town, ON (EA bug fix for the members elsewhere; the menu gets EA's own other entries back, the player picks)
+                case "callboxguests": return Instantiator.kCallboxguests;  // GuestRules.cs (docs/9501): a guest the player called over is buzzed in at the callbox of a high-rise, ON (fewer clicks)
                 case "standwaitfix": return Instantiator.kStandWaitFix;  // StandWait.cs (docs/686): a blocked obstacle stand-and-wait yields to pushes, pushes its blockers, passes when only people block, ON (2026-11-29 decision)
                 case "standwaitlocked": return Instantiator.kStandWaitLocked;  // StandWaitLocked.cs (docs/686 §7): a stand-and-wait at a privacy-locked room ends after kStandWaitLockedCycles cycles, ON (2026-11-28 import)
                 case "standwaitlockedhh": return Instantiator.kStandWaitLockedHousehold;  // StandWaitLocked.cs (docs/686 §7): standwaitlocked for household and selected Sims too, ON (2026-11-28 import)
