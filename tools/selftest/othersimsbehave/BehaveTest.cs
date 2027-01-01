@@ -360,6 +360,23 @@ namespace Ts3Fixes
             Eq(Acts(), want, "the next scan acts");
             return held;
         }
+        // the call may not be ended: both settles wait, but a stuck fight is still cancelled (EA has no time limit for it) and EA goes on with the call
+        static void CallStays(string name, Spoil spoil, Spoil fix)
+        {
+            Case("3", name + ": settle", () => Eq(LeftAlone(0, spoil, fix), "", "left alone"));
+            Case("3", name + ": exit from a lot without a household", () => Eq(LeftAlone(2, spoil, fix), "", "left alone"));
+            Case("3", name + ": a stuck fight is cancelled, the call goes on", () =>
+            {
+                Visit v = Fight(true); spoil(v);
+                ScanSlice(sLotA); At(120); ScanSlice(sLotA);
+                Acted(kCancelled, "the cancel at the limit");
+                At(121); ScanSlice(sLotA); At(300); ScanSlice(sLotA);
+                NoActs("the call is not ended");
+                fix(v);
+                At(301); ScanSlice(sLotA);
+                Acted(kSettled, "the next scan settles");
+            });
+        }
         static void Officer(string name, Spoil spoil, Spoil fix)
         {
             string[] paths = { "settle", "cancel of a stuck fight", "exit from a lot without a household" };
@@ -379,8 +396,8 @@ namespace Ts3Fixes
             Officer("officer of unknown scope (read failed) off the lot", v => OffLot(v, CloudScopeCore.kThrew, false), v => OffLot(v, CloudScopeCore.kOtherHh, false));
             Officer("officer with a scope code past the list off the lot", v => OffLot(v, 99, false), v => OffLot(v, CloudScopeCore.kOtherHh, false));
             Officer("household officer on the lot", v => { v.Cop.ScopeCode = CloudScopeCore.kActiveHh; v.Cop.PlayerSim = true; }, v => { v.Cop.ScopeCode = CloudScopeCore.kOtherHh; v.Cop.PlayerSim = false; });
-            Officer("the call was made by a household Sim who left the lot", v => v.Ps.RequestingSim = HouseholdSim("caller", null), v => v.Ps.RequestingSim = null);
-            Officer("police is a held kind", v => Instantiator.kCloudedOtherSimsHeldKinds = "police", v => Instantiator.kCloudedOtherSimsHeldKinds = "");
+            CallStays("the call was made by a household Sim who left the lot", v => v.Ps.RequestingSim = HouseholdSim("caller", null), v => v.Ps.RequestingSim = null);
+            CallStays("police is a held kind", v => Instantiator.kCloudedOtherSimsHeldKinds = "police", v => Instantiator.kCloudedOtherSimsHeldKinds = "");
             Officer("burglar in sight", v => v.B.InSight = true, v => v.B.InSight = false);
             Officer("burglar in a car", v => v.B.Parent = new Vehicle(), v => v.B.Parent = null);
             Officer("save, trip or pause (DrHeld)", v => sTestHeld = true, v => sTestHeld = false);

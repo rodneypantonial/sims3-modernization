@@ -120,15 +120,19 @@ namespace Ts3Fixes
         }
 
         // settling a burglar ends his officer's call too, wherever the officer is: the burglar's own questions, asked for the officer.
-        // null = the call may end
-        static string OsOfficerStays(Sim cop)
+        // ends = the act ends the call. The cancel of a stuck fight does not (EA goes on with it), and EA has no time limit for a fight: asking there would hold the lot for good.
+        // null = the act may go on
+        static string OsOfficerStays(Sim cop, bool ends)
         {
             string hh;
             if (cop == null) return null;
             if (CqHousehold(cop, out hh)) return "officer is household:" + hh;
-            PoliceSituation p = ServiceSituation.FindServiceSituationInvolving(cop) as PoliceSituation;
-            if (p != null && p.RequestingSim != null && CqHousehold(p.RequestingSim, out hh)) return "household caller";
-            if (HeldSimsCore.HeldBack(HeldSimsCore.kPolice, Instantiator.kCloudedOtherSimsHeldKinds)) return "police held back";
+            if (ends)
+            {
+                PoliceSituation p = ServiceSituation.FindServiceSituationInvolving(cop) as PoliceSituation;
+                if (p != null && p.RequestingSim != null && CqHousehold(p.RequestingSim, out hh)) return "household caller";
+                if (HeldSimsCore.HeldBack(HeldSimsCore.kPolice, Instantiator.kCloudedOtherSimsHeldKinds)) return "police held back";
+            }
             return TownieUnseen(cop, null) ? null : "officer in sight";
         }
 
@@ -141,7 +145,7 @@ namespace Ts3Fixes
             Sim cop;
             PoliceSituation officer = OsOfficerFor(s, out cop);
             if (OsCurfewCall(officer)) { why = "officer on a curfew call"; return; }
-            string stays = OsOfficerStays(cop);
+            string stays = OsOfficerStays(cop, true);
             if (stays != null) { why = stays; return; }
             if (OsCarUsed(officer)) { why = "a Sim is in the police car"; return; }
             if (officer != null) officer.Exit();
@@ -196,7 +200,7 @@ namespace Ts3Fixes
             {
                 Sim cop;
                 OsOfficerFor(s, out cop);           // the fight may be with him
-                string stays = OsOfficerStays(cop);
+                string stays = OsOfficerStays(cop, false);
                 if (stays != null) { why = stays; return; }
                 m.Nudged = true;                    // once: EA sets the next state, a later ask settles
                 if (s.CurrentInteraction != null) s.InteractionQueue.CancelInteraction(s.CurrentInteraction, false);
@@ -223,7 +227,7 @@ namespace Ts3Fixes
             Sim cop;
             PoliceSituation officer = OsOfficerFor(s, out cop);
             if (OsCurfewCall(officer)) { why = "officer on a curfew call"; return; }
-            string stays = OsOfficerStays(cop);
+            string stays = OsOfficerStays(cop, true);
             if (stays != null) { why = stays; return; }
             if (OsCarUsed(officer)) { why = "a Sim is in the police car"; return; }
             bool curfew = false; int teenCount = 0;   // refused above

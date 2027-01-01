@@ -191,7 +191,7 @@ const heldRules = (cores: Record<string, string>, tag: string): boolean => {
   execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${exe}`, join(import.meta.dirname, 'HeldTest.cs'), ...files], { stdio });
   try { execFileSync(exe, [], { stdio, timeout: 60000 }); return true; } catch { return false; } // selftest-pure-ok: a hang limit only
 };
-check('the officer is asked before the cancel and both settles', vis.split('string stays = OsOfficerStays(cop);\n').length === 4 && vis.split('if (stays != null) { why = stays; return; }').length === 4);
+check('the officer is asked before the cancel and both settles', vis.split('string stays = OsOfficerStays(cop, true);\n').length === 3 && vis.split('string stays = OsOfficerStays(cop, false);\n').length === 2 && vis.split('if (stays != null) { why = stays; return; }').length === 4);
 check('held rules', heldRules(heldCores, ''));
 const heldMutants: [string, string, string][] = [
   ['OsVisitCore.cs', 'v.Stuck && !v.Nudged ? kCancel : kHold', 'kHold'],
