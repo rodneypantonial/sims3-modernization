@@ -72,3 +72,10 @@ Step 3 script output (after the note above): repros 2424 rows, no duplicate ids 
 Lost lines, NOT reviewed: lines added only by 44a2b4f8dc and absent from merged HEAD, mainly CloudedOtherSims.cs 44,
 CloudedVisitorClear.cs 23, CloudedRecloudTrigger.cs 12, played.cpp 8, CloudedOtherSimsCore.cs 5; 1-3 each in nine others.
 None listed for 16435757b4. Full list: re-run the s3 script. Review these before the fold.
+
+Checks finished 11:16: frozenrequeue, recloud, recloudtrigger, savebarrier, simrows, householdexempt, frozenpageout,
+icguard, cloudedini, ea-ini, repro-wiring, queue-wiring, save-matrix, queue self-check, check-docs-code: all rc 0.
+INVALID: the rows native-steam / native-ea / native-retail. `join2-final3-0101-native.cmd` was copied from the wrong
+script (join2step-ea.cmd): it ignores the argument and built this worktree's EA selftest three times into
+`_selftest-logs/join2step-ea/` (overwriting that folder's files). Steam and retail native and the Steam selftest were NOT
+run. To do: copy `join4-native.cmd` instead, point its `cd` at this worktree, run steam, ea, retail.
