@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/3600-smart-app-hand.md` (2026-12-22, decompiled, built, NOT RUN): `smartapphand` (ON, 35200-35209): a smartphone app (19 of them: browse, stream, blog, study, selfie, ...) that is reset or saved mid-use leaves its hand object and HandsetPickedUp set, so every incoming call is LineBusy and every outgoing call fails; one shared guard puts the left-over hand object away with EA's RemoveHandObject at the phone's call checks and at world load

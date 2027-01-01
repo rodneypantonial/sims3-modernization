@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-3600",
+      "kind": "doc",
+      "from": 3600,
+      "to": 3600,
+      "by": "phone-1222",
+      "what": "smartapphand: a smartphone app reset or saved mid-use leaves the phone busy for every call; EA's RemoveHandObject puts the left-over hand object away (one guard for all 19 apps)",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-35200",
+      "kind": "fixes",
+      "from": 35200,
+      "to": 35209,
+      "by": "phone-1222",
+      "what": "smartapphand 35200-35209",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
