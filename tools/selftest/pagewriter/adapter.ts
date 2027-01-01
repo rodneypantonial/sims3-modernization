@@ -67,6 +67,7 @@ const pins: Pin[] = [
       && c.includes('if (!FrozenPageOutCore.SameIds(vector, now)) { MgMovedNote(id); return ') && c.includes('return RcPageRecheck(pageVec, all, page) ?? RcPetSettle(id, lot);'); }, a, b, 'r']),
 ];
 const wires: [string, boolean][] = [
+  ['a proven type is listed and EA\'s', G.includes('return mKeep.Proven(t) && mEa.From(t);') && G.includes('new PwEaTypes("Sims3StoreObjects", typeof(object).Assembly, typeof(Stack<object>).Assembly,')],
   ['the type list is the running edition\'s', G.includes('new PwKeep(e == 1 ? PwKeepList.Steam167 : e == 2 ? PwKeepList.Ea169 : null)')],
   ...pins.map(([n, ok]): [string, boolean] => [n, ok(R, G)]),
   ['shadow ships 0', /bool kCloudedOwnPageShadow = false;/.test(read('Instantiator.cs'))],
@@ -196,7 +197,11 @@ if (process.argv.includes('--mutate') && !bad) {
     ['cut list still counts', ' || n != l.Length - 1', ''],
     ['other head counts', 'head[0] != "pagewriter-keep" || ', ''],
     ['generic arguments lost', 'b.Append(i == 0 ? "" : ",").Append(Name(a[i]));', ';'],
-    ['array spelled as .NET', 'if (t.IsArray) return', 'if (false) return'],
+    ['array spelled as .NET', 'if (t.IsArray) return "[]<"', 'if (false) return "[]<"'],
+    ['any assembly passes', 'if (Array.IndexOf(mKnown, t.Assembly) < 0 && t.Assembly.GetName().Name != mName) return false;', ''],
+    ['array element not checked', 'return From(t.GetElementType());', 'return true;'],
+    ['generic argument not checked', 'if (!From(a)) return false;', '{ }'],
+    ['a prefix of the name passes', 't.Assembly.GetName().Name != mName', '!t.Assembly.GetName().Name.StartsWith(mName)'],
   ];
   for (const [n, a, b] of keeps) {
     writeFileSync(kf, keep.replace(a, () => b));

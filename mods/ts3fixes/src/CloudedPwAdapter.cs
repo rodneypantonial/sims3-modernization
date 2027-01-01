@@ -79,9 +79,12 @@ namespace Ts3Fixes
             public bool Proven(Type t)
             {
                 if (mKeep == null) { int e = CloudedIc.Edition(); mKeep = new PwKeep(e == 1 ? PwKeepList.Steam167 : e == 2 ? PwKeepList.Ea169 : null); }   // retail 1.67: no table
-                return mKeep.Proven(t);
+                return mKeep.Proven(t) && mEa.From(t);
             }
             PwKeep mKeep;
+            // every assembly the two lists name a type of (1.69 and 1.67); the store objects by name, no reference to them here
+            readonly PwEaTypes mEa = new PwEaTypes("Sims3StoreObjects", typeof(object).Assembly, typeof(Stack<object>).Assembly, typeof(ScriptCore.TaskContext).Assembly,
+                typeof(Sims3.SimIFace.ObjectGuid).Assembly, typeof(Sims3.UI.StyledNotification).Assembly, typeof(GameObject).Assembly, typeof(Sims3.Gameplay.Objects.Appliances.Clothesline).Assembly);
             public int NatSlice()
             {
                 int rc = -100;   // our writer is gone: no EA writer in play

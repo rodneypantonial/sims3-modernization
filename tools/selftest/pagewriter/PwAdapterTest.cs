@@ -149,6 +149,26 @@ static class T
     class Nest { }
 
     // the per-type rule: what the list of this edition does not name stays on EA's page
+    // a type of the given full name in an assembly of its own, as a mod's DLL has it
+    static Type Fake(string assembly, string name)
+    {
+        System.Reflection.Emit.AssemblyBuilder a = System.Reflection.Emit.AssemblyBuilder.DefineDynamicAssembly(new System.Reflection.AssemblyName(assembly), System.Reflection.Emit.AssemblyBuilderAccess.Run);
+        return a.DefineDynamicModule(assembly).DefineType(name, System.Reflection.TypeAttributes.Public).CreateType();
+    }
+
+    static void EaTypes()
+    {
+        Type same = Fake("SomeMod", "System.String"), store = Fake("Sims3StoreObjects", "S"), prefix = Fake("Sims3StoreObjectsX", "S");
+        PwEaTypes ea = new PwEaTypes("Sims3StoreObjects", typeof(object).Assembly);
+        PwKeep names = new PwKeep(Lst("ea169", "System.String"));
+        Ok(names.Proven(same) && !ea.From(same), "a same-named type of another assembly is refused");
+        Ok(!ea.From(same.MakeArrayType()) && !ea.From(same.MakeArrayType().MakeArrayType()), "also as an array element");
+        Ok(!ea.From(typeof(List<>).MakeGenericType(same)) && !ea.From(typeof(Dictionary<,>).MakeGenericType(typeof(string), same.MakeArrayType())), "also as a generic argument");
+        Ok(!ea.From(typeof(PwEaTypes)) && ea.From(typeof(Dictionary<string, List<int[]>>)), "the given assembly, not another");
+        Ok(ea.From(store) && !ea.From(prefix), "the name is exact, not a prefix");
+        Ok(!ea.From(same), "the kept answer");
+    }
+
     static void KeepLists()
     {
         PwKeep k = new PwKeep(Lst("ea169", "System.String", "System.Collections.Generic.Dictionary`2<System.String,System.Collections.Generic.List`1<T+Nest>>"));
@@ -195,7 +215,7 @@ static class T
         Ok(p.Calls.FindAll(delegate(string s) { return s == "natslice"; }).Count == 2 && p.Calls.FindAll(delegate(string s) { return s == "natstart"; }).Count == 1, "1 is more, 0 is done, one start");
         Ok(p.Calls.FindAll(delegate(string s) { return s == "detach"; }).Count == 1, "one detach");
 
-        KeepLists();
+        KeepLists(); EaTypes();
         Shadows();
         ShadowThrows();
 
