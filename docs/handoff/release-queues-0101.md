@@ -61,9 +61,7 @@ Plus one run without a queue on this branch and the Build mode queues:
 1. Fixed. The audit demands a decision because the harness turns the re-cloud trigger off in every job without `recloudAuto`, although it ships on.
    Both queues now give a reason in `offOnPurpose`: they force one lot out and compare objects, and a trigger take-out would add lots.
    The shipped trigger is proven in the matrix by release-matrix-bp-trip-ea. clouding-savematrix-recloud-frozen-1229 is marked DO NOT RUN (same jobs, older builds).
-2. rerun6 is not on the frozen requeue branch. It is on bugfix/floor-owner-ea169-0101 and some dev branches, has Steam pins, gate branch
-   bugfix/savematrix-camera-ring-1231, and uses `--recloud-auto`, which save-matrix.ts here does not have. On EA the quiet-town queue replaces it.
-   Not brought over and not changed.
+2. Done: rerun6 is on this branch with `--recloud-auto` in save-matrix.ts (see `release-gaps-0101.md` section 1). Steam only, its pins are old.
 3. Limit raised from 120 to 180 min. Estimate [inferred]: 45 min plus 6 loads of at most 8 min = 93. The 8 min is an upper bound taken from
    release-matrix-bp-smoke-ea (25 min for start, save and its reloads). No load times were found in the matrix result files.
 4. Both drafts and their 5 repros are merged. kCloudedRecloudTripResume is true in code (Instantiator.cs:1508). npctrip-visit, -guest and -save cover it;

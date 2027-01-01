@@ -1,7 +1,7 @@
 # Release gaps 0101: handoff (2027-01-01)
 
 Branch `bugfix/release-gaps-0101` from c57228f05c, worktree `C:/ts3wt/release-gaps-0101`. Stopped at the context limit.
-Docs and section 2 (the Steam build mode queues) are done; sections 1, 3 and 4 are not started. Order: 1, 4, 3. Plan and chain table: `release-queues-0101.md`.
+Sections 1 and 2 are done; 4, 6 and 3 are not started, in that order. Plan and chain table: `release-queues-0101.md`.
 
 ## Done
 - Point 4: proof-routetied-cancel-0101-ea is in the chain table as chain 11.
@@ -10,24 +10,12 @@ Docs and section 2 (the Steam build mode queues) are done; sections 1, 3 and 4 a
 
 ## Left
 
-### 1. `--recloud-auto` in save-matrix.ts, then rerun6
-Source: `git show bugfix/floor-owner-ea169-0101:tools/harness/save-matrix.ts`, lines 555-575 (`autoOuts`, `triggerOut`), 639-650 (wait before a
-save), 867-878 (self-check), 2059-2068 (start, FAIL row). Commits 2d792739bf and a2b927b3c0. Never merge that branch.
-- Here the census is `Record<string, LotObj[]>` from `takeLotCensus(ag)`, keyed by lot hex, not the source's `Map<string, LotCensus>`.
-- Smallest place: `putOut` (about line 3140). Every save and the start go through it. With the option it must not call `recloudFirst`, and
-  must not move the camera: it waits for the trigger's own line, checks `recloud-instate` clouded=1 and a shorter object list, sets `cloudOut`,
-  and returns `recloud-first: PASS recloud out lot=<hex> ...` or `FAIL: hollow repro: ...`. A forced op silences the trigger for 120 s.
-- A lot that is still out from before must be accepted again (after the first line no new line comes). Keep the census taken while it was loaded:
-  a clouded lot lists nothing.
-- `save()` calls `ensureClouded(lot)`; it returns at once while `cloudedLots` is empty, so it forces nothing.
-- The wait is up to 600 s and must be added to `deadline`, or the case times out.
-- Refuse the option without `--recloud-first`, and with `--lot`, `--refuse-first` or `--set kCloudedOtherSims`.
-- Self-check: a log with only the forced `recloud out` line fails; natural line passes; one case with `--path-loads` census rows.
-- Queue: copy `clouding-savematrix-recloud-frozen-1229-rerun6-20261231.json` from that branch. `--path-loads` goes into the job
-  `bp-savematrix-recloud-frozen-1230-rr6` (`--recloud-first --travel`), raise its timeoutMin 150 to 210 (6 more loads of at most 8 min).
-  `--recloud-auto` is in another job, `bp-savematrix-reload-recloudauto-1230-rr6`, which already has `recloudAuto: true`.
-  The first two jobs need `offOnPurpose` for the trigger (copy the reason from the EA quiet-town queue). Change `gateBranch`, and say in the note that
-  the pins are old and must be replaced with the Steam set.
+### 1. `--recloud-auto` and rerun6: DONE in 8eaa8d3375, not run in game
+- save-matrix.ts: `autoOuts`, `autoOut` (pure, self-checked) and `waitAuto`, called first thing in `putOut`. 4 mutants, all killed.
+- Limit: the census is taken at the start of the wait, so an object that ends while the clock runs (up to 600 s) can give a false FAIL.
+- Queue rerun6 is Steam only. Pins are old (join-1230, keepclear-1230): replace all four and the `0[.]36[.]377-v037into` line in logRequire and
+  regexCases. The dry run stops at 12 missing files for those pins, nothing else.
+- The note named switches the jobs turn off, which gave two V dead-switch rows; the note is reworded.
 
 ### 2. FloorOwnerScrub queues: DONE in 146abf60e6, not run in game
 - save-matrix.ts has the case `bm-loop` (`--bm-lot --bm-rounds --bm-recloud`), without the `--bm-mem`, `--bm-idle`, `--bm-no-build` and `--bm-clouded` options of the source.
@@ -50,6 +38,19 @@ writes another `skip`. queue.ts `pathLoadsLine` still counts it in "N of M saves
 - In `pathLoadsLine`, name every `path-*` entry with a save but no `cloud.lot` ("no clouded lot: travel-away") and make the line a hollow FAIL.
 - Self-check: one path with a lot and one without is hollow and names the second; all with a lot pass. Build mode refused by the game stays left out.
 
+Edit, queue.ts:2007 `pathLoadsLine(matrix, sides, ran)`, its only caller is line 5543, where `pend` (reload-pending.json) is in scope or can be
+read: add a fourth parameter `pend`, `const bare = sides.filter(s => s.startsWith('path-') && pend[s]?.save && !pend[s]?.cloud?.lot)`, and make the
+line bad when `bare.length`. First check the key under which the path entry is stored (`queuePath`, save-matrix.ts, search `pathSaves.set`).
+Self-check beside queue.ts:3183.
+
+### 6. final-repin-1231.js and the `[.]` version form: CONFIRMED by reading, not fixed
+- The replace loop knows only `0.36.377-v037into` and the JSON text `0\\\\.36...`, so `0[.]36[.]377-v037into` stays in logRequire and regexCases.
+- The refusal does not catch it either: `/ts3native (?:OPEN|0\\?\.\d)/` does not match `0[.]3`, and the include test strips only backslashes.
+- Fix: one more `.split('ts3native '+old.replace(/\./g,'[.]')+' ').join(...)` in the OLD reduce, and in the refusal read the regex through
+  `re.replace(/\\/g,'').replace(/\[\.\]/g,'.')` for both tests. Self-check: run the version replace on a text with all three forms, and the refusal on
+  an unknown old version in `[.]` form (move both into small functions). Rows in `--self-check` mode skip builds.json.
+- Its queue list Q has -ea queues only. The Steam queues (rerun6, both FloorOwnerScrub queues) are not in Q and stay a hand repin.
+
 ### 5. Checks, one at a time
 save-matrix and queue self-checks, queue-wiring, repro-wiring, `test-audit.ts` on each changed queue (unregistered-pin is expected). Run and green after section 2 (also check-docs-code); repeat after each further step.
 Then the chain table and totals.
@@ -57,4 +58,5 @@ Then the chain table and totals.
 ## Steam totals, as it stands
 - 13 jobs in the six queues listed in `release-queues-0101.md`: 954 min of limits, no estimates.
 - Build mode, 5 jobs: 112 min estimated (fix 8 + 30 + 22, control 30 + 22), 285 min of limits (fix 25 + 65 + 65, control 65 + 65).
-- Sum 18 jobs, 1239 min of limits. rerun6 is not counted until section 1 is done.
+- rerun6, 3 jobs: 145 min estimated (10 + 110 + 25), 310 min of limits (40 + 210 + 60).
+- Sum 21 jobs, 1549 min of limits. Estimates exist for 8 jobs only: 257 min.
