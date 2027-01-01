@@ -170,10 +170,11 @@ namespace Ts3Fixes
         }
 
         // EA's own visit interaction at autonomous priority; InteractionQueue.Add runs its Test (EA refuses what EA would not do).
-        static bool FsvPush(Sim s, Lot lot) { string no; return FsvPush(s, lot, false, out no); }
-        // resume = a re-cloud gives a cancelled visit back; no = why it was refused
-        static bool FsvPush(Sim s, Lot lot, bool resume, out string no)
+        static bool FsvPush(Sim s, Lot lot) { string no; bool final; return FsvPush(s, lot, false, out no, out final); }
+        // resume = a re-cloud gives a cancelled visit back; no = why it was refused, final = asking again will not help
+        static bool FsvPush(Sim s, Lot lot, bool resume, out string no, out bool final)
         {
+            final = true;
             int[] k = PatchCounters();
             no = s == null || s.HasBeenDestroyed || s.SimDescription == null ? "Sim gone" : lot == null ? "no lot" : null;
             if (no == null && IsPlayerSim(s)) { k[kFsv + 11]++; no = "household, selected or unknown scope"; }
@@ -185,8 +186,13 @@ namespace Ts3Fixes
                 InteractionDefinition def = lot.IsCommunityLot ? VisitCommunityLot.Singleton : VisitLot.Singleton;
                 try { ok = s.InteractionQueue.Add(def.CreateInstance(lot, s, new InteractionPriority(InteractionPriorityLevel.Autonomous), true, true)); }
                 catch (ResetException) { throw; }
-                catch (Exception) { }
-                if (!ok) no = "EA's test refused";
+                catch (Exception x) { no = "push threw " + x.GetType().Name; }
+                if (!ok)
+                {
+                    string why = resume && no == null && !lot.IsCommunityLot ? FsvEaFinal(s) : null;
+                    final = why != null;
+                    if (no == null) no = "EA's test refused" + (why != null ? ": " + why : "");
+                }
             }
             if (!resume) k[ok ? kFsv + 9 : kFsv + 10]++;   // FS-12 visit counts only
             if (!resume && sFsvLines++ < kFsvLogCap)   // a resume has its own line
@@ -207,6 +213,19 @@ namespace Ts3Fixes
                 if (rel != null && rel.LTR != null && rel.LTR.Liking < 0f) return "relationship below zero with " + m.FullName;
             }
             return null;
+        }
+
+        // The refusals of VisitLot's Test that a retry cannot outlast (docs/347 §2.4); null = none of them, so the cause may pass.
+        static string FsvEaFinal(Sim s)
+        {
+            if (Sims3.Gameplay.Situations.VisitSituation.IsTooLateToVisit()) return "too late to visit";
+            if (FsvWithinDays(s.LastAutonomousVisitDate, FsvTunable("kAutonomousVisitFrequencyInDays", 3f))) return "visited on its own too recently";
+            return FsvWithinDays(s.LastVisitedSomeone, 1f) ? "visited someone within a day" : null;
+        }
+        static bool FsvWithinDays(DateAndTime at, float days)
+        {
+            float d = SimClock.ElapsedTime(TimeUnit.Days, at, SimClock.CurrentTime());
+            return at.Ticks > 0 && d >= 0f && d < days;
         }
 
         // EA's tuning value of a Lot static (not public); the fallback is EA's default (docs/347 §2.3 step 4).

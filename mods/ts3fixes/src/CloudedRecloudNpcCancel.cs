@@ -203,7 +203,7 @@ namespace Ts3Fixes
         }
 
         // The trip back (RecloudCore.TripStep). Mirrored in the row store beside the save, nothing in the save. Old = what the cancel was sent to.
-        sealed class Trip : RecloudCore.TripRec { public List<InteractionInstance> Old; }
+        sealed class Trip : RecloudCore.TripRec { public List<InteractionInstance> Old; public string Said = "", Last; }   // Said: the refusals logged, Last: the newest
         static readonly Dictionary<ulong, Trip> sTr = new Dictionary<ulong, Trip>();   // by SimDescriptionId; each ends by expiry
         static readonly RecloudCore.TripRows sTrRows = new RecloudCore.TripRows(TrRowPut, TrRowDel);
         // Home worlds only: the store's 200 rows span all worlds, and rows of a travel world never visited again would stay for good
@@ -358,18 +358,32 @@ namespace Ts3Fixes
                 }
             long now = CbNowUs();
             if (RecloudCore.TripThere(gone, cancelling, !gone && s.LotCurrent == dest)) { TrDrop(id); TrCounted(kTrNDropped, "dropped" + TrWho(id, t.Lot) + " dest=0x" + t.Dest.ToString("X16") + " reason=already-there"); return; }
+            bool destOut = !gone && HpClouded(t.Dest);
+            RecloudCore.TripOut(t, destOut, now);
             int a = RecloudCore.TripStep(t, gone, !gone && IsPlayerSim(s), cancelling, other != null, sRcLots.ContainsKey(t.Lot), sRcJob != null || sRcSlice != null, now);
             if (a == RecloudCore.kTrWait) { sTrRows.Put(id, RecloudCore.TripPack(t, now)); return; }
-            TrDrop(id);
             string who = TrWho(id, t.Lot) + " dest=0x" + t.Dest.ToString("X16") + " after-s=" + (now - t.At) / 1000000L + " lot-was-out=" + (t.WasOut ? 1 : 0);
-            string no;
             if (a == RecloudCore.kTrResume)
             {
-                if (FsvPush(s, dest, true, out no)) TrCounted(kTrNResumed, "resumed" + who);
-                else TrCounted(kTrNRefused, "refused" + who + " reason=" + no);
+                string no;
+                int p = RecloudCore.TripPush(t, destOut, now, delegate(out string n, out bool f) { return FsvPush(s, dest, true, out n, out f); }, delegate { return TrQueued(s, dest); }, out no);
+                if (p == RecloudCore.kTrWait) sTrRows.Put(id, RecloudCore.TripPack(t, now)); else TrDrop(id);
+                if (p == RecloudCore.kTrResume) { TrCounted(kTrNResumed, "resumed" + who); return; }
+                t.Last = no;
+                if (t.Said.Contains("|" + no + "|")) return;
+                t.Said += "|" + no + "|";
+                TrCounted(kTrNRefused, "refused" + who + " dest-out=" + (destOut ? 1 : 0) + " retry=" + (p == RecloudCore.kTrWait ? 1 : 0) + " reason=" + no);
+                return;
             }
-            else TrCounted(kTrNDropped, "dropped" + who + " reason=" + (a == RecloudCore.kTrGone ? "sim-or-lot-gone" : a == RecloudCore.kTrPlayer ? "household-or-selected"
-                : a == RecloudCore.kTrExpired ? "expired" : "other-work interaction=" + other));
+            TrDrop(id);
+            TrCounted(kTrNDropped, "dropped" + who + " reason=" + (a == RecloudCore.kTrGone ? "sim-or-lot-gone" : a == RecloudCore.kTrPlayer ? "household-or-selected"
+                : a == RecloudCore.kTrExpired ? "expired" + (t.Last != null ? " last-refusal=" + t.Last : "") : "other-work interaction=" + other));
+        }
+
+        static bool TrQueued(Sim s, Sims3.Gameplay.Core.Lot dest)
+        {
+            foreach (InteractionInstance i in s.InteractionQueue.InteractionList) if (i != null && i.Target == dest && (i is VisitLot || i is VisitCommunityLot)) return true;
+            return false;
         }
 
         static readonly string[] kRtNcNames = { "route", "use", "tied", "situation" };

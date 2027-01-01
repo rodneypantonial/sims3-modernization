@@ -284,9 +284,9 @@ static class RecloudTest
         RecloudCore.TripRec l = new RecloudCore.TripRec();
         Chk(RecloudCore.TripUnpack(v, 2000, l) && l.Dest == 7 && l.Lot == 9 && l.WasOut && l.LoadedAt == 2000 && l.At == 2000 - 5000000L, "trip row: round trip keeps the time left");
         Chk(RecloudCore.TripPack(s, 100 + end + 1)[4] == 0 && RecloudCore.TripPack(s, 0)[4] == (ulong)end, "trip row: time left stays in range");
-        Chk(!Un(null) && !Un(new ulong[] { 1, 7, 9, 0 }) && !Un(new ulong[] { 1, 7, 9, 0, 1, 0 }), "trip row: short or long refused");
-        Chk(!Un(new ulong[] { 0, 7, 9, 0, 1 }) && !Un(new ulong[] { 2, 7, 9, 0, 1 }), "trip row: other version refused");
-        Chk(!Un(new ulong[] { 1, 0, 9, 0, 1 }) && !Un(new ulong[] { 1, 7, 0, 0, 1 }) && !Un(new ulong[] { 1, 7, 9, 2, 1 }) && !Un(new ulong[] { 1, 7, 9, 0, (ulong)end + 1 }), "trip row: damaged refused");
+        Chk(!Un(null) && !Un(new ulong[] { 2, 7, 9, 0, 1, 0 }) && !Un(new ulong[] { 2, 7, 9, 0, 1, 0, 0, 0 }), "trip row: short or long refused");
+        Chk(!Un(new ulong[] { 1, 7, 9, 0, 1, 0, 0 }) && !Un(new ulong[] { 3, 7, 9, 0, 1, 0, 0 }), "trip row: other version refused");
+        Chk(!Un(new ulong[] { 2, 0, 9, 0, 1, 0, 0 }) && !Un(new ulong[] { 2, 7, 0, 0, 1, 0, 0 }) && !Un(new ulong[] { 2, 7, 9, 2, 1, 0, 0 }) && !Un(new ulong[] { 2, 7, 9, 0, (ulong)end + 1, 0, 0 }), "trip row: damaged refused");
         Chk(RecloudCore.TripRestored(false, false, 0, 0) == RecloudCore.kTrGone, "trip restore: no such Sim description");
         Chk(RecloudCore.TripRestored(true, false, end - 1, extra) == RecloudCore.kTrWait && RecloudCore.TripRestored(true, false, end, extra - 1) == RecloudCore.kTrWait, "trip restore: an unspawned Sim waits");
         Chk(RecloudCore.TripRestored(true, false, end, extra) == RecloudCore.kTrGone, "trip restore: the wait ends");
@@ -313,14 +313,88 @@ static class RecloudTest
         bad.Put(1, v);
         Chk(bad.Count == 0 && bad.Unsaved == 1, "trip rows: a failed put is not a row, and is counted once");
         RecloudCore.TripRec h = new RecloudCore.TripRec();
-        RecloudCore.TripUnpack(new ulong[] { 1, 7, 9, 0, 0 }, 1000, h);
+        RecloudCore.TripUnpack(new ulong[] { 2, 7, 9, 0, 0, 0, 0 }, 1000, h);
         long after = 2000 + 2 * extra;
         RecloudCore.TripUnhold(h, 2000, after);
         Chk(RecloudCore.TripRestored(true, false, after - h.At, after - h.LoadedAt) == RecloudCore.kTrWait, "trip restore: a pause does not use up the wait after load");
     }
 
+    // a push whose answer the test sets; sPushN = visits queued
+    static bool sOk, sFinal, sInQueue; static int sPushN, sAsked;
+    static bool PushT(out string no, out bool final) { sAsked++; no = sOk ? null : "r"; final = sFinal; if (sOk) sPushN++; return sOk; }
+    static bool QueuedT() { return sInQueue; }
+    // one second of TrOne for a trip whose clouded lot is out; busy = a visit is queued
+    static int Sec(RecloudCore.TripRec r, bool destOut, long now)
+    {
+        string no;
+        RecloudCore.TripOut(r, destOut, now);
+        int a = RecloudCore.TripStep(r, false, false, false, sPushN > 0, true, false, now);
+        return a == RecloudCore.kTrResume ? RecloudCore.TripPush(r, destOut, now, PushT, QueuedT, out no) : a;
+    }
+    // steps until an answer; returns the seconds, a = the answer
+    static long Run(RecloudCore.TripRec r, bool destOut, long from, out int a)
+    {
+        long n = 0; a = RecloudCore.kTrWait;
+        while (a == RecloudCore.kTrWait && n < 5000) a = Sec(r, destOut, from + 1000000L * ++n);
+        return n;
+    }
+    static void TripRetry()
+    {
+        const long sec = 1000000L;
+        const int wait = RecloudCore.kTrWait;
+        int a; string no;
+        sOk = sFinal = sInQueue = false; sPushN = sAsked = 0;
+        RecloudCore.TripRec r = Trip(2);
+        Chk(Sec(r, false, sec) == wait && Sec(r, false, 2 * sec) == wait && Sec(r, false, 10 * sec) == wait && sAsked == 1, "trip retry: a refusal for now keeps the trip, no second try within 10 s");
+        sOk = true;
+        Chk(Sec(r, false, 11 * sec) == RecloudCore.kTrResume && sPushN == 1, "trip retry: refused, then accepted");
+        Chk(Sec(r, false, 30 * sec) == RecloudCore.kTrDone && sPushN == 1, "trip retry: an accepted trip is not sent twice");
+
+        sOk = false; sPushN = sAsked = 0; r = Trip(2);
+        long n = Run(r, false, 0, out a);
+        Chk(a == RecloudCore.kTrExpired && n == 600 && sAsked == 60, "trip retry: refused until the time left is over n=" + n + " asked=" + sAsked);
+        sAsked = 0; r = Trip(2);
+        n = Run(r, true, 0, out a);
+        Chk(a == RecloudCore.kTrExpired && n == 1200 && sAsked == 0, "trip retry: a clouded destination stops the clock for 10 min, nothing is sent n=" + n);
+        r = Trip(2); r.At = -599 * sec;
+        Sec(r, false, sec / 2); n = Run(r, false, sec / 2, out a);
+        Chk(a == RecloudCore.kTrExpired && n == 60, "trip retry: a first refusal at the end leaves 60 s n=" + n);
+        r = new RecloudCore.TripRec { Dest = 1, Lot = 1, At = 1 };
+        Chk(RecloudCore.TripStep(r, false, false, false, false, false, false, 600 * sec + 1) == RecloudCore.kTrResume && RecloudCore.TripPush(r, false, 600 * sec + 1, PushT, QueuedT, out no) == wait, "trip retry: lot never out, refused at 10 min");
+        Chk(RecloudCore.TripStep(r, false, false, false, false, false, true, 615 * sec) == wait && RecloudCore.TripStep(r, false, false, false, false, false, false, 615 * sec) == RecloudCore.kTrResume, "trip retry: lot never out, tried again, not while a job runs");
+        RecloudCore.TripPush(r, false, 615 * sec, PushT, QueuedT, out no);
+        Chk(RecloudCore.TripStep(r, false, false, false, false, false, false, 661 * sec) == RecloudCore.kTrExpired, "trip retry: lot never out, refused until the end");
+
+        sFinal = true; sAsked = 0; r = Trip(2);
+        Chk(Sec(r, false, sec) == RecloudCore.kTrRefused && Sec(r, false, 20 * sec) == RecloudCore.kTrDone && sAsked == 1, "trip retry: a final refusal ends the trip");
+        sFinal = false; sInQueue = true; r = Trip(2);
+        Chk(Sec(r, false, sec) == RecloudCore.kTrResume && Sec(r, false, 20 * sec) == RecloudCore.kTrDone, "trip retry: a push that threw after it queued the visit is not repeated");
+        sInQueue = false; r = Trip(2); Sec(r, false, sec); sPushN = 1;
+        Chk(Sec(r, false, 2 * sec) == RecloudCore.kTrBusy, "trip retry: a visit queued meanwhile ends the trip");
+        sPushN = 0; r = Trip(2); r.Seen = sec; bool threw = false;
+        try { RecloudCore.TripStep(r, false, false, false, false, true, false, sec); RecloudCore.TripPush(r, false, sec, delegate(out string x, out bool f) { throw new InvalidOperationException(); }, QueuedT, out no); }
+        catch (InvalidOperationException) { threw = true; }
+        Chk(threw && Sec(r, false, 2 * sec) == wait && !r.Done, "trip retry: a push that threw out leaves the trip, next try later");
+
+        // save and reload while waiting: the used wait and the refusal stay, the first-refusal minimum is not given again
+        r = Trip(2);
+        for (long i = 1; i <= 301; i++) Sec(r, true, i * sec);
+        ulong[] v = RecloudCore.TripPack(r, 301 * sec);
+        RecloudCore.TripRec l = new RecloudCore.TripRec();
+        Chk(RecloudCore.TripUnpack(v, 5000 * sec, l) && l.Tried != 0 && l.OutUs == 300 * sec, "trip retry: a reload keeps the wait used so far");
+        n = Run(l, true, 5000 * sec, out a);
+        Chk(a == RecloudCore.kTrExpired && n == 899, "trip retry: save and reload do not start the cap again n=" + n);
+        l = new RecloudCore.TripRec(); RecloudCore.TripUnpack(v, 5000 * sec, l); sOk = true;
+        Chk(Sec(l, false, 5001 * sec) == wait && Sec(l, false, 5010 * sec) == RecloudCore.kTrResume && sPushN == 1, "trip retry: sent after the reload");
+        sOk = false; sPushN = 0;
+        Chk(Un(new ulong[] { 2, 7, 9, 0, 0, 1, 0 }) && !Un(new ulong[] { 2, 7, 9, 0, 0, 2, 0 }) && !Un(new ulong[] { 2, 7, 9, 0, 0, 1, 600000001 }), "trip retry: bad retry values are refused");
+        r = Trip(2); Sec(r, true, sec);
+        RecloudCore.TripUnhold(r, sec, 101 * sec); Sec(r, true, 101 * sec);
+        Chk(r.At == 100 * sec && r.OutUs == 0, "trip retry: a pause is given back once");
+    }
     static void TripResume()
     {
+        TripRetry();
         TripRowsTest();
         long up = RecloudCore.kTrGiveUpUs, end = RecloudCore.kCancelKeptUs;
         RecloudCore.TripRec r = Trip(2);
