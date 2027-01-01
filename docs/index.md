@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/8402-time-portal-statues.md` (2026-12-22, decompiled, built, NOT RUN): time portal, time statues, meteor storm, all ON: `portalimmuneeach` (71060-71062), `embracingdone` (71063-71065), `statueproxyload` (71066-71068), `statueholdergone` (71069-71071), `stormjigleak` (71072-71074). Repros `<switch>-force`, queues `force-<switch>-1222`.

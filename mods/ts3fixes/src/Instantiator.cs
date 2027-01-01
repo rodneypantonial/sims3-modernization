@@ -107,6 +107,11 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kPortalimmuneeach = true;  // ON by default (EA bug fix); portalimmuneeach (docs/8402): the reward Portal Immunity protects its owner also when another Sim leads the trip
+        [Tunable] public static bool kEmbracingdone = true;  // ON by default (EA bug fix); embracingdone (docs/8402): a Sim who has outgrown "Embracing the Future" does not get it again at each arrival
+        [Tunable] public static bool kStatueproxyload = true;  // ON by default (EA bug fix); statueproxyload (docs/8402): the bronze figure of a time statue can be clicked after a load
+        [Tunable] public static bool kStatueholdergone = true;  // ON by default (EA bug fix); statueholdergone (docs/8402): a time statue whose record holder no longer exists gets a new holder instead of an error
+        [Tunable] public static bool kStormjigleak = true;  // ON by default (EA bug fix); stormjigleak (docs/8402): a lightning bolt of a meteor storm leaves no invisible object behind
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)
