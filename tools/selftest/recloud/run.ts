@@ -425,6 +425,11 @@ MUTATIONS.push(
   ['trip retry: the row keeps the used wait', 'r.OutUs = (long)v[6];', ''],
   ['trip retry: a pause is not given back twice', 'if (r.Seen != 0) r.Seen = TripUnheld(r.Seen, heldSinceUs, nowUs);', ''],
 );
+MUTATIONS.push(
+  ['trip capture: old throws are forgotten', 'if (now - v[1] >= kTrThrewUs) v[0] = 0;', ''],
+  ['trip capture: the last throw is noted', 'v[1] = now;', ''],
+  ['trip capture: the throw table is bounded', 'if (t.Count >= 256) t.Clear(); ', ''],
+);
 const text = readFileSync(core, 'utf8').replace(/^[ \t]*\/\/ mutant:.*\r?\n/gm, '');   // the marker lines of run-mutants.ts repeat the anchors
 let bad = 0;
 MUTATIONS.forEach(([name, from, to], i) => {
@@ -647,6 +652,7 @@ console.log(`recloud wiring: ${WIRING.length} call sites ok, ${WIRING.length} mu
     ['npc cancel: a full table is not purged per NPC', 'CloudedRecloudNpcCancel.cs', 'if (now - sRtNcFullAt < 1000000L) return false;', ''],
     ['npc cancel: a purge that frees nothing is noted', 'CloudedRecloudNpcCancel.cs', 'sRtNcFullAt = now;', ''],
     ['npc cancel: one Sim lookup per entry', 'CloudedRecloudNpcCancel.cs', 'Sim s = who[c];', 'Sim s = c.S;'],
+    ['trip capture: throws age out', 'CloudedRecloudNpcCancel.cs', 'int n = RecloudCore.TrThrew(sTrThrew, key, CbNowUs());', 'int n = RecloudCore.TrThrew(sTrThrew, key, 0);'],
     ['npc cancel: a held Sim has a ceiling', 'CloudedRecloudNpcCancel.cs', 'if (!RecloudCore.NpcHeldOver(since, now)) { held++; continue; }', 'held++; continue;'],
     ['tied resume: held time wired', 'CloudedRecloudNpcCancel.cs', 'RecloudCore.TripUnhold(t, sTrHeld, now);', ''],
     ['route cancel: off by switch', 'CloudedRecloudRouteCancel.cs', 'if (!ShortcutOn("cloudedrecloudroutecancel")) return false;', ''],

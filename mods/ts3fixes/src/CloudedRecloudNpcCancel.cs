@@ -290,7 +290,7 @@ namespace Ts3Fixes
             return true;
         }
 
-        static readonly Dictionary<ulong, int> sTrThrew = new Dictionary<ulong, int>();   // captures that threw in a row, by SimDescriptionId
+        static readonly Dictionary<ulong, long[]> sTrThrew = new Dictionary<ulong, long[]>();   // captures that threw in a row (RecloudCore.TrThrew), by SimDescriptionId
         // just before a cancel: keep the Sim's visit; a queue without one is only logged by class
         static bool TrCapture(Sim s, ulong lot)
         {
@@ -323,7 +323,7 @@ namespace Ts3Fixes
             catch (Exception x)
             {
                 ulong key = SimKey(s);
-                int n; sTrThrew.TryGetValue(key, out n); sTrThrew[key] = ++n;
+                int n = RecloudCore.TrThrew(sTrThrew, key, CbNowUs());
                 if (!RecloudCore.TrCaptureGiveUp(n)) { TrLine("capture threw " + x.GetType().Name); return false; }   // no capture, no cancel: the lot waits
                 // it keeps throwing: cancel without a trip, else the lot waits for good
                 TrForget(s);
