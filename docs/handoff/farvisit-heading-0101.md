@@ -80,3 +80,36 @@ Sources: docs/handoff/far-tpgate-1212.md, archived queue notes, code. No result 
 3. Control arm: `patches {"unloaddesimfar": false}` (check the op knows the name), expect `far=False`, no far-take,
    the lot paged in. The far `logRequire` rows must move out of the control job.
 4. Dry-run, test-audit. Then part 2 (the switch `farvisitheading`), not started.
+
+## Far arm game test: notes for the writer (2027-01-01, second agent; no queue or repro edited)
+Stopped at the context limit after the read. Nothing below was run. [read] = seen in source, [unverified] = check first.
+
+Base: repro `clouded-tpgate-far-bp` (steps 0-19), job `bp-fargate-open-tpgate` in
+`tools/harness/queues/archive/clouded-far-gate-1208z-rerun3-1213.json` (pins integration-1212d: replace them all).
+
+Forced vs natural [read]: `TeleportGateCheck trip` picks the NPC (`TgPickNpc`) and lot (`TgPickClouded`) and queues EA's
+`VisitCommunityLot`. The take itself is the shipped path (born scan `TgTripQueued`, then `VgGate` test stage). An
+autonomy-chosen visit is not covered: say so in the queue note.
+
+Changes to the repro [all unverified until dry-run]:
+- Before `trip`: wait `CloudedBornCheck secondpass` until `^secondpass .* done=True$` (maxS 900, sameMaxS 300; example in
+  `save-join-saveas-sv`). Poll `TeleportGateCheck pick` until `^tpgate: pick sim=`, with `until.hollow` text, so no NPC
+  reads HOLLOW. No re-cloud op is called, so no busy answer to retry.
+- `trip` step: `keep` {"NPC": "/trip sim=(.+) lot=/", "LOT": "/lot=(0x[0-9A-F]{16}) queued/"} (`walk-target.ts keepVars`)
+  and use `{{NPC}}` / `{{LOT}}` in every later `until`, `mustMatch` and log_match (`fillStep`; logRequire is not filled).
+- `far-held` prints `lot=0x0000000000000000` for a far visit [read: `TgFarTake` sets `UhTake.Lot=0, L=null`, FarTake.cs
+  prints `t.L`]. The lot proof is `clouded-tpgate: far-take sim=NPC lot=LOT ... where=test VisitCommunityLot` and
+  `far-arrive sim=NPC lot=LOT state=clouded`. The rerun3 logRequire `where=trip` never matches: fix it.
+- far-arrive wait: travel is 1-120 sim-min; step 18 allows 60 s after 90 s fast. Make it a hard step, maxS 300.
+- Not rebuilt: log_match that `farsimt4: NPC rebuilt before ` (FarSimT4.cs:200; ShortcutLog + DiagLine, capped at
+  kFt4LogCap) is absent after far-take, and `lot` still reads `farheld=True` after a further 30 s.
+- Comes back: far-arrive only moves the record (`sFt4Pos`). Move the camera to LOT and expect
+  `farsimt4: NPC rebuilt before approach`, then the lot not clouded. No agent command takes a lot id for "camera to":
+  `camera` takes pos/target; get them from `lot_info` (decimal id, keep with `#dec`) [unverified].
+- Household: keep logForbid `clouded-desim: household-touched`; `TgPickNpc` skips `UdPlayer`, so this proves only that
+  no household Sim was taken in the run, not a household trip.
+- Save with the record held: `save_game` (freeSave name `Repro-farvisit-a`), `load_save` reload, then count the NPC once
+  (`CloudedBornCheck savedups` counts objects, not Sims; find a Sim count op or log `farsimt4: .*must be 0` only).
+- Control arm: `patches {"unloaddesimfar": false}` with mustMatch on the read-back (check the op accepts the name),
+  `farstate` expects `on=False`, no far-take line, lot paged in. Drop the far logRequire rows from that job.
+- Arm read-back on: `settings on: ... kUnloadDesimFar` plus `farstate` `on=True` (step 13).
