@@ -33,6 +33,9 @@ if(!self){
     if(missing.length)errors.push(ini+' lacks shipped keys: '+missing.join(', '))}
 }
 const ver=row('ts3native.asi.'+tag)?.version||'0.0.0-DRYRUN',esc=v=>v.replace(/\./g,'\\\\.'); // esc: regex dot as JSON text
+const cls=v=>v.replace(/\./g,'[.]'); // the other regex form: 0[.]36[.]377-v037into
+const setVersion=(text,to)=>OLD.reduce((s,old)=>[v=>v,esc,cls].reduce((x,f)=>x.split('ts3native '+f(old)+' ').join('ts3native '+f(to)+' '),s),text);
+const keepsOld=(re,to)=>{const plain=re.replace(/\\/g,'').replace(/\[\.\]/g,'.');return /ts3native (?:OPEN|0\.\d)/.test(plain)&&!plain.includes('ts3native '+to)};
 
 // one entry per pin holder: the queue itself and each job
 const holders=j=>[['(queue)',j],...j.jobs.map(x=>[x.id||x.name,x])];
@@ -45,7 +48,7 @@ for(const n of Q){
   t=t.replace(/("pinReason"\s*:\s*)("(?:[^"\\]|\\.)*")/g,(m,head,s)=>/OPEN|placeholder|repin before the run/.test(s)?head+JSON.stringify('final set '+tag+(n.startsWith('homewake-matrix')?' (fixes '+homewake+', kUnloadDesimHomeWake on)':'')):m);
   if(!n.startsWith('pair-mismatch')) // its version line is the old asi's
     t=t.split(/("noMatch"\s*:\s*\[(?:[^\]"]|"(?:[^"\\]|\\.)*")*\])/).map((part,i)=>i%2?part: // odd parts: noMatch lists, kept
-      OLD.reduce((s,old)=>s.split('ts3native '+old+' ').join('ts3native '+ver+' ').split('ts3native '+esc(old)+' ').join('ts3native '+esc(ver)+' '),part)).join('');
+      setVersion(part,ver)).join('');
   t=t.replace(/("gateBranch"\s*:\s*")[^"]+"/g,'$1'+GATE+'"');
   const j=JSON.parse(t);
   if(j.repin===false&&!REPIN_ANYWAY.includes(n))errors.push(n+': "repin": false, not listed in REPIN_ANYWAY');
@@ -54,11 +57,16 @@ for(const n of Q){
     for(const s of c.noMatch||[])if(new RegExp(re).test(s))errors.push(n+': regexCases '+re+' now matches noMatch '+s);
   }
   if(!n.startsWith('pair-mismatch'))for(const [id,o] of holders(j))for(const re in o.logRequire||{})
-    if(/ts3native (?:OPEN|0\\?\.\d)/.test(re)&&!re.replace(/\\/g,'').includes('ts3native '+ver))errors.push(n+' '+id+': logRequire keeps an old version: '+re);
+    if(keepsOld(re,ver))errors.push(n+' '+id+': logRequire keeps an old version: '+re);
   plan[n]={before:JSON.parse(before),after:j,text:t};
 }
 
 if(self){
+  // all three written forms of a version are replaced; one that OLD does not know is refused in each form
+  const forms=v=>[v,esc(v),cls(v)].map(x=>'"^ts3native '+x+' "').join();
+  if(setVersion(forms(OLD[0]),'9.8.7-new')!==forms('9.8.7-new'))errors.push('setVersion leaves an old version: '+setVersion(forms(OLD[0]),'9.8.7-new'));
+  for(const re of JSON.parse('['+forms('0.36.1-unknown')+']'))if(!keepsOld(re,'9.8.7-new'))errors.push('old version not refused: '+re);
+  for(const re of JSON.parse('['+forms('9.8.7-new')+']'))if(keepsOld(re,'9.8.7-new'))errors.push('new version refused: '+re);
   const table=read('docs/handoff/release-queue-state-1231.md').matchAll(/^\| ([a-z0-9-]+) \| (.*?<?[^|]*) \|/gm);
   let jobs=0;
   for(const [,n,cell] of table){
