@@ -83,7 +83,7 @@
    "run": {
     "matrix": [
      "--recloud-first",
-     "--travel"
+     "--travel", "--path-loads"
     ]
    },
    "timeoutMin": 120

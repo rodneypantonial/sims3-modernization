@@ -70,6 +70,8 @@ const { values } = parseArgs({ options: {
   'recloud-first': { type: 'boolean' },
   // with --recloud-first: queue.ts adds extra loads after ON and OFF (held, held-check; second-check with --double-save)
   'save-held': { type: 'boolean' }, 'double-save': { type: 'boolean' }, extra: { type: 'string' },
+  // with --recloud-first and the reload case: the newest save of every save path the cases made is loaded too, after ON and OFF (sides path-*)
+  'path-loads': { type: 'boolean' },
   lot: { type: 'string' }, // with --recloud-first: cloud this lot only, never another
   'setup-repro': { type: 'string' }, // repros.json id run first in the loaded game (repro.ts run --no-load), before the world check
   'refuse-first': { type: 'boolean' }, // with --recloud-first --cases reload: seed a lot and have its clouding refused before the case
@@ -77,6 +79,7 @@ const { values } = parseArgs({ options: {
 } });
 if (values['refuse-first'] && (!values['recloud-first'] || values.lot !== undefined || values.cases !== 'reload')) { console.error('--refuse-first needs --recloud-first --cases reload and no --lot'); process.exit(2); }
 if (values['save-held'] && !values['recloud-first']) { console.error('--save-held needs --recloud-first'); process.exit(2); }
+if (values['path-loads'] && (!values['recloud-first'] || values['trip-reload'] || values.stay)) { console.error('--path-loads needs --recloud-first and no --trip-reload or --stay'); process.exit(2); }
 if (values['double-save'] && !values['save-held']) { console.error('--double-save needs --save-held'); process.exit(2); }
 if (values.lot !== undefined && (!values['recloud-first'] || !/^0x[0-9a-f]{16}$/i.test(values.lot))) { console.error(`--lot needs --recloud-first and 0x plus 16 hex digits, not ${values.lot}`); process.exit(2); }
 let LOT = values.lot && '0x' + values.lot.slice(2).toUpperCase(); // --refuse-first sets it to the seeded lot
@@ -803,6 +806,16 @@ export async function settledList(list: () => string[], sleepFn: (ms: number) =>
   return prev;
 }
 const countIds = (ids: string[]) => [...new Set(ids)].map(id => `${id} x${ids.filter(x => x === id).length}`).join(', ');
+// --path-loads: the save paths each case makes; every one has to be loaded back
+export const PATHS: Record<string, string[]> = { overwrite: ['overwrite'], 'back-to-back': ['back-to-back'], unpaused: ['unpaused'], 'build-mode': ['build-mode'], travel: ['travel-away', 'travel-home'] };
+type PathSave = { save: string; expected?: Awaited<ReturnType<typeof householdsNow>>; census?: Census & { lot: string }; cloud?: { lot: string; objects?: LotObj[] } };
+// the pending file with one extra load per path; a path without a usable save keeps an empty name, which queue.ts rows as a hollow FAIL.
+// null = the game itself refuses that save (build mode): nothing to load
+// mutant: ["a path without a save is dropped","made.get(x) !== null","made.get(x)"]
+export function withPaths(pend: any, want: string[], made: Map<string, PathSave | null>): any {
+  const paths = want.flatMap(c => PATHS[c] ?? []).filter(x => made.get(x) !== null);
+  return { ...pend, extra: [...(pend.extra ?? []), ...paths.map(x => `path-${x}`)], ...Object.fromEntries(paths.map(x => [`path-${x}`, made.get(x) ?? { save: '' }])) };
+}
 // a pending case (its loads still to run) with a failed check is a FAIL row: the later load must not hide it (false PASS 2026-12-30).
 // "reload: PENDING" stays, queue.ts starts the loads on it; the FAIL lines are what reloadFinal keeps.
 export function rowOf(id: string, pending: boolean | undefined, failed: string[]) {
@@ -1374,13 +1387,16 @@ if (values['self-check']) {
   assert.equal(v(compareReload(side([book]), side([book, book])), 'new errors with fixes on'), 'pass');
   assert.equal(v(compareReload(side([book, ours]), side([book])), 'new errors with fixes on'), 'fail');
   assert.equal(v(compareReload(side([]), side([], ['B:1'])), 'ON and OFF households'), 'fail');
+  { const w = withPaths({ extra: ['held'] }, ['control', 'overwrite', 'build-mode', 'travel'], new Map<string, any>([['overwrite', { save: 'a' }], ['build-mode', null], ['travel-away', { save: 'b' }]]));
+    assert.deepEqual(w.extra, ['held', 'path-overwrite', 'path-travel-away', 'path-travel-home']);
+    assert.deepEqual([w['path-overwrite'].save, w['path-travel-home'].save], ['a', ''], 'a path without a save stays expected'); }
   assert.deepEqual(rowOf('reload', true, []), { id: 'reload', pass: false, pending: true, failed: [] }, 'second load missing: never PASS');
   assert.deepEqual(rowOf('reload', true, ['lots: x']), { id: 'reload', pass: false, pending: false, failed: ['lots: x'] }, 'writeMd counts it as failed');
   assert.equal(rowOf('reload', false, []).pass, true);
   assert.deepEqual(caseLines('travel', true, ['lots: x']), ['reload: PENDING (reload commands above; case travel)', 'FAIL: travel: lots: x']);
   assert.deepEqual(caseLines('reload', true, []), ['reload: PENDING (reload commands above)']);
   assert.deepEqual(caseLines('reload', false, []), ['reload: PASS']);
-  assert.match(readFileSync(import.meta.filename, 'utf8'), /const lots = values\['trip-reload'\] \? await takeLotCensus\(ag\) : \{\};.*\s+await beforeSave\('travel-home', values\['trip-reload'\] \? lots : undefined, checks\);/, 'lot objects read before the re-cloud');
+  assert.match(readFileSync(import.meta.filename, 'utf8'), /const lots = values\['trip-reload'\] \|\| values\['path-loads'\] \? await takeLotCensus\(ag\) : \{\};.*\s+await beforeSave\('travel-home', values\['trip-reload'\] \|\| values\['path-loads'\] \? lots : undefined, checks\);/, 'lot objects read before the re-cloud');
   assert.match(readFileSync(import.meta.filename, 'utf8'), /const s2 = await save\('travel-home'\);[^]{0,500}?homeLots = await takeLotCensus\(ag\)/, 'held reference read after the travel-home save');
   assert.match(readFileSync(import.meta.filename, 'utf8'), /cloud = \{ lot, objects: lots\[lot\] \};\s+\}\s+s = await save\('reload-on'\);[^]{0,1300}?const heldLots = values\['save-held'\] \? await takeLotCensus\(ag\)[^]{0,500}?heldFields\(heldLots, s\.name\)/, 'held reference read after the reload-on save, older compare keeps its own');
   { const born = { ...side([], ['A:2']), expected: ['A:2'] }, later = { ...side([], ['A:2', 'H:1']), expected: ['A:2', 'H:1'] };
@@ -2538,6 +2554,23 @@ async function householdsNow() {
   return { households: h.map((x: any) => `${x.name}:${x.members}`).sort(), sims_in_world: (await ag('travel_state')).result?.sims_in_world ?? null };
 }
 
+const pathSaves = new Map<string, PathSave | null>();
+// a lot out for this path's save, and what was on every lot before
+async function pathLots(path: string): Promise<Record<string, LotObj[]>> {
+  if (!values['path-loads']) return {};
+  const lots = await takeLotCensus(ag);
+  await beforeSave(path, lots);
+  return lots;
+}
+async function queuePath(path: string, s: SaveRec, lots: Record<string, LotObj[]>, lot = s.lot): Promise<void> {
+  if (!values['path-loads']) return;
+  pathSaves.delete(path); // a failed later trip must not leave the earlier trip's save here
+  if (!s.ok) return;
+  let name = s.name;
+  // the trip home writes into the save that is current away: load a copy taken before it
+  if (path === 'travel-away') { name = nextName('away-copy'); assertSafeName(name); cpSync(join(SAVES, `${s.name}.sims3`), join(SAVES, `${name}.sims3`), { recursive: true }); }
+  pathSaves.set(path, { save: name, expected: await householdsNow(), census: await takeCensus(ag), cloud: lot ? { lot, objects: lots[lot] } : undefined });
+}
 function printReload(name: string, flag: string) {
   const s = strict ? ' --strict-dialogs' : '';
   console.log(`\nreload: run these yourself (restart closes the game):\n  node tools/harness/cycle.ts --restart\n  python tools/probe/ts3probe.py serve --launch\n  node tools/harness/cycle.ts --save ${name}.sims3${s}\n  node tools/harness/save-matrix.ts --reload-check${flag}${s}\n`);
@@ -2605,7 +2638,9 @@ const CASES: Case[] = [
     const saves = [s1], checks = [...availableCheck(fixes), ...saveChecks(s1, true)];
     let prev = fileHashes(dirOf(s1.name));
     for (let i = 2; i <= 3; i++) {
+      const lots = await pathLots('overwrite');
       const s = await save('ow', { overwrite: s1.name });
+      await queuePath('overwrite', s, lots);
       saves.push(s); checks.push(...saveChecks(s, true));
       const bak = fileHashes(`${dirOf(s.name)}.backup`);
       const same = !!bak && !!prev && JSON.stringify(bak) === JSON.stringify(prev);
@@ -2618,23 +2653,28 @@ const CASES: Case[] = [
   } },
   { id: 'back-to-back', desc: 'fixes on: second save right after the first returns (flush worker wait path); result 0 both, no fails', run: async () => {
     const fixes = await setFixes(allOn);
+    const lots = await pathLots('back-to-back');
     const a = await save('b2b', { flushWait: false }), b = await save('b2b');
     a.ev = parseLog(logFrom(a.off))[0] ?? a.ev; // the first save's flush line came while the second waited
     const fw = delta(a.before, b.after, 'flushWaits');
+    await queuePath('back-to-back', b, lots, a.lot); // the lot was out for the first save; the second must hold its objects too
     return { fixes, saves: [a, b], checks: [...availableCheck(fixes), ...saveChecks(a), ...saveChecks(b),
       { name: 'flush waits', status: vanilla() ? 'skip' : 'info', why: vanilla() ? 'N/A: vanilla (no ts3native counters)' : `+${fw} (0 means the worker had finished before the second save)` }] };
   } },
   { id: 'unpaused', desc: 'fixes on: save while the game runs at speed 3 (normal player behaviour)', run: async () => {
     const fixes = await setFixes(allOn);
+    const lots = await pathLots('unpaused');
     await ag('set_speed', { speed: 'ultra' });
     await sleep(5000);
     const sp = (await ag('time')).result?.speed;
     const s = await save('run', { keepSpeed: true });
     await pause();
+    await queuePath('unpaused', s, lots);
     return { fixes, saves: [s], checks: [...availableCheck(fixes), { name: 'running at save', status: sp === 'Triple' ? 'pass' : 'fail', why: `speed ${sp}` }, ...saveChecks(s)] };
   } },
   { id: 'build-mode', desc: 'fixes on: save in build mode (agent build_mode)', run: async () => {
     const fixes = await setFixes(allOn);
+    const lots = await pathLots('build-mode'); // the re-cloud needs the clock, build mode stops it
     await pause();
     const r = await ag('build_mode', { on: true });
     if (!r.ok) return { fixes, saves: [], checks: [{ name: 'enter build mode', status: 'fail', why: String(r.error) }] };
@@ -2647,8 +2687,11 @@ const CASES: Case[] = [
       await until('live mode', 120, async () => { await dialogs(); return (await ag('game_state')).result?.sub_state === 'LiveModeState'; });
     }
     // the game itself refuses saves in build mode (CanSaveGame false): nothing of ours to test there
-    if (!s.ok && /cannot save/.test(s.error ?? ''))
+    if (!s.ok && /cannot save/.test(s.error ?? '')) {
+      pathSaves.set('build-mode', null);
       return { fixes, saves: [s], checks: [{ name: 'save in build mode', status: 'skip', why: `game refuses: ${s.error}` }] };
+    }
+    await queuePath('build-mode', s, lots);
     return { fixes, saves: [s], checks: [...availableCheck(fixes), { name: 'in build mode at save', status: 'pass', why: st }, ...saveChecks(s)] };
   } },
   { id: 'verify-counters', desc: 'fixes on with compress Verify (+0x154, runtime) on: game compressor runs too, mismatches 0; footprint verify if the ini has it', run: async () => {
@@ -2781,9 +2824,10 @@ const CASES: Case[] = [
         }
         if (values.stay) { checks.push({ name: 'stay', status: 'info', why: `staying in ${out.world} (--stay)` }); return { fixes, saves, checks }; }
         if (values['mem-marks']) await mark('away');
-        const awayLots = values['trip-reload'] ? await takeLotCensus(ag) : {};
-        await beforeSave('travel-away', values['trip-reload'] ? awayLots : undefined, checks);
+        const awayLots = values['trip-reload'] || values['path-loads'] ? await takeLotCensus(ag) : {};
+        await beforeSave('travel-away', values['trip-reload'] || values['path-loads'] ? awayLots : undefined, checks);
         const s1 = await save('travel-away'); saves.push(s1); checks.push(...saveChecks(s1));
+        await queuePath('travel-away', s1, awayLots);
         if (values['trip-reload']) away = { save: s1.name, expected: await householdsNow(), census: await takeCensus(ag), cloud: s1.lot ? { lot: s1.lot, objects: awayLots[s1.lot] } : undefined };
         leg = `trip back${nth}`;
         // away, the household is the travellers; --direct future also returns without the portal interaction (agent direct: true)
@@ -2797,9 +2841,10 @@ const CASES: Case[] = [
           checks.push(...notIn ? [{ name: 'trip lot objects', status: 'fail' as const, why: `not compared, page-in failed (not missing objects): ${notIn}` }]
             : tripLotRows(trip1.lot, trip1.objects, rows, lotRecloudOut(logFrom(0), trip1.lot), trip1.pos, await readPos(ag, rows ?? []), clearedOn(logFrom(0), trip1.lot)));
         }
-        const lots = values['trip-reload'] ? await takeLotCensus(ag) : {}; // before the re-cloud: a lot out lists no objects
-        await beforeSave('travel-home', values['trip-reload'] ? lots : undefined, checks);
+        const lots = values['trip-reload'] || values['path-loads'] ? await takeLotCensus(ag) : {}; // before the re-cloud: a lot out lists no objects
+        await beforeSave('travel-home', values['trip-reload'] || values['path-loads'] ? lots : undefined, checks);
         const s2 = await save('travel-home'); saves.push(s2); checks.push(...saveChecks(s2));
+        await queuePath('travel-home', s2, lots);
         if (values['trip-reload']) {
           home2 = { save: s2.name, expected: await householdsNow(), census: await takeCensus(ag) };
           cloud = s2.lot ? { lot: s2.lot, objects: lots[s2.lot] } : undefined;
@@ -2886,8 +2931,9 @@ if (values['reload-check']) {
   const p = existsSync(PENDING) ? JSON.parse(readFileSync(PENDING, 'utf8')) : null;
   if (!p) { console.error(`no ${PENDING}: run case reload first`); process.exit(2); }
   const alive = watchGame(() => { record({ id: 'reload', desc: 'reload check' }, null, 'game died', null, null); writeMd(`${new Date().toISOString().slice(0, 16)} ${world} reload check, build ${build}`); });
-  const side = values.off ? 'off' : 'on', other = values.off ? 'on' : 'off';
-  if (values.extra) {
+  const path = values.extra?.startsWith('path-') ? values.extra : undefined; // --path-loads: the ON check on that path's save
+  const side = path ?? (values.off ? 'off' : 'on'), other = values.off ? 'on' : 'off';
+  if (values.extra !== undefined && !path) {
     const extra = values.extra, target = String(p[extra]?.load ?? p[extra]?.save ?? '');
     if (!['held', 'held-check', 'second-check'].includes(extra) || !target) { console.error(`no ${extra} load in ${PENDING}: run case reload --save-held again`); process.exit(2); }
     const loaded = st.result.save_name ?? String(st.result.load_file ?? '').split(/[\\/]/).pop()?.replace(/\.sims3$/, '');
@@ -2927,7 +2973,7 @@ if (values['reload-check']) {
   // save_name stays null after load_save until the first save; load_file is the loaded path
   const name = st.result.save_name ?? String(st.result.load_file ?? '').split(/[\\/]/).pop()?.replace(/\.sims3$/, '');
   checks.push({ name: 'loaded the reload save', status: name === target ? 'pass' : 'fail', why: `loaded ${name}, expected ${target}` });
-  if (!values.off && !vanilla()) checks.push(heldAtLoad(logFrom(0)));
+  if (!values.off && !path && !vanilla()) checks.push(heldAtLoad(logFrom(0)));
   const now = await householdsNow();
   const at = { expected: p[side]?.expected ?? p.expected, census: p[side]?.census ?? p.census }; // the world when this side's save was written
   const miss = at.expected.households.filter((h: string) => !now.households.includes(h)), extra = now.households.filter((h: string) => !at.expected.households.includes(h));
@@ -2939,7 +2985,7 @@ if (values['reload-check']) {
   const reloadOn = reloadScriptOn(side === 'off', SCRIPT_ON);
   await scriptOn('at start', true, reloadOn);
   const loadIo = { ag, sleep, now: Date.now, out: (l: string) => log(l), log: () => logFrom(0) }; // the log starts anew with this game
-  const cloud = values.off ? p.off?.cloud : p.cloud;
+  const cloud = path ? p[path].cloud : values.off ? p.off?.cloud : p.cloud;
   let byId: string | undefined;
   let lotCheck: Check | undefined;
   if (!cloud) { if (!values.off) checks.push({ name: 'clouded lot objects', status: 'skip', why: 'not compared: no lot recorded as out for this save (no --recloud-first?)' }); }
@@ -2959,7 +3005,7 @@ if (values['reload-check']) {
     const { rows: after, hollow } = await lotRows(loadIo, p.cloud.lot, true);
     checks.push(...hollow ? [{ name: 'clouded lot objects (OFF load)', status: 'fail' as const, why: hollow }] : loadedLotChecks('OFF load', p.cloud.lot, p.off.objects, after, p.cloud.ash ?? []));
   }
-  checks.push(...carryLotFail(p, !!values.off, lotCheck), clearOrderCheck(logFrom(0)));
+  checks.push(...(path ? [] : carryLotFail(p, !!values.off, lotCheck)), clearOrderCheck(logFrom(0)));
   checks.push(...await reloadSwitches(p.set, ag, side.toUpperCase(), sleep, (n, r) => log(`tunable after load, raw ${n}: ${JSON.stringify(r)}`)));
   writeFileSync(PENDING, JSON.stringify(p, null, 1)); // now: a game that dies in the 60 s play keeps the fail
   const before = await counters();
@@ -2972,12 +3018,18 @@ if (values['reload-check']) {
   if (strict) { const r = await answerListed({ ag, log }); checks.push({ name: 'only listed dialogs', status: r.bad ? 'fail' : 'pass', why: r.bad || 'no unknown dialog open' }); }
   checks.push({ name: 'sim clock runs', status: t?.minutes_total ? 'pass' : 'fail', why: t ? `day ${t.day_number} ${t.clock}` : 'time: no answer' });
   // files since the save, minus those the other load already counted (both loads come after the save)
-  const errs = await settledList(() => readdirSync(USER_DIR).filter(f => /^ScriptError_.*\.xml$/i.test(f) && statSync(join(USER_DIR, f)).mtimeMs > p.t && !(p[other]?.files ?? []).includes(f)).sort());
+  const errs = await settledList(() => readdirSync(USER_DIR).filter(f => /^ScriptError_.*\.xml$/i.test(f) && statSync(join(USER_DIR, f)).mtimeMs > p.t && !(path ? ['on', 'off', ...p.extra].filter(x => x !== path) : [other]).some(x => p[x]?.files?.includes(f))).sort());
   checks.push({ name: `ScriptError files (${side.toUpperCase()})`, status: 'info', why: errs.length ? errs.join(', ') : `none since the save at ${new Date(p.t).toISOString().slice(11, 19)}` });
   await alive.check();
   checks.push({ name: 'game alive', status: (await ag('game_state')).ok ? 'pass' : 'fail', why: 'agent answers' });
   p[side] = { ...p[side], save: target, byId, expected: at.expected.households, households: now.households, files: errs, ...reloadErrors(errs.map(f => readFileSync(join(USER_DIR, f), 'utf8'))) };
   writeFileSync(PENDING, JSON.stringify(p, null, 1));
+  if (path) {
+    const fresh = p[path].sigs.filter((x: string) => !p.off?.sigs?.includes(x));
+    checks.push({ name: 'new errors vs the OFF load', status: !p.off?.sigs || fresh.length ? 'fail' : 'pass', why: !p.off?.sigs ? 'no OFF load to compare with' : fresh.map((x: string) => x.slice(0, 150)).join('; ') || '0' });
+    record({ id: 'reload', desc: `${path} load of ${target}` }, { fixes: {}, saves: [], checks }, null, before, await counters());
+    process.exit(writeMd(`${new Date().toISOString().slice(0, 16)} ${world} reload ${path} of ${target}, build ${build}`) ? 1 : 0);
+  }
   checks.unshift({ name: 'lots by id', status: 'info', why: lotsById(p) });
   log(lotsById(p));
   const done = !!p[other]?.sigs;
@@ -2989,6 +3041,8 @@ if (values['reload-check']) {
 
 let want = values.cases ? values.cases.split(',').map(s => s.trim()) : CASES.filter(c => !c.optIn || values.travel).map(c => c.id);
 if (values.travel && !want.includes('travel')) want.push('travel');
+if (values['path-loads'] && !(want.includes('reload') && want.some(c => PATHS[c]))) { console.error('--path-loads needs the reload case and a case with a save path'); process.exit(2); }
+const pathWant = [...want]; // a setup step that fails empties want
 const unknown = want.filter(id => !CASES.some(c => c.id === id));
 if (unknown.length) { console.error(`unknown cases: ${unknown.join(', ')} (--list)`); process.exit(2); }
 if (want.some(id => id === 'identical' || id === 'per-fix') && !want.includes('control')) want = ['control', ...want]; // learns the unstable types
@@ -3202,6 +3256,11 @@ for (const id of want) {
   record(c, r, err, before, await counters());
   if (err && /case timeout/.test(err)) { log('case timed out: stopping, game state unknown'); break; }
   if (newGameBad) break;
+}
+// the loads come after every case: errors of the cases before are not the loads' (t)
+if (values['path-loads'] && rows.some(x => x.id === 'reload' && x.pending)) {
+  writeFileSync(PENDING, JSON.stringify({ ...withPaths(JSON.parse(readFileSync(PENDING, 'utf8')), pathWant, pathSaves), t: Date.now() }, null, 1));
+  log(`path-loads: ${[...pathSaves].map(([k, v]) => `${k} ${v?.save ?? 'refused by the game'}`).join(', ') || 'no save'}`);
 }
 // a dialog no step polled, or a throw a case swallowed: the job still fails and names the title
 if (strict) {

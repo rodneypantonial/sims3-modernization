@@ -1999,6 +1999,13 @@ export function keepLoadLog(log: string, prefix: string, before: string | undefi
   copyFileSync(log, f);
   return f;
 }
+// save-matrix.ts --path-loads: how many of the expected saves were loaded back; fewer, or no path save at all, is a FAIL
+// mutant: ["a path save not loaded passes","ran.length < sides.length","false"]
+export function pathLoadsLine(matrix: unknown, sides: string[], ran: string[]): string[] {
+  if (!Array.isArray(matrix) || !matrix.includes('--path-loads')) return [];
+  const bad = ran.length < sides.length || !sides.some(s => s.startsWith('path-'));
+  return [`${bad ? 'FAIL: hollow repro: ' : ''}path-loads: ${ran.length} of ${sides.length} saves reloaded${bad ? `, not: ${sides.filter(s => !ran.includes(s)).join(', ') || 'no path save listed'}` : ''}`];
+}
 export function reloadLoad(pend: any, side: string): { name: string } | { hollow: string } {
   const name = String(pend[side]?.load ?? pend[side]?.save ?? '');
   if (name) return { name };
@@ -3170,6 +3177,14 @@ assert.throws(() => parseQueue([{ ...pj('n'), memAtLoad: 'yes' }]), /memAtLoad/)
     assert.deepEqual(reloadLoad({ held: { load: 'a' } }, 'held'), { name: 'a' });
     assert.match((reloadLoad({}, 'held-check') as { hollow: string }).hollow, /^FAIL: hollow repro: reload held-check: /);
     assert.throws(() => reloadLoad({}, 'off'), /no off save/);
+    { const m = ['--path-loads'], sides = ['on', 'off', 'path-overwrite'];
+      assert.deepEqual(reloadCheckArgs('path-overwrite', m), ['--reload-check', '--extra', 'path-overwrite']);
+      assert.ok(isFail((reloadLoad({ 'path-overwrite': { save: '' } }, 'path-overwrite') as { hollow: string }).hollow));
+      assert.deepEqual(pathLoadsLine(m, sides, sides), ['path-loads: 3 of 3 saves reloaded']);
+      const short = pathLoadsLine(m, sides, ['on', 'off'])[0];
+      assert.ok(isFail(short)); assert.match(short, /2 of 3 saves reloaded, not: path-overwrite$/);
+      assert.ok(isFail(pathLoadsLine(m, ['on', 'off'], ['on', 'off'])[0]), 'no path save listed');
+      assert.deepEqual(pathLoadsLine([], sides, ['on']), []); }
     { const d = mkdtempSync(join(tmpdir(), 'test-release-matrix-1231-')), src = join(d, 'ts3native.log');
       writeFileSync(src, 'ON load');
       assert.equal(keepLoadLog(src, join(d, 'job'), undefined), undefined, 'the first load has none before it');
@@ -5520,8 +5535,9 @@ for (const [n, j] of jobs.entries()) {
           // a failed ON load still gets its OFF load (evidence; reloadFinal keeps the FAIL)
           if (rc.code !== 0 || rc.timedOut) { row.timedOut ||= rc.timedOut; if (rc.timedOut || !/\breload: PENDING/.test(rc.out)) { missing.push(...skippedLoads(sides, side)); break; } }
         }
+        missing.push(...pathLoadsLine(j.run.matrix, sides, rcs.map(x => x.side)));
         const fin = reloadFinal(row.verdict, row.exitCode, rcs); // the final reload result decides, not the first run's PENDING
-        row.verdict = [...fin.verdict, ...missing]; row.exitCode = fin.exitCode || (missing.length ? 1 : 0);
+        row.verdict = [...fin.verdict, ...missing]; row.exitCode = fin.exitCode || (missing.some(isFail) ? 1 : 0);
       }
       if (j.run.profile) row.stop = STOP_LINE.exec(r.out)?.[1] ?? null; // loop repro: 'stopped at N events after M min (...)' or the cap line
       // a loop that met its stop rule is not a failure of its own: when the child named a FAIL (e.g. fixes counters), the profile
