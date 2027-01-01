@@ -35,4 +35,5 @@ Not done:
 - p5c-test.h:409 = wall-time comparison of two consecutive 120-job blocks [read]: load drift or preemption between s0 and the acquire return moves share / mean waits; no product race seen [inferred]. Unchanged. The guarded behaviour is also asserted without time (inJ[1][C_WR]==0, inJ[2][C_WR]>0). Idea: alternate phases job by job.
 - clouded-test.h put(): failure now prints operation, path, GetLastError, holders. No retry (class unknown).
 - Full selftest-only.cmd with Sleep(400) before line 450 and Sleep(200) before jobyield-test.h:41: past JobYield and the H2 lines, then `unhandled exception C0000005 at 00000001` after the P-GS route phases line (C:\ts3wt\scc-run\full1.log, exe+map in out-scc). NOT triaged; load 100%.
-- Not done: mutants, clean full run, selftest-all.
+- Mutant (watchdog releases the held job at once): fails at selftest.cpp:450, killed (mut1.log). ts3native.cpp restored.
+- Not done: JobYield and clouded put() mutants, clean full run, triage of the C0000005, selftest-all.
