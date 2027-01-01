@@ -45,7 +45,7 @@ sealed class Port : IPwPort, IPwWorld
     public string RecOpen(ulong l, RwsHasher h) { C("recopen"); mHash = h; mRec = 0; mOpen = true; return RecNo; }
     public int H(object o) { int[] st = new int[1]; long[] hs = new long[1]; return mHash(new object[] { o }, new int[1], hs, st, null, null, 0, 1, 1); }
     public bool RecStep(out string no) { C("read"); Creates += Ring; no = H(mObjs[mRec]) == 0 ? null : "stamp"; mRec++; if (InRec != null) InRec(); return mRec == mObjs.Length; }
-    public string RecSeal(ulong l) { C("recseal"); if (SeedTwice) { HashOf = 8; H(mObjs[1]); } return SealNo; }
+    public string RecSeal(ulong l) { C("recseal"); if (SeedTwice) { HashOf = 8; H(mObjs[1]); } if (Late != null) { H(Late); Extra++; } return SealNo; } public object Late;
     public int RecCount() { return mRec + 1 + Extra; } public void RecClose() { if (mOpen) C("recclose"); mOpen = false; }
     public void FreeBuffers() { C("free"); NatClose(); }   // as in the game: both are PwNatAbort
     public bool PackPost(int t) { C("packpost"); return true; }
@@ -298,6 +298,7 @@ static class T
         Port r = new Port(); r.InRec = delegate { r.Script = new PwScript[] { s1 }; }; Stays(r, "script class=X.BirdCage", "script at the seal");
 
         p = new Port(); p.SeedTwice = true; y = Run(p); Ok(y.Result == "written" && p.LastWas.Length == 3 && p.LastWas[1] == 8 && p.LastWas[0] == 7, "a second write stamps its record again");
+        p = new Port(); p.List = "pagewriter-keep 1 x 1\nSystem.String"; p.Late = new Random(1); y = Run(p); Ok(y.Result == "stays" && !p.Out && Last(p).Contains("type-unproven System.Random"), "a record the seal adds is checked too " + Last(p));
         p = new Port(); p.DetachRc = 0; y = Run(p); Ok(y.Result == "half" && p.Halves == 1 && !p.Calls.Contains("drop") && Last(p).Contains("changed-before-detach"), "changed before detach");
         p = new Port(); p.DetachThrows = true; y = Run(p); Ok(y.Result == "half" && p.Halves == 1 && p.Calls.FindAll(delegate(string s) { return s == "detach"; }).Count == 1 && !p.Calls.Contains("drop"), "a detach that threw is not run again");
         p = new Port(); p.DropRc = -1; y = Run(p); Ok(y.Result == "half" && p.Halves == 1, "failed drop");

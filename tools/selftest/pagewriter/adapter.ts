@@ -147,6 +147,7 @@ if (process.argv.includes('--mutate') && !bad) {
     ['hold answer ignored', 'if (!PwCheckCore.Hold(mWorld, s, 0, ids.Length))', 'if (!PwCheckCore.Hold(mWorld, s, 0, ids.Length) && false)'],
     ['compare skipped', 'if (!mNamed)\n', 'if (!mNamed && (mNamed = true) && false)\n'],
     ['check without the compare', 'if (!mNamed) return No(PwEvent.Differs, "check statics-not-compared");', ''],
+    ['records of the seal unchecked', 'else if (no == null) no = Untyped();', ''],
     ['type rule gone', 'if (!P.Proven(o.GetType())) return', 'if (false) return'],
     ['shadow gated by type', 'if (!Shadow) foreach', 'foreach'],
     ['no take gated by type', 'if (!Shadow) foreach', 'if (Shadow) foreach'],

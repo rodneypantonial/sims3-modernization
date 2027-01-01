@@ -210,10 +210,11 @@ namespace Ts3Fixes
                     if (ScriptHit(lot)) return PwEvent.TaskCtx;
                     if (mSealed < 0)        // a split native seal comes here again: the records are sealed once
                     {
-                        if (Shadow) Note();
                         // a shadow take passes: comparing is how a type gets proven
-                        if (!Shadow) foreach (object o in mSnap.Records) if (!P.Proven(o.GetType())) return No(PwEvent.Refused, "type-unproven " + PwKeep.Name(o.GetType()));
-                        if ((no = P.RecSeal(lot)) != null) return No(no == "changed" ? PwEvent.Differs : no == "task-body" ? PwEvent.TaskCtx : PwEvent.Refused, no);
+                        if (!Shadow && (no = Untyped()) != null) return No(PwEvent.Refused, no);
+                        no = P.RecSeal(lot);
+                        if (Shadow) Note(); else if (no == null) no = Untyped();   // the seal writes records of its own
+                        if (no != null) return No(no == "changed" ? PwEvent.Differs : no == "task-body" ? PwEvent.TaskCtx : PwEvent.Refused, no);
                         mSealed = Records = P.RecCount();
                         return PwEvent.More;
                     }
@@ -238,6 +239,12 @@ namespace Ts3Fixes
                     return rc == 0 ? PwEvent.Done : rc == 1 ? PwEvent.More : No(PwEvent.Fail, "native-seal " + rc);
                 default: return No(PwEvent.Unknown, "phase " + p);
             }
+        }
+
+        string Untyped()
+        {
+            foreach (object o in mSnap.Records) if (!P.Proven(o.GetType())) return "type-unproven " + PwKeep.Name(o.GetType());
+            return null;
         }
 
         void Note()
