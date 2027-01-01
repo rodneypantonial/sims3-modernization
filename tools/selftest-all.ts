@@ -367,6 +367,7 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/alarmquit/run.ts': CSC,
   'tools/selftest/simbotwater/run.ts': CSC,
   'tools/selftest/jazzparamremap/run.ts': CSC,
+  'tools/selftest/traitaudit/run.ts': CSC,
   'tools/selftest/privacyshoo/run.ts': CSC,
   'tools/selftest/readwalk/run.ts': CSC,
   'tools/selftest/sinkfree/run.ts': CSC,
