@@ -13,7 +13,7 @@ Open:
   Smallest fix: `getClassOn = (RwsGetClass)Fixes.Bind(typeof(RwsGetClass), db, getClass);` and compile
   DelegateBind.cs into tools/selftest/recloudwriteslice (and any other test that compiles the file).
   `// bind-ok` is honoured for ts3agent only.
-- selftest-all self-check (LOCAL_ONLY): result in C:/ts3wt/_selftest-logs/pw-suites2-0101-selftest-all.log, not read.
+- selftest-all self-check (LOCAL_ONLY): green.
 - fx 167/169 not run, native EA build not run (icguard.inl never compiled).
 - pw-own-sv (repros.json) not run in the game.
 
