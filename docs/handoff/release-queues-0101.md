@@ -10,7 +10,9 @@ It writes gateBranch `fold/clouding-final-1231`: change `GATE` in the tool if th
 
 Minutes: m = taken from the old plan (measured median, note estimate or history), e = queue note estimate, L = time limit (no estimate exists, the real time is shorter).
 
-## Chains, EA 1.69, this laptop: 100 jobs, 2152 min
+## Chains, EA 1.69, this laptop: 106 jobs, 2399 min
+
+The first column is the plan's grouping. The files that run are `tools/harness/chains/release-0101-NN.sh`; their table is in `release-chains-0101.md`.
 
 | chain | queue | jobs | min | proves | pin |
 |---|---|---|---|---|---|
@@ -40,18 +42,19 @@ Minutes: m = taken from the old plan (measured median, note estimate or history)
 | 9 (186 min, 9 jobs) | old chain 6: rabbithole-resort, proof-three, slcancel-leftover, resort-guests | 9 | 186 m | late proofs | final |
 | 10 (172 min, 9 jobs) | old chain 7: visit-home-rerun1, clouding-off-l1-rerun1, alarmcarry | 6 | 118 m | late proofs | final |
 | 10 | recloud-gap-detach-1231-ea | 3 jobs | 54 e | gap detach, ships off | final |
+| 11 (50 min, 2 jobs) | proof-routetied-cancel-0101-ea | sv-proof-routecancel, sv-proof-tiedcancel | 50 e (limit 110 each) | route and tied cancel; both switches ship off, the repros set them to true and read them | final |
+| release-0101-15 (197 min limits, 2 jobs, last) | clouding-recskip-count-rerun1-1224, clouding-recskip-gates-rerun1-1224 | recskip-count-1224, recskip-gates-1224 | limit 91, 106 | records skipped on a new game, and the page-in gates of the player paths; RecordSkip ships off, the jobs set it on | OPEN |
 
-Not in the chains, by hand: clouding-recskip-count-rerun1-1224 and -gates-rerun1-1224 (2 jobs, limit 45 each) need EA pins, a trigger setting
-and a dialog window of at most 900 s (audit V dead-switch, fix-missing, dialog-window).
-Not wanted: proof-routetied-cancel-0101-ea (2 jobs, limit 110 each) tests two switches that ship off; run it only if they are to go on.
+release-0101-15: pins and the version line `^ts3native OPEN ` are OPEN; final-repin-1231.js pins both queues with the rest.
+Open work (recskip, Steam travel, FloorOwnerScrub queues): `release-gaps-0101.md`.
 
 ## Steam 1.67, Alienware: 13 jobs in existing queues, all need the final Steam set (asi, ini, fixes, agent)
 
 Limits, not estimates: jig-born1-save-1231 (2 jobs, 50), jig-reload-ab-1231 (5, 110), retry-refs-1231-steam167 (1, 45), lot-page-copy-1228-steam167
 (2, 235), lot-repair-page-1228-steam167 (2, 352), lot-repair-save-mid-1228-steam167 (1, 162). Together 954 min of limits.
-Plus two runs without a queue on this branch:
+Plus one run without a queue on this branch and the Build mode queues:
 - Travel and save + quit: clouding-savematrix-recloud-frozen-1229-rerun6-20261231 (see point 2).
-- FloorOwnerScrub, short Build mode run. The ini must have no active FloorOwnerScrub line (the shipped one is a comment). ts3native.log must show
+- FloorOwnerScrub: queues floor-owner-scrub-0101 (3 jobs) and floor-owner-scrub-control-0101 (2 jobs), 112 min estimated, see `release-gaps-0101.md`. The ini must have no active FloorOwnerScrub line (the shipped one is a comment). ts3native.log must show
   `OK   ea fix floor owner scrub (FloorOwnerScrub=1)`. Also read the counter line: stale draws skipped above 0, freed-owner hits 0, scrub time
   total and maximum; 30 of 30 rounds, 0 new script errors. Stale draws 0 means the fix was not exercised.
 
@@ -60,9 +63,7 @@ Plus two runs without a queue on this branch:
 1. Fixed. The audit demands a decision because the harness turns the re-cloud trigger off in every job without `recloudAuto`, although it ships on.
    Both queues now give a reason in `offOnPurpose`: they force one lot out and compare objects, and a trigger take-out would add lots.
    The shipped trigger is proven in the matrix by release-matrix-bp-trip-ea. clouding-savematrix-recloud-frozen-1229 is marked DO NOT RUN (same jobs, older builds).
-2. rerun6 is not on the frozen requeue branch. It is on bugfix/floor-owner-ea169-0101 and some dev branches, has Steam pins, gate branch
-   bugfix/savematrix-camera-ring-1231, and uses `--recloud-auto`, which save-matrix.ts here does not have. On EA the quiet-town queue replaces it.
-   Not brought over and not changed.
+2. Done: rerun6 is on this branch with `--recloud-auto` in save-matrix.ts (see `release-gaps-0101.md` section 1). Steam only, its pins are old.
 3. Limit raised from 120 to 180 min. Estimate [inferred]: 45 min plus 6 loads of at most 8 min = 93. The 8 min is an upper bound taken from
    release-matrix-bp-smoke-ea (25 min for start, save and its reloads). No load times were found in the matrix result files.
 4. Both drafts and their 5 repros are merged. kCloudedRecloudTripResume is true in code (Instantiator.cs:1508). npctrip-visit, -guest and -save cover it;
@@ -82,7 +83,7 @@ Plus two runs without a queue on this branch:
   The repin removes them. All other EA plan queues: 0.
 - V fixed: dead-switch in the two frozen matrices and the three Steam lot queues (reason copied from the EA twins); wait-progress and log-match-none
   in repro clouded-frozen-requeue-bp (stall limit 270 s; a report-only step that could not fail is gone, its line stays in ts3native.log).
-- V left: dead-switch in jig-reload-ab-1231 (5) and retry-refs-1231-steam167 (1): the Alienware must say on or off. The recskip queues, see above.
+- V left: dead-switch in jig-reload-ab-1231 (5) and retry-refs-1231-steam167 (1): the Alienware must say on or off.
 - J, not judged: require-stricter release-1-matrix-ea 1, release-5-misc-ea 1, clouding-off-l1-rerun1 1, recloud-gap-detach 1; older-lines release-5-misc-ea 1;
   pending-once reload-world-1229-ea 1; pending-trigger frozen-requeue-contract-r7 1; recloud-unread recloud-gap-detach 2; one chain budget line.
 

@@ -432005,26 +432005,26 @@
         "until": {
           "cmd": "auto_dialog",
           "args": {
-            "accept": true
+            "rules": false, "expect": "Mod Scripts Found"
           },
           "all": [
             {
-              "path": "title"
+              "path": "title", "equals": "Mod Scripts Found"
             }
           ],
           "everyS": 2,
           "maxS": 330
         },
-        "note": "accept Mod Scripts Found at the main menu"
+        "note": "Mod Scripts Found at the main menu; any other dialog is not clicked"
       },
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900, "names": ["mod scripts found", "check out your smart phone!"]
         },
-        "note": "the autopilot accepts new-game dialogs"
+        "note": "only the two named new-game dialogs are accepted; any other gets the safe answer or blocks the job"
       },
       {
         "cmd": "reflect_set",
@@ -432205,26 +432205,26 @@
         "until": {
           "cmd": "auto_dialog",
           "args": {
-            "accept": true
+            "rules": false, "expect": "Mod Scripts Found"
           },
           "all": [
             {
-              "path": "title"
+              "path": "title", "equals": "Mod Scripts Found"
             }
           ],
           "everyS": 2,
           "maxS": 330
         },
-        "note": "accept Mod Scripts Found at the main menu"
+        "note": "Mod Scripts Found at the main menu; any other dialog is not clicked"
       },
       {
         "cmd": "dialog_expect",
         "args": {
-          "seconds": 1800,
+          "seconds": 900,
           "accept_all": true,
-          "all_seconds": 1800
+          "all_seconds": 900, "names": ["mod scripts found", "check out your smart phone!"]
         },
-        "note": "the autopilot accepts new-game dialogs"
+        "note": "only the two named new-game dialogs are accepted; any other gets the safe answer or blocks the job"
       },
       {
         "cmd": "reflect_set",
