@@ -22,3 +22,9 @@ Not done:
 - build.cmd (asi + tools). selftest-only.cmd (full selftest.exe) was run after the last edit: see the commit message.
 - ".prev alone counts" cover.
 - C:\ts3wt\scc-run and C:\ts3wt\scc-base are kept for the loop; no reparse points in them on 2027-01-01. Remove afterwards.
+
+## State 01-01, after d00fc956bc (context limit, agent stopped)
+- `selftest.exe --clouded` (out-scc, built 20:23): 1 run, exit 0, 0 failed. One run does not rule out a flaky hold.
+- Full `selftest-only.cmd` stops at `selftest.cpp:450` (`g_async.state != A_RUNNING && JobFor(kH1)->state != J_DONE && c.g0wJobsHeld >= 1`), before the clouded tests. Cause not checked; not shown to be unrelated.
+- Not done: `node tools/selftest-all.ts` 0 FAIL, more `--clouded` runs, push.
+- Next: rerun the full selftest on an idle machine; if line 450 repeats, run it on master to compare.
