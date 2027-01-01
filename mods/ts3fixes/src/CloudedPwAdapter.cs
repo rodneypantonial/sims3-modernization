@@ -336,6 +336,7 @@ namespace Ts3Fixes
                 return;
             }
             if (!sPwPlay.Open) return;
+            if (why == "frozen-timeout" && sPwPlay.Expire(why)) return;
             PwEvent e = why == "household" ? PwEvent.Household
                 : why == "quit" ? PwEvent.Quit : why == "lot-gone" ? PwEvent.LotGone : PwEvent.Arrive;
             sPwPlay.Abort(id, e, why ?? "cancelled");

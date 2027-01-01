@@ -218,6 +218,17 @@ static class T
         foreach (PwEvent e in new PwEvent[] { PwEvent.Save, PwEvent.Travel, PwEvent.Household })
         { p = new Port(); y = new PwPlay(p); y.Begin(1); y.Step(); y.Abort(1, e, "s"); Ok(!y.Open && !y.ToEa(1, null), e + " stop: never"); }
         y = Run(new Port()); Ok(y.Result == "written" && !y.ToEa(1, null), "written: never");
+        p = new Port(); y = new PwPlay(p); long w = 0;
+        for (int i = 0; i < 3; i++)
+        {
+            p.Ms += w + 1; Ok(y.Begin(1) == null, "timeout round " + i); y.Step();
+            Ok(y.Expire("frozen-timeout") && !y.Open && y.Result == "stays" && y.ToEa(1, null) && y.ToEa(1, "pause") && y.HoldMs(1) == 0, "a frozen timeout: EA's writer may have the lot");
+            Ok(y.WaitMs(1) > w, "the pause grows with each timeout"); w = y.WaitMs(1);
+        }
+        Ok(!y.Expire("frozen-timeout"), "no take: nothing to end");
+        p = new Port(); y = new PwPlay(p); y.Begin(1);
+        for (int i = 0; i < 99 && y.Run.Phase != PwPhase.Detach; i++) y.Step();
+        Ok(y.Run.Phase == PwPhase.Detach && !y.Expire("frozen-timeout") && y.Open && y.HoldMs(1) >= 1, "after the swap: the drop is finished, not counted as a cap");
     }
 
     static int Main()

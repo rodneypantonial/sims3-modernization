@@ -394,6 +394,15 @@ namespace Ts3Fixes
             if (why == PwEvent.Load) Forget();
         }
 
+        // the freeze ran out of wall time before kTakeMs of live time did (below about 10 fps): the take's own Cap, counted as a drop.
+        // false: nothing to end here; after the swap the caller's interrupt finishes the drop
+        public bool Expire()
+        {
+            if (mIn || mP < PwPhase.Open || mP > PwPhase.Check) return false;
+            Drive(PwEvent.Cap);
+            return true;
+        }
+
         // which of two interrupts from inside one step is kept: a save or a trip finishes the drop, a quit would skip it
         static int Rank(PwEvent e)
         {

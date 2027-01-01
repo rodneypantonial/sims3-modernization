@@ -398,7 +398,8 @@ namespace Ts3Fixes
         }
 
         // as WaitMs, but 0 when EA's writer may take the lot during our pause
-        public long HoldMs(ulong lot) { return Open || Run.Unclosed || Broken(lot) || mAfter.Contains(lot) ? WaitMs(lot) : 0; }
+        // Open or unclosed: at least 1, no writer starts while something of a take is open
+        public long HoldMs(ulong lot) { return Open || Run.Unclosed ? Math.Max(1, WaitMs(lot)) : Broken(lot) || mAfter.Contains(lot) ? WaitMs(lot) : 0; }
 
         // May EA's writer take this lot now, in the step in which Begin said no or the take ended? begun: what Begin answered.
         // Only if nothing of ours is open and the take never got to its release. Not after a stop: the lot, a save or a trip wants it in.
@@ -436,6 +437,16 @@ namespace Ts3Fixes
             if (why == PwEvent.Load) { mHold.Clear(); mAfter.Clear(); mDangleSeen = 0; }   // the game clears its count at a load
             After(t);
             if (why == PwEvent.Load) A.WorldGone();
+        }
+
+        // the freeze timed out: a failed take with its growing pause, in which EA's writer may have the lot; not a stop
+        public bool Expire(string name)
+        {
+            long t = P.NowUs();
+            if (mLot == 0 || !Run.Expire()) return false;
+            if (A.Reason == null) A.Reason = name;
+            After(t);
+            return true;
         }
 
         void After(long t)
