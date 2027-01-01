@@ -185,7 +185,7 @@ namespace Ts3Fixes
                 Role r = e.Key; Sim s = e.Value;
                 if (s.HasBeenDestroyed || s.SimDescription == null || s.SimDescription.AssignedRole != r) { sOsRhEnding.Remove(r); continue; }
                 int act = OtherSimsRoleHoursCore.AfterEnd(r.IsActive, r.IsSimGood() && OsRhOn(r), OsRhHousehold(r), TownieUnseen(s, null), OsInSlot(s, carriers));
-                if (act == OtherSimsRoleHoursCore.kWait) continue;
+                if (act == OtherSimsRoleHoursCore.kWait || (act != OtherSimsRoleHoursCore.kBack && UdHoleHeld(s))) continue;
                 sOsRhEnding.Remove(r);
                 if (act == OtherSimsRoleHoursCore.kBack) { sOsRhStart.Invoke(r, null); OsRhLog(r, "back", "not free to leave after the end"); continue; }
                 s.SetObjectToReset();   // as UdFade: reset, then fade and destroy

@@ -262,7 +262,7 @@ const shape: [string, boolean][] = [
   ['hand-off off = stub', /if \(!UhOn\(\)\) return UdStart\(s, lot\);/.test(ud)],
   ['stub-owned Sims never offered', /foreach \(UdWalk x in sUdWalks\) if \(x\.S == s\) return UdStart\(s, lot\);/.test(ud)],
   ['area waits on far confirm', /if \(!FarSurface\.UnloadConfirmed\(lot\.LotId, out far\)\) \{ refs \+= "far in flight " \+ far; return false; \}/.test(ud)],
-  ['far takes polled and reset', /UhTick\(\);/.test(ud) && /UdReset\(\) \{ UhReset\(\);/.test(ud)],
+  ['far takes polled and reset', /UhTick\(\);/.test(ud) && /UdReset\(\) \{ [^\n]*?\bUhReset\(\);/.test(ud)],
   // docs/410 S1 gate truth: every far-first input in UD / FS-16 order, then FS-5, FS-14 (only with NRaas SP), surface, driver, stand-down
   ['gate: UhOn is the gate', /static bool UhOn\(\) \{ return UhGate\(\) == 0; \}/.test(ft)],
   ['gate: input order', (() => { const m = ft.match(/int g = ([^;]+);/); const g = m ? m[1] : '';
@@ -330,6 +330,29 @@ const shape: [string, boolean][] = [
   ['recover-return: the line has its own cap, not UdLog\'s', ud.includes('if (sDrRecoverHits++ < 32)') && ud.includes('ShortcutLog(l); CbDiag(l);') && !ud.includes('UdLog("clouded-desim: recover-refused-return')],
   ['recover-return: asked with desim-return on, NPC test, sim time', ud.includes('DrOn(), IsPlayerDesc(d), ow, has, SimClock.CurrentTicks, until);') && ud.includes('ow = mod == "NRaasOverwatch" && !sDrWindowOld, has = d.CreatedSim != null;')],
 ];
+// docs/handoff/rhreset-0101: every reset-and-fade asks the rabbit-hole hold first; [name, file, what must hold, mutant find, mutant replace]
+const fsc13 = rdn(join(SRC, 'FarScene.cs'), 'utf8');
+const rf = rdn(join(SRC, 'RouteFixes.cs'), 'utf8'), hr = rdn(join(SRC, 'HiddenRoom.cs'), 'utf8');
+const osd = rdn(join(SRC, 'CloudedOtherSimsDeath.cs'), 'utf8'), ow = rdn(join(SRC, 'OutfitWait.cs'), 'utf8');
+const holePins: [string, string, (s: string) => boolean, string, string][] = [
+  ['rabbit hole: UdFade asks before the fade', ud, s => s.includes('if (s.HasBeenDestroyed || UdHoleHeld(s) || OsSitActHolds(s)) return;\n                SimDescription d = s.SimDescription;'), '|| UdHoleHeld(s) ', ''],
+  ['rabbit hole: ScnTake asks before the take', fsc13, s => /if \(UdHoleHeld\(s\) \|\| OsSitActHolds\(s\)\) return false;\s*int k = sScn\.Take\(/.test(s), 'UdHoleHeld(s) || ', ''],
+  ['rabbit hole: FarTake asks before any counter', ft, s => { const h = s.indexOf('if (UdHoleHeld(s)) return FarTake.NotAvailable;'), c = s.indexOf('UhCount(UhOffered);'); return h >= 0 && c > h; }, 'if (UdHoleHeld(s)) return FarTake.NotAvailable;', ''],
+  ['rabbit hole: frozen user-fade asks first', fpo13, s => /if \(UdHoleHeld\(u\)\) return "a rabbit hole user is held: [^\n]*\n\s*sRcRouteFaded\[u\] = true;[^\n]*\n[^\n]*\n\s*UdFade\(u\);/.test(s), 'if (UdHoleHeld(u)) return', 'if (false) return'],
+  ['rabbit hole: re-cloud route-fade asks first', rcl13, s => /if \(UdHoleHeld\(x\.S\)\) return "a rabbit hole user is held:"[^\n]*\n\s*sRcRouteFaded\[x\.S\] = true;/.test(s), 'if (UdHoleHeld(x.S)) return', 'if (false) return'],
+  ['rabbit hole: ClearArea does not clear a lot under a held NPC', ud, s => s.includes('foreach (Sim s in touch) if (sUdHoleSaid.ContainsKey(s)) { refs += "rabbit hole held (retry)"; return false; }'), 'refs += "rabbit hole held (retry)"; return false;', ''],
+  ['rabbit hole: the watchdog rescue asks before spending a reset', rf, s => s.includes('if (!ResetAllowed(s, now, out second) || UdHoleHeld(s)) return false;\n                NoteReset(s, now, second);'), ' || UdHoleHeld(s)', ''],
+  ['rabbit hole: the stuck watchdog asks before the fade, a held NPC is retried', rf, s => /&& now - seen\.Since >= \(home \? goHome : routing\) && !UdHoleHeld\(s\)\)[^\n]*\n\s*\{[^}]*c\[31\]\+\+;/.test(s) && !/UdHoleHeld\(s\)\)\s*continue/.test(s), ' && !UdHoleHeld(s))', ')'],
+  ['rabbit hole: a clouded death asks for the dying Sim and the reaper before any step', osd, s => /if \(UdHoleHeld\(s\) \|\| \(reaper != null && UdHoleHeld\(reaper\)\)\) \{[^\n]*return false; \}\s*if \(CqHousehold\(s, out why\)\)/.test(s), 'UdHoleHeld(s) || (reaper != null && UdHoleHeld(reaper))', 'false'],
+  ['rabbit hole: the outfit dead test asks before its reset', ow, s => /if \(UdHoleHeld\(simR\)\) \{[^\n]*return; \}\s*SimDescription sd = simR\.SimDescription;\s*simR\.SetObjectToReset\(\);/.test(s), 'if (UdHoleHeld(simR))', 'if (false)'],
+  ['rabbit hole: hidden-room rescue asks before spending a try', hr, s => /if \(UdHoleHeld\(s\)\) return;[^\n]*\n\s*t\.Tries\+\+;/.test(s), 'if (UdHoleHeld(s)) return;', ''],
+  ['rabbit hole: unknown scope counts as household', ud, s => s.includes('static bool UdPlayer(Sim s) { try { return s == null || s.SimDescription == null || IsPlayerSim(s); } catch (Exception) { return true; } }')
+    && s.includes('delegate(Sim x) { return x.HasBeenDestroyed; }, UdPlayer))') && s.includes('return UdHoleKeep(s, "unreadable "'), 'catch (Exception) { return true; } }', 'catch (Exception) { return false; } }'],
+];
+for (const [n, src, holds, a, b] of holePins) {
+  shape.push([n, holds(src)]);
+  shape.push([`${n} (mutant caught)`, !holds(once(src, a, b))]);
+}
 let bad = 0;
 for (const [n, ok] of shape) if (!ok) { console.log(`FAIL source shape: ${n}`); bad++; }
 
@@ -485,6 +508,15 @@ if (process.argv.includes('--mutate')) {
     ['recover-return: never ends', 'return stubOn && returnOn && !player && !(overwatch && hasSim) && now < until;', 'return stubOn && returnOn && !player;', 'core'],
     ['lift gated by DesimClear', 'venue: page-in on destination\n                if (f.DesimClear == kYes && UnloadDesimCore.Lifts(rule[i])) continue;', 'venue: page-in on destination\n                if (UnloadDesimCore.Lifts(rule[i])) continue;', 'cloud'],   // Decide; RecloudDecide has the same line
     ['re-cloud: lift gated by DesimClear', '{\n                if (f.DesimClear == kYes && UnloadDesimCore.Lifts(rule[i])) continue;', '{\n                if (UnloadDesimCore.Lifts(rule[i])) continue;', 'cloud'],
+    ['hole: a null entry read', 'if (u != null && !object.ReferenceEquals(u, me) && !destroyed(u) && player(u)) return true;', 'if (!object.ReferenceEquals(u, me) && !destroyed(u) && player(u)) return true;', 'core'],
+    ['hole: the asked Sim holds itself', 'if (u != null && !object.ReferenceEquals(u, me) && !destroyed(u) && player(u)) return true;', 'if (u != null && !destroyed(u) && player(u)) return true;', 'core'],
+    ['hole: a destroyed entry holds', 'if (u != null && !object.ReferenceEquals(u, me) && !destroyed(u) && player(u)) return true;', 'if (u != null && !object.ReferenceEquals(u, me) && player(u)) return true;', 'core'],
+    ['hole: NPCs hold', 'if (u != null && !object.ReferenceEquals(u, me) && !destroyed(u) && player(u)) return true;', 'if (u != null && !object.ReferenceEquals(u, me) && !destroyed(u)) return true;', 'core'],
+    ['hole: nobody holds', 'if (u != null && !object.ReferenceEquals(u, me) && !destroyed(u) && player(u)) return true;', 'if (u != null && !object.ReferenceEquals(u, me) && !destroyed(u) && player(u)) return false;', 'core'],
+    ['hole retry: early', 'kHoleRetryUs = 5000000', 'kHoleRetryUs = 4999999', 'core'],
+    ['hole retry: late', 'nowUs - heldUs >= kHoleRetryUs', 'nowUs - heldUs > kHoleRetryUs', 'core'],
+    ['dead ref: a live Sim removed', 'if (!destroyed) return !listed();', '', 'core'],
+    ['dead ref: nothing removed', 'n < 16 && listed(); n++) remove();', 'n < 16 && listed(); n++) { }', 'core'],
   ];
   const arg = process.argv.find(a => a.startsWith('--range'));
   const [from, to] = arg ? (/^--range=(\d+)-(\d+)$/.exec(arg)?.slice(1).map(Number) ?? [1, 0]) : [0, muts.length - 1];

@@ -167,6 +167,7 @@ namespace Ts3Fixes
                 if (!FxGate(true, "unloaddesimfar") || !UhOn() || s == null || s.HasBeenDestroyed) return FarTake.NotAvailable;
                 FarSurfaceCore.Count(FarSurfaceCore.CAnswered);
                 if (UhTaken(s)) return FarTake.Pending;   // the scan repeats each second
+                if (UdHoleHeld(s)) return FarTake.NotAvailable;   // household in the same rabbit hole: nothing taken or counted, next pass
                 UhCount(UhOffered);
                 SimDescription d = s.SimDescription;
                 bool stub = false;

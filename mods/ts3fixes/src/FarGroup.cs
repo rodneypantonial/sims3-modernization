@@ -222,7 +222,7 @@ namespace Ts3Fixes
         static bool FsgTakeAway(Sim s, SimDescription d)
         {
             if (s == null || d == null || s.HasBeenDestroyed || IsPlayerSim(s) || IsPlayerDesc(d) || UdPlayer(s) || !ScnMayTake(s, d)) return false;
-            if (OsSitActHolds(s)) return false;
+            if (UdHoleHeld(s) || OsSitActHolds(s)) return false;
             try
             {
                 DsNote(s);

@@ -462,6 +462,7 @@ namespace Ts3Fixes
                 try { bool live = p != null && !p.HasBeenDestroyed; a = UnloadDesimCore.PlaceholderOnUnload(live, live && p.LotCurrent == lot, IsPlayerDesc(d)); }
                 catch (Exception) { a = UnloadDesimCore.kPhKeep; }   // unreadable = unknown scope: the lot stays
                 if (a == UnloadDesimCore.kPhNone) continue;
+                // no rabbit-hole hold: Sim.Placeholder is a GameObject, not a Sim, so no hole's user list can hold it
                 if (a == UnloadDesimCore.kPhTake) { try { p.Destroy(); } catch (Exception) { sFt4.Errors++; a = UnloadDesimCore.kPhKeep; } }
                 if (a == UnloadDesimCore.kPhKeep) { keep++; continue; }
                 sFt4Ph.Remove(e.Key); sUhNoPh[e.Key] = true; sFt4PhTakes++;

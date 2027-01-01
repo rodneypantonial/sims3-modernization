@@ -168,7 +168,7 @@ namespace Ts3Fixes
                     if (cars == null) continue;
                     cars.RemoveAll(c => c == null || !c.GeneratedOwnableForNpc);
                     if (cars.Count == 0) continue;   // only NPCs EA gave a spawned car
-                    if (OsSitActHolds(s)) continue;
+                    if (UdHoleHeld(s) || OsSitActHolds(s)) continue;   // before the cars go
                     foreach (CarOwnable c in cars) { s.Inventory.TryToRemove(c); c.Destroy(); sHpCarsGone++; }
                     sHpNpcsGone++;
                     DiagLine("clouded-household: npccar sim=" + s.FullName + " cars=" + cars.Count + " home=0x" + s.LotHome.LotId.ToString("X16"));

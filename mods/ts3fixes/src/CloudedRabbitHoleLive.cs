@@ -303,6 +303,7 @@ namespace Ts3Fixes
         const int kRkArmed = 9236, kRkPlayerInside = 9237, kRkKeptOther = 9238, kRkInsideNpc = 9239, kRkKeptObjects = 9240, kRkArmFailed = 9241, kRkExitPageIn = 9242, kRkErrors = 9243, kRkPagedIn = 9246, kRkPagedInSim = 9247;
 
         // null = go on (keep set armed, or no rabbit hole / switch off: whole-lot rules); else the refusal (the lot stays whole)
+        static bool sRkAwardNoted;
         static string RkBegin(Lot lot, ulong id, List<ulong> vector) { return RkBegin(lot, id, vector, false); }
         // pick = a harness pick only asks (RcPickOk): no counter, no log line
         static string RkBegin(Lot lot, ulong id, List<ulong> vector, bool pick)
@@ -314,7 +315,7 @@ namespace Ts3Fixes
             if (rhs == null || rhs.Length == 0) return null;
             bool known = true;
             List<GameObject> awardJigs = new List<GameObject>();
-            int player = 0, door = 0, unseen = 0;
+            int player = 0, door = 0, unseen = 0, award = 0;
             Dictionary<ulong, bool> keep = new Dictionary<ulong, bool>();
             Dictionary<Sim, RabbitHole> inside = new Dictionary<Sim, RabbitHole>();
             try
@@ -326,6 +327,15 @@ namespace Ts3Fixes
                     // the award ceremony's jig stays live like a door jig (docs/1003 sec. 14): EA alone destroys it
                     CityHall hall = rh as CityHall;
                     if (hall != null && hall.AwardJig != null) awardJigs.Add(hall.AwardJig);
+                    // a booked ceremony keeps the lot for its household honoree, set off or not (docs/1003 sec. 14); an NPC's may end
+                    if (hall != null && hall.CeremonyAwardInfo != null)
+                    {
+                        SimDescription who = hall.CeremonyAwardInfo.SimDesc;
+                        bool alarm = hall.IsCelebrationActive;
+                        if (CloudedRhCloudCore.AwardHolds(alarm, who != null, who != null && IsPlayerDesc(who))) award++;
+                        string note = pick || sRkAwardNoted ? null : CloudedRhCloudCore.AwardNote(alarm, who != null, id);
+                        if (note != null) { sRkAwardNoted = true; DiagLine(note); }
+                    }
                     foreach (RabbitHole h in new RabbitHole[] { rh, rh.RabbitHoleProxy })
                         if (h != null && h.ActorsUsingMe != null)
                             foreach (Sim s in h.ActorsUsingMe)
@@ -360,11 +370,11 @@ namespace Ts3Fixes
             catch (Exception) { known = false; PatchCounters()[kRkErrors]++; }
             int carry = 0;
             try { if (MtRecloudRefusal(lot) != null) carry++; } catch (Exception) { known = false; }
-            int d = CloudedRhCloudCore.Decide(true, known, player, carry, keep.Count, door);
+            int d = CloudedRhCloudCore.Decide(true, known, player + award, carry, keep.Count, door);
             int[] c = PatchCounters();
-            if (!pick && d != CloudedRhCloudCore.kCloud) c[known && player > 0 ? kRkPlayerInside : kRkKeptOther]++;
+            if (!pick && d != CloudedRhCloudCore.kCloud) c[known && player + award > 0 ? kRkPlayerInside : kRkKeptOther]++;
             if (d != CloudedRhCloudCore.kCloud)
-                return "rabbit-hole cloud kept: " + (!known ? "unknown scope" : player > 0 ? player + " household, selected or unknown-scope Sim(s) inside" : carry > 0 ? "map tag" : door > 0 ? door + " Sim(s) at the door (retry)" : "no keep set");
+                return "rabbit-hole cloud kept: " + (!known ? "unknown scope" : player > 0 ? player + " household, selected or unknown-scope Sim(s) inside" : award > 0 ? "household, selected or unknown-scope award ceremony booked" : carry > 0 ? "map tag" : door > 0 ? door + " Sim(s) at the door (retry)" : "no keep set");
             sRkKeep = keep; sRkInside = inside;
             CloudedRhCloudCore.Trim(vector, keep);
             if (pick) return null;

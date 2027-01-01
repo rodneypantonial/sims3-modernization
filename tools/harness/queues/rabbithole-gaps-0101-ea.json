@@ -54,7 +54,7 @@
     },
     {
       "id": "rhcloud-award-jig",
-      "note": "[est 40 min] City Hall's award jig with a live ceremony (ceremony FORCED by AwardKeepCheck setup): cloud City Hall far and unseen, page in. PASS: out with no refusal over the jig, back census=equal within 30 s, no lag=view, the same jig exactly once, no step of 200 ms or more. FAIL: refused, slow, census differs, jig lost, replaced or doubled, long step. HOLLOW: no jig after setup, ceremony ended early, lot pick missed. All pins OPEN (ts3agent must contain rh_jig).",
+      "note": "[est 25 min] City Hall with a booked household award ceremony (FORCED by AwardKeepCheck setup for the active Sim, not set off): re-cloud asked. PASS: refused 'household, selected or unknown-scope award ceremony booked', no 'without alarm' or 'honoree unknown' line, jig exactly once. FAIL: lot goes out, other household reason, jig lost or doubled. HOLLOW: no jig after setup, lot pick missed. All pins OPEN (ts3agent must contain rh_jig).",
       "asi": "game-copy/ts3native.asi.OPEN-ea169",
       "iniBase": "game-copy/ts3native.ini.OPEN-ea169",
       "fixesPackage": "game-copy/ts3fixes.package.OPEN-ea169",
@@ -82,9 +82,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedKeepObjects(, |$)": 1,
         "clouded: born version [0-9]+ Born=1 SaveLoad=[0-9]+ Verbose=[0-9]+ KeepObjects=1 RabbitHoleCloud=1: ": 1,
-        "recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ": 1,
-        "recloud in lot=0x[0-9A-F]{16} census=equal ": 1,
-        "recloud stage=done .*max-step-us=[1-9][0-9]*": 1
+        "rabbit-hole cloud kept: household, selected or unknown-scope award ceremony booked": 1
       },
       "logForbid": {
         "^FAIL\\b": 0,
@@ -94,7 +92,9 @@
         "cloudedborn: .* threw": 0,
         "[/]Users[/][^<]": 0,
         "recloud stage=done .*max-step-us=([2-9][0-9]{5}|[0-9]{7,}) ": 0,
-        "recloud-auto: step max us=([2-9][0-9]{5}|[1-9][0-9]{6,}) at=": 0
+        "recloud-auto: step max us=([2-9][0-9]{5}|[1-9][0-9]{6,}) at=": 0,
+        "recloud rh award record without alarm, not held": 0,
+        "recloud rh award honoree unknown, held": 0
       }
     },
     {
@@ -321,6 +321,30 @@
       ],
       "noMatch": [
         "recloud: recloud refused lot=0x6C11001B182E9ED0: near the camera"
+      ]
+    },
+    "rabbit-hole cloud kept: household, selected or unknown-scope award ceremony booked": {
+      "match": [
+        "ts3fixes: recloud refused lot=0x6C11001B182E9ED0: rabbit-hole cloud kept: household, selected or unknown-scope award ceremony booked"
+      ],
+      "noMatch": [
+        "ts3fixes: recloud refused lot=0x6C11001B182E9ED0: map tag"
+      ]
+    },
+    "recloud rh award record without alarm, not held": {
+      "match": [
+        "ts3fixes: recloud rh award record without alarm, not held lot=0x6C11001B182E9ED0"
+      ],
+      "noMatch": [
+        "ts3fixes: recloud rh award honoree unknown, held lot=0x6C11001B182E9ED0"
+      ]
+    },
+    "recloud rh award honoree unknown, held": {
+      "match": [
+        "ts3fixes: recloud rh award honoree unknown, held lot=0x6C11001B182E9ED0"
+      ],
+      "noMatch": [
+        "ts3fixes: recloud rh award record without alarm, not held lot=0x6C11001B182E9ED0"
       ]
     }
   }

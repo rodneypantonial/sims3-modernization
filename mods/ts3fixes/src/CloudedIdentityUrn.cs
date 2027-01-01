@@ -83,6 +83,7 @@ namespace Ts3Fixes
             if (r == CloudedIdentityCore.kGhostWait) return false;
             if (r == CloudedIdentityCore.kGhostDesim)
             {
+                if (UdHoleHeld(w.G)) return false;   // still waiting, not marked Faded
                 try { if (w.G.InteractionQueue != null) w.G.InteractionQueue.CancelAllInteractions(); } catch (Exception) { }   // EA's cancel path, ghost actions too
                 UdFade(w.G);   // UnloadDesim: reset + EA fade-and-destroy; the description is not disposed
                 w.Faded = true; sCiGhostDesim++;

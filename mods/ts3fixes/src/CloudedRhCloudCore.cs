@@ -30,12 +30,32 @@ namespace Ts3Fixes
         // the take-out went on with NPCs at the door that held nothing (unseen): one line, so a job can tell the rule ran
         public static string DoorNote(int unseen, ulong lot) { return unseen > 0 ? "recloud rh door npc=" + unseen + " unseen, not held lot=0x" + lot.ToString("X16") : null; }
 
+        // a booked award ceremony: unknown honoree counts as household. alarm = EA's ceremony alarm is set: a record without it
+        // (CityHall.ImportContent makes one) can never happen, so it holds nothing
+        public static bool AwardHolds(bool alarm, bool known, bool player) { return alarm && (!known || player); }
+
+        // one line per session for a record a job or a player log must explain: no alarm (released) or no honoree (kept)
+        public static string AwardNote(bool alarm, bool known, ulong lot)
+        {
+            if (alarm && known) return null;
+            return "recloud rh award " + (alarm ? "honoree unknown, held" : "record without alarm, not held") + " lot=0x" + lot.ToString("X16");
+        }
+
         // page-in, first try (docs/370 §22 exact count): a Sim standing on the lot is in the native vector but is no foreign object;
         // left in, every first try fails until the 60 settle waits run out. kept ids are already off the count.
         public static int WithoutSims(int beside, ulong[] ids, int n, Predicate<ulong> isSim, Predicate<ulong> kept)
         {
             for (int i = 0; i < n; i++) if (!kept(ids[i]) && isSim(ids[i])) beside--;
             return beside;
+        }
+
+        // page-in, first try: nothing but Sims beside the kept ids (an object without its script yet is no Sim: it counts against this).
+        // Read off the ids alone, not the native counts: the exact-count rule cannot pass a lot with no placeholder, pond or spawn.
+        public static bool OnlySims(ulong[] ids, int n, Predicate<ulong> isSim, Predicate<ulong> kept)
+        {
+            int sims = 0;
+            for (int k = 0; k < n; k++) if (!kept(ids[k])) { if (!isSim(ids[k])) return false; sims++; }
+            return sims > 0;
         }
 
         // Live scan and page-out: may this Sim be left out of "a Sim is on the lot / refers to the lot"? Only an NPC on a rabbit hole's
@@ -145,3 +165,7 @@ namespace Ts3Fixes
 // mutant: ["exit of a live lot pages in","rowOut && (player || seen)","(player || seen)"]
 // mutant: ["household exit waits","(player || seen)","(seen)"]
 // mutant: ["left can go negative","keptLive > 0 && onLot >= keptLive ?","keptLive > 0 ?"]
+// mutant: ["an NPC award holds","return alarm && (!known || player);","return alarm;"]
+// mutant: ["an award record without its alarm holds","return alarm && (!known || player);","return !known || player;"]
+// mutant: ["an unsure award record is not logged","if (alarm && known) return null;","return null;"]
+// mutant: ["an unknown honoree lets go","return !known || player;","return player;"]

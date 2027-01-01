@@ -593680,11 +593680,11 @@
   },
   {
     "id": "rhcloud-award-jig-sv-0101",
-    "bug": "City Hall's award jig (CityHall.AwardJig) must neither refuse nor delay clouding, nor be lost or doubled",
+    "bug": "a booked household award ceremony (honoree not set off) must keep City Hall loaded; its jig (CityHall.AwardJig) stays, once",
     "fix": "ts3fixes CloudedRabbitHoleLive.cs RkBegin keeps hall.AwardJig live (docs/1003 sec. 14)",
     "save": "menu",
-    "note": "NOT RUN (2027-01-01). RabbitHoleCloud=1. The award ceremony is FORCED (AwardKeepCheck setup). Ceremony and jig first, then City Hall out (far, unseen) and back.",
-    "expect": "City Hall whole on the first try, census=equal, the same award jig exactly once",
+    "note": "NOT RUN (2027-01-01). RabbitHoleCloud=1. The award ceremony is FORCED (AwardKeepCheck setup) for the active (household) Sim, who is never sent. Ceremony and jig first, then a City Hall re-cloud is asked and must be refused. The jig through a page-in is job rhcloud-award-jig-out.",
+    "expect": "refused for the award ceremony reason, no award note line, the same award jig exactly once",
     "regexCases": {
       "cloudedborn: status left [0-9]+ marks [1-9]": {
         "match": [
@@ -593711,16 +593711,6 @@
           "recloud-auto: on"
         ]
       },
-      "^recloud: recloud out lot={{hex16:LOT}} objects=[1-9][0-9]* ": {
-        "match": [
-          "recloud: recloud out lot={{hex16:LOT}} objects=40 census=0x1A2B3C4D same=0 kept=3"
-        ],
-        "noMatch": [
-          "recloud: recloud out lot=0x08F300536B484CF0 objects=40 census=0x1",
-          "recloud: recloud refused lot=0x6C11001B182E9ED0: map tag",
-          "recloud: recloud out lot=0x6C11001B182E9ED0 objects=0 census=0x1"
-        ]
-      },
       "^\\[\\{[^{}]*\\}\\]$": {
         "match": [
           "[{\"id\":\"5\",\"name\":\"City Hall\",\"type\":\"community:None\"}]"
@@ -593730,45 +593720,12 @@
           "[{\"id\":\"5\",\"name\":\"City Hall\"},{\"id\":\"6\",\"name\":\"City Hall Park\"}]"
         ]
       },
-      "^recloud: in asked 1 started 1 ": {
-        "match": [
-          "recloud: in asked 1 started 1 pending 1 deferred 0"
-        ],
-        "noMatch": [
-          "recloud: in asked 1 started 0 pending 0 deferred 0"
-        ]
-      },
-      "^log_match: ts3fixes: recloud in lot={{hex16:LOT}} census=equal ": {
-        "match": [
-          "log_match: ts3fixes: recloud in lot={{hex16:LOT}} census=equal objects=2/2"
-        ],
-        "noMatch": [
-          "log_match: ts3fixes: recloud in lot={{hex16:LOT}} census=differs objects=1/2",
-          "log_match: none"
-        ]
-      },
       "^log_match: none$": {
         "match": [
           "log_match: none"
         ],
         "noMatch": [
-          "log_match: cloudedborn: settled lot={{hex16:LOT}} tries=1 lag=view why=x"
-        ]
-      },
-      "ts3fixes: recloud in lot={{hex16:LOT}} census=equal ": {
-        "match": [
-          "ts3fixes: recloud in lot={{hex16:LOT}} census=equal objects=2/2"
-        ],
-        "noMatch": [
-          "ts3fixes: recloud in lot={{hex16:LOT}} census=differs objects=1/2"
-        ]
-      },
-      "cloudedborn: settled lot={{hex16:LOT}} .*lag=view": {
-        "match": [
-          "cloudedborn: settled lot={{hex16:LOT}} tries=1 lag=view why=x"
-        ],
-        "noMatch": [
-          "cloudedborn: settled lot={{hex16:LOT}} tries=1 lag=sims why=x"
+          "log_match: ts3fixes: recloud rh award record without alarm, not held lot=0x6C11001B182E9ED0"
         ]
       },
       "\\(retry\\)|in use|interaction targets|REFUSED busy|a Sim|near a household Sim|near the camera|sliced-loading|a role, situation or service refers|near the selected Sim|a route ends on or crosses|changed between the first and the second mark": {
@@ -593796,18 +593753,6 @@
           "rh_jig lot=0x0000000000000005 jig=0x00000000000000AB n=1 users=0 verdict=ok"
         ]
       },
-      "^rh_jig lot={{hex16:LOT}} jig=0x[0-9A-F]{16} n=[0-9]+ users=[0-9]+ verdict=(ok|none|other|count)$": {
-        "match": [
-          "rh_jig lot={{hex16:LOT}} jig=0x00000000000000AB n=1 users=0 verdict=ok",
-          "rh_jig lot={{hex16:LOT}} jig=0x00000000000000AB n=2 users=0 verdict=count",
-          "rh_jig lot={{hex16:LOT}} jig=0x00000000000000AB n=0 users=0 verdict=none",
-          "rh_jig lot={{hex16:LOT}} jig=0x00000000000000AB n=1 users=0 verdict=other"
-        ],
-        "noMatch": [
-          "rh_jig lot={{hex16:LOT}} jig=0x00000000000000AB n=1 users=0 verdict=closed",
-          "rh_jig lot=0x0000000000000005 jig=0x00000000000000AB n=1 users=0 verdict=ok"
-        ]
-      },
       "verdict=ok$": {
         "match": [
           "rh_jig lot={{hex16:LOT}} jig=0x00000000000000AB n=1 users=0 verdict=ok"
@@ -593817,15 +593762,6 @@
           "rh_jig lot={{hex16:LOT}} jig=0x00000000000000AB n=0 users=0 verdict=none"
         ]
       },
-      "recloud refused lot={{hex16:LOT}}: .*(jig|in use|interaction targets)": {
-        "match": [
-          "recloud refused lot={{hex16:LOT}}: interaction targets",
-          "recloud refused lot={{hex16:LOT}}: in use"
-        ],
-        "noMatch": [
-          "recloud refused lot={{hex16:LOT}}: near the camera"
-        ]
-      },
       "^setup ok: ceremony open True": {
         "match": [
           "setup ok: ceremony open True, mayor made later by a one-shot task"
@@ -593833,6 +593769,41 @@
         "noMatch": [
           "setup ok: ceremony open False, mayor made later by a one-shot task",
           "awardkeep check: CreateCelebration refused"
+        ]
+      },
+      "^recloud: recloud out lot=|rabbit-hole cloud kept: (household|[0-9]+ household)": {
+        "match": [
+          "recloud: recloud out lot={{hex16:LOT}} objects=40 census=0x1",
+          "recloud: recloud refused lot={{hex16:LOT}}: rabbit-hole cloud kept: household, selected or unknown-scope award ceremony booked",
+          "recloud: recloud refused lot={{hex16:LOT}}: rabbit-hole cloud kept: 1 household, selected or unknown-scope Sim(s) inside"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot={{hex16:LOT}}: map tag"
+        ]
+      },
+      "^recloud: recloud refused lot={{hex16:LOT}}: rabbit-hole cloud kept: household, selected or unknown-scope award ceremony booked$": {
+        "match": [
+          "recloud: recloud refused lot={{hex16:LOT}}: rabbit-hole cloud kept: household, selected or unknown-scope award ceremony booked"
+        ],
+        "noMatch": [
+          "recloud: recloud out lot={{hex16:LOT}} objects=40 census=0x1",
+          "recloud: recloud refused lot={{hex16:LOT}}: rabbit-hole cloud kept: 1 household, selected or unknown-scope Sim(s) inside"
+        ]
+      },
+      "recloud rh award record without alarm, not held": {
+        "match": [
+          "ts3fixes: recloud rh award record without alarm, not held lot=0x6C11001B182E9ED0"
+        ],
+        "noMatch": [
+          "ts3fixes: recloud rh award honoree unknown, held lot=0x6C11001B182E9ED0"
+        ]
+      },
+      "recloud rh award honoree unknown, held": {
+        "match": [
+          "ts3fixes: recloud rh award honoree unknown, held lot=0x6C11001B182E9ED0"
+        ],
+        "noMatch": [
+          "ts3fixes: recloud rh award record without alarm, not held lot=0x6C11001B182E9ED0"
         ]
       }
     },
@@ -594204,7 +594175,7 @@
             "recloud:{{hex:LOT}}"
           ]
         },
-        "note": "cloud the rabbit hole lot; retried on transient refusals",
+        "note": "ask City Hall out; retried on transient refusals until it goes out (wrong) or a household reason refuses",
         "until": {
           "cmd": "reflect_call",
           "args": {
@@ -594216,7 +594187,7 @@
           "all": [
             {
               "path": "",
-              "matches": "^recloud: recloud out lot={{hex16:LOT}} objects=[1-9][0-9]* "
+              "matches": "^recloud: recloud out lot=|rabbit-hole cloud kept: (household|[0-9]+ household)"
             }
           ],
           "retryOn": {
@@ -594240,7 +594211,7 @@
             },
             "maxS": 240
           },
-          "hollow": "City Hall never went out (see the last recloud-poll answer for the rule)"
+          "hollow": "no household answer and never out (see the last recloud-poll answer for the rule)"
         }
       },
       {
@@ -594251,24 +594222,22 @@
             "recloud-poll"
           ]
         },
-        "mustMatch": "^recloud: recloud out lot={{hex16:LOT}} objects=[1-9][0-9]* ",
-        "note": "the lot that went out is the rabbit hole lot"
+        "mustMatch": "^recloud: recloud refused lot={{hex16:LOT}}: rabbit-hole cloud kept: household, selected or unknown-scope award ceremony booked$",
+        "note": "refused by the booked household ceremony (went out, or another household reason: FAIL)"
       },
       {
         "cmd": "log_match",
         "args": {
-          "match": "recloud refused lot={{hex16:LOT}}: .*(jig|in use|interaction targets)"
+          "match": "recloud rh award record without alarm, not held"
         },
-        "mustMatch": "^log_match: none$",
-        "note": "no refusal or wait because of the jig (or any object in use)"
+        "mustMatch": "^log_match: none$"
       },
       {
-        "cmd": "rh_jig",
+        "cmd": "log_match",
         "args": {
-          "mode": "check"
+          "match": "recloud rh award honoree unknown, held"
         },
-        "mustMatch": "^rh_jig lot={{hex16:LOT}} jig=0x[0-9A-F]{16} n=[0-9]+ users=[0-9]+ verdict=(ok|none|other|count)$",
-        "hollow": "the ceremony had ended while City Hall was out"
+        "mustMatch": "^log_match: none$"
       },
       {
         "cmd": "rh_jig",
@@ -594276,64 +594245,7 @@
           "mode": "check"
         },
         "mustMatch": "^rh_jig lot={{hex16:LOT}} jig=0x[0-9A-F]{16} n=1 users=[0-9]+ verdict=ok$",
-        "note": "same jig, exactly once, while City Hall was out"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud-in:{{hex:LOT}}"
-          ]
-        },
-        "mustMatch": "^recloud: in asked 1 started 1 ",
-        "note": "request the page-in"
-      },
-      {
-        "cmd": "log_match",
-        "args": {
-          "match": "ts3fixes: recloud in lot={{hex16:LOT}} census=equal "
-        },
-        "mustMatch": "^log_match: ts3fixes: recloud in lot={{hex16:LOT}} census=equal ",
-        "until": {
-          "cmd": "log_match",
-          "args": {
-            "match": "ts3fixes: recloud in lot={{hex16:LOT}} census=equal "
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "census=equal"
-            }
-          ],
-          "everyS": 2,
-          "maxS": 30
-        },
-        "note": "loaded whole within 30 s of the request: measured page-ins in docs take 0.2-0.3 s of work, 30 s is about 100x that and absorbs polling and a busy machine, while a wait on a retry or a stall runs past it"
-      },
-      {
-        "cmd": "log_match",
-        "args": {
-          "match": "cloudedborn: settled lot={{hex16:LOT}} .*lag=view"
-        },
-        "mustMatch": "^log_match: none$",
-        "note": "first try: a settled line with lag=view prints only after an earlier failed try"
-      },
-      {
-        "cmd": "rh_jig",
-        "args": {
-          "mode": "check"
-        },
-        "mustMatch": "^rh_jig lot={{hex16:LOT}} jig=0x[0-9A-F]{16} n=[0-9]+ users=[0-9]+ verdict=(ok|none|other|count)$",
-        "hollow": "the ceremony had ended after the page-in"
-      },
-      {
-        "cmd": "rh_jig",
-        "args": {
-          "mode": "check"
-        },
-        "mustMatch": "^rh_jig lot={{hex16:LOT}} jig=0x[0-9A-F]{16} n=1 users=[0-9]+ verdict=ok$",
-        "note": "same jig, exactly once, after the page-in"
+        "note": "same jig, exactly once, after the refusal"
       }
     ]
   },
@@ -595003,7 +594915,7 @@
     "fix": "ts3fixes CloudedRabbitHoleLive.cs RkBegin + CloudedRhCloudCore.DoorHolds",
     "save": "menu",
     "note": "NOT RUN (2027-01-01). RabbitHoleCloud=1. City Hall: camera far, the visit of an NPC inside is cancelled (FORCED exit), re-cloud asked while it is at the door.",
-    "expect": "lot out with no \"at the door (retry)\", back census=equal, the NPC description exactly once",
+    "expect": "lot out with no \"at the door (retry)\", back census=equal, the NPC description exactly once; asked out again after the NPC was faded, the lot goes out (no dead user left on the rabbit hole)",
     "regexCases": {
       "recloud rh door npc=[1-9][0-9]* unseen, not held lot={{hex16:LOT}}(?:(?!recloud rh-keep lot={{hex16:LOT}} )[\\s\\S])*recloud rh-keep lot={{hex16:LOT}} (?![\\s\\S]*recloud rh-keep lot={{hex16:LOT}} )": {
         "match": [
@@ -595124,6 +595036,39 @@
         "noMatch": [
           "rh_door who sim=0x0000000000000001 desc=0 live=0 verdict=bad",
           "rh_door who sim=0x0000000000000001 desc=2 live=1 verdict=bad"
+        ]
+      },
+      "^log_match: .*clouded-desim: fade sim=": {
+        "match": [
+          "log_match: ts3fixes: clouded-desim: fade sim=Some One kind=npc stash=0"
+        ],
+        "noMatch": [
+          "log_match: none"
+        ]
+      },
+      "clouded-desim: fade sim=": {
+        "match": [
+          "ts3fixes: clouded-desim: fade sim=Some One kind=npc stash=0"
+        ],
+        "noMatch": [
+          "ts3fixes: clouded-desim: fade refused sim=Some One why=save hook"
+        ]
+      },
+      "^recloud: recloud out lot=|rabbit-hole cloud kept: [0-9]+ household, selected or unknown-scope Sim\\(s\\) inside": {
+        "match": [
+          "recloud: recloud out lot={{hex16:LOT}} objects=40 census=0x1",
+          "recloud: recloud refused lot={{hex16:LOT}}: rabbit-hole cloud kept: 1 household, selected or unknown-scope Sim(s) inside"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot={{hex16:LOT}}: page-in check in flight (retry)"
+        ]
+      },
+      "recloud rh-keep lot={{hex16:LOT}} [\\s\\S]*recloud rh-keep lot={{hex16:LOT}} ": {
+        "match": [
+          "ts3fixes: recloud rh-keep lot={{hex16:LOT}} kept=3 inside-npc=0\nx\nts3fixes: recloud rh-keep lot={{hex16:LOT}} kept=3 inside-npc=0\n"
+        ],
+        "noMatch": [
+          "ts3fixes: recloud rh-keep lot={{hex16:LOT}} kept=3 inside-npc=0\n"
         ]
       }
     },
@@ -595570,6 +595515,73 @@
         "mustMatch": "^log_match: .*recloud rh-keep lot={{hex16:LOT}} ",
         "hollow": "the lot went out without the unseen-door line: the NPC had left the door when the take-out looked",
         "note": "the last take-out of this lot decided with an unseen NPC at the door"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "clouded-desim: fade sim="
+        },
+        "mustMatch": "^log_match: .*clouded-desim: fade sim=",
+        "hollow": "no NPC was faded, nothing to prove about a dead reference",
+        "note": "the NPC at the door was faded"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:{{hex:LOT}}"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: recloud out lot=|rabbit-hole cloud kept: [0-9]+ household, selected or unknown-scope Sim\\(s\\) inside"
+            }
+          ],
+          "retryOn": {
+            "path": "",
+            "matches": "\\(retry\\)|REFUSED busy",
+            "maxS": 420,
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "recloud:{{hex:LOT}}"
+              ]
+            }
+          },
+          "everyS": 5,
+          "maxS": 480,
+          "hollow": "second re-cloud never went out and gave no inside answer"
+        },
+        "note": "same lot out again: a dead reference left by the fade would count as a household Sim inside"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-poll"
+          ]
+        },
+        "mustMatch": "^recloud: recloud out lot={{hex16:LOT}} objects=[1-9][0-9]* ",
+        "note": "FAIL: \"Sim(s) inside\" with no household Sim at City Hall"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "recloud rh-keep lot={{hex16:LOT}} [\\s\\S]*recloud rh-keep lot={{hex16:LOT}} "
+        },
+        "mustMatch": "^log_match: .*recloud rh-keep lot={{hex16:LOT}} "
       }
     ]
   },
