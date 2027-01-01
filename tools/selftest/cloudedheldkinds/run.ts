@@ -63,7 +63,7 @@ if (process.argv.includes('--mutate')) {
     ['if (state == "WaitToRoute" || state == "RouteToLot")', 'if (true)'],
     ['teens > 0 ||', ''], ['|| curfew', ''], ['if (household)', 'if (false)'], ['if (seen)', 'if (false)'], ['if (inCar)', 'if (false)'], ['minutes >= limit', 'minutes > limit'],
     ['minutes >= limit ? null :', 'true ? null :'], ['return teenPlan;', 'return null;'], ['if (teen) return', 'if (false) return'], ['burglar ? "burglar" : null', 'null'], ['leaveMinutes < limit', 'true'], ['if (state == null) return', 'if (false) return'],
-    ['state == "RoundUpTeens" ||', ''], ['state == "BringTeensHome" ||', ''], ['|| state == "LectureTeen"', ''], ['if (state == "Leave")', 'if (false)'],
+    ['state == "RoundUpTeens" ||', ''], ['state == "BringTeensHome" ||', ''], ['|| state == "LectureTeen"', ''], ['state == "Leave" &&', ''],
     ['sinceMin >= 0 &&', ''], ['&& sinceMin < kBackMin', ''], ['"," + KindName(kind) + ","', 'KindName(kind)'], ['.ToLowerInvariant()', ''], ['.Replace(" ", "")', ''],
   ];
   let killed = 0; const alive: string[] = [];

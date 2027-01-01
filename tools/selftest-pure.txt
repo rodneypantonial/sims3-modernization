@@ -951,3 +951,6 @@ tools/harness/audit/dead-switch.ts PURE
 tools/harness/recloud-auto.ts PURE
 tools/harness/audit/lint-wait.ts PURE
 tools/selftest/othersims-off/run.ts PURE
+tools/harness/pagein-share.ts PURE
+tools/selftest/cloudedmodevents/run.ts PURE
+tools/selftest/othersims-core/run.ts PURE

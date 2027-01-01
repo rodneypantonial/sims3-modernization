@@ -10,6 +10,9 @@ Not run in game.
 - The officer's own household and in-sight tests still stop the cancel, as before.
 - ts3fixes and ts3agent compile for 167 and 169; ts3fixes has 0 unresolved refs.
 
+- savekept: duplicate `MuDue` stub removed. `tools/selftest-pure.txt`: pagein-share, cloudedmodevents and othersims-core listed PURE (no clock read; they read repo files and write only their own build/selftest output). cloudedheldkinds: stale `Leave` mutant replaced, 70 killed.
+- Suite results: `C:/ts3wt/_selftest-logs/join2-finish/res.txt` (its rc=1 for cloudedheldkinds --mutate is from before the mutant fix).
+
 ## Left
 1. Fast-forward merge/clouding-join2-0101.
 2. Game run.
