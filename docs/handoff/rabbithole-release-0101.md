@@ -55,3 +55,12 @@ fixes-require, test-audit.
    maintain that handle. Log lines `recloud rh award record without alarm, not held lot=0x..` or
    `... honoree unknown, held ...` (first such record per session). Jobs must prove: a booked household ceremony still
    refuses with `household, selected or unknown-scope award ceremony booked`; neither new line appears for it.
+3. Dead user reference: UNDECIDED, no change (stopped at the context limit). [verified by reading] `UdFade` calls
+   `SetObjectToReset`, then `FadeOut(false, true)`; our code removes nothing from `ActorsUsingMe`. [inferred, method
+   names only, EA 1.69 `Sims3GameplaySystems.il`] a rabbit hole adds users in `AnimateEnterRabbitHole` (near line 113159)
+   and removes them in `AnimateExitRabbitHole` (near 113607); whether a reset or cancel reaches the removal is not read.
+   Next: IL of those two methods and of the rabbit hole interaction's `Cleanup` / reset path, also for a leaving NPC.
+   In-game decider: after `clouded-desim: fade sim=<unseen NPC at the door>`, ask the same lot out again. A dead
+   reference answers `rabbit-hole cloud kept: 1 household, selected or unknown-scope Sim(s) inside` with no household
+   Sim there; `recloud rh-keep lot=0x..` means the list was clean. Jobs must also read the list for a destroyed Sim
+   before saving (`recloud-rhout` skips destroyed Sims today, so it cannot show one).
