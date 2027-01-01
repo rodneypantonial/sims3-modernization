@@ -1,7 +1,7 @@
 {
-  "note": "Rerun: the record index and pick list left by an earlier job made game 1 a non-measuring load, so no list was written; they are cleared before launch. Count only (RecordSkip player path): records and serialized record bytes skipped. New game 1 (first visit) writes the list, new game 2 skips. No save. Needs builds ts3native.asi / ts3fixes.package .recskip-player-1224. Read \"pick-written rows= bytes=\" and \"recskip: player skipped= ... bytes=\". Not armed. gateBranch removed: pins the gated set follow-up-fold-1224 (gate PASS 955fc05bdd)",
-  "agentPackage": "game-copy/ts3agent.package.follow-up-fold-1224",
-  "edition": "steam",
+  "note": "Rerun: the record index and pick list left by an earlier job made game 1 a non-measuring load, so no list was written; they are cleared before launch. Count only (RecordSkip player path): records and serialized record bytes skipped. New game 1 (first visit) writes the list, new game 2 skips. No save. Read \"pick-written rows= bytes=\" and \"recskip: player skipped= ... bytes=\". Not armed. EA 1.69. Pins OPEN: repin all four and the version line to the final EA set before the run.",
+  "agentPackage": "game-copy/ts3agent.package.OPEN",
+  "edition": "ea",
   "rewind": "off",
   "regexCases": {
     "^FAIL\\b": {
@@ -98,6 +98,14 @@
       "noMatch": [
         "clouded: recskip open rows=0 measured=0 skipped=0 outstanding=0 mismatch=0 layer-ms=0 skipped-bytes=0"
       ]
+    },
+    "^ts3native OPEN ": {
+      "match": [
+        "ts3native OPEN x"
+      ],
+      "noMatch": [
+        "ts3native 0.36.376-followfold1224b x"
+      ]
     }
   },
   "independentJobs": true,
@@ -108,9 +116,9 @@
     {
       "id": "recskip-count-1224",
       "note": "count records and bytes skipped",
-      "asi": "game-copy/ts3native.asi.follow-up-fold-1224",
-      "iniBase": "game-copy/ts3native.ini.follow-up-fold-1224",
-      "fixesPackage": "game-copy/ts3fixes.package.follow-up-fold-1224",
+      "asi": "OPEN",
+      "iniBase": "OPEN",
+      "fixesPackage": "OPEN",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -130,7 +138,8 @@
         "recskip: player list lots=[1-9][0-9]* records=[1-9][0-9]* written=[1-9]": 1,
         "recskip: player skipped=[1-9]\\d* pagedin=\\d+ rejected=\\d+ left=\\d+ bytes=\\d+": 1,
         "clouded: recskip world .* index rows [1-9][0-9]* pick [1-9]": 1,
-        "clouded: recskip open rows=[1-9][0-9]* .*skipped-bytes=\\d+": 2
+        "clouded: recskip open rows=[1-9][0-9]* .*skipped-bytes=\\d+": 2,
+        "^ts3native OPEN ": 1
       },
       "logForbid": {
         "^FAIL\\b": 0,
@@ -145,7 +154,9 @@
         "ts3native/lw/clouded/skip",
         "ts3native/lw/clouded/recskip"
       ],
-      "rerunOf": "recskip-count-1224"
+      "rerunOf": "recskip-count-1224",
+      "pinReason": "OPEN: final EA set",
+      "recloudAuto": true
     }
   ],
   "repin": false

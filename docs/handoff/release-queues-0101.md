@@ -10,7 +10,7 @@ It writes gateBranch `fold/clouding-final-1231`: change `GATE` in the tool if th
 
 Minutes: m = taken from the old plan (measured median, note estimate or history), e = queue note estimate, L = time limit (no estimate exists, the real time is shorter).
 
-## Chains, EA 1.69, this laptop: 102 jobs, 2202 min
+## Chains, EA 1.69, this laptop: 104 jobs, 2202 min plus chain 12 (2 jobs, no estimate)
 
 | chain | queue | jobs | min | proves | pin |
 |---|---|---|---|---|---|
@@ -40,10 +40,11 @@ Minutes: m = taken from the old plan (measured median, note estimate or history)
 | 9 (186 min, 9 jobs) | old chain 6: rabbithole-resort, proof-three, slcancel-leftover, resort-guests | 9 | 186 m | late proofs | final |
 | 10 (172 min, 9 jobs) | old chain 7: visit-home-rerun1, clouding-off-l1-rerun1, alarmcarry | 6 | 118 m | late proofs | final |
 | 10 | recloud-gap-detach-1231-ea | 3 jobs | 54 e | gap detach, ships off | final |
-| 11 (50 min, 2 jobs, last) | proof-routetied-cancel-0101-ea | sv-proof-routecancel, sv-proof-tiedcancel | 50 e (limit 110 each) | route and tied cancel; both switches ship off, the repros set them to true and read them | final |
+| 11 (50 min, 2 jobs) | proof-routetied-cancel-0101-ea | sv-proof-routecancel, sv-proof-tiedcancel | 50 e (limit 110 each) | route and tied cancel; both switches ship off, the repros set them to true and read them | final |
+| 12 (2 jobs, last, no estimate) | clouding-recskip-count-rerun1-1224, clouding-recskip-gates-rerun1-1224 | recskip-count-1224, recskip-gates-1224 | limit 45 each | records skipped on a new game, and the page-in gates of the player paths; RecordSkip ships off, the jobs set it on | OPEN |
 
-Not in the chains, by hand: clouding-recskip-count-rerun1-1224 and -gates-rerun1-1224 (2 jobs, limit 45 each) need EA pins, a trigger setting
-and a dialog window of at most 900 s (audit V dead-switch, fix-missing, dialog-window).
+Chain 12: pins and the version line `^ts3native OPEN ` are OPEN, repin them to the final EA set. The audit proposes a longer limit (all allowed
+waits add up to 91 and 106 min, limit 45).
 Open work (recskip, Steam travel, FloorOwnerScrub queues): `release-gaps-0101.md`.
 
 ## Steam 1.67, Alienware: 13 jobs in existing queues, all need the final Steam set (asi, ini, fixes, agent)
@@ -81,7 +82,7 @@ Plus one run without a queue on this branch and the Build mode queues:
   The repin removes them. All other EA plan queues: 0.
 - V fixed: dead-switch in the two frozen matrices and the three Steam lot queues (reason copied from the EA twins); wait-progress and log-match-none
   in repro clouded-frozen-requeue-bp (stall limit 270 s; a report-only step that could not fail is gone, its line stays in ts3native.log).
-- V left: dead-switch in jig-reload-ab-1231 (5) and retry-refs-1231-steam167 (1): the Alienware must say on or off. The recskip queues, see above.
+- V left: dead-switch in jig-reload-ab-1231 (5) and retry-refs-1231-steam167 (1): the Alienware must say on or off.
 - J, not judged: require-stricter release-1-matrix-ea 1, release-5-misc-ea 1, clouding-off-l1-rerun1 1, recloud-gap-detach 1; older-lines release-5-misc-ea 1;
   pending-once reload-world-1229-ea 1; pending-trigger frozen-requeue-contract-r7 1; recloud-unread recloud-gap-detach 2; one chain budget line.
 

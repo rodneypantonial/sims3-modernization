@@ -1,7 +1,6 @@
 # Release gaps 0101: handoff (2027-01-01)
 
-Branch `bugfix/release-gaps-0101` from c57228f05c, worktree `C:/ts3wt/release-gaps-0101`. Stopped at the context limit.
-Sections 1 and 2 are done; 4, 6 and 3 are not started, in that order. Plan and chain table: `release-queues-0101.md`.
+Branch `bugfix/release-gaps-0101` from c57228f05c, worktree `C:/ts3wt/release-gaps-0101`. All sections are done, nothing was run in game. Plan and chain table: `release-queues-0101.md`.
 
 ## Done
 - Point 4: proof-routetied-cancel-0101-ea is in the chain table as chain 11.
@@ -13,6 +12,8 @@ Sections 1 and 2 are done; 4, 6 and 3 are not started, in that order. Plan and c
 ### 1. `--recloud-auto` and rerun6: DONE in 8eaa8d3375, not run in game
 - save-matrix.ts: `autoOuts`, `autoOut` (pure, self-checked) and `waitAuto`, called first thing in `putOut`. 4 mutants, all killed.
 - Limit: the census is taken at the start of the wait, so an object that ends while the clock runs (up to 600 s) can give a false FAIL.
+  Not fixed, not a small change: the trigger logs nothing before its out line, and a census polled while a lot goes out can already miss objects (a
+  false PASS). It needs a census at the commit in the product, or ids in its log.
 - Queue rerun6 is Steam only. Pins are old (join-1230, keepclear-1230): replace all four and the `0[.]36[.]377-v037into` line in logRequire and
   regexCases. The dry run stops at 12 missing files for those pins, nothing else.
 - The note named switches the jobs turn off, which gave two V dead-switch rows; the note is reworded.
@@ -24,31 +25,21 @@ Sections 1 and 2 are done; 4, 6 and 3 are not started, in that order. Plan and c
   [inferred: that path was not read in game; the smoke stops in round 1 as hollow if it cannot be read].
 - Self-check: 4 mutants (draw mismatch, build lot, destroyed list, page-in pending) all killed. Audit: only unregistered-pin.
 - Steam only. Before the run replace asi, iniBase, fixesPackage and agentPackage with the final Steam set in BOTH queues, and the version
-  line `^ts3native 0[.]36[.]377-v037into ` in logRequire and regexCases (final-repin-1231.js does not know the `[.]` form). iniBase must have no active
+  line `^ts3native 0[.]36[.]377-v037into ` in logRequire and regexCases (by hand, not in the list of final-repin-1231.js). iniBase must have no active
   FloorOwnerScrub line. The smoke and both full fix jobs fail without `FloorOwnerScrub=1` in the log.
 - The control needs the same final builds (its pinReason is removed). No hit in the control = HOLLOW, not a PASS.
 
-### 3. recskip reruns
-`clouding-recskip-count-rerun1-1224` and `-gates-rerun1-1224`, one job each: add the trigger setting, pins of the final EA set, one dialog window of at most
-900 s, then a chain row (limit 45 min each, no estimate). Background: `recskip-player-path-gates-1224.md`. Not opened in this session beyond ids and pins.
+### 3. recskip reruns: DONE, not run in game
+- Both queues: `edition` ea, all four pins OPEN, `^ts3native OPEN ` in logRequire, `recloudAuto: true`. Chain 12 in `release-queues-0101.md`.
+- Both repros: one `dialog_expect` window of 900 s that names the two listed new-game dialogs. The menu step clicks only "Mod Scripts Found" (`expect`).
+  Any other dialog in the world gets its rule, its only button or the safe word, or blocks the job.
+- To do: repin by hand, or add both to the queue list Q of final-repin-1231.js (they have `"repin": false`, so REPIN_ANYWAY too).
 
-### 4. Review point: a path save with no clouded lot
-`reCloud` with `notCovered` (travel-away, travel-home) writes only a `skip` row, `queuePath` then stores `cloud: undefined`, and the load at line 2991
-writes another `skip`. queue.ts `pathLoadsLine` still counts it in "N of M saves reloaded".
-- In `pathLoadsLine`, name every `path-*` entry with a save but no `cloud.lot` ("no clouded lot: travel-away") and make the line a hollow FAIL.
-- Self-check: one path with a lot and one without is hollow and names the second; all with a lot pass. Build mode refused by the game stays left out.
+### 4. A path save with no clouded lot: DONE in d99ac2a238
+- queue.ts `pathLoadsLine` names it ("no clouded lot: travel-away") and the line is a hollow FAIL. Self-checked, mutant killed.
 
-Edit, queue.ts:2007 `pathLoadsLine(matrix, sides, ran)`, its only caller is line 5543, where `pend` (reload-pending.json) is in scope or can be
-read: add a fourth parameter `pend`, `const bare = sides.filter(s => s.startsWith('path-') && pend[s]?.save && !pend[s]?.cloud?.lot)`, and make the
-line bad when `bare.length`. First check the key under which the path entry is stored (`queuePath`, save-matrix.ts, search `pathSaves.set`).
-Self-check beside queue.ts:3183.
-
-### 6. final-repin-1231.js and the `[.]` version form: CONFIRMED by reading, not fixed
-- The replace loop knows only `0.36.377-v037into` and the JSON text `0\\\\.36...`, so `0[.]36[.]377-v037into` stays in logRequire and regexCases.
-- The refusal does not catch it either: `/ts3native (?:OPEN|0\\?\.\d)/` does not match `0[.]3`, and the include test strips only backslashes.
-- Fix: one more `.split('ts3native '+old.replace(/\./g,'[.]')+' ').join(...)` in the OLD reduce, and in the refusal read the regex through
-  `re.replace(/\\/g,'').replace(/\[\.\]/g,'.')` for both tests. Self-check: run the version replace on a text with all three forms, and the refusal on
-  an unknown old version in `[.]` form (move both into small functions). Rows in `--self-check` mode skip builds.json.
+### 6. final-repin-1231.js and the `[.]` version form: DONE in d76e0932b2
+- `setVersion` replaces all three forms, `keepsOld` refuses a left-over in each. Self-checked, 2 mutants killed.
 - Its queue list Q has -ea queues only. The Steam queues (rerun6, both FloorOwnerScrub queues) are not in Q and stay a hand repin.
 
 ### 5. Checks, one at a time
