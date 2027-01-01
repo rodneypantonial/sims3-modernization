@@ -592556,7 +592556,7 @@
   {
     "id": "pw-own-sv",
     "bug": "docs/handoff/pw-join-1231.md: the own page writer (cloudedownpage) has never run in the game",
-    "fix": "cloudedownpage (default off): a frozen re-cloud writes the lot page with our own writer, never EA's",
+    "fix": "cloudedownpage (default off): a frozen re-cloud writes the lot page with our own writer, EA's only when ours is refused before its release",
     "save": "menu",
     "note": "new game on Sunset Valley, re-cloud the venue lot and up to 12 homes with our own writer on, page all in. No save written. NOT RUN. Not before pw-shadow-sv has passed. The page-outs are FORCED (recloud op, preload ring off) and the household is held (autonomy off). Only a frozen (stepped) re-cloud reaches the own writer.",
     "expect": "pw-own switch line with native=1 pack=1; lots answer own-page written; all lots back, census equal",
@@ -592589,7 +592589,7 @@
       "^recloud: (own page lot=0x[0-9A-F]{16}|recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)": {
         "match": [
           "recloud: own page lot=0x6C11001BA64BDBA0: own-page written",
-          "recloud: recloud refused lot=0x6C11001BA64BDBA0: own-page partial-lot",
+          "recloud: recloud refused lot=0x6C11001BA64BDBA0: own-page stays",
           "recloud: REFUSED busy with recloud:0x1"
         ],
         "noMatch": [

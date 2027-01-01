@@ -347,7 +347,7 @@ namespace Ts3Fixes
         public void Log(string line) { P.Log(line); }
     }
 
-    // One take in play. Where the take asks for EA's writer the lot stays loaded instead and is tried again after a pause.
+    // One take in play. Where the take asks for EA's writer ToEa says whether EA's may take the lot now, else it stays loaded for another try after a pause.
     public sealed class PwPlay
     {
         struct Hold { public int N; public long Until; }
