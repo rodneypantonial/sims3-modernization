@@ -39,7 +39,7 @@
         "clouded: born version [0-9]+ Born=1 SaveLoad=[0-9]+ Verbose=[0-9]+ KeepObjects=1 RabbitHoleCloud=1: ": 1,
         "recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ": 1,
         "recloud in lot=0x[0-9A-F]{16} census=equal ": 2,
-        "recloud stage=done .*max-step-us=": 1
+        "recloud stage=done .*max-step-us=[1-9][0-9]*": 1
       },
       "logForbid": {
         "^FAIL\\b": 0,
@@ -102,14 +102,6 @@
       ],
       "noMatch": [
         "ts3fixes: recloud in lot=0x08F300536B484CF0 census=differs objects=1/2"
-      ]
-    },
-    "recloud stage=done .*max-step-us=": {
-      "match": [
-        "ts3fixes: recloud stage=done ms=900.0 max-step-us=1500 at=x"
-      ],
-      "noMatch": [
-        "ts3fixes: recloud stage=done ms=900.0"
       ]
     },
     "^FAIL\\b": {
@@ -176,6 +168,15 @@
       ],
       "noMatch": [
         "recloud-auto: step max us=199999 at=x"
+      ]
+    },
+    "recloud stage=done .*max-step-us=[1-9][0-9]*": {
+      "match": [
+        "ts3fixes: recloud stage=done ms=900.0 max-step-us=1500 at=x"
+      ],
+      "noMatch": [
+        "ts3fixes: recloud stage=done ms=900.0 max-step-us=0 at=x",
+        "ts3fixes: recloud stage=done ms=900.0"
       ]
     }
   }

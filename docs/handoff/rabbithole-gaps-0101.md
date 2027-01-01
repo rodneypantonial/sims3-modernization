@@ -36,3 +36,16 @@ logic in a pure class with selftest and mutants; every regex has a good and a ba
 ## Checks still to run
 ts3agent compile 1.69 and 1.67; self-checks of fix-repro-check, interaction-sweep-report, fixes-require; test-audit.ts on the queue;
 dry run. One at a time. No selftest-all, gate or game run. `pw-stuck-save-sv` fails from the old base: known.
+
+## Job C written (2027-01-01); A and B open
+- Queue `rabbithole-gaps-0101-ea.json` (job `rhcloud-sim-on-lot`), repro `rhcloud-sim-on-lot-sv-0101`; add A and B to the same queue.
+- New agent op `rh_onlot {mode: put|check, lot}` (`RhOnLotHandlers.cs` / `RhOnLotCore.cs`, selftest `tools/selftest/rhonlot`, 7/7 mutants).
+  Registered at `SystemHandlers.cs` next to `RegisterRhInside()`. For B it does not cancel visits or read door users.
+- Boot steps for A and B: every step of repro `rhcloud-cityhall-sv-1231` before its first `clock_hour` (born game, second pass, `recloud-auto:off`).
+- Request-to-loaded limit: `log_match` step with `until` maxS (non-soft). First try: `log_match` of `settled lot={{hex16:LOT}} .*lag=view`, mustMatch `^log_match: none$`.
+- `pick_lot {sim:"active"}` gives the selected Sim's home (used as the far camera spot).
+- Compile: `TS3_REF_DIR=<main>/game-copy/assemblies-ea169` (1.69) or `.../assemblies` (1.67), `node tools/harness/build-agent.ts`.
+- `test-audit.ts` needs `--at write`; only `unregistered-pin` is left (pins OPEN). `--dry-run` stops at the missing pins and creates a
+  `game-copy` junction in this worktree: remove the worktree only with `tools/worktree-clean.ts`.
+- Failing from the base, not from job C: `fixes-require` / `fix-repro-check` (`pw-stuck-save-sv`), `interaction-sweep-report --self-check`
+  (10 `npctrip-*` / `pw-*` entries after the sweep block).
