@@ -31,20 +31,23 @@ part; a destroyed one gets token kind kTokGone (9, reads as null, not counted un
 page set differs from the one read (from code reading, not tested).
 Not covered: an object destroyed after the seed, during the sliced record write (same as before this branch).
 
-## To do, in order
-1. tools/selftest/recloudwriteslice: GameTest.cs fake is now `RcSeedSteps` and has `SlicedSeed()`, which is not yet called in
-   Main (call it next to ShadowSeed()). Line 71 expects Calls "tkp 7,seed": the new `pw-own seed` DiagLine may add one.
-   run.ts gameMutants `'RcSeed(Kinds, new long[3]);'` is stale (re-anchor on `more = seeding.MoveNext();`), and check
-   `'TkpSeedLot(Lot);'` / `'else TkpSeedLot(Lot);'` still match (source is now `if (!Shadow) TkpSeedLot(Lot);`).
-   Add mutants: drop myObj save, drop `if (more) return PwRecordWrite.kSeedMore;`.
-2. New cases for RwsSeed.Steps (signature now before, world, name, gone, rest, us, budget): create, destroy, create and
-   destroy, household added, compared with budget long.MaxValue; mutants: drop the second world() read, drop
-   `!seen.ContainsKey`, drop `cut = true`, drop the gone() loop. PwRecordWrite.SeedOn cases.
-3. (d): a mutant on RcOwnRecheck exists in pagewriter/adapter.ts (anchors not run).
-4. Suites with mutants: recloudwriteslice, pagewriter, recloud.
-5. Log line `pw-own seed` has slices, longest, total in ms, no separate final part: add final= and use us.
-   Last part cost: one GetObjects call, one dictionary lookup per object, naming of new ones, HasBeenDestroyed per named
-   object, then every household, description and static.
+## Done 2027-01-01
+- `recloudwriteslice` calls `SlicedSeed()`. Cases against the one-call seed: created, destroyed, created and destroyed,
+  household or description added, moved on or off the lot. Mutants 207 killed, 0 survived; `pagewriter` 148 of 148.
+- `pw-own seed` line has `final=` (ms) next to slices, longest, total. Compiles on both reference sets.
+- Test limits: `name()` and `rest()` are stand-ins; `gone()`, the marshaler's kTokGone answer and `RcOwnRecheck` are cut
+  from CloudedRecloud.cs by run.ts. No game run.
+
+## Open fault
+- `recloud` suite: mutants 347 of 347 caught, but one check FAILs: "wiring: docs/399 S2 off path" (yield and stepped-guard
+  counts in the page-out op). No source in that check's path was changed after 3ef8363735; not fixed here.
+
+## Reference to an outside object destroyed before page-in
+- Sliced, destroyed after its name: token kTokGone, the reference reads null (CloudedRecloud.cs:60, 2028-2036).
+- One call, destroyed before the seed: gets no name (CloudedRecloud.cs:2003; not in GetObjects either), so EA's writer
+  treats a reference to it as an ordinary object. What EA then writes (a copy or null) is [inferred] a serialised copy,
+  not read in the EA writer. If so, ours differs: code that only tests `HasBeenDestroyed` on a non-null reference would
+  meet null instead. Not redesigned.
 
 ## Still one call
 - `GetObjects<GameObject>()` (twice), the last part (households, descriptions, statics adds, the recheck walk).
