@@ -1,0 +1,235 @@
+{
+  "note": "NOT RUN, build set not built yet. Before use: see drafts/README.md. Cancelled NPC trips come back. The visit is pushed by the test (sim_visit_lot).",
+  "gateBranch": "FILL",
+  "agentPackage": "FILL",
+  "rewind": "off",
+  "rewindReason": "each job starts a new game",
+  "independentJobs": true,
+  "regexCases": {
+    "recloud tied-resume kept sim=\\d+ ": {
+      "match": [
+        "ts3fixes: recloud tied-resume kept sim=12 lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 kind=community totals=kept:1,resumed:1,refused:0,dropped:0,held:0"
+      ],
+      "noMatch": [
+        "ts3fixes: recloud tied-resume not-a-visit sim=12 lot=0x1 interaction=X"
+      ]
+    },
+    "recloud tied-resume resumed sim=\\d+ ": {
+      "match": [
+        "ts3fixes: recloud tied-resume resumed sim=12 lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 after-s=9 lot-was-out=1 totals=kept:1,resumed:1,refused:0,dropped:0,held:0"
+      ],
+      "noMatch": [
+        "ts3fixes: recloud tied-resume refused sim=12 lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 after-s=9 lot-was-out=1 reason=no lot totals=kept:1,resumed:1,refused:0,dropped:0,held:0",
+        "ts3fixes: recloud tied-resume dropped sim=12 lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30 after-s=600 lot-was-out=1 reason=expired totals=kept:1,resumed:1,refused:0,dropped:0,held:0"
+      ]
+    },
+    "recloud tied-resume saved n=[1-9]\\d* unsaved n=0$": {
+      "match": [
+        "ts3fixes: recloud tied-resume saved n=1 unsaved n=0"
+      ],
+      "noMatch": [
+        "ts3fixes: recloud tied-resume saved n=0 unsaved n=1"
+      ]
+    },
+    "recloud tied-resume restored n=[1-9]\\d* waiting n=\\d+ dropped n=0$": {
+      "match": [
+        "ts3fixes: recloud tied-resume restored n=1 waiting n=0 dropped n=0"
+      ],
+      "noMatch": [
+        "ts3fixes: recloud tied-resume restored n=0 waiting n=0 dropped n=1"
+      ]
+    },
+    "clouded: native fault": {
+      "match": [
+        "clouded: native fault at 0x1"
+      ],
+      "noMatch": [
+        "clouded: native ok"
+      ]
+    },
+    "cloudedborn: .* threw": {
+      "match": [
+        "ts3fixes: cloudedborn: fill threw X"
+      ],
+      "noMatch": [
+        "ts3fixes: cloudedborn: status left 0"
+      ]
+    },
+    "recloud tied-resume held .*reason=npc-cancel": {
+      "match": [
+        "ts3fixes: recloud tied-resume held lot=0x1 sim=1 A reason=npc-cancel interaction=X"
+      ],
+      "noMatch": [
+        "ts3fixes: recloud tied-resume kept sim=12 lot=0x6C11001CBF267060 dest=0x6C11001CC6D05A30"
+      ]
+    },
+    "^ts3fixes: settings on: (.*[ ,])?kCloudedRecloudAuto($|[ ,])": {
+      "match": [
+        "ts3fixes: settings on: kCloudedRecloudAuto, kOther"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kCloudedRecloudAutoX",
+        "ts3fixes: settings off: kCloudedRecloudAuto"
+      ]
+    },
+    "^ts3fixes: settings on: (.*[ ,])?kCloudedRecloudHomes($|[ ,])": {
+      "match": [
+        "ts3fixes: settings on: kCloudedRecloudHomes, kOther"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kCloudedRecloudHomesX",
+        "ts3fixes: settings off: kCloudedRecloudHomes"
+      ]
+    },
+    "^ts3fixes: settings on: (.*[ ,])?kCloudedRecloudNpcCancel($|[ ,])": {
+      "match": [
+        "ts3fixes: settings on: kCloudedRecloudNpcCancel, kOther"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kCloudedRecloudNpcCancelX",
+        "ts3fixes: settings off: kCloudedRecloudNpcCancel"
+      ]
+    },
+    "recloud-auto: round threw": {
+      "match": [
+        "ts3fixes: recloud-auto: round threw X"
+      ],
+      "noMatch": [
+        "ts3fixes: recloud-auto: start lot=0x1"
+      ]
+    }
+  },
+  "jobs": [
+    {
+      "id": "npctrip-visit",
+      "note": "CORRECTNESS. plain NPC visit: cancelled, home lot clouds, resumed, same Sim on the library lot. First smoke.",
+      "asi": "FILL",
+      "iniBase": "FILL",
+      "fixesPackage": "FILL",
+      "noiseCheck": false,
+      "save": "menu",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "scriptErrorsMax": 0,
+      "timeoutMin": 98,
+      "ini": {
+        "Clouded.Born": 1,
+        "Startup.DxDiagCache": 1,
+        "Clouded.Verbose": 0,
+        "UserDiag.LinesPerPrefix": 8000,
+        "Far.Surface": 1
+      },
+      "agentPackage": "FILL",
+      "releaseDefaults": true,
+      "clearUserDirs": [
+        "ts3native/lw/clouded/skip"
+      ],
+      "run": {
+        "repro": "npctrip-visit-sv"
+      },
+      "logForbid": {
+        "clouded: native fault": 0,
+        "cloudedborn: .* threw": 0,
+        "recloud-auto: round threw": 0
+      },
+      "recloudAuto": true,
+      "logRequire": {
+        "^ts3fixes: settings on: (.*[ ,])?kCloudedRecloudAuto($|[ ,])": 1,
+        "^ts3fixes: settings on: (.*[ ,])?kCloudedRecloudHomes($|[ ,])": 1,
+        "^ts3fixes: settings on: (.*[ ,])?kCloudedRecloudNpcCancel($|[ ,])": 1,
+        "recloud tied-resume kept sim=\\d+ ": 1,
+        "recloud tied-resume resumed sim=\\d+ ": 1
+      },
+      "logReport": {
+        "recloud tied-resume held .*reason=npc-cancel": "NPC cancel held: count distinct lot="
+      }
+    },
+    {
+      "id": "npctrip-guest",
+      "note": "CORRECTNESS. household guest: cancelled, home lot clouds, resumed, on the library lot. The repro turns cloudedrecloudtiedcancel on; it ships off.",
+      "asi": "FILL",
+      "iniBase": "FILL",
+      "fixesPackage": "FILL",
+      "noiseCheck": false,
+      "save": "menu",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "scriptErrorsMax": 0,
+      "timeoutMin": 100,
+      "ini": {
+        "Clouded.Born": 1,
+        "Startup.DxDiagCache": 1,
+        "Clouded.Verbose": 0,
+        "UserDiag.LinesPerPrefix": 8000,
+        "Far.Surface": 1
+      },
+      "agentPackage": "FILL",
+      "releaseDefaults": true,
+      "clearUserDirs": [
+        "ts3native/lw/clouded/skip"
+      ],
+      "run": {
+        "repro": "npctrip-guest-sv"
+      },
+      "logForbid": {
+        "clouded: native fault": 0,
+        "cloudedborn: .* threw": 0,
+        "recloud-auto: round threw": 0
+      },
+      "recloudAuto": true,
+      "logRequire": {
+        "^ts3fixes: settings on: (.*[ ,])?kCloudedRecloudAuto($|[ ,])": 1,
+        "^ts3fixes: settings on: (.*[ ,])?kCloudedRecloudHomes($|[ ,])": 1,
+        "^ts3fixes: settings on: (.*[ ,])?kCloudedRecloudNpcCancel($|[ ,])": 1,
+        "recloud tied-resume kept sim=\\d+ ": 1,
+        "recloud tied-resume resumed sim=\\d+ ": 1
+      }
+    },
+    {
+      "id": "npctrip-save",
+      "note": "CORRECTNESS. NPC visit cancelled because her home lot is re-clouded, saved while pending, reloaded: saved, restored and resumed for the same Sim, and she reaches the library",
+      "asi": "FILL",
+      "iniBase": "FILL",
+      "fixesPackage": "FILL",
+      "noiseCheck": false,
+      "save": "menu",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "scriptErrorsMax": 0,
+      "timeoutMin": 118,
+      "ini": {
+        "Clouded.Born": 1,
+        "Startup.DxDiagCache": 1,
+        "Clouded.Verbose": 0,
+        "UserDiag.LinesPerPrefix": 8000,
+        "Far.Surface": 1
+      },
+      "agentPackage": "FILL",
+      "releaseDefaults": true,
+      "clearUserDirs": [
+        "ts3native/lw/clouded/skip"
+      ],
+      "run": {
+        "repro": "npctrip-save-sv"
+      },
+      "logForbid": {
+        "clouded: native fault": 0,
+        "cloudedborn: .* threw": 0,
+        "recloud-auto: round threw": 0
+      },
+      "recloudAuto": true,
+      "logRequire": {
+        "^ts3fixes: settings on: (.*[ ,])?kCloudedRecloudAuto($|[ ,])": 1,
+        "^ts3fixes: settings on: (.*[ ,])?kCloudedRecloudHomes($|[ ,])": 1,
+        "^ts3fixes: settings on: (.*[ ,])?kCloudedRecloudNpcCancel($|[ ,])": 1,
+        "recloud tied-resume kept sim=\\d+ ": 1,
+        "recloud tied-resume saved n=[1-9]\\d* unsaved n=0$": 1,
+        "recloud tied-resume restored n=[1-9]\\d* waiting n=\\d+ dropped n=0$": 1,
+        "recloud tied-resume resumed sim=\\d+ ": 1
+      }
+    }
+  ]
+}

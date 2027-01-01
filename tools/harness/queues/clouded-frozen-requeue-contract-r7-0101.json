@@ -34,7 +34,7 @@
     "ts3fixes: settings off: kCloudedBorn"
    ]
   },
-  "^ts3native 0[.]36[.]377-v037into ": {
+  "^ts3native 0\\.36\\.377-v037into ": {
    "match": [
     "ts3native 0.36.377-v037into 2026-12-24 00:00:00"
    ],
@@ -111,7 +111,7 @@
     "born-second-pass recloud lot=0xF59000345CBEAE40 answer recloud: REFUSED frozen lot cancelled \\(frozen-timeout\\)": 1,
     "recloud-tmo: requeued lot=0xF59000345CBEAE40 tries=1": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
-    "^ts3native 0[.]36[.]377-v037into ": 1,
+    "^ts3native 0\\.36\\.377-v037into ": 1,
     "born-second-pass recloud lot=0xF59000345CBEAE40 answer recloud: recloud out lot=0xF59000345CBEAE40 ": 1
    },
    "logForbid": {

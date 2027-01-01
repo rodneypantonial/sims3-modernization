@@ -1,6 +1,9 @@
 {
- "note": "Save matrix for this branch (CloudedSaveAll.cs, DesimSave.cs) on the builds of clouded-frozen-requeue-contract-r5-1231; run before the fold, on a quiet or busy machine (no timing). One clouded lot is put out, every save must hold it, then reloads compare households, Sims, lots and objects. The lot resident list is info only. About 55 min for both jobs (smoke 10, full 45: estimates, not measured on these builds; limits 40 and 120 min). The matrix does not force a frozen timeout, so the requeue path itself is measured only by the r5 queue. Open: a save matrix of another set crashed in Build mode (cause open). Saves get new Matrix-* names; Baseline saves are only read.",
+ "note": "Save matrix for this branch (CloudedSaveAll.cs, DesimSave.cs) on the builds of clouded-frozen-requeue-contract-r5-1231; run before the fold, on a quiet or busy machine (no timing). One clouded lot is put out, every save must hold it, then reloads compare households, Sims, lots and objects. The lot resident list is info only. About 55 min for both jobs (smoke 10, full 45: estimates, not measured on these builds; limits 40 and 180 min). The matrix does not force a frozen timeout, so the requeue path itself is measured only by the r5 queue. Open: a save matrix of another set crashed in Build mode (cause open). Saves get new Matrix-* names; Baseline saves are only read.",
  "gateBranch": "bugfix/frozen-requeue-quiet-town-1231",
+ "offOnPurpose": {
+  "cloudedrecloudauto": "the job forces one lot out with --recloud-first and compares lot objects after every load; a trigger take-out would cloud lots the census does not expect. The shipped trigger is proven by release-matrix-bp-trip-ea"
+ },
  "rewind": "off",
  "rewindReason": "each job runs save-matrix.ts from a fresh load of its baseline save",
  "stopQueueOnFail": true,
@@ -31,7 +34,7 @@
    "logRequire": {
     "recloud save keep lot=0x[0-9A-F]{16} ": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
-    "^ts3native 0[.]36[.]377-v037into ": 1
+    "^ts3native 0\\.36\\.377-v037into ": 1
    },
    "logForbid": {
     "^FAIL\\b": 0,
@@ -49,7 +52,7 @@
   },
   {
    "id": "bp-savematrix-frozen-requeue-quiet-town-1231",
-   "note": "[est 45 min] all cases and travel, then the reloads.",
+   "note": "[est 93 min: 45 plus up to 6 path loads of at most 8 min, not measured] all cases and travel, then the reloads.",
    "asi": "game-copy/ts3native.asi.frozen-requeue-asi-commit-1230",
    "iniBase": "game-copy/ts3native.ini.frozen-requeue-asi-commit-1230",
    "pinReason": "save matrix before the fold, same builds as clouded-frozen-requeue-contract-r5-1231",
@@ -73,7 +76,7 @@
     "^ts3fixes: desimsave: held [1-9][0-9]* made [1-9][0-9]* refused 0 simless-by-us 0 kind=save ": 1,
     "recloud save keep lot=0x[0-9A-F]{16} ": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
-    "^ts3native 0[.]36[.]377-v037into ": 1
+    "^ts3native 0\\.36\\.377-v037into ": 1
    },
    "logForbid": {
     "^FAIL\\b": 0,
@@ -86,7 +89,7 @@
      "--travel", "--path-loads"
     ]
    },
-   "timeoutMin": 120
+   "timeoutMin": 180
   }
  ],
  "regexCases": {
@@ -116,7 +119,7 @@
     "ts3fixes: settings off: kCloudedBorn"
    ]
   },
-  "^ts3native 0[.]36[.]377-v037into ": {
+  "^ts3native 0\\.36\\.377-v037into ": {
    "match": [
     "ts3native 0.36.377-v037into 2026-12-24 00:00:00"
    ],

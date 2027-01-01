@@ -1,5 +1,5 @@
 {
- "note": "Gap 5: a mop Jig alive at save time survives a save and a load with the release defaults (Born=1, RouteAsync on, re-cloud trigger on). No agentArm: its delegates on household Sims would be saved with them.",
+ "note": "REPIN BEFORE THE RUN to the final Steam set (the pins are 1230 Steam builds). Gap 5: a mop Jig alive at save time survives a save and a load with the release defaults (Born=1, RouteAsync on, re-cloud trigger on). No agentArm: its delegates on household Sims would be saved with them.",
  "gateBranch": "bugfix/jig-reload-ab-1231",
  "rewind": "off",
  "rewindReason": "each job is a fresh load",

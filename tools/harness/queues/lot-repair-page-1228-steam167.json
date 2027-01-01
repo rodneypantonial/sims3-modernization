@@ -7,6 +7,7 @@
  "jobs": [
   {
    "id": "lot-repair-older-steam167",
+   "offOnPurpose": { "cloudedrecloudauto": "repairs lot 0x6C11001CBF267060 from an older page written by an earlier save; a trigger take-out could write a newer page or take the lot before the guitar is bought" },
    "asi": "game-copy/ts3native.asi.lot-repair-page-1228",
    "iniBase": "game-copy/ts3native.ini.lot-repair-page-1228",
    "fixesPackage": "game-copy/ts3fixes.package.lot-repair-page-1228",
@@ -44,6 +45,7 @@
   },
   {
    "id": "lot-repair-trip-steam167",
+   "offOnPurpose": { "cloudedrecloudauto": "the only older page is written and saved before the trip; a trigger take-out before or after the trip could add another one" },
    "asi": "game-copy/ts3native.asi.lot-repair-page-1228",
    "iniBase": "game-copy/ts3native.ini.lot-repair-page-1228",
    "fixesPackage": "game-copy/ts3fixes.package.lot-repair-page-1228",
