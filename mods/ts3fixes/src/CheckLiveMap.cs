@@ -392,6 +392,7 @@ namespace Ts3Fixes
                 case "flagwait": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(FwBasketHook), 1), EpLive(typeof(FwDjHook), 1)), EpLive(typeof(FwOvenHook), 1)), EpLive(typeof(FwPingHook), 1)), EpLive(typeof(FwShowerHook), 1)), EpLive(typeof(FwTattooHook), 1));
                 case "flagwaithh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(FwBasketHook), 1), EpLive(typeof(FwDjHook), 1)), EpLive(typeof(FwOvenHook), 1)), EpLive(typeof(FwPingHook), 1)), EpLive(typeof(FwShowerHook), 1)), EpLive(typeof(FwTattooHook), 1));
                 case "fleawash": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(M4dFightHook), 0), EpLive(typeof(M4dMirrorHook), 0)), EpLive(typeof(M4dRoutineHook), 0)), EpLive(typeof(M4dSonicHook), 0)), EpLive(typeof(M4dSwagHook), 0, "sM4dSwagSoh", sM4dSwagSoh, null)), EpLive(typeof(M4dWolfHook), 0));
+                case "floorservo": return EpLive(typeof(FsvHook), 1);
                 case "flowersinuse": return EpLive(typeof(FlowersInUseHook), 1);
                 case "followerlasttry": return EpLive(typeof(RrFollowHook), 0);
                 case "followveh": return EpLive(typeof(FvRouteHook), 1);
@@ -861,7 +862,7 @@ namespace Ts3Fixes
                 case "privacyroom": return EpLive(typeof(PrivacyRoomHook), 1);
                 case "privacyshoo": return EpLive(typeof(PrivacyShooHook), 1);
                 case "privacyshoolog": return EpLive(typeof(PrivacyShooHook), 1);
-                case "privateeyecase": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(PeBreakHook), 0, "sPeDoor", sPeDoor, null), EpLive(typeof(PeGarbageHook), 0, "sPeGarbageOk", sPeGarbageOk, typeof(bool))), EpLive(typeof(PeMailboxHook), 0)), EpLive(typeof(PeMailHook), 0)), EpLive(typeof(PeSnoopHook), 0)), EpLive(typeof(PeStakeoutHook), 0, "sPeResult", sPeResult, null));
+                case "privateeyecase": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(PeBreakHook), 0, "sPeDoor", sPeDoor, null), EpLive(typeof(PeGarbageHook), 0, "sPeGarbageOk", sPeGarbageOk, typeof(bool))), EpLive(typeof(PeMailboxHook), 1)), EpLive(typeof(PeMailHook), 0)), EpLive(typeof(PeSnoopHook), 0)), EpLive(typeof(PeStakeoutHook), 0, "sPeResult", sPeResult, null));
                 case "privatelotcarpool": return EpJoin(EpJoin(EpLive(typeof(MvfModelHook), 0), EpLive(typeof(MvfObjHook), 3)), EpLive(typeof(MvfStaticHook), 2));
                 case "privatelotcarpoolhh": return EpJoin(EpJoin(EpLive(typeof(MvfModelHook), 0), EpLive(typeof(MvfObjHook), 3)), EpLive(typeof(MvfStaticHook), 2));
                 case "problemchildclear": return EpLive(typeof(Dcr15CleanupHook), 0, "sDcrId", sDcrId, typeof(ulong), "sDcrId", sDcrId, "static", "sDcrId", sDcrId, null);
@@ -1100,6 +1101,7 @@ namespace Ts3Fixes
                 case "spouseunlink": return EpLive(typeof(GgHook), 4, "sGgAnc", sGgAnc, null);
                 case "sppensionprompt": return EpLive(typeof(BSpAcquireHook), 2);
                 case "spprotectflags": return EpLive(typeof(SpfHook), 1, "sSpfList", sSpfList, null);
+                case "sprayguest": return EpJoin(EpLive(typeof(SphPickHook), 1), EpLive(typeof(SphTestHook), 1));
                 case "sprecheck": return EpLive(typeof(BSpTryHook), 1, "sRcUpdate", sRcUpdate, 0, "sRcDemo", sRcDemo, null, "sRcTarget", sRcTarget, typeof(float), "sRcTarget", sRcTarget, "static", "sRcMult", sRcMult, null, "sRcDrop", sRcDrop, typeof(float), "sRcDrop", sRcDrop, "static", "sRcNotify", sRcNotify, 1, "sRcTun", sRcTun, null, "sRcLast", sRcLast, null);
                 case "sprelcount": return EpLive(typeof(BSpCollectHook), 1, "sCoLot", sCoLot, null, "sCoHh", sCoHh, null, "sCoSim", sCoSim, null, "sCoAll", sCoAll, null);
                 case "springdancemail": return EpJoin(EpLive(typeof(Ssn15DanceHook), 1), EpLive(typeof(Ssn15GrantHook), 0));
@@ -1191,6 +1193,7 @@ namespace Ts3Fixes
                 case "troughleak": return EpLive(typeof(HrpLeakHook), 0, "sHrpSource", sHrpSource, null);
                 case "tspawninvdup": return EpLive(typeof(TspHook), 1);
                 case "tubboombox": return EpJoin(EpLive(typeof(TwhAddHook), 0), EpLive(typeof(TwhOutHook), 0));
+                case "tubequeue": return EpLive(typeof(TbqHook), 1);
                 case "turnjigskip": return EpLive(typeof(FpYieldHook), 3);
                 case "turnrealwalk": return EpLive(typeof(SfCuTurnReal), 1);
                 case "tutorjigleak": return EpJoin(EpLive(typeof(TulHook), 0), EpLive(typeof(TusRunHook), 0, "sTutorFirst", sTutorFirst, null));
@@ -1292,6 +1295,7 @@ namespace Ts3Fixes
                 case "wakepark": return EpLive(typeof(WpLotHook), 0);
                 case "wakepoll": return EpLive(typeof(WpLotHook), 0);
                 case "wakeprobe": return EpLive(typeof(WpLotHook), 0);
+                case "wallmailreturn": return EpJoin(EpLive(typeof(PeMailboxHook), 1), EpLive(typeof(WmrHook), 1));
                 case "wandattemptkeep": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(BnlLuckyHook), 0), EpLive(typeof(BnlUnluckyHook), 0)), EpLive(typeof(DutHook), 0)), EpLive(typeof(FpwLightHook), 0)), EpLive(typeof(FpwOutHook), 0)), EpLive(typeof(FwkSkillHook), 0)), EpLive(typeof(WakHook), 0));
                 case "watchfirefail": return EpJoin(EpJoin(EpLive(typeof(WfRunHook), 0, "sWfList", sWfList, null), EpLive(typeof(WjDrinkHook), 0)), EpLive(typeof(WjMountedHook), 0));
                 case "waterjumpgone": return EpJoin(EpLive(typeof(WjDrinkHook), 0), EpLive(typeof(WjMountedHook), 0));
