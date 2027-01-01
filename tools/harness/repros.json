@@ -443945,6 +443945,14 @@
         "note": "half-loaded lots need many lots out"
       },
       {
+        "cmd": "value_mark",
+        "args": {
+          "name": "stuck",
+          "log": "travel-hold: STUCK travel tries=[0-9]+ ms=([0-9]+)"
+        },
+        "note": "before the event: an older line must not count"
+      },
+      {
         "cmd": "travel_vacation",
         "args": {
           "world": "france",
@@ -443969,13 +443977,6 @@
           ],
           "everyS": 10,
           "maxS": 900
-        }
-      },
-      {
-        "cmd": "value_mark",
-        "args": {
-          "name": "stuck",
-          "log": "(?!)"
         }
       },
       {
@@ -444038,6 +444039,14 @@
           "name": "filled",
           "log": "born pagein-native lot=0x0908001[^\\n]*vanilla=([0-9]+) [^\\n]*left=0\\b"
         }
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "refill",
+          "log": "cloudedborn: pagein lot=0x0908001FDB5CDC40 .* rc=0 .* objects=([0-9]+) .*census=equal"
+        },
+        "note": "before the event: an older line must not count"
       },
       {
         "cmd": "travel_home",
@@ -444179,13 +444188,6 @@
         },
         "mustMatch": "cloudedborn: roundtrip listed ([2-9][0-9]|[1-9][0-9]{2,}) equal [1-9]\\d* differs \\d+ pending 0 (?!.*(?:pagein differs|page-in created))(?!.*objects (\\d+)\\/(?!\\2\\b))",
         "note": "every listed born lot (all that were out, at least 20) has equal object counts again (census may differ)"
-      },
-      {
-        "cmd": "value_mark",
-        "args": {
-          "name": "refill",
-          "log": "(?!)"
-        }
       },
       {
         "cmd": "value_check",
@@ -507627,7 +507629,7 @@
     "bug": "docs/1016: a Sim task asleep in our SafeSpot route check during a save could not be written and was reset at each load",
     "fix": "mods/ts3fixes/src/SpotEdgeMemo.cs (EaCheck, no own objects on the sleeping frames)",
     "save": "Baseline-BP-Spring",
-    "note": "Test-only hold (SafeSpotHold arm) keeps the next non-household check asleep until a save is written, 120 s cap, so the 90 s wait stays under it. No check by a non-household Sim in that time = HOLLOW (no holding line).",
+    "note": "Test-only hold (SafeSpotHold arm) keeps the next non-household check asleep until a save is written, 120 s cap. The save is asked as soon as the holding line is there. No check by a non-household Sim in 90 s = HOLLOW (no holding line).",
     "expect": "holding line; savefail_ours 0 with routable_waiting >= 1 on the save; the save loads again; 0 script errors",
     "steps": [
       {
@@ -507636,6 +507638,15 @@
           "name": "held-save",
           "log": "(?!)"
         }
+      },
+      {
+        "cmd": "delete_scratch",
+        "args": {
+          "saves": [
+            "Repro-SafeSpotHold-1228"
+          ]
+        },
+        "note": "a failed earlier run of this repro may have left its scratch save"
       },
       {
         "cmd": "reflect_call",
@@ -507653,18 +507664,30 @@
         "cmd": "set_speed",
         "args": {
           "speed": "ultra"
-        },
-        "waitS": 90,
-        "note": "until an unseen Sim runs the check"
+        }
       },
       {
-        "cmd": "delete_scratch",
+        "cmd": "log_match",
         "args": {
-          "saves": [
-            "Repro-SafeSpotHold-1228"
-          ]
+          "match": "safespothold: holding"
         },
-        "note": "a failed earlier run of this repro may have left its scratch save"
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "safespothold: holding"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none$)"
+            }
+          ],
+          "everyS": 1,
+          "maxS": 90,
+          "hollow": "no non-household Sim ran the check within 90 s of arming",
+          "oneFlip": "log_match answers none until the one line is written"
+        },
+        "note": "the hold has begun; it lasts at most 120 s, so the save follows at once"
       },
       {
         "cmd": "save_game",
@@ -532769,7 +532792,16 @@
             "path": "count",
             "maxS": 90
           },
-          "hollow": "the stone lot never went out"
+          "hollow": "the stone lot never went out",
+          "retryOn": {
+            "cmd": "weather_stone_dup",
+            "args": {
+              "phase": "recloud"
+            },
+            "path": "",
+            "matches": "^recloud: (recloud refused lot=.*(\\(retry\\)|near |route|in flight)|REFUSED (a save is in progress|lot 0x[0-9A-F]{16} sliced-loading))",
+            "maxS": 150
+          }
         },
         "note": "the stone lot must really go out"
       },
@@ -581385,11 +581417,41 @@
         "cmd": "set_speed",
         "args": {
           "speed": "normal"
+        }
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "recloud-auto: start lot=0x[0-9A-F]{16}"
         },
-        "waitS": 30
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "recloud-auto: start lot=0x[0-9A-F]{16}"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none$)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600,
+          "hollow": "the trigger clouded no lot in 600 s, so a quiet step meter proves nothing",
+          "oneFlip": "log_match answers none until the one line is written"
+        },
+        "note": "a lot starts to cloud"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 60,
+        "note": "the take-out runs under the step meter"
       }
     ],
-    "expect": "a clouding-step summary line, no step over 200 ms"
+    "expect": "a lot is clouded by the trigger, a clouding-step summary line, no step over 200 ms"
   },
   {
     "id": "recloud-gap-detach-sv",
@@ -581453,6 +581515,14 @@
         ],
         "noMatch": [
           "recloud-auto: ids lot=0x7D6F001A00D62480 HOLLOW no snapshot"
+        ]
+      },
+      "^recloud: begun recloud:0x7D6F001A00D62480$": {
+        "match": [
+          "recloud: begun recloud:0x7D6F001A00D62480"
+        ],
+        "noMatch": [
+          "recloud: REFUSED busy with recloud:0x7D6F001A00D62480"
         ]
       }
     },
@@ -581623,8 +581693,9 @@
             "recloud:0x7D6F001A00D62480"
           ]
         },
-        "note": "page-out: stops in the gap, row written, nothing detached",
-        "waitS": 30
+        "note": "page-out: stops in the gap, row written, nothing detached; recloud-poll would answer running for as long as the gap is held, so it is not polled here",
+        "waitS": 30,
+        "mustMatch": "^recloud: begun recloud:0x7D6F001A00D62480$"
       },
       {
         "cmd": "game_state",
@@ -581795,7 +581866,45 @@
           ]
         },
         "note": "take the reloaded lot out: its out line counts the timers",
-        "waitS": 60
+        "mustMatch": "^recloud: begun recloud:0x7D6F001A00D62480$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: recloud out lot=0x7D6F001A00D62480 objects=[1-9]"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 240,
+          "hollow": "the reloaded lot was not taken out (the answer names the refusal)",
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "path": "count",
+            "maxS": 90
+          },
+          "retryOn": {
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "recloud:0x7D6F001A00D62480"
+              ]
+            },
+            "path": "",
+            "matches": "^recloud: (recloud refused lot=.*(\\(retry\\)|near |route|in flight)|REFUSED (a save is in progress|lot 0x[0-9A-F]{16} sliced-loading))",
+            "maxS": 150
+          }
+        }
       },
       {
         "cmd": "game_state",
@@ -581898,6 +582007,14 @@
         ],
         "noMatch": [
           "recloud: REFUSED unknown op recloud-gaphold"
+        ]
+      },
+      "^recloud: begun recloud:0x7D6F001A00D62480$": {
+        "match": [
+          "recloud: begun recloud:0x7D6F001A00D62480"
+        ],
+        "noMatch": [
+          "recloud: REFUSED busy with recloud:0x7D6F001A00D62480"
         ]
       }
     },
@@ -582058,8 +582175,9 @@
             "recloud:0x7D6F001A00D62480"
           ]
         },
-        "note": "page-out: stops in the gap, row written, nothing detached",
-        "waitS": 30
+        "note": "page-out: stops in the gap, row written, nothing detached; recloud-poll would answer running for as long as the gap is held, so it is not polled here",
+        "waitS": 30,
+        "mustMatch": "^recloud: begun recloud:0x7D6F001A00D62480$"
       },
       {
         "cmd": "game_state",
@@ -582144,8 +582262,9 @@
             "recloud:0x7D6F001A00D62480"
           ]
         },
-        "note": "second take-out, hold still on",
-        "waitS": 30
+        "note": "second take-out, hold still on; recloud-poll would answer running for as long as the gap is held, so it is not polled here",
+        "waitS": 30,
+        "mustMatch": "^recloud: begun recloud:0x7D6F001A00D62480$"
       },
       {
         "cmd": "reflect_call",
@@ -582260,7 +582379,45 @@
           ]
         },
         "note": "take the reloaded lot out: its out line counts the timers",
-        "waitS": 60
+        "mustMatch": "^recloud: begun recloud:0x7D6F001A00D62480$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: recloud out lot=0x7D6F001A00D62480 objects=[1-9]"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 240,
+          "hollow": "the reloaded lot was not taken out (the answer names the refusal)",
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "path": "count",
+            "maxS": 90
+          },
+          "retryOn": {
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "recloud:0x7D6F001A00D62480"
+              ]
+            },
+            "path": "",
+            "matches": "^recloud: (recloud refused lot=.*(\\(retry\\)|near |route|in flight)|REFUSED (a save is in progress|lot 0x[0-9A-F]{16} sliced-loading))",
+            "maxS": 150
+          }
+        }
       },
       {
         "cmd": "game_state",
@@ -588878,26 +589035,27 @@
         "note": "the lot is live again"
       },
       {
-        "cmd": "reflect_call",
+        "cmd": "log_match",
         "args": {
-          "path": "Ts3Fixes.Fixes.RecloudPending"
+          "match": "recloud in lot=0xF59000345CBEAE40 "
         },
         "until": {
-          "cmd": "reflect_call",
+          "cmd": "log_match",
           "args": {
-            "path": "Ts3Fixes.Fixes.RecloudPending"
+            "match": "recloud in lot=0xF59000345CBEAE40 "
           },
           "all": [
             {
               "path": "",
-              "equals": 0
+              "matches": "^log_match: (?!none$)"
             }
           ],
           "everyS": 5,
           "maxS": 300,
-          "sameMaxS": 240
+          "hollow": "lot 0xF59000345CBEAE40 never came back in",
+          "oneFlip": "log_match answers none until the one line is written"
         },
-        "note": "page-in done"
+        "note": "page-in of this lot done; other lots may still wait"
       },
       {
         "cmd": "autonomy",

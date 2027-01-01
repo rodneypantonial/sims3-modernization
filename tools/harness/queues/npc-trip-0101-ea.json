@@ -1,7 +1,8 @@
 {
-  "note": "NOT RUN, build set not built yet. Before use: see drafts/README.md. Cancelled NPC trips come back. The visit is pushed by the test (sim_visit_lot).",
-  "gateBranch": "FILL",
-  "agentPackage": "FILL",
+  "note": "NOT RUN. Repin first (final-repin-1231.js). Run npctrip-visit before npctrip-save. Cancelled NPC trips come back. The visit is pushed by the test (sim_visit_lot).",
+  "edition": "ea",
+  "gateBranch": "fold/clouding-final-1231",
+  "agentPackage": "OPEN",
   "rewind": "off",
   "rewindReason": "each job starts a new game",
   "independentJobs": true,
@@ -103,9 +104,9 @@
     {
       "id": "npctrip-visit",
       "note": "CORRECTNESS. plain NPC visit: cancelled, home lot clouds, resumed, same Sim on the library lot. First smoke.",
-      "asi": "FILL",
-      "iniBase": "FILL",
-      "fixesPackage": "FILL",
+      "asi": "OPEN",
+      "iniBase": "OPEN",
+      "fixesPackage": "OPEN",
       "noiseCheck": false,
       "save": "menu",
       "gameArgs": [
@@ -120,7 +121,7 @@
         "UserDiag.LinesPerPrefix": 8000,
         "Far.Surface": 1
       },
-      "agentPackage": "FILL",
+      "agentPackage": "OPEN",
       "releaseDefaults": true,
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
@@ -148,9 +149,9 @@
     {
       "id": "npctrip-guest",
       "note": "CORRECTNESS. household guest: cancelled, home lot clouds, resumed, on the library lot. The repro turns cloudedrecloudtiedcancel on; it ships off.",
-      "asi": "FILL",
-      "iniBase": "FILL",
-      "fixesPackage": "FILL",
+      "asi": "OPEN",
+      "iniBase": "OPEN",
+      "fixesPackage": "OPEN",
       "noiseCheck": false,
       "save": "menu",
       "gameArgs": [
@@ -165,7 +166,7 @@
         "UserDiag.LinesPerPrefix": 8000,
         "Far.Surface": 1
       },
-      "agentPackage": "FILL",
+      "agentPackage": "OPEN",
       "releaseDefaults": true,
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
@@ -190,9 +191,9 @@
     {
       "id": "npctrip-save",
       "note": "CORRECTNESS. NPC visit cancelled because her home lot is re-clouded, saved while pending, reloaded: saved, restored and resumed for the same Sim, and she reaches the library",
-      "asi": "FILL",
-      "iniBase": "FILL",
-      "fixesPackage": "FILL",
+      "asi": "OPEN",
+      "iniBase": "OPEN",
+      "fixesPackage": "OPEN",
       "noiseCheck": false,
       "save": "menu",
       "gameArgs": [
@@ -207,7 +208,7 @@
         "UserDiag.LinesPerPrefix": 8000,
         "Far.Surface": 1
       },
-      "agentPackage": "FILL",
+      "agentPackage": "OPEN",
       "releaseDefaults": true,
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
