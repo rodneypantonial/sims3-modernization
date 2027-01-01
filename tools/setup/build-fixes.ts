@@ -131,6 +131,12 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFirebravepanic value="True" />
     <kFiresafe value="True" />
     <kOrphanroommate value="False" />
+    <kLaundryleave value="True" />
+    <kVenuelastplace value="True" />
+    <kNightday value="True" />
+    <kVenuenowant value="True" />
+    <kFamilyfits value="False" />
+    <kStaffguests value="True" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />
