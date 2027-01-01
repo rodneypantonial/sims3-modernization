@@ -1,0 +1,242 @@
+{
+ "note": "Page-in replay sharing (kCloudedReplayShare). Job 1 smoke (about 10 min): switch read-back and a replay-cost line per arm on the 55-object lot. Job 2 (about 25 min): four lots small to large, sharing off, on, on, off. After the run: node tools/harness/pagein-share.ts <job log folder> gives the per-lot table and PASS / FAIL / HOLLOW (HOLLOW: no page-in or shared=0 in the on arm; FAIL: lot result differs between arms, or longest step on > off + max(5 ms, 25%)). Needs a quiet machine. ts3fixes pin is a placeholder: REPIN to a build of this branch. Not run.",
+ "stopQueueOnFail": true,
+ "agentPackage": "game-copy/ts3agent.package.clfinal1231d-ea169",
+ "gateBranch": "feature/clouding-pagein-1231",
+ "edition": "ea",
+ "rewind": "off",
+ "regexCases": {
+  "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": {
+   "match": [
+    "ts3fixes: settings on: kCloudedA, kCloudedRecloud, kCloudedZ",
+    "ts3fixes: settings on: kCloudedRecloud",
+    "ts3fixes: settings on: kCloudedBorn, kCloudedRecloud, kCloudedVacant"
+   ],
+   "noMatch": [
+    "ts3fixes: settings on: kCloudedRecloudX, kCloudedZ",
+    "ts3fixes: settings on: kCloudedBornUrns",
+    "ts3fixes: settings on: kCloudedRecloudAuto"
+   ]
+  },
+  "replay-cost lot=0x[0-9A-F]+ .*share=0": {
+   "match": [
+    "replay-cost lot=0x6C11001BA64BDBA0 ms=1.20 queries=4 shared=0 drops=0 share=0"
+   ],
+   "noMatch": [
+    "replay-cost lot=0x6C11001BA64BDBA0 ms=1.20 queries=4 shared=0 drops=0 share=1"
+   ]
+  },
+  "replay-cost lot=0x[0-9A-F]+ .*share=1": {
+   "match": [
+    "replay-cost lot=0x6C11001BA64BDBA0 ms=1.20 queries=4 shared=2 drops=0 share=1"
+   ],
+   "noMatch": [
+    "replay-cost lot=0x6C11001BA64BDBA0 ms=1.20 queries=4 shared=0 drops=0 share=0"
+   ]
+  },
+  "recloud in lot=0x6C11001BA64BDBA0 census=equal": {
+   "match": [
+    "recloud in lot=0x6C11001BA64BDBA0 census=equal objects=55/55"
+   ],
+   "noMatch": [
+    "recloud in lot=0x6C11001BA64BDBA0 census=differs objects=55/55"
+   ]
+  },
+  "clouded: native fault": {
+   "match": [
+    "clouded: native fault 0xC0000005 at 0x00000000, step 'x'.",
+    "clouded: native fault at 0x1"
+   ],
+   "noMatch": [
+    "clouded: born list x lots=1",
+    "clouded: native ok"
+   ]
+  },
+  "cloudedborn: .* threw": {
+   "match": [
+    "cloudedborn: save flush threw NullReferenceException",
+    "cloudedborn: mark lot 0x7D6F001A00D62480 threw NullReferenceException (stays loaded)"
+   ],
+   "noMatch": [
+    "cloudedborn: rhleave hooked type=Sims3.Gameplay.Careers.LawEnforcement method=LeaveJobNow slot=RhSLjn01 ea"
+   ]
+  },
+  "clouded: fault in": {
+   "match": [
+    "clouded: fault in teardown (0x00AB5130)"
+   ],
+   "noMatch": [
+    "clouded: born list x lots=1"
+   ]
+  },
+  "[/]Users[/][^<]": {
+   "match": [
+    "path C:/Users/someone/x",
+    "path C:/Users/someone/Documents",
+    "C:/Users/someone/x"
+   ],
+   "noMatch": [
+    "no path here",
+    "path <user>/Documents",
+    "C:/Users/<user>/x"
+   ]
+  },
+  "recloud: out lot=0x[0-9A-F]+ (refused|fail|FAIL)": {
+   "match": [
+    "ts3fixes: recloud: out lot=0x7D6F001A00D62480 FAIL write -20 tokens 5",
+    "recloud: out lot=0x7D6F001A00D62480 refused x (aborted 0, lot untouched)"
+   ],
+   "noMatch": [
+    "recloud: slicing lot=0x7D6F001A00D62480 objects=734"
+   ]
+  },
+  "recloud in lot=0x[0-9A-F]+ census=differs": {
+   "match": [
+    "recloud in lot=0x6C11001BA64BDBA0 census=differs objects=55/55"
+   ],
+   "noMatch": [
+    "recloud in lot=0x6C11001BA64BDBA0 census=equal objects=55/55"
+   ]
+  },
+  "pagein-cost: act .* threw": {
+   "match": [
+    "pagein-cost: act lot=0x6C11001BA64BDBA0 threw NullReferenceException"
+   ],
+   "noMatch": [
+    "pagein-cost lot=0x6C11001BA64BDBA0 objects=55 path=recloud open=1"
+   ]
+  },
+  "recloud in lot=0x6C11001B93EA3970 census=equal": {
+   "match": [
+    "recloud in lot=0x6C11001B93EA3970 census=equal objects=55/55"
+   ],
+   "noMatch": [
+    "recloud in lot=0x6C11001B93EA3970 census=differs objects=55/55"
+   ]
+  },
+  "recloud in lot=0x6C11001AFEEEF710 census=equal": {
+   "match": [
+    "recloud in lot=0x6C11001AFEEEF710 census=equal objects=55/55"
+   ],
+   "noMatch": [
+    "recloud in lot=0x6C11001AFEEEF710 census=differs objects=55/55"
+   ]
+  },
+  "recloud in lot=0x6C11001FE4606BD0 census=equal": {
+   "match": [
+    "recloud in lot=0x6C11001FE4606BD0 census=equal objects=55/55"
+   ],
+   "noMatch": [
+    "recloud in lot=0x6C11001FE4606BD0 census=differs objects=55/55"
+   ]
+  },
+  "replay-cost lot=0x[0-9A-F]+ .*shared=[1-9]": {
+   "match": [
+    "replay-cost lot=0x6C11001BA64BDBA0 ms=1.20 queries=4 shared=2 drops=0 share=1"
+   ],
+   "noMatch": [
+    "replay-cost lot=0x6C11001BA64BDBA0 ms=1.20 queries=4 shared=0 drops=0 share=1"
+   ]
+  }
+ },
+ "jobs": [
+  {
+   "id": "pagein-share-smoke",
+   "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
+   "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
+   "fixesPackage": "game-copy/ts3fixes.package.clpagein1231-ea169",
+   "releaseDefaults": true,
+   "noiseCheck": false,
+   "save": "menu",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "scriptErrorsMax": 0,
+   "timeoutMin": 90,
+   "ini": {
+    "Clouded.Born": 1,
+    "Startup.DxDiagCache": 1,
+    "Clouded.Verbose": 0,
+    "Clouded.KeepScriptState": 1,
+    "UserDiag.LinesPerPrefix": 8000,
+    "Clouded.PageInCost": 1
+   },
+   "run": {
+    "repro": "pagein-share-smoke-sv"
+   },
+   "logRequire": {
+    "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
+    "replay-cost lot=0x[0-9A-F]+ .*share=0": 1,
+    "replay-cost lot=0x[0-9A-F]+ .*share=1": 1,
+    "recloud in lot=0x6C11001BA64BDBA0 census=equal": 2
+   },
+   "logForbid": {
+    "clouded: native fault": 0,
+    "cloudedborn: .* threw": 0,
+    "clouded: fault in": 0,
+    "[/]Users[/][^<]": 0,
+    "recloud: out lot=0x[0-9A-F]+ (refused|fail|FAIL)": 0,
+    "recloud in lot=0x[0-9A-F]+ census=differs": 0,
+    "pagein-cost: act .* threw": 0
+   },
+   "clearUserDirs": [
+    "ts3native/lw/clouded/skip"
+   ],
+   "stopQueueOnFail": true,
+   "offOnPurpose": {
+    "cloudedrecloudauto": "the repro asks for each page-out itself; the automatic trigger can hold the single re-cloud slot"
+   }
+  },
+  {
+   "id": "pagein-share-arms",
+   "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
+   "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
+   "fixesPackage": "game-copy/ts3fixes.package.clpagein1231-ea169",
+   "releaseDefaults": true,
+   "noiseCheck": false,
+   "save": "menu",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "scriptErrorsMax": 0,
+   "timeoutMin": 180,
+   "ini": {
+    "Clouded.Born": 1,
+    "Startup.DxDiagCache": 1,
+    "Clouded.Verbose": 0,
+    "Clouded.KeepScriptState": 1,
+    "UserDiag.LinesPerPrefix": 8000,
+    "Clouded.PageInCost": 1
+   },
+   "run": {
+    "repro": "pagein-share-sv"
+   },
+   "logRequire": {
+    "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
+    "replay-cost lot=0x[0-9A-F]+ .*share=0": 4,
+    "replay-cost lot=0x[0-9A-F]+ .*share=1": 4,
+    "recloud in lot=0x6C11001BA64BDBA0 census=equal": 4,
+    "recloud in lot=0x6C11001B93EA3970 census=equal": 4,
+    "recloud in lot=0x6C11001AFEEEF710 census=equal": 4,
+    "recloud in lot=0x6C11001FE4606BD0 census=equal": 4,
+    "replay-cost lot=0x[0-9A-F]+ .*shared=[1-9]": 1
+   },
+   "logForbid": {
+    "clouded: native fault": 0,
+    "cloudedborn: .* threw": 0,
+    "clouded: fault in": 0,
+    "[/]Users[/][^<]": 0,
+    "recloud: out lot=0x[0-9A-F]+ (refused|fail|FAIL)": 0,
+    "recloud in lot=0x[0-9A-F]+ census=differs": 0,
+    "pagein-cost: act .* threw": 0
+   },
+   "clearUserDirs": [
+    "ts3native/lw/clouded/skip"
+   ],
+   "stopQueueOnFail": true,
+   "offOnPurpose": {
+    "cloudedrecloudauto": "the repro asks for each page-out itself; the automatic trigger can hold the single re-cloud slot"
+   }
+  }
+ ]
+}

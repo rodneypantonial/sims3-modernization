@@ -42,3 +42,8 @@ namespace Ts3Fixes
         public static int NewPaidDate(int eaDate, int today, int owedDays) { return System.Math.Min(eaDate, PaidDate(today, owedDays)); }
     }
 }
+// mutant: ["household butler leaves","if (household) return \"household\";",""]
+// mutant: ["butler leaves without a row","if (!rowWritten) return \"row not written\";",""]
+// mutant: ["second request while one is open","return !requestOpen && !assigned;","return !assigned;"]
+// mutant: ["pairs before the arrival","return arrived ? kPair : kWait;","return kPair;"]
+// mutant: ["pay date moves later","System.Math.Min(eaDate, PaidDate(today, owedDays))","PaidDate(today, owedDays)"]

@@ -1,7 +1,7 @@
 {
   "note": "docs/handoff/resort-guests-1230.md 7a: VIP room guest survives a clouded resort. Rerun of resort-guests-1230-ea (1231): read mustMatch now matches the {\"result\":..} answer and requires holder = guest in the guest's own room. NOT RUN. Correctness. Minutes are estimates. A control FAIL means a resortguest FAIL proves nothing. The resort is unowned, so it pays nothing: missed-day payments are not tested.",
   "gateBranch": "bugfix/resort-guests-1230",
-  "agentPackage": "OPEN",
+  "agentPackage": "game-copy/ts3agent.package.OPEN",
   "rewind": "off",
   "regexCases": {
     "resortguests: on=True ": {
@@ -20,87 +20,6 @@
       "noMatch": [
         "ts3fixes: cloudedresort: catch-up lot=0x0000000000000001 missed=1 closed=False",
         "ts3fixes: cloudedresort: catch-up lot=0x0000000000000001 threw Exception"
-      ]
-    },
-    "^cloudedresort: on=True ": {
-      "match": [
-        "cloudedresort: on=True mark yes 1"
-      ],
-      "noMatch": [
-        "cloudedresort: on=False mark yes 1"
-      ]
-    },
-    "^(?!.*:gone,).*:VIPRoom:": {
-      "match": [
-        "lot=0x0000000000000001 guest=12 checkedin=yes days=7 vip=0 room=3 holder=12 doors=5:VIPRoom:12, rooms=1 closed=False"
-      ],
-      "noMatch": [
-        "lot=0x0000000000000001 guest=12 checkedin=yes days=7 vip=0 room=3 holder=12 doors=5:gone, rooms=1 closed=False"
-      ]
-    },
-    "^\\{\"result\":\"lot=0x[0-9A-F]{16} guest=([1-9][0-9]*) checkedin=yes days=7 .*room=[1-9][0-9]* holder=\\1 doors=[0-9]+:VIPRoom:\\1,": {
-      "match": [
-        "{\"result\":\"lot=0x08F30054A57E8950 guest=12 checkedin=yes days=7 vip=9 room=3 holder=0 doors=5:VIPRoom:0, room=9 holder=12 doors=6:VIPRoom:12, rooms=2 closed=False\"}"
-      ],
-      "noMatch": [
-        "{\"result\":\"lot=0x08F30054A57E8950 guest=12 checkedin=yes days=7 vip=9 room=3 holder=0 doors=5:VIPRoom:0, room=9 holder=0 doors=6:VIPRoom:0, rooms=2 closed=False\"}",
-        "{\"result\":\"lot=0x08F30054A57E8950 guest=12 checkedin=yes days=7 vip=9 room=3 holder=0 doors=5:VIPRoom:0, room=9 holder=7 doors=6:VIPRoom:12, rooms=2 closed=False\"}"
-      ]
-    },
-    "checkedin=yes": {
-      "match": [
-        "lot=0x0000000000000001 guest=12 checkedin=yes days=7 vip=0 room=3 holder=12 doors=5:VIPRoom:12, rooms=1 closed=False"
-      ],
-      "noMatch": [
-        "guest=12 checkedin=no rooms=0"
-      ]
-    },
-    "^\\{\"result\":\"same=yes ": {
-      "match": [
-        "{\"result\":\"same=yes guest=12 checkedin=yes\"}"
-      ],
-      "noMatch": [
-        "{\"result\":\"same=no was[a] now[b]\"}"
-      ]
-    },
-    "^recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9]": {
-      "match": [
-        "recloud: recloud out lot=0x0000000000000001 objects=153 x"
-      ],
-      "noMatch": [
-        "recloud: recloud out lot=0x0000000000000001 objects=0 x"
-      ]
-    },
-    ":gone,": {
-      "match": [
-        "lot=0x0000000000000001 guest=12 checkedin=yes days=7 vip=0 room=3 holder=12 doors=5:gone, rooms=1 closed=False"
-      ],
-      "noMatch": [
-        "lot=0x0000000000000001 guest=12 checkedin=yes days=7 vip=0 room=3 holder=12 doors=5:VIPRoom:12, rooms=1 closed=False"
-      ]
-    },
-    "^\\{\"result\":\"same=yes guest=[1-9][0-9]* checkedin=yes days=7 ": {
-      "match": [
-        "{\"result\":\"same=yes guest=12 checkedin=yes days=7 vip=0\"}"
-      ],
-      "noMatch": [
-        "{\"result\":\"same=yes guest=12 checkedin=no rooms=0\"}"
-      ]
-    },
-    "^cloudedresort: on=True .* caught-up 1 fail 0 ": {
-      "match": [
-        "cloudedresort: on=True mark yes 1 kept 0 skipped 4 caught-up 1 fail 0 pending 2"
-      ],
-      "noMatch": [
-        "cloudedresort: on=True mark yes 1 kept 0 skipped 4 caught-up 0 fail 0 pending 3"
-      ]
-    },
-    "^(?!.*:gone,)": {
-      "match": [
-        "lot=0x0000000000000001 guest=12 checkedin=yes days=7 vip=0 room=3 holder=12 doors=5:VIPRoom:12, rooms=1 closed=False"
-      ],
-      "noMatch": [
-        "lot=0x0000000000000001 guest=12 checkedin=yes days=7 vip=0 room=3 holder=12 doors=5:gone, rooms=1 closed=False"
       ]
     },
     "resortguests: kept door=0x": {
@@ -147,6 +66,7 @@
   "jobs": [
     {
       "id": "resortguest",
+      "offOnPurpose": { "cloudedrecloudauto": "the job takes the resort out with its own recloud op, then pages it in and checks the guest; the automatic trigger could hold the single re-cloud slot or take the resort out again before those checks" },
       "note": "[est 16 min] cloud, days pass, page in, save, reload",
       "asi": "OPEN",
       "iniBase": "OPEN",
@@ -176,6 +96,7 @@
     },
     {
       "id": "resortguest-ctl",
+      "offOnPurpose": { "cloudedrecloudauto": "control: the resort must never be out; the automatic trigger could take it out" },
       "note": "[est 13 min] control: the same without clouding",
       "asi": "OPEN",
       "iniBase": "OPEN",

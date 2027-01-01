@@ -15,3 +15,7 @@ namespace Ts3Fixes
         }
     }
 }
+// mutant: ["household genie leaves","if (household) return \"genie:household\";",""]
+// mutant: ["lamp genie leaves","if (tied) return \"genie:lamp\";",""]
+// mutant: ["homeless genie leaves","if (!home) return \"genie:no home\";",""]
+// mutant: ["genie leaves with the switch off","if (off) return \"genie:off\";",""]

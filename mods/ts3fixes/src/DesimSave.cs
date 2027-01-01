@@ -264,14 +264,35 @@ namespace Ts3Fixes
         }
 
         // EA's write, every path (CloudedSaveBarrier.cs): the steps before it may yield, so a late Dispose can come after the last
-        // tick there. Nothing here throws into the save
-        static uint DsWriteLinked(SaveBarrierCore.Write write)
+        // tick there. From the tick here to the write nothing yields and EA's write is synchronous, so a lost link is known before it
+        // (F4): lost() runs then, while the old save is whole. Nothing here throws into the save
+        delegate void DsLostFn();
+        static uint DsWriteLinked(SaveBarrierCore.Write write, List<string> unlinked, DsLostFn lost)
         {
             try { DsWatchTick(false); } catch (Exception x) { ShortcutLog("desimsave: watch threw " + x.GetType().Name); }
+            if (DsNoLink(unlinked, "before"))
+                try { lost(); } catch (Exception x) { ShortcutLog("desimsave: copy for a lost link threw " + x.GetType().Name); }
             uint r = write();
-            try { foreach (SimDescription d in sDsWatch.Keys) if (d.CreatedSim == null) ShortcutLog("desimsave: no link after the write sim=" + DsName(d)); }
-            catch (Exception x) { ShortcutLog("desimsave: link check threw " + x.GetType().Name); }
+            DsNoLink(unlinked, "after");   // not expected: told all the same
             return r;
+        }
+
+        static bool DsNoLink(List<string> unlinked, string when)
+        {
+            bool any = false;
+            try
+            {
+                foreach (SimDescription d in sDsWatch.Keys)
+                    if (d.CreatedSim == null)
+                    {
+                        string n = DsName(d);
+                        any = true;
+                        if (!unlinked.Contains(n)) unlinked.Add(n);   // a write run twice names a Sim once
+                        ShortcutLog("desimsave: no link " + when + " the write sim=" + n);
+                    }
+            }
+            catch (Exception x) { ShortcutLog("desimsave: link check threw " + x.GetType().Name); }
+            return any;
         }
 
         static Lot DsHome(SimDescription d) { return d.LotHome ?? (d.Household == null ? null : d.Household.LotHome); }
@@ -1187,7 +1208,7 @@ namespace Ts3Fixes
             bool hhThrew = false;   // then who is lost is not known: refused once for that (DsCheckThrew), then as if nobody of the household was
             try { hhLost = DsHouseholdSave(true, ref names); }   // F-D: after the drain
             catch (Sims3.SimIFace.ResetException) { throw; }
-            catch (Exception x) { if (DsCheckThrew("switched-to save pass", x, true)) { names = "?"; hhThrew = true; } }
+            catch (Exception x) { if (DsCheckThrew("switched-to save pass", x, true)) { names = "?"; hhThrew = true; } else if (travel) names = "?"; }
             if (sUdStash.Loose > 0) try { sUdStash.Settle(sUdStashOps, true); } catch (Exception) { }   // no item outside an inventory in the file
             try { HeldSaveScan(); }   // before DvBeforeSave: a giver or father needs its body in the file
             catch (Exception x) { if (!DsStepGoesOn("HeldSaveScan", x)) throw; }
@@ -1325,7 +1346,16 @@ namespace Ts3Fixes
         static List<ulong> sCnWarn { get { return SaveRun.Cur.sCnWarn; } set { SaveRun.Cur.sCnWarn = value; } }   // refused once now: warned after the player was told
         static List<ulong> sCnLostNow { get { return SaveRun.Cur.sCnLostNow; } set { SaveRun.Cur.sCnLostNow = value; } }   // who the go-on save is written without
 
-        // EA ignores the result of this save (trip, town move, hold), so nothing is refused: notices only
+        // a trip written without these Sims: one notice, with what became of the safety copy
+        static void DsTripLost(string names, string who, string copyText, int copied, uint r)
+        {
+            string l = "desimsave: TRAVEL save written with no Sim for " + names + " copy=" + copied + " r=" + r;
+            ShortcutLog(l); DiagLine(l);
+            string w = sLsFault.WrittenNotice();
+            SbTripNotice((w == null ? "" : w + " ") + (copied == 3 ? UD.HbUnsavedText(who) : UD.HbWarnText(who)) + copyText);   // 3: a late trip, nothing was written
+        }
+
+        // EA ignores the result of this save (town move, hold; a trip: DsTripLost), so nothing is refused: notices only
         static void DsRefuse(string names)
         {
             string l = "desimsave: TRAVEL save written with no Sim for " + names;

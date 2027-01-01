@@ -256,6 +256,10 @@ namespace Ts3Fixes
         }
 
         // One sim frame on the shadow task, after FS-7's restores (FarSimShadow.cs).
+        static readonly IdBuffer sFt4IdBuf = new IdBuffer();
+
+        static int sFt4FrameNo;
+
         static void Ft4Frame(long now)
         {
             bool on = Ft4On();
@@ -269,7 +273,11 @@ namespace Ts3Fixes
                 bool near = T4.NearMay(us, sFt4NearUs);
                 // K4 rest (docs/handoff/cand-review-1213.md): no approach wake for a household the player evicted; once a real second
                 if (T4.NearMay(us, sFt4LostUs)) { sFt4LostUs = us; Ft4DropHomeLost(); UhStale(us); }
-                foreach (ulong id in sFt4.Ids())
+                // the switches once a frame and one reused id list: both were read and made again per held Sim
+                bool farWake = ShortcutOn("unloaddesimfarwake"), homeWake = ShortcutOn("unloaddesimhomewake"), release = ShortcutOn("recloudrefusalrelease"), slice = ShortcutOn("farwakeslice");
+                sFt4FrameNo++;
+                List<ulong> ids = sFt4IdBuf.Take(ShortcutOn("cloudedscanfull"));
+                foreach (ulong id in sFt4.Ids(ids))
                 {
                     if (sFt4.Skips(id, us)) continue;
                     try
@@ -285,11 +293,13 @@ namespace Ts3Fixes
                         bool live = sFt4Ph.TryGetValue(id, out p) && p != null && !p.HasBeenDestroyed;
                         Vector3 at = live ? p.Position : sFt4Pos.ContainsKey(id) ? sFt4Pos[id] : Vector3.Zero;
                         // [Steam docs/410 S3, for Dalexlol's review] a clouding take (no placeholder) wakes on the clouding radius, not R_far
-                        bool cld = sUhNoPh.ContainsKey(id) && ShortcutOn("unloaddesimfarwake");
+                        bool cld = sUhNoPh.ContainsKey(id) && farWake;
+                        int wakeCm = UnloadDesimCore.WakeCm(sUhNoPh.ContainsKey(id), cld, sFs.C.FarRadiusCm, kUhCldCm);
+                        if (slice && !WakeSlice.Due(IsPlayerDesc(d), live || sFt4Pos.ContainsKey(id), FsDistCm(at), wakeCm, id, sFt4FrameNo)) continue;   // docs/handoff/clouding-scans-1231.md D
                         int k = T4.MustWake(d != null && d.IsValidDescription, IsPlayerDesc(d), Ft4AgeOk(d),   // IsPlayerDesc: null, no household and no active household count as household (12-08 fix)
-                            live && World.IsObjectOnScreen(p.ObjectId), FsDistCm(at), UnloadDesimCore.WakeCm(sUhNoPh.ContainsKey(id), cld, sFs.C.FarRadiusCm, kUhCldCm));
+                            live && World.IsObjectOnScreen(p.ObjectId), FsDistCm(at), wakeCm);
                         bool hw = false, atHold = false;   // gap2-rerun4 (unloaddesimhomewake): a held clouding take whose home is in wakes like an approach
-                        if (k < 0 && d != null && sUhNoPh.ContainsKey(id) && ShortcutOn("unloaddesimhomewake"))
+                        if (k < 0 && d != null && sUhNoPh.ContainsKey(id) && homeWake)
                         {
                             ulong hid = 0; try { Lot h = d.LotHome; if (h != null) hid = h.LotId; } catch (Exception) { }
                             bool hOut = hid != 0 && UnloadDesimCore.HomeNotIn(CbIndex(hid) >= 0, SpiLoading(hid));   // claims-tied r15: a paging-in home is not in yet (arrival there takes the Sim again)
@@ -301,7 +311,7 @@ namespace Ts3Fixes
                             else if (hid != 0 && !hOut && !sUhHomeOut.ContainsKey(id)) PatchCounters()[kUhWakeHomeNoOut]++;
                         }
                         bool rw = false;   // recloudrefusalrelease: its lot stayed in (final re-cloud refusal)
-                        if (k < 0 && d != null && ShortcutOn("recloudrefusalrelease") && sUhRelease.Wakes(id, sUhNoPh.ContainsKey(id), d.LotHome != null && UnloadDesimCore.HomeNotIn(CbIndex(d.LotHome.LotId) >= 0, SpiLoading(d.LotHome.LotId)))) { k = T4.KNear; rw = true; }
+                        if (k < 0 && d != null && release && sUhRelease.Wakes(id, sUhNoPh.ContainsKey(id), d.LotHome != null && UnloadDesimCore.HomeNotIn(CbIndex(d.LotHome.LotId) >= 0, SpiLoading(d.LotHome.LotId)))) { k = T4.KNear; rw = true; }
                         if (k == T4.KNear && near && FrbWaits(d, at, Ft4OwnFirst(live, id, at))) continue;   // farrebuildunseen
                         if (k < 0 || (k == T4.KNear && !near)) continue;
                         if (k == T4.KNear) { near = false; sFt4NearUs = us; }
@@ -313,8 +323,10 @@ namespace Ts3Fixes
                     }
                     catch (Exception e) { Ft4Threw("wake", id, us, e); }   // the later ids still run
                 }
+                sFt4IdBuf.Give(ids);
                 if (sFpCore == null) return;
-                foreach (ulong id in Fp.Ids())
+                ids = sFt4IdBuf.Take(ShortcutOn("cloudedscanfull"));
+                foreach (ulong id in Fp.Ids(ids))
                 {
                     if (sFt4.Skips(id, us)) continue;
                     try
@@ -332,6 +344,7 @@ namespace Ts3Fixes
                     }
                     catch (Exception e) { Ft4Threw("park", id, us, e); }   // the later ids still run
                 }
+                sFt4IdBuf.Give(ids);
             }
             catch (Exception) { sFt4.Errors++; }
             Ft4Counters();

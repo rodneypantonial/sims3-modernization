@@ -47,6 +47,7 @@ namespace Ts3Agent
             Dispatcher.Register("catalog_search", CatalogSearch);
             Dispatcher.Register("buy_object", BuyObject);
             Dispatcher.Register("sell_object", SellObject);
+            Dispatcher.Register("recloud_gap", RecloudGap);
             Dispatcher.Register("lot_info", LotInfo);
             Dispatcher.Register("lot_objects", LotObjects);
             Dispatcher.Register("buy_delete_objects", BuyDeleteObjects);
@@ -1545,6 +1546,82 @@ namespace Ts3Agent
             d["lot_type"] = l.LotType.ToString(); d["commercial"] = l.CommercialLotSubType.ToString();
             d["residential"] = l.IsResidentialLot; d["has_house"] = !World.LotIsEmpty(l.LotId); d["household"] = l.Household != null ? l.Household.Name : null;
             return d;
+        }
+
+        // recloud_gap {lot, action}: repro only (docs/handoff/recloud-detach-tests-1231). destroy = one lot object is destroyed while
+        // the re-cloud's detach step is held (destroyed false and nothing touched when no gap is open); snap / check = ids and parents
+        static readonly Dictionary<ulong, ulong> sGapSnap = new Dictionary<ulong, ulong>();
+        static ulong sGapKilled;
+
+        static object RecloudGap(Args a)
+        {
+            string q = a.Str("lot");
+            Lot lot = q.StartsWith("0x") ? LotManager.GetLot(Convert.ToUInt64(q, 16)) : FindLot(q);
+            if (lot == null || lot.Household != null) throw new McpException("recloud_gap: a household's or unknown lot is refused");
+            Type fx = null;
+            foreach (Assembly x in AppDomain.CurrentDomain.GetAssemblies()) if ((fx = x.GetType("Ts3Fixes.Fixes")) != null) break;
+            if (fx == null) throw new McpException("recloud_gap: ts3fixes not loaded");
+            const BindingFlags kAll = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance;
+            MethodInfo say = fx.GetMethod("DiagLine", kAll, null, new Type[] { typeof(string) }, null);
+            Dictionary<string, object> r = Util.Obj();
+            string at = "lot=0x" + lot.LotId.ToString("X16"), action = a.Str("action"), line;
+            Dictionary<ulong, ulong> now = new Dictionary<ulong, ulong>();
+            int dead = 0, doubled = 0;
+            foreach (GameObject o in lot.GetObjects<GameObject>())
+            {
+                if (o is Sim || o is Lot) continue;
+                if (o.HasBeenDestroyed || (o.Parent != null && o.Parent.HasBeenDestroyed)) dead++;
+                if (now.ContainsKey(o.ObjectId.Value)) doubled++;
+                now[o.ObjectId.Value] = o.Parent != null ? o.Parent.ObjectId.Value : 0UL;
+            }
+            if (action == "destroy")
+            {
+                Dictionary<string, bool> sw = AppDomain.CurrentDomain.GetData("ts3fixes.switches") as Dictionary<string, bool>;
+                bool on;
+                r["switch"] = sw != null && sw.TryGetValue("cloudedrecloudgapdetach", out on) && on;
+                r["destroyed"] = false;
+                object slice = fx.GetField("sRcSlice", kAll).GetValue(null);
+                if (slice == null || (ulong)slice.GetType().GetField("Id", kAll).GetValue(slice) != lot.LotId) return r;
+                List<ulong> gap = slice.GetType().GetField("GapIds", kAll).GetValue(slice) as List<ulong>;
+                if (gap == null) return r;
+                foreach (GameObject o in lot.GetObjects<GameObject>())
+                {
+                    if (o is Sim || o is Lot || o.HasBeenDestroyed || !o.InWorld || o.InUse || o.Parent != null || !o.CanBeSold()) continue;
+                    if (IsStructural(o.GetType().Name) || !gap.Contains(o.ObjectId.Value) || now.ContainsValue(o.ObjectId.Value)) continue;
+                    sGapKilled = o.ObjectId.Value;
+                    line = "recloud-gapkill: destroyed id=0x" + sGapKilled.ToString("X16") + " type=" + o.GetType().Name + " " + at;
+                    o.Destroy();
+                    say.Invoke(null, new object[] { line });
+                    r["destroyed"] = true; r["line"] = line;
+                    return r;
+                }
+                throw new McpException("recloud_gap: gap open but no object to destroy");
+            }
+            if (action == "snap")
+            {
+                sGapSnap.Clear();
+                foreach (KeyValuePair<ulong, ulong> p in now) sGapSnap[p.Key] = p.Value;
+                line = "recloud-gapcheck: snap " + at + " objects=" + now.Count;
+            }
+            else if (action == "check")
+            {
+                int lost = 0, extra = 0, orphan = 0;
+                foreach (KeyValuePair<ulong, ulong> p in sGapSnap)
+                {
+                    ulong parent;
+                    if (!now.TryGetValue(p.Key, out parent)) lost++;
+                    else if (p.Value != 0 && parent != p.Value) orphan++;
+                }
+                foreach (ulong o in now.Keys) if (!sGapSnap.ContainsKey(o)) extra++;
+                bool back = sGapKilled == 0 || now.ContainsKey(sGapKilled) || GameObject.GetObject(new ObjectGuid(sGapKilled)) != null;
+                bool ok = sGapSnap.Count > 0 && !back && dead + doubled + orphan + lost + extra == 0;
+                line = "recloud-gapcheck: " + at + (ok ? " PASS" : " FAIL") + " dead=" + dead + " doubled=" + doubled + " orphan=" + orphan + " lost=" + lost
+                    + " extra=" + extra + " destroyed=" + (back ? "back" : "gone");
+            }
+            else throw new McpException("recloud_gap: action = destroy, snap or check");
+            say.Invoke(null, new object[] { line });
+            r["line"] = line;
+            return r;
         }
 
         static object SellObject(Args a)

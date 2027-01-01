@@ -112,5 +112,5 @@
    "pinReason": "OPEN: release build d5a1ff6aec or later"
   }
  ],
- "agentPackage": "OPEN"
+ "agentPackage": "game-copy/ts3agent.package.OPEN"
 }

@@ -277,7 +277,7 @@ export const slowReply = (cmd: string, ms: number): string => ms > 8000 ? `SLOW 
 export type Runner = 'repro' | 'prof' | 'loop' | 'reload';
 const WAIT_KEYS = 'waitUntil minS maxS sameMaxS between', BASE_KEYS = 'cmd args note setup waitS timeoutS mustMatch hollow until';
 const PROF_KEYS = `${BASE_KEYS} ${WAIT_KEYS} optional max show pausesClock tally expectLog`;
-const STEP_KEYS: Record<Runner, string> = { repro: `${BASE_KEYS} ${WAIT_KEYS} optional max show keysFromPrev expectError probe soft snapshot keep preNeed expectRefused tiers retryS cameraFarFrom farFrom listedDialogs`,
+const STEP_KEYS: Record<Runner, string> = { repro: `${BASE_KEYS} ${WAIT_KEYS} optional max show keysFromPrev expectError probe soft snapshot keep preNeed expectRefused tiers retryS cameraFarFrom farFrom listedDialogs freeSave`,
   prof: `${PROF_KEYS} keep`, loop: `${PROF_KEYS} count`, reload: `${BASE_KEYS} soft` };
 const UNTIL_KEYS: Record<Runner, string> = { repro: 'cmd args all everyS maxS timeoutS hollow failOn show sameMaxS oneFlip retryOn moves modalMaxS progress naOn', prof: 'cmd args all everyS maxS timeoutS hollow failOn show sameMaxS oneFlip',
   loop: 'cmd args all everyS maxS timeoutS hollow failOn show sameMaxS oneFlip', reload: 'cmd args all everyS maxS timeoutS hollow' };
@@ -1127,7 +1127,7 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
     await assert.rejects(runStep({ cmd: 'go', until: { cmd: 'x', all: [{ path: 'hour', atLeast: 7 }], everyS: 30, maxS: 600, sameMaxS: 60, hollow: 'h' } } as any,
       { now: () => tt, halted: () => false, sleep: async (ms: number) => { tt += ms; }, step: async () => null, ag: async () => ({ ok: true, result: { hour: 3 } }) } as any), /^Error: hollow repro: h; x until .* \(step go\)$/);
     const src = readFileSync(new URL('./repro.ts', import.meta.url), 'utf8').replace(/^\s*\/\/ mutant:.*$/gm, ''); // repro.ts's own until loop: both stops carry hollowTag
-    assert.ok(src.includes('if (same && await bad(s, stepNo, `${stamp()} FAIL: ${hollowTag(u)}${s.cmd} until ${JSON.stringify(u.all)}: ${same}`))'), 'repro.ts sameMaxS stop carries hollowTag');
+    assert.ok(src.includes('if (same && await bad(s, stepNo, `${stamp()} FAIL: ${hollowTag(u)}${s.cmd} until ${JSON.stringify(u.all)}: ${same}${retried()}`))'), 'repro.ts sameMaxS stop carries hollowTag');
     assert.ok(src.includes('* 1000 && await bad(s, stepNo, `${stamp()} FAIL: ${hollowTag(u)}${s.cmd} until ${JSON.stringify(u.all)} not met in'), 'repro.ts maxS stop carries hollowTag');
     assert.ok(src.includes('return `${hollowTag(u)}${s.cmd} until not met in'), 'repro.ts reload until carries hollowTag');
   }

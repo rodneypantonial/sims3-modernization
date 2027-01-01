@@ -293,6 +293,15 @@ namespace Ts3Fixes
         {
             return load != null && load.IndexOf(".sims3", StringComparison.OrdinalIgnoreCase) >= 0 && !Bare(load).StartsWith("Repro-", StringComparison.Ordinal);
         }
+        // test-only commands: a Repro- save, or the new game the harness started itself (mark = its world file, ts3agent load_world).
+        // Any other never-saved new game may be a player's
+        // mutant: ["any new game passes", "string.Equals(load, mark, StringComparison.OrdinalIgnoreCase)", "true"]
+        public static bool TestWorld(string load, string mark)
+        {
+            if (string.IsNullOrEmpty(load)) return false;
+            if (load.IndexOf(".sims3", StringComparison.OrdinalIgnoreCase) >= 0) return !SaveNotRepro(load);
+            return string.Equals(load, mark, StringComparison.OrdinalIgnoreCase);
+        }
         // the file a save request names: the one place its form is made. null = no name
         // mutant: ["a name without its ending is another file", "Bare(save) + \".sims3\"", "save"]
         public static string File(string save) { return string.IsNullOrEmpty(Bare(save)) ? null : Bare(save) + ".sims3"; }

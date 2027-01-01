@@ -7,10 +7,10 @@
 import { execFileSync, CSC } from '../csc-shim.ts';
 import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { loadStandalone, methodLocals } from '../../managed-callgraph.ts';
-import { callSites, check, discoverSet, stableType } from '../../waiting-hook-locals.ts';
+import { baseName, decodeAll, loadStandalone, methodLocals, tokenText } from '../../managed-callgraph.ts';
+import { body, callSites, check, discoverSet, stableType } from '../../waiting-hook-locals.ts';
 import { analyze } from '../../waiting-hook-sleep.ts';
-import type { Index } from '../../managed-callgraph.ts';
+import type { Asm, Index } from '../../managed-callgraph.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const out = join(ROOT, 'build', 'selftest-waitinglocals');
@@ -88,6 +88,31 @@ if (!check(pa, ALLOW + 'allow Ts3Fixes.Nope::X T # a stale entry that matches no
   if (!check(pa, shift('allow Ts3Fixes.PlantedLambdas+<>c__DisplayClass1::<Gone>b__2 Ts3Fixes.OwnC') + p).violations.some((v) => /matches nothing/.test(v))) fail('a stale numbered line must still be reported');
 }
 
+// EA's OneShotFunction IS saved, with its delegate: the delegate must name nothing of ours. Read from the IL, two forms pass:
+// `new Function(x.M)` with M not ours (no closure, no method of ours), or Fixes.Bind(.., BodyOn(..)) where no type the method
+// names with typeof is ours and no type of ours derives from one of them (so the bound object and body are the game's).
+function osfOffenders(a: Asm): string[] {
+  const bad: string[] = [];
+  for (const m of a.methods) {
+    const c = body(a, m);
+    if (!c) continue;
+    const ins = decodeAll(c.b, c.start, c.len).ins, txt = (k: number) => (ins[k]?.tok ? tokenText(a, ins[k].tok) : '');
+    const named = ins.filter((x) => x.op === 0xd0).map((x) => tokenText(a, x.tok));
+    ins.forEach((x, k) => {
+      if (x.op !== 0x73 || !/OneShotFunction::\.ctor/.test(txt(k))) return;
+      const direct = ins[k - 1]?.op === 0x73 && [0xfe06, 0xfe07].includes(ins[k - 2]?.op) && !/Ts3Fixes/.test(txt(k - 2));
+      const bound = ins[k - 1]?.op === 0x74 && /Fixes::Bind\(/.test(txt(k - 2)) && ins.some((_, j) => /Fixes::BodyOn\(/.test(txt(j)))
+        && named.every((t) => !/Ts3Fixes/.test(t) && !a.types.some((d) => baseName(d) === t));
+      if (!direct && !bound) bad.push(m.id);
+    });
+  }
+  return bad;
+}
+{
+  const got = osfOffenders(pa).map((id) => /PlantedShot::(\w+)/.exec(id)?.[1] ?? id).sort().join();
+  if (got !== 'BadBoundOwn,BadClosure,BadOwnMethod') fail('planted OneShotFunction offenders: ' + got);
+}
+
 // Sleep triage (tools/waiting-hook-sleep.ts) on a synthetic callgraph: direct sleep, sleep through an override, no sleep, unresolved call.
 {
   const K = ['call', 'cv', 'virt', 'iface', 'ifaceN', 'newobj', 'dlg', 'dinv', 'cons'];
@@ -114,10 +139,13 @@ if (!check(pa, ALLOW + 'allow Ts3Fixes.Nope::X T # a stale entry that matches no
 // the lot's group walks, ScriptObjectGroup.PreSave -> ISaveScriptObjectStack). Only the listed test logic is allowed.
 // mutant: add 'class ZzMut : IScriptLogic {}' to any ts3fixes source other than ErrorTrapLoop.cs -> the check above must fail (killed 2026-12-20)
 {
-  const SAVED_KIND = /:\s*(?:[\w.]+\s*,\s*)*(?:IScriptLogic|ISaveScriptObjectStack|ScriptObject)\b|new\s+(?:Sims3\.Gameplay\.)?OneShotFunction\s*\(/;
+  const SAVED_KIND = /:\s*(?:[\w.]+\s*,\s*)*(?:IScriptLogic|ISaveScriptObjectStack|ScriptObject)\b|new\s+(?:Sims3\.Gameplay\.)?OneShotFunction(?:WithName)?\s*\(|\bStartOneShotFunction\s*\(/;
   const OK = new Set(['ErrorTrapLoop.cs']); // ErrLoopTestLogic: test-only (errortraploop), never attached to a lot group
+  // read 2026-12-28: each delegate is an EA method on an EA object, nothing of ours captured (EA writes the one-shot with it)
+  const SHOTS = ['owner.StartOneShotFunction(pc.TriggerLeaveEffect, GameObject.OneShotFunctionDisposeFlag.OnReset);',
+    'Simulator.AddObject(new OneShotFunction((Function)Fixes.Bind(typeof(Function), r, BodyOn(r.GetType(), end))));', 'Simulator.AddObject(new OneShotFunction(new Function(ss.Exit)));'];
   const src = join(ROOT, 'mods', 'ts3fixes', 'src');
-  const bad = readdirSync(src).filter((f) => f.endsWith('.cs') && !OK.has(f) && readFileSync(join(src, f), 'utf8').split(/\r?\n/).some((l) => !/^\s*\/\//.test(l) && SAVED_KIND.test(l)));
+  const bad = readdirSync(src).filter((f) => f.endsWith('.cs') && !OK.has(f) && readFileSync(join(src, f), 'utf8').split(/\r?\n/).some((l) => !/^\s*\/\//.test(l) && SAVED_KIND.test(l) && !SHOTS.includes(l.split('//')[0].trim())));
   if (bad.length) fail('a class of ours the game can SAVE (IScriptLogic / ScriptObject / OneShotFunction) in ' + bad.join(', ') + ': its sleeping frames are written, so every value in them must be saveable (plain Tasks are never saved, docs/1043 G5); fix like the SaveHold hooks or extend this check with the reason');
 }
 
@@ -127,6 +155,8 @@ mkdirSync(dir, { recursive: true });
 const dll = process.env.TS3_FIXES_DLL ?? join(dir, 'Ts3Fixes.dll');
 if (!process.env.TS3_FIXES_DLL) execFileSync('node', [join(ROOT, 'tools', 'setup', 'build-fixes.ts')], { cwd: ROOT, env: { ...process.env, TS3_BUILD_DIR: dir }, stdio: 'pipe', maxBuffer: 1 << 28 });
 const a = loadStandalone(dll, 'Ts3Fixes');
+const shots = osfOffenders(a);
+if (shots.length) fail('a OneShotFunction (saved by the game) whose delegate may name something of ours:\n' + shots.join('\n'));
 const base = new Set(readFileSync(join(import.meta.dirname, 'known-offenders.txt'), 'utf8').split(/\r?\n/).filter((l) => l && !l.startsWith('#')));
 const real = check(a, readFileSync(join(import.meta.dirname, 'waiting-hooks.txt'), 'utf8'), base);
 // Fixed families (docs/handoff/sleepers-triage-1225.md): checked before the ratchet, so another red method does not hide them.

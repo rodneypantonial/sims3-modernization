@@ -43,13 +43,17 @@ namespace Ts3Fixes
 
         static bool DrOn() { return ShortcutOn("clouddesimreturn") && UdOn(); }
         static bool KoOn() { return ShortcutOn("clouddesimkeep") && UdOn(); }
+        static bool DrNpcPass() { return ShortcutOn("cloudedrecloudcagedpets"); }
+        // a passing NPC's home answered "desim in flight": no resident is made there again before the next ask (RtNpcPasses), or it loops
+        static readonly Dictionary<ulong, long> sDrOutWait = new Dictionary<ulong, long>();   // lot -> us
+        static void DrWaitOut(ulong id) { sDrOutWait[id] = CbNowUs() + (long)(2 * RecloudTriggerCore.CooldownS(2) * 1e6); }
 
         static readonly Dictionary<ulong, bool> sKoKept = new Dictionary<ulong, bool>();   // homes counted as kept loaded this world (far-review desim-return 2)
         static void DrAdd(int i) { sDrN[i]++; PatchCounters()[kDr + i]++; }
 
         static void DrReset()
         {
-            sDrTries.Clear(); sDrDue.Clear(); sOppHot.Clear(); sKoKept.Clear(); sOsPreg.Clear(); sDrMaking = 0; sDrPageAt = 0; sDrLast = null; sDrLines = 0; sDrRecover.Clear(); sDrRecoverHits = sDrRecoverBody = 0;
+            sDrTries.Clear(); sDrDue.Clear(); sOppHot.Clear(); sKoKept.Clear(); sDrOutWait.Clear(); sOsPreg.Clear(); sDrMaking = 0; sDrPageAt = 0; sDrLast = null; sDrLines = 0; sDrRecover.Clear(); sDrRecoverHits = sDrRecoverBody = 0;
             VstReset();
             Array.Clear(sDrN, 0, sDrN.Length); PatchCounters()[kDr + kDrWaiting] = 0;
         }
@@ -88,6 +92,12 @@ namespace Ts3Fixes
 
         // the claim is far-Sim's: a record, a take whose record is written this frame, or a directly saved NPC DvTick still holds
         static bool DrFar(DsRec r) { return sDvHold.Contains(r.D) || sFt4.Has(r.D.SimDescriptionId) || sFt4Desc.ContainsKey(r.D.SimDescriptionId) || sUhTakes.Exists(t => t.S == r.Old); }
+
+        // the wait after a "desim in flight" refusal holds only the return: a late resident or a visit wish ends it
+        static bool DrOutWaits(SimDescription d, ulong id, bool late)
+        {
+            long w; return !late && sDrOutWait.TryGetValue(id, out w) && CbNowUs() < w && !(VstLive() && UD.VisitHome(sVstLot, id, VstVirtual(d)));
+        }
 
         // a page-out of the lot runs or is queued: a Sim made there now would be removed again
         static bool DrHomeBusy(ulong id)
@@ -159,9 +169,9 @@ namespace Ts3Fixes
             ulong id = d.SimDescriptionId, hid = home.LotId;
             long due; sDrDue.TryGetValue(id, out due);
             int rs = DrDecide(d, d.CreatedSim != null, CbIndex(hid) >= 0);
-            bool busy = DrHomeBusy(hid), ready = UD.LaterReady(CbLive(), SpiPipeline(hid), sCbChecks.Exists(k => k.Id == hid)), rate = !made && us >= due;
             bool late = OsPregLate(d) || OppWaits(d);   // a pregnant NPC in the last hours before a step of EA's: seen or not, and her home comes in for her
-            int s = UD.RetStep(rs, busy, ready, rate && rs == UD.kRsYes && !busy && ready && PG.MayStart(late, (FrbOn() ? !FrbWaits(d, home.EntryPoint(), true) : DrUnseen(home))), rate, PG.LoadsHome(late, UD.RetLoadsHome(KoOn(), sDs.ContainsKey(id)) || VstKeeps(d, hid)), us >= sDrPageAt && !CbBackedOff(hid) && !SpiPipeline(hid));
+            bool busy = DrHomeBusy(hid) || DrOutWaits(d, hid, late), ready = UD.LaterReady(CbLive(), SpiPipeline(hid), sCbChecks.Exists(k => k.Id == hid)), rate = !made && us >= due;
+            int s = UD.RetStep(rs, busy, ready, rate && rs == UD.kRsYes && !busy && ready && PG.MayStart(late, (FrbOn() ? !FrbWaits(d, home.EntryPoint(), true) : DrUnseen(home))), rate, PG.LoadsHome(late, UD.RetLoadsHome(KoOn() && !DrNpcPass(), sDs.ContainsKey(id)) || VstKeeps(d, hid)), us >= sDrPageAt && !CbBackedOff(hid) && !SpiPipeline(hid));
             if ((s == UD.kRetPageIn || s == UD.kRetMake) && UdAway(d, home)) return UD.kRetAway;
             if (s == UD.kRetPageIn)
             {
@@ -240,9 +250,9 @@ namespace Ts3Fixes
             {
                 string who = null;
                 foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
-                    if (s != null && !s.HasBeenDestroyed && s.LotCurrent == lot && s.SimDescription != null && KoLivesAt(s.SimDescription, lot)) { who = "a resident is at home: " + s.FullName; break; }
+                    if (s != null && !s.HasBeenDestroyed && s.LotCurrent == lot && s.SimDescription != null && KoLivesAt(s.SimDescription, lot) && !RtNpcPasses(s, lot, "on the lot")) { who = "a resident is at home: " + s.FullName; break; }
                 if (who == null && DrOn())
-                    foreach (DsRec r in sDs.Values) if (!DrGaveUp(r.D.SimDescriptionId) && KoLivesAt(r.D, lot) && DrReturnable(r.D) && !DrFar(r) && !UdAway(r.D, lot)) { who = "a removed resident waits to return: " + r.D.FullName; break; }
+                    foreach (DsRec r in sDs.Values) if (!DrGaveUp(r.D.SimDescriptionId) && KoLivesAt(r.D, lot) && DrReturnable(r.D) && !DrFar(r) && !UdAway(r.D, lot) && !(DrNpcPass() && !OsPregLate(r.D) && !OppWaits(r.D) && !VstKeeps(r.D, lot.LotId))) { who = "a removed resident waits to return: " + r.D.FullName; break; }
                 if (who != null && !sKoKept.ContainsKey(lot.LotId)) { sKoKept[lot.LotId] = true; DrAdd(kDrKept); }   // homes, not calls: the re-cloud scan asks again each pass
                 return who;
             }

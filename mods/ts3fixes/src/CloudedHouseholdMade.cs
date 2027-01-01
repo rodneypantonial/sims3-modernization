@@ -127,6 +127,11 @@ namespace Ts3Fixes
 
         static void HmLotChanged(Sim s, Lot from, Lot to)
         {
+            int cs = CsBegin();   // freeze limit (CloudedStep.cs)
+            try { HmLotChangedRun(s, from, to); } finally { CsEnd(cs, CloudedStepCore.kEvent, 0, 0); }
+        }
+        static void HmLotChangedRun(Sim s, Lot from, Lot to)
+        {
             try
             {
                 if (!UdPlayer(s)) return;

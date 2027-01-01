@@ -208,7 +208,7 @@ namespace Ts3Fixes
                     {
                         Simulator.Sleep(0);
                         if (mGen != sFsGen) return;
-                        try { if (!FsFrame()) return; }
+                        try { int cs = CsRoot(); try { if (!FsFrame()) return; } finally { CsEnd(cs, CloudedStepCore.kFarFrame, 0, 0); } }   // freeze limit (CloudedStep.cs); also the summary of a far-only world
                         catch (ResetException) { throw; }
                         catch (Exception) { PatchCounters()[kFsErrors]++; }
                     }
@@ -260,11 +260,12 @@ namespace Ts3Fixes
             FsFinishPending(now);
             FrFrame(now);                     // FS-11: viewers, near scan along the lead segments, budgets (FarSimRing.cs)
             FpFrame(now);                     // FS-7: restores of parked Sims (FarSimPark.cs)
-            long fcb = FcbStart(); Ft4Frame(now); FcbFrame(fcb);   // docs/1041 farcost census timer (off: no clock read); FS-16: T4 placeholders, demote and rebuild (FarSimT4.cs)
+            int cs = CsBegin(); long fcb = FcbStart(); try { Ft4Frame(now); } finally { CsEnd(cs, CloudedStepCore.kFarT4, 0, 0); } FcbFrame(fcb);   // docs/1041 farcost census timer (off: no clock read); FS-16: T4 placeholders, demote and rebuild (FarSimT4.cs)
             VwFrame(now);                     // farview / farscene: view tracker and scenes (FarView.cs, FarScene.cs)
             FsvFrame(now);                    // FS-12: visits live, prebuild with the budget left, due visit pushes (FarSimVisit.cs)
             LgFrame(now);                     // docs/1002 G1/G2/G5: live-NPC floor, T4 visits, club ids (Liveness.cs)
             if (sFsPassAt < 0 && now >= sFsNextPass) FsPassBegin(now);
+            int scan = CsBegin();
             if (sFsPassAt >= 0)
             {
                 int end = Math.Min(sFsPass.Count, sFsPassAt + kFsSlice);
@@ -290,6 +291,7 @@ namespace Ts3Fixes
                     FsOne(s, now, false);
                 }
             }
+            CsEnd(scan, CloudedStepCore.kFarScan, 0, 0);
             return true;
         }
 

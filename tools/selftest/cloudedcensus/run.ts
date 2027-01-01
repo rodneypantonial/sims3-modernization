@@ -57,7 +57,7 @@ if (!loaded || /CbMark\(\)/.test(loaded) || !/sCbMarkPending = /.test(loaded)) {
 if (!(hasData >= 0 && hasData < orig && orig < mark)) { console.log('FAIL WbCompleteHook order: HasData, EA body, then the mark'); process.exit(1); }
 console.log('mark timing ok (after StartupComplete)');
 // docs/370 §49: the create detector's own-op scope covers the page-in, the replay checks and the harness spawn; its page-in runs in the must-load section
-const pageIn = body('static bool CbPageIn('), step = body('static void CbStep(');
+const pageIn = body('static bool CbPageInNow('), step = body('static void CbStep(');
 const ownIn = pageIn.indexOf('sCdOwn++;'), callIn = pageIn.indexOf('CloudedIc.PageIn('), ownOut = pageIn.indexOf('finally { sCdOwn--;');
 if (!(ownIn >= 0 && ownIn < callIn && callIn < ownOut) || !step.includes('sCdOwn++; try { CbRunChecks(); } finally { sCdOwn--;')
   || !born.includes('sCdOwn++; try { return CbForceSpawn(); } finally { sCdOwn--;') || !step.includes('CdStep();') || !step.includes('if (CdPageOne()) return;')) {
@@ -174,13 +174,13 @@ for (const gone of ['HiddenNow(', 'CarriedHidden(', 'HiddenLeft(', 'sCbSaveHidde
   console.log('§220.4 MovieSet pairing wired, ' + msMut.length + ' mutants killed');
   // two loads: a save load does not mark again, so the second page-in still needs the parents of the first mark
   const twoLoadOk = (b: string) => {
-    const quit = b.slice(b.indexOf('static void CbWorldQuit('), b.indexOf('static void CbMark()'));
-    const mark = b.slice(b.indexOf('static void CbMark()'));
-    return quit.length > 0 && !quit.includes('sCbMsPar.Clear()') && !quit.includes('sCbMarkClasses.Clear()')
-      && /sCbMarkClasses\.Clear\(\);.*sCbMsPar\.Clear\(\);/.test(mark);
+    const quit = b.slice(b.indexOf('static void CbWorldQuit('), b.indexOf('static ulong sCbMarkGuid'));
+    const at = b.indexOf('static void CbMark()'), mark = b.slice(at, b.indexOf('\n        }', at));
+    return quit.length > 0 && !/sCbMsPar\.Clear\(\)|sCbMarkClasses\.Clear\(\)|CbMarkDataClear\(\)/.test(quit)
+      && /static void CbMarkDataClear\(\) \{.*sCbMarkClasses\.Clear\(\);.*sCbMsPar\.Clear\(\);/.test(b) && mark.includes('CbMarkDataClear();');
   };
   if (!twoLoadOk(born)) { console.log('FAIL §220.4: movie-set parents do not live with the mark tables across two loads'); process.exit(1); }
-  const tlMut = [born.replace('Cb2Reset(); sTsHeld.Clear();   // docs/405', 'Cb2Reset(); sTsHeld.Clear(); sCbMsPar.Clear();   // docs/405'), born.replace('FpClear(); sCbMsPar.Clear();', 'FpClear();')];
+  const tlMut = [born.replace('Cb2Reset(); sTsHeld.Clear();   // docs/405', 'Cb2Reset(); sTsHeld.Clear(); sCbMsPar.Clear();   // docs/405'), born.replace(' CiMarkClear(); sCbMsPar.Clear(); }', ' CiMarkClear(); }'), born.replace('sCbKeepLive.Clear(); CbMarkDataClear();', 'sCbKeepLive.Clear();')];
   if (tlMut.some(twoLoadOk)) { console.log('FAIL §220.4 two-load mutant survived'); process.exit(1); }
   console.log('§220.4 movie-set parents keep across two loads, ' + tlMut.length + ' mutants killed');
 }
@@ -263,7 +263,7 @@ console.log('round trip names differing classes ok');
 // the same way the round trip does: a merged tree whose twin is alive counts as its twin, against the mark's ids (sCbMarkIds, set at
 // both marks, cleared with the mark classes)
 {
-  const fin = born.slice(born.indexOf('static bool CbFinish('), born.indexOf('static bool CbFinish(') + 6000);
+  const fin = born.slice(born.indexOf('static bool CbFinish('), born.indexOf('static bool CbFinish(') + 9000);
   const pim = born.slice(born.indexOf('static int CbPageInTreeMerged('), born.indexOf('static int CbPageInTreeMerged(') + 1200);
   const hbs = fs2('CloudedHouseboats.cs');
   if (!/CwtPassAdjust\([^\n]*\n\s*CbPageInTreeMerged\(id, st\);/.test(fin)) { console.log('FAIL CbFinish: CbPageInTreeMerged must run right after CwtPassAdjust'); process.exit(1); }
@@ -636,7 +636,7 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
   execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${mexe}`, join(import.meta.dirname, 'CloudedCensusTest.cs'), msrc, join(ROOT, 'mods', 'ts3fixes', 'src', 'UnloadDesimCore.cs'), join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedHouseboatsCore.cs'), join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedWorldTypesCore.cs'),
   join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedSlicedCore.cs')], { windowsHide: true, stdio: 'pipe' });
   if (!kill('settle mutation', () => testPasses(mexe, 'settle', 120_000))) process.exit(1);
-  const page = body('static bool CbPageIn('), clear2 = body('static int CbClearEnsure(');
+  const page = body('static bool CbPageInNow('), clear2 = body('static int CbClearEnsure(');
   const settle = page.indexOf('CloudedCore.SettleWait('), counted = page.indexOf('sCbFails[id] = ++f;');
   if (!(settle >= 0 && settle < counted) || !page.includes('rc = CbClearEnsure(id, out lag, why == "savecomplete");') || !page.includes('"cloudedborn: pagein-forced-retry lot=0x"')
     || !clear2.includes('if (tries == 0) lag = CloudedCore.kLagView;') || !clear2.includes('sp.Count, tries > 0 || last))') || !clear2.includes('{ lag = CloudedCore.kLagDestroy; return -7; }') || !clear2.includes('if (lot.Household != null && !hhKnown) { lag = CloudedCore.kLagHousehold; return -7; }')) {
@@ -677,7 +677,7 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
     ['tomb back to Invoke', 'tomb', '((CbVoidFn)Bind(typeof(CbVoidFn), mgr, typeof(TombRoomManager).GetMethod("FogAppropriateRooms", kCbAny)))();', 'typeof(TombRoomManager).GetMethod("FogAppropriateRooms", kCbAny).Invoke(mgr, null);'],
     ['step rethrows', 'replay', 'fail++;', 'fail++; throw;'],
     ['step does not count', 'replay', '                fail++;\r\n', ''],
-    ['one try around the replay', 'replay', '            int fail = 0;\r\n            CbReplayStep(', '            int fail = 0;\r\n            try { } catch (Exception) { }\r\n            CbReplayStep('],
+    ['one try around the replay', 'replay', '            int fail = 0;\r\n            CrsEnter(lot);', '            int fail = 0;\r\n            try { CrsEnter(lot); } catch (Exception) { }'],
     ['special sub-steps share one step', 'special', '            CbReplayStep(id, "adventure keys", ref fail, delegate { CbAdvKeysReplay(lot); });\r\n', ''],
     ['census ignores a failed step', 'born', 'bool ok = k.ReplayFail == 0 && (refill ||', 'bool ok = (refill ||'],
     ['re-cloud census ignores a failed step', 'rc', 'bool equal = k.ReplayFail == 0 && RecloudCore.SameLines(', 'bool equal = RecloudCore.SameLines('],
@@ -978,7 +978,7 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
     ['mods/ts3fixes/src/CloudedSeasonMutations.cs', 'static string RcFestivalRefusal(Lot lot) { return FlRefusal(lot); }'],
     ['mods/ts3fixes/src/CloudedSeasonMutations.cs', 'if (FlMarkerReplay(lot, ms)) return;'],
     ['mods/ts3fixes/src/CloudedSpecial.cs', 'CloudedSpecialCore.Must(CloudedCore.AdvKeysDue(CloudedIc.Expect(Lo(id), Hi(id), 5)), FlDue(lot),'],
-    ['mods/ts3fixes/src/CloudedRecloud.cs', 'FlCapture(lot, id);'],
+    ['mods/ts3fixes/src/CloudedRecloud.cs', 'FlCapture(lot, s.Id);'],
     ['mods/ts3fixes/src/CloudedFestivalLots.cs', 'static bool FlOn() { return Instantiator.kCloudedFestivalLots && CbSeasonOn() && AcOn(); }'],
     ['mods/ts3fixes/src/Instantiator.cs', 'public static bool kCloudedFestivalLots = true;'],
     ['mods/ts3fixes/src/CloudedSpecial.cs', 'delegate { SmMarkerReplay(lot); }'],

@@ -1,0 +1,304 @@
+{
+ "note": "MEASURE: sliced statics scan and page set (docs/12391), shipped switches. Result: page-recheck us= / world-us= / objects=, page-set slice-max-us=, stage=done max-step-us=. Estimate to test [inferred]: recheck world read about 6-17 ms at 11k world objects, 35-95 ms at 60k. Limit 200 ms per step (FAIL), target 50 (report only). Count \"page set changed while sliced\" refusals against recloud-commit lines. Pins OPEN until the merged build is registered. Not run, do not arm. About 60 min [inferred]. Needs quiet machine.",
+ "stopQueueOnFail": false,
+ "gateBranch": "feature/recloud-slices-1231",
+ "edition": "ea",
+ "rewind": "off",
+ "regexCases": {
+  "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": {
+   "match": [
+    "ts3fixes: settings on: kCloudedA, kCloudedRecloud, kCloudedZ",
+    "ts3fixes: settings on: kCloudedRecloud",
+    "ts3fixes: settings on: kCloudedBorn, kCloudedRecloud, kCloudedVacant"
+   ],
+   "noMatch": [
+    "ts3fixes: settings on: kCloudedRecloudX, kCloudedZ",
+    "ts3fixes: settings on: kCloudedBornUrns",
+    "ts3fixes: settings on: kCloudedRecloudAuto"
+   ]
+  },
+  "^ts3fixes: settings on: (.*, )?kCloudedRecloudPageSlice(, |$)": {
+   "match": [
+    "ts3fixes: settings on: kCloudedRecloud, kCloudedRecloudPageSlice, kZ"
+   ],
+   "noMatch": [
+    "ts3fixes: settings on: kCloudedRecloudPageSliceX, kZ"
+   ]
+  },
+  "^ts3fixes: settings on: (.*, )?kCloudedRecloudStaticsSlice(, |$)": {
+   "match": [
+    "ts3fixes: settings on: kCloudedRecloud, kCloudedRecloudStaticsSlice, kZ"
+   ],
+   "noMatch": [
+    "ts3fixes: settings on: kCloudedRecloudStaticsSliceX, kZ"
+   ]
+  },
+  "clouded: native fault": {
+   "match": [
+    "clouded: native fault 0xC0000005 at 0x00000000, step 'x'.",
+    "clouded: native fault at 0x1"
+   ],
+   "noMatch": [
+    "clouded: born list x lots=1",
+    "clouded: native ok"
+   ]
+  },
+  "cloudedborn: .* threw": {
+   "match": [
+    "cloudedborn: save flush threw NullReferenceException",
+    "cloudedborn: mark lot 0x7D6F001A00D62480 threw NullReferenceException (stays loaded)"
+   ],
+   "noMatch": [
+    "cloudedborn: rhleave hooked type=Sims3.Gameplay.Careers.LawEnforcement method=LeaveJobNow slot=RhSLjn01 ea"
+   ]
+  },
+  "clouded: fault in": {
+   "match": [
+    "clouded: fault in teardown (0x00AB5130)"
+   ],
+   "noMatch": [
+    "clouded: born list x lots=1"
+   ]
+  },
+  "[/]Users[/][^<]": {
+   "match": [
+    "path C:/Users/someone/x",
+    "path C:/Users/someone/Documents",
+    "C:/Users/someone/x"
+   ],
+   "noMatch": [
+    "no path here",
+    "path <user>/Documents",
+    "C:/Users/<user>/x"
+   ]
+  },
+  "recloud: out lot=0x[0-9A-F]+ (refused|fail|FAIL)": {
+   "match": [
+    "ts3fixes: recloud: out lot=0x7D6F001A00D62480 FAIL write -20 tokens 5",
+    "recloud: out lot=0x7D6F001A00D62480 refused x (aborted 0, lot untouched)"
+   ],
+   "noMatch": [
+    "recloud: slicing lot=0x7D6F001A00D62480 objects=734"
+   ]
+  },
+  "recloud: page-recheck us=": {
+   "match": [
+    "ts3fixes: recloud: page-recheck us=14000 world-us=9000 objects=55 diff=0"
+   ],
+   "noMatch": [
+    "recloud: page-set us=14000"
+   ]
+  },
+  "recloud: page-set us=": {
+   "match": [
+    "ts3fixes: recloud: page-set us=9000 get-us=10 nodes-us=8000 slice-max-us=5000 slices=2"
+   ],
+   "noMatch": [
+    "recloud: page-recheck us=9000"
+   ]
+  },
+  "recloud stage=statics-scan ": {
+   "match": [
+    "ts3fixes: recloud stage=statics-scan ms=12.0"
+   ],
+   "noMatch": [
+    "recloud stage=done ms=12.0"
+   ]
+  },
+  "recloud: page-recheck us=([2-9][0-9]{5}|[0-9]{7,}) ": {
+   "match": [
+    "recloud: page-recheck us=200000 world-us=1",
+    "recloud: page-recheck us=1234567 world-us=1"
+   ],
+   "noMatch": [
+    "recloud: page-recheck us=199999 world-us=1",
+    "recloud: page-recheck us=60000 world-us=1"
+   ]
+  },
+  "recloud stage=done .*max-step-us=([2-9][0-9]{5}|[0-9]{7,}) ": {
+   "match": [
+    "recloud stage=done ms=900.0 max-step-us=200000 max-step=pagerecheck steps=9"
+   ],
+   "noMatch": [
+    "recloud stage=done ms=900.0 max-step-us=50000 max-step=pagerecheck steps=9"
+   ]
+  },
+  "recloud: page-recheck us=([5-9][0-9]{4}|[0-9]{6,}) ": {
+   "match": [
+    "recloud: page-recheck us=50000 world-us=1"
+   ],
+   "noMatch": [
+    "recloud: page-recheck us=49999 world-us=1"
+   ]
+  },
+  "recloud refused lot=0x[0-9A-F]+: page set changed while sliced": {
+   "match": [
+    "ts3fixes: recloud refused lot=0x7D6F001A00D62480: page set changed while sliced (2 lines, retry)"
+   ],
+   "noMatch": [
+    "recloud refused lot=0x7D6F001A00D62480: near a household Sim"
+   ]
+  }
+ },
+ "jobs": [
+  {
+   "id": "slices-smoke",
+   "asi": "OPEN",
+   "iniBase": "game-copy/ts3native.ini.v037rc3-1226-ea169",
+   "fixesPackage": "OPEN",
+   "pinReason": "OPEN: the merged build of feature/recloud-slices-1231 (not registered yet)",
+   "releaseDefaults": true,
+   "noiseCheck": false,
+   "save": "menu",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "scriptErrorsMax": 0,
+   "timeoutMin": 55,
+   "ini": {
+    "Clouded.Born": 1,
+    "Startup.DxDiagCache": 1,
+    "Clouded.Verbose": 0,
+    "Clouded.KeepScriptState": 1,
+    "UserDiag.LinesPerPrefix": 8000,
+    "HitchAttr.HitchMs": 50,
+    "HitchAttr.HitchLinesPerMin": 600,
+    "Clouded.SaveLoad": 1
+   },
+   "run": {
+    "repro": "recloud-commit-sizes-smoke-sv"
+   },
+   "logRequire": {
+    "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedRecloudPageSlice(, |$)": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedRecloudStaticsSlice(, |$)": 1,
+    "recloud stage=statics-scan ": 1,
+    "recloud: page-set us=": 1,
+    "recloud: page-recheck us=": 1
+   },
+   "logForbid": {
+    "clouded: native fault": 0,
+    "cloudedborn: .* threw": 0,
+    "clouded: fault in": 0,
+    "[/]Users[/][^<]": 0,
+    "recloud: out lot=0x[0-9A-F]+ (refused|fail|FAIL)": 0,
+    "recloud: page-recheck us=([2-9][0-9]{5}|[0-9]{7,}) ": 0,
+    "recloud stage=done .*max-step-us=([2-9][0-9]{5}|[0-9]{7,}) ": 0
+   },
+   "clearUserDirs": [
+    "ts3native/lw/clouded/skip"
+   ],
+   "stopQueueOnFail": true,
+   "logReport": {
+    "recloud: page-recheck us=([5-9][0-9]{4}|[0-9]{6,}) ": "recheck-over-50ms-target",
+    "recloud refused lot=0x[0-9A-F]+: page set changed while sliced": "recheck-refusal"
+   }
+  },
+  {
+   "id": "slices-sizes",
+   "asi": "OPEN",
+   "iniBase": "game-copy/ts3native.ini.v037rc3-1226-ea169",
+   "fixesPackage": "OPEN",
+   "pinReason": "OPEN: the merged build of feature/recloud-slices-1231 (not registered yet)",
+   "releaseDefaults": true,
+   "noiseCheck": false,
+   "save": "menu",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "scriptErrorsMax": 0,
+   "timeoutMin": 90,
+   "ini": {
+    "Clouded.Born": 1,
+    "Startup.DxDiagCache": 1,
+    "Clouded.Verbose": 0,
+    "Clouded.KeepScriptState": 1,
+    "UserDiag.LinesPerPrefix": 8000,
+    "HitchAttr.HitchMs": 50,
+    "HitchAttr.HitchLinesPerMin": 600,
+    "Clouded.SaveLoad": 1
+   },
+   "run": {
+    "repro": "recloud-commit-sizes-sv"
+   },
+   "logRequire": {
+    "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedRecloudPageSlice(, |$)": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedRecloudStaticsSlice(, |$)": 1,
+    "recloud stage=statics-scan ": 1,
+    "recloud: page-set us=": 6,
+    "recloud: page-recheck us=": 6
+   },
+   "logForbid": {
+    "clouded: native fault": 0,
+    "cloudedborn: .* threw": 0,
+    "clouded: fault in": 0,
+    "[/]Users[/][^<]": 0,
+    "recloud: out lot=0x[0-9A-F]+ (refused|fail|FAIL)": 0,
+    "recloud: page-recheck us=([2-9][0-9]{5}|[0-9]{7,}) ": 0,
+    "recloud stage=done .*max-step-us=([2-9][0-9]{5}|[0-9]{7,}) ": 0
+   },
+   "clearUserDirs": [
+    "ts3native/lw/clouded/skip"
+   ],
+   "stopQueueOnFail": false,
+   "logReport": {
+    "recloud: page-recheck us=([5-9][0-9]{4}|[0-9]{6,}) ": "recheck-over-50ms-target",
+    "recloud refused lot=0x[0-9A-F]+: page set changed while sliced": "recheck-refusal"
+   }
+  },
+  {
+   "id": "slices-big-lr",
+   "asi": "OPEN",
+   "iniBase": "game-copy/ts3native.ini.v037rc3-1226-ea169",
+   "fixesPackage": "OPEN",
+   "pinReason": "OPEN: the merged build of feature/recloud-slices-1231 (not registered yet)",
+   "releaseDefaults": true,
+   "noiseCheck": false,
+   "save": "BigSave-LR",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "scriptErrorsMax": 0,
+   "timeoutMin": 60,
+   "ini": {
+    "Clouded.Born": 1,
+    "Startup.DxDiagCache": 1,
+    "Clouded.Verbose": 0,
+    "Clouded.KeepScriptState": 1,
+    "UserDiag.LinesPerPrefix": 8000,
+    "HitchAttr.HitchMs": 50,
+    "HitchAttr.HitchLinesPerMin": 600,
+    "Clouded.SaveLoad": 1
+   },
+   "run": {
+    "repro": "recloud-slices-big-lr"
+   },
+   "logRequire": {
+    "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedRecloudPageSlice(, |$)": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedRecloudStaticsSlice(, |$)": 1,
+    "recloud stage=statics-scan ": 1,
+    "recloud: page-set us=": 1,
+    "recloud: page-recheck us=": 1
+   },
+   "logForbid": {
+    "clouded: native fault": 0,
+    "cloudedborn: .* threw": 0,
+    "clouded: fault in": 0,
+    "[/]Users[/][^<]": 0,
+    "recloud: out lot=0x[0-9A-F]+ (refused|fail|FAIL)": 0,
+    "recloud: page-recheck us=([2-9][0-9]{5}|[0-9]{7,}) ": 0,
+    "recloud stage=done .*max-step-us=([2-9][0-9]{5}|[0-9]{7,}) ": 0
+   },
+   "clearUserDirs": [
+    "ts3native/lw/clouded/skip"
+   ],
+   "stopQueueOnFail": false,
+   "logReport": {
+    "recloud: page-recheck us=([5-9][0-9]{4}|[0-9]{6,}) ": "recheck-over-50ms-target",
+    "recloud refused lot=0x[0-9A-F]+: page set changed while sliced": "recheck-refusal"
+   }
+  }
+ ]
+}

@@ -26,6 +26,17 @@ const hits = readFileSync(join(SRC, 'FarObjClasses.cs'), 'utf8').split('\n').fil
 if (hits.length) { console.log('farobj D9: ' + hits.length + ' hits\n' + hits.join('\n')); process.exit(1); }
 console.log('farobj D9: 0 hits');
 
+// Page-out ends the park (source check): RcOut calls it before the freeze and the census, RcOut is the only way into the page-out
+// body, and the far-object pass parks no lot that is being paged out.
+const code = (f: string) => readFileSync(join(SRC, f), 'utf8');
+const rcOut = code('CloudedFrozenPageOut.cs').split('static string RcOut(ulong id, bool sliced)')[1] ?? '';
+const end = rcOut.indexOf('FarEndParkForPageOut(id)'), begin = rcOut.indexOf('FpoBegin(id)');
+const callers = readdirSync(SRC).filter(f => f.endsWith('.cs') && /RcOut(Body|Try)\(/.test(code(f).replace(/static [^\n]*RcOut(Body|Try)\([^\n]*/g, '')));
+if (end < 0 || begin < end || !/!FpoFrozen\(id\) && !RcSlicing\(id\) && FarObjModel\.WantsPark/.test(code('FarObj.cs')) || callers.join() !== 'CloudedFrozenPageOut.cs,CloudedRecloud.cs') {
+  console.log('farobj page-out: the park does not end before the census on every path; RcOutBody/Try callers: ' + callers.join(' ')); process.exit(1);
+}
+console.log('farobj page-out: park ends before the census');
+
 // docs/350 D11: the class-machine CSV covers the census (1,339 sites), and each named-model class (machine N-*) is mapped
 // by FarObjClasses.ClassOf.
 const rows = readFileSync(join(ROOT, 'docs', 'data', 'far-object-class-machines.csv'), 'utf8').trim().split(/\r?\n/).slice(1);

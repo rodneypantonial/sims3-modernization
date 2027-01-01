@@ -38,7 +38,7 @@ const shapes = (patch: Record<string, string> = {}): [string, boolean][] => {
     ['written only after a good non-travel save', born.includes('if (r == 0 && !travel) try { LsWrite(); }')],
     ['load hook runs with clouding off too', born.indexOf('LsWorldLoaded();', loaded) > 0 && born.indexOf('LsWorldLoaded();', loaded) < born.indexOf('if (!CbLive()) return;', loaded)],
     ['check fault: DsBeforeSave throw asks the once rule and cleans up', get('CloudedSaveBarrier.cs').includes('noSim = DsCheckThrew("DsBeforeSave", x, false) ? "?" : null;') && get('CloudedSaveBarrier.cs').includes('DsThrowCleanup(); }')],
-    ['check fault: household pass throw asks the once rule', get('DesimSave.cs').includes('if (DsCheckThrew("switched-to save pass", x, true)) { names = "?"; hhThrew = true; }')],
+    ['check fault: household pass throw asks the once rule', get('DesimSave.cs').includes('if (DsCheckThrew("switched-to save pass", x, true)) { names = "?"; hhThrew = true; } else if (travel) names = "?"; }')],
     ['check fault: told only after the dialog or notice', get('DesimSave.cs').includes('if (sLsFault.Fault) { sLsFault.Told(); return; }')],
     ['check fault: no copy or go-on', get('DesimSave.cs').includes('if (sLsFault.Fault) { sCnCopy = sCnGo = false; sCnWarn = null; }')],
     ['check fault: world load starts again', get('LostSim.cs').includes('sLsFault.Load();')],

@@ -212,10 +212,23 @@ static DWORD ClUs(LONGLONG ticks) {
     if (!f) { LARGE_INTEGER q; QueryPerformanceFrequency(&q); f = q.QuadPart ? q.QuadPart : 1; }
     return ticks <= 0 ? 0 : (DWORD)(ticks * 1000000 / f);
 }
+static int g_clBsRow;  // docs/370 §64.5 born script state; row: 0 plain born, -2 refill, -3 page file
+static int g_clBeginN;  // script begin calls of this load
+#ifdef TS3A_RETAIL
+static const volatile DWORD* g_clGcNo = NULL;  // no verified retail read: gc=-1
+#else
+static const volatile DWORD* g_clGcNo = (const volatile DWORD*)(uintptr_t)TS3A(0x011F2F90);  // GC_gc_no (docs/66 §6.1)
+#endif
 static DWORD ClCtxBeginRun(void* self, DWORD a, DWORD b) {
+    const DWORD gc = g_clGcNo ? *g_clGcNo : 0;
     const LONGLONG t = ClQpc();
     const DWORD r = ((DWORD(__fastcall*)(void*, void*, DWORD, DWORD))(uintptr_t)g_clEaBegin)(self, 0, a, b);
-    g_clTBegin += ClQpc() - t;  // runs twice per load (first with a null stream): summed
+    const LONGLONG d = ClQpc() - t;
+    g_clTBegin += d;  // runs twice per load (first with a null stream): summed
+    const DWORD us = ClUs(d);
+    ++g_clBeginN;
+    if (us > 50000)
+        Log("clouded: script begin n=%d a=%08lx b=%08lx us=%lu gc=%ld row=%s", g_clBeginN, a, b, us, g_clGcNo ? (long)(*g_clGcNo - gc) : -1L, g_clBsRow == -3 ? "page" : "save");
     return r;
 }
 static DWORD ClCtxEndRun(void* self, DWORD a, DWORD b) {
@@ -273,7 +286,7 @@ static wchar_t g_clSrc[MAX_PATH];
 static ClU64 g_clSrcSize, g_clSrcTime;
 static ClU64 g_clReq, g_clGuid, g_clTicks;  // page-in in flight; game guid + clock ticks pushed by ts3fixes
 static ClU64 g_clInPageIn;  // the lot of the clouded page-in in progress, 0 outside
-static int g_clBsOn, g_clBsN, g_clBsRow;  // docs/370 §64.5 born script state; row: 0 plain born, -2 refill, -3 page file
+static int g_clBsOn, g_clBsN;
 static char g_clWorld[128];
 static LONG g_clWhy[17];  // 15 / 16: a deferred row whose object ids are not in the defer list / do not fit the id reserve (docs/418 §9.1) loads whole now; 14: a deferred keep row (docs/370 §218.1) loads from the save, its manifest row clouds the rest; 12: a lot on the record-skip pick list (§57) is never born whole; 13: rabbit-hole row / keep row without the keep load (§201)
 static const char* const kClWhy[12] = {"skip", "world loaded", "not a plain lot", "active lot", "script-context load flags set",
@@ -2334,7 +2347,7 @@ static bool ClB7First(ClU64 id) {
 // script context vtable copy (PageInCost timers; always for a sliced load: its begin / drain proxies), lot+0xD0 entered, gates set.
 static bool ClLayerPre(ClLayerState& s, bool sliced) {
     g_clBesideN = g_clBesideRows = g_clBesideDropped = 0, g_clTwinLinks = 0, s.before = ClLotObjects(s.lot), s.last = s.before > 0 ? CL_RD(CL_RD(s.lot + 0x14) + (DWORD)s.before * 4 - 4) : 0;
-    g_clTBegin = g_clTEnd = 0;
+    g_clTBegin = g_clTEnd = 0, g_clBeginN = 0;
     s.t0 = ClQpc();
     g_clStep = "stream context", CL_T2(CL_CTX_CTOR, g_clIo.ctx, s.pkg, 1);
     g_clStep = "io set";
@@ -3059,6 +3072,7 @@ static int ClOutWriteImpl(int count, DWORD census, int same) {
         Log("clouded: recloud keep refused lot=0x%016I64X gate %d ids %d kept %d (lot untouched)", id, g_clRckOn ? 1 : 0, ClRckCount(id), ClRckKept(id));
         return ClOutAbortImpl(), -26;
     }
+    const bool testFail = (same & 4) != 0;  // test only (recloud-failafter): refuse behind EA's record call
     same &= 1;
     const int listed = ClOmitCount(id);
     if (listed && (!keeps || !g_clOmitOn)) {
@@ -3107,6 +3121,11 @@ static int ClOutWriteImpl(int count, DWORD census, int same) {
     if (!ClOmitOk(listed, g_clOmitOn, inVector, g_clOmitted)) {  // a kept hull or gangway record is in the file: never used
         DeleteFileW(g_clOut.temp);
         return -28;
+    }
+    if (testFail) {
+        Log("clouded: recloud out-fail lot=0x%016I64X test failure after the record call", id);
+        DeleteFileW(g_clOut.temp);
+        return -29;
     }
     DWORD len = 0, objs = 0, script = 0, err = 0;
     u8* p = ClReadAll(g_clOut.temp, &len, &err);
@@ -4762,6 +4781,18 @@ static int ClImpWhy(DWORD wm, DWORD r, DWORD mask, DWORD on, DWORD now) {
         if (g_clImpEx[i] == id) return 8;
     return g_clImpSeq != seq ? 2 : 0;  // a push landed while reading: unknown
 }
+// docs/67 §44: the last vetoed requests, kept only while the floor draw check is on, printed on its mismatch
+struct ClImpVetoRec { DWORD r, lot, mask, at; };
+static ClImpVetoRec g_clImpRing[16];
+static volatile LONG g_clImpRingN;
+static void ClImpRingDump() {
+    const LONG top = g_clImpRingN;
+    Log("crash forensics:   imposter veto: %ld vetoed in total, newest first", g_clImpVetoes);
+    for (LONG i = top - 1; i >= 0 && i >= top - 16; i--) {
+        const ClImpVetoRec& v = g_clImpRing[i & 15];
+        Log("crash forensics:   veto renderer 0x%08lX lot 0x%08lX mask 0x%lX, %lu ms ago", v.r, v.lot, v.mask, GetTickCount() - v.at);
+    }
+}
 static void __fastcall ClRsetHook(DWORD r, DWORD, DWORD mask, DWORD on) {
     if (g_clImpOn && on && (mask & 1)) {
         int why = 3;
@@ -4769,6 +4800,10 @@ static void __fastcall ClRsetHook(DWORD r, DWORD, DWORD mask, DWORD on) {
             why = ClImpWhy(ClWorld(), r, mask, on, GetTickCount());
         } __except (EXCEPTION_EXECUTE_HANDLER) {
             why = 3;
+        }
+        if (why == 0 && g_fdOn) {  // ClImpWhy 0 = renderer and lot were read
+            ClImpVetoRec& v = g_clImpRing[(InterlockedIncrement(&g_clImpRingN) - 1) & 15];
+            v.r = r, v.lot = CL_RD(r + 0x18), v.mask = mask, v.at = GetTickCount();
         }
         if (why == 0) InterlockedIncrement(&g_clImpVetoes), mask &= ~1u;  // mask 0 left: EA's call changes nothing
         else if (why >= 6) InterlockedIncrement(&g_clImpExempt);
@@ -5072,23 +5107,24 @@ static unsigned ClRwhGcRoom(const void* p) {
     }
 }
 // Re-cloud byte stamp (CloudedIdentity CiWalk): records [from, to) of objs hashed on the calling thread plus threads - 1 more.
-// Returns the rank / type mismatches seen, -1 on a bad range. Writes only into the four managed value arrays given.
+// Returns the rank / type mismatches seen, -1 on a bad range or no memory. Writes only into the four managed value arrays given.
 static int __cdecl ClIcRecHash(const u8* objs, const u8* fmts, u8* hashes, u8* status, u8* bytes, u8* arrlen, int from, int to, int threads) {
     const u8* all[] = {objs, fmts, hashes, status, bytes, arrlen};
     for (const u8* a : all)
         if (!a || from < 0 || to < from || (unsigned)to > *(const unsigned*)(a + 8)) return -1;
-    static ClRwhOut out[256];
+    const int n = to - from;
+    // one batch, so one set of threads per call
+    ClRwhOut* out = (ClRwhOut*)HeapAlloc(GetProcessHeap(), 0, (size_t)(n ? n : 1) * sizeof(ClRwhOut));
+    if (!out) return -1;
     g_clRwhRoom = ClRwhGcRoom, g_clRwhOdd = 0;
-    for (int at = from; at < to; at += 256) {
-        const int n = to - at < 256 ? to - at : 256;
-        ClRwhHashAll((const u8* const*)(objs + 16) + at, (const int*)(fmts + 16) + at, n, out, threads);
-        for (int i = 0; i < n; i++) {
-            ((ClRwhU64*)(hashes + 16))[at + i] = out[i].hash;
-            ((int*)(status + 16))[at + i] = out[i].status;
-            ((int*)(bytes + 16))[at + i] = (int)out[i].bytes;
-            ((int*)(arrlen + 16))[at + i] = out[i].arrlen;
-        }
+    ClRwhHashAll((const u8* const*)(objs + 16) + from, (const int*)(fmts + 16) + from, n, out, threads);
+    for (int i = 0; i < n; i++) {
+        ((ClRwhU64*)(hashes + 16))[from + i] = out[i].hash;
+        ((int*)(status + 16))[from + i] = out[i].status;
+        ((int*)(bytes + 16))[from + i] = (int)out[i].bytes;
+        ((int*)(arrlen + 16))[from + i] = out[i].arrlen;
     }
+    HeapFree(GetProcessHeap(), 0, out);
     return (int)g_clRwhOdd;
 }
 #include "clouded-pw-check.inl"  // own page writer: the final change check and its icalls (no managed caller yet)

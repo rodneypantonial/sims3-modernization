@@ -22,3 +22,19 @@ Merged: merge/othersims-port-1231 @ fd7f8bae7b (d4cd393e40), bugfix/fev-join-122
 - Inferred, not traced: the gates ahead of OsSitActHolds in FarSimT4.cs:365, FarGroup.cs:225, CloudedHousehold.cs:171
   (NPC car drop, via UdOdd).
 - A claim guard inside OsSit* is not a safe one-liner without checking FarEvent's own take (FarEvent.cs:1020).
+
+## Compile and selftests, 2026-12-31
+ts3fixes + ts3agent (EA 1.69, Steam 1.67) and native build (selftest.exe ok) green; output in `out-join/`.
+One merge fix: `UdTied` keeps the far-event claim on its signature line (farevents).
+Pass: farevents, hookbodies, ssremap, cloudedsliced, savebarrier, householdexempt, othersims, othersims-off, belongings,
+visitorclear, recloudtrigger, unloaddesim.
+Red, not fixed:
+- oldframes: `Fixes.RcHarness` resumes `RcGame(string)` in another method (bases v0.3.5-v0.3.7 and @old). The code is the
+  same at base c82f279ec4 (inferred inherited, base not run). Needs a fix or a reasoned allow.txt line.
+- waitinglocals: `new OneShotFunction` in CloudedOtherSimsRoleHours.cs and CloudedOtherSimsVisitor.cs. Same code and rule
+  at the lane head. Owner decision: the delegates are EA's, but the rule covers every OneShotFunction. All other-Sims
+  switches are off.
+- saveguard, saveaudit: red on base too; fixed on feature/save-pagefree-1231, cherry-pick from there.
+CloudedSliced `parked.Contains(c)` differs from `c.Parked` only for a parked check on a far-event staging lot (FevStaging:
+nobody waiting, stage not done, not household): `c.Parked` would remove it without re-adding it. With FevStaging false
+both are the same.

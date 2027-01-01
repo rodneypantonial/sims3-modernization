@@ -32,3 +32,8 @@ namespace Ts3Fixes
         }
     }
 }
+// mutant: ["a playable ghost returns","&& !playable;",";"]
+// mutant: ["return with the switch off","if (!on) return kOff;",""]
+// mutant: ["player grave returns","if (own) return kOwn;",""]
+// mutant: ["carried grave returns","if (graveCarried) return kGraveCarried;",""]
+// mutant: ["another ghost in the grave","if (!itsGhost) return kNotItsGhost;",""]

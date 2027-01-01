@@ -1818,6 +1818,14 @@ Separate struct of `LONG`, not versioned (`[EaCrashFixes] VbFreeDelayMs` / `VbOw
 | 0x00-0x37 | `ownerOn`, `wrappers`, `owners`, `ownerZeroed`, `freed`, `forced`, `queued`, `hw`, `flushes`, `aliasOn`, `aliases`, `aliasHw`, `aliasCleared`, `aliasFull` (docs/67 §44.1) |
 | 0x38-0x43 | `stale` (blocks no longer ours at their free: a wrapper lost our pin or an owner has +0x70 set again; left, not freed: "ea fix: VbFreeDelay: block ... no longer ours"), `dups` (a second delete of a block already queued, not queued twice), `held` (1 from a world quit to the next world load: the ring frees nothing during teardown). docs/67 §44.2, Steam 1208w `bugfix/quit-cancel-stone-pair-1210` (0.36.336-qc1210); the EA 0.36.333-cc1208tqd `stale` fingerprint field is superseded (same offset, same meaning). |
 
+## ts3native `ts3native_floorowner` export (`FloorOwnerCounters` in `native/ts3native/floorowner.h`)
+
+Separate struct of `LONG`, not versioned (`[EaCrashFixes] FloorOwnerScrub`). Append fields at the end only: `on`, `clear`, `reload`, `single`, `staleDraws`, `scrubs`, `other`, `liveHw`, `pastDraws`.
+
+## ts3native `ts3native_floorfreed` export (`FloorFreedCounters` in `native/ts3native/floorowner.h`)
+
+Separate struct of `LONG`, not versioned (`[CrashForensics] FloorFreedDrawCheck`). Append fields at the end only: `on`, `checked`, `hitIdx`, `hitSeq`, `reused`, `unsure`, `hitBuf`, `bufReused`, `bufUnsure`, `past`, `hitPast`.
+
 ## ts3native `ts3native_lanea` export (`Ts3nLaneA` in `native/ts3native/lanea.cpp`)
 
 docs/321 §10 (0.36.299-cp34): lane A consumers. `version` (1), `n` (8), then per row five `LONG`: `on` (its `[LaneA]` key),

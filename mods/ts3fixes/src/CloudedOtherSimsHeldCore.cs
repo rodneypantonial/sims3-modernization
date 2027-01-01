@@ -59,12 +59,12 @@ namespace Ts3Fixes
         }
 
         // teenPlan: PtPlan's answer, used only for a call with a teen
-        public static string Police(bool teen, string teenPlan, bool burglar, string state)
+        public static string Police(bool teen, string teenPlan, bool burglar, string state, double leaveMinutes, double limit)
         {
-            if (burglar) return "burglar";
             if (state == null) return "state none";
-            if (state == "Leave") return "leaving by itself";
-            return teen ? teenPlan : null;
+            if (state == "Leave" && leaveMinutes < limit) return "leaving by itself";
+            if (teen) return teenPlan;          // before the burglar: a curfew officer and a burglar wait for each other
+            return burglar ? "burglar" : null;
         }
 
         // null = the drive is stuck, end it. household: any teen, or the Sim who called, is household or unknown.

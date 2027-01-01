@@ -77,11 +77,20 @@ export function reasonUses(jsons: any[]): Map<string, Set<string>> {
   return uses;
 }
 
+// a job note must not say the trigger is off while the job runs with it on, or the reverse
+const NOTE_OFF = /cloudedrecloudauto off\b|no recloudAuto in the run object|\b(?:re-cloud )?trigger (?:is )?off\b|automatic (?:re-?)?clouding (?:is )?off\b/i;
+const NOTE_ON = /cloudedrecloudauto (?:is )?on\b|recloudAuto on\b|\b(?:re-cloud )?trigger (?:is )?on\b|automatic (?:re-?)?clouding (?:is |stays )?on\b/i;
+export const noteTrigger = (note: string, auto: boolean | null): string =>
+  auto === true && NOTE_OFF.test(note) ? 'the note says the re-cloud trigger is off, but the job runs with it on'
+    : auto === false && NOTE_ON.test(note) ? 'the note says the re-cloud trigger is on, but the job runs with it off' : '';
+
 export function deadSwitches(queue: string, json: any, repros: Map<string, Repro>, t: Tree, uses = reasonUses([json])): Finding[] {
   return jobsOf(json).flatMap(j => {
     if (j.ourMods === false) return [];
     const off = effectiveOff(t, j, repros, json?.offOnPurpose), steps = reproIds(j).flatMap(id => repros.get(id)?.steps ?? []);
     const out: Finding[] = [], say = (msg: string) => out.push({ rule: 'dead-switch', kind: 'violation', queue, msg: `job ${j.id}: ${msg}` });
+    const wrong = noteTrigger(String(j.note ?? ''), recloudAutoFor(j, false, steps, json?.offOnPurpose));
+    if (wrong) say(wrong);
     const dead = [...t.needs].filter(([n, req]) => t.shipped.has(n) && !off.includes(n) && off.some(o => req.has(o))).map(([n]) => n).sort();
     if (!dead.length) return out;
     const claims = JSON.stringify([j.note, json?.note, j.logRequire, j.logForbid, steps.filter(s => s?.cmd !== 'patches')]).toLowerCase();
@@ -148,5 +157,8 @@ if (process.argv.includes('--self-check') && /dead-switch\.ts$/.test(process.arg
   repros.set('op', { id: 'op', steps: [{ cmd: 'reflect_call', args: { args: ['recloud:0x1'] } }] });
   assert.deepEqual(run({ ...forced, run: { repro: 'op' } }), []);
   assert.match(run(forced)[0], /no re-cloud op/);
+  for (const [note, auto, bad] of [['Runs with cloudedrecloudauto off.', false, false], ['Runs with cloudedrecloudauto off (no recloudAuto in the run object).', true, true], ['Automatic clouding stays on.', true, false], ['automatic clouding is on', false, true]] as const)
+    assert.equal(!!noteTrigger(note, auto), bad, note);
+  assert.match(run({ recloudAuto: true, note: 'trigger off' })[0], /note says the re-cloud trigger is off/);
   console.log('dead-switch self-check ok');
 }

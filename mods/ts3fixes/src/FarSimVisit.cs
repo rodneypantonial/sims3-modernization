@@ -170,41 +170,80 @@ namespace Ts3Fixes
         }
 
         // EA's own visit interaction at autonomous priority; InteractionQueue.Add runs its Test (EA refuses what EA would not do).
-        static bool FsvPush(Sim s, Lot lot)
+        static bool FsvPush(Sim s, Lot lot) { string no; bool final; return FsvPush(s, lot, null, out no, out final); }
+        // trip = the cancelled visit a re-cloud gives back (null = a new visit); no = why it was refused, final = asking again will not help
+        static bool FsvPush(Sim s, Lot lot, RecloudCore.TripRec trip, out string no, out bool final)
         {
+            final = true;
+            bool resume = trip != null, own = false;
             int[] k = PatchCounters();
-            string no = s == null || s.HasBeenDestroyed || s.SimDescription == null ? "Sim gone" : lot == null ? "no lot" : null;
+            no = s == null || s.HasBeenDestroyed || s.SimDescription == null ? "Sim gone" : lot == null ? "no lot" : null;
             if (no == null && IsPlayerSim(s)) { k[kFsv + 11]++; no = "household, selected or unknown scope"; }
             if (no == null && lot.IsCommunityLot && lot.Household != null) no = "a household owns the lot";
-            if (no == null && !lot.IsCommunityLot) no = FsvHhGate(s.SimDescription, lot);
+            if (no == null && !lot.IsCommunityLot) no = FsvHhGate(s.SimDescription, lot, resume);
+            if (no == null && !lot.IsCommunityLot && RecloudCore.TripOwnStamp(trip, s.LastAutonomousVisitDate.Ticks))
+            {
+                own = true;
+                no = FsvOwnGate(s, lot, out final);
+            }
             bool ok = false;
             if (no == null)
             {
                 InteractionDefinition def = lot.IsCommunityLot ? VisitCommunityLot.Singleton : VisitLot.Singleton;
+                if (own) def = new VisitLot.Definition { mShouldTestTimeOfLastVisit = false };   // EA's own flag; holds for the test before the run too
                 try { ok = s.InteractionQueue.Add(def.CreateInstance(lot, s, new InteractionPriority(InteractionPriorityLevel.Autonomous), true, true)); }
                 catch (ResetException) { throw; }
-                catch (Exception) { }
-                if (!ok) no = "EA's test refused";
+                catch (Exception x) { no = "push threw " + x.GetType().Name; }
+                if (!ok)
+                {
+                    string why = resume && no == null && !lot.IsCommunityLot ? FsvEaFinal(s, own) : null;
+                    final = why != null;
+                    if (no == null) no = "EA's test refused" + (why != null ? ": " + why : "");
+                }
             }
-            k[ok ? kFsv + 9 : kFsv + 10]++;
-            if (sFsvLines++ < kFsvLogCap)
+            if (!resume) k[ok ? kFsv + 9 : kFsv + 10]++;   // FS-12 visit counts only
+            if (!resume && sFsvLines++ < kFsvLogCap)   // a resume has its own line
                 ShortcutLog("farsimvisitlive: " + (s != null && !s.HasBeenDestroyed ? s.FullName : "?") + (ok ? " visits " : " does not visit ") + (lot != null ? lot.Name : "-") + (no != null ? " (" + no + ")" : ""));
             return ok;
         }
 
         // A residential lot: the gates of EA's score that VisitLot's Test does not run (docs/347 §2.3 steps 4 and 6).
-        static string FsvHhGate(SimDescription sd, Lot lot)
+        static string FsvHhGate(SimDescription sd, Lot lot, bool resume = false)
         {
             Household h = lot.Household;
             if (h == null) return "no household on the lot";
             float need = h == Household.ActiveHousehold ? FsvTunable("kMinTimeSinceLastVisitForActiveLot", 24f) : FsvTunable("kMinTimeSinceLastVisitForNPCLot", 3f);
-            if (SimClock.ElapsedTime(TimeUnit.Hours, lot.TimeOfLastVisit, SimClock.CurrentTime()) < need) return "lot visited within " + need + " h";
+            if (!resume && SimClock.ElapsedTime(TimeUnit.Hours, lot.TimeOfLastVisit, SimClock.CurrentTime()) < need) return "lot visited within " + need + " h";
             foreach (SimDescription m in h.SimDescriptions)
             {
                 Relationship rel = m != null ? Relationship.Get(sd, m, false) : null;
                 if (rel != null && rel.LTR != null && rel.LTR.Liking < 0f) return "relationship below zero with " + m.FullName;
             }
             return null;
+        }
+
+        // What mShouldTestTimeOfLastVisit = false skips in EA's Lot.CommonVisitTest besides the recency of the visit itself: still refused here.
+        static string FsvOwnGate(Sim s, Lot lot, out bool final)
+        {
+            final = true;
+            if (FsvWithinDays(s.LastVisitedSomeone, 1f)) return "visited someone within a day";
+            Sims3.Gameplay.Objects.Island.Houseboat hb = lot.IsHouseboatLot() ? lot.GetHouseboat() : null;
+            if (hb == null || hb.CurrentStatus == Sims3.Gameplay.Objects.Island.Houseboat.Status.Docked) return null;
+            final = false;   // it may dock again
+            return "houseboat not docked";
+        }
+
+        // The refusals of VisitLot's Test that a retry cannot outlast (docs/347 §2.4); null = none of them, so the cause may pass.
+        static string FsvEaFinal(Sim s, bool own)
+        {
+            if (Sims3.Gameplay.Situations.VisitSituation.IsTooLateToVisit()) return "too late to visit";
+            if (!own && FsvWithinDays(s.LastAutonomousVisitDate, FsvTunable("kAutonomousVisitFrequencyInDays", 3f))) return "visited on its own too recently";
+            return FsvWithinDays(s.LastVisitedSomeone, 1f) ? "visited someone within a day" : null;
+        }
+        static bool FsvWithinDays(DateAndTime at, float days)
+        {
+            float d = SimClock.ElapsedTime(TimeUnit.Days, at, SimClock.CurrentTime());
+            return at.Ticks > 0 && d >= 0f && d < days;
         }
 
         // EA's tuning value of a Lot static (not public); the fallback is EA's default (docs/347 §2.3 step 4).

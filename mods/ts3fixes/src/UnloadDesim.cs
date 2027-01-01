@@ -648,7 +648,7 @@ namespace Ts3Fixes
             if (DrOn())
             {
                 if ((sUdRsLater.Count > 0 || sDs.Count > 0 || sDrLast != null) && !sUdRsPending && GameStates.IsLiveState)
-                    try { DrTick(); } catch (Exception x) { UdLog("desimreturn: tick threw " + x.GetType().Name + ": " + x.Message); }
+                    try { int cs = CsBegin(); try { DrTick(); } finally { CsEnd(cs, CloudedStepCore.kFarReturn, 0, 0); } } catch (Exception x) { UdLog("desimreturn: tick threw " + x.GetType().Name + ": " + x.Message); }
             }
             else if (sUdRsLater.Count > 0 && !sUdRsPending && GameStates.IsLiveState)
                 try { UdReinstateLaterTick(); } catch (Exception x) { UdLog("desim: reinstate later threw " + x.GetType().Name + ": " + x.Message); }

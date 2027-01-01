@@ -386,7 +386,9 @@ namespace Ts3Fixes
             string refuse = w.Refuse;
             List<string> hits = w.Hits;
             if (refuse != null) { sCiRefused++; CbDiag("clouded-ids: refused lot=0x" + lot.LotId.ToString("X16") + " " + refuse); return refuse; }
+            RcLap("idswalk");
             string st = CiStaticScan(lot, null);
+            RcLap("idsstatic");
             if (st != null) { sCiRefused++; CbDiag("clouded-ids: refused lot=0x" + lot.LotId.ToString("X16") + " " + st); return st; }
             return CiRelease(lot, hits);
         }
@@ -523,10 +525,14 @@ namespace Ts3Fixes
             // {size, hash, status} at the end of the step that read them (no sim runs inside a step)
             public readonly bool Stamped;
             public long RecordUs;
-            readonly List<object[]> all, hashed;
+            readonly List<object[]> hashed;
+            readonly RecloudCore.StampTargets targets;
+            public int TargetCount { get { return targets.Count; } }
+            public bool Unsure;   // Refuse says the walk could not finish, not that a holder was found
             readonly Dictionary<ulong, bool> seeded;
             readonly List<int> size, status; readonly List<long> hash;
-            Dictionary<object, object[]> at;   // re-walk only: object -> the entry that claimed it
+            readonly Dictionary<object, object[]> at;   // object -> the entry that claimed it, filled in the slices, read by the re-walk
+            readonly bool rewalk;
             int done_;                         // hashed entries that have a record
             readonly List<object> kids = new List<object>();
             readonly Lot lot;
@@ -541,7 +547,7 @@ namespace Ts3Fixes
             {
                 lot = l; keep = sRkKeep;
                 Stamped = !recheck && (kStampOn());
-                if (Stamped) { all = new List<object[]>(); hashed = new List<object[]>(); seeded = new Dictionary<ulong, bool>(); size = new List<int>(); status = new List<int>(); hash = new List<long>(); }
+                if (Stamped) { at = new Dictionary<object, object[]>(new RcByRef()); targets = new RecloudCore.StampTargets(new RcByRef()); hashed = new List<object[]>(); seeded = new Dictionary<ulong, bool>(); size = new List<int>(); status = new List<int>(); hash = new List<long>(); }
                 List<object[]> seeds = new List<object[]>();
                 foreach (SimDescription d in SimDescription.GetSimDescriptionsInWorld())
                     if (d != null && (!recheck || RecloudCore.Recheck(CiPlayer(d), d.CreatedSim != null))) seeds.Add(new object[] { d, 0, "SimDescription", CiPlayer(d) });
@@ -556,9 +562,7 @@ namespace Ts3Fixes
             // the re-walk of the changed entries, on the first walk's seen set
             CiWalk(CiWalk first, List<object[]> roots)
             {
-                lot = first.lot; keep = first.keep; seen = first.seen;
-                at = new Dictionary<object, object[]>(new RcByRef());
-                foreach (object[] e in first.all) at[e[0]] = e;
+                lot = first.lot; keep = first.keep; seen = first.seen; at = first.at; rewalk = true;
                 it = RecloudCore.RootWalk<object[]>(PlayerFirst(roots), Node);
             }
 
@@ -572,13 +576,13 @@ namespace Ts3Fixes
                 return r;
             }
 
-            static void Hash(List<object[]> es, int from, out int[] sz, out long[] h, out int[] st)
+            static void Hash(List<object[]> es, int from, out int[] sz, out long[] h, out int[] st, int threads)
             {
                 int n = es.Count - from;
                 object[] o = new object[n];
                 for (int i = 0; i < n; i++) o[i] = es[from + i][0];
                 sz = new int[n]; h = new long[n]; st = new int[n];
-                if (n > 0 && CloudedIc.RecHash(o, new int[n], h, st, sz, new int[n], 0, n, 1) != 0)
+                if (n > 0 && CloudedIc.RecHash(o, new int[n], h, st, sz, new int[n], 0, n, threads) != 0)
                     for (int i = 0; i < n; i++) st[i] = -1;   // no native, or an odd class: unreadable
             }
 
@@ -587,9 +591,22 @@ namespace Ts3Fixes
                 if (!Stamped) return;
                 long t0 = CbNowUs();
                 int[] sz, st; long[] h;
-                Hash(hashed, done_, out sz, out h, out st);
+                Hash(hashed, done_, out sz, out h, out st, 1);
                 size.AddRange(sz); hash.AddRange(h); status.AddRange(st); done_ = hashed.Count;
                 RecordUs += CbNowUs() - t0;
+            }
+
+            // Log only: the same nodes hashed with 1, 8 and again 1 thread (the first pass also warms the caches)
+            public string HashTimes()
+            {
+                int[] sz, st, sz8, st8; long[] h, h8;
+                long t0 = CbNowUs(); Hash(hashed, 0, out sz, out h, out st, 1);
+                long t1 = CbNowUs(); Hash(hashed, 0, out sz8, out h8, out st8, 8);
+                long t2 = CbNowUs(); Hash(hashed, 0, out sz, out h, out st, 1);
+                long t3 = CbNowUs(), bytes = 0; int bad = 0, diff = 0;
+                for (int i = 0; i < h.Length; i++) { bytes += sz[i]; if (st[i] != 0) bad++; if (h[i] != h8[i] || sz[i] != sz8[i] || st[i] != st8[i]) diff++; }
+                return "nodes=" + h.Length + " bytes=" + bytes + " unreadable=" + bad + " differ=" + diff + " ms1=" + ((t1 - t0) / 1000.0).ToString("F1")
+                    + " ms8=" + ((t2 - t1) / 1000.0).ToString("F1") + " ms1again=" + ((t3 - t2) / 1000.0).ToString("F1");
             }
 
             // At the commit: the re-walk (not yet stepped), or null = doubt
@@ -603,7 +620,7 @@ namespace Ts3Fixes
                     if (doubt != null) return null;
                 }
                 int[] sz, st; long[] h;
-                Hash(hashed, 0, out sz, out h, out st);
+                Hash(hashed, 0, out sz, out h, out st, 1);
                 List<int> changed = RecloudCore.StampChanged(size.ToArray(), hash.ToArray(), status.ToArray(), sz, h, st, out doubt);
                 if (changed == null) return null;
                 changedCount = changed.Count;
@@ -612,18 +629,34 @@ namespace Ts3Fixes
                 return new CiWalk(this, roots);
             }
 
+            // At the commit, after the re-walk: what the walk met off the lot and is on it now joins r. Returns how many
+            public int Moved(CiWalk r)
+            {
+                Dictionary<ulong, bool> was = sRkKeep; sRkKeep = keep;
+                try { return targets.Check(MovedOn, r.Hits, ref r.Refuse); }
+                finally { sRkKeep = was; }
+            }
+
+            string MovedOn(object o)
+            {
+                GameObject g = o as GameObject; CareerLocation cl = o as CareerLocation; string s = "";
+                try { if (!CiObjOn(lot, g, cl, false)) return null; }
+                catch (Exception) { s = " (threw)"; }   // as CiStep: unknown = a holder
+                return RkKeptRef(g, cl) ? null : s;
+            }
+
             // true = done (hits or a refusal); a throw refuses
             public bool Step(long untilUs)
             {
                 long t0 = CbNowUs(); bool done = true;
                 Dictionary<ulong, bool> was = sRkKeep; sRkKeep = keep;
-                sCiAt = at;
+                sCiAt = rewalk ? at : null; sCiTargets = targets;
                 try { done = RecloudCore.WalkStep(it, untilUs, CbNowUs); Record(); }
-                catch (Exception x) { Refuse = "reference walk threw " + x.GetType().Name + " (unknown scope)"; }
+                catch (Exception x) { Unsure = true; Refuse = "reference walk threw " + x.GetType().Name + " (unknown scope)"; }
                 finally
                 {
                     sRkKeep = was;
-                    sCiAt = null;
+                    sCiAt = null; sCiTargets = null;
                     long u = CbNowUs() - t0; us += u; steps++; if (u > maxUs) maxUs = u;
                 }
                 if (done) { CiCost("ciwalk", lot, nodes, reads, us); DiagLine("clouded-ids: walk lot=0x" + lot.LotId.ToString("X16") + " steps=" + steps + " max-step-ms=" + (maxUs / 1000.0).ToString("F1")); }
@@ -632,12 +665,12 @@ namespace Ts3Fixes
 
             bool Node(object[] e, Queue<object[]> q)
             {
-                if (++nodes > 200000) { Refuse = "reference walk incomplete (node cap)"; return false; }
+                if (++nodes > 200000) { Unsure = true; Refuse = "reference walk incomplete (node cap)"; return false; }
                 object o = e[0]; int depth = (int)e[1]; string via = (string)e[2]; bool player = (bool)e[3];
-                if (Stamped) all.Add(e);
+                if (Stamped) at[o] = e;
                 if (depth >= 4 || RecloudCore.Leaf(o)) return true;
                 if (Stamped) hashed.Add(e);
-                if (o is Array) { if (!RecloudCore.Children(o, kids, 100000)) { Refuse = "reference walk incomplete (array)"; return false; } foreach (object v in kids) CiStep(lot, v, depth, via, player, Hits, seen, q, ref Refuse); }
+                if (o is Array) { if (!RecloudCore.Children(o, kids, 100000)) { Unsure = true; Refuse = "reference walk incomplete (array)"; return false; } foreach (object v in kids) CiStep(lot, v, depth, via, player, Hits, seen, q, ref Refuse); }
                 else
                 {
                     CiWalkType wt = CiWalkTypeOf(o.GetType());
@@ -691,6 +724,7 @@ namespace Ts3Fixes
         }
 
         static Dictionary<object, object[]> sCiAt;
+        static RecloudCore.StampTargets sCiTargets;   // the stamped walk's, only while it steps
 
         static bool sRcStampOff;
         static int sRcStampDecided;
@@ -700,7 +734,7 @@ namespace Ts3Fixes
         // against the old walk turns the stamp off for the session.
         static void CiLate(Lot lot, CiWalk w)
         {
-            CiWalk again = null; string doubt = null; int nodes = 0, changed = 0; long stampUs = 0, walkUs = 0;
+            CiWalk again = null; string doubt = null; int nodes = 0, changed = 0; long stampUs = 0, walkUs = 0, hashUs = 0, rewalkUs = 0, targetUs = 0; int moved = 0;
             bool shadow = Instantiator.kCloudedRecloudStampShadow, old = true;
             if (w.Stamped && !sRcStampOff)
             {
@@ -708,12 +742,21 @@ namespace Ts3Fixes
                 try
                 {
                     again = w.Again(out doubt, out nodes, out changed);
-                    if (again != null) again.Step(long.MaxValue);
+                    long t2 = CbNowUs(); hashUs = t2 - t0;
+                    if (again != null)
+                    {
+                        again.Step(long.MaxValue);
+                        long t3 = CbNowUs(); rewalkUs = t3 - t2;
+                        if (again.Unsure) { doubt = again.Refuse; again = null; }
+                        else { moved = w.Moved(again); targetUs = CbNowUs() - t3; }
+                    }
                 }
                 catch (Exception x) { again = null; doubt = "threw " + x.GetType().Name; }
                 stampUs = CbNowUs() - t0;
                 old = again == null || shadow || !Instantiator.kCloudedRecloudStampDecide || sRcStampDecided++ % 8 == 0;
             }
+            string split = !w.Stamped ? "" : " hash-ms=" + (hashUs / 1000.0).ToString("F1") + " rewalk-ms=" + (rewalkUs / 1000.0).ToString("F1")
+                + " target-ms=" + (targetUs / 1000.0).ToString("F1") + " targets=" + w.TargetCount + " moved=" + moved;
             if (!old)
             {
                 w.Refuse = again.Refuse;
@@ -733,17 +776,29 @@ namespace Ts3Fixes
                     foreach (string k in again.Hits) if (!w.Hits.Contains(k) && !late.Hits.Contains(k)) extra++;
                     CbDiag("recloud-stamp: lot=0x" + lot.LotId.ToString("X16") + " result=ok nodes=" + nodes + " changed=" + changed
                         + " stamp-ms=" + (stampUs / 1000.0).ToString("F1") + " record-ms=" + (w.RecordUs / 1000.0).ToString("F1")
-                        + " walk-ms=" + (walkUs / 1000.0).ToString("F1") + " missed=" + missed + " extra=" + extra);
+                        + " walk-ms=" + (walkUs / 1000.0).ToString("F1") + " missed=" + missed + " extra=" + extra + split);
                     if (missed > 0) { sRcStampOff = true; CbDiag("recloud-stamp: disagreement, old walk for the rest of the session"); }
                 }
                 w.Refuse = late.Refuse;
                 foreach (string k in late.Hits) if (!w.Hits.Contains(k)) w.Hits.Add(k);
             }
+            if (shadow && w.Stamped)
+                try { CbDiag("recloud-hash: lot=0x" + lot.LotId.ToString("X16") + " " + w.HashTimes()); }
+                catch (Exception x) { CbDiag("recloud-hash: threw " + x.GetType().Name); }
             if (again == null && doubt != null)
-                CbDiag("recloud-stamp: lot=0x" + lot.LotId.ToString("X16") + " result=doubt:" + doubt + " nodes=" + nodes + " stamp-ms=" + (stampUs / 1000.0).ToString("F1") + " walk-ms=" + (walkUs / 1000.0).ToString("F1"));
+                CbDiag("recloud-stamp: lot=0x" + lot.LotId.ToString("X16") + " result=doubt:" + doubt + " nodes=" + nodes + " stamp-ms=" + (stampUs / 1000.0).ToString("F1") + " walk-ms=" + (walkUs / 1000.0).ToString("F1") + split);
             else if (!old)
                 CbDiag("recloud-stamp: lot=0x" + lot.LotId.ToString("X16") + " result=decided nodes=" + nodes + " changed=" + changed
-                    + " stamp-ms=" + (stampUs / 1000.0).ToString("F1") + " record-ms=" + (w.RecordUs / 1000.0).ToString("F1"));
+                    + " stamp-ms=" + (stampUs / 1000.0).ToString("F1") + " record-ms=" + (w.RecordUs / 1000.0).ToString("F1") + split);
+        }
+
+        // a Lot is no page object (its LotCurrent is itself; page-out keeps it, as CiStaticScan skips it): an NPC's
+        // SimDescription.mVirtualLotHome refused every apartment re-cloud as "unknown holder" (bp-publicroom c1205d3).
+        // A household / unknown-scope description pointing at the lot still refuses (household untouched).
+        static bool CiObjOn(Lot lot, GameObject g, CareerLocation cl, bool player)
+        {
+            if (g != null) return CloudedIdentityCore.ObjOn(g is Sim, g is Lot, player, !(g is Sim) && g.HasBeenDestroyed, delegate { return g.LotCurrent == lot; });
+            return cl != null && cl.Owner != null && cl.Owner.LotCurrent == lot;
         }
 
         static void CiStep(Lot lot, object v, int depth, string key, bool player, List<string> hits, Dictionary<object, bool> seen, Queue<object[]> q, ref string refuse)
@@ -752,15 +807,9 @@ namespace Ts3Fixes
             bool on = false;
             GameObject g = v as GameObject;
             CareerLocation cl = v as CareerLocation;
-            try
-            {
-                // a Lot is no page object (its LotCurrent is itself; page-out keeps it, as CiStaticScan skips it): an NPC's
-                // SimDescription.mVirtualLotHome refused every apartment re-cloud as "unknown holder" (bp-publicroom c1205d3).
-                // A household / unknown-scope description pointing at the lot still refuses (household untouched).
-                if (g != null) on = CloudedIdentityCore.ObjOn(g is Sim, g is Lot, player, !(g is Sim) && g.HasBeenDestroyed, delegate { return g.LotCurrent == lot; });
-                else if (cl != null) on = cl.Owner != null && cl.Owner.LotCurrent == lot;
-            }
+            try { on = CiObjOn(lot, g, cl, player); }
             catch (Exception) { on = true; key += " (threw)"; }   // unknown = treated as a holder: refuses unless catalogued
+            if (!on && sCiTargets != null && (cl != null || g != null && !(g is Sim || g is Lot))) sCiTargets.Add(v, key, player);
             if (on && RkKeptRef(g, cl)) on = false;   // docs/1003: a kept rabbit hole / door jig stays live, no page holder
             int step = CloudedIdentityCore.Step(on, player);
             if (step == CloudedIdentityCore.kStepRefuse) { refuse = "household or unknown Sim holds " + key; return; }

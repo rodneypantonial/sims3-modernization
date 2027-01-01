@@ -18,6 +18,7 @@ namespace Ts3Fixes
         // memory only. Out = without a body at the last look: AnchorStays is asked once each time she loses it
         sealed class OsPregAnchor { public SimDescription D; public long At; public int Hour; public bool Logged, Out; }
         static readonly Dictionary<ulong, OsPregAnchor> sOsPreg = new Dictionary<ulong, OsPregAnchor>();
+        static partial void OsPregReset() { sOsPreg.Clear(); }
 
         // no public getter; a missing field throws in the caller: she is held, or her count stands still
         static readonly FieldInfo sOsPregHour = typeof(Pregnancy).GetField("mHourOfPregnancy", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);

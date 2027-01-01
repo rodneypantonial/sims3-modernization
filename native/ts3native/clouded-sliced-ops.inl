@@ -240,9 +240,10 @@ static void ClSlFinish(bool fault) {  // main fiber: the fiber ended (or faulted
     if ((LONG)maxUs > ts3native_counters.spMaxSliceUs) ts3native_counters.spMaxSliceUs = (LONG)maxUs;
     ClSlFrameNote();  // the finish call, up to here
     if (ClSlLogOk(CL_SLL_DONE))
-        Log("sliced-pagein: done lot=0x%016I64X rc=%d slices=%lu max-slice-us=%lu total-us=%lu objects=%d hidden=%lu restored=%lu gc-main=%ld gc-fiber=%ld gc-stress=%ld max-frame-us=%lu",
+        Log("sliced-pagein: done lot=0x%016I64X rc=%d slices=%lu max-slice-us=%lu total-us=%lu objects=%d hidden=%lu restored=%lu gc-main=%ld gc-fiber=%ld gc-stress=%ld max-frame-us=%lu "
+            "max-req=%s max-req-us=%lu max-req-slice=%lu max-req-obj=0x%08lX%08lX max-req-vt=0x%08lX",
             id, rc, slices, maxUs, ClUs(L.ticks), ClLotObjects(L.ls.lot), hidden, restored, ts3native_counters.spGcPushMain, ts3native_counters.spGcPushFiber,
-            ts3native_counters.spGcStress, L.maxFrameUs);
+            ts3native_counters.spGcStress, L.maxFrameUs, ClSlKindName(g_clSlc.reqKind), g_clSlc.reqUs, g_clSlc.reqAt, g_clSlc.reqHi, g_clSlc.reqLo, g_clSlc.reqVt);
     L.on = false, L.held = false, L.rc = rc, L.rcReady = true;
 }
 // one slice on the main fiber (budget 0: until done); true when the page-in finished (rc in L.rc, L.rcReady)
@@ -286,7 +287,15 @@ static bool ClSlFlush(const char* why) {
     InterlockedIncrement(&ts3native_counters.spFlushes);
     if (ClSlLogOk(CL_SLL_FLUSH)) Log("sliced-pagein: flush lot=0x%016I64X why=%s", L.id, why);
     L.frameT0 = ClQpc();
-    return ClSlSlice(0);
+    // freeze limit (CloudedStep.cs): EA's own lot load or save, which no managed step times. Native cannot read the screen: a lot load is
+    // "unknown" (judged as play). why "managed", "sync page-in" and "recskip page-in" are inside a managed step: no second line
+    const bool save = !strcmp(why, "native save"), own = save || !strncmp(why, "lot load", 8);
+    const ClU64 id = L.id;
+    const LONGLONG t0 = L.frameT0;
+    const bool done = ClSlSlice(0);
+    const DWORD us = ClUs(ClQpc() - t0);
+    if (own && us > 50000) Log("clouding-step: ms=%.1f path=native-flush lot=0x%016I64X objects=0 state=%s inner=- inner-ms=0.0", us / 1000.0, id, save ? "save" : "unknown");
+    return done;
 }
 // docs/384 §16: world quit drops the page-in in flight instead of finishing it (finishing ran EA's lot load to the end and the
 // post, creating objects while the world is torn down). Nothing is saved at quit and the next load reads the save. Between

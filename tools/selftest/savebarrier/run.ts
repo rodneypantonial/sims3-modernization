@@ -47,9 +47,11 @@ const cnThere = perSave.match(/^ *static bool CnThere\(string name\)\n[^]*?^ {8}
 if (!cnThere) { console.log('FAIL overlap test: CnThere not found'); process.exit(1); }
 const kept = perSave.match(/^ *const string kSgNotSaved = .*$/m), keepOld = perSave.match(/^ *static int SbKeepOld\(string file, uint aside\)\r?\n[^]*?^ {8}\}$/m);
 if (!kept || !keepOld) { console.log('FAIL overlap test: kSgNotSaved / SbKeepOld not found'); process.exit(1); }
+const linked = perSave.match(/^ *delegate void DsLostFn\(\);\n *static uint DsWriteLinked\([^]*?^ {8}static bool DsNoLink\([^]*?^ {8}\}$/m);
+if (!linked) { console.log('FAIL overlap test: DsWriteLinked not found'); process.exit(1); }
 const saveSleep = perSave.match(/^ *static void SaveSleep\(.*$/m);
 if (!saveSleep) { console.log('FAIL overlap test: SaveSleep not found'); process.exit(1); }
-const real = [...lines, carryOn[0], cnThere[0], saveSleep[0], kept[0], keepOld[0], 'static void SgSay(string t) { }', '        static ulong sSgMoveRedo;', 'static string SgRenamed(string f) { return f; }', 'static void SgSplit(string f) { }'].join('\n');
+const real = [...lines, carryOn[0], cnThere[0], saveSleep[0], kept[0], keepOld[0], linked[0], 'static void SgSay(string t) { }', '        static ulong sSgMoveRedo;', 'static string SgRenamed(string f) { return f; }', 'static void SgSplit(string f) { }', 'static bool SgStrictNative() { return true; }', 'static void SgKeptTold(int r) { }'].join('\n');
 function overlap(src: string, tag: string, acc = real, rules = core): boolean | null {   // null: does not compile, never a kill
   const from = src.indexOf('        static int sSbWrote;'), to = src.indexOf('        // one settle pass (docs/412');
   if (from < 0 || to < from) { console.log('FAIL overlap test: SbRun block not found'); process.exit(1); }
@@ -74,7 +76,7 @@ const born = rd('CloudedBorn.cs'), rc = rd('CloudedRecloud.cs'), sa = rd('Cloude
 const all = [born, rc, sa, csl, spi, cx, fp, ds, rd('CloudedPreload.cs'), rd('CloudedSecondMark.cs'), rd('CloudedFrozenPageOut.cs')].join('\n');
 const nat = readFileSync(join(ROOT, 'native', 'ts3native', 'clouded.cpp'), 'utf8');
 const shape: [string, boolean][] = [
-  ['both forwarders run the barrier', /SaveGameHook\([^]{0,700}return SgReplaced\(SbRun\(travel, [^;]*SaveGameOrig\(info, bIsTravelling\)/.test(born) && /SaveTravelHook\(\)\s*\{\s*return SbRun\(true, "travel save", delegate \{ uint r = SaveTravelOrig\(\); SaveNamesLog\("save"\); return r; \}\);/.test(born)],
+  ['both forwarders run the barrier', /SaveGameHook\([^]{0,700}return SgReplaced\(SbRun\(travel, [^;]*SaveGameOrig\(info, bIsTravelling\)/.test(born) && /SaveTravelHook\(\)\s*\{\s*try \{ FarSaveFlush\(\); \} catch \(Exception\) \{ \}[^\n]*\s*return SbRun\(true, "travel save", delegate \{ uint r = SaveTravelOrig\(\); SaveNamesLog\("save"\); return r; \}\);/.test(born)],
   ['game side uses the pure order', /r = SaveBarrierCore\.Run\(travel,/.test(sb)],
   ['settle pass: in-flight, page-ins, checks, catch-up', /RcSliceFlushAny\([^]{0,400}SpiFlushAll\([^]{0,400}CslPageInDeferred\([^]{0,80}RecloudSavePageInCount\(\);[^]{0,60}ScPageInAll\(paged\);[^]{0,200}CbSaveFlush\(travel, sSbPassN == 1\);[^]{0,300}CxDrainAll\(/.test(sb)],
   ['snapshot: career ids, clock, save snap, defer list', /static void SbSnapshot[^]{0,100}RhHhSaveIds\(\);[^]{0,300}CbClock\(\);[^]{0,200}CbSaveSnapTake\(\);[^]{0,200}CslStageStep\(kind\);/.test(sb)],
@@ -109,11 +111,12 @@ shape.push(['SaveRun hands frames a number, no struct', !/\bstruct\b/.test(rd('C
 // sThNow: HomeHook sets it before it reads it, nothing yields in between, ThReset clears it. sThFareNo: only counts up, never reset,
 // so a sleeping or loaded Sim frame's number never meets a later trip's fare.
 // sSbNoteSeen: per world, not per save; SbReset clears it (the note file is read once in each world).
+// sSbTripText: the last trip notice, taken by the world quit of that trip (SbOweDrop).
 // sSgMoveRedo: the task whose write is MoveRedo's; sSgRedone: the task whose save had its redo; both read only against the current task.
 // sSbRelisted: the task whose unwritten save is listed again, same current-task read; overwritten by a second failing save = told or
 // written once more, never less.
 // sSgNoPageIn: the test arm (saveguard-nopagein), set between saves; the save that takes it keeps its own copy in SaveRun.NoPageIn.
-const PROCESS_WIDE = 'sThEdit sCnAttempt sCnKill sCnKillAsked sCnAsked sSbTravel sSbWhy sSbPassN sSbIdle sSbIdleAt sSbSwept sSbUpload sSbNoteSeen sSbDead sSbWrote sSgMoveRedo sSgRedone sSbRelisted sSgOff sSgFailIn sSgThrow sSgNoPageIn sSgHalf sSgAskShort sSgAskNoScript sSgAskUrn sSgAskThrew sSgRefused sSgTripTold sSgNoRun sThLast sSgLastTry sThIn sThBusy sThOk sThTask sThHome sThOut sThBack sThWhy sThNow sThFareNo sThHomeHolding sThTrGap sThTrDone sThAsked sThBoarded sThBoardAt sThFall sRpTest sRpTestId sRpTestSkips sRpNoRepair sRpNoCopy sRpOldTold sLsTravel sLsMoving sLsEpoch sLsTest sSgFailed sSgFailedAt'.split(' ');
+const PROCESS_WIDE = 'sThEdit sCnAttempt sCnKill sCnKillAsked sCnAsked sSbTravel sSbWhy sSbPassN sSbIdle sSbIdleAt sSbSwept sSbUpload sSbNoteSeen sSbTripText sSbDead sSbWrote sSgMoveRedo sSgRedone sSbRelisted sSgOff sSgFailIn sSgThrow sSgNoPageIn sSgHalf sSgAskShort sSgAskNoScript sSgAskUrn sSgAskThrew sSgRefused sSgTripTold sSgNoRun sThLast sSgLastTry sThIn sThBusy sThOk sThTask sThHome sThOut sThBack sThWhy sThNow sThFareNo sThHomeHolding sThTrGap sThTrDone sThAsked sThBoarded sThBoardAt sThFall sRpTest sRpTestId sRpTestSkips sRpNoRepair sRpNoCopy sRpOldTold sLsTravel sLsMoving sLsEpoch sLsTest sSgFailed sSgFailedAt'.split(' ');
 const statics = [...(saveText + '\n' + rd('LostSim.cs')).matchAll(/^\s*(?:(?:internal|public|private) )?static (?!readonly|const)[^=(\n{]*?\bs(?:Sg|Cn|Sb|Hhb|Rp|Th|Ls)[A-Z][^(\n{]*;/gm)]
   .flatMap(m => [...m[0].replace(/=[^,;]*/g, '').matchAll(/\b(s(?:Sg|Cn|Sb|Hhb|Rp|Th|Ls)[A-Z]\w*)\s*[,;]/g)].map(x => x[1]));
 const fresh = statics.filter(n => !PROCESS_WIDE.includes(n));
@@ -189,13 +192,33 @@ over.push(
   ['a free new name is not used', 'sb', 'return !SaveRun.Cur.sSgNewName && SgNewNameFollows(kind);', 'return false;'],
   ['the first save with a lost Sim is refused', 'sb', 'else if (!SbNameFree(kind)) { warn = noSim; copy = go = false; }', ''],
   ['SaveHook is not told who stayed out', 'sb', 'SaveRun.Cur.sSgSimOut = SbWho(names);', ''],
-  ['the warning is not marked', 'sb', 'SaveRun.Cur.sSgWarned = true;', ''],
+  ['the warning is not marked', 'sb', 'DsTold(); SaveRun.Cur.sSgWarned = true;', 'DsTold();'],
   // SbNewName's (the bare line is first met in SbMoveLost, the next row)
   ['the first save with a lost Sim is refused, no new name asked', 'sb', 'SaveRun.Cur.sSgKeepOld = true;   // SaveHook writes under a new name', ''],
   ['a town move with a lost Sim asks for no new name', 'sb', 'SaveRun.Cur.sSgKeepOld = true;\n            return true;', 'return true;'],
   ['a failed copy is told as made', 'sb', 'return c == 1 ? " A safety', 'return c != 2 ? " A safety'],
   ['no older save is told as a failed copy', 'sb', 'c == 2 ? "" :', 'c == 3 ? "" :'],
   ['a hold with a lost Sim gives a notice', 'sb', 'if (kind != CloudedSaveGuardCore.kHold) DsRefuse(noSim);', 'DsRefuse(noSim);'],
+  ['a trip that loses a Sim is not told and not copied', 'sb', 'if (travel) warn = noSim; else if', 'if'],
+  ['a trip is stopped by a failed copy', 'sb', 'copied == -1 && !travel && CbLive()', 'copied == -1 && CbLive()'],
+  ['the first lost names are dropped for a late one', 'sb', 'warn != null ? warn + ", " + unmade : unmade', 'unmade'],
+  ['a trip without a loss is told', 'sb', 'if (travel) { if (warn != null && kind', 'if (travel) { if (kind'],
+  ['a trip after a told check fault is silent', 'sb', 'if (travel) noSim = "?";', ''],
+  ['a trip whose write step throws is not told', 'sb', 'if (travel) DsTripLost(warn, SbWho(warn), SbCopyText(copied), copied, r);\n                    else if', 'if'],
+  ['a game save whose write step throws is not told', 'sb', 'else if (wrote0) SgNotice', 'else if (false) SgNotice'],
+  ['a late trip says no copy could be made', 'sb', 'if (travel) copied = 3;', ''],
+  ['watched bodies alone copy the save', 'sb', '(warn != null || kept) && kind', '(warn != null || kept || sDsWatch.Count > 0) && kind'],
+  ['the old save is renamed before the write', 'sb', 'CloudedIc.Carry(12, 0, 0) == 1) return kSbAsideLater;', 'CloudedIc.Carry(12, 0, 0) == 9) return kSbAsideLater;'],
+  ['a rename left to the write is never read', 'sb', 'copied = SbAsideResult(ref blocked)', 'copied = -1'],
+  ['a failed rename is not told', 'sb', 'SgNotWritten(); blocked = true; }', 'blocked = true; }'],
+  ['a missing body gets no copy', 'sb', 'if (copied != 1 && copied != kSbAsideLater) copied = SbCopyOld(travel, false); }', '}'],
+  ['a failed copy renames the old save away', 'sb', 'SbCopyOld(travel, false)', 'SbCopyOld(travel, true)'],
+  ['a loss seen after the write claims a failed copy', 'sb', 'if (!lostSeen && warn == null) copied = 2;', ''],
+  ['a late unlink names a Sim twice', 'sb', '.IndexOf(", " + n + ", ") < 0) late', '.IndexOf(", " + n + ", ") > -2) late'],
+  ['a late unlink on a trip is silent', 'sb', 'if (travel || warn != null && r == 0) warn', 'if (warn != null && r == 0) warn'],
+  ['a late unlink makes a second notice', 'sb', 'if (travel || warn != null && r == 0) warn', 'if (travel) warn'],
+  ['a late unlink is told after a failed write', 'sb', 'else if (r == 0) { SgNotice(SbWho(late)', 'else { SgNotice(SbWho(late)'],
+  ['a late unlink is not told', 'sb', 'SgNotice(SbWho(late) + " may be missing from this save." + SbCopyText(copied)); ', ''],
 );
 let okOver = 0;
 for (const [name, where, from, to] of over) {
@@ -236,7 +259,7 @@ const sites: [string, string, RegExp][] = [
   ['travel and move wait for the owner', sbAll, /if \(SbBusy\(\) \|\| SbLent\(\)\)\s*\{\s*if \(mustWrite\) SbWait/],
   ['reset gives the name back', sbAll, /static void SbReset\(\) \{ SbRestore\(\); sSbGone\.Clear\(\);/],
   ['a late Save As keeps the file it would delete', sepAll, /SbWait\("save as"[^\n]*\n\s*if \(SbLate\(\)\) \{ SbTellLate\(\); return true; \}/],
-  ['a late owner is refused at the write', sbAll, /if \(SbLate\(\)\) \{ if \(CloudedSaveGuardCore\.Ignored\(travel, kind\) \|\| kind == CloudedSaveGuardCore\.kHold\) \{ SbTellLate\(kSbNotMade\); \} return 11; \}[^\n]*\n\s*return write\(\);/],
+  ['a late owner is refused at the write', sbAll, /if \(SbLate\(\)\) \{ if \(CloudedSaveGuardCore\.Ignored\(travel, kind\) \|\| kind == CloudedSaveGuardCore\.kHold\) \{ SbTellLate\(kSbNotMade\); \} if \(travel\) copied = 3; return 11; \}[^\n]*\n\s*return write\(\);/],
   ['options save puts no name back once late', dsAll, /finally\s*\{\s*SbBack\(Sims3\.UI\.Responder\.Instance\.OptionsModel, back\);/],
 ];
 const badSites = sites.filter(([, text, re]) => !re.test(text));
@@ -422,6 +445,7 @@ static partial class Fixes {
     GameStates.IsTravelling = false; refused = true; SbOweStep(); Simulator.Run(); ok &= order == "" && Owed(); refused = false;
     SbOweStep(); Simulator.Run(); ok &= order == "s" && s.Wrote == "asked.sims3";
     SbAdd("asked.sims3", false, true); sSbOwnLoad = true; SbOweDrop(); ok &= Owed(); sSbOwnLoad = false;
+    { int n = said.Count; SbTripNotice("trip"); GameStates.IsTravelling = true; SbOweDrop(); ok &= sSgUnshown.Contains("trip"); sSgUnshown.Remove("trip"); SbOweDrop(); ok &= !sSgUnshown.Contains("trip"); GameStates.IsTravelling = false; said.RemoveRange(n, said.Count - n); }
     said.Clear(); CloudedIc.File = ""; sSbNoteSeen = false; SbOweDrop(); ok &= !Owed() && said.Count == 0 && !sSbLost && CloudedIc.File == "asked.sims3\\n";
     SbOweStep(); ok &= said.Count == 0;   // the closing world does not take its own note
     sSbNoteSeen = false; SbOweStep(); ok &= said.Count == 1 && said[0].Contains("\\"asked\\"") && CloudedIc.File == "";   // told in the next world

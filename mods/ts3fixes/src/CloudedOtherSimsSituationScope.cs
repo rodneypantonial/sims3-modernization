@@ -179,6 +179,9 @@ namespace Ts3Fixes
         static readonly Dictionary<Situation, string> sOsSitWalked = new Dictionary<Situation, string>();
         static long sOsSitTick, sOsSitAt;
 
+        // world load and quit (OsReset): these keep Sims, Situations and object ids of the world that ends
+        static partial void OsSitReset() { sOsSitWooHooSince.Clear(); sOsSitLeft.Clear(); sOsSitWentSim.Clear(); sOsSitWentId.Clear(); sOsSitSaid.Clear(); sOsSitWalked.Clear(); sOsSitTick = sOsSitAt = 0; }
+
         // null = nobody of the household in it and all of it read; else why it holds
         static string OsSitHousehold(Situation root)
         {
@@ -205,7 +208,7 @@ namespace Ts3Fixes
                     string r = SC.Named(c, ask);
                     if (r != null) return "in-event:" + c.GetType().Name + "." + r;
                 }
-                foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
+                foreach (Sim s in OsSims())
                 {
                     bool read = false, on = false;
                     try

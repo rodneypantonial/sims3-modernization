@@ -126,3 +126,41 @@ Queues: `recloud-commit-sizes-rerun2-1230-ea` (release pins, stamp off) first, t
 - Only the reload case re-clouds; the other cases still save with the lot already paged in.
 - The clouded lot's objects are not compared after reload (open).
 - Also (triage of chain142): `recloudFirst` counted a re-cloud still running at 180 s as refused and asked another lot, so a late success was lost. Now waits 600 s, and a job still running then fails the case with no further lot asked (self-check added). Job timeout 40 min still covers it.
+
+## Statics scan and page set in slices (branch `feature/recloud-slices-1231`, NOT RUN in game)
+
+- Switches, ON: `cloudedrecloudstaticsslice`, `cloudedrecloudpageslice` (0 = one step, no recheck). 5 ms steps, stepped path only.
+- The commit step reads the linked objects again (`RcPageRecheck`: vector, lot ids, first linked ids, chains, slots, inventories) and every world object parented to a vector or first linked object; any difference refuses (retry). No yield from there to the write.
+- World parent read (docs/51 sec. 888): a child on a bone or a non-containment slot is on no list, only its own parent link names it. One `Slots.GetParentId` per world object; no slot or event list can replace it (`Slots.GetChildren` needs a containment slot) [verified, EA 1.69 IL]. It cannot be sliced: a parent set after its slice would be missed.
+
+### Cost of the world parent read (estimate, not measured in game)
+- Basis: about 11,000 world objects in three worlds, 3.65 us per object for a heavy per-object step, about 0.25 us per object for one managed filter pass, about 6 ms for snapshot plus Sim filter (docs/333) [measured there].
+- Estimate [inferred, low confidence]: 0.3-1 us per object plus the `GetObjects` snapshot: about 6-17 ms at 11,000 objects, about 35-95 ms at 60,000 (docs/376 large case). The 50 ms target can be passed only in a world several times the measured size; 200 ms is not expected. The rest of the recheck (linked objects) comes on top.
+- `world-us=` in `recloud: page-recheck` measures snapshot plus read. Above 50 ms: read the parents in one native call, as `cloudedrecloudlotids` does for ids.
+- Only linked objects are classified now, so `RcTaskWalk` no longer asks unlinked riding chains elsewhere in the world.
+
+### Static review
+
+- `kinds` readers: `RcSeed` (missing id = household, a token, as before for anything not paged), `RcTaskWalk`, `SmmPageOut` (paged only). Household, selected and unknown-scope rules unchanged.
+
+### Pre-mortem
+
+- A busy lot refuses every round (something linked changes during the slices); backoff not checked.
+- Recheck cost not measured; it may pass 50 ms on a big lot or in a very big world (estimate above), as may the one `GetObjects` call.
+
+## Gap detach (`cloudedrecloudgapdetach`, default OFF, NOT RUN in game)
+
+Rules and cancel path: docs/handoff/recloud-detach-1231.md. Alarms are captured at the detach, after the compare; the gap only holds the Global timers.
+
+### Pre-mortem (gap detach)
+
+- A cancelled gap loses the lot's Global timers (the fault fixed in 21300558ad). Queue job 2 requires `global=` above 0 at the take-out after the cancel.
+- A held Global timer is not given back on a cancel or a save flush, and fires very late.
+- The game changes the lot in a way the compare does not see; the detach then drops the changed object.
+- A lot with no Global timer makes job 2 miss its `global=[1-9]` line: a FAIL that compared nothing.
+
+### Static review (gap detach)
+
+- [read] Nothing releases or runs a lot timer ahead of `AcCapture`; `AcScan` removes Global timers, so capture must follow the compare.
+- [read] `RcSliceTimers` releases, captures and holds again; `RcGapCancel` no longer has an alarm record to drop.
+- Offline: recloud, cloudedalarmcarry, frozenpageout cover the order. Game behaviour [inferred] until the queue runs.

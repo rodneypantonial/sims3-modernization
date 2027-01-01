@@ -25,6 +25,9 @@ namespace Ts3Fixes
             List<ulong> ids = new List<ulong>();
             int n = CbCount();
             for (int i = 0; i < n; i++) ids.Add(CloudedIc.Id(i));
+            int cs = CsBegin();   // freeze limit (CloudedStep.cs): the whole loop
+            try
+            {
             foreach (ulong id in ids)
             {
                 Lot lot = LotManager.GetLot(id);
@@ -33,6 +36,8 @@ namespace Ts3Fixes
                 foreach (GameObject g in lot.GetObjects<GameObject>()) if (g != null && t.IsInstanceOfType(g)) return g;
             }
             return null;
+            }
+            finally { CsEnd(cs, CloudedStepCore.kPageAll, 0, 0); }
         }
 
         static string CbHolderPush(GameObject g, string word)

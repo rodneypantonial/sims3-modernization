@@ -5,12 +5,14 @@
 //   node tools/selftest/recloud/run.ts
 import { execFileSync, CSC } from '../csc-shim.ts';
 import { gapCancel } from './gap.ts';
+import { lotIds } from './lotids.ts';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const out = join(ROOT, 'build', 'selftest');
 if (!gapCancel(join(ROOT, 'tools', 'selftest', 'recloud'), join(ROOT, 'mods', 'ts3fixes', 'src'), (mkdirSync(out, { recursive: true }), out))) process.exit(1);
+if (!lotIds(join(ROOT, 'mods', 'ts3fixes', 'src'), out)) process.exit(1);
 mkdirSync(out, { recursive: true });
 const test = join(import.meta.dirname, 'RecloudTest.cs');
 const testRandom = join(import.meta.dirname, 'RecloudRandomTest.cs');
@@ -35,6 +37,7 @@ static class P {
 class RcLot {} class RcSaveIn { public ulong Id; }
 static Dictionary<ulong, RcLot> sRcLots = new Dictionary<ulong, RcLot>(); static int at, done;
 static void DiagLine(string s) {}
+static bool CsSaveOpen() { return false; } static void CsSaveClose() {}   // freeze limit (CloudedStep.cs)
 static RcSaveIn RcSaveLoad(ulong id, RcLot r) { if (at == 1) throw new Sims3.SimIFace.ResetException(); return new RcSaveIn { Id = id }; }
 static void RcSaveWait(List<RcSaveIn> l) { if (at == 2) throw new Sims3.SimIFace.ResetException(); if (at == 4) throw new Exception(); }
 static void RcSaveFinish(RcSaveIn s) { if (at == 3) throw new Sims3.SimIFace.ResetException(); done++; }
@@ -58,12 +61,52 @@ for (const [name, re] of [
   ['detach first', /static bool RcSliceTick\(RcSlice s, long budgetUs\)\n *\{\n *if \(s\.GapIds != null && !RcSliceDetach\(s\)\) return true;/],
   ['step of its own', /if \(s\.GapIds != null\) \{ RcSliceGapStep\(s\); return; \}/],
   ['compare before detach', /if \(diff != null\) \{ RcGapCancel\(s, diff, was\); return false; \}[^]*?RcDetach\(s\.Kept, empty\)/],
-  ['destroyed objects left out at the commit too', /sl\.GapIds = RcGapIds\(sl\); \}/],
-  ['gap only when sliced and on', /if \(sliced && FpoFrozen\(id\) && sRcUnitHb == 0 && !rkDrop\.Exists\(RcIsHull\) && ShortcutOn\("cloudedrecloudgapdetach"\)\) \{ RcSliceTimers\(sl\);[^\n]*\n *else RcSliceDetach\(sl\);/],
+  ['destroyed objects left out at the commit too', /sl\.GapTimers = AcStamp\(lot, rkDrop\)\) != null\) sl\.GapIds = RcGapIds\(sl\); \}/],
+  ['a throw after the row ended books nothing out', /catch \(Exception x\) \{ sRcSlice = null; if \(!s\.GapIn\) \{ sRcDamaged = true; RcDropThrew\(s, x\); \}/],
+  ['capture asked in the step of the write', /AcRunning\(lot, vector\) \?\? AcRefusal\(lot\)/],
+  ['gap only when sliced and on', /if \(sliced && FpoFrozen\(id\) && sRcUnitHb == 0 && !rkDrop\.Exists\(RcIsHull\) && ShortcutOn\("cloudedrecloudgapdetach"\)\) \{ FpoGlobalRehold\(id\); sl\.GapKept[^\n]*\n *if \(sl\.GapIds == null\) RcSliceDetach\(sl\);/],
 ] as [string, RegExp][]) if (!re.test(rcIn)) throw new Error('recloud gap detach: ' + name);
 
 // one mutation per rule: [name, exact text in RecloudCore.cs, replacement]
 const MUTATIONS: [string, string, string][] = [
+  ['trip row: left not clamped', 'Math.Max(0, Math.Min(kCancelKeptUs, kCancelKeptUs - (now - r.At)))', 'kCancelKeptUs - (now - r.At)'],
+  ['trip row: time left lost at load', 'r.At = now - (kCancelKeptUs - (long)v[4]);', 'r.At = now;'],
+  ['trip row: short row taken', 'v.Length != 8 ||', 'v.Length < 6 ||'],
+  ['trip stamp: the stamp of the visit itself blocks', 'return r != null && stampTicks > 0 && stampTicks <= r.Stamp;', 'return false;'],
+  ['trip stamp: a later visit does not block', '&& stampTicks <= r.Stamp;', ';'],
+  ['trip stamp: same tick counts as later', 'stampTicks <= r.Stamp', 'stampTicks < r.Stamp'],
+  ['trip stamp: never visited counts', 'stampTicks > 0 && ', ''],
+  ['trip stamp: a new visit skips the limit', 'return r != null && stampTicks > 0 && stampTicks <= r.Stamp;', 'return r == null || stampTicks > 0 && stampTicks <= r.Stamp;'],
+  ['trip stamp: lost in the row', 'r.Stamp = (long)v[7];', ''],
+  ['trip stamp: damaged stamp taken', '|| v[7] > long.MaxValue', ''],
+  ['trip row: old version taken', 'v[0] != kTrRowVer ||', ''],
+  ['trip row: lot 0 taken', 'v[1] == 0 || v[2] == 0 ||', ''],
+  ['trip row: bad flag taken', 'v[3] > 1 ||', ''],
+  ['trip row: huge time left taken', '|| v[4] > (ulong)kCancelKeptUs', ''],
+  ['trip row: unknown Sim waits', 'if (!known) return kTrGone;', ''],
+  ['trip row: unspawned Sim dropped', '? kTrWait : kTrGone;', '? kTrGone : kTrGone;'],
+  ['trip row: no extra wait after load', '|| sinceLoad < kTrLoadWaitUs', ''],
+  ['trip row: spawned Sim waits', 'if (spawned) return kTrResume;', ''],
+  ['trip row: already there pushed', 'return !gone && !cancelling && atDest;', 'return false;'],
+  ['trip row: over the cap at load', 'if (!mIds.ContainsKey(id) && mIds.Count >= kTrRowCap) return false;', ''],
+  ['trip row: over the cap', 'if (!had && mIds.Count >= kTrRowCap) { mLost[id] = true; return; }', ''],
+  ['trip row: failed put counted', 'if (mPut(id, values)) {', 'if (mPut(id, values) || values != null) {'],
+  ['trip row: over the cap not counted', '{ mLost[id] = true; return; }', '{ return; }'],
+  ['trip row: refused put not counted', 'else if (!had) mLost[id] = true;', ''],
+  ['trip row: the load wait runs while held', 'if (r.LoadedAt != 0) r.LoadedAt =', 'if (r.LoadedAt < 0) r.LoadedAt ='],
+  ['trip row: row kept after the end', 'mIds.Remove(id); mLost.Remove(id); mDel(id);', 'mIds.Remove(id); mLost.Remove(id);'],
+  ['tied resume: the lot that never goes out loses the trip', '!(r.WasOut || r.Tried != 0 && !attempt || r.Dest != r.Lot && !attempt && age >= kTrGiveUpUs)', '!(r.WasOut || r.Tried != 0 && !attempt)'],
+  ['tied resume: a visit to the re-clouded lot goes at 60 s', 'r.Dest != r.Lot && !attempt', '!attempt'],
+  ['tied resume: a household Sim is pushed', 'else if (player) a = kTrPlayer;', ''],
+  ['tied resume: pushed while the cancel is queued', 'else if (cancelling || ', 'else if ('],
+  ['tied resume: an autonomous action is other work', 'return !autonomous || aboveAutonomous || visit;', 'return true;'],
+  ['tied resume: a queued visit is not other work', 'aboveAutonomous || visit;', 'aboveAutonomous;'],
+  ['tied resume: a higher priority is not other work', '!autonomous || aboveAutonomous ||', '!autonomous ||'],
+  ['tied resume: the clocks run while held', 'return UnheldT0(at, Math.Max(at, heldSinceUs), nowUs);', 'return at;'],
+  ['trip walk: the first visit is forgotten', 'if (visit[i]) first = to[i];', ''],
+  ['trip resume: pushed at a lot being clouded', 'else if (attempt && r.Dest == r.Lot', 'else if (attempt && r.Dest != r.Lot'],
+  ['tied resume: pushed to the lot while it is out', 'lotOut && r.Dest == r.Lot || ', ''],
+  ['tied resume: resumed again', 'if (r.Done) return kTrDone;', ''],
   ['ids-diff: a lost object passes', '(lost + added == 0 ? "PASS"', '(added == 0 ? "PASS"'],
   ['ids-diff: a new object passes', '(lost + added == 0 ? "PASS"', '(lost == 0 ? "PASS"'],
   ['ids-diff: loose objects are judged', 'if (l) loose++; else lost++;', 'lost++;'],
@@ -82,6 +125,13 @@ const MUTATIONS: [string, string, string][] = [
   ['marker-last: markers stay first', 'r.AddRange(tail);', 'r.InsertRange(0, tail);'],
   ['marker-last: markers lost', 'r.AddRange(tail);', 'tail.Clear();'],
   ['marker-last: predicate inverted', '(last(id) ? tail : r).Add(id)', '(last(id) ? r : tail).Add(id)'],
+  ['tasklots: Task allowed', 'if (once) return kTkOnce;', ''],
+  ['tasklots: mod class allowed', 'if (!ea) return kTkMod;', ''],
+  ['tasklots: loose pet counts as caged', 'parent == 2 ? kTkTerrarium : kTkLoose', 'kTkTerrarium'],
+  ['tasklots: marine life allowed', '(kind == kTkCage || kind == kTkTerrarium || kind == kTkLoose)', '(kind == kTkCage || kind == kTkTerrarium || kind == kTkLoose || kind == kTkMarine)'],
+  ['tasklots: switch ignored', 'return on && (kind', 'return (kind'],
+  ['tasklots: terrarium stays refused', '(kind == kTkCage || kind == kTkTerrarium || kind == kTkLoose)', '(kind == kTkCage || kind == kTkLoose)'],
+  ['tasklots: a missing script is no fault', '(missing > 0 ? " FAULT', '(missing > 1 ? " FAULT'],
   ['task: threaded object passes', 'if (threaded(id)) return', 'if (threaded(id) && id == 0) return'],
   ['task: only the first id is read', 'try { if (threaded(id))', 'try { if (id != 2 && threaded(id))'],
   ['task: everything refuses', 'if (threaded(id)) return', 'if (!threaded(id) || id == 7) return'],
@@ -227,6 +277,9 @@ const MUTATIONS: [string, string, string][] = [
   ['R3 task serves the epoch at its first frame', 'return createdEpoch == epoch && !shuttingDown;', 'return !shuttingDown;'],
   ['R5 re-cloud runs during the save page-in', 'return job && !paused && !saving;', 'return job && !paused;'],
   ['R2 statics rescanned at every re-cloud', 'if (mFields != null && mAsms == asms.Length) return mFields;', ''],
+  ['statics slice: the part of a changed set is kept', 'if (mPart == null || mPartAsms != asms.Length)', 'if (mPart == null)'],
+  ['statics slice: half a scan counts', 'threw = false; return null;', 'threw = false; return mPart;'],
+  ['statics slice: a throw keeps the part', 'finally { if (threw) mPart = null; }', 'finally { if (threw && mPart == null) mPart = null; }'],
   ['household route cancelled like an NPC route', 'if (household) return kRtRefuse;', ''],
   ['GC-7 state diff ignores changed values', '|| v != e.Value) r.Add(e.Key);', ') r.Add(e.Key);'],
   ['GC-7 state diff counts objects not back', 'if (!back.ContainsKey(IdOf(e.Key))) continue;', ''],
@@ -315,7 +368,8 @@ const MUTATIONS: [string, string, string][] = [
   ['npc-cancel household guard', 'if (unknownOrPlayer) return "household or unknown scope";', ''],
   ['npc-cancel seen guard', 'if (seen) return "seen";', ''],
   ['npc-cancel service guard', 'if (roleOrService) return "service or role Sim";', ''],
-  ['npc-cancel tie guard', 'if (tieHeld) return "pregnant or household guest / phone tie";', ''],
+  ['npc-cancel tie guard', 'if (visiting) return "visiting the household";', ''],
+  ['npc-cancel labour guard', '"Pregnancy",', '"Pregnancy_",'],
   ['npc-cancel with household guard', 'if (withHousehold) return "acting with a household Sim";', ''],
   ['npc-cancel protected guard', 'if (protectedAct) return "protected action";', ''],
   ['npc-cancel situation guard', 'return otherSituation ? "situation" : null;', 'return null;'],
@@ -330,7 +384,46 @@ const MUTATIONS: [string, string, string][] = [
   ['npc-cancel no wait', 'return sinceUs < kNcCeilingUs ? kNcWait : kNcTimedOut;', 'return kNcTimedOut;'],
   ['npc-cancel no time limit', 'return sinceUs < kNcCeilingUs ? kNcWait : kNcTimedOut;', 'return kNcWait;'],
   ['npc-cancel cancel again each ask', 'if (!sent || !CancelKept(sinceUs)) return kNcSend;', 'if (!sent || sinceUs >= 0) return kNcSend;'],
+  ['sliced page set: unlinked objects not classified', 'if (Linked(id, nodes)) r[id] = Classify(id, nodes);', 'r[id] = Classify(id, nodes);'],
+  ['sliced page set: a chain is followed to the lot', 'if (n.InVector) return true;', 'if (n.InVector) return hop == 0;'],
+  ['sliced page set: the recheck sees the inventory owner', 'n.InvOwner.ToString("X16") + ":" + n.Parent', 'n.Parent'],
+  ['sliced page set: the recheck sees the slot', 'n.Parent.ToString("X16") + ":" + slot);', 'n.Parent.ToString("X16"));'],
+  ['sliced page set: the recheck reads what an object holds', 'if (n.InVector || firstKinds.ContainsKey(id)) holds(id, todo);', ''],
+  ['sliced page set: a child of a first-linked object counts', 'vec.ContainsKey(parent) || firstKinds.ContainsKey(parent)', 'vec.ContainsKey(parent)'],
+  // equivalent, no mutant: dropping vec from ChildOfPage (a live vector object is Linked, so in firstKinds; a new one is a seed, so a new line)
+  ['sliced page set: the recheck reads what a linked object holds', 'n.InVector || firstKinds.ContainsKey(id)) holds', 'n.InVector) holds'],
+  ['sliced page set: a difference counts both ways', 'Missing(first, now).Count + Missing(now, first).Count', 'Missing(first, now).Count'],
 ];
+MUTATIONS.push(
+  ['route cancel: no limit', 'if (sent >= kRxMax) return', 'if (sent > 99) return'],
+  ['route cancel: no wait', 'return sinceUs < kRtCeilingUs ? kRxWait : kRxSend;', 'return kRxSend;'],
+  ['route cancel: held for ever', 'sinceUs < kRxHoldUs ? kRxHeld : kRxSend', 'kRxHeld']);
+MUTATIONS.push(
+  ['trip resume: a lot that never went out expires the trip', 'a = r.WasOut || cancelling || busy || r.Tried != 0 ? kTrExpired : kTrResume;', 'a = kTrExpired;'],
+  ['trip resume: expiry resumes after the lot was out', 'a = r.WasOut || cancelling', 'a = cancelling'],
+  ['trip resume: expiry resumes while cancelling', 'r.WasOut || cancelling || busy || r.Tried != 0 ?', 'r.WasOut || busy || r.Tried != 0 ?'],
+  ['trip resume: expiry resumes a busy Sim', 'r.WasOut || cancelling || busy || r.Tried != 0 ?', 'r.WasOut || cancelling || r.Tried != 0 ?'],
+  ['trip lost: a second destination', 'return visit ? secondDest :', 'return visit ? false :'],
+  ['trip lost: another way to a lot', ': toLot || !autonomous ||', ': !autonomous ||'],
+  ['trip lost: a pushed action', 'toLot || !autonomous || aboveAutonomous; }', 'toLot || aboveAutonomous; }'],
+  ['trip lost: a higher action', 'toLot || !autonomous || aboveAutonomous; }', 'toLot || !autonomous; }'],
+  ['trip lost: a visit counts as lost', 'return visit ? secondDest :', 'return visit ? true :'],
+  ['trip retry: a tried trip expires', ' || r.Tried != 0 ? kTrExpired', ' ? kTrExpired'],
+  ['trip retry: a tried trip of a lot never out is due', 'r.Tried != 0 && !attempt || ', ''],
+  ['trip retry: no try while a job runs', 'r.Tried != 0 && !attempt || ', 'r.Tried != 0 || '],
+  ['trip retry: slow pace', 'now - r.Tried < kTrRetryUs', 'false'],
+  ['trip retry: the clock stops for the destination', 'r.At += d; r.OutUs += d;', 'r.OutUs += d;'],
+  ['trip retry: the stop has a cap', 'r.At += d; r.OutUs += d;', 'r.At += d;'],
+  ['trip retry: 60 s after a late refusal', 'if (r.Tried == 0) r.At = Math.Max(r.At, now - kCancelKeptUs + kTrRetryMinUs);', ''],
+  ['trip retry: nothing is sent to a clouded destination', 'if (destOut) return kTrWait;', ''],
+  ['trip retry: queued though refused counts as sent', 'out final) || queued())', 'out final))'],
+  ['trip retry: a final refusal ends it', 'return final ? kTrRefused : kTrWait;', 'return kTrWait;'],
+  ['trip retry: marked before the push', 'r.Tried = now; r.Done = false;', ''],
+  ['trip retry: an accepted trip is done', '{ r.Done = true; return kTrResume; }', '{ return kTrResume; }'],
+  ['trip retry: the row keeps the refusal', 'r.Tried = v[5] == 1 ? now : 0;', ''],
+  ['trip retry: the row keeps the used wait', 'r.OutUs = (long)v[6];', ''],
+  ['trip retry: a pause is not given back twice', 'if (r.Seen != 0) r.Seen = TripUnheld(r.Seen, heldSinceUs, nowUs);', ''],
+);
 const text = readFileSync(core, 'utf8').replace(/^[ \t]*\/\/ mutant:.*\r?\n/gm, '');   // the marker lines of run-mutants.ts repeat the anchors
 let bad = 0;
 MUTATIONS.forEach(([name, from, to], i) => {
@@ -354,7 +447,7 @@ const rcSrc = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedRecloud
 // each part after the one before it (wiring checks of call order)
 const inOrder = (s: string, parts: string[]): boolean => { let at = 0; for (const p of parts) { const i = s.indexOf(p, at); if (i < 0) return false; at = i + p.length; } return true; };
 const WIRING: [string, (b: string, r: string) => boolean, (b: string, r: string) => [string, string]][] = [
-  ['task: the job pre-check refuses before any side effect, the last one sits before OutBegin', (_b, r) => inOrder(r, ['string taskWhy = RcTaskPre(id);', 'RtNpcHold(lot)', 'ClearArea(lot, "recloud"', 'why = RcTaskRefusal(id, kinds', 'CloudedIc.OutBegin(lo, hi)']),
+  ['task: the job pre-check refuses before any side effect, the last one sits before OutBegin', (_b, r) => inOrder(r, ['petWhy = RcPetSettle(id, lot, pets, ', 'string taskWhy = RcTaskPre(id);', 'RtNpcHold(lot)', 'ClearArea(lot, "recloud"', 'RcPetSettle(id, lot) ?? RcTaskRefusal(id, kinds', 'CloudedIc.OutBegin(lo, hi)']),
     (b, r) => [b, r.replace('string taskWhy = RcTaskPre(id);', 'string taskWhy = null;')]],
   ['task: the harness pick skips a lot the job refuses', (_b, r) => r.includes('?? RcTaskPre(lot.LotId) : null;\n                return') || r.includes('?? RcTaskPre(lot.LotId) : null;\r\n                return'),
     (b, r) => [b, r.replace('new OhSeen()) ?? RcTaskPre(lot.LotId)', 'new OhSeen())')]],
@@ -411,8 +504,8 @@ const WIRING: [string, (b: string, r: string) => boolean, (b: string, r: string)
     (b, r) => [b.replace('delegate { SaveFreeze(kind);', 'delegate { '), r]],
   ['R5 save page-in skips a lot paged in meanwhile', (_b, r) => r.includes('if (!sRcLots.TryGetValue(id, out r)) {') && !r.includes('RcLot r = sRcLots[id];'),
     (b, r) => [b, r.replace('RcLot r;', 'RcLot r = sRcLots[id];')]],
-  ['R2 statics scan cached', (_b, r) => r.includes('List<FieldInfo> fields = sRcScan.Get(') && !/RcBuildStatics\(\)\s*\{[^}]*GetTypes\(\)/.test(r),
-    (b, r) => [b, r.replace('List<FieldInfo> fields = sRcScan.Get(', 'List<FieldInfo> fields = new RecloudCore.FieldScan().Get(')]],
+  ['R2 statics scan cached', (_b, r) => r.includes('List<FieldInfo> fields = sRcScan.Step(') && !/RcBuildStatics\(\)\s*\{[^}]*GetTypes\(\)/.test(r),
+    (b, r) => [b, r.replace('List<FieldInfo> fields = sRcScan.Step(', 'List<FieldInfo> fields = new RecloudCore.FieldScan().Step(')]],
   ['§11.9 RcOut clears NPC routes before the objects check', (_b, r) => r.includes('why = RtStay(id, RcRouteClear(lot)) ?? RcObjectsRefusal(lot, rkDrop);'),
     (b, r) => [b, r.replace('why = RtStay(id, RcRouteClear(lot)) ?? RcObjectsRefusal(lot, rkDrop);', 'why = RcObjectsRefusal(lot, rkDrop);')]],
   ['§11.9 a route cancel in flight retries the op', (_b, r) => r.includes('r.Contains(" in flight") && !CloudedLimits.Over(waited / 1000, CloudedLimits.kRetryMs)'),
@@ -437,7 +530,7 @@ const WIRING: [string, (b: string, r: string) => boolean, (b: string, r: string)
     (b, r) => [b, r.replace('RecloudCore.NoteFlush(sRcFlushedAt, id, CbNowUs());   // every drop end', '// every drop end')]],
   ['§205 world quit cancels a sliced drop (no flush at quit), a save flushes it first', (_b, r) => r.includes('RcSliceQuitCancel();   //') && !r.includes('RcSliceFlushAny("quit")') && _b.includes('RcSliceFlushAny(travel ? "travel" : "save");'),
     (b, r) => [b, r.replace('RcSliceQuitCancel();   //', 'RcSliceFlushAny("quit");   //')]],
-  ['§205 travel save (SaveTravel skips DisposeSaveHook) goes through the barrier: flushes the drop, frozen until World.OnWorldQuit', (b, _r) => /SaveTravelHook\(\)\s*\{\s*return SbRun\(true, "travel save"/.test(b) && b.includes('if (travel) sSbTravel = true;') && b.includes('static void SaveThaw() { if (!sSbTravel && !SaveGate.Shared()) sSaveBarrier = false; }'),
+  ['§205 travel save (SaveTravel skips DisposeSaveHook) goes through the barrier: flushes the drop, frozen until World.OnWorldQuit', (b, _r) => /SaveTravelHook\(\)\s*\{\s*try \{ FarSaveFlush\(\); \} catch \(Exception\) \{ \}[^\n]*\s*return SbRun\(true, "travel save"/.test(b) && b.includes('if (travel) sSbTravel = true;') && b.includes('static void SaveThaw() { if (!sSbTravel && !SaveGate.Shared()) sSaveBarrier = false; }'),
     (b, r) => [b.replace('SbRun(true, "travel save"', 'SbRun(false, "travel save"'), r]],
   ['GC-7 state captured before the page is written', (_b, r) => inOrder(r, ['RcSlice sl = RcDropFacts(', 'int rc = CloudedIc.OutBegin(lo, hi);']) && inOrder(r, ['static RcSlice RcDropFacts(', 'sl.State = RsStateOut(vector);']),
     (b, r) => [b, r.replace('sl.State = RsStateOut(vector);', 'sl.State = null;')]],
@@ -467,6 +560,10 @@ const WIRING: [string, (b: string, r: string) => boolean, (b: string, r: string)
     (b, r) => [b, r.replace('try { purged = RcMarkerPurge(g, s); } catch (Exception x) {', 'purged = RcMarkerPurge(g, s); {')]],
   ['§217.7 recording follows the switch', (_b, r) => r.includes('if (!Instantiator.kCloudedReslotFx) return r;'),
     (b, r) => [b, r.replace('if (!Instantiator.kCloudedReslotFx) return r;', '')]],
+  ['page recheck runs at the commit, after the last yield and before the first release', (_b, r) => inOrder(r, ['RcLap("walkstale");', 'if (why == null && pageSliced) why = RcPageRecheck(pageVec, lotAll, page);', 'if (why == null) FpoGlobalRelease(id, true);']),
+    (b, r) => [b, r.replace('if (why == null && pageSliced) why = RcPageRecheck(pageVec, lotAll, page);', '')]],
+  ['page recheck seeds every world child of the page set', (_b, r) => r.includes('ulong par = Slots.GetParentId(o.ObjectId).Value;') && r.includes('if (par != 0 && RecloudCore.ChildOfPage(par, vec, first.Kinds)) seeds.Add(o.ObjectId.Value);'),
+    (b, r) => [b, r.replace('RecloudCore.ChildOfPage(par, vec, first.Kinds)) seeds.Add(o.ObjectId.Value);', 'RecloudCore.ChildOfPage(par, vec, first.Kinds)) { }')]],
 ];
 let wbad = 0;
 for (const [name, ok, mutate] of WIRING) {
@@ -482,6 +579,62 @@ console.log(`recloud wiring: ${WIRING.length} call sites ok, ${WIRING.length} mu
 {
   const src = (f: string) => readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', f), 'utf8');
   const W2: [string, string, string, string][] = [
+    ['tied cancel: the switch off keeps the ties', 'RecloudCore.cs', 'visiting || !free && (', 'visiting || false && ('],
+    ['tied cancel: the switch on frees the ties', 'RecloudCore.cs', 'visiting || !free && (', 'visiting || ('],
+    ['tied resume: captured before the trigger cancel', 'CloudedRecloudNpcCancel.cs', 'if (!TrCapture(c.S, lot)) { held++; continue; }', 'TrCapture(c.S, lot);'],
+    ['tied resume: captured before the route cancel', 'CloudedRecloudRouteCancel.cs', 'if (!TrCapture(s, lot.LotId)) return false;', 'TrCapture(s, lot.LotId);'],
+    ['trip resume: captured before the re-cloud route cancel', 'CloudedRecloud.cs', 'if (x.S.InteractionQueue != null && !TrCapture(x.S, lot.LotId)) continue;   // counted in wait', 'TrCapture(x.S, lot.LotId);'],
+    ['trip resume: captured before the keeper cancel', 'CloudedRecloud.cs', 'if (x.S.InteractionQueue != null && !TrCapture(x.S, lot.LotId)) continue;\n                try', 'TrCapture(x.S, lot.LotId);\n                try'],
+    ['trip resume: no route cancel for a trip that cannot be pushed again', 'CloudedRecloudRouteCancel.cs', 'if (lost != null)', 'if (false)'],
+    ['trip resume: the held Sim keeps the refusal', 'CloudedRecloudRouteCancel.cs', 'interaction=" + lost); }\n                    return false;', 'interaction=" + lost); }\n                    return true;'],
+    ['trip resume: a GoHereWith walk is never cancelled', 'CloudedRecloudNpcCancel.cs', 'return "GoHereWithSituation";', 'return null;'],
+    ['trip resume: the queue check is wired', 'CloudedRecloudNpcCancel.cs', 'int lost = RecloudCore.TripLostAt(visit, to, auto, above);', 'int lost = -1;'],
+    ['trip resume: captured with the tied switch off', 'CloudedRecloudNpcCancel.cs', 'static bool TrCapture(Sim s, ulong lot)\n        {\n            try', 'static bool TrCapture(Sim s, ulong lot)\n        {\n            if (!ShortcutOn("cloudedrecloudtiedcancel")) return false;\n            try'],
+    ['npc cancel: a trip that cannot be pushed again is not cancelled', 'CloudedRecloudNpcCancel.cs', 'if (lost == null) { send.Add(c); continue; }', 'if (true) { send.Add(c); continue; }'],
+    ['npc cancel: one held Sim means nobody is cancelled', 'CloudedRecloudNpcCancel.cs', 'if (late == 0 && held == 0)', 'if (late == 0)'],
+    ['npc cancel: an unreadable queue holds', 'CloudedRecloudNpcCancel.cs', 'catch (Exception x) { lost = "unreadable:" + x.GetType().Name; }', 'catch (Exception x) { lost = null; }'],
+    ['npc cancel: a held lot is asked again', 'CloudedRecloudNpcCancel.cs', '(sent + wait + held > 0 ? " (retry)" : "")', '(sent + wait > 0 ? " (retry)" : "")'],
+    ['npc cancel: the held line is counted once per lot', 'CloudedRecloudNpcCancel.cs', 'if (c.HeldLot != lot) { c.HeldLot = lot; TrCounted(kTrNHeld,', 'if (false) { TrCounted(kTrNHeld,'],
+    ['trip resume: a capture that threw is no capture', 'CloudedRecloudNpcCancel.cs', 'return false; }   // no capture, no cancel', '}   // '],
+    ['trip resume: a trigger cancel that threw is forgotten', 'CloudedRecloudNpcCancel.cs', 'catch (Exception) { TrForget(c.S); ', 'catch (Exception) { '],
+    ['trip resume: a route cancel that threw is forgotten', 'CloudedRecloudRouteCancel.cs', 'catch (Exception) { TrForget(s); }', 'catch (Exception) { }'],
+    ['trip resume: a Sim already there is not sent again', 'CloudedRecloudNpcCancel.cs', 'TripThere(gone, cancelling, !gone && s.LotCurrent == dest)) { TrDrop(id);', 'TripThere(gone, cancelling, false)) { TrDrop(id);'],
+    ['trip rows: no rows in a travel world', 'CloudedRecloudNpcCancel.cs', 'GameUtils.IsFutureWorld()) && RowPut("trip", id, v)', 'false) && RowPut("trip", id, v)'],
+    ['trip rows: written at capture', 'CloudedRecloudNpcCancel.cs', 'sTrRows.Put(id, RecloudCore.TripPack(t, t.At));', ''],
+    ['trip rows: restored in the step', 'CloudedRecloudNpcCancel.cs', 'if (!sTrRead && RowsReady()) TrRestore();', ''],
+    ['trip rows: removed with the trip', 'CloudedRecloudNpcCancel.cs', 'sTr.Remove(id); sTrRows.End(id); }', 'sTr.Remove(id); }'],
+    ['trip rows: an unspawned restored Sim waits', 'CloudedRecloudNpcCancel.cs', 'if (w == RecloudCore.kTrWait) {', 'if (false) {'],
+    ['trip rows: world quit keeps the rows', 'CloudedRecloud.cs', 'sFlBornMarker.Clear(); TrWorldReset();', 'sFlBornMarker.Clear();'],
+    ['trip rows: saved line after the row save', 'PlayedHouseholds.cs', 'if (RowsSave() && sTrRows.Count + sTrRows.Unsaved > 0)', 'if (RowsSave() && false)'],
+    ['trip resume: stepped once a second', 'CloudedRecloudNpcCancel.cs', 'if (step - sTrLast < 1000000L) return;', ''],
+    ['tied resume: stepped', 'CloudedBorn.cs', 'TrStep();   // cloudedrecloudtiedcancel', ''],
+    ['tied resume: pushed as a resume', 'CloudedRecloudNpcCancel.cs', 'FsvPush(s, dest, t, out n, out f)', 'FsvPush(s, dest, null, out n, out f)'],
+    ['trip stamp: noted at capture', 'CloudedRecloudNpcCancel.cs', 'Stamp = s.LastAutonomousVisitDate.Ticks };', '};'],
+    ['trip stamp: only for a kept trip with its own stamp', 'FarSimVisit.cs', 'RecloudCore.TripOwnStamp(trip, s.LastAutonomousVisitDate.Ticks))', 'true)'],
+    ['trip stamp: EA skips the recency test', 'FarSimVisit.cs', 'if (own) def = new VisitLot.Definition { mShouldTestTimeOfLastVisit = false };', ''],
+    ['trip stamp: a refusal is not blamed on the own stamp', 'FarSimVisit.cs', 'if (!own && FsvWithinDays(s.LastAutonomousVisitDate,', 'if (FsvWithinDays(s.LastAutonomousVisitDate,'],
+    ['trip stamp: visited someone still refuses', 'FarSimVisit.cs', 'no = FsvOwnGate(s, lot, out final);', ''],
+    ['trip stamp: the household guard comes first', 'FarSimVisit.cs', 'if (no == null && IsPlayerSim(s)) {', 'if (!resume && no == null && IsPlayerSim(s)) {'],
+    ['trip retry: the trip goes only after an answer', 'CloudedRecloudNpcCancel.cs', 'if (p == RecloudCore.kTrWait) sTrRows.Put(id, RecloudCore.TripPack(t, now)); else TrDrop(id);', 'TrDrop(id);'],
+    ['trip retry: the destination check is wired', 'CloudedRecloudNpcCancel.cs', '!gone && HpClouded(t.Dest)', 'false'],
+    ['trip retry: the destination clock is wired', 'CloudedRecloudNpcCancel.cs', 'RecloudCore.TripOut(t, destOut, now);', ''],
+    ['trip retry: the queue is looked at after a refusal', 'CloudedRecloudNpcCancel.cs', 'delegate { return TrQueued(s, dest); }', 'delegate { return false; }'],
+    ['trip retry: one line per reason', 'CloudedRecloudNpcCancel.cs', 'if (t.Said.Contains("|" + no + "|")) return;', ''],
+    ['trip retry: the refusal says if the destination is out', 'CloudedRecloudNpcCancel.cs', '" dest-out=" + (destOut ? 1 : 0)', '""'],
+    ['trip retry: a refusal of EA is not final by itself', 'FarSimVisit.cs', 'final = why != null;', 'final = true;'],
+    ['trip retry: EA limits of days are final', 'FarSimVisit.cs', '? FsvEaFinal(s, own) : null', '? null : null'],
+    ['tied resume: household guard wired', 'CloudedRecloudNpcCancel.cs', 'TripStep(t, gone, !gone && IsPlayerSim(s), cancelling, other != null,', ''],
+    ['tied resume: other work wired', 'CloudedRecloudNpcCancel.cs', 'TripOtherWork(i.Autonomous, i.GetPriority().Level > InteractionPriorityLevel.Autonomous, i is VisitLot || i is VisitCommunityLot)', ''],
+    ['tied resume: held time wired', 'CloudedRecloudNpcCancel.cs', 'RecloudCore.TripUnhold(t, sTrHeld, now);', ''],
+    ['route cancel: off by switch', 'CloudedRecloudRouteCancel.cs', 'if (!ShortcutOn("cloudedrecloudroutecancel")) return false;', ''],
+    ['route cancel: household, selected and unknown refused', 'CloudedRecloudRouteCancel.cs', 'if (UdPlayer(s) || s.SimDescription == null ||', 'if ('],
+    ['route cancel: NPC guards (on screen, unknown scope) refuse', 'CloudedRecloudRouteCancel.cs', 'if (RtNcAsk(s, "route", lot.LotId) == null) return false;', ''],
+    ['route cancel: unreadable counts as household', 'CloudedRecloudRouteCancel.cs', 'catch (Exception) { return false; }   // unreadable', 'catch (Exception) { return true; }   // unreadable'],
+    ['route cancel: a failed cancel is logged and counted', 'CloudedRecloudRouteCancel.cs', 'catch (Exception) { TrForget(s); }\r\n                e.N++;', 'catch (Exception) { return false; }\r\n                e.N++;'],
+    ['route cancel: held keeps the refusal', 'CloudedRecloudRouteCancel.cs', 'return false;\r\n                }\r\n                if (e.N >=', 'return true;\r\n                }\r\n                if (e.N >='],
+    ['route cancel: crossing NPC at the whole check', 'CloudedRecloudTrigger.cs', 'if (crosses && !x.Hh && !m.Cancel && over == kRtLate && RxCancel(', 'if (crosses && RxCancel('],
+    ['route cancel: tied NPC', 'CloudedRecloud.cs', 'if (RxCancel(x.S, lot, "tied-route")) { wait++; continue; } ', ''],
+    ['route cancel: game op NPC', 'CloudedRecloud.cs', 'if (RxCancel(x.S, lot, "game-op-route")) { wait++; continue; } ', ''],
     ['rc1219 A2 the seed keeps the id it prunes from the by-ref map', 'CloudedRecloud.cs', '{ sRcTokPruned[o.ObjectId.Value] = pruned; sRcTokObject.Remove(o.ObjectId.Value); }', '{ sRcTokObject.Remove(o.ObjectId.Value); }'],
     ['rc1219 A2 an object token falls back to the pruned map', 'CloudedRecloud.cs', 'case 3: RcMarshaler.sByRef++; return wasPruned;', 'case 3: return null;'],
     ['rc1219 A2 the pruned map goes with the others', 'CloudedRecloud.cs', 'sRcTokLot = sRcTokPruned = null; }', 'sRcTokLot = null; }'],
@@ -489,12 +642,14 @@ console.log(`recloud wiring: ${WIRING.length} call sites ok, ${WIRING.length} mu
     ['AW25 the token maps go only when idle (out set and drop in flight)', 'CloudedRecloud.cs', 'if (RecloudCore.TokensIdle(sRcLots.Count, sRcSlice != null)) { RcDropTokens(); return; }', 'RcDropTokens(); return;'],
     ['AW25 RcFinish drops the token maps only when idle', 'CloudedRecloud.cs', 'RcDropTokensIdle();   // nothing out and no drop in flight', 'RcDropTokens();   // nothing out and no drop in flight'],
     ["1213 the one-call drop that threw keeps its entry", 'CloudedRecloud.cs', "catch (Exception x) { RcDropThrew(sl, x); throw; }", "catch (Exception) { throw; }"],
-    ["1213 the flushed drop that threw keeps its entry", 'CloudedRecloud.cs', "sRcDamaged = true; RcDropThrew(s, x); FpoRelease(id);", "sRcDamaged = true; FpoRelease(id);"],
-    ["1213 the sliced drop that threw keeps its entry", 'CloudedRecloud.cs', "sRcDamaged = true; RcDropThrew(s, x); FpoRelease(s.Id);", "sRcDamaged = true; FpoRelease(s.Id);"],
+    ["1213 the flushed drop that threw keeps its entry", 'CloudedRecloud.cs', "sRcDamaged = true; RcDropThrew(s, x); } FpoRelease(id);", "sRcDamaged = true; } FpoRelease(id);"],
+    ["a flushed drop that threw with the lot still loaded (GapIn) is not booked out", 'CloudedRecloud.cs', "if (!s.GapIn) { sRcDamaged = true; RcDropThrew(s, x); } FpoRelease(id);", "{ sRcDamaged = true; RcDropThrew(s, x); } FpoRelease(id);"],
+    ["1213 the sliced drop that threw keeps its entry", 'CloudedRecloud.cs', "sRcDamaged = true; RcDropThrew(s, x); } FpoRelease(s.Id);", "sRcDamaged = true; } FpoRelease(s.Id);"],
+    ["a sliced drop that threw with the lot still loaded (GapIn) is not booked out", 'CloudedRecloud.cs', "if (!s.GapIn) { sRcDamaged = true; RcDropThrew(s, x); } FpoRelease(s.Id);", "{ sRcDamaged = true; RcDropThrew(s, x); } FpoRelease(s.Id);"],
     ["1213 the entry is made before anything that can fail", 'CloudedRecloud.cs', "sRcLots[s.Id] = r = RcLotOf(s);", "r = RcLotOf(s);"],
     ["1213 the entry has the dropped ids for the handle gate", 'CloudedRecloud.cs', "r.Dropped = new List<ulong>(s.Vector); r.Dropped.AddRange(s.NativeOnly);", ""],
     ["1213 what a drop that threw left standing is a half loaded lot", 'CloudedRecloud.cs', "CloudedIc.KeptOn(s.Id)) > 0 && !sSgPartial.ContainsKey(s.Id)) sSgPartial[s.Id] = 1;", "CloudedIc.KeptOn(s.Id)) > 0) { }"],
-    ["1213 a save check that threw is judged", 'CloudedRecloud.cs', "try { CbFinish(k, lot); } catch (Exception x) { SgFinishThrew(k, x); } if (s.Ends)", "CbFinish(k, lot); if (s.Ends)"],
+    ["1213 a save check that threw is judged", 'CloudedRecloud.cs', "try { CbFinish(k, lot); } catch (Exception x) { SgFinishThrew(k, x); } sCbFinishing = 0; if (s.Ends)", "CbFinish(k, lot); sCbFinishing = 0; if (s.Ends)"],
     ["1213 a check that threw is judged", 'CloudedBorn.cs', "try { judged = CbFinish(k, lot); } catch (Exception x) { SgFinishThrew(k, x); }", "judged = CbFinish(k, lot);"],
     ['1209 the one-call and flush ends scan at once', 'CloudedRecloud.cs', 'static string RcSliceEnd(RcSlice s) { return RcSliceEnd(s, false); }', 'static string RcSliceEnd(RcSlice s) { return RcSliceEnd(s, true); }'],
     ['1209 the end passes defer to the scan', 'CloudedRecloud.cs', 'CiStaticAfterDrop(s.Lot, vector, defer);', 'CiStaticAfterDrop(s.Lot, vector, false);'],

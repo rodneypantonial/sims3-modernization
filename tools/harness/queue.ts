@@ -73,6 +73,8 @@
 // logReport: { "<regex>": "<switch>" } report only: verdict shows "proven <switch>" or "not proven <switch>", never a FAIL.
 // expectFailSeen: "<logRequire key>" (with expectFail): the expected FAIL counts only when that proof line was seen, its logRequire miss = HOLLOW FAIL.
 // mutant: ["expectFailSeen ignored", "if (j.expectFailSeen && old.some(", "if (false && old.some("]
+// expectFailOnly: "<regex>" (with expectFail): every FAIL line must match it, so the expected failure cannot hide another one.
+// mutant: ["expectFailOnly ignored", "if (j.expectFailOnly && (", "if (false && ("]
 // expectFail: true: a FAIL row is a PASS as expected, a PASS row a FAIL (expectedFail). agentPackage (queue or job): the
 // ts3agent package copied into build/ts3agent.package before the game starts, put back at the end (night-plan.ts, 2026-11-24).
 // --agent-package <path> sets it on every job without its own (night-plan.ts passes the chain's agent; ignored in vanilla mode).
@@ -520,7 +522,7 @@ type Job = { id: string; neverLogControl?: Record<string, string>; neverLogAllow
   save?: string; content?: string; ccSet?: string | string[]; ccLots?: string; clearUserDirs?: string[]; modSet?: string; run: { repro?: string; saveReload?: string[]; script?: string[]; matrix?: string[]; soak?: { minutes: number; speed?: string }; menuMemory?: { waitS?: number; draws?: number };
     profile?: { minutes: number; seed?: number; repro?: string; mainstack?: string; ab?: string; fixedwork?: number | boolean; abOnFirst?: boolean; slice?: number; taskstall?: number; routelockDiag?: boolean; inroom?: boolean; watchstalk?: boolean | 'worker'; livereads2?: boolean; f4b?: boolean; vres?: boolean; noEnv?: boolean; quitJobs?: boolean; envGuard?: boolean; travel?: string; loadWorld?: string }; routelock?: { minutes: number; speed?: string }; worldimage?: { captures: number; settleS?: number; gapS?: number; speed?: string }; age?: { days: number; checkpoint: number; keepAlive?: number | 'off'; save?: string }; rewindGames?: { n: number; profile: { minutes: number; seed?: number; fixesOn?: string; fixesOff?: string }; ab?: string } }; gameArgs?: string[]; launch?: 'direct' | 'menu'; defaultIni?: Record<string, string | number | boolean>; optionsIni?: Record<string, string | number | boolean>; s3ppIni?: Record<string, string | number | boolean>; s3ssToml?: Record<string, string | number | boolean>; apexProfiler?: boolean; apexToml?: Record<string, string | number | boolean>; dxvkConf?: Record<string, string | number | boolean>; d3d9Dll?: string; minCounters?: number; noiseCheck?: boolean; callSites?: boolean; releaseDefaults?: boolean; nativeRequire?: string; logRequire?: Record<string, number>; logForbid?: Record<string, number>; lotTypePair?: { eaMissing?: string[] }; apexLogRequire?: Record<string, number>; apexLogForbid?: Record<string, number>; routingFailFast?: FailFast; earlyGates?: EarlyGate[]; report?: string[]; stopQueueOnFail?: boolean; crashHunt?: boolean; scriptErrorsMax?: number; scriptErrorsAllow?: string[]; scriptErrorsReport?: string[]; scriptErrorsReportBefore?: string; timeoutMin?: number; pin?: false | PinOpts;
   needs?: string[]; recloudAuto?: true;
-  logReport?: Record<string, string>; saveMatrix?: { fixes?: 'all' | 'shipped' }; regexCases?: Record<string, { match: string[]; noMatch: string[] }>; fixesBuild?: string; fixesPackage?: string; iniBase?: string; dogfood?: boolean; pinReason?: string; pairMismatch?: string; rerunOf?: string; retryOf?: string; sweepRewind?: boolean; sweepResumeOf?: string; kcOf?: string; expectHang?: string; shadowCheck?: boolean; quitsGame?: boolean; skipIfMissing?: boolean; ourMods?: false; recordGif?: RecordGif; memAtLoad?: boolean; rewind?: false; rewindRequire?: 'snapshot' | 'rewind'; rewindAt?: SnapName; foldGroup?: string; soloRepro?: string; checkAt?: 'end' | Record<string, 'end'>; expectFail?: boolean; expectFailSeen?: string; expectCrash?: string; agentPackage?: string; probeTestSqueeze?: true };
+  logReport?: Record<string, string>; saveMatrix?: { fixes?: 'all' | 'shipped' }; regexCases?: Record<string, { match: string[]; noMatch: string[] }>; fixesBuild?: string; fixesPackage?: string; iniBase?: string; dogfood?: boolean; pinReason?: string; pairMismatch?: string; rerunOf?: string; retryOf?: string; sweepRewind?: boolean; sweepResumeOf?: string; kcOf?: string; expectHang?: string; shadowCheck?: boolean; quitsGame?: boolean; skipIfMissing?: boolean; ourMods?: false; recordGif?: RecordGif; memAtLoad?: boolean; rewind?: false; rewindRequire?: 'snapshot' | 'rewind'; rewindAt?: SnapName; foldGroup?: string; soloRepro?: string; checkAt?: 'end' | Record<string, 'end'>; expectFail?: boolean; expectFailSeen?: string; expectCrash?: string; agentPackage?: string; probeTestSqueeze?: true; pageinMaxReq?: true; stepLimit?: { maxMs?: number; why?: string; paths?: string[] } };
 
 function checkRegexCases(cases: Record<string, { match?: unknown; noMatch?: unknown }>, res: string[], at: string, requireAll = true) {
   if (requireAll) for (const re of res) if (!cases[re]) throw new Error(`${at}: regexCases has no case for /${re}/`);
@@ -559,7 +561,7 @@ function tuningPinMiss(j: { fixesPackage?: string; logRequire?: Record<string, n
 }
 
 // every top-level job key queue.ts reads (Job type plus the optional extras); anything else is a typo or a profile key at the wrong level
-const JOB_KEYS = new Set(['id', 'recloudAuto', 'offOnPurpose', 'foldGroup', 'soloRepro', 'needs', 'lotTypePair', 'memAtLoad', 'sweepRewind', 'sweepResumeOf', 'atlasRequires', 'preflightGone', 'preflightExternal', 'clearUserDirs', 'atlasSet', 'dogfood', 'quitsGame', 'note', 'expectHang', 'asi', 'ini', 'defaultIni', 'optionsIni', 's3ppIni', 's3ssToml', 'apexProfiler', 'apexToml', 'dxvkConf', 'd3d9Dll', 'gameArgs', 'launch', 'fixes', 'fixesBuild', 'fixesPackage', 'iniBase', 'scriptErrorsAllow', 'fixesRequire', 'save', 'content', 'ccSet', 'ccLots', 'modSet', 'callSites', 'run', 'saveMatrix', 'pin', 'pinReason', 'rerunOf', 'shadowCheck', 'timeoutMin', 'minCounters', 'nativeRequire', 'logRequire', 'logForbid', 'logReport', 'neverLogControl', 'apexLogRequire', 'apexLogForbid', 'regexCases', 'noiseCheck', 'earlyGates', 'report', 'routingFailFast', 'scriptErrorsMax', 'scriptErrorsReport', 'scriptErrorsReportBefore', 'stopQueueOnFail', 'crashHunt', 'reuseSession', 'rewind', 'releaseDefaults', 'skipIfMissing', 'ourMods', 'agentArm', 'recordGif', 'rewindRequire', 'rewindAt', 'checkAt', 'expectFail', 'expectFailSeen', 'expectCrash', 'agentPackage', 'extraAsi', 'probeTestSqueeze', 'neverLogAllow', 'pairMismatch']);
+const JOB_KEYS = new Set(['id', 'expectFailOnly', 'recloudAuto', 'offOnPurpose', 'foldGroup', 'soloRepro', 'needs', 'lotTypePair', 'memAtLoad', 'sweepRewind', 'sweepResumeOf', 'atlasRequires', 'preflightGone', 'preflightExternal', 'clearUserDirs', 'atlasSet', 'dogfood', 'quitsGame', 'note', 'expectHang', 'asi', 'ini', 'defaultIni', 'optionsIni', 's3ppIni', 's3ssToml', 'apexProfiler', 'apexToml', 'dxvkConf', 'd3d9Dll', 'gameArgs', 'launch', 'fixes', 'fixesBuild', 'fixesPackage', 'iniBase', 'scriptErrorsAllow', 'fixesRequire', 'save', 'content', 'ccSet', 'ccLots', 'modSet', 'callSites', 'run', 'saveMatrix', 'pin', 'pinReason', 'rerunOf', 'shadowCheck', 'timeoutMin', 'minCounters', 'nativeRequire', 'logRequire', 'logForbid', 'logReport', 'neverLogControl', 'apexLogRequire', 'apexLogForbid', 'regexCases', 'noiseCheck', 'earlyGates', 'report', 'routingFailFast', 'scriptErrorsMax', 'scriptErrorsReport', 'scriptErrorsReportBefore', 'stopQueueOnFail', 'crashHunt', 'reuseSession', 'rewind', 'releaseDefaults', 'skipIfMissing', 'ourMods', 'agentArm', 'recordGif', 'rewindRequire', 'rewindAt', 'checkAt', 'expectFail', 'expectFailSeen', 'expectCrash', 'agentPackage', 'extraAsi', 'probeTestSqueeze', 'neverLogAllow', 'pairMismatch', 'stepLimit', 'pageinMaxReq']);
 // ---- vanilla mode (docs/236): what a job may not ask for without ts3native/ts3fixes, and the checks the row names as N/A
 // results md cell: at most `max` chars, cut at an item boundary (", " / "; " / "<br>") and marked, never inside a number
 // (docs/277 §1: the cut at 400 turned aut_l0_pairn_hh 397 / 3163 into "3" / "316"; full values stay in the jsonl row)
@@ -858,7 +860,10 @@ export function parseQueue(json: unknown): Job[] {
     if (j.expectFail !== undefined && typeof j.expectFail !== 'boolean') throw new Error(`${at}: expectFail must be true or false`);
     if (j.expectCrash !== undefined && !(typeof j.expectCrash === 'string' && j.expectCrash && new RegExp(j.expectCrash) && j.crashHunt === true && !j.expectFail && Object.keys(j.logRequire ?? {}).length)) throw new Error(`${at}: expectCrash needs a crash regex, crashHunt, a logRequire proof line and no expectFail`);
     if (j.expectFailSeen !== undefined && !(j.expectFail && (j.logRequire ?? {})[j.expectFailSeen] >= 1)) throw new Error(`${at}: expectFailSeen needs expectFail and the same key in logRequire`);
+    if (j.expectFailOnly !== undefined && !(j.expectFail && typeof j.expectFailOnly === 'string' && j.expectFailOnly && new RegExp(j.expectFailOnly))) throw new Error(`${at}: expectFailOnly needs expectFail and a regex`);
     if (j.probeTestSqueeze !== undefined && j.probeTestSqueeze !== true) throw new Error(`${at}: probeTestSqueeze must be true (or left out)`);
+    if (j.stepLimit !== undefined && !(j.stepLimit.maxMs === undefined ? j.stepLimit.paths : j.stepLimit.maxMs > 200 && typeof j.stepLimit.why === 'string' && j.stepLimit.why.trim())) throw new Error(`${at}: stepLimit needs maxMs over 200 (the default) and a why text, or paths`);
+    if (j.stepLimit?.paths !== undefined && !(Array.isArray(j.stepLimit.paths) && j.stepLimit.paths.length && j.stepLimit.paths.every((p: unknown) => typeof p === 'string' && /^[a-z0-9-]+$/.test(p)))) throw new Error(`${at}: stepLimit.paths must list step path names`);
     if (j.recloudAuto !== undefined && j.recloudAuto !== true) throw new Error(`${at}: recloudAuto must be true (or left out)`);
     if (j.agentPackage === undefined && !Array.isArray(json) && (json as any).agentPackage !== undefined) j.agentPackage = (json as any).agentPackage; // queue-level default
     if (j.agentPackage !== undefined && !(typeof j.agentPackage === 'string' && /ts3agent\.package/.test(j.agentPackage) && !j.agentPackage.includes('..'))) throw new Error(`${at}: agentPackage must be a ts3agent package path (e.g. game-copy/ts3agent.package.<tag>)`);
@@ -1290,6 +1295,57 @@ function simCheckMax(text: string): string | undefined {
   const l = [...text.matchAll(/recloud sim-check caller=.* total-ms=([0-9.]+) worst-ms=([0-9.]+)/g)];
   return l.length ? `recloud sim-check: lines=${l.length} total-ms max=${Math.max(...l.map(m => +m[1]))} worst-ms max=${Math.max(...l.map(m => +m[2]))}` : undefined;
 }
+// Clouding step limit (Rodney 12-31): a step in play (state play or unknown) over 200 ms blocks the release = FAIL; every
+// clouding-step line (written over 50 ms) is listed with path and time. No step lines proves nothing, so a job that expects
+// clouding work needs a "clouding-step summary:" line (first world frame: the timer ran), else HOLLOW. stepLimit raises the
+// limit only with a why; a step over 200 is still reported as such.
+// Path save-pages is only timed inside a save: a trip-hold save reads "unknown" there and is a save, not play.
+// mutant: ["unknown state not judged", "!['pause', 'load', 'save'].includes(m[3])", "m[3] === 'play'"]
+// mutant: ["save pages judged as play", "m[2] !== 'save-pages' && ", ""]
+// mutant: ["an over limit loop passes", "play: m[2] !== 'save-pages' && ", "play: !['save-pages', 'page-all'].includes(m[2]) && "]
+// mutant: ["limit off by far", "ms > max", "ms > max * 10"]
+// mutant: ["raised limit hides the block", "if (allowed.length)", "if (false)"]
+// mutant: ["no summary passes", "else if (!/clouding-step summary: /.test(text) && expectsClouding(j, text))", "else if (false)"]
+type StepJob = { id: string; asi?: string; stepLimit?: { maxMs?: number; why?: string; paths?: string[] }; logRequire?: Record<string, number>; run?: unknown };
+const expectsClouding = (j: StepJob, log: string) => j.asi !== 'none' && (!!j.stepLimit
+  || /cloud|desim|far-?sim|far-?take/i.test(JSON.stringify([j.id, Object.keys(j.logRequire ?? {}).filter(k => !k.includes('settings on')), j.run]))
+  || /ts3fixes: (recloud: (out|frozen) |cloudedborn: replay |clouded-alarmcarry: )/.test(log));
+export function stepVerdict(text: string, j: StepJob): string[] {
+  const steps = [...text.matchAll(/clouding-step: ms=([0-9.]+) path=(\S+) .*?state=(\w+)/g)]
+    .map(m => ({ ms: +m[1], play: m[2] !== 'save-pages' && !['pause', 'load', 'save'].includes(m[3]), text: `${m[2]} ${m[1]} ms (${m[3]})` }));
+  const max = j.stepLimit?.maxMs ?? 200, out: string[] = [];
+  if (steps.length) out.push(`REPORT: clouding steps over 50 ms: ${steps.map(x => x.text).join('; ')}`);
+  const bad = steps.filter(({ ms, play }) => play && ms > max);
+  const allowed = steps.filter(({ ms, play }) => play && ms > 200 && ms <= max);
+  if (allowed.length) out.push(`REPORT: clouding step over 200 ms (blocks release), allowed here by stepLimit ${max} ms (${j.stepLimit!.why}): ${allowed.map(x => x.text).join('; ')}`);
+  if (bad.length) out.push(`FAIL: clouding step in play over ${max} ms: ${bad.map(x => x.text).join('; ')}`);
+  else if (!/clouding-step summary: /.test(text) && expectsClouding(j, text)) out.push('HOLLOW: no "clouding-step summary:" line, the step timer is not proven on (old build or no world frame)');
+  // a path that ran has a number in a summary, or a step line; "-" = never reported. No frame path at all = nothing was timed in play
+  // mutant: ["a path that never ran passes", "const lost = want.filter(p => !ran(p));", "const lost: string[] = [];"]
+  else if (expectsClouding(j, text)) {
+    const ran = (p: string) => new RegExp(`clouding-step summary: .* ${p}=[0-9]|clouding-step: ms=\\S+ path=${p} |clouding-step: .* inner=(\\S+>)?${p}[> ]`).test(text);
+    const want = j.stepLimit?.paths ?? [];
+    const lost = want.filter(p => !ran(p));
+    if (!ran('cb-step') && !ran('far-frame')) lost.push('cb-step or far-frame');
+    if (lost.length) out.push(`HOLLOW: clouding step path never reported: ${lost.join(', ')}`);
+  }
+  return out;
+}
+// pagein-native-1231: the longest single piece of each sliced page-in, per kind; no page-in or no max-req= read = HOLLOW.
+// A piece over 200 ms is the finding this reports, not a failure.
+export function pageinMaxReq(text: string): string {
+  const done = text.match(/sliced-pagein: done .*/g) ?? [];
+  const k = new Map<string, { n: number; total: number; max: number }>();
+  for (const l of done) {
+    const m = /max-req=(\w+) max-req-us=(\d+)/.exec(l);
+    if (!m) continue;
+    const e = k.get(m[1]) ?? { n: 0, total: 0, max: 0 };
+    e.n++; e.total += +m[2]; e.max = Math.max(e.max, +m[2]);
+    k.set(m[1], e);
+  }
+  if (!k.size) return `HOLLOW: pagein max-req: ${done.length} page-ins, no max-req= read`;
+  return `REPORT: pagein max-req: page-ins=${done.length} ${[...k].sort((a, b) => b[1].max - a[1].max).map(([n, e]) => `${n}: n=${e.n} total-ms=${Math.round(e.total / 1000)} max-ms=${Math.round(e.max / 1000)}`).join('; ')}`;
+}
 export const ruleLogText = (f: string) => readFileSync(f, 'utf8');
 // logRequire: { "<regex>": min lines } over this job's ts3native.log copy; failed rules as text
 export function logFails(text: string, req: Record<string, number>): string[] {
@@ -1357,7 +1413,7 @@ export function expectedCrash(sig: string, row: { timedOut?: boolean; pass?: boo
   row.verdict = [`PASS: REPRODUCED: crashed as expected (expectCrash): ${String(row.crash).split('\n').find(l => new RegExp(sig).test(l))?.trim().slice(0, 160)}`, ...row.verdict.filter(v => !childFail(v)), ...old.map(v => `(crashed as expected) ${v}`)];
   row.crashExpected = row.crash ?? true; delete row.crash; row.crashed = false; row.error = null; row.exitCode = 0; delete row.selfCheckFail; row.pass = true;
 }
-export function expectedFail(j: { expectFail?: boolean; expectFailSeen?: string }, row: { pass?: boolean; crashed?: boolean; killed?: boolean; na?: boolean; knownCause?: string; verdict: string[]; error?: string | null; selfCheckFail?: string; exitCode?: number | null }) {
+export function expectedFail(j: { expectFail?: boolean; expectFailSeen?: string; expectFailOnly?: string }, row: { pass?: boolean; crashed?: boolean; killed?: boolean; na?: boolean; knownCause?: string; verdict: string[]; error?: string | null; selfCheckFail?: string; exitCode?: number | null }) {
   if (!j.expectFail || row.crashed || row.killed || row.na || naRow(row) || row.knownCause) return;
   if (row.pass) { row.verdict.push('FAIL: expectFail job passed (the repro does not separate this arm)'); row.pass = false; return; }
   const old = [...row.verdict.filter(childFail), ...(row.error ? [`error: ${row.error}`] : []), ...(row.selfCheckFail ? [`self-check: ${row.selfCheckFail}`] : [])];
@@ -1366,6 +1422,7 @@ export function expectedFail(j: { expectFail?: boolean; expectFailSeen?: string 
   if (j.expectFailSeen && old.some(v => v.split(`log /${j.expectFailSeen}/ `).slice(1).some(t => /^\d+ lines \(want >= /.test(t)))) { row.verdict.push(`FAIL: HOLLOW control: expectFail needs log /${j.expectFailSeen}/ and it was not seen (the old bug never showed, the fixed arm proves nothing)`); row.pass = false; return; }
   // mutant: ["a HOLLOW-only row fails as expected", "if (!old.length && row.verdict.some(l => /^HOLLOW: /.test(l))) return;", ""]
   if (!old.length && row.verdict.some(l => /^HOLLOW: /.test(l))) return; // nothing failed, nothing proven (eventsLine): stays not passed
+  if (j.expectFailOnly && (!old.length || old.some(v => !new RegExp(j.expectFailOnly!).test(v)) || row.verdict.some(l => /^HOLLOW: /.test(l)))) { row.verdict.push(`FAIL: expectFailOnly /${j.expectFailOnly}/: another failure, or not the expected one`); row.pass = false; return; }
   row.verdict = [`PASS: failed as expected (expectFail): ${(old[0] ?? '').slice(0, 160)}`, ...row.verdict.filter(v => !childFail(v)), ...old.map(v => `(failed as expected) ${v}`)];
   row.error = null; row.exitCode = 0; delete row.selfCheckFail; row.pass = true;
 }
@@ -2680,6 +2737,8 @@ if (values['self-check']) {
     assert.deepEqual(apexLogFails(`${on}\nx`, { 'StringTableIndex\\] On at': 1, 'Index built': 1 }, { 'StringTableIndex\\] On at': 0 }), ['apex log /Index built/ 0 lines (want >= 1)', 'apex log /StringTableIndex\\] On at/ 1 lines (want <= 0)']);
     assert.deepEqual(apexLogFails(on, { 'On at': 1 }), []);
     const aj = (k: object) => parseQueue([{ id: 'v', asi: 'x', save: 'S', run: { soak: { minutes: 1 } }, ...k }]);
+    assert.equal(aj({ stepLimit: { maxMs: 300, why: 'x' } })[0].stepLimit!.maxMs, 300);
+    for (const stepLimit of [{ maxMs: 300 }, { maxMs: 300, why: ' ' }, { maxMs: 100, why: 'x' }]) assert.throws(() => aj({ stepLimit }), /stepLimit needs/);
     assert.throws(() => aj({ apexLogRequire: { x: 0 } }), /apexLogRequire/);
     assert.throws(() => aj({ apexLogForbid: { x: -1 } }), /apexLogForbid/);
     assert.equal(aj({ apexLogRequire: { x: 1 }, apexLogForbid: { y: 0 } })[0].apexLogForbid!.y, 0);
@@ -2692,6 +2751,34 @@ if (values['self-check']) {
   assert.equal(lastVisitorCount('x visitor-count: sample=1 clouded=2\nx visitor-count: sample=2 clouded=3\n'), 'visitor-count: sample=2 clouded=3');
   assert.equal(simCheckMax('recloud sim-check caller=a total-ms=12.5 worst-ms=12.5 sims=1/1\nrecloud sim-check caller=b total-ms=3 worst-ms=12.5 sims=1/1'), 'recloud sim-check: lines=2 total-ms max=12.5 worst-ms max=12.5');
   assert.equal(simCheckMax('visitor-count: x'), undefined);
+  { // clouding step limit: made-up logs
+    const L = (ms: number, st: string, p = 'cb-step') => `ts3fixes: clouding-step: ms=${ms.toFixed(1)} path=${p} lot=0x0000000000000001 objects=0 state=${st} inner=- inner-ms=0.0`;
+    const S = 'ts3fixes: clouding-step summary: at=minute over50=0 yielded=0 cb-step=3.1 sim-check=- far-frame=-', job = { id: 'x', asi: 'a.asi' }, v = (lines: string[], j: any = job) => stepVerdict(lines.join('\n'), j);
+    const fails = (o: string[]) => o.filter(isFail);
+    assert.deepEqual(fails(v([S, L(200, 'play'), L(900, 'load'), L(900, 'save'), L(900, 'pause')])), []);
+    assert.match(fails(v([S, L(250.5, 'play')]))[0], /over 200 ms: cb-step 250\.5 ms \(play\)/);
+    assert.equal(fails(v([S, L(201, 'unknown')])).length, 1, 'unknown counts as play');
+    assert.deepEqual(fails(v([S, L(900, 'unknown', 'save-pages')])), [], 'the page loops of a save are a save');
+    assert.equal(fails(v([S, L(201, 'unknown', 'page-all')])).length, 1, 'an over limit loop total fails');
+    assert.match(v([S, L(60, 'play', 'restore'), L(70, 'load')])[0], /^REPORT: .*restore 60\.0 ms \(play\); cb-step 70\.0 ms \(load\)/);
+    const up = { ...job, stepLimit: { maxMs: 300, why: 'known EA spike' } };
+    assert.ok(!fails(v([S, L(250, 'play')], up)).length && v([S, L(250, 'play')], up).some(l => /over 200 ms \(blocks release\).*known EA spike.*250\.0/.test(l)));
+    assert.equal(fails(v([S, L(301, 'play')], up)).length, 1);
+    assert.match(v([], { id: 'clouded-load', asi: 'a.asi' })[0], /^HOLLOW: /);
+    assert.match(v(['ts3fixes: recloud: out lot=0x1'])[0], /^HOLLOW: /);
+    assert.deepEqual(v([S], { id: 'clouded-load', asi: 'a.asi' }), [], 'summary proves the timer ran');
+    const need = (...paths: string[]) => ({ ...job, stepLimit: { paths } });
+    assert.deepEqual(v([S], need('cb-step')), [], 'expected path reported');
+    assert.deepEqual(v([S], need('sim-check')), ['HOLLOW: clouding step path never reported: sim-check']);
+    assert.ok(!v([S, L(60, 'play', 'sim-check')], need('sim-check')).some(l => /^HOLLOW/.test(l)), 'its step line proves it too');
+    assert.match(v([S.replace('cb-step=3.1', 'cb-step=-')], { id: 'clouded-load', asi: 'a.asi' })[0], /^HOLLOW: .*cb-step or far-frame/);
+    assert.throws(() => parseQueue([{ id: 'v', asi: 'x', save: 'S', stepLimit: { paths: [] }, run: { soak: { minutes: 1 } } }]), /stepLimit/);
+    assert.deepEqual(v([], { id: 'boot', asi: 'a.asi', logRequire: { '^ts3fixes: settings on: kCloudedRecloud': 1 } }), []);
+    assert.deepEqual(v([], { id: 'clouded-ea', asi: 'none' }), []);
+  }
+  assert.equal(pageinMaxReq('sliced-pagein: done a max-req=drain max-req-us=300000 x\nsliced-pagein: done b max-req=drain max-req-us=100000\nsliced-pagein: done c max-req=begin max-req-us=2000'), 'REPORT: pagein max-req: page-ins=3 drain: n=2 total-ms=400 max-ms=300; begin: n=1 total-ms=2 max-ms=2');
+  assert.equal(pageinMaxReq('sliced-pagein: done old line'), 'HOLLOW: pagein max-req: 1 page-ins, no max-req= read');
+  assert.match(pageinMaxReq(''), /^HOLLOW: pagein max-req: 0 page-ins/);
   assert.equal(lastVisitorCount('visitor-count: round threw X\nvisitor-count: a household walk hit its cap, no sample\n'), undefined);
   { // regexCases: the 11-09 miss (#d+ matched the letter d) is refused, a tested pair passes, an untested regex is refused
     const rc = (regexCases: object, logRequire: object = { '^save #\\d+ ok': 1 }) => parseQueue([{ id: 'v', asi: 'x', save: 'S', logRequire, regexCases, run: { soak: { minutes: 1 } } }]);
@@ -3664,6 +3751,9 @@ assert.throws(() => parseQueue([{ ...pj('n'), memAtLoad: 'yes' }]), /memAtLoad/)
     const h2 = rs(['FAIL: x', 'FAIL: log rules: log /other/ 0 lines (want >= 1)']); expectedFail(seen, h2); assert.ok(h2.pass, 'another rule missing: still expected-fail');
     const h3 = rs(['FAIL: x']); expectedFail(seen, h3); assert.ok(h3.pass, 'proof line seen: expected-fail');
     const h4 = rs(['FAIL: forbidden log lines: log /a b/ 2 lines (want <= 0)']); expectedFail(seen, h4); assert.ok(h4.pass, 'same regex in logForbid: the proof line was seen');
+    const only = { expectFail: true, expectFailOnly: '^FAIL: x$' }, one = (v: string[]): any => ({ pass: false, verdict: v });
+    const o1 = one(['FAIL: x']); expectedFail(only, o1); assert.ok(o1.pass, 'only the expected FAIL');
+    for (const v of [['FAIL: x', 'FAIL: y'], ['FAIL: y'], ['FAIL: x', 'HOLLOW: z']]) { const o = one(v); expectedFail(only, o); assert.ok(!o.pass, v.join()); }
     const r4 = f(); expectedFail({}, r4); assert.ok(!r4.pass, 'no key: untouched');
     // hollow run (hollowWhy / eventsLine): a logRequire miss of a run that reported its own non-event reads HOLLOW, a real miss FAIL
     const miss = ['log /^ts3fixes: x done/ 0 lines (want >= 1)'], hr = 'FAIL: hollow repro: no Sim left the lot; go_here until [] not met in 60 s';
@@ -5617,6 +5707,7 @@ for (const [n, j] of jobs.entries()) {
   // docs/12387: the last visitor-count sample carries every now/average/peak column
   if (launched) { const vc = lastVisitorCount(ruleLogs(row).map(ruleLogText).join('\n')); if (vc) row.verdict.push(`REPORT: ${vc}`); }
   if (launched) { const sc = simCheckMax(ruleLogs(row).map(ruleLogText).join('\n')); if (sc) row.verdict.push(`REPORT: ${sc}`); }
+  if (j.pageinMaxReq && launched) { const pm = pageinMaxReq(ruleLogs(row).map(ruleLogText).join('\n')); row.verdict.push(pm); if (pm.startsWith('HOLLOW')) row.pass = false; }
   // repro event checks (docs/169): the job passes only when the repro fired what it is for (native counter deltas, log lines)
   const forbid = jobLogForbid(j);
   const logGone = (j.logRequire || forbid) && !(row.nativeLog && existsSync(row.nativeLog));
@@ -5642,6 +5733,7 @@ for (const [n, j] of jobs.entries()) {
   if (unjudged) row.verdict.push(`REPORT: ${unjudged}`);
   const slots = slotReportLine(ruleLog);
   if (slots) row.verdict.push(`REPORT: ${slots}`);
+  if (launched) for (const v of stepVerdict(ruleLog, j)) { row.verdict.push(v); if (!v.startsWith('REPORT: ')) row.pass = false; }
   if (j.lotTypePair) {  // docs/370 sec. 200: a re-cloud census=differs passes only when the missing ids equal the logged forbidden-left ids
     const bad = lotTypePairFails(ruleLog, j.lotTypePair.eaMissing ?? []);
     row.verdict.push(bad.length ? `FAIL: lot-type pairing: ${bad.join('; ')}` : 'PASS: lot-type pairing exact');

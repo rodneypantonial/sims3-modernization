@@ -224,6 +224,14 @@ static class TriggerTest
         // cooldown after the job
         Eq(600.0, RecloudTriggerCore.CooldownS(1), "refused: 10 min");
         Eq(30.0, RecloudTriggerCore.CooldownS(2), "retry: 3 scans");
+        var gapRow = new System.Collections.Generic.Dictionary<ulong, int>();
+        string gap = "recloud refused lot=0x1: changed before detach, timers (retry)";
+        foreach (double gw in new double[] { 30, 60, 120, 240, 480, 600, 600 }) Eq(gw, RecloudTriggerCore.AfterWaitS(gapRow, 1, gap, 2), "gap cancel row, capped at 10 min");
+        Eq(30.0, RecloudTriggerCore.AfterWaitS(gapRow, 2, gap, 1), "gap cancel: another lot has its own row");
+        Eq(30.0, RecloudTriggerCore.AfterWaitS(gapRow, 1, "desim in flight (retry)", 2), "other retry keeps its wait");
+        Eq(600.0, RecloudTriggerCore.AfterWaitS(gapRow, 1, "lot stays", 1), "other refusal keeps its wait");
+        gapRow.Remove(1);
+        Eq(30.0, RecloudTriggerCore.AfterWaitS(gapRow, 1, gap, 2), "gap cancel row reset");
         // rank: ready lots only, farthest first, ties by index
         Eq("", string.Join(",", RecloudTriggerCore.Rank(new int[] { W, B, K }, new float[] { 900f, 800f, 700f }).ConvertAll(i => i.ToString()).ToArray()), "no ready lot");
         Eq("2,0", string.Join(",", RecloudTriggerCore.Rank(new int[] { R, W, R }, new float[] { 400f, 999f, 500f }).ConvertAll(i => i.ToString()).ToArray()), "farthest ready first, waiting lot left out");

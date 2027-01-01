@@ -28,7 +28,6 @@ const FAREV = 'far events (docs/1064), off: every adapter on this branch is a st
 const DEADSIM = 'opt-in, Dalexlol leak stress (#40, al342-al358)';
 // Switches with no repro on purpose. Dead ends: "dead end: <evidence>"; diagnostics; parked work.
 export const EXEMPT: Record<string, string> = {
-  farevents: FAREV,
   farevcrowd: FAREV,
   farevfestival: FAREV,
   farevfuture: FAREV,
@@ -37,7 +36,6 @@ export const EXEMPT: Record<string, string> = {
   farevhold: FAREV,
   farevmisc: FAREV,
   farevnight: FAREV,
-  farevnpcparty: FAREV,
   farevplayerparty: FAREV,
   farevrecloud: FAREV,
   farevschool: FAREV,
@@ -156,7 +154,6 @@ export const EXEMPT: Record<string, string> = {
   cloudedrecloudroutesample: 'docs/416 sec. 9: on; judged by the in-play trigger queues; rule RecloudTriggerCore.Sample / SampledHolds in its selftest; not run in game yet',
   cloudedrecloudroutewait: 'docs/416 sec. 8c: default on; judged by the route-wait log line in queue clouding-gap2-rerun15-faraway-1221, not a repro step; rule RecloudCore.RouteWaitStep in tools/selftest/recloud',
   cloudedtakeoutenddefer: 'docs/405 sec. 37: default on; judged by draft queue takeout-endframe-1229-ea (sliced-end static=deferred against static=sync), not a repro step',
-  cloudedrecloudgapdetach: 'off until queue recloud-gap-detach-1231-ea passes (save in the gap, page-in, ids equal)',
   cloudedrecloudmarkerlast: 'docs/12391: default on; judged by queue recloud-marker-last-1228-ea (marker destroy ms, left=, census, vis), not a repro step',
   cloudedrecloudidsslice: 'docs/12391: default on; judged by queue recloud-commit-slice-1228-ea on branch feature/recloud-commit-slice-1228 (settings-on line, sliced walk steps), not a repro step',
   cloudedrecloudstampshadow: 'log only, default off: queue recloud-stamp-1228-ea, not run yet',

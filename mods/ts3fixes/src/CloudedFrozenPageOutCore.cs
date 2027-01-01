@@ -286,10 +286,11 @@ namespace Ts3Fixes
         // ceiling kSeenCeilingUs, then EA's fade); only an unseen NPC still using the object after its wait is reset with the object
         public const int kUsRefuse = 0, kUsCancel = 1, kUsWait = 2, kUsFade = 3, kUsReset = 4;
         public const long kUnseenWaitUs = 1000000L, kSeenCeilingUs = 2000000L;
-        public static int UserStep(bool playerScope, bool seen, bool cancelled, long sinceCancelUs)
+        public static int UserStep(bool playerScope, bool seen, bool cancelled, long sinceCancelUs, bool waited = false)
         {
             if (playerScope) return kUsRefuse;
             if (!cancelled) return kUsCancel;
+            if (waited) return kUsReset;   // one step passed since the cancel: the object is reset, seen or not
             if (seen) return sinceCancelUs >= kSeenCeilingUs ? kUsFade : kUsWait;
             return sinceCancelUs >= kUnseenWaitUs ? kUsReset : kUsWait;
         }
@@ -311,6 +312,7 @@ namespace Ts3Fixes
 
         // the reset step's refusal lines: "frozen: <what>" ends in " in flight (retry)" when a wait is open (the job reruns), else a refusal
         public static string UsersWait(int n) { return "frozen: " + n + " user Sims in flight (retry)"; }
+        public static bool IsUsersWait(string why) { return why != null && why.EndsWith(" user Sims in flight (retry)"); }
         public static string HouseholdUser(string cls) { return "frozen: household user on " + cls; }
         public static string ExcludedObj(string cls) { return "frozen: reset excluded " + cls + " (in use)"; }
         public static string StillBusy(string cls) { return "frozen: reset left " + cls + " in use"; }

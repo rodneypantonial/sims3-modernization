@@ -75,7 +75,7 @@ namespace Ts3Fixes
                 w.OneByOne = !((v is CarNpcWithNoDriver && !(v is CarService)) || v is FireEngine || v is FoodTruckBase);
                 w.Driver = v.Driver;
                 w.Routing = v.RoutingComponent != null && v.RoutingComponent.IsRouting;
-                foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
+                foreach (Sim s in OsSims())
                 {
                     if (s.HasBeenDestroyed) continue;
                     bool sits = OsVhOf(s) == v;
@@ -214,25 +214,6 @@ namespace Ts3Fixes
                 OsVhSay(lot, w, "failed", "get-out threw " + x.GetType().Name);
                 return OtherSimsVehicleCore.kHold;
             }
-        }
-
-        // the police package's call (docs/handoff/clouded-vehicles-1228.md, answer 2). kExit or kDone: nobody is in the car, its
-        // topic, buff, Exit() and MakeSimGoHome may run in the same step. kWait: ask again next pass. kHold: the lot stays loaded.
-        // others: every teen of the situation and the caller, in the car or not. policeRule: the police rule, asked again this pass
-        internal static int OsVhEmptyPolice(Vehicle car, Sim officer, Sim[] others, Lot lot, bool policeRule, out string why)
-        {
-            why = "vehicle not read";
-            if (car == null || officer == null || others == null) return OtherSimsVehicleCore.kHold;
-            // the household question first and for every Sim, also with an empty car: the core answers kDone there
-            foreach (Sim s in others)
-                if (OsVhOurs(s)) { why = "vehicle with the household"; return OtherSimsVehicleCore.kHold; }
-            if (OsVhOurs(officer)) { why = "vehicle with the household"; return OtherSimsVehicleCore.kHold; }
-            OsVhView w = OsVhLook(car, officer, others);
-            OtherSimsVehicleCore.Record rec;
-            int step = OsVhPlan(car, w, policeRule, out rec, out why);
-            if (step == OtherSimsVehicleCore.kKill) { OsVhKill(car, lot, w, rec); why = "route ending"; return OtherSimsVehicleCore.kWait; }
-            if (step == OtherSimsVehicleCore.kGetOut) return OsVhGetOut(car, lot, w, rec);
-            return step;
         }
     }
 }

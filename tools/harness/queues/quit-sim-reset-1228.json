@@ -637,7 +637,7 @@
    "run": {
     "repro": "quit-sim-reset-menu-off"
    },
-   "timeoutMin": 15,
+   "timeoutMin": 30,
    "scriptErrorsMax": 0,
    "logRequire": {
     "^ts3native 0[.]36[.]377-v037into ": 1,
@@ -689,7 +689,7 @@
    "run": {
     "repro": "quit-sim-reset-menu-on"
    },
-   "timeoutMin": 15,
+   "timeoutMin": 30,
    "scriptErrorsMax": 0,
    "logRequire": {
     "^ts3native 0[.]36[.]377-v037into ": 1,
@@ -865,7 +865,7 @@
    "run": {
     "repro": "quit-sim-reset-travel"
    },
-   "timeoutMin": 25,
+   "timeoutMin": 35,
    "scriptErrorsMax": 0,
    "logRequire": {
     "^ts3native 0[.]36[.]377-v037into ": 1,

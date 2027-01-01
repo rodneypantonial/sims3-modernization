@@ -87,3 +87,8 @@ namespace Ts3Fixes
         }
     }
 }
+// mutant: ["household vehicle touched","if (s.Scope != kOtherSim) mayTouch = false;",""]
+// mutant: ["seen vehicle touched","if (seen) { why = \"vehicle seen\"; return kHold; }",""]
+// mutant: ["boat get-out","if (kind == kBoat) { why = \"boat place test not read\"; return kHold; }",""]
+// mutant: ["second route kill","if (rec.KilledAt >= 0)","if (false)"]
+// mutant: ["failed get-out goes on","if (!allOut) { rec.FailedAt = now; why = \"get-out failed\"; return kHold; }",""]

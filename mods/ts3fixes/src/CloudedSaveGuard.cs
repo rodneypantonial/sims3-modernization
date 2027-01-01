@@ -1018,6 +1018,11 @@ namespace Ts3Fixes
         // with frames (Sleep(0)): the game finishes a drop's destroys between frames. Returns the lots paged in. A half loaded lot is waited for only with the native skip (SgHold).
         static int SgRetry(bool travel, List<ulong> paged)
         {
+            bool own = CsSaveOpen();   // freeze limit (CloudedStep.cs): the page-ins and the last try, not the waits
+            try { return SgRetryRun(travel, paged); } finally { if (own) CsSaveClose(); }
+        }
+        static int SgRetryRun(bool travel, List<ulong> paged)
+        {
             int n0 = SgRetryLeft(), left = n0, tries = 0;
             if (n0 == 0) return 0;
             if (sSgT0 == 0) sSgT0 = System.Environment.TickCount | 1;
@@ -1029,7 +1034,11 @@ namespace Ts3Fixes
                 if (noSleep != 0 && unchecked(System.Environment.TickCount - noSleep) > CloudedCore.kTripStuckMs) break;
                 SbAlive();   // the retry can take 30 s, the gate must not look left
                 long w0 = CbNowUs();
+                // mutant: ["a wait counted as step time", "CsSaveClose();\n                try {", "try {"]
+                CsSaveClose();
+                try {
                 while (CbNowUs() - w0 < 50000) { try { SaveSleep(0); noSleep = 0; } catch (Sims3.SimIFace.ResetException) { throw; } catch (Exception) { if (noSleep == 0) noSleep = System.Environment.TickCount | 1; } }   // not in a task: wall time only
+                } finally { CsSaveOpen(); }
                 foreach (ulong id in SgOut())
                 {
                     int was, now; sCbFails.TryGetValue(id, out was);

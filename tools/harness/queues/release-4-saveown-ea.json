@@ -180,22 +180,6 @@
     "save-own: out=1 lot-out=0 running-left=1 kept=0",
     "save-own: out=1 lot-out=0 running-left=0 kept=1"
    ]
-  },
-  "save-own: out=\\d+ lot-out=\\d+ running-left=[1-9]": {
-   "match": [
-    "save-own: out=0 lot-out=0 running-left=1"
-   ],
-   "noMatch": [
-    "save-own: out=1 lot-out=0 running-left=0"
-   ]
-  },
-  "save-own: out=": {
-   "match": [
-    "save-own: out=1 lot-out=0 running-left=0"
-   ],
-   "noMatch": [
-    "save-own: queue fields not found"
-   ]
   }
  }
 }

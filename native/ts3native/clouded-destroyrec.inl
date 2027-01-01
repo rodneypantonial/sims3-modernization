@@ -27,7 +27,10 @@ static DWORD g_clDrTid;  // the thread that opened the window
 typedef u8(__fastcall* ClDrFn)(void* iface, void* edx, DWORD lo, DWORD hi);
 static ClDrFn g_clDrOrig;
 
+static volatile DWORD g_clDrOursAt;  // tick of our drop window's last destroy (DestroyRecord=1 only)
+static DWORD ClDrSinceRecloudDestroy() { return g_clDrOursAt ? GetTickCount() - g_clDrOursAt : 0xFFFFFFFFu; }
 static void ClDrPut(DWORD lo, DWORD hi, DWORD flags) {
+    if (flags & 1) g_clDrOursAt = GetTickCount() | 1;
     const LONG seq = InterlockedIncrement(&g_clDrHead) - 1;
     ClDrRec& r = g_clDr[seq & (CL_DR_CAP - 1)];
     r.seq = -1;

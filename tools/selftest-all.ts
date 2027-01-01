@@ -380,11 +380,36 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/visitorcount/run.ts': CSC,
   'tools/selftest/cloudscope/run.ts': CSC,
   'tools/selftest/othersims/run.ts': CSC,
+  'tools/selftest/cloudedheldkinds/run.ts': CSC,
+  'tools/selftest/ghostreturn/run.ts': CSC,
+  'tools/selftest/itemid/run.ts': CSC,
+  'tools/selftest/othersims-butler/run.ts': CSC,
+  'tools/selftest/othersims-genie/run.ts': CSC,
+  'tools/selftest/othersims-mummy/run.ts': CSC,
+  'tools/selftest/othersims-opportunity/run.ts': CSC,
+  'tools/selftest/othersims-pairs/run.ts': CSC,
+  'tools/selftest/othersims-pregnant/run.ts': CSC,
+  'tools/selftest/othersims-role/run.ts': CSC,
+  'tools/selftest/othersims-rolehours/run.ts': CSC,
+  'tools/selftest/othersims-service/run.ts': CSC,
+  'tools/selftest/othersims-slice/run.ts': CSC,
+  'tools/selftest/othersims-vehicle/run.ts': CSC,
+  'tools/selftest/othersims-visitor/run.ts': CSC,
+  'tools/selftest/othersimsdeath/run.ts': CSC,
+  'tools/selftest/simrows/run.ts': CSC,
+  'tools/selftest/othersimsbehave/run.ts': CSC,
+  'tools/selftest/visitorclear/run.ts': CSC,
+  'tools/selftest/othersims-mover/run.ts': CSC,
+  'tools/selftest/othersims-core/run.ts': CSC,
   'tools/selftest/frozenpageout/run.ts': CSC,
+  'tools/selftest/marine/run.ts': CSC,
   'tools/selftest/cloudedlotjournal/run.ts': CSC,
+  'tools/selftest/cloudedreplayshare/run.ts': CSC,
   'tools/selftest/cloudedindex/run.ts': CSC,
   'tools/selftest/cloudeds2/run.ts': CSC,
   'tools/selftest/cloudedcache/run.ts': CSC,
+  'tools/selftest/recloudstampwalk/run.ts': CSC,
+  'tools/selftest/cagepets/run.ts': CSC,
   'tools/selftest/cloudedhouseboats/run.ts': CSC,
   'tools/selftest/hbsail/run.ts': CSC,
   'tools/selftest/cloudedidentity/run.ts': CSC,
@@ -396,6 +421,8 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/pagewriter/adapter.ts': CSC,
   'tools/selftest/pwnatbodies/run.ts': CSC,
   'tools/selftest/pwnative/run.ts': CSC,
+  'tools/selftest/cloudedmodevents/run.ts': CSC,
+  'tools/selftest/scanshare/run.ts': CSC,
   'tools/selftest/recloud/run.ts': CSC,
   'tools/selftest/householdexempt/run.ts': CSC,
   'tools/selftest/savecomplete/run.ts': CSC,
@@ -563,6 +590,7 @@ const MTS_EXT = 'Chrome extension script (chrome.* APIs); its parsers run in too
 const INTERNAL = ['tools/mts-helper/', '.claude/hooks/']; // hooks: the maintainer's agent rules are not published, only orchestrator-guard.ts is
 const NO_SELF_CHECK: Record<string, string> = {
   'tools/selftest/saveaudit/lib.ts': 'helper of tools/selftest/saveaudit/run.ts, which exercises it',
+  'tools/selftest/recloudtrigger/route-legs.ts': 'helper of the clouded route-leg checks (recloudtrigger/run.ts and the other callers), which exercise it',
   '.claude/hooks/rgb-off.ts': 'spawns the local AlienFX CLI and always exits 0; no logic to check',
   'tools/plugin-claude-autoclear/tools/cache-cold-backtest.ts': 'shipped to users as is; reads their own transcripts, nothing to assert offline',
   'tools/claude-handoff-lab/del.ts': 'live handoff lab helper: needs a real claude session, not run offline',
@@ -689,6 +717,7 @@ const TIMEOUT_S: Record<string, number> = {
   // csc-compile checks (measured alone 2026-12-11, x3): the default 60 s starved at BelowNormal with ~8 lane runs at once
   'tools/selftest/cloudedidentity/run.ts': 75, // 25 s alone
   'tools/selftest/cloudedlotjournal/run.ts': 120, // 59 s under the core cap
+  'tools/selftest/cloudedreplayshare/run.ts': 120, // 59 s under the core cap
   'tools/selftest/rhhousehold/run.ts': 240, // csc per mutant: rhgate 58 core + 81 game mutants (fold 1208z), 47 s alone, over 60 s beside other csc checks
   'tools/selftest/cloudedcensusflags/run.ts': 420, // csc per core mutant: 117 mutants over 6 areas (~3-4 min alone, docs/393 gap 4)
   'tools/selftest/cloudinggates/run.ts': 240, // ~25 s alone: one csc compile + run per mutant (53 with S4), slower under load

@@ -343,6 +343,16 @@ namespace Ts3Fixes
 
         public static double CooldownS(int after) { return after == 2 ? 3 * kScanS : kCooldownS; }
 
+        // wait after an ended job (after != 0). Gap cancels in a row on one lot double it up to kCooldownS: a lot whose timers
+        // keep changing is not walked every 30 s, and is never given up. row: lot -> gap cancels in a row
+        public static double AfterWaitS(IDictionary<ulong, int> row, ulong id, string answer, int after)
+        {
+            if (answer == null || !answer.Contains("changed before detach")) return CooldownS(after);
+            int n; row.TryGetValue(id, out n);
+            row[id] = Math.Min(n + 1, 5);
+            return Math.Min(3 * kScanS * (1 << n), kCooldownS);
+        }
+
         // seconds of live time left after the last page-in (<= 0: none); force = the harness "now"
         public static double LiveLeftS(double sinceInS, bool force) { return force ? 0 : kMinLiveS - sinceInS; }
 

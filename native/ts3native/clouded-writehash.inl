@@ -179,7 +179,7 @@ static void ClRwhHashAll(const u8* const* objs, const int* fmts, int n, ClRwhOut
     HANDLE h[7];
     int made = 0;
     for (; made < threads - 1 && made < 7; made++)
-        if (!(h[made] = CreateThread(NULL, 0, ClRwhWorker, &j, 0, NULL))) break;
+        if (!(h[made] = CreateThread(NULL, 256 * 1024, ClRwhWorker, &j, STACK_SIZE_PARAM_IS_A_RESERVATION, NULL))) break;
     ClRwhWorker(&j);  // the caller works too, so no thread at all is still a full pass
     if (made) WaitForMultipleObjects((DWORD)made, h, TRUE, INFINITE);
     while (made) CloseHandle(h[--made]);

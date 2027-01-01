@@ -105,3 +105,9 @@ namespace Ts3Fixes
         }
     }
 }
+// mutant: ["second rowload","if (mSent || mWorld == null || mKeep == null) return;","if (mWorld == null || mKeep == null) return;"]
+// mutant: ["moving keeps rows","travelling && !moving ? \"1\" : \"0\"","travelling ? \"1\" : \"0\""]
+// mutant: ["too many values stored","|| (values != null && values.Length > kVals)",""]
+// mutant: ["wrong key read as Ok","if (got != key || n > kVals) return RowState.Damaged;","if (n > kVals) return RowState.Damaged;"]
+// mutant: ["dead channel read as Ok","if (!mAsk(0)) return RowState.Damaged;",""]
+// mutant: ["failed send gives a partial key list","if (!mSend(\"rowat \" + owner + \" \" + i)) return null;","if (!mSend(\"rowat \" + owner + \" \" + i)) break;"]

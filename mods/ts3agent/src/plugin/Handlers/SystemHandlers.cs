@@ -112,6 +112,7 @@ namespace Ts3Agent
             RegisterForceContainerGiveBack(); // ForceContainerGiveBackHandlers.cs, repro containergiveback-force (docs/2185)
             RegisterStairHold(); // StairHoldHandlers.cs, repro stairwaitendhh-hold
             RegisterBuffGridForced(); // BuffGridForcedHandlers.cs, docs/1040 forced test
+            RegisterCagePets(); // CagePetsHandlers.cs, repro recloud-cagepets-sv
             RegisterForceRakePick(); // ForceRakePickHandlers.cs, repro rakepick-force (docs/2503)
             RegisterForceDesignerFunds(); // ForceDesignerFundsHandlers.cs, repro designerfunds-force (docs/2047)
             RegisterForceStatueArrowQuit(); // ForceStatueArrowQuitHandlers.cs, repro statuearrowquit-force (docs/2103)

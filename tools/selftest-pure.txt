@@ -118,6 +118,24 @@ tools/selftest/caspropagateextra/run.ts
 tools/selftest/caspropagateoutfits/run.ts
 tools/selftest/castintreset/run.ts
 tools/selftest/cleandefer/run.ts
+tools/selftest/cloudedheldkinds/run.ts
+tools/selftest/ghostreturn/run.ts PURE
+tools/selftest/itemid/run.ts PURE
+tools/selftest/othersims-butler/run.ts PURE
+tools/selftest/othersims-genie/run.ts PURE
+tools/selftest/othersims-mummy/run.ts PURE
+tools/selftest/othersims-opportunity/run.ts PURE
+tools/selftest/othersims-pairs/run.ts PURE
+tools/selftest/othersims-pregnant/run.ts PURE
+tools/selftest/othersims-review/run.ts PURE
+tools/selftest/othersims-role/run.ts PURE
+tools/selftest/othersims-rolehours/run.ts PURE
+tools/selftest/othersims-service/run.ts PURE
+tools/selftest/othersims-slice/run.ts PURE
+tools/selftest/othersims-vehicle/run.ts PURE
+tools/selftest/othersims-visitor/run.ts PURE
+tools/selftest/othersimsdeath/run.ts PURE
+tools/selftest/simrows/run.ts PURE
 tools/selftest/cloudedhouseboats/run.ts SLOW
 tools/selftest/cloudedidentity/run.ts SLOW
 tools/selftest/cloudedtimestatue/run.ts
@@ -200,6 +218,7 @@ tools/selftest/perfjobmissedlistener/run.ts
 tools/selftest/petarrivepoint/run.ts
 tools/selftest/petlonghome/run.ts
 tools/selftest/petrelax/run.ts
+tools/selftest/petsettle/run.ts
 tools/selftest/petstartleskip/run.ts
 tools/selftest/traitweights/run.ts
 tools/selftest/photosession/run.ts
@@ -227,6 +246,7 @@ tools/selftest/hhcleanup/run.ts
 tools/selftest/saveguard/run.ts TIMING
 tools/selftest/travelhold/run.ts SLOW
 tools/selftest/savercount/run.ts
+tools/selftest/scanshare/run.ts
 tools/selftest/situationclear/run.ts
 tools/selftest/screenfit/run.ts
 tools/selftest/seasonimposter/run.ts
@@ -248,6 +268,7 @@ tools/selftest/standwaitsocial/run.ts
 tools/selftest/strandlog/run.ts
 tools/selftest/strayleave/run.ts
 tools/selftest/stuttersweep/run.ts
+tools/selftest/arraylistkeys/run.ts
 tools/selftest/swapinvoke/run.ts
 tools/selftest/switchcache/run.ts
 tools/selftest/termlenguard/run.ts
@@ -453,7 +474,7 @@ tools/selftest/routesrc/run.ts SLOW
 tools/selftest/savecomplete/run.ts SLOW
 tools/selftest/standwait/run.ts SLOW
 tools/selftest/stepaside/run.ts SLOW
-tools/selftest/unloaddesim/run.ts SLOW
+tools/selftest/unloaddesim/run.ts TIMING
 tools/selftest/unseen/run.ts SLOW
 tools/selftest/unseenfb/run.ts SLOW
 tools/selftest/vacation/run.ts SLOW
@@ -665,11 +686,14 @@ tools/selftest/cloudedalarmcarry/run.ts PURE
 tools/selftest/cloudedarrive/run.ts PURE
 tools/selftest/venuegate/run.ts PURE
 tools/selftest/cloudedcache/run.ts SLOW
+tools/selftest/recloudstampwalk/run.ts SLOW
+tools/selftest/cagepets/run.ts PURE
 tools/selftest/cloudedcarry/run.ts TIMING
 tools/selftest/cloudedcensusflags/run.ts TIMING
 tools/selftest/cloudedhousehold/run.ts PURE
 tools/selftest/cloudedindex/run.ts PURE
 tools/selftest/cloudedlotjournal/run.ts SLOW
+tools/selftest/cloudedreplayshare/run.ts SLOW
 tools/selftest/cloudedmasterpush/run.ts PURE
 tools/selftest/cloudedmodplaced/run.ts PURE
 tools/selftest/cloudedlistowed/run.ts PURE
@@ -715,6 +739,7 @@ tools/selftest/farsurface/run.ts TIMING
 tools/selftest/festivalcloud/run.ts PURE
 tools/selftest/fo6oracle/run.ts TIMING
 tools/selftest/frozenpageout/run.ts PURE
+tools/selftest/marine/run.ts PURE
 tools/selftest/genericcatchup/run.ts PURE
 tools/selftest/hbsail/run.ts PURE
 tools/selftest/cloudedleftovers/run.ts PURE
@@ -742,6 +767,7 @@ tools/selftest/worldview/run.ts PURE
 tools/setup/tuning-defaults.ts PURE
 tools/ts3a-raw-addr-check.ts PURE
 tools/merge-driver.ts
+tools/plan-dedupe.ts
 tools/selftest-cache.ts TIMING
 tools/selftest-trace.ts TIMING
 tools/harness/apply-queue.ts SLOW
@@ -793,7 +819,7 @@ tools/selftest/hookbodies/run.ts TIMING
 tools/selftest/savestackglue/run.ts PURE
 tools/selftest/savestackmap/run.ts PURE
 tools/selftest/walkhand/run.ts PURE
-tools/saved-hook-names.ts PURE
+tools/saved-hook-names.ts SLOW
 tools/harness/save-names.ts PURE
 tools/harness/save-removal-verdict.ts PURE
 tools/harness/save-stackmap-verdict.ts PURE
@@ -828,9 +854,11 @@ tools/selftest/recloudtrigger/run.ts PURE
 tools/selftest/visitorclear/run.ts PURE
 tools/selftest/recloudwriteslice/run.ts PURE
 tools/selftest/pwpagecompare/run.ts PURE
+tools/selftest/visitorclear/run.ts SLOW
 tools/selftest/visitorcount/run.ts PURE
 tools/selftest/cloudscope/run.ts PURE
 tools/selftest/othersims/run.ts PURE
+tools/selftest/othersims-off/run.ts PURE
 tools/selftest/farsimbuffs/run.ts PURE
 tools/selftest/faron/run.ts PURE
 tools/selftest/farrepro/run.ts PURE
@@ -914,6 +942,8 @@ tools/ghidra/names-to-csv.ts PURE
 tools/ghidra/names/coverage.ts PURE
 tools/ghidra/names/harvest.ts PURE
 tools/selftest/othersims-mover/run.ts PURE
+tools/selftest/othersims-off/run.ts PURE
+tools/selftest/othersimsbehave/run.ts PURE
 tools/selftest/bartendercount/run.ts
 tools/selftest/resortworkermotive/run.ts
 tools/selftest/ghostlife/run.ts
@@ -928,3 +958,8 @@ tools/harness/audit/dead-switch.ts PURE
 tools/harness/recloud-auto.ts PURE
 tools/selftest/othersims-off/run.ts PURE
 tools/selftest/pwcheck/run.ts SLOW
+tools/harness/audit/lint-wait.ts PURE
+tools/selftest/othersims-off/run.ts PURE
+tools/harness/pagein-share.ts PURE
+tools/selftest/cloudedmodevents/run.ts PURE
+tools/selftest/othersims-core/run.ts PURE

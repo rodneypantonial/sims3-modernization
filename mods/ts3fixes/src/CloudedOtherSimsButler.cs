@@ -82,7 +82,7 @@ namespace Ts3Fixes
             string why;
             if (b == null || b.Worker != s || b.Lot != lot) return "not this lot's butler";
             Household family = lot.Household, own = s.Household, active = Household.ActiveHousehold;
-            bool household = CqHousehold(s, out why) || family == null || active == null || family == active || own == null || !own.IsServiceNpcHousehold;
+            bool household = CqHousehold(s, out why) || family == null || active == null || family == active || OsTravel(family) || own == null || !own.IsServiceNpcHousehold;
             bool home = false;
             if (family != null) foreach (Sim m in family.AllActors) if (m != null && m.LotCurrent == lot) home = true;
             why = ButlerCore.LeaveHold(household, home, !TownieUnseen(s, null) || RtSeen(lot), s.Parent != null, OsBuArrived(b), rowOk);

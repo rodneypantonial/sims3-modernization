@@ -66,6 +66,7 @@ const SHAPES: [string, string][] = [
   ['CloudedVisitorClear.cs', 'return s.GetObjectInRightHand() != null || s.CarryStateMachine != null;'],
   ['CloudedVisitorClear.cs', 's.Household.SharedFamilyInventory.Inventory == null);'],
   // Sims without a household, and the other types (docs/12392)
+  ['CloudedVisitorClear.cs', 'if (os.Type == OtherSimsCore.kTied) { why = Core.kTied; return null; }'],
   ['CloudedVisitorClear.cs', 'if (os.Act == OtherSimsCore.kLeave) { why = Core.kMay; return sVcOs; }'],
   ['CloudedVisitorClear.cs', 'return a.Act == OtherSimsCore.kLeave && OsLeave(s, lot, a);'],
   ['CloudedVisitorClear.cs', 'why = VcOwn(s, lot, carriers);\n                    if (why != Core.kFade) return null;\n                    why = Core.kMay; return sVcNoHh;'],
@@ -132,6 +133,12 @@ const SHAPES: [string, string][] = [
   ['CloudedVisitorClear.cs', 'if (sVcMade != 0 && (s == null || s.SimDescription == null || s.SimDescription.SimDescriptionId != sVcMade)) continue;'],
   ['CloudedVisitorClear.cs', 'sVcWatches = 0; sVcMade = 0;'],
   ['CloudedVisitorClear.cs', 'if (VcPlayer(s) || !Core.BedKeep(DsPlayer(s.SimDescription))) return 2;'],
+  // per-lot clear limit (069d19f783): scan and clear ask it, a clear records it, lot-out and save load free it
+  ['CloudedVisitorClear.cs', 'if (VcLotTried(lot)) { sVcScanWhy = Core.kAgain; return false; }'],
+  ['CloudedVisitorClear.cs', 'if (VcLotTried(lot)) return "visitors: cleared before (retry)";'],
+  ['CloudedVisitorClear.cs', 'Core.Stamp(sVcTried, lot.LotId, CbNowUs());'],
+  ['CloudedVisitorClear.cs', 'if (RcIsOut(id)) sVcTried.Remove(id);'],
+  ['CloudedVisitorClear.cs', 'sVcTried.Clear();'],
 ];
 const missing = (src: (f: string) => string) => SHAPES.filter(([f, s]) => !src(f).includes(s));
 
@@ -147,7 +154,7 @@ const MUTANTS: [string, string][] = [
   ['"Firefighter" }', '"Firefighter", "Butler" }'], ['cleared && sinceS < kAgainS', 'cleared'],
   ['n > kMaxSims', 'false'], ['if (whys[i] != kMay) return false;', ';'], ['removedThere && isOut', 'removedThere'],
   ['return !player;', 'return true;'],
-  ['t.Count >= kKeep && ', ''], ['e.Value < at', 'true'], ['t.Remove(old);', ''], ['return Again(had,', 'return Again(false,'],
+  ['t.Count >= kKeep && ', ''], [' && !t.ContainsKey(key)', ''], ['e.Value < at', 'true'], ['t.Remove(old);', ''], ['return Again(had,', 'return Again(false,'],
   ['!(now - since >= kNoHhMin)', 'false'], ['nowUs - askedUs <= kNoHhAskUs', 'true'], ['known && ', ''], ['kNoHhMin = 60', 'kNoHhMin = 0'],
   ['odd ? kOdd :', ''], ['tied ? kTied :', ''], ['seen ? kSeen :', ''], ['holds ? kItems : needed', 'needed'], ['needed ? kNeeded :', ''], [': again ? kAgain : kFade;\n        }\n\n        // a household', ': kFade;\n        }\n\n        // a household'],
 ];

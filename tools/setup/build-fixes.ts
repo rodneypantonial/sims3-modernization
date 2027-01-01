@@ -514,7 +514,11 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedResortStaff value="True" />
     <kCloudedResortGuests value="True" />
     <kCloudedRecloudFarRoute value="True" />
+    <kCloudedRecloudCagedPets value="False" />
     <kCloudedRecloudMarkerLast value="True" />
+    <kCloudedRecloudLotIds value="True" />
+    <kCloudedRecloudPageSlice value="True" />
+    <kCloudedRecloudStaticsSlice value="True" />
     <kCloudedRecloudGapDetach value="False" />
     <kCloudedOwnPage value="False" />
     <kCloudedOwnPageShadow value="False" />
@@ -533,6 +537,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kHouseholdBodyRepair value="True" />
     <kDirectSimSave value="False" />
     <kUnloadDesimFarSave value="True" />
+    <kCloudedScanFull value="False" />
+    <kFarWakeSlice value="False" />
     <kUnloadDesimFarWake value="True" />
     <kUnloadDesimHomeWake value="False" />
     <kUnloadDesimFarBlock value="False" />
@@ -566,9 +572,12 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedSpawnGate value="True" />
     <kCloudedBornIdentity value="True" />
     <kCloudedPageInCost value="False" />
+    <kCloudedReplayShare value="False" />
     <kCloudedSaveMergeMeasure value="False" />
     <kCloudedLeftovers value="True" />
     <kCloudedOwnedHold value="True" />
+    <kCloudedLotEvents value="True" />
+    <kCloudedModBought value="True" />
     <kCloudedModPlaced value="True" />
     <kCloudedSlicedPageIn value="True" />
     <kCloudedPageInEta value="True" />
@@ -633,6 +642,9 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedRecloudRouteCross value="True" />
     <kCloudedRecloudRouteSample value="True" />
     <kCloudedRecloudNpcCancel value="True" />
+    <kCloudedRecloudTiedCancel value="False" />
+    <kCloudedRecloudMarine value="False" />
+    <kCloudedRecloudRouteCancel value="False" />
     <kCloudedWholeCheck value="True" />
     <kRecloudRefusalRelease value="True" />
     <kCloudedModGuardLog value="True" />

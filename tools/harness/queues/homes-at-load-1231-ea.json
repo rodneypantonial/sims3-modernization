@@ -8,7 +8,7 @@
  "auditWaive": {
   "wait-progress": "polls are bounded by maxS (<=330 s each); the stuck-poll guard needs a progress signal these catch-up / arrival steps do not print; a stall costs at most the step cap, then FAIL"
  },
- "regexCases": {
+ "regexCases": {"^ts3fixes: cloudedborn: rules lot=0x[0-9A-F]{16} vacant=1( |$)":{"match":["ts3fixes: cloudedborn: rules lot=0x0123456789ABCDEF vacant=1","ts3fixes: cloudedborn: rules lot=0x0123456789ABCDEF vacant=1 ownables=2"],"noMatch":["ts3fixes: cloudedborn: rules lot=0x0123456789ABCDEF ownables=1","ts3fixes: cloudedborn: born-deferred-unknown-hh n=3 held n=0 household unknown"]},
   "^FAIL\\b": {
    "match": [
     "FAIL cas trim: WriteTrap=1 needs Detect=1 (the save's inventory pass picks the cells): off",
@@ -480,7 +480,7 @@
     "repro": "homes-at-load-sv"
    },
    "timeoutMin": 97,
-   "logRequire": {
+   "logRequire": {"^ts3fixes: cloudedborn: rules lot=0x[0-9A-F]{16} vacant=1( |$)":1,
     "cloudedborn: born-deferred-unknown-hh n=[1-9][0-9]* held n=[0-9]+ household unknown": 1,
     "^ts3fixes: cloudedborn: roundtrip listed [1-9][0-9]* equal [0-9]+ differs 0 ": 1,
     "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=play flow rc=0 ": 1
@@ -558,6 +558,7 @@
    },
    "timeoutMin": 172,
    "logRequire": {
+    "^ts3fixes: cloudedborn: rules lot=0x[0-9A-F]{16} vacant=1( |$)": 1,
     "^ts3fixes: cloudedborn: roundtrip listed [1-9][0-9]* equal [0-9]+ differs 0 ": 1,
     "^ts3fixes: cloudedborn: homes-at-load arrival why=arrival [a-z -]+ candidates=0 born=0 left=0$": 1,
     "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=play flow rc=0 ": 1,
@@ -638,6 +639,7 @@
    },
    "timeoutMin": 172,
    "logRequire": {
+    "^ts3fixes: cloudedborn: rules lot=0x[0-9A-F]{16} vacant=1( |$)": 1,
     "^ts3fixes: cloudedborn: roundtrip listed [1-9][0-9]* equal [0-9]+ differs 0 ": 1,
     "^ts3fixes: cloudedborn: homes-at-load arrival why=arrival [a-z -]+ candidates=0 born=0 left=0$": 1,
     "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=play flow rc=0 ": 1,
@@ -718,6 +720,7 @@
    },
    "timeoutMin": 205,
    "logRequire": {
+    "^ts3fixes: cloudedborn: rules lot=0x[0-9A-F]{16} vacant=1( |$)": 1,
     "^ts3fixes: cloudedborn: roundtrip listed [1-9][0-9]* equal [0-9]+ differs 0 ": 1,
     "^ts3fixes: cloudedborn: homes-at-load arrival why=arrival [a-z -]+ candidates=0 born=0 left=0$": 1,
     "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=play flow rc=0 ": 1,

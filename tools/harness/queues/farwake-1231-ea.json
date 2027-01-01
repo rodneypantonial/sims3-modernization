@@ -209,23 +209,15 @@
     "ts3fixes: settings on: kUnloadDesimFarBlock",
     "ts3fixes: settings on: kUnloadDesimFarWakeX"
    ]
-  },
-  "^clouded-desim: far state on=True gate=open save-keep=(?:True|False) kept=[0-9]+ offered=[1-9][0-9]* pending=[1-9][0-9]* held=[1-9][0-9]* refused scope=[0-9]+ excl=[0-9]+ age-career=[0-9]+ seen=[0-9]+ timeouts=0 cancels=[0-9]+ confirms=[1-9][0-9]* must0=0 errors=0 inflight=0 ordered=[1-9][0-9]* order-bad=0( farfirst=(?:True|False) wake-cld=(?:True|False)/[0-9]+(?: wake-home=(?:True|False)/[0-9]+/noout[0-9]+)? at-home=(?:True|False)/[0-9]+ npc-homes=(?:True|False) listed=[0-9]+ load-held=[0-9]+)?$": {
-   "match": [
-    "clouded-desim: far state on=True gate=open save-keep=True kept=1 offered=2 pending=1 held=1 refused scope=0 excl=0 age-career=0 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=0 farfirst=True wake-cld=True/1 wake-home=True/1/noout0 at-home=True/1 npc-homes=True listed=1 load-held=0",
-    "clouded-desim: far state on=True gate=open save-keep=True kept=1 offered=2 pending=1 held=1 refused scope=0 excl=0 age-career=0 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=0 farfirst=True wake-cld=True/1 at-home=True/1 npc-homes=True listed=1 load-held=0"
-   ],
-   "noMatch": [
-    "clouded-desim: far state on=True gate=open save-keep=True kept=1 offered=2 pending=1 held=1 refused scope=0 excl=0 age-career=0 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=0 farfirst=True wake-cld=True/1 wake-home=True/1 at-home=True/1 npc-homes=True listed=1 load-held=0",
-    "clouded-desim: far state on=True gate=open save-keep=True kept=1 offered=2 pending=1 held=1 refused scope=0 excl=0 age-career=0 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=1 inflight=0 ordered=1 order-bad=0 farfirst=True wake-cld=True/1 wake-home=True/1/noout0 at-home=True/1 npc-homes=True listed=1 load-held=0"
-   ]
   }
  },
  "jobs": [
   {
    "id": "farwake-1231-ea",
-   "offOnPurpose": { "cloudedrecloudauto": "measures the far wake of one held NPC home after a camera wake; a background take-out would hold the single re-cloud slot or wake and take other homes during the hold" },
-   "note": "forced setup, real wake. [est 14 min] L6 far wake only: unloaddesimfarblock + unloaddesimfarwake on (repro patches step), resident + visitor held on one clouded NPC home, camera wake. HOLLOW when no take / visitor. S4 and token prune: see handoff.",
+   "offOnPurpose": {
+    "cloudedrecloudauto": "measures the far wake of one held NPC home after a camera wake; a background take-out would hold the single re-cloud slot or wake and take other homes during the hold"
+   },
+   "note": "forced setup, real wake. [est 14 min] L6 far wake only, unloaddesimfarwake on and unloaddesimfarblock off as shipped: resident held on one clouded NPC home, camera wake; a held take that never wakes = FAIL. Proves the wake, not the 250 m limit.",
    "asi": "game-copy/ts3native.asi.OPEN-ea169",
    "iniBase": "game-copy/ts3native.ini.OPEN-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.OPEN-ea169",

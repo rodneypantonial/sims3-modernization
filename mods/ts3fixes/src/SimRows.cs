@@ -14,7 +14,7 @@ namespace Ts3Fixes
         static bool RowAskBit(uint v) { return DiagSend(6, v); }
 
         static void RowsOpened(bool stored) { sRows.Opened(stored, stored ? World.GetWorldFileName() : null); }
-        static void RowsSave() { sRows.Save(); }   // only after a save that worked, before "ownend"
+        static bool RowsSave() { return sRows.Save(); }   // only after a save that worked, before "ownend"
 
         // false = not ready, which is not "no row": keep the lot loaded
         static bool RowsReady() { return sRows.Ready; }

@@ -537,11 +537,16 @@ namespace Ts3Fixes
             if (left <= 0) return 0;
             List<ulong> ids = new List<ulong>();
             for (int i = 0; i < CloudedIc.Count(); i++) { ulong id = CloudedIc.Id(i); if (CslDeferred(id)) ids.Add(id); }
+            bool own = CsSaveOpen();   // freeze limit (CloudedStep.cs): the whole loop
+            try
+            {
             foreach (ulong id in ids)
             {
                 try { if (CarryPick(id, why.StartsWith("travel"))) continue; } catch (Exception x) { ShortcutLog("clouded carry: pick threw " + x.GetType().Name); }   // docs/1001: carried lots stay out
                 try { CbPageIn(id, "before " + why); } catch (Exception x) { ShortcutLog("cloudedsaveload: before " + why + " threw " + x.GetType().Name); }
             }
+            }
+            finally { if (own) CsSaveClose(); }
             return Math.Max(0, left - CslDeferCount());   // what is still out: SgRetry (CloudedSaveGuard.cs), the pass's last step
         }
 

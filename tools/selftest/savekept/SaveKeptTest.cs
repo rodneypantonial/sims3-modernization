@@ -38,8 +38,10 @@ namespace Ts3Fixes
         public static readonly Dictionary<ulong, M> W = new Dictionary<ulong, M>();
         static readonly Dictionary<ulong, RcLot> sRcLots = new Dictionary<ulong, RcLot>();
         static readonly List<CbCheck> sCbChecks = new List<CbCheck>();
+        static ulong sCbFinishing;
         static readonly Dictionary<ulong, List<string>> sRcSaved = new Dictionary<ulong, List<string>>(), sRcSavedPose = new Dictionary<ulong, List<string>>();
         static readonly List<string> Log = new List<string>();
+        static bool CsSaveOpen() { return false; } static void CsSaveClose() { }   // freeze limit (CloudedStep.cs)
         static int Frames, Threw;
         static bool TaskFinishes;   // the task's own CbRunChecks ends the check in a yield (a normal save)
 
@@ -76,6 +78,9 @@ namespace Ts3Fixes
         static List<string> RcCensus(ulong id, List<ulong> v) { return new List<string> { "live" }; }
         static void SmLateRun(ulong id, string why) { }
         static void MpQueue(ulong id, Lot lot) { W[id].ModsTold++; }
+        static void CmbNote(ulong id) { }   // cloudedmodevents covers these
+        static void CmbQueue(ulong id, Lot lot) { }
+        static void LeQueue(ulong id, bool pagedIn) { }
         static void SgFinishThrew(CbCheck k, Exception x) { Threw++; }
         static int CbStillOnLot(Lot lot, List<ObjectGuid> ids) { return ids == null ? 0 : W[lot.Id].Twins; }
         static bool CbPageIn(ulong id, string why)
@@ -86,6 +91,7 @@ namespace Ts3Fixes
             m.State = -1; m.Loads++; sCbChecks.Add(new CbCheck { Id = id });
             return true;
         }
+        static void MuDue() { }   // the mummy rows are not under test here
         static void CbFinish(CbCheck k, Lot lot)
         {
             M m = W[k.Id];

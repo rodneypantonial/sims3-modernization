@@ -11,11 +11,11 @@ namespace Ts3Fixes
 {
     public static partial class Fixes
     {
-        internal static OsAnswer OsServiceAsk(Sim s, Lot lot)
+        internal static OsAnswer OsServiceAsk(Sim s, Lot lot, bool act)
         {
             if (OsBuIs(s)) return OsBuAsk(s, lot);
-            OsAnswer v; if (OsVisitorAsk(s, lot, out v)) return v;   // burglar, repo man, police for a burglar
-            OsAnswer h; if (OsHeldAsk(s, lot, out h)) return h;
+            OsAnswer v; if (OsVisitorAsk(s, lot, act, out v)) return v;   // burglar, repo man, police for a burglar
+            OsAnswer h; if (OsHeldAsk(s, lot, act, out h)) return h;
             ServiceSituation ss = ServiceSituation.FindServiceSituationInvolving(s);
             if (OsFvIs(ss)) return OsFvAsk(s, lot);
             OtherServiceFacts f = OsServiceFacts(s, lot, ss);
@@ -28,10 +28,10 @@ namespace Ts3Fixes
         internal static bool OsServiceLeave(Sim s, Lot lot)
         {
             if (OsBuIs(s)) return OsBuLeave(s, lot);
-            OsAnswer v; if (OsVisitorAsk(s, lot, out v)) return false;
-            OsAnswer h; if (OsHeldAsk(s, lot, out h)) return OsHeldLeave(s, lot);
+            OsAnswer v; if (OsVisitorAsk(s, lot, false, out v)) return false;
+            OsAnswer h; if (OsHeldAsk(s, lot, false, out h)) return OsHeldLeave(s, lot);
             if (OsFvIs(ServiceSituation.FindServiceSituationInvolving(s))) return OsFvLeave(s, lot);
-            if (OsServiceAsk(s, lot).Act != OtherSimsCore.kLeave) return false;
+            if (OsServiceAsk(s, lot, false).Act != OtherSimsCore.kLeave) return false;
             // may sleep; runs only under CbTask, a plain Task no save writes (checked by selftest othersims-service)
             ServiceSituation.FindServiceSituationInvolving(s).SetToLeave();
             return true;
@@ -74,7 +74,7 @@ namespace Ts3Fixes
             f.Requested = v.IsServiceRequested(lot);
             f.Workers = v.NumSimsAssignedToLot(lot);
             if (f.Kind == OtherServiceCore.kBabysitter)
-                foreach (Sim c in Sims3.Gameplay.Queries.GetObjects<Sim>())
+                foreach (Sim c in OsSims())
                     if (c != null && !c.HasBeenDestroyed && c.LotCurrent == lot && (c.SimDescription == null || c.SimDescription.ChildOrBelow)) { f.ChildHere = true; break; }
             if (f.Kind == OtherServiceCore.kFirefighter)
             {

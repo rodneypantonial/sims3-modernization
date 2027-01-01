@@ -67,7 +67,7 @@ export const badLocal = (t: string): boolean => !!badType(t);
 export type Finding = { kind: 'local' | 'arg' | 'stack' | 'this'; type: string; why: string; at?: number };
 export type Report = { m: Method; findings: Finding[] };
 
-function body(a: Asm, m: Method): { b: Buffer; p0: number; start: number; len: number } | undefined {
+export function body(a: Asm, m: Method): { b: Buffer; p0: number; start: number; len: number } | undefined {
   if (!m.rva || (m.flags & 0x400) || (m.impl & 0x1000) || (m.flags & 0x2000)) return undefined;
   const b = a.buf, p0 = rva(a, m.rva);
   if ((b[p0] & 3) === 2) return { b, p0, start: p0 + 1, len: b[p0] >> 2 };

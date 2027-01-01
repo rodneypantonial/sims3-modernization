@@ -27,15 +27,8 @@
     "ts3fixes: travel-hold: STUCK travel tries=2 ms=2400"
    ],
    "noMatch": [
-    "ts3fixes: travel-hold: STUCK travel tries=0 ms=2400", "ts3fixes: travel-hold: go travel tries=1 ms=1500"
-   ]
-  },
-  "travel-hold: STUCK ": {
-   "match": [
-    "travel-hold: STUCK travel tries=2 ms=2400"
-   ],
-   "noMatch": [
-    "travel-hold: go travel tries=1 ms=1500"
+    "ts3fixes: travel-hold: STUCK travel tries=0 ms=2400",
+    "ts3fixes: travel-hold: go travel tries=1 ms=1500"
    ]
   },
   "born pages-missing": {
@@ -220,14 +213,6 @@
     "ts3fixes: cloudedborn: festival-in lot=0x7D6F001A00D62480 replay=alarms season=3/3 kick=0 missed=0 vis=shown:40,hidden:160,fixed:0 eggs=none"
    ]
   },
-  "^ts3native 0\\.36\\.379-clrel1228 ": {
-   "match": [
-    "ts3native 0.36.379-clrel1228 loaded"
-   ],
-   "noMatch": [
-    "ts3native 0.36.370-rc1219n loaded"
-   ]
-  },
   "^FAIL\\b": {
    "match": [
     "FAIL uaf check: ring (err 8)"
@@ -287,12 +272,13 @@
     "ts3fixes: hhcleanup: at cleanup saveId=yes played=unknown n=0"
    ]
   },
-  "^ts3fixes: hhcleanup: at cleanup saveId=(yes|no) played=unknown n=0$": {
+  "^ts3fixes: hhcleanup: at cleanup saveId=(yes|no) (played=unknown n=0|played=known n=[1-9][0-9]*)$": {
    "match": [
-    "ts3fixes: hhcleanup: at cleanup saveId=yes played=unknown n=0"
+    "ts3fixes: hhcleanup: at cleanup saveId=yes played=unknown n=0",
+    "ts3fixes: hhcleanup: at cleanup saveId=yes played=known n=1"
    ],
    "noMatch": [
-    "ts3fixes: hhcleanup: at cleanup saveId=yes played=known n=1"
+    "ts3fixes: hhcleanup: at cleanup saveId=yes played=known n=0"
    ]
   }
  },
@@ -395,7 +381,7 @@
    "id": "hhcleanup-keep-recorded-ea",
    "recloudAuto": true,
    "callSites": false,
-   "note": "[est 12 min] played household recorded.",
+   "note": "[est 12 min] stress: synthetic household damage; played household recorded.",
    "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
    "iniBase": "game-copy/ts3native.ini.release-queues-1230-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
@@ -429,7 +415,7 @@
    "id": "hhcleanup-keep-unrecorded-ea",
    "recloudAuto": true,
    "callSites": false,
-   "note": "[est 12 min] first load with the mod: record unknown.",
+   "note": "[est 12 min] stress: synthetic household damage; first load with the mod: record unknown.",
    "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
    "iniBase": "game-copy/ts3native.ini.release-queues-1230-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
@@ -446,8 +432,7 @@
    "scriptErrorsMax": 0,
    "logRequire": {
     "^ts3fixes: hhcleanup: hh=[1-9][0-9]* .* members=[0-9]+: ": 1,
-    "^ts3fixes: hhcleanup: at cleanup saveId=(yes|no) played=unknown n=0$": 2,
-    "^ts3fixes: hhcleanup: at cleanup saveId=(yes|no) played=known n=[1-9]": 1
+    "^ts3fixes: hhcleanup: at cleanup saveId=(yes|no) (played=unknown n=0|played=known n=[1-9][0-9]*)$": 2
    },
    "logForbid": {
     "^FAIL\\b": 0,

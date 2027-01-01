@@ -20,7 +20,7 @@ namespace Sims3.SimIFace
     public class Route
     {
         public readonly List<Vector3[]> Legs = new List<Vector3[]>();   // a leg = its points; none = a path without nodes
-        public float Len;
+        public float Len; public uint RouteHandle;
         Vector3[] First { get { return Legs.Count == 0 ? new Vector3[0] : Legs[0]; } }
         public uint GetNumSegments() { return (uint)Math.Max(0, First.Length - 1); }
         public bool GetSegmentStartPoint(uint i, out Vector3 p) { p = new Vector3(); if (i >= GetNumSegments()) return false; p = First[i]; return true; }
@@ -69,7 +69,9 @@ namespace Ts3Fixes
         public class Boat : Vehicle { }
         public class Bicycle : Vehicle { }
         public class SimDesc { public ulong SimDescriptionId; }
-        public class Sim { public static Sim ActiveActor; public SimDesc SimDescription; public ObjId ObjectId; public SimRoutingComponent SimRoutingComponent = new SimRoutingComponent(); public Vector3 Position; public bool HasBeenDestroyed; }
+        public class InteractionInstance { public object Target; }
+        public class InteractionQueue { public List<InteractionInstance> InteractionList = new List<InteractionInstance>(); }
+        public class Sim { public static Sim ActiveActor; public SimDesc SimDescription; public ObjId ObjectId; public SimRoutingComponent SimRoutingComponent = new SimRoutingComponent(); public Vector3 Position; public bool HasBeenDestroyed; public InteractionQueue InteractionQueue; }
         public class Lot { public float X, Z; public float[] Box { get { return new float[] { X - 20, Z - 20, X + 20, Z + 20 }; } } }
         static class LotManager { public static Lot GetLotAtPoint(Vector3 p) { foreach (Lot l in sLots) if (CldDist(p, l) == 0) return l; return null; } }
         class PlAnchor { public Vector3 P; public double ExtraS; public bool Dest; }

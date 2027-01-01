@@ -1,0 +1,217 @@
+{
+ "note": "EA 1.69. Release proof for kCloudedRecloudKeep, kFarCareer and kCloudedKeepWeatherStone (all ship on), correctness only, NOT RUN. Audit before arming. Estimates: recloudkeep 9 min (7.2 min run of 2026-12-11 sv-pins-keep-vehicle), farcareer 20 min and keepstone 12 min (guesses, no recorded run).",
+ "gateBranch": "merge/clouding-final-1231",
+ "edition": "ea",
+ "rewind": "off",
+ "rewindReason": "one run per job from a new game",
+ "independentJobs": true,
+ "agentPackage": "game-copy/ts3agent.package.clfinal1231d-ea169",
+ "iniDiffOk": {
+  "ProbeSnap.CallSites": "harness: call-site coverage count (docs/133 s7), added by queue.ts",
+  "CrashReport.Enabled": "harness: crash record of a failed run, written only at a crash (docs/135), added by queue.ts",
+  "UserDiag.LinesPerPrefix": "harness: the shipped cap of 400 log lines per prefix would cut the per-lot lines the checks read; logging only"
+ },
+ "regexCases": {
+  "clouded: native fault": {
+   "match": [
+    "clouded: native fault 0xC0000005"
+   ],
+   "noMatch": [
+    "clouded: ok"
+   ]
+  },
+  "cloudedborn: .* threw": {
+   "match": [
+    "ts3fixes: cloudedborn: x threw"
+   ],
+   "noMatch": [
+    "ts3fixes: cloudedborn: ok"
+   ]
+  },
+  "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=differs": {
+   "match": [
+    "ts3fixes: recloud in lot=0x0908001F397A8970 census=differs"
+   ],
+   "noMatch": [
+    "ts3fixes: recloud in lot=0x0908001F397A8970 census=same"
+   ]
+  },
+  "^ts3fixes: keepkind: lot=0x[0-9A-F]{16} kind=[^ ]*vehicle[^ ]* kept=[1-9][0-9]* clouded=[1-9][0-9]* recloud$": {
+   "match": [
+    "ts3fixes: keepkind: lot=0x0908001F397A8970 kind=vehicle kept=2 clouded=40 recloud"
+   ],
+   "noMatch": [
+    "ts3fixes: keepkind: lot=0x0908001F397A8970 kind=- kept=2 clouded=40 recloud",
+    "ts3fixes: keepkind: lot=0x0908001F397A8970 kind=vehicle kept=2 clouded=40"
+   ]
+  },
+  "^ts3fixes: recloud: drop lot=0x[0-9A-F]{16} FAIL keep set lost": {
+   "match": [
+    "ts3fixes: recloud: drop lot=0x0908001F397A8970 FAIL keep set lost 1 of 2"
+   ],
+   "noMatch": [
+    "ts3fixes: recloud: drop lot=0x0908001F397A8970 ok"
+   ]
+  },
+  "^ts3fixes: settings on: (.*, )?kCloudedRecloudKeep(, |$)": {
+   "match": [
+    "ts3fixes: settings on: a, kCloudedRecloudKeep, b"
+   ],
+   "noMatch": [
+    "ts3fixes: settings on: a, kCloudedRecloudKeepX, b"
+   ]
+  },
+  "^ts3fixes: farcareer: detach sim=.+ job=.+ level=[1-9][0-9]* perf=-?[0-9.]+$": {
+   "match": [
+    "ts3fixes: farcareer: detach sim=Ann Doe job=Business level=3 perf=12.0"
+   ],
+   "noMatch": [
+    "ts3fixes: farcareer: state on=False"
+   ]
+  },
+  "^ts3fixes: settings on: (.*, )?kFarCareer(, |$)": {
+   "match": [
+    "ts3fixes: settings on: a, kFarCareer, b"
+   ],
+   "noMatch": [
+    "ts3fixes: settings on: a, kFarCareerX, b"
+   ]
+  },
+  "^ts3fixes: stonercl: lot=0x[0-9A-F]{16} stone=0x[0-9A-F]{16} fed kind=.*weather stone.* answer recloud: recloud out lot=0x": {
+   "match": [
+    "ts3fixes: stonercl: lot=0x0908001F397A8970 stone=0x0908001F397A8970 fed kind=weather stone answer recloud: recloud out lot=0x0908001F397A8970"
+   ],
+   "noMatch": [
+    "ts3fixes: stonercl: lot=0x0908001F397A8970 stone=0x0908001F397A8970 fed kind=weather stone"
+   ]
+  },
+  "^ts3fixes: stonercl: ERROR": {
+   "match": [
+    "ts3fixes: stonercl: ERROR 2 weather stones"
+   ],
+   "noMatch": [
+    "ts3fixes: stonercl: back none"
+   ]
+  },
+  "^ts3fixes: settings on: (.*, )?kCloudedKeepWeatherStone(, |$)": {
+   "match": [
+    "ts3fixes: settings on: a, kCloudedKeepWeatherStone, b"
+   ],
+   "noMatch": [
+    "ts3fixes: settings on: a, kCloudedKeepWeatherStoneX, b"
+   ]
+  }
+ },
+ "jobs": [
+  {
+   "id": "proof3-recloudkeep",
+   "note": "Natural. Proof: a keepkind line with vehicle and recloud, only a keep re-cloud writes it (switch off: the lot is refused and stays loaded).",
+   "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
+   "iniBase": "game-copy/ts3native.ini.release-queues-1230-ea169",
+   "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
+   "releaseDefaults": true,
+   "noiseCheck": false,
+   "rewind": false,
+   "save": "menu",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "scriptErrorsMax": 0,
+   "timeoutMin": 75,
+   "recloudAuto": true,
+   "ini": {
+    "UserDiag.LinesPerPrefix": 8000,
+    "Startup.DxDiagCache": 0
+   },
+   "run": {
+    "repro": "proof3-recloudkeep-sv"
+   },
+   "clearUserDirs": [
+    "ts3native/lw/clouded/skip"
+   ],
+   "logRequire": {
+    "^ts3fixes: settings on: (.*, )?kCloudedRecloudKeep(, |$)": 1,
+    "^ts3fixes: keepkind: lot=0x[0-9A-F]{16} kind=[^ ]*vehicle[^ ]* kept=[1-9][0-9]* clouded=[1-9][0-9]* recloud$": 1
+   },
+   "logForbid": {
+    "clouded: native fault": 0,
+    "cloudedborn: .* threw": 0,
+    "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=differs": 0,
+    "^ts3fixes: recloud: drop lot=0x[0-9A-F]{16} FAIL keep set lost": 0
+   }
+  },
+  {
+   "id": "proof3-farcareer",
+   "note": "Stress: forced far take, forced job where needed, 4 sim days aged, go-live by camera. Proof: detach line, then the repro's aged shifts/pay, reattach and end counters; with kFarCareer off nothing is detached and the pick step fails.",
+   "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
+   "iniBase": "game-copy/ts3native.ini.release-queues-1230-ea169",
+   "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
+   "releaseDefaults": true,
+   "noiseCheck": false,
+   "rewind": false,
+   "save": "menu",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "scriptErrorsMax": 0,
+   "timeoutMin": 100,
+   "recloudAuto": true,
+   "ini": {
+    "UserDiag.LinesPerPrefix": 8000,
+    "Startup.DxDiagCache": 0
+   },
+   "run": {
+    "repro": "farcareer-bp"
+   },
+   "clearUserDirs": [
+    "ts3native/lw/clouded/skip"
+   ],
+   "logRequire": {
+    "^ts3fixes: settings on: (.*, )?kFarCareer(, |$)": 1,
+    "^ts3fixes: farcareer: detach sim=.+ job=.+ level=[1-9][0-9]* perf=-?[0-9.]+$": 1
+   },
+   "logForbid": {
+    "clouded: native fault": 0,
+    "cloudedborn: .* threw": 0,
+    "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=differs": 0
+   }
+  },
+  {
+   "id": "proof3-keepstone",
+   "note": "stress/cheat (Seasons stone, moved by hand to Maywood Glen; no household check). Proof: the stone lot's keep re-cloud goes out and the same stone stays live; switch off: no stonercl line.",
+   "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
+   "iniBase": "game-copy/ts3native.ini.release-queues-1230-ea169",
+   "fixesPackage": "game-copy/ts3fixes.package.clfinal1231d-ea169",
+   "releaseDefaults": true,
+   "noiseCheck": false,
+   "rewind": false,
+   "save": "menu",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "scriptErrorsMax": 0,
+   "timeoutMin": 75,
+   "recloudAuto": true,
+   "ini": {
+    "UserDiag.LinesPerPrefix": 8000,
+    "Startup.DxDiagCache": 0
+   },
+   "run": {
+    "repro": "proof3-keepstone-sv"
+   },
+   "clearUserDirs": [
+    "ts3native/lw/clouded/skip"
+   ],
+   "logRequire": {
+    "^ts3fixes: settings on: (.*, )?kCloudedKeepWeatherStone(, |$)": 1,
+    "^ts3fixes: stonercl: lot=0x[0-9A-F]{16} stone=0x[0-9A-F]{16} fed kind=.*weather stone.* answer recloud: recloud out lot=0x": 1
+   },
+   "logForbid": {
+    "clouded: native fault": 0,
+    "cloudedborn: .* threw": 0,
+    "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=differs": 0,
+    "^ts3fixes: stonercl: ERROR": 0
+   }
+  }
+ ]
+}

@@ -1,7 +1,7 @@
 {
  "note": "Steam, runs on the Alienware after the final set. NOT ARMED, NOT RUN: every build pin is OPEN. RetryRefs runs only on Steam 1.67 (EA holds the short lot earlier). Correctness only: forced short first load, retry with kCloudedRetryRefs, save, reload.",
  "rewind": "off",
- "agentPackage": "OPEN",
+ "agentPackage": "game-copy/ts3agent.package.OPEN",
  "regexCases": {
   "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
    "match": [

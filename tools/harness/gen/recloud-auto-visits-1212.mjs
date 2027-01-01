@@ -96,6 +96,19 @@ const repros = [
   R('recloud-auto-visits-sv-ctl', 'Control of recloud-auto-visits-sv with both trigger switches off: same trips and minimum waits.', 'the visited lots stay loaded, no trigger start', visits(false)),
   R('recloud-auto-homes-sv', 'Occupied home 559 m from the Alto home: the household visits and leaves, the only resident is away, the home goes out, she returns and enters; save, reload.', 'home out with nobody there, loaded when the resident is back, recloud status differs 0', homes),
   R('recloud-auto-homesave-sv', 'As recloud-auto-homes-sv, but saved and reloaded while the home (and the suburban park) are out.', 'the save brings both lots back, no object of the home lost, no Sim gone, recloud status differs 0', homeSave)];
+// recloud-auto-visits-sv: edits made to repros.json by hand after generation (other-Sims import, dialog window, record waits)
+{
+  const sv = structuredClone(repros[0]), at = (u, v) => { u.until = Object.fromEntries(Object.entries(u.until).flatMap(([k, x]) => k === "maxS" ? [["sameMaxS", v], [k, x]] : [[k, x]])); };
+  const { id, ...tail } = sv;
+  const K = 'reload equal [0-9]+ (differs [1-9]|differs [0-9]+ pending 0 )';
+  tail.regexCases = { [K]: { match: ['recloud: status out 1 reload equal 2 differs 0 pending 0 damaged 0', 'recloud: status out 1 reload equal 1 differs 1 pending 2 damaged 0'], noMatch: ['recloud: status out 1 reload equal 2 differs 0 pending 1 damaged 0 pose equal 1 differs 1'] }, ...tail.regexCases };
+  tail.steps[1].args.seconds = 900;
+  at(tail.steps[0], 290); at(tail.steps[2], 800); at(tail.steps[24], 800);
+  const s = tail.steps[30];
+  s.until = { cmd: s.cmd, args: s.args, all: [{ path: '', matches: K }], everyS: 5, sameMaxS: 210, maxS: 240 };
+  const n = s.note; delete s.note; s.note = n;
+  repros[0] = { id, switches: ['cloudedrecloudlotids'], ...tail };
+}
 const ids = new Set(repros.map(r => r.id)), old = all.filter(e => ids.has(e.id));
 const fmt = o => ',' + EOL + JSON.stringify(o, null, 2).split('\n').map(l => '  ' + l).join(EOL);
 const rest = old.reduce((t, e) => t.replace(fmt(e), () => ''), rpText);   // regenerate in place: the old entries go first

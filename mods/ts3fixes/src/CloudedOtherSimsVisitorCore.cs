@@ -31,3 +31,8 @@ namespace Ts3Fixes
         }
     }
 }
+// mutant: ["household visitor sent out","if (household) return \"household\";",""]
+// mutant: ["seen visitor sent out","if (seen) return \"seen\";",""]
+// mutant: ["visitor to an unloaded lot","if (!loaded) return false;",""]
+// mutant: ["draws without limit","return any && tries < kDraws;","return any;"]
+// mutant: ["second exit in the hour","minutesSince < kExitGapMin","minutesSince < 0"]

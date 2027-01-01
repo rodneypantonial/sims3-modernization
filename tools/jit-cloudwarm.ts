@@ -20,7 +20,8 @@ const argv = process.argv.slice(2);
 const arg = (k: string, d = '') => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
 
 // our clouding source files (by file name prefix); the methods and nested classes they declare are the roots on our side
-export const OUR_FILES = /^(Clouded|Recloud|UnloadDesim|SliceQueue|RabbitHole|ComboRabbitHole)\w*\.cs$/;
+// far Sims / far events (NPC party) / de-sim refs and the ErrorTrap clouding hooks too; repro, check and oracle files never run in play
+export const OUR_FILES = /^(?!\w*(Repro|Checks|Oracle))(Clouded|Recloud|UnloadDesim|SliceQueue|RabbitHole|ComboRabbitHole|Desim|ErrorTrapCloud|Far(?=[A-Z]))\w*\.cs$/;
 // EA's side reached by EA's own page-in path, not from our code: object init and startup, LotManager, Lot load paths, footprint
 // and routing registration called from script
 export const EA_ROOTS = /^Sims3\.Gameplay\.Core\.LotManager::|^Sims3\.Gameplay\.Core\.Lot::(\w*Load\w*|OnStartup|OnCreation|\w*Footprint\w*|\w*Rout\w*|\w*Portal\w*|AddToWorld|RemoveFromWorld)\(|::(OnStartup|OnCreation|OnLoad|PostLoad|OnWorldLoadFinished)\(/;
@@ -303,6 +304,7 @@ function selfCheck() {
   const d = declared('public static partial class Fixes {\n  class SpiWant { }\n  static bool CloudedPageIn(ulong id) {\n  internal static List<int> Pick<T>(T x) {\n  if (Foo(1)) return;\n');
   ok(d.classes.has('SpiWant') && d.classes.has('Fixes') && d.methods.has('CloudedPageIn') && d.methods.has('Pick') && !d.methods.has('Foo'), 'declared: classes and methods, not calls');
   ok(OUR_FILES.test('CloudedSliced.cs') && OUR_FILES.test('UnloadDesimCore.cs') && !OUR_FILES.test('Fixes.cs'), 'OUR_FILES');
+  ok(['FarSimT4.cs', 'FarEventNpcParty.cs', 'DesimRefs.cs', 'ErrorTrapCloud.cs'].every(f => OUR_FILES.test(f)) && !['FarthestPick.cs', 'FarReproCore.cs', 'FarObjChecks.cs', 'FarFo6Oracle.cs'].some(f => OUR_FILES.test(f)), 'OUR_FILES far / de-sim');
   ok(EA_ROOTS.test('Sims3.Gameplay.Core.LotManager::GetLot(ulong)') && EA_ROOTS.test('Sims3.Gameplay.Objects.Foo::OnStartup()') && EA_ROOTS.test('Sims3.Gameplay.Core.Lot::OnLoad()')
     && !EA_ROOTS.test('Sims3.Gameplay.Core.Lot::GetSims()') && !EA_ROOTS.test('Sims3.Gameplay.Objects.Foo::OnStartupHelper()'), 'EA_ROOTS');
   const h = header([{ key: 'Fixes.A', size: 2, sha: 'ab'.repeat(32), at: 0, dll: 'x' }], [], 'n');

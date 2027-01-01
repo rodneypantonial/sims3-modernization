@@ -3034,9 +3034,13 @@ namespace Ts3Fixes
                 case "cloudedresortguests": return Instantiator.kCloudedResortGuests;  // CloudedResortGuests.cs
                 case "cloudedrecloudfarroute": return Instantiator.kCloudedRecloudFarRoute;  // CloudedRecloud.cs
                 case "cloudedtakeoutenddefer": return Instantiator.kCloudedTakeoutEndDefer;  // CloudedRecloud.cs
+                case "cloudedrecloudlotids": return Instantiator.kCloudedRecloudLotIds;  // CloudedRecloud.cs
+                case "cloudedrecloudpageslice": return Instantiator.kCloudedRecloudPageSlice;  // CloudedRecloud.cs
+                case "cloudedrecloudstaticsslice": return Instantiator.kCloudedRecloudStaticsSlice;  // CloudedRecloud.cs
                 case "cloudedrecloudgapdetach": return Instantiator.kCloudedRecloudGapDetach;  // CloudedRecloud.cs
                 case "cloudedownpage": return Instantiator.kCloudedOwnPage;  // CloudedPwAdapter.cs
                 case "cloudedownpageshadow": return Instantiator.kCloudedOwnPageShadow;  // CloudedPwAdapter.cs
+                case "cloudedrecloudcagedpets": return Instantiator.kCloudedRecloudCagedPets;  // CloudedRecloud.cs
                 case "cloudedrecloudmarkerlast": return Instantiator.kCloudedRecloudMarkerLast;  // CloudedRecloud.cs
                 case "clouddesimtied": return Instantiator.kCloudedDesimTied;  // FarSimRebuild.cs
                 case "desimrefs": return Instantiator.kDesimRefs;  // DesimRefs.cs: removed NPC bodies leave EA's exited situations and ownerless wish timers
@@ -3049,6 +3053,8 @@ namespace Ts3Fixes
                 case "farsimoccult": return Instantiator.kFarSimOccult;  // FarSimWho.cs: ON lets occults and aliens go far
                 case "recloudrefusalrelease": return Instantiator.kRecloudRefusalRelease;  // FarTake.cs UhRefused: a final re-cloud refusal gives the lot's far takes back
                 case "unloaddesimhomewake": return Instantiator.kUnloadDesimHomeWake;  // FarSimT4.cs Ft4Frame: a held clouding take whose home is in wakes (gap2-rerun4, docs/405 §23), off
+                case "cloudedscanfull": return Instantiator.kCloudedScanFull;  // ScanOnce.cs: A/B only, on = the old full reads in the visitor, recloud and far-wake scans
+                case "farwakeslice": return Instantiator.kFarWakeSlice;  // FarSimT4.cs Ft4Frame: far held Sims checked one frame in 8
                 case "unloaddesimfarwake": return Instantiator.kUnloadDesimFarWake;  // FarSimT4.cs Ft4Frame + FarTake.cs: clouding takes wake on the clouding radius (docs/410 S3)
                 case "unloaddesimfarblock": return Instantiator.kUnloadDesimFarBlock;  // FarTake.cs UhTick: taken visitors held at home (docs/410 S4); OFF: S4 needs a liveness check (docs/1002 G4)
                 case "householdtargets": return Instantiator.kHouseholdTargets;  // CloudedRecloud.cs HwIdLot, CloudedSaveLoad.cs CslStage, CareerLogic.cs
@@ -3066,6 +3072,8 @@ namespace Ts3Fixes
                 case "cloudedcreatedetect": return Instantiator.kCloudedCreateDetect;  // CloudedCreate.cs: root creation detector for clouded lots (docs/370 §49), off
                 case "cloudedleftovers": return Instantiator.kCloudedLeftovers;  // CloudedLeftovers.cs (docs/2016 part 3, Rodney 2026-12-24)
                 case "cloudedownedhold": return Instantiator.kCloudedOwnedHold;  // CloudedOwnedHold.cs (docs/2016): household-owned objects keep their lot in
+                case "cloudedlotevents": return Instantiator.kCloudedLotEvents;  // CloudedLotEvents.cs (docs/2014): public page-in / page-out events for other mods
+                case "cloudedmodbought": return Instantiator.kCloudedModBought;  // CloudedModBought.cs (docs/2015): page-in objects to mods' kBoughtObject listeners
                 case "cloudedborn": return Instantiator.kCloudedBorn;  // CloudedBorn.cs: born-paged mark and fill (docs/370 P2)
                 case "cloudedcatchup": return Instantiator.kCloudedCatchUp;  // CloudedCatchUp.cs: page-in catch-up of per-object sim time (docs/370 sec. 54)
                 case "cloudedrecloudauto": return Instantiator.kCloudedRecloudAuto;  // docs/416 in-play trigger
@@ -3074,7 +3082,10 @@ namespace Ts3Fixes
                 case "cloudedrecloudhomes": return Instantiator.kCloudedRecloudHomes;  // docs/416 sec. 6: the trigger may take NPC homes too
                 case "cloudedrecloudroutecross": return Instantiator.kCloudedRecloudRouteCross;  // docs/416 sec. 8
                 case "cloudedrecloudroutesample": return Instantiator.kCloudedRecloudRouteSample;  // docs/416 sec. 9
+                case "cloudedrecloudroutecancel": return Instantiator.kCloudedRecloudRouteCancel;
                 case "cloudedrecloudnpccancel": return Instantiator.kCloudedRecloudNpcCancel;
+                case "cloudedrecloudtiedcancel": return Instantiator.kCloudedRecloudTiedCancel;
+                case "cloudedrecloudmarine": return Instantiator.kCloudedRecloudMarine;
                 case "cloudedwholecheck": return Instantiator.kCloudedWholeCheck;
                 case "cloudedrecloud": return Instantiator.kCloudedRecloud;  // CloudedRecloud.cs: re-cloud on demand (docs/370 21), harness ops only in RC1
                 case "cloudedtokenprune": return Instantiator.kCloudedTokenPrune;  // TokenPrune.cs: epoch prune of dead re-cloud tokens, seen-set prune, world-quit clears (docs/370 §242)

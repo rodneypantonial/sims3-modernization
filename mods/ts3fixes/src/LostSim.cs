@@ -54,6 +54,11 @@ namespace Ts3Fixes
         // once per load, after UdReinstate: its makes are seen here as a CreatedSim
         static void LsPass()
         {
+            int cs = CsBegin();   // freeze limit (CloudedStep.cs)
+            try { LsPassRun(); } finally { CsEnd(cs, CloudedStepCore.kEvent, 0, 0); }
+        }
+        static void LsPassRun()
+        {
             if (!sLsTravel && !sLsMoving) sLsNames.Clear();
             if (!DiagLine("played: " + LostSimCore.LoadLine(sLsTravel, sLsMoving, PlayedSaveKey()))) return;
             if (!DiagSend(6, 0)) { SgNotice(LostSimCore.kDamaged); return; }

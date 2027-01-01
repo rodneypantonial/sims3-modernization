@@ -233,7 +233,7 @@ namespace Ts3Fixes
                 if (!TgFarCandidate(s, lot)) return false;
                 InteractionInstance run = s.InteractionQueue.GetCurrentInteraction();   // null until the head interaction reaches H1
                 Sims3.Gameplay.Abstracts.GameObject t = run == null ? null : run.Target as Sims3.Gameplay.Abstracts.GameObject;
-                return TpGateCore.QueuedTake(TgFarRule(s) == UnloadDesimCore.kTakeOk, t != null && (t == lot || t.LotCurrent == lot));
+                return TpGateCore.QueuedTake(TgFarRule(s) == UnloadDesimCore.kTakeOk && !DhKeeps(s), t != null && (t == lot || t.LotCurrent == lot));
             }
             catch (Exception) { return false; }
         }
@@ -360,7 +360,7 @@ namespace Ts3Fixes
         {
             SimDescription d = s.SimDescription;
             bool other = d != null && !IsPlayerSim(s) && FxDescScope(d) == FarScope.Other;
-            return UnloadDesimCore.TakeRule(other, false, other ? FsExcl(s) : 0, Ft4AgeOk(d), d != null && Ft4CareerOk(d), !TownieUnseen(s, null), !UhHoldStays(s));
+            return UnloadDesimCore.TakeRule(other, false, other ? LgTakeExclPeek(s, d) : 0, Ft4AgeOk(d), d != null && FbpCareerOk(d, true), !TownieUnseen(s, null), !UhHoldStays(s));   // as the take (FarTake.cs): an open beeper page is closed there, not a refusal
         }
 
         static string TgExclName(Sim s)

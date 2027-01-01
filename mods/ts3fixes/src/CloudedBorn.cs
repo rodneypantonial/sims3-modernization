@@ -396,14 +396,20 @@ namespace Ts3Fixes
         }
 
         static bool sCbNpcPickHooked;
+        static void CbWorldLoadedTimed(object sender, EventArgs e)   // freeze limit (CloudedStep.cs)
+        {
+            int cs = CsBegin();
+            try { CbWorldLoaded(sender, e); } finally { CsEnd(cs, CloudedStepCore.kEvent, 0, 0); }
+        }
+
         static void ApplyCloudedBorn()
         {
-            World.OnWorldLoadFinishedEventHandler -= CbWorldLoaded;
-            World.OnWorldLoadFinishedEventHandler += CbWorldLoaded;
+            World.OnWorldLoadFinishedEventHandler -= CbWorldLoadedTimed;
+            World.OnWorldLoadFinishedEventHandler += CbWorldLoadedTimed;
             World.OnWorldQuitEventHandler -= CbWorldQuit;
             World.OnWorldQuitEventHandler += CbWorldQuit;
-            LoadSaveManager.ObjectGroupLoaded -= BsGroupLoaded;   // docs/370 §64.5: the capture sentinel rides in the world-file reader
-            LoadSaveManager.ObjectGroupLoaded += BsGroupLoaded;
+            LoadSaveManager.ObjectGroupLoaded -= BsGroupLoadedTimed;   // docs/370 §64.5: the capture sentinel rides in the world-file reader
+            LoadSaveManager.ObjectGroupLoaded += BsGroupLoadedTimed;
             // live-swaps: CbLotHook 2   (the checker skips the assigned MoveIn result)
             sRsMoveInGate = Patch(typeof(Lot), "MoveIn", new Type[] { typeof(Household), typeof(bool) }, typeof(CbLotHook), "MoveInHook", "MoveInOrig");
             Patch(typeof(Lot), "MoveOut", new Type[] { typeof(Household) }, typeof(CbLotHook), "MoveOutHook", "MoveOutOrig");
@@ -673,10 +679,12 @@ namespace Ts3Fixes
             sSmPend.Clear();
             sCbEpoch++; RecSkipEnsureCore.Clear(); sCbHold = false; sCbListOwed = false; sCbListLate = false; sCbFreezeChecks = false; sCbWbData = -1; sCbMarkPending = false; sCbWorldStarted = false; UdReset(); RhReset();
             TkpWorldQuit();   // docs/370 §242 (cloudedtokenprune; off: only its own state): before RcWorldQuit drops the token maps
-            RcWorldQuit(); VgReset(); ScReset(); EvrReset(); SgShortReset(); SgSepReset(); LrReset(); /* only here: load-now fills the lists before CbWorldLoaded */ sSpRecs.Clear(); SpiReset(); BuReset(); BsReset(); TpWorldQuit(); CiEpReset();
+            RcWorldQuit(); OsReset(); VgReset(); ScReset(); EvrReset(); SgShortReset(); SgSepReset(); LrReset(); /* only here: load-now fills the lists before CbWorldLoaded */ sSpRecs.Clear(); SpiReset(); BuReset(); BsReset(); TpWorldQuit(); CiEpReset();
             sCbChecks.Clear(); sCbEnsureHeld.Clear(); sCbJudgeLate.Clear(); sCbEnsureBase.Clear(); sCbEnsureList.Clear(); sCslNoReader.Clear(); sCbKept.Clear(); sCbKeepLive.Clear(); sCbReplayKept.Clear(); sCbLedger.Clear(); sCbArch.Clear(); sCbWbdOurs.Clear(); sCbWbdForeign.Clear(); sCbWbdPreAt.Clear(); sCbSitPreAt.Clear(); sCbWbdKept.Clear();   // §92: not at the next load
             CbWbdJReset();   // docs/389 N2
             sCbPlaced.Clear();   // §104 R2b
+            LeReset();   // docs/2014 cloudedlotevents: queued events end with their world
+            CmbReset();   // docs/2015 cloudedmodbought
             MpReset();   // docs/376 §11.12 GC-11
             sCbTransient.Clear();   // §165 A/D
             CslDrop();   // docs/370 §10.1: a held save load ends with its world
@@ -697,7 +705,7 @@ namespace Ts3Fixes
 
         static ulong sCbMarkGuid;   // the game the mark lists below belong to; refreshed at each save
         static ulong CbGameGuid() { try { return LoadSaveManager.GetCurrentGameGuid(); } catch (Exception) { return 0; } }
-        static void CbMarkDataClear() { sCbMarkClasses.Clear(); sCbMarkIds.Clear(); sCbMarkLv.Clear(); sCbMarkOut.Clear(); sCbMarkNoScript.Clear(); sCbMarkGate.Clear(); CiMarkClear(); }
+        static void CbMarkDataClear() { sCbMarkClasses.Clear(); sCbMarkIds.Clear(); sCbMarkLv.Clear(); sCbMarkOut.Clear(); sCbMarkNoScript.Clear(); sCbMarkGate.Clear(); CiMarkClear(); sCbMsPar.Clear(); }
         static string sCbMarkWorld;   // the world file the mark lists were read from
         // The lists describe the world file's lots, so a new game on the same world keeps them: native keeps its skip list there and no
         // second mark runs. A load of another game's save must not be judged by them, nor another world (a reload of the same game keeps them)
@@ -721,7 +729,7 @@ namespace Ts3Fixes
             foreach (Lot l in LotManager.AllLots) if (l != null && !l.IsWorldLot) { first = l; break; }
             if (first == null || CloudedIc.Mark(0, Lo(first.LotId), Hi(first.LotId), 0, 0, 0, 0) != 0) return;
             sCbBornT0 = SimClock.CurrentTicks;   // §43.6: lots marked now are born from this clock on
-            sCbKeepLive.Clear(); CbMarkDataClear(); sCbMarkGuid = CbGameGuid(); sCbMarkWorld = World.GetWorldFileName(); CbSnapClear(); sCbPageIn.Clear(); FpClear(); sCbMsPar.Clear(); sTsHeld.Clear();
+            sCbKeepLive.Clear(); CbMarkDataClear(); sCbMarkGuid = CbGameGuid(); sCbMarkWorld = World.GetWorldFileName(); CbSnapClear(); sCbPageIn.Clear(); FpClear(); sTsHeld.Clear();
             sCbSumKept = sCbSumHidden = sCbSumTwins = sCbSumUnpaired = sCbSumKeepLots = sCbSumProxy = sCbSumNpcHomes = sCbTravelKept = 0; sCbSumClasses.Clear();
             Cb2Reset();   // docs/370 §187: a new first mark drops the last one's deferred list
             HbBuildUnits();   // docs/370 §44 lever 2: port + houseboat units (kCloudedHouseboats; nothing when off)
@@ -1716,6 +1724,14 @@ namespace Ts3Fixes
                 if (tw == null || tw.HasBeenDestroyed || (tw.ActorsUsingMe != null && tw.ActorsUsingMe.Count > 0)) continue;
                 // the spot rule is loose: a copy that is held or holds things stays (a double at worst, never a lost object)
                 if (tw.InInventory || (tw.Inventory != null && !tw.Inventory.IsEmpty)) continue;
+                // the kept stone's effect is lost on a lot coming back: which of the two ids it hangs on just before the twin dies
+                try
+                {
+                    string kept = "FX" + w[i].ObjectId.Value.ToString("X16"), twin = "FX" + pair[i].ToString("X16");
+                    List<string> fx = RcCensus(id, null).FindAll(s => s.StartsWith(kept, StringComparison.Ordinal) || s.StartsWith(twin, StringComparison.Ordinal));
+                    CbDiag("cloudedborn: keep-twin fx lot=0x" + id.ToString("X16") + " kept=" + kept + " twin=" + twin + " [" + string.Join(",", fx.ToArray()) + "]");
+                }
+                catch (Exception x) { CbDiag("cloudedborn: keep-twin fx threw " + x.GetType().Name); }
                 try { CbDestroyGated(tw); } catch (Exception) { continue; }
                 sCiTwinDropped[pair[i]] = true;   // CiResPageIn: holders keep the original, never the destroyed copy
                 dropped.Add(tw.ObjectId); sCbKeepTwinDrops++;
@@ -1892,6 +1908,11 @@ namespace Ts3Fixes
         // page one born lot in and queue its check against the mark. True when the lot is in (or was not born).
         static bool CbPageIn(ulong id, string why)
         {
+            int cs = CsBegin();   // freeze limit (CloudedStep.cs): every caller, inside a frame or not
+            try { return CbPageInNow(id, why); } finally { CsEnd(cs, CloudedStepCore.kPageIn, id, 0); }
+        }
+        static bool CbPageInNow(ulong id, string why)
+        {
             // docs/370 §114: a sliced drop in progress ends before its lot pages in (not counted as ours). The page-in waits
             // RecloudCore.kFlushSettleUs: loaded in the flush's own call it gave 0 objects (rc -21, row kept, left=1), the next scan 694, so
             // one lot got two checks and census=differs (spawngate-repro-sv-1207, SV Central Park). false = not in yet, no backoff.
@@ -1919,7 +1940,7 @@ namespace Ts3Fixes
             }
             if (CbCount() <= 0 || CbIndex(id) < 0) { sCbAfterFlush.Done(id); SpiCancel(id); return true; }   // already whole: a queued entry is stale
             if (!spi && CslKeepLoaded(id, why)) return true;   // sec. 233: its saved objects are in and no reader is left: a load would be a second copy
-            if (!spi && (SgHold(id) || SgWait(id))) { SpiCancel(id); return false; }   // save guard: a second load would double what is in
+            if (!spi && (SgHold(id) || SgWait(id))) { SpiAskEnd(id, "failed:save-guard"); SpiCancel(id); return false; }   // save guard: a second load would double what is in
             int hbU = sHbPaging ? 0 : HbUnitBorn(id);
             if (hbU > 0) return HbPageUnit(id, hbU, why);   // docs/370 §44: a unit pages in whole, port lot first
             long t0 = CbNowUs();
@@ -1999,7 +2020,7 @@ namespace Ts3Fixes
                 if (k.Pc != null) k.Pc.Sg = (CbNowUs() - sg0) / 1000.0;
                 }
                 catch (Exception x) { SgThrew(id, "page-in end", x); }
-                sCbAfterFlush.Done(id);   // only now: a failed page-in stays queued
+                sCbAfterFlush.Done(id); SpiAskIn(id);   // only now: a failed page-in stays queued
                 sCbSettle.Remove(id); sCbFails.Remove(id); sCbBackoff.Remove(id); sCbChecks.Add(k);
                 RtIn(id, why);   // docs/416 sec. 6: minimum live time
                 try { FailMemoPageIn(id); } catch (Exception x) { SgThrew(id, "fail memo", x); }   // objfailmemo / poolfailmemo: the lot's objects are new
@@ -2213,6 +2234,7 @@ namespace Ts3Fixes
             // docs/370 §205: the travel save skips DisposeSaveHook; the barrier freezes here and stays frozen until World.OnWorldQuit
             public static uint SaveTravelHook()
             {
+                try { FarSaveFlush(); } catch (Exception) { } // as DisposeSaveHook: parked far objects are caught up before the world is written
                 return SbRun(true, "travel save", delegate { uint r = SaveTravelOrig(); SaveNamesLog("save"); return r; });
             }
             // v0.3.5 body of SaveTravelHook, kept for saves with a Sim asleep in it (SsRemap lands the frame here by IL checksum; docs/1021 §5)
@@ -2323,10 +2345,14 @@ namespace Ts3Fixes
                 sCbChecks.RemoveAt(i);
                 PcChecks(pk, pt); pk = null;
                 bool judged = true;   // rc1219 C2: false = CbEnsureLate judges it and queues these two then
-                try { judged = CbFinish(k, lot); } catch (Exception x) { SgFinishThrew(k, x); }
+                CmbNote(k.Id);   // docs/2015 cloudedmodbought: a re-clouded lot's dropped ids, before RcFinish forgets them
+                int csf = CsBegin();
+                sCbFinishing = k.Id; try { judged = CbFinish(k, lot); } catch (Exception x) { SgFinishThrew(k, x); } finally { CsEnd(csf, CloudedStepCore.kFinish, k.Id, 0); } sCbFinishing = 0;
                 FevShown(k.Id);   // far events: a lot shown without staging resumes its event
                 if (!judged) continue;
                 MpQueue(k.Id, lot);   // docs/376 §11.12 GC-11: mods see the paged-in objects, spread over ticks (off unless kCloudedModPlaced)
+                CmbQueue(k.Id, lot);   // docs/2015 cloudedmodbought: mod kBoughtObject listeners see the new objects, spread over ticks
+                if (lot != null) LeQueue(k.Id, true);   // docs/2014 cloudedlotevents: CloudedLots.LotPagedIn on the next tick
                 SmLateRun(k.Id, "finish");   // docs/370 sec. 200: M18 again once the lot's script objects exist (after MpQueue: cloudedmodplaced selftest pins CbFinish then MpQueue)
                 MuDue();   // a mummy row of this lot can be given back now
             }
@@ -2675,7 +2701,7 @@ namespace Ts3Fixes
             long pf1 = CbNowUs();
             // a lot re-clouded this session: checked against its census at re-cloud, not the world-file mark (CloudedRecloud.cs)
             sCbJudgeLate.Remove(id);   // a newer check of this lot judges for itself
-            if (RcIsOut(id)) { sCbKept.Remove(id); TsAfter(id); RcFinish(k, lot); long pfr = CbNowUs(); PcFinish(k, pf0, pf1, pfr, pfr); if (lot != null) Ft4Orphans(lot, "page-in"); return true; }   // re-cloud check = reattach + census, then the §54.3 catch-up from the page-out clock (RcFinish)
+            if (RcIsOut(id)) { sCbKept.Remove(id); TsAfter(id); sPcRcCensusAt = 0; RcFinish(k, lot); long pfr = CbNowUs(); PcFinish(k, pf0, pf1, sPcRcCensusAt > 0 ? sPcRcCensusAt : pfr, pfr); if (lot != null) Ft4Orphans(lot, "page-in"); return true; }   // re-cloud check = reattach + census, then the §54.3 catch-up from the page-out clock (RcFinish)
             // rc1219 C2: a lot EA's ensure still holds (its objects' scripts not started at the check ceiling) is judged by CbEnsureLate
             // once ready (or after kJudgeLateLooks looks, or at a save); judged now its census misses what the start-up creates
             if (!CloudedCore.JudgeDue(lot == null || !sCbEnsureHeld.ContainsKey(id), sSaveBarrier, 0))
@@ -2695,6 +2721,8 @@ namespace Ts3Fixes
             long t = CbNowUs();
             try { CbJudge(k, lot, t, t); } catch (Exception x) { SgFinishThrew(k, x); }
             MpQueue(k.Id, lot);
+            CmbQueue(k.Id, lot);
+            if (lot != null) LeQueue(k.Id, true);   // docs/2014: a lot whose judgement was delayed is back now
             SmLateRun(k.Id, "finish");
             MuDue();   // a mummy row of this lot can be given back now
         }
@@ -2790,7 +2818,7 @@ namespace Ts3Fixes
             if (CbCount() <= 0) return;
             List<ulong> ids = new List<ulong>();
             for (int i = 0; i < CloudedIc.Count(); i++) ids.Add(CloudedIc.Id(i));
-            int ep = sCbEpoch;
+            int ep = sCbEpoch, cs = CsBegin();   // a throw leaves it open: the next root frame clears it
             foreach (ulong id in ids)
             {
                 if (ep != sCbEpoch) break;
@@ -2804,6 +2832,7 @@ namespace Ts3Fixes
                 catch (Sims3.SimIFace.ResetException) { throw; }
                 catch (Exception x) { ShortcutLog("cloudedborn: " + why + " page-in lot 0x" + id.ToString("X16") + " threw " + x.GetType().Name); }   // the other lots still load
             }
+            CsEnd(cs, CloudedStepCore.kPageAll, 0, 0);
         }
 
         // docs/370 §60 B4: page in every born lot EA's venue placement can target (CloudedCore.EpVenueTargets), before EA reads it.
@@ -2972,12 +3001,17 @@ namespace Ts3Fixes
 
         static void CbFirst(Lot lot, string why)
         {
+            int cs = CsBegin();
+            try
+            {
             FpoFirst(lot, why);   // docs/399 sec. 10.2 O3-a: a lot in F is given back live before the reader changes it (F lots are not clouded: before the CbCount gate)
             if (lot != null) SpiActivate(lot.LotId, "sync");   // also for the last clouded lot: its row is gone, its objects are still hidden
             if (lot == null || CbCount() <= 0) return;
             SpiActivate(lot.LotId, "sync");   // docs/384: a reader that needs the lot now (move-in, real estate) sees it whole
             try { if (CbIndex(lot.LotId) >= 0 && CbPageIn(lot.LotId, why)) PatchCounters()[6007]++; }
             catch (Exception x) { ShortcutLog("cloudedborn: " + why + " threw " + x.GetType().Name); }
+            }
+            finally { CsEnd(cs, CloudedStepCore.kFirst, lot == null ? 0 : lot.LotId, 0); }
         }
 
         // the live must-load scan (once a second): lots whose live facts are not cloudable go to sCbMust
@@ -3117,6 +3151,7 @@ namespace Ts3Fixes
             RcStep();   // a queued harness re-cloud (docs/370 §29), before the fill: it needs no born lot left
             if (rt0 != 0) RtJobCost(CbNowUs() - rt0); ScCost(sc0);
             RtStep();   // docs/416: the in-play re-cloud trigger reads its ended job, else may queue the next one
+            TrStep();   // cloudedrecloudtiedcancel: give back a cancelled visit (docs/handoff/tied-resume-0101.md)
             OsStep();   // docs/12392: the other Sims leave a far unseen lot (off: one bool)
             MuStep();   // tomb mummies waiting in a row come back; not under the other-Sims switch
             RvStep();   // docs/12387: visitor counter, read-only (off: one bool)
@@ -3124,7 +3159,7 @@ namespace Ts3Fixes
             PcFrame(tickMs);   // docs/384 §7: frame times for the f0 window and the 10 frames after a finished page-in
             FevStageStep();   // FarEvent.cs: one guest body a frame while a lot is staged
             SpiRevealAtUnpause();   // docs/384 §13.2: lots loaded in a pause come back in the first unpaused frame
-            if (sCbChecks.Count > 0 && !sCbFreezeChecks) { sCdOwn++; try { CbRunChecks(); } finally { sCdOwn--; } }   // also after the last born lot is in; replays are our own ops (§49)
+            if (sCbChecks.Count > 0 && !sCbFreezeChecks) { int cs = CsBegin(); CrsBegin(); sCdOwn++; try { CbRunChecks(); } finally { sCdOwn--; CrsEnd(); } CsEnd(cs, CloudedStepCore.kChecks, 0, 0); }   // also after the last born lot is in; replays are our own ops (§49)
             FevShownStep();   // FarEvent.cs: Resume in the frame of the reveal
             if (sCbEnsureHeld.Count > 0) { sCdOwn++; try { CbEnsureLate("step", false); } finally { sCdOwn--; } }   // sec. 233: held lots asked again (objects it makes are ours)
             long mt0 = CbNowUs();
@@ -3136,6 +3171,8 @@ namespace Ts3Fixes
             RhHhTick();   // docs/370 sec. 74 household commute log + late-wait record (no-op when off)
             FcL1LoadRepair();   // once per world, before UdTick's first detach (FarCareerL1.cs)
             UdTick();   // docs/370 §42 walk-offs in flight
+            LeStep();   // docs/2014 cloudedlotevents: queued LotPagedIn / LotPagedOut, outside the checks and the drop
+            CmbStep();   // docs/2015 cloudedmodbought: page-in objects to mod kBoughtObject listeners (budgeted like MpStep)
             MpStep();   // docs/376 §11.12 GC-11 mod placed-in-lot replay (off unless kCloudedModPlaced)
             SgStep();   // docs/370 §106 spawn gate, class B creates (off unless kCloudedSpawnGate)
             Cb2Step();   // docs/370 §187 second mark pass once the household is known (off unless kCloudedSecondMark)
@@ -3247,9 +3284,11 @@ namespace Ts3Fixes
                         long now = CbNowUs();
                         double tickMs = (now - last) / 1000.0;
                         last = now;
+                        int cs = CsRoot();   // freeze limit (CloudedStep.cs): the whole frame, several lots in one tick included
                         CbListStep(now);
                         try { CbStep(tickMs); }
                         catch (Exception x) { ShortcutLog("cloudedborn: step threw " + x.GetType().Name + ": " + x.Message); }
+                        finally { CsEnd(cs, CloudedStepCore.kFrame, 0, 0); }
                         SaveSleep(0);
                     }
                 }
@@ -3267,6 +3306,7 @@ namespace Ts3Fixes
             if (op == "catchuprecloud") op = "recloud:0x" + sCxPick.ToString("X16");   // docs/clouded-mutations-objtime.md §4 repro: re-cloud the catch-up pick
             if (op.StartsWith("walk-")) return WsCheck(op);
             if (op == "fading") return UdFadingCheck();
+            if (op.StartsWith("stepstall:")) return CsStall(op.Substring(10));   // test only: makes the step-limit verdict FAIL (CloudedStep.cs)
             sVcHarness = true;   // only the harness calls this: desim-return's makes get a body watch
             if (op != null && op.StartsWith("visitorclear make ")) return VcMake(op.Substring(18));   // docs/12387 (test only)
             if (op == "visitorclear oldwindow") { sDrWindowOld = true; return VcSay("visitorclear oldwindow: set"); }
@@ -3836,6 +3876,14 @@ namespace Ts3Fixes
             public static Lot NpcPickOrig(LotManager.LotPredicate predicate) { return null; } // receives the original body
 
             public static Lot ChooseLotHook(List<Lot> candidates, Sim sim, string confirmText, bool doFundsCheck)
+            {
+                int cs = CsBegin();
+                try { if (candidates != null) foreach (Lot l in new List<Lot>(candidates)) CbFirst(l, "real estate"); }
+                finally { CsEnd(cs, CloudedStepCore.kChooseLot, 0, candidates == null ? 0 : candidates.Count); }   // before EA's dialog, which sleeps
+                return ChooseLotOrig(candidates, sim, confirmText, doFundsCheck);
+            }
+            // ChooseLotHook as released up to v0.3.7, kept unused: a Sim saved asleep in it lands here by its IL checksum (docs/1021). Do not change.
+            public static Lot ChooseLotHook_v037(List<Lot> candidates, Sim sim, string confirmText, bool doFundsCheck)
             {
                 if (candidates != null) foreach (Lot l in new List<Lot>(candidates)) CbFirst(l, "real estate");
                 return ChooseLotOrig(candidates, sim, confirmText, doFundsCheck);

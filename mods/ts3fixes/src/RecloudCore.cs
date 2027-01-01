@@ -117,6 +117,69 @@ namespace Ts3Fixes
             return kHousehold; // chain too long or a cycle: unknown scope
         }
 
+        // id is in the vector, or its inventory / slot-parent chain reaches a vector object: only these can be paged or kept
+        public static bool Linked(ulong id, Dictionary<ulong, PageNode> nodes)
+        {
+            PageNode n;
+            for (int hop = 0; hop <= kMaxHops && nodes.TryGetValue(id, out n); hop++)
+            {
+                if (n.InVector) return true;
+                id = n.InvOwner != 0 ? n.InvOwner : n.Parent;
+                if (id == 0) return false;
+            }
+            return false;
+        }
+
+        // the rest gets no entry: RcSeed reads a missing id as household (a token), the same as any kind but paged
+        public static Dictionary<ulong, int> ClassifyLinked(Dictionary<ulong, PageNode> nodes)
+        {
+            Dictionary<ulong, int> r = new Dictionary<ulong, int>();
+            foreach (ulong id in nodes.Keys) if (Linked(id, nodes)) r[id] = Classify(id, nodes);
+            return r;
+        }
+
+        // docs/12391: a child on a bone or a non-containment slot is on no list RecheckWalk reads; only its own parent link names it
+        public static bool ChildOfPage(ulong parent, Dictionary<ulong, bool> vec, Dictionary<ulong, int> firstKinds) { return vec.ContainsKey(parent) || firstKinds.ContainsKey(parent); }
+
+        public delegate bool PageRead(ulong id, out PageNode node);   // false: no live object
+        public delegate void PageHolds(ulong id, List<ulong> into);   // appends id's slot children and inventory items
+
+        // the commit's fresh read: the seeds (vector, lot ids) and the first read's linked ids, up every inventory / parent chain,
+        // and down into whatever a vector or first-linked object holds now
+        public static Dictionary<ulong, PageNode> RecheckWalk(List<ulong> seeds, Dictionary<ulong, int> firstKinds, PageRead read, PageHolds holds)
+        {
+            Dictionary<ulong, PageNode> r = new Dictionary<ulong, PageNode>();
+            List<ulong> todo = new List<ulong>(firstKinds.Keys);
+            todo.AddRange(seeds);
+            for (int i = 0; i < todo.Count; i++)
+            {
+                ulong id = todo[i];
+                PageNode n;
+                if (id == 0 || id == ulong.MaxValue || r.ContainsKey(id) || !read(id, out n)) continue;
+                r[id] = n;
+                todo.Add(n.InvOwner != 0 ? n.InvOwner : n.Parent);
+                if (n.InVector || firstKinds.ContainsKey(id)) holds(id, todo);
+            }
+            return r;
+        }
+
+        // lines the two reads disagree on; anything but 0 refuses the commit
+        public static int PageDiff(List<string> first, List<string> now) { return Missing(first, now).Count + Missing(now, first).Count; }
+
+        // one line per linked object; the commit compares the lines of the sliced read with a fresh one
+        public static List<string> PageLines(Dictionary<ulong, int> kinds, Dictionary<ulong, PageNode> nodes, Dictionary<ulong, uint> slots)
+        {
+            List<string> r = new List<string>();
+            foreach (KeyValuePair<ulong, int> e in kinds)
+            {
+                PageNode n = nodes[e.Key];
+                uint slot;
+                slots.TryGetValue(e.Key, out slot);
+                r.Add(e.Key.ToString("X16") + ":" + e.Value + ":" + n.InvOwner.ToString("X16") + ":" + n.Parent.ToString("X16") + ":" + slot);
+            }
+            return r;
+        }
+
         public static Dictionary<ulong, int> ClassifyAll(Dictionary<ulong, PageNode> nodes)
         {
             Dictionary<ulong, int> r = new Dictionary<ulong, int>();
@@ -560,6 +623,71 @@ namespace Ts3Fixes
             }
             return null;
         }
+        // docs/370 task lots: why one object's script task refuses its lot (step A census, step B gate). parent: 1 bird cage, 2 other
+        // EA pet terrarium, 0 none. once = Task or OneShot execute type; ea = the runtime type is from EA's gameplay assemblies.
+        public const int kTkCage = 0, kTkTerrarium = 1, kTkLoose = 2, kTkMarine = 3, kTkMod = 4, kTkOnce = 5, kTkOther = 6;
+        public static readonly string[] TkNames = { "bird-cage", "terrarium", "loose-pet", "marine", "mod-class", "task-oneshot", "other" };
+        public static int TaskKind(bool once, bool ea, bool cage, bool pet, bool marine, int parent)
+        {
+            if (once) return kTkOnce;
+            if (!ea) return kTkMod;
+            if (cage) return kTkCage;
+            if (pet) return parent == 1 ? kTkCage : parent == 2 ? kTkTerrarium : kTkLoose;
+            return marine ? kTkMarine : kTkOther;
+        }
+        // step B: only EA's bird cages and EA's caged small pets may lose their task to the lot save (cloudedrecloudcagedpets)
+        public static bool TaskAllowed(int kind, bool on) { return on && (kind == kTkCage || kind == kTkTerrarium || kind == kTkLoose); }
+        // after a failed page-out: `missing` = allowed objects without a script proxy. Managed code cannot see the script's context.
+        public static string TaskAfterFail(ulong lot, int allowed, int missing)
+        {
+            return "recloud tasks-after-fail lot=0x" + lot.ToString("X16") + " allowed=" + allowed + " proxy=" + (allowed - missing) + " missing=" + missing
+                + (missing > 0 ? " FAULT no safe restart (AddObject would change the id), reload the save" : "");
+        }
+        // docs/370 task lots: which objects' scripts refuse which lots, so the allow list can be widened from real logs
+        public delegate string Read();
+        public sealed class ScriptRefusals
+        {
+            readonly int mCap;
+            readonly Dictionary<string, bool> mSeen = new Dictionary<string, bool>();
+            readonly Dictionary<string, int> mObjects = new Dictionary<string, int>(), mLots = new Dictionary<string, int>();
+            readonly Dictionary<string, ulong> mLastLot = new Dictionary<string, ulong>();
+            public ScriptRefusals(int cap) { mCap = cap; }
+            // shortcut: a full memory logs no new objects until world quit (the census counts go on); raise the cap if a log shows it full
+            public bool First(ulong lot, ulong obj)
+            {
+                string key = lot.ToString("X16") + obj.ToString("X16");
+                if (mSeen.Count >= mCap || mSeen.ContainsKey(key)) return false;
+                mSeen[key] = true; return true;
+            }
+            public void Clear() { mSeen.Clear(); CensusClear(); }
+            public void CensusClear() { mObjects.Clear(); mLots.Clear(); mLastLot.Clear(); }
+            // one lot's objects arrive together
+            public void Count(string cls, string reason, ulong lot)
+            {
+                string key = "class=" + cls + " reason=" + reason;
+                int n; ulong last;
+                mObjects.TryGetValue(key, out n); mObjects[key] = n + 1;
+                if (mLastLot.TryGetValue(key, out last) && last == lot) return;
+                mLastLot[key] = lot; mLots.TryGetValue(key, out n); mLots[key] = n + 1;
+            }
+            public List<string> CensusLines()
+            {
+                List<string> r = new List<string>();
+                foreach (KeyValuePair<string, int> e in mObjects) r.Add("recloud-script-refusals " + e.Key + " objects=" + e.Value + " lots=" + mLots[e.Key]);
+                return r;
+            }
+        }
+        public static string Field(Read read)
+        {
+            try { string s = read(); return string.IsNullOrEmpty(s) ? "?" : s; }
+            catch (Exception) { return "?"; }
+        }
+        public static string ScriptRefusalLine(ulong lot, string reason, ulong obj, string cls, string assembly, string origin, string parent, string script, string holder)
+        {
+            return "recloud-script-refusal lot=0x" + lot.ToString("X16") + " reason=" + reason + " object=0x" + obj.ToString("X16") + " class=" + cls
+                + " assembly=" + assembly + " origin=" + origin + " base=" + parent + " script=" + script + " holder=" + holder;
+        }
+
         public static int FxFate(bool ownerValid, bool ownerOnLot) { return !ownerValid ? kFxOrphanDrop : ownerOnLot ? kFxOwned : kFxOwnerOffLot; }
 
         // docs/370 §217.7: a native-only effect slotted to a parent at the page-out (Egypt tomb doors, effect D1E6729E) can come back
@@ -858,6 +986,16 @@ namespace Ts3Fixes
             return added == 0 && gone == 0 && !kept ? null : "added=" + added + " gone=" + gone + " kept-changed=" + (kept ? 1 : 0);
         }
 
+        // the lot's timers at the page write and before the detach: one that fired, came, went or moved in the gap is in neither the page
+        // nor the capture as it should be. null list = could not be read, counts as a difference; null answer = same
+        public static string TimerDiff(List<KeyValuePair<object, long>> was, List<KeyValuePair<object, long>> now)
+        {
+            if (was == null || now == null) return "timers unreadable";
+            bool same = was.Count == now.Count;
+            for (int i = 0; same && i < was.Count; i++) same = ReferenceEquals(was[i].Key, now[i].Key) && was[i].Value == now[i].Value;
+            return same ? null : "timers changed " + was.Count + ">" + now.Count;
+        }
+
         public static List<ulong> MoveLast(List<ulong> ids, Predicate<ulong> last)
         {
             List<ulong> r = new List<ulong>(ids.Count), tail = new List<ulong>();
@@ -912,6 +1050,45 @@ namespace Ts3Fixes
         // an object the walk already claimed is expanded again when the new path is shallower or newly a player's: an NPC root
         // that got there first must not hide a household holder, nor the depth limit a field.
         public static bool StampExpand(int oldDepth, bool oldPlayer, int depth, bool player) { return depth < oldDepth || player && !oldPlayer; }
+
+        public delegate string TargetOn(object o);   // null = not on the lot, else the suffix of its key
+
+        // Objects the stamped walk met off the lot. One that moves onto the lot changes no byte of its holder, so the commit asks
+        // again. Every NPC key counts (the catalogue decides by key); one household key is enough, it refuses.
+        public sealed class StampTargets
+        {
+            readonly Dictionary<object, object[]> last;   // object -> {key, player, earlier entry}
+            public StampTargets(IEqualityComparer<object> byRef) { last = new Dictionary<object, object[]>(byRef); }
+            public int Count { get { return last.Count; } }
+
+            public void Add(object o, string key, bool player)
+            {
+                object[] old;
+                last.TryGetValue(o, out old);
+                for (object[] e = old; e != null; e = (object[])e[2])
+                    if ((bool)e[1] == player && (player || (string)e[0] == key)) return;
+                last[o] = new object[] { key, player, old };
+            }
+
+            // the objects on the lot now: NPC keys join hits, a household or unknown-scope holder refuses. Returns how many.
+            public int Check(TargetOn on, List<string> hits, ref string refuse)
+            {
+                int n = 0;
+                foreach (KeyValuePair<object, object[]> t in last)
+                {
+                    string suffix = on(t.Key);
+                    if (suffix == null) continue;
+                    n++;
+                    for (object[] e = t.Value; e != null; e = (object[])e[2])
+                    {
+                        string key = (string)e[0] + suffix;
+                        if ((bool)e[1]) { if (refuse == null) refuse = "household or unknown Sim holds " + key; }
+                        else if (!hits.Contains(key)) hits.Add(key);
+                    }
+                }
+                return n;
+            }
+        }
 
         // the stage line of RcSliceEnd (what the 173.8 ms tick was spent on); static = "deferred" (scan resumes in slices) or "sync"
         public static string EndLine(ulong lot, double ringMs, double bornMs, double staticMs, bool deferred, double tokMs, double restMs)
@@ -1202,14 +1379,152 @@ namespace Ts3Fixes
             return why.Replace(" in flight", "").Replace("(retry)", "(stays)");
         }
 
+        // cloudedrecloudtiedcancel (free): only heading to the household home or a situation on it holds; off: every tie but romance does
+        public static bool NpcTieHolds(bool free, bool visiting, bool pregnant, bool guest, bool phone, bool opportunity)
+        {
+            return visiting || !free && (pregnant || guest || phone || opportunity);
+        }
+
+        // docs/handoff/tied-resume-0101.md, npc-trip-resume-0101.md: the visit a re-cloud cancelled.
+        // Dest = where the Sim was going, Lot = the lot being re-clouded.
+        public class TripRec { public ulong Dest, Lot; public long At, LoadedAt; public bool WasOut, Done; public long Tried, Seen, OutUs, Stamp; }   // Tried: last push that was refused for now (0 = none), OutUs: TripOut; Stamp: TripOwnStamp; LoadedAt: restored from a row, Sim not seen yet (0 = no)
+        public const int kTrWait = 0, kTrResume = 1, kTrGone = 2, kTrPlayer = 3, kTrExpired = 4, kTrBusy = 5, kTrDone = 6, kTrRefused = 7;
+        public const long kTrGiveUpUs = 60000000L;   // the lot never went out and is not the destination; the trigger asks a "(retry)" lot again after 30 s
+        // cancelling = a cancelled interaction is still queued; attempt = a re-cloud job runs. Any answer but wait ends the record.
+        public static int TripStep(TripRec r, bool gone, bool player, bool cancelling, bool busy, bool lotOut, bool attempt, long now)
+        {
+            if (r.Done) return kTrDone;
+            r.WasOut |= lotOut;
+            long age = now - r.At;
+            int a;
+            if (gone) a = kTrGone;
+            else if (player) a = kTrPlayer;
+            else if (attempt && r.Dest == r.Lot && age >= kCancelKeptUs && !r.WasOut && !cancelling && !busy) return kTrWait;   // that lot is being clouded right now
+            else if (age >= kCancelKeptUs) a = r.WasOut || cancelling || busy || r.Tried != 0 ? kTrExpired : kTrResume;   // the lot never went out: nothing was gained, give it back
+            else if (cancelling || lotOut && r.Dest == r.Lot || !(r.WasOut || r.Tried != 0 && !attempt || r.Dest != r.Lot && !attempt && age >= kTrGiveUpUs)) return kTrWait;   // the trigger never gives a lot up, so a visit to it waits
+            else if (!busy && r.Tried != 0 && now - r.Tried < kTrRetryUs) return kTrWait;
+            else a = busy ? kTrBusy : kTrResume;
+            r.Done = true;
+            return a;
+        }
+        // EA stamps Sim.LastAutonomousVisitDate when a home visit starts to run. Stamp = its ticks when the trip was kept: a stamp that is not
+        // newer comes from the kept visit itself (or from before it), a newer one from a later visit. r null = not a resume.
+        public static bool TripOwnStamp(TripRec r, long stampTicks) { return r != null && stampTicks > 0 && stampTicks <= r.Stamp; }
+        // A refused push: tried again every 10 s for the trip's time left (at least 60 s). Time spent only waiting for a clouded destination
+        // is not counted, up to 10 min per trip, so every trip ends.
+        public const long kTrRetryUs = 10000000L, kTrRetryMinUs = 60000000L, kTrOutCapUs = 600000000L;
+        public delegate bool TripTry(out string no, out bool final);
+        public delegate bool TripQueued();
+        public static void TripOut(TripRec r, bool destOut, long now)   // every step, before TripStep
+        {
+            if (destOut && r.Tried != 0 && r.Seen != 0)
+            {
+                long d = Math.Max(0, Math.Min(now - r.Seen, kTrOutCapUs - r.OutUs));
+                r.At += d; r.OutUs += d;
+            }
+            r.Seen = now;
+        }
+        // TripStep said resume. kTrResume = sent, kTrWait = refused for now (the trip stays), kTrRefused = refused for good.
+        public static int TripPush(TripRec r, bool destOut, long now, TripTry push, TripQueued queued, out string no)
+        {
+            if (r.Tried == 0) r.At = Math.Max(r.At, now - kCancelKeptUs + kTrRetryMinUs);
+            r.Tried = now; r.Done = false;   // before the push: if it throws, the next try is 10 s away and looks at the queue first
+            no = "destination-out";
+            if (destOut) return kTrWait;   // never sent there: an NPC alone must not page a lot in
+            bool final;
+            if (push(out no, out final) || queued()) { r.Done = true; return kTrResume; }   // EA's Add can throw after it queued the visit
+            r.Done = final;
+            return final ? kTrRefused : kTrWait;
+        }
+
+        // the trip's row in the per-save row store (SimRows.cs): version, target, clouded lot, was-out, time left, refused before, OutUs, Stamp
+        public const ulong kTrRowVer = 3;
+        public const int kTrRowCap = 40;   // the store holds 200 rows, shared with the butler and mummy rows
+        public const long kTrLoadWaitUs = 60000000L;   // a restored Sim may spawn this long after the load, even with no time left
+        public static ulong[] TripPack(TripRec r, long now)
+        {
+            long left = Math.Max(0, Math.Min(kCancelKeptUs, kCancelKeptUs - (now - r.At)));
+            return new ulong[] { kTrRowVer, r.Dest, r.Lot, r.WasOut ? 1UL : 0UL, (ulong)left, r.Tried != 0 ? 1UL : 0UL, (ulong)r.OutUs, (ulong)r.Stamp };
+        }
+        public static bool TripUnpack(ulong[] v, long now, TripRec r)   // false = refused
+        {
+            if (v == null || v.Length != 8 || v[0] != kTrRowVer || v[1] == 0 || v[2] == 0 || v[3] > 1 || v[4] > (ulong)kCancelKeptUs || v[5] > 1 || v[6] > (ulong)kTrOutCapUs || v[7] > long.MaxValue) return false;
+            r.Dest = v[1]; r.Lot = v[2]; r.WasOut = v[3] == 1; r.At = now - (kCancelKeptUs - (long)v[4]); r.LoadedAt = now;
+            r.Tried = v[5] == 1 ? now : 0; r.OutUs = (long)v[6]; r.Stamp = (long)v[7]; r.Seen = now;
+            return true;
+        }
+        // a restored trip before TripStep: kTrWait = the Sim may still spawn, kTrGone = drop, kTrResume = go on to the live checks
+        public static int TripRestored(bool known, bool spawned, long age, long sinceLoad)
+        {
+            if (!known) return kTrGone;
+            if (spawned) return kTrResume;
+            return age < kCancelKeptUs || sinceLoad < kTrLoadWaitUs ? kTrWait : kTrGone;
+        }
+        // a hold (pause, build/buy, save) gives its time back to both clocks
+        public static void TripUnhold(TripRec r, long heldSinceUs, long nowUs)
+        {
+            r.At = TripUnheld(r.At, heldSinceUs, nowUs);
+            if (r.LoadedAt != 0) r.LoadedAt = TripUnheld(r.LoadedAt, heldSinceUs, nowUs);
+            if (r.Tried != 0) r.Tried = TripUnheld(r.Tried, heldSinceUs, nowUs);
+            if (r.Seen != 0) r.Seen = TripUnheld(r.Seen, heldSinceUs, nowUs);   // else TripOut gives the same time back again
+        }
+        public static bool TripThere(bool gone, bool cancelling, bool atDest) { return !gone && !cancelling && atDest; }
+
+        public delegate bool TripRowPut(ulong id, ulong[] values);
+        public delegate bool TripRowDel(ulong id);
+        // which trips have a row: at most kTrRowCap, and an ended trip's row goes
+        public sealed class TripRows
+        {
+            readonly TripRowPut mPut;
+            readonly TripRowDel mDel;
+            readonly Dictionary<ulong, bool> mIds = new Dictionary<ulong, bool>();
+            public TripRows(TripRowPut put, TripRowDel del) { mPut = put; mDel = del; }
+            readonly Dictionary<ulong, bool> mLost = new Dictionary<ulong, bool>();   // no row: over the cap or the put refused
+            public int Count { get { return mIds.Count; } }
+            public int Unsaved { get { return mLost.Count; } }
+            public bool Take(ulong id)   // a row read at load; false = over the cap
+            {
+                if (!mIds.ContainsKey(id) && mIds.Count >= kTrRowCap) return false;
+                mIds[id] = true;
+                return true;
+            }
+            public void Put(ulong id, ulong[] values)
+            {
+                bool had = mIds.ContainsKey(id);
+                if (!had && mIds.Count >= kTrRowCap) { mLost[id] = true; return; }
+                if (mPut(id, values)) { mIds[id] = true; mLost.Remove(id); }
+                else if (!had) mLost[id] = true;
+            }
+            public void End(ulong id) { mIds.Remove(id); mLost.Remove(id); mDel(id); }
+            public void Clear() { mIds.Clear(); mLost.Clear(); }   // world quit: the rows stay
+        }
+
+        // other work at resume time: an idle Sim's own autonomous action is not (the visit queues behind it)
+        public static bool TripOtherWork(bool autonomous, bool aboveAutonomous, bool visit) { return !autonomous || aboveAutonomous || visit; }
+        // true = cancelling this queued interaction loses something TrStep cannot push again (it pushes one visit)
+        public static bool TripLost(bool visit, bool secondDest, bool toLot, bool autonomous, bool aboveAutonomous) { return visit ? secondDest : toLot || !autonomous || aboveAutonomous; }
+        // the queue in order, to = the lot an entry targets (null = none): the first entry that would be lost, -1 = none
+        public static int TripLostAt(bool[] visit, object[] to, bool[] autonomous, bool[] above)
+        {
+            object first = null;
+            for (int i = 0; i < visit.Length; i++)
+            {
+                if (TripLost(visit[i], visit[i] && first != null && to[i] != first, to[i] != null, autonomous[i], above[i])) return i;
+                if (visit[i]) first = to[i];
+            }
+            return -1;
+        }
+        // the 60 s and 10 min clocks count unheld time only
+        public static long TripUnheld(long at, long heldSinceUs, long nowUs) { return UnheldT0(at, Math.Max(at, heldSinceUs), nowUs); }
+
         // cloudedrecloudnpccancel (docs/handoff/recloud-cancel-npc-1224.md): who the trigger may send EA's cancel to. null = may.
-        // tieHeld = pregnant, or a guest / party / phone tie to the household (romance alone is not acting with it).
-        public static string NpcCancelBlock(bool unknownOrPlayer, bool seen, bool roleOrService, bool tieHeld, bool withHousehold, bool protectedAct, bool otherSituation)
+        // visiting = NpcTieHolds; romance does not block; labour is a protected act.
+        public static string NpcCancelBlock(bool unknownOrPlayer, bool seen, bool roleOrService, bool visiting, bool withHousehold, bool protectedAct, bool otherSituation)
         {
             if (unknownOrPlayer) return "household or unknown scope";
             if (seen) return "seen";
             if (roleOrService) return "service or role Sim";
-            if (tieHeld) return "pregnant or household guest / phone tie";
+            if (visiting) return "visiting the household";
             if (withHousehold) return "acting with a household Sim";
             if (protectedAct) return "protected action";
             return otherSituation ? "situation" : null;
@@ -1217,6 +1532,7 @@ namespace Ts3Fixes
         // interaction type names that are never cancelled (births, deaths, weddings, parties, jobs): by substring, so wide on purpose
         static readonly string[] kNpcProtected = { "Death", "Die", "Kill", "Grim", "Reap", "Birth", "Labor", "Baby", "Marry", "Wedding", "Propos",
             "Funeral", "Mourn", "Party", "Arrest", "Fire", "Extinguish", "Burgl", "Repair", "Repo", "Deliver", "Clean", "Work", "Job", "Perform",
+            "Pregnancy",   // HaveContraction, HaveLitter, GoToHospital, TakeToHospital carry no other word
             "School", "Child", "Toddler", "AgeUp", "Adopt" };
         public static bool NpcProtectedAct(string typeName, bool ea)
         {
@@ -1232,6 +1548,15 @@ namespace Ts3Fixes
         {
             if (!sent || !CancelKept(sinceUs)) return kNcSend;
             return sinceUs < kNcCeilingUs ? kNcWait : kNcTimedOut;
+        }
+        // cloudedrecloudroutecancel: sent = cancels of this Sim for this lot; after kRxMax of them it holds the lot for kRxHoldUs
+        public const int kRxSend = 0, kRxWait = 1, kRxHeld = 2, kRxMax = 3;
+        public const long kRxHoldUs = 600000000L;
+        public static int RouteCancelStep(int sent, long sinceUs)
+        {
+            if (sent <= 0) return kRxSend;
+            if (sent >= kRxMax) return sinceUs < kRxHoldUs ? kRxHeld : kRxSend;
+            return sinceUs < kRtCeilingUs ? kRxWait : kRxSend;
         }
         public const int kNcRoute = 0, kNcUse = 1, kNcTied = 2, kNcSituation = 3;
         public static int NpcCancelReason(bool tied, bool situation, string hold) { return tied ? kNcTied : situation ? kNcSituation : hold == null || hold == "route" ? kNcRoute : kNcUse; }
@@ -1299,21 +1624,45 @@ namespace Ts3Fixes
             List<FieldInfo> mFields;
             int mAsms = -1;
             public int Builds, Types;
-            public List<FieldInfo> Get(Assembly[] asms, Predicate<FieldInfo> keep)
+            // cloudedrecloudstaticsslice: a scan in progress. mFields is set only when the whole set is done.
+            List<FieldInfo> mPart;
+            Type[] mTypeList;
+            int mPartAsms, mPartTypes, mAsm, mType;
+            public delegate long Clock();
+            public List<FieldInfo> Get(Assembly[] asms, Predicate<FieldInfo> keep) { return Step(asms, keep, null, 0); }
+            // the list, or null = the clock passed deadline: call again. A unit is one assembly's GetTypes or one type's
+            // GetFields, and each call does at least one. A changed assembly count or a throw starts over.
+            public List<FieldInfo> Step(Assembly[] asms, Predicate<FieldInfo> keep, Clock clock, long deadline)
             {
                 if (mFields != null && mAsms == asms.Length) return mFields;
-                List<FieldInfo> r = new List<FieldInfo>();
-                int types = 0;
-                foreach (Assembly a in asms)
-                    foreach (Type t in a.GetTypes())
+                if (mPart == null || mPartAsms != asms.Length)
+                {
+                    mPart = new List<FieldInfo>(); mPartAsms = asms.Length;
+                    mTypeList = null; mAsm = mType = mPartTypes = 0;
+                }
+                bool threw = true;
+                try
+                {
+                    while (mAsm < asms.Length)
                     {
-                        if (t.ContainsGenericParameters) continue;
-                        types++;
-                        foreach (FieldInfo f in t.GetFields(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
-                            if (!f.IsLiteral && keep(f)) r.Add(f);
+                        if (mTypeList == null) { mTypeList = asms[mAsm].GetTypes(); mType = 0; }
+                        else if (mType < mTypeList.Length)
+                        {
+                            Type t = mTypeList[mType++];
+                            if (t.ContainsGenericParameters) continue;
+                            mPartTypes++;
+                            foreach (FieldInfo f in t.GetFields(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+                                if (!f.IsLiteral && keep(f)) mPart.Add(f);
+                        }
+                        else { mTypeList = null; mAsm++; continue; }
+                        if (clock != null && clock() >= deadline) { threw = false; return null; }
                     }
-                mFields = r; mAsms = asms.Length; Types = types; Builds++;
-                return r;
+                    threw = false;
+                }
+                finally { if (threw) mPart = null; }
+                mFields = mPart; mAsms = mPartAsms; Types = mPartTypes; Builds++;
+                mPart = null; mTypeList = null;
+                return mFields;
             }
         }
 

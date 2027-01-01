@@ -349,7 +349,13 @@ namespace Ts3Fixes
             if (PwBroken(id)) return "recloud: REFUSED half out lot=0x" + id.ToString("X16");
             if (PwWaitMs(id) > 0) return "recloud: REFUSED own page pause lot=0x" + id.ToString("X16");
 #endif
+            int cs = sRcStepT0 == 0 ? CsBegin() : -1;   // freeze limit: outside RcStep only, whose own step ends inside this call (RcStageDone)
+            try {
             CxDrain(id, "recloud");   // docs/370 §54.10: an open catch-up run ends before the page-out reads the alarms
+            // the apply only behind RcOutIter's entry gates (no sim-state write in a refused op); its refusal ends like every other
+            string early = RcEntryRefusal();
+            if (early == null && !FarEndParkForPageOut(id)) early = "recloud: REFUSED lot 0x" + id.ToString("X16") + " far-object apply did not finish (retry)";
+            if (early != null) { CiOutEnd(id); UhRefused(id, early, false); return early; }
             bool frozen = FpoBegin(id);
             if (frozen && sliced)   // S2: RcOutIter drives in RcStep slices; null = F goes on or the drop was started (as RcOutBody's sliced answer)
             {
@@ -365,6 +371,7 @@ namespace Ts3Fixes
             // (a refusal, a native fault, an abort) never started the drop: cancel (the lot stays live)
             if (frozen && FpoFrozen(id) && sRcSlice == null) FpoCancel(id, r == null ? "none" : r.Length > 90 ? r.Substring(0, 90) : r);
             return r;
+            } finally { CsEnd(cs, CloudedStepCore.kRecloud, id, 0); }
         }
 
         static bool FpoBegin(ulong id)
@@ -724,10 +731,11 @@ namespace Ts3Fixes
 
         // one scan of the census: null = the objects to reset are in todo; else the refusal. Household, selected and unknown-scope users refuse
         // the whole pass before anything is cancelled; NPC users are cancelled, waited for, faded (seen) or kicked by the reset (unseen)
-        static string FpoResetScan(Lot lot, List<ulong> vector, List<GameObject> todo)
+        static string FpoResetScan(Lot lot, List<ulong> vector, List<GameObject> todo, bool waited)
         {
             int[] c = PatchCounters();
             List<GameObject> busy = new List<GameObject>();
+            bool cut = ShortcutOn("cloudedrecloudcagedpets");   // Rodney 12-31: cancel, reset, cloud; off: as shipped
             foreach (ulong id in vector)
             {
                 IScriptProxy p = Simulator.GetProxy(new ObjectGuid(id));
@@ -737,7 +745,7 @@ namespace Ts3Fixes
                 busy.Add(g);
             }
             // docs/416 sec. 1: a job of the in-play trigger never cancels an NPC user, it gives the lot up
-            if (RtOurs(lot.LotId)) foreach (GameObject g in busy) foreach (Sim u in FpoUsers(g)) return "a Sim uses " + g.GetType().Name + ": " + RcSimName(u) + " (retry)";
+            if (!cut && RtOurs(lot.LotId)) foreach (GameObject g in busy) foreach (Sim u in FpoUsers(g)) return "a Sim uses " + g.GetType().Name + ": " + RcSimName(u) + " (retry)";
             foreach (GameObject g in busy) foreach (Sim u in FpoUsers(g)) if (RcCancelKept(u) && !TownieUnseen(u, null)) return FpoNoReturnUser(g, u);   // before any cancel: a rerun that still refuses disturbs nobody
             int wait = 0;
             List<GameObject> go = new List<GameObject>();
@@ -749,7 +757,7 @@ namespace Ts3Fixes
                     if (UdTied(u)) return "a tied Sim uses " + g.GetType().Name + ": " + RcSimName(u) + " (retry)";   // clouddesimtied
                     if (DhKeeps(u)) return "a Sim a running situation names uses " + g.GetType().Name + ": " + RcSimName(u) + " (retry)";   // desimsitkeep (K2): no cancel, no fade
                     long t; bool cancelled = sRcRouteCancel.TryGetValue(u, out t);
-                    int st = FrozenPageOutCore.UserStep(false, !TownieUnseen(u, null), cancelled, cancelled ? CbNowUs() - t : 0);
+                    int st = FrozenPageOutCore.UserStep(false, !TownieUnseen(u, null), cancelled, cancelled ? CbNowUs() - t : 0, waited);
                     if (st == FrozenPageOutCore.kUsReset) { c[kFpo + 23]++; continue; }
                     if (st == FrozenPageOutCore.kUsFade && UdNoReturn(u)) { RcKeepCancel(u, t); return FpoNoReturnUser(g, u); }   // cancelled, still seen on it: never faded, the lot stays
                     ready = false; wait++;
@@ -786,9 +794,17 @@ namespace Ts3Fixes
             c[kFpo + 27]++;
             List<GameObject> todo = new List<GameObject>();
             string refuse;
-            try { refuse = FpoResetScan(lot, vector, todo); }
+            try { refuse = FpoResetScan(lot, vector, todo, false); }
             catch (Exception x) { refuse = "frozen: reset scan threw " + x.GetType().Name + " (unknown scope)"; }
             yield return true;
+            // our cancels need one step to take: scan again once, and whoever still holds an object is reset with it
+            if (ShortcutOn("cloudedrecloudcagedpets") && FrozenPageOutCore.IsUsersWait(refuse))
+            {
+                todo.Clear();
+                try { refuse = FpoResetScan(lot, vector, todo, true); }
+                catch (Exception x) { refuse = "frozen: reset scan threw " + x.GetType().Name + " (unknown scope)"; }
+                yield return true;
+            }
             if (refuse != null) { why[0] = refuse; yield break; }
             ulong id = lot.LotId;
             int before = CloudedIc.LotCount(Lo(id), Hi(id));

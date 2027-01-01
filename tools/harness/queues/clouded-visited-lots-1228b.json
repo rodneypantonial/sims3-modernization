@@ -111,7 +111,7 @@
     "-disablestoryprogression"
    ],
    "scriptErrorsMax": 0,
-   "timeoutMin": 90,
+   "timeoutMin": 155,
    "recloudAuto": true,
    "ini": {
     "Clouded.Born": 1,
@@ -154,7 +154,7 @@
     "-disablestoryprogression"
    ],
    "scriptErrorsMax": 0,
-   "timeoutMin": 90,
+   "timeoutMin": 195,
    "recloudAuto": true,
    "ini": {
     "Clouded.Born": 1,

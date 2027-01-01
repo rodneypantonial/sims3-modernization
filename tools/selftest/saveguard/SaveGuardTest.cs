@@ -228,6 +228,10 @@ namespace Ts3Fixes
         static void CiUrnsBack(ulong id, bool isIn) { if (GraveThrows) { GraveThrows = false; throw new InvalidOperationException(); } Back.Add(isIn ? id : id + 1000); if (!Stuck.Contains(id)) Graves.Remove(id); }
         static string GravesAt(bool travel, string kind) { Back.Clear(); Log.Clear(); SgRefuse(travel, kind); Back.Sort(); return string.Join(",", Back.ConvertAll(v => v.ToString()).ToArray()); }
         static long CbNowUs() { return DateTime.UtcNow.Ticks / 10; }
+        // CloudedStep.cs: the save's step; CsSum = the time counted as step time
+        static bool sCsOn; static long sCsT0, sCsSum; static int sCsBad;
+        static bool CsSaveOpen() { if (sCsOn) return false; sCsOn = true; sCsT0 = CbNowUs(); return true; }
+        static void CsSaveClose() { if (!sCsOn) sCsBad++; sCsOn = false; sCsSum += CbNowUs() - sCsT0; }
         static int CbIndex(ulong id) { return Rows.IndexOf(id); }
         static Dictionary<ulong, int> sCbFails = new Dictionary<ulong, int>();
         static void In(string how, ulong id) { How.Add(how); if (--PageInAfter <= 0) Rows.Remove(id); else { int f; sCbFails.TryGetValue(id, out f); sCbFails[id] = f + 1; } }
@@ -319,6 +323,8 @@ namespace Ts3Fixes
                 CloudedSaveGuardCore.Separate = sep;
             }
             Ok(CloudedSaveGuardCore.SaveNotRepro("Town.sims3") && CloudedSaveGuardCore.SaveNotRepro("Town.sims3:W_0x1") && !CloudedSaveGuardCore.SaveNotRepro("Repro-A.sims3") && !CloudedSaveGuardCore.SaveNotRepro("Isla Paradiso.world") && !CloudedSaveGuardCore.SaveNotRepro(null), "destructive op: only a test save or a new game");
+            Ok(CloudedSaveGuardCore.TestWorld("Repro-A.sims3", null) && CloudedSaveGuardCore.TestWorld("Sunset Valley.world", "sunset valley.world")
+                && !CloudedSaveGuardCore.TestWorld("Sunset Valley.world", null) && !CloudedSaveGuardCore.TestWorld("Town.sims3", "Town.sims3") && !CloudedSaveGuardCore.TestWorld(null, null), "test command: only a Repro- save or the harness's own new game");
             Ok(CloudedSaveGuardCore.File("town") == "town.sims3" && CloudedSaveGuardCore.File("town.sims3:World") == "town.sims3" && CloudedSaveGuardCore.File("") == null, "file: a save name gets its .sims3 ending once");
             Ok(CloudedSaveGuardCore.SepBase(new string('a', 50)) == new string('a', 40), "separate name: a long name is cut to 40");
             {   // a kept name (docs/1061): a file that is gone has nothing to lose; the earlier SaveName is never another kept name
@@ -494,14 +500,17 @@ namespace Ts3Fixes
             Reset(); Rows.Add(10); PageInAfter = 1000000000; sSgT0 = 0;
             Simulator.OnSleep = delegate { throw new NotSupportedException(); };
             int f0 = Environment.TickCount;
+            sCsSum = 0; sCsBad = 0;
             SgRetry(false, paged);
-            Ok(Environment.TickCount - f0 < 3000, "SgRetry: a Sleep that keeps throwing ends the loop, ms=" + (Environment.TickCount - f0));
+            int f1 = Environment.TickCount - f0;
+            Ok(f1 < 3000, "SgRetry: a Sleep that keeps throwing ends the loop, ms=" + f1);
+            Ok(!sCsOn && sCsBad == 0 && sCsSum / 1000 < f1 / 2, "SgRetry: the wait is no step time, step ms=" + sCsSum / 1000 + " of " + f1);
             Reset(); Rows.Add(10); PageInAfter = 1000000000; sSgT0 = 0;
             Simulator.OnSleep = delegate { throw new Sims3.SimIFace.ResetException(); };
             bool up = false;
             try { SgRetry(false, paged); } catch (Sims3.SimIFace.ResetException) { up = true; }
             Simulator.OnSleep = null;
-            Ok(up, "SgRetry: a destroyed save task is passed on");
+            Ok(up && !sCsOn && sCsBad == 0, "SgRetry: a destroyed save task is passed on, its step closed");
             Reset(); Rows.Add(10); ResetPage = true; sSgT0 = 0; up = false;
             try { SgRetry(false, paged); } catch (Sims3.SimIFace.ResetException) { up = true; }
             Ok(up, "SgRetry: a destroyed task in a page-in is passed on");

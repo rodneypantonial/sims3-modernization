@@ -45,6 +45,7 @@ static class RecloudTest
         }
         return seen;
     }
+    static bool Same(List<FieldInfo> a, List<FieldInfo> b) { if (a == null || a.Count != b.Count) return false; for (int i = 0; i < a.Count; i++) if (a[i] != b[i]) return false; return true; }
     static void Chk(bool c, string what) { n++; if (!c) { fail++; Console.WriteLine("FAIL " + what); } }
     static ulong LimitLotSafe(string op, string answer) { try { return CloudedLimits.LimitLot(op, answer); } catch (Exception) { return 999; } }   // AW33: a short id must not throw
 
@@ -187,6 +188,263 @@ static class RecloudTest
         return w;
     }
 
+    // the commit's recheck of a sliced page set: fresh lines against the first ones, any difference refuses
+    static List<string> Lines(World w, Dictionary<ulong, uint> slots)
+    {
+        Dictionary<ulong, RecloudCore.PageNode> n = w.Nodes();
+        return RecloudCore.PageLines(RecloudCore.ClassifyLinked(n), n, slots);
+    }
+    // the commit's read as CloudedRecloud runs it: only the lot's ids and the first read's linked ids are listed
+    static List<string> Fresh(World w, List<ulong> lotIds, Dictionary<ulong, int> firstKinds, Dictionary<ulong, uint> slots)
+    {
+        Dictionary<ulong, RecloudCore.PageNode> all = w.Nodes();
+        List<ulong> seeds = new List<ulong>(lotIds);
+        Dictionary<ulong, bool> vec = new Dictionary<ulong, bool>();
+        foreach (Obj o in w.Objs.Values) if (o.InVector) vec[o.Id] = true;
+        foreach (KeyValuePair<ulong, RecloudCore.PageNode> e in all) if (e.Value.Parent != 0 && RecloudCore.ChildOfPage(e.Value.Parent, vec, firstKinds)) seeds.Add(e.Key);
+        Dictionary<ulong, RecloudCore.PageNode> n = RecloudCore.RecheckWalk(seeds, firstKinds,
+            delegate (ulong id, out RecloudCore.PageNode p) { return all.TryGetValue(id, out p) ? true : false; },
+            delegate (ulong id, List<ulong> into) { foreach (KeyValuePair<ulong, RecloudCore.PageNode> e in all) if (e.Key != 0x6F && e.Key != 0x70 && (e.Value.Parent == id || e.Value.InvOwner == id)) into.Add(e.Key); });
+        return RecloudCore.PageLines(RecloudCore.ClassifyLinked(n), n, slots);
+    }
+    static void PageChange(string what, bool refused, Action<World> change)
+    {
+        World w = new World();
+        w.Add(0x10, "Fridge", true); w.Add(0x11, "Fridge", true); w.Add(0x20, "Counter", true);
+        w.Add(0x30, "Food", false); w.Put(0x10, 0x30);
+        w.Add(0x31, "Lamp", false); w.Slot(0x20, 0x31, 7);
+        w.Add(0x32, "Urnstone", false); w.Slot(0x20, 0x32, 8);   // a kept urn in a slot
+        w.Add(0x40, "Sim", false).IsSim = true;                  // household or selected Sim, off the page
+        w.Add(0x41, "Book", false); w.Put(0x40, 0x41);
+        w.Add(0x50, "Tree", false); w.Add(0x51, "Table", false);
+        Dictionary<ulong, uint> slots = new Dictionary<ulong, uint>(); slots[0x31] = 7; slots[0x32] = 8;
+        List<ulong> lot = new List<ulong>(); foreach (Obj o in w.Objs.Values) if (o.InVector) lot.Add(o.Id);
+        Dictionary<ulong, int> kinds = RecloudCore.ClassifyLinked(w.Nodes());
+        List<string> was = Lines(w, slots);
+        change(w);
+        if (w.Objs.ContainsKey(0x6F)) lot.Add(0x6F);   // a parented child is in the lot's own ids
+        Chk(RecloudCore.PageDiff(was, Fresh(w, lot, kinds, slots)) > 0 == refused, "recheck: " + what);
+    }
+    static void PageRecheck()
+    {
+        // each list on its own: a vector id with no kind must still count
+        Dictionary<ulong, bool> v = new Dictionary<ulong, bool>(); v[1] = true;
+        Dictionary<ulong, int> f = new Dictionary<ulong, int>(); f[2] = 0;
+        Chk(RecloudCore.ChildOfPage(1, v, f) && RecloudCore.ChildOfPage(2, v, f) && !RecloudCore.ChildOfPage(3, v, f), "recheck: child of the vector or of a linked object");
+        PageChange("nothing moved", false, delegate (World w) { });
+        PageChange("unlinked object moved or destroyed", false, delegate (World w) { w.Slot(0x51, 0x50, 1); w.Destroy(0x51); });
+        PageChange("a Sim's own item moved", false, delegate (World w) { w.Objs[0x40].Inv.Clear(); w.Objs[0x41].InvOwner = 0; });
+        PageChange("item carried by a Sim", true, delegate (World w) { w.Objs[0x10].Inv.Clear(); w.Objs[0x30].InvOwner = 0; w.Slot(0x40, 0x30, 1); });
+        PageChange("slotted object picked up", true, delegate (World w) { w.Slot(0x40, 0x31, 1); });
+        PageChange("item moved to another paged container", true, delegate (World w) { w.Put(0x11, 0x30); });
+        PageChange("item moved off the lot", true, delegate (World w) { w.Objs[0x30].InvOwner = 0; });
+        // 0x6F is on no slot or inventory: only the lot's ids list it
+        PageChange("slotless child put on a paged object", true, delegate (World w) { w.Add(0x6F, "Fx", false); w.Objs[0x6F].Parent = 0x20; });
+        PageChange("slotless child put on a kept object", true, delegate (World w) { w.Add(0x6F, "Fx", false); w.Objs[0x6F].Parent = 0x31; });
+        PageChange("slotless child put on an unlinked object", false, delegate (World w) { w.Add(0x6F, "Fx", false); w.Objs[0x6F].Parent = 0x50; });
+        // 0x70 is not in the lot's ids either: only its parent link names it
+        PageChange("unlisted slotless child put on a paged object", true, delegate (World w) { w.Add(0x70, "Fx", false); w.Objs[0x70].Parent = 0x20; });
+        PageChange("unlisted slotless child put on a kept object", true, delegate (World w) { w.Add(0x70, "Fx", false); w.Objs[0x70].Parent = 0x31; });
+        PageChange("unlisted slotless child put on an unlinked object", false, delegate (World w) { w.Add(0x70, "Fx", false); w.Objs[0x70].Parent = 0x50; });
+        PageChange("linked object deleted", true, delegate (World w) { w.Destroy(0x31); });
+        PageChange("paged container deleted", true, delegate (World w) { w.Destroy(0x20); });
+        PageChange("new object in a paged inventory", true, delegate (World w) { w.Add(0x60, "Food", false); w.Put(0x11, 0x60); });
+        PageChange("new object in a slot", true, delegate (World w) { w.Add(0x61, "Plate", false); w.Slot(0x20, 0x61, 9); });
+        PageChange("an unlisted object put onto a paged object", true, delegate (World w) { w.Slot(0x20, 0x50, 4); });
+        PageChange("an unlisted object put onto a kept item", true, delegate (World w) { w.Slot(0x31, 0x50, 1); });
+        PageChange("item put into a kept item's inventory", true, delegate (World w) { w.Add(0x61, "Food", false); w.Put(0x30, 0x61); });   // only the holds read of a linked object sees it
+        PageChange("Sim arrives on a paged object", true, delegate (World w) { w.Slot(0x20, 0x40, 2); });
+        PageChange("household Sim takes a paged-inventory item", true, delegate (World w) { w.Put(0x40, 0x30); });
+        PageChange("a Sim's item put into a paged container", true, delegate (World w) { w.Put(0x10, 0x41); });
+        PageChange("urn moved to another slot owner", true, delegate (World w) { w.Slot(0x11, 0x32, 8); });
+        PageChange("urn taken into a Sim's inventory", true, delegate (World w) { w.Objs[0x32].Parent = 0; w.Put(0x40, 0x32); });
+
+        World x = new World();
+        x.Add(0x10, "Fridge", true); x.Add(0x30, "Food", false); x.Put(0x10, 0x30); x.Add(0x50, "Tree", false); x.Add(0x40, "Sim", false).IsSim = true; x.Slot(0x10, 0x40, 1);
+        Dictionary<ulong, int> k = RecloudCore.ClassifyLinked(x.Nodes());
+        Chk(k.Count == 3 && k[0x10] == RecloudCore.kPaged && k[0x30] == RecloudCore.kKeptInventory && !k.ContainsKey(0x50), "linked only: the lot and what hangs on it");
+        Chk(k[0x40] == RecloudCore.kHousehold, "a Sim on a paged object stays household");
+        Dictionary<ulong, uint> one = new Dictionary<ulong, uint>(); one[0x30] = 2;
+        Chk(RecloudCore.Missing(RecloudCore.PageLines(k, x.Nodes(), one), RecloudCore.PageLines(k, x.Nodes(), new Dictionary<ulong, uint>())).Count == 1, "a slot change is a difference");
+    }
+
+    static RecloudCore.TripRec Trip(ulong dest) { return new RecloudCore.TripRec { Dest = dest, Lot = 1, At = 0 }; }
+    // TripStep(rec, gone, player, cancelling, busy, lotOut, attempt, now)
+    static int Tr(RecloudCore.TripRec r, bool lotOut, long now) { return RecloudCore.TripStep(r, false, false, false, false, lotOut, false, now); }
+    static Dictionary<ulong, ulong[]> sRowsT = new Dictionary<ulong, ulong[]>();
+    static bool RowPutT(ulong id, ulong[] v) { sRowsT[id] = v; return true; }
+    static bool RowPutFail(ulong id, ulong[] v) { return false; }
+    static bool RowDelT(ulong id) { return sRowsT.Remove(id); }
+    static bool Un(ulong[] v) { return RecloudCore.TripUnpack(v, 0, new RecloudCore.TripRec()); }
+    static void TripRowsTest()
+    {
+        long end = RecloudCore.kCancelKeptUs, extra = RecloudCore.kTrLoadWaitUs;
+        RecloudCore.TripRec s = new RecloudCore.TripRec { Dest = 7, Lot = 9, At = 100, WasOut = true };
+        ulong[] v = RecloudCore.TripPack(s, 100 + 5000000L);
+        RecloudCore.TripRec l = new RecloudCore.TripRec();
+        Chk(RecloudCore.TripUnpack(v, 2000, l) && l.Dest == 7 && l.Lot == 9 && l.WasOut && l.LoadedAt == 2000 && l.At == 2000 - 5000000L, "trip row: round trip keeps the time left");
+        Chk(RecloudCore.TripPack(s, 100 + end + 1)[4] == 0 && RecloudCore.TripPack(s, 0)[4] == (ulong)end, "trip row: time left stays in range");
+        Chk(!Un(null) && !Un(new ulong[] { 3, 7, 9, 0, 1, 0 }) && !Un(new ulong[] { 3, 7, 9, 0, 1, 0, 0, 0, 0 }), "trip row: short or long refused");
+        Chk(!Un(new ulong[] { 2, 7, 9, 0, 1, 0, 0, 0 }) && !Un(new ulong[] { 4, 7, 9, 0, 1, 0, 0, 0 }), "trip row: other version refused");
+        Chk(!Un(new ulong[] { 3, 0, 9, 0, 1, 0, 0, 0 }) && !Un(new ulong[] { 3, 7, 0, 0, 1, 0, 0, 0 }) && !Un(new ulong[] { 3, 7, 9, 2, 1, 0, 0, 0 }) && !Un(new ulong[] { 3, 7, 9, 0, (ulong)end + 1, 0, 0, 0 }), "trip row: damaged refused");
+        Chk(RecloudCore.TripRestored(false, false, 0, 0) == RecloudCore.kTrGone, "trip restore: no such Sim description");
+        Chk(RecloudCore.TripRestored(true, false, end - 1, extra) == RecloudCore.kTrWait && RecloudCore.TripRestored(true, false, end, extra - 1) == RecloudCore.kTrWait, "trip restore: an unspawned Sim waits");
+        Chk(RecloudCore.TripRestored(true, false, end, extra) == RecloudCore.kTrGone, "trip restore: the wait ends");
+        Chk(RecloudCore.TripRestored(true, true, end, extra) == RecloudCore.kTrResume, "trip restore: a spawned Sim goes to the live checks");
+        Chk(RecloudCore.TripThere(false, false, true) && !RecloudCore.TripThere(false, false, false) && !RecloudCore.TripThere(true, false, true) && !RecloudCore.TripThere(false, true, true), "trip restore: already there");
+        Chk(RecloudCore.TripStep(l, false, true, false, false, false, false, 2000) == RecloudCore.kTrPlayer, "trip restore: household now");
+        RecloudCore.TripRows rows = new RecloudCore.TripRows(RowPutT, RowDelT);
+        for (ulong i = 1; i <= (ulong)RecloudCore.kTrRowCap + 1; i++) rows.Put(i, v);
+        Chk(rows.Count == 40 && sRowsT.Count == 40 && !rows.Take(99) && rows.Take(1), "trip rows: capped");
+        rows.Put(41, v);
+        Chk(rows.Unsaved == 1, "trip rows: a trip over the cap is counted once");
+        rows.End(41);
+        Chk(rows.Unsaved == 0, "trip rows: an ended trip is not counted");
+        v = RecloudCore.TripPack(s, 100); rows.Put(1, v);
+        Chk(sRowsT[1] == v, "trip rows: a full set still updates its own");
+        rows.End(1);
+        Chk(rows.Count == 39 && !sRowsT.ContainsKey(1), "trip rows: the row goes when the trip ends");
+        rows.Clear();
+        Chk(rows.Count == 0 && sRowsT.Count == 39, "trip rows: world quit keeps the rows");
+        sRowsT[500] = v; rows.End(500);
+        Chk(!sRowsT.ContainsKey(500), "trip rows: an ended trip removes a row not yet taken");
+        RecloudCore.TripRows bad = new RecloudCore.TripRows(RowPutFail, RowDelT);
+        bad.Put(1, v);
+        bad.Put(1, v);
+        Chk(bad.Count == 0 && bad.Unsaved == 1, "trip rows: a failed put is not a row, and is counted once");
+        RecloudCore.TripRec h = new RecloudCore.TripRec();
+        RecloudCore.TripUnpack(new ulong[] { 3, 7, 9, 0, 0, 0, 0, 0 }, 1000, h);
+        long after = 2000 + 2 * extra;
+        RecloudCore.TripUnhold(h, 2000, after);
+        Chk(RecloudCore.TripRestored(true, false, after - h.At, after - h.LoadedAt) == RecloudCore.kTrWait, "trip restore: a pause does not use up the wait after load");
+    }
+
+    // FsvPush's recency rule over a game clock: a home visit stamps the Sim when it starts, EA refuses the next one for 3 days
+    static bool Recent(RecloudCore.TripRec trip, long stamp, long now) { return !RecloudCore.TripOwnStamp(trip, stamp) && stamp > 0 && now - stamp < 3000; }
+    static void TripStamp()
+    {
+        RecloudCore.TripRec r = new RecloudCore.TripRec { Dest = 7, Lot = 9, At = 100, Stamp = 5000 };   // started at 5000, cancelled midway
+        Chk(!Recent(r, 5000, 5010), "trip stamp: a visit cancelled midway is given back");
+        Chk(Recent(r, 5005, 5010), "trip stamp: a later visit of its own still blocks");
+        Chk(Recent(null, 5000, 5010), "trip stamp: a push that is no resume is refused as before");
+        Chk(!RecloudCore.TripOwnStamp(r, 0) && !RecloudCore.TripOwnStamp(new RecloudCore.TripRec(), 0), "trip stamp: never visited is no stamp");
+        RecloudCore.TripRec l = new RecloudCore.TripRec();
+        Chk(RecloudCore.TripUnpack(RecloudCore.TripPack(r, 200), 300, l) && !Recent(l, 5000, 5010) && Recent(l, 5005, 5010), "trip stamp: kept over save and load");
+        Chk(!Un(new ulong[] { 3, 7, 9, 0, 1, 0, 0, ulong.MaxValue }), "trip stamp: a damaged stamp is refused");
+    }
+
+    // a push whose answer the test sets; sPushN = visits queued
+    static bool sOk, sFinal, sInQueue; static int sPushN, sAsked;
+    static bool PushT(out string no, out bool final) { sAsked++; no = sOk ? null : "r"; final = sFinal; if (sOk) sPushN++; return sOk; }
+    static bool QueuedT() { return sInQueue; }
+    // one second of TrOne for a trip whose clouded lot is out; busy = a visit is queued
+    static int Sec(RecloudCore.TripRec r, bool destOut, long now)
+    {
+        string no;
+        RecloudCore.TripOut(r, destOut, now);
+        int a = RecloudCore.TripStep(r, false, false, false, sPushN > 0, true, false, now);
+        return a == RecloudCore.kTrResume ? RecloudCore.TripPush(r, destOut, now, PushT, QueuedT, out no) : a;
+    }
+    // steps until an answer; returns the seconds, a = the answer
+    static long Run(RecloudCore.TripRec r, bool destOut, long from, out int a)
+    {
+        long n = 0; a = RecloudCore.kTrWait;
+        while (a == RecloudCore.kTrWait && n < 5000) a = Sec(r, destOut, from + 1000000L * ++n);
+        return n;
+    }
+    static void TripRetry()
+    {
+        const long sec = 1000000L;
+        const int wait = RecloudCore.kTrWait;
+        int a; string no;
+        sOk = sFinal = sInQueue = false; sPushN = sAsked = 0;
+        RecloudCore.TripRec r = Trip(2);
+        Chk(Sec(r, false, sec) == wait && Sec(r, false, 2 * sec) == wait && Sec(r, false, 10 * sec) == wait && sAsked == 1, "trip retry: a refusal for now keeps the trip, no second try within 10 s");
+        sOk = true;
+        Chk(Sec(r, false, 11 * sec) == RecloudCore.kTrResume && sPushN == 1, "trip retry: refused, then accepted");
+        Chk(Sec(r, false, 30 * sec) == RecloudCore.kTrDone && sPushN == 1, "trip retry: an accepted trip is not sent twice");
+
+        sOk = false; sPushN = sAsked = 0; r = Trip(2);
+        long n = Run(r, false, 0, out a);
+        Chk(a == RecloudCore.kTrExpired && n == 600 && sAsked == 60, "trip retry: refused until the time left is over n=" + n + " asked=" + sAsked);
+        sAsked = 0; r = Trip(2);
+        n = Run(r, true, 0, out a);
+        Chk(a == RecloudCore.kTrExpired && n == 1200 && sAsked == 0, "trip retry: a clouded destination stops the clock for 10 min, nothing is sent n=" + n);
+        r = Trip(2); r.At = -599 * sec;
+        Sec(r, false, sec / 2); n = Run(r, false, sec / 2, out a);
+        Chk(a == RecloudCore.kTrExpired && n == 60, "trip retry: a first refusal at the end leaves 60 s n=" + n);
+        r = new RecloudCore.TripRec { Dest = 1, Lot = 1, At = 1 };
+        Chk(RecloudCore.TripStep(r, false, false, false, false, false, false, 600 * sec + 1) == RecloudCore.kTrResume && RecloudCore.TripPush(r, false, 600 * sec + 1, PushT, QueuedT, out no) == wait, "trip retry: lot never out, refused at 10 min");
+        Chk(RecloudCore.TripStep(r, false, false, false, false, false, true, 615 * sec) == wait && RecloudCore.TripStep(r, false, false, false, false, false, false, 615 * sec) == RecloudCore.kTrResume, "trip retry: lot never out, tried again, not while a job runs");
+        RecloudCore.TripPush(r, false, 615 * sec, PushT, QueuedT, out no);
+        Chk(RecloudCore.TripStep(r, false, false, false, false, false, false, 661 * sec) == RecloudCore.kTrExpired, "trip retry: lot never out, refused until the end");
+
+        sFinal = true; sAsked = 0; r = Trip(2);
+        Chk(Sec(r, false, sec) == RecloudCore.kTrRefused && Sec(r, false, 20 * sec) == RecloudCore.kTrDone && sAsked == 1, "trip retry: a final refusal ends the trip");
+        sFinal = false; sInQueue = true; r = Trip(2);
+        Chk(Sec(r, false, sec) == RecloudCore.kTrResume && Sec(r, false, 20 * sec) == RecloudCore.kTrDone, "trip retry: a push that threw after it queued the visit is not repeated");
+        sInQueue = false; r = Trip(2); Sec(r, false, sec); sPushN = 1;
+        Chk(Sec(r, false, 2 * sec) == RecloudCore.kTrBusy, "trip retry: a visit queued meanwhile ends the trip");
+        sPushN = 0; r = Trip(2); r.Seen = sec; bool threw = false;
+        try { RecloudCore.TripStep(r, false, false, false, false, true, false, sec); RecloudCore.TripPush(r, false, sec, delegate(out string x, out bool f) { throw new InvalidOperationException(); }, QueuedT, out no); }
+        catch (InvalidOperationException) { threw = true; }
+        Chk(threw && Sec(r, false, 2 * sec) == wait && !r.Done, "trip retry: a push that threw out leaves the trip, next try later");
+
+        // save and reload while waiting: the used wait and the refusal stay, the first-refusal minimum is not given again
+        r = Trip(2);
+        for (long i = 1; i <= 301; i++) Sec(r, true, i * sec);
+        ulong[] v = RecloudCore.TripPack(r, 301 * sec);
+        RecloudCore.TripRec l = new RecloudCore.TripRec();
+        Chk(RecloudCore.TripUnpack(v, 5000 * sec, l) && l.Tried != 0 && l.OutUs == 300 * sec, "trip retry: a reload keeps the wait used so far");
+        n = Run(l, true, 5000 * sec, out a);
+        Chk(a == RecloudCore.kTrExpired && n == 899, "trip retry: save and reload do not start the cap again n=" + n);
+        l = new RecloudCore.TripRec(); RecloudCore.TripUnpack(v, 5000 * sec, l); sOk = true;
+        Chk(Sec(l, false, 5001 * sec) == wait && Sec(l, false, 5010 * sec) == RecloudCore.kTrResume && sPushN == 1, "trip retry: sent after the reload");
+        sOk = false; sPushN = 0;
+        Chk(Un(new ulong[] { 3, 7, 9, 0, 0, 1, 0, 0 }) && !Un(new ulong[] { 3, 7, 9, 0, 0, 2, 0, 0 }) && !Un(new ulong[] { 3, 7, 9, 0, 0, 1, 600000001, 0 }), "trip retry: bad retry values are refused");
+        r = Trip(2); Sec(r, true, sec);
+        RecloudCore.TripUnhold(r, sec, 101 * sec); Sec(r, true, 101 * sec);
+        Chk(r.At == 100 * sec && r.OutUs == 0, "trip retry: a pause is given back once");
+    }
+    static void TripResume()
+    {
+        TripRetry();
+        TripRowsTest();
+        TripStamp();
+        long up = RecloudCore.kTrGiveUpUs, end = RecloudCore.kCancelKeptUs;
+        RecloudCore.TripRec r = Trip(2);
+        Chk(Tr(r, false, 1) == RecloudCore.kTrWait && Tr(r, true, 2) == RecloudCore.kTrResume, "tied resume: after the lot is out");
+        Chk(Tr(r, true, 3) == RecloudCore.kTrDone, "tied resume: only once");
+        r = Trip(2);
+        Chk(Tr(r, false, up - 1) == RecloudCore.kTrWait && Tr(r, false, up) == RecloudCore.kTrResume, "tied resume: the lot never goes out");
+        Chk(RecloudCore.TripStep(Trip(2), false, false, false, false, false, true, up) == RecloudCore.kTrWait, "tied resume: waits while a job runs");
+        r = Trip(1);
+        Chk(Tr(r, true, 1) == RecloudCore.kTrWait && Tr(r, true, up) == RecloudCore.kTrWait, "tied resume: not to the lot while it is out");
+        Chk(Tr(r, false, up + 1) == RecloudCore.kTrResume, "tied resume: when the destination comes back in");
+        r = Trip(1);
+        Chk(Tr(r, false, up) == RecloudCore.kTrWait && Tr(r, false, end) == RecloudCore.kTrResume, "trip resume: a destination that never goes out is given back at expiry");
+        Chk(RecloudCore.TripStep(Trip(1), false, false, true, false, false, false, end) == RecloudCore.kTrExpired && RecloudCore.TripStep(Trip(1), false, false, false, true, false, false, end) == RecloudCore.kTrExpired, "trip resume: still cancelling or busy at expiry is dropped");
+        r = Trip(1); Tr(r, true, 1);
+        Chk(Tr(r, true, end) == RecloudCore.kTrExpired, "tied resume: expired");
+        Chk(RecloudCore.TripStep(Trip(2), true, false, false, false, false, false, 1) == RecloudCore.kTrGone, "tied resume: Sim gone");
+        Chk(RecloudCore.TripStep(Trip(2), false, true, false, false, false, false, 1) == RecloudCore.kTrPlayer, "tied resume: Sim became household");
+        Chk(RecloudCore.TripStep(Trip(2), false, false, false, true, true, false, 1) == RecloudCore.kTrBusy, "tied resume: Sim busy");
+        Chk(RecloudCore.TripStep(Trip(2), false, false, true, false, true, false, 1) == RecloudCore.kTrWait, "tied resume: the cancel is not done yet");
+        Chk(!RecloudCore.TripOtherWork(true, false, false), "tied resume: an autonomous action is not other work");
+        Chk(RecloudCore.TripOtherWork(false, false, false) && RecloudCore.TripOtherWork(true, true, false) && RecloudCore.TripOtherWork(true, false, true), "tied resume: a pushed, a higher or a visit action is other work");
+        Chk(!RecloudCore.TripLost(true, false, true, false, true), "trip kept: one visit, pushed or not, is pushed again");
+        Chk(!RecloudCore.TripLost(false, false, false, true, false), "trip kept: the Sim's own autonomous action comes back by itself");
+        Chk(RecloudCore.TripLost(true, true, true, true, false), "trip lost: a second visit elsewhere");
+        Chk(RecloudCore.TripLost(false, false, true, true, false), "trip lost: another way to a lot");
+        Chk(RecloudCore.TripLost(false, false, false, false, false) && RecloudCore.TripLost(false, false, false, true, true), "trip lost: a pushed or higher action");
+        Chk(RecloudCore.TripStep(Trip(1), false, false, false, false, false, true, end) == RecloudCore.kTrWait, "trip resume: not pushed at a lot being clouded");
+        object a = new object(), b = new object();
+        bool[] yy = { true, true }, nn = { false, false };
+        Chk(RecloudCore.TripLostAt(yy, new object[] { a, a }, nn, nn) == -1, "trip walk: two visits to one lot are kept");
+        Chk(RecloudCore.TripLostAt(yy, new object[] { a, b }, nn, nn) == 1, "trip walk: a second visit elsewhere is lost");
+        Chk(RecloudCore.TripUnheld(5, 10, 100) == 5 + 90 && RecloudCore.TripUnheld(50, 10, 100) == 100, "tied resume: held time is not counted");
+    }
+
     static int Main()
     {
         // ---- recloud-age harness op (spawngate-repro-sv-1207: catch-up dt 1.0h, no spawner alarm due) ----
@@ -232,6 +490,8 @@ static class RecloudTest
         Chk(RecloudCore.Classify(0x65, nodes) == RecloudCore.kPaged, "inventory item in the vector paged with its container");
         Chk(!RecloudCore.Token(RecloudCore.kPaged), "paged objects written inline");
         for (int k = 0; k < RecloudCore.kNames.Length; k++) if (k != RecloudCore.kPaged) Chk(RecloudCore.Token(k), "kind " + RecloudCore.kNames[k] + " is a token");
+
+        PageRecheck();
 
         // ---- round trip: the 169 vs 167 case (kept inventory never inline, never in the census) ----
         w = Lot();
@@ -427,11 +687,35 @@ static class RecloudTest
         Chk(RecloudCore.PlaceholderCap(phW, phN, 6) == phW, "placeholder: the count is per lot");
         Chk(RecloudCore.PlaceholderCap("lot on fire (retry)", phN, 5) == "lot on fire (retry)" && RecloudCore.PlaceholderCap(phW, phN, 5) == phW, "placeholder: another answer resets");
         // script-task objects: the save ends their task (docs/handoff/recloud-scripttask-refuse-1222.md); the contained one is id 2 after its container 1
+        {
+            var sr = new RecloudCore.ScriptRefusals(2);
+            Chk(sr.First(1, 2) && !sr.First(1, 2), "script log: once per lot and object");
+            Chk(sr.First(3, 2) && !sr.First(4, 4), "script log: memory is bounded");
+            sr.Clear();
+            Chk(sr.First(4, 4), "script log: world quit clears");
+            sr.Count("A.B", "other", 1); sr.Count("A.B", "other", 1); sr.Count("A.B", "other", 2);
+            Chk(string.Join("|", sr.CensusLines().ToArray()) == "recloud-script-refusals class=A.B reason=other objects=3 lots=2", "script log: census count");
+            sr.CensusClear();
+            Chk(sr.CensusLines().Count == 0 && !sr.First(4, 4), "script log: new census keeps the once memory");
+            Chk(RecloudCore.Field(delegate { throw new InvalidOperationException(); }) == "?" && RecloudCore.Field(delegate { return null; }) == "?" && RecloudCore.Field(delegate { return "x"; }) == "x", "script log: a failed read is ?");
+            Chk(RecloudCore.ScriptRefusalLine(1, "other", 2, "A.B", "Asm", "mod", "A.C", "Threaded", "none") ==
+                "recloud-script-refusal lot=0x0000000000000001 reason=other object=0x0000000000000002 class=A.B assembly=Asm origin=mod base=A.C script=Threaded holder=none", "script log: line format");
+        }
         Chk(RecloudCore.TaskRefusal(new ulong[] { 7 }, o => o == 7, null) == "object 0000000000000007 (id 7) runs a script task the save would end", "task: a threaded object refuses, not a (retry)");
         Chk(RecloudCore.TaskRefusal(new ulong[] { 1, 2 }, o => o == 2, null) == "object 0000000000000002 (id 2) runs a script task the save would end", "task: a contained threaded object refuses");
         Chk(RecloudCore.TaskRefusal(new ulong[] { 1, 2 }, o => false, null) == null, "task: none threaded passes");
         string tw = RecloudCore.TaskRefusal(new ulong[] { 3 }, o => { throw new InvalidOperationException(); }, null);
         Chk(tw == "object 0000000000000003 script task probe threw InvalidOperationException (unknown scope)", "task: a throwing probe refuses");
+        // task lots: (once, ea, cage, pet, marine, parent)
+        Chk(RecloudCore.TaskKind(true, true, true, false, false, 0) == RecloudCore.kTkOnce && RecloudCore.TaskKind(true, false, false, true, false, 1) == RecloudCore.kTkOnce, "tasklots: Task and OneShot first");
+        Chk(RecloudCore.TaskKind(false, false, true, true, false, 1) == RecloudCore.kTkMod, "tasklots: a mod class in a cage is a mod class");
+        Chk(RecloudCore.TaskKind(false, true, true, false, false, 0) == RecloudCore.kTkCage && RecloudCore.TaskKind(false, true, false, true, false, 1) == RecloudCore.kTkCage, "tasklots: cage and its pet");
+        Chk(RecloudCore.TaskKind(false, true, false, true, false, 2) == RecloudCore.kTkTerrarium && RecloudCore.TaskKind(false, true, false, true, false, 0) == RecloudCore.kTkLoose, "tasklots: terrarium pet and loose pet");
+        Chk(RecloudCore.TaskKind(false, true, false, false, true, 0) == RecloudCore.kTkMarine && RecloudCore.TaskKind(false, true, false, false, false, 1) == RecloudCore.kTkOther, "tasklots: marine and unknown");
+        for (int k = 0; k < RecloudCore.TkNames.Length; k++)
+            Chk(RecloudCore.TaskAllowed(k, true) == (k == RecloudCore.kTkCage || k == RecloudCore.kTkTerrarium || k == RecloudCore.kTkLoose) && !RecloudCore.TaskAllowed(k, false), "tasklots: allow list " + k);
+        Chk(RecloudCore.TaskAfterFail(1, 2, 0) == "recloud tasks-after-fail lot=0x0000000000000001 allowed=2 proxy=2 missing=0", "tasklots: all restarted");
+        Chk(RecloudCore.TaskAfterFail(1, 2, 1).Contains("proxy=1 missing=1 FAULT"), "tasklots: a missing script is a fault");
         Converter<ulong, IEnumerable<ulong>> held = o => o == 1 ? new ulong[] { 2 } : o == 2 ? new ulong[] { 3, 1 } : new ulong[0];
         Chk(RecloudCore.TaskRefusal(new ulong[] { 1 }, o => o == 3, held) == "object 0000000000000003 (id 3) runs a script task the save would end", "task: an object held two levels down refuses");
         Chk(RecloudCore.TaskRefusal(new ulong[] { 1 }, o => false, held) == null, "task: a contents cycle ends");
@@ -733,11 +1017,34 @@ static class RecloudTest
         RecloudCore.FieldScan scan = new RecloudCore.FieldScan();
         Predicate<FieldInfo> strings = delegate(FieldInfo f) { return f.FieldType == typeof(string); };
         System.Reflection.Assembly[] one = { typeof(RecloudTest).Assembly };
-        List<FieldInfo> s1 = scan.Get(one, strings), s2 = scan.Get(one, strings);
-        Chk(scan.Builds == 1 && ReferenceEquals(s1, s2), "statics scanned once, reused at the next re-cloud");
-        Chk(s1.Exists(delegate(FieldInfo f) { return f.Name == "sScanProbe"; }) && !s1.Exists(delegate(FieldInfo f) { return f.Name == "kScanConst"; }), "scan keeps static fields, skips literals");
+        List<FieldInfo> sc1 = scan.Get(one, strings), sc2 = scan.Get(one, strings);
+        Chk(scan.Builds == 1 && ReferenceEquals(sc1, sc2), "statics scanned once, reused at the next re-cloud");
+        Chk(sc1.Exists(delegate(FieldInfo f) { return f.Name == "sScanProbe"; }) && !sc1.Exists(delegate(FieldInfo f) { return f.Name == "kScanConst"; }), "scan keeps static fields, skips literals");
         scan.Get(new System.Reflection.Assembly[] { typeof(RecloudTest).Assembly, typeof(object).Assembly }, strings);
         Chk(scan.Builds == 2, "a new assembly set rescans");
+        // cloudedrecloudstaticsslice: an always-passed deadline = every unit longer than the budget
+        System.Reflection.Assembly[] two = { typeof(RecloudTest).Assembly, typeof(RecloudCore).Assembly };
+        List<FieldInfo> scanWhole = new RecloudCore.FieldScan().Get(two, strings);
+        RecloudCore.FieldScan scanPart = new RecloudCore.FieldScan();
+        long scanTick = 0; RecloudCore.FieldScan.Clock pastIt = delegate { return ++scanTick; };
+        List<FieldInfo> scanGot = null; int scanSteps = 0;
+        while (scanGot == null && scanSteps < 100000) { scanGot = scanPart.Step(two, strings, pastIt, 0); scanSteps++; Chk(scanGot != null || scanPart.Builds == 0, "half a scan never counts"); }
+        Chk(scanSteps > 2 && Same(scanGot, scanWhole) && scanPart.Builds == 1, "a sliced scan gives the whole scan's list");
+        // the set changes mid-scan: start over, no field of the old part twice or left over
+        scanPart = new RecloudCore.FieldScan();
+        System.Reflection.Assembly[] other = { typeof(object).Assembly, typeof(RecloudTest).Assembly };
+        for (int i = 0; i < 40; i++) scanPart.Step(other, strings, pastIt, 0);
+        Chk(Same(scanPart.Step(one, strings, null, 0), new RecloudCore.FieldScan().Get(one, strings)), "a changed assembly set starts over");
+        // the deadline falls exactly on the last unit: one more call, no unit, the same answer
+        scanPart = new RecloudCore.FieldScan(); scanTick = 0; scanGot = null;
+        while (scanGot == null && scanTick < scanSteps) scanGot = scanPart.Step(two, strings, pastIt, scanSteps - 1);
+        if (scanGot == null) scanGot = scanPart.Step(two, strings, pastIt, long.MaxValue);
+        Chk(Same(scanGot, scanWhole), "a slice ending at the end");
+        // a throw mid-scan starts over: nothing is skipped or listed twice
+        scanPart = new RecloudCore.FieldScan(); int seenKeeps = 0;
+        try { scanPart.Step(two, delegate(FieldInfo f) { if (++seenKeeps == 3) throw new InvalidOperationException(); return strings(f); }, null, 0); Chk(false, "throw passes"); }
+        catch (InvalidOperationException) { }
+        Chk(Same(scanPart.Get(two, strings), scanWhole), "a scan after a throw is whole");
         // rc1k root cause (docs/370 §78): EA writer model. Records sit at 0-based slots; mVisited (TryAdd) gives 1-based indexes; an
         // ObjectRef writes the visited index and the reader takes table[ref - 1] (0 = null). AddObject returns the slot.
         {
@@ -789,10 +1096,24 @@ static class RecloudTest
         }
         Chk(RecloudCore.GameStay(null, true) == null && RecloudCore.GameStay("the Sim check ran out of time (retry)", true).EndsWith("(retry)"), "no hold stays none; a check out of time is asked again");
 
+        // cloudedrecloudroutecancel: the limit per Sim and lot
+        Chk(RecloudCore.RouteCancelStep(0, 0) == RecloudCore.kRxSend, "route cancel: first cancel is sent");
+        Chk(RecloudCore.RouteCancelStep(1, RecloudCore.kRtCeilingUs - 1) == RecloudCore.kRxWait && RecloudCore.RouteCancelStep(1, RecloudCore.kRtCeilingUs) == RecloudCore.kRxSend, "route cancel: waits for the last one, then again (also after a failed send)");
+        Chk(RecloudCore.kRxMax == 3 && RecloudCore.RouteCancelStep(3, RecloudCore.kRtCeilingUs) == RecloudCore.kRxHeld && RecloudCore.RouteCancelStep(3, RecloudCore.kRxHoldUs - 1) == RecloudCore.kRxHeld, "route cancel: 3 cancels, then 10 min held");
+        Chk(RecloudCore.kRxHoldUs == 600000000L && RecloudCore.RouteCancelStep(3, RecloudCore.kRxHoldUs) == RecloudCore.kRxSend, "route cancel: after 10 min again");
+
         // cloudedrecloudnpccancel: who may get EA's cancel
         Chk(RecloudCore.NpcCancelBlock(false, false, false, false, false, false, false) == null, "npc cancel: an unseen free NPC may be cancelled");
         for (int i = 0; i < 7; i++)
             Chk(RecloudCore.NpcCancelBlock(i == 0, i == 1, i == 2, i == 3, i == 4, i == 5, i == 6) != null, "npc cancel: each guard alone blocks " + i);
+        for (int i = 0; i < 4; i++)   // pregnant, invited, phone, opportunity
+        {
+            Chk(RecloudCore.NpcTieHolds(false, false, i == 0, i == 1, i == 2, i == 3), "npc cancel: tied switch off, the tie holds " + i);
+            Chk(!RecloudCore.NpcTieHolds(true, false, i == 0, i == 1, i == 2, i == 3), "npc cancel: tied switch on, the tie does not hold " + i);
+        }
+        Chk(RecloudCore.NpcTieHolds(true, true, false, false, false, false) && RecloudCore.NpcTieHolds(false, true, false, false, false, false), "npc cancel: visiting holds with the tied switch on and off");
+        Chk(!RecloudCore.NpcTieHolds(false, false, false, false, false, false), "npc cancel: no tie holds nothing");
+        TripResume();
         Chk(RecloudCore.NpcCancelBlock(true, true, true, true, true, true, true) == "household or unknown scope", "npc cancel: household is named first");
         foreach (string t in new[] { "Die", "DeathReaction", "KillSim", "GrimReaper", "ReapSoul", "GiveBirth", "GoIntoLabor", "FeedBaby", "Marry", "WeddingToast", "ProposeSim",
             "Funeral", "MournAtStone", "PartyToast", "ArrestSim", "PutOutFire", "ExtinguishSim", "Burglarize", "RepairSink", "RepoObject", "DeliverPizza", "CleanCounter", "WorkInRabbitHole", "JobTask", "PerformSong" })
@@ -801,6 +1122,8 @@ static class RecloudTest
             && RecloudCore.NpcProtectedAct("Mod.Sit", false), "npc cancel: sitting is cancellable, an unnamed action is not");
         foreach (string t in new string[] { "GoToSchoolInRabbitHole", "AgeUp", "PickUpChild", "PutDownChild", "PutChildInCrib", "FeedToddlerInHighChair", "Adopt" })
             Chk(RecloudCore.NpcProtectedAct("Sims3.Gameplay.X+" + t, true), "npc cancel: protected child action " + t);
+        foreach (string t in new string[] { "Pregnancy+HaveContraction", "Pregnancy+HaveLitter", "Pregnancy+GoToHospital", "Pregnancy+TakeToHospital" })
+            Chk(RecloudCore.NpcProtectedAct("Sims3.Gameplay.ActorSystems." + t, true), "npc cancel: labour is never cancelled " + t);
         Chk(RecloudCore.NpcSituationOk("VisitSituation", true) && RecloudCore.NpcSituationOk("GoHereWithSituation", true), "npc cancel: visit and go-here-with are cancellable");
         Chk(!RecloudCore.NpcSituationOk("VisitSituation", false) && !RecloudCore.NpcSituationOk("HouseParty", true) && !RecloudCore.NpcSituationOk("NpcParty", true), "npc cancel: parties and mod situations hold");
         Chk(RecloudCore.NpcCancelStep(false, 0) == RecloudCore.kNcSend, "npc cancel: first ask sends");

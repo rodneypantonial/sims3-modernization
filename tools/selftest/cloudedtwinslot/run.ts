@@ -19,9 +19,10 @@ const fx = (f: string) => rd('mods', 'ts3fixes', 'src', f);
 const shape: [string, string, RegExp, string, string][] = [
   ['baseline before a one-call or sliced page-in', fx('CloudedRecloud.cs'), /static void RcBeforePageIn\(ulong id\)\n\s*\{\n\s*HsBeforePageIn\(id\);\n\s*TsBefore\(id\);/, 'TsBefore(id);', ''],
   ['baseline again before the second try loads', fx('CloudedBorn.cs'), /TsBefore\(id\);[^\n]*\n(?:\s*SgRepairSwitch\(id\);\n)?(?:\s*sCbKeepLive\.Remove\(id\);[^\n]*\n)?\s*int rc = CloudedIc\.PageIn\(/, 'TsBefore(id);', ''],
-  ['check on a re-clouded lot', fx('CloudedBorn.cs'), /if \(RcIsOut\(id\)\) \{[^\n]*TsAfter\(id\); RcFinish\(/, 'TsAfter(id); RcFinish(', 'RcFinish('],
+  ['check on a re-clouded lot', fx('CloudedBorn.cs'), /if \(RcIsOut\(id\)\) \{[^\n]*TsAfter\(id\);[^\n]*RcFinish\(/, 'TsAfter(id); ', ''],
   ['check on a born lot after the set pieces', fx('CloudedBorn.cs'), /int paired = CbPageInMovieSetPaired\(id, st\);[^\n]*\n[^\n]*\n\s*TsAfter\(id\);/, '            TsAfter(id);   //', '            //'],
-  ['baselines go at world load', fx('CloudedBorn.cs'), /sCbMsPar\.Clear\(\); sTsHeld\.Clear\(\);/, 'sCbMsPar.Clear(); sTsHeld.Clear();', 'sCbMsPar.Clear();'],
+  ['baselines go at world load', fx('CloudedBorn.cs'), /Cb2Reset\(\); sTsHeld\.Clear\(\);/, 'Cb2Reset(); sTsHeld.Clear();', 'Cb2Reset();'],
+  ['held twin slots go at world load', fx('CloudedBorn.cs'), /FpClear\(\); sTsHeld\.Clear\(\);/, 'FpClear(); sTsHeld.Clear();', 'FpClear();'],
   ['a throw in the set piece pairing is named', fx('CloudedBorn.cs'), /CbMsThrew\(id, "mark", e\.Key, x\);[^]*CbMsThrew\(id, "kept", kI\[j\], x\);/, 'CbMsThrew(id, "kept", kI[j], x);', ''],
   // the selftest cannot call EA's create 0x939B60: act 2 = the object goes in EA's tail, 1 = a kept placeholder, 0 = a real object
   ['native: only a twin loses its parent row', rd('native', 'ts3native', 'clouded.cpp'), /\n    if \(act && obj\) \{\n        ClFlagObj\(obj\);\n        if \(act == 2\) ClTwinLinkDrop\(CL_RD\(obj \+ 8\)/, 'if (act == 2) ClTwinLinkDrop(', 'ClTwinLinkDrop('],

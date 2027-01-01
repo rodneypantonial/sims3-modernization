@@ -180,8 +180,7 @@ namespace Ts3Fixes
                 IList l = Find(h, out k);
                 AlarmTimerCallback cb = l == null ? null : sFmCallBack.GetValue(l[0]) as AlarmTimerCallback;
                 if (cb == null) return false;
-                mCb[row] = cb;
-                mAm.RemoveAlarm(k);  // EA's Simulate takes a due one-shot out before its callback
+                mCb[row] = cb;   // the timer stays until the callback returned (Replay removes it): a throw cannot leave the object without one
                 return true;
             }
             public bool Call(int row)

@@ -70,13 +70,13 @@ static class FarObjApplyTest
             "row without a model left to EA; counters (replayed " + FarObjApply.Replayed + ", rearmed " + FarObjApply.Rearmed + ", diff " + FarObjApply.Diff + ")");
         Check(Scenario(new FarObjApply.FakeHost(), -1, false, out end) == hash && hash != 0, "D2: the same park and promote twice give the same trace hash");
 
-        // fallback (§9.3): the second call throws; the chain not yet started keeps its own timer, the first keeps its re-arm
+        // fallback: a throwing call costs its row only; every object keeps exactly one timer, the other rows go on
         FarObjApply.FakeHost fb = new FarObjApply.FakeHost();
         Scenario(fb, 2, false, out end);
-        Check(FarObjApply.Fallback == 1 && Mine(fb, 11).Count == 1 && Mine(fb, 12).Count == 0 && fb.Fired[11] == 1, "fallback: stops, the started chain stays armed");
+        Check(FarObjApply.Fallback == 1 && Mine(fb, 11).Count == 1 && Mine(fb, 12).Count == 1, "fallback on a later call: both objects keep a timer");
         FarObjApply.FakeHost fb2 = new FarObjApply.FakeHost();
         Scenario(fb2, 1, false, out end);
-        Check(FarObjApply.Fallback == 1 && Mine(fb2, 12).Count == 1 && fb2.DueOf(Mine(fb2, 12)[0]) == 1100 + T / 2, "fallback on the first call: the other row keeps its timer for EA");
+        Check(FarObjApply.Fallback == 1 && Mine(fb2, 11).Count == 1 && Mine(fb2, 12).Count == 1 && fb2.DueOf(Mine(fb2, 11)[0]) > end && fb2.DueOf(Mine(fb2, 12)[0]) > end, "fallback on the first call: the failed row is not left overdue or without a timer");
 
         // save flush: applied before EA writes, nothing parked after
         FarObjApply.FakeHost sv = new FarObjApply.FakeHost();
