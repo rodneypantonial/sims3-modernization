@@ -231,8 +231,10 @@ namespace Ts3Fixes
         // UdHoleTick (EA leaves a dead entry when the Target is a combo hole's member).
         static readonly List<KeyValuePair<Sim, RabbitHole>> sUdHoleRefs = new List<KeyValuePair<Sim, RabbitHole>>();
         static readonly Dictionary<Sim, long> sUdHoleSaid = new Dictionary<Sim, long>();   // held NPCs: when last asked
+        static bool sUdHoleOff;   // control arm of the game job: only FarRhEaCheck "hole guard off" (test op) sets it
         static bool UdHoleHeld(Sim s)
         {
+            if (sUdHoleOff) return false;
             long at;
             if (sUdHoleSaid.TryGetValue(s, out at) && !UnloadDesimCore.HoleRetryDue(CbNowUs(), at)) return true;
             try

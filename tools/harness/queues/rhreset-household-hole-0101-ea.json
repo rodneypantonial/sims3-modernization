@@ -1,0 +1,110 @@
+{
+  "note": "EA 1.69, Alienware. NOT RUN. Household Sim and NPC in one rabbit hole, far take asked for the NPC. Correctness only; new game per job, nothing saved. rhreset-hole-off is the control (guard off, passes only if EA resets the household Sim).",
+  "gateBranch": "bugfix/rabbithole-reset-household-0101",
+  "edition": "ea",
+  "rewind": "off",
+  "rewindReason": "each job starts a new game",
+  "stopQueueOnFail": false,
+  "independentJobs": true,
+  "agentPackage": "game-copy/ts3agent.package.pwsmoke0101-ea169",
+  "jobs": [
+    {
+      "id": "rhreset-hole-on",
+      "note": "[est 12 min] guard on",
+      "asi": "game-copy/ts3native.asi.pwsmoke0101-ea169",
+      "iniBase": "game-copy/ts3native.ini.pwsmoke0101-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.rhreset-0101-ea169",
+      "pinReason": "branch fixes build; native and agent from the candidate set pwsmoke0101-ea169",
+      "releaseDefaults": true,
+      "noiseCheck": false,
+      "rewind": false,
+      "save": "menu",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "scriptErrorsMax": 0,
+      "timeoutMin": 75,
+      "ini": {
+        "Clouded.Born": 1,
+        "Far.Surface": 1,
+        "UserDiag.LinesPerPrefix": 8000
+      },
+      "run": {
+        "repro": "rhreset-household-hole-0101"
+      },
+      "regexCases": {
+        "^ts3fixes: settings on: (.*, )?kUnloadDesimFar(, |$)": {
+          "match": [
+            "ts3fixes: settings on: kUnloadDesim, kUnloadDesimFar, kFarRhL1"
+          ],
+          "noMatch": [
+            "ts3fixes: settings on: kUnloadDesim, kUnloadDesimFarWake"
+          ]
+        },
+        "^FAIL\\b": {
+          "match": [
+            "FAIL far take"
+          ],
+          "noMatch": [
+            "ts3fixes: failsafe ok"
+          ]
+        }
+      },
+      "logRequire": {
+        "^ts3fixes: settings on: (.*, )?kUnloadDesimFar(, |$)": 1
+      },
+      "logForbid": {
+        "^FAIL\\b": 0
+      }
+    },
+    {
+      "id": "rhreset-hole-off",
+      "note": "[est 12 min] control, guard off",
+      "asi": "game-copy/ts3native.asi.pwsmoke0101-ea169",
+      "iniBase": "game-copy/ts3native.ini.pwsmoke0101-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.rhreset-0101-ea169",
+      "pinReason": "branch fixes build; native and agent from the candidate set pwsmoke0101-ea169",
+      "releaseDefaults": true,
+      "noiseCheck": false,
+      "rewind": false,
+      "save": "menu",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "scriptErrorsMax": 0,
+      "timeoutMin": 75,
+      "ini": {
+        "Clouded.Born": 1,
+        "Far.Surface": 1,
+        "UserDiag.LinesPerPrefix": 8000
+      },
+      "run": {
+        "repro": "rhreset-household-hole-off-0101"
+      },
+      "regexCases": {
+        "^ts3fixes: settings on: (.*, )?kUnloadDesimFar(, |$)": {
+          "match": [
+            "ts3fixes: settings on: kUnloadDesim, kUnloadDesimFar, kFarRhL1"
+          ],
+          "noMatch": [
+            "ts3fixes: settings on: kUnloadDesim, kUnloadDesimFarWake"
+          ]
+        },
+        "^FAIL\\b": {
+          "match": [
+            "FAIL far take"
+          ],
+          "noMatch": [
+            "ts3fixes: failsafe ok"
+          ]
+        }
+      },
+      "logRequire": {
+        "^ts3fixes: settings on: (.*, )?kUnloadDesimFar(, |$)": 1
+      },
+      "logForbid": {
+        "^FAIL\\b": 0
+      }
+    }
+  ]
+}
