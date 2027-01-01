@@ -167,6 +167,9 @@ static class T
         Ok(!ea.From(typeof(PwEaTypes)) && ea.From(typeof(Dictionary<string, List<int[]>>)), "the given assembly, not another");
         Ok(ea.From(store) && !ea.From(prefix), "the name is exact, not a prefix");
         Ok(!ea.From(same), "the kept answer");
+        Type second = Fake("Sims3StoreObjects", "S2");
+        ea = new PwEaTypes("Sims3StoreObjects", typeof(object).Assembly);
+        Ok(!ea.From(store) && !ea.From(second) && ea.From(typeof(string)), "two assemblies of the name: neither");
     }
 
     static void KeepLists()

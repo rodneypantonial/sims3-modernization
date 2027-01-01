@@ -208,10 +208,13 @@ if (process.argv.includes('--mutate') && !bad) {
     ['other head counts', 'head[0] != "pagewriter-keep" || ', ''],
     ['generic arguments lost', 'b.Append(i == 0 ? "" : ",").Append(Name(a[i]));', ';'],
     ['array spelled as .NET', 'if (t.IsArray) return "[]<"', 'if (false) return "[]<"'],
-    ['any assembly passes', 'if (Array.IndexOf(mKnown, t.Assembly) < 0 && t.Assembly.GetName().Name != mName) return false;', ''],
+    ['any assembly passes', 'if (Array.IndexOf(mKnown, t.Assembly) < 0 && !Only(t.Assembly)) return false;', ''],
     ['array element not checked', 'return From(t.GetElementType());', 'return true;'],
     ['generic argument not checked', 'if (!From(a)) return false;', '{ }'],
-    ['a prefix of the name passes', 't.Assembly.GetName().Name != mName', '!t.Assembly.GetName().Name.StartsWith(mName)'],
+    ['a prefix of the name passes', 'if (a.GetName().Name != mName) return false;', 'if (a.GetName().Name.StartsWith(mName)) return true;'],
+    ['the first of two passes', 'if (one != null) return false;', 'if (one != null) break;'],
+    ['the last of two passes', 'if (one != null) return false;', ''],
+    ['not compared', 'return one == a;', 'return false;'],
   ];
   for (const [n, a, b] of keeps) {
     writeFileSync(kf, keep.replace(a, () => b));
