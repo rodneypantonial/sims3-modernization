@@ -2153,3 +2153,8 @@ TwmHook.KnownHook,StoryAction,SelectRandomSimDescriptionWithRelationship,TownMat
 TjbHook.ChooseHook,sTjbType,ChooseRandomCareer,TownMatch.cs,ChooseOrig,no,"hand: one EA draw, no call that yields",townjobs (docs/12385): marks the Sim while the job is drawn,keep
 TjbWeightHook.WeightHook,sTjbCand,get_Weight,TownMatch.cs,WeightOrig,no,"hand: skill, degree and trait lookups",townjobs (docs/12385): EA's weight times the fit of the career,keep
 CgbHook.DisposeHook,InventoryComponent,Dispose,ContainerGiveBack.cs,DisposeOrig,no,"hand: InventoryComponent.Dispose > Inventory.Dispose > DestroyItems, no yield; the hook adds Inventory.MoveObjectsTo (TryToAdd / Destroy), no yield","containergiveback (docs/2185): buy-mode sell of a treasure chest, nectar rack, insect cabinet or toy box gives the stored items back to the family inventory; swapped only when on at load",keep
+GmwnPoolHook.Hook,PoolTable,AdvanceShot,GameWins.cs,Orig,no,no yield read in code (events; the jig is moved),GameWins,keep
+GmwnPongHook.Hook,sGmwnPong,Run,GameWins.cs,Orig,yes,PingPongTable+PlayPingPong::Run > Sim::RouteToSlot (read in code),GameWins,"keep, stub remap (SavedStacks.cs)"
+GmwnThrowHook.Hook,sGmwnThrow,EndGame,GameWins.cs,Orig,no,no yield read in code (reactions are only queued),GameWins,keep
+GmwnHopHook.Hook,sGmwnHop,EndGame,GameWins.cs,Orig,no,no yield read in code (reactions are only queued),GameWins,keep
+GmwnHugHook.Hook,sGmwnHeld,Run,GameWins.cs,Orig,yes,Sim+HugHeldPet::Run > CarryingPetPosture::AnimateInteractionWithCarriedPet (read in code),GameWins,"keep, stub remap (SavedStacks.cs)"
