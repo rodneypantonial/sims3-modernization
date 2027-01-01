@@ -68,7 +68,7 @@ static partial class SliceTest
         Stream1 want = new Stream1();
         foreach (int v in new int[] { 1280, 1397375567, 0, 0, 0, 0, 0 }) want.Write(v);
         Check("game: seed, header into the writer's stream", w.mWriter == Sims3.SimIFace.FastStreamWriter.Made && w.mWriter.Bytes() == want.Bytes());
-        Check("game: seed, lot, tokens, task states last", string.Join(",", Calls.ToArray()) == "tkp 7,seed" && late == 1 && w.mObjectsInOrder[late].mObjectToSerialize == o[2]);
+        Check("game: seed, lot, tokens, task states last", string.Join(",", Calls.FindAll(c => !c.StartsWith("diag ")).ToArray()) == "tkp 7,seed" && late == 1 && w.mObjectsInOrder[late].mObjectToSerialize == o[2]);
         Check("game: unknown staleness", g.NamedStatics() == 0);
         Check("game: bytes are the stream's", BitConverter.ToString(g.Bytes(o)) == want.Bytes());
 
@@ -132,6 +132,7 @@ static partial class SliceTest
         }
         Named();
         ShadowSeed();
+        SlicedSeed();
         GameReset(); for (int i = 0; i < 3; i++) Fixes.SetStatic(i, "s" + i);
         Check("game: the three statics", ScriptCore.LoadSaveManager.Now() == "s0 s1 s2" && (string)Fixes.GetStatic(0) == "s0" && (string)Fixes.GetStatic(1) == "s1" && (string)Fixes.GetStatic(2) == "s2");
         Port();
@@ -212,11 +213,14 @@ static partial class SliceTest
             Check("sliced seed: the ten fields between parts," + what, !shadow || Fixes.Ten() == before);
             Check("sliced seed: second part ends," + what, g.Seed(o) != PwRecordWrite.kSeedMore && Calls.FindAll(c => c == "seed").Count == 1);
             Check("sliced seed: maps carried," + what, Fixes.SecondPartSawFirst);
+            Check("sliced seed: cut to the slice budget," + what, Fixes.SeedBudget == RecloudCore.kSliceBudgetUs);
             Check("sliced seed: the ten fields after," + what, !shadow || Fixes.Ten() == before);
+            Check("sliced seed: the log line," + what, Calls.Exists(c => c.StartsWith("diag pw-own seed ") && c.Contains(" slices=2 longest=") && c.Contains(" total=") && c.Contains(" final=")));
             Check("sliced seed: one prune call," + what, Calls.FindAll(c => c == "tkp 7").Count == (shadow ? 0 : 1));
             g.Free(o);
             Fixes.SeedTwoParts = false;
         }
+        SeedWorld.Cases();
     }
 
     static void Port()
@@ -366,9 +370,11 @@ namespace Ts3Fixes
         public static string Shared() { return System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(sRcStatics) + " " + sRcStaticsUnread + " " + sRcStaticsUs + " " + sRcScanUs; }
         static void TkpSeedLot(ulong lot) { Calls.Add("tkp " + lot); }
         public static bool SeedTwoParts, SecondPartSawFirst;
+        public static long SeedBudget;
         static IEnumerator<bool> RcSeedSteps(Dictionary<ulong, int> kinds, long[] tm, string[] ans, long budgetUs)
         {
             if (SeedThrows) throw new InvalidOperationException("seed");
+            SeedBudget = budgetUs;
             RcBuildStatics(); Calls.Add("seed"); ScriptCore.PersistWriter.Made.AddObject(new object());
             if (sRcTokObject == null)
             {
@@ -419,4 +425,92 @@ namespace Ts3Fixes
         class PortLot { public Dictionary<ulong, int> Kinds; public object Vector = null; }
         static List<string> RcCensus(ulong lot, object vector) { return new List<string>(); }
     }
+}
+
+// The sliced seed against the one-call seed while the world changes between two parts: the real RwsSeed.Steps, and gone(), the
+// marshaler's answer and RcOwnRecheck cut out of CloudedRecloud.cs by run.ts. name() and rest() here stand for the game's.
+static partial class SliceTest
+{
+static class SeedWorld
+{
+    static List<SeedSrc.GameObject> World;
+    static List<List<string>> Houses;   // each: the household's name, then its descriptions
+
+    sealed class Result
+    {
+        public Dictionary<SeedSrc.GameObject, SeedSrc.RcToken> Given = new Dictionary<SeedSrc.GameObject, SeedSrc.RcToken>();
+        public string Households = "";
+        public int Parts;
+    }
+
+    static SeedSrc.GameObject Obj(ulong id) { return new SeedSrc.GameObject { Id = id }; }
+    static void Destroy(SeedSrc.GameObject o) { o.HasBeenDestroyed = true; World.Remove(o); }
+    static void Reset()
+    {
+        World = new List<SeedSrc.GameObject> { Obj(1), Obj(2), Obj(3), Obj(4) };
+        Houses = new List<List<string>> { new List<string> { "hh", "sim" } };
+        SeedSrc.Fixes.Reset();
+    }
+
+    // between(n) runs after the n-th part that said more; budget 1 on a clock that always moves: one object per part
+    static Result Run(long budget, Action<int> between)
+    {
+        Result res = new Result(); long now = 0;
+        RwsSeedName name = delegate (object item)
+        {
+            SeedSrc.GameObject o = (SeedSrc.GameObject)item;
+            if (o.HasBeenDestroyed) return;
+            SeedSrc.RcToken k = new SeedSrc.RcToken { Kind = SeedSrc.RecloudCore.kTokObject, Id = o.Id };
+            res.Given[o] = k; SeedSrc.Fixes.sRcTokObject[o.Id] = o;
+        };
+        RwsRest rest = delegate { foreach (List<string> h in Houses) res.Households += string.Join(",", h.ToArray()) + ";"; };
+        IEnumerator<bool> it = RwsSeed.Steps(new List<int>().GetEnumerator(), delegate { return World.ToArray(); }, name,
+            SeedSrc.Fixes.Gone(res.Given), rest, delegate { return now++; }, budget);
+        while (it.MoveNext()) between(++res.Parts);
+        return res;
+    }
+
+    static string Live(Result r)
+    {
+        List<string> l = new List<string>();
+        foreach (KeyValuePair<SeedSrc.GameObject, SeedSrc.RcToken> e in r.Given)
+            if (e.Value.Kind != SeedSrc.RecloudCore.kTokGone) l.Add(e.Value.Kind + ":" + e.Value.Id);
+        l.Sort(string.CompareOrdinal);
+        List<ulong> byRef = new List<ulong>(SeedSrc.Fixes.sRcTokObject.Keys); byRef.Sort();
+        return string.Join(" ", l.ToArray()) + " | " + string.Join(" ", byRef.ConvertAll(i => i.ToString()).ToArray()) + " | " + r.Households;
+    }
+
+    static void Case(string what, Action<int> between, int gone, string households = "hh,sim;")
+    {
+        Reset(); Result cut = Run(1, between); string got = Live(cut);
+        SeedSrc.Fixes.Reset(); string want = Live(Run(long.MaxValue, delegate { }));
+        int dropped = 0;
+        foreach (SeedSrc.RcToken k in cut.Given.Values)
+            if (k.Kind == SeedSrc.RecloudCore.kTokGone)
+            {
+                dropped++;
+                int read = SeedSrc.Fixes.sRead, unresolved = SeedSrc.Fixes.sUnresolved;
+                Check(what + ": a gone token reads null", SeedSrc.Fixes.Read(k.Kind, k.Id) == null);
+                Check(what + ": a gone token is not unresolved", SeedSrc.Fixes.sRead == read + 1 && SeedSrc.Fixes.sUnresolved == unresolved);
+            }
+        Check(what + ": cut in parts", cut.Parts >= 3);
+        Check(what + ": as the one-call seed", got == want && got.EndsWith("| " + households));
+        Check(what + ": gone tokens", dropped == gone);
+    }
+
+    public static void Cases()
+    {
+        Case("seed a, created", n => { if (n == 2) World.Insert(0, Obj(9)); }, 0);
+        Case("seed b, destroyed", n => { if (n == 2) Destroy(World[0]); }, 1);
+        SeedSrc.GameObject brief = Obj(9);
+        Case("seed c, created and destroyed", n => { if (n == 1) World.Add(brief); if (n == 2) Destroy(brief); }, 0);
+        Case("seed e, household and description added", n => { if (n == 2) { Houses[0].Add("baby"); Houses.Add(new List<string> { "hh2", "sim2" }); } }, 0, "hh,sim,baby;hh2,sim2;");
+
+        SeedSrc.Fixes.Now = new List<ulong> { 1, 2 };
+        Check("seed d: nothing moved, the page goes on", SeedSrc.Fixes.Recheck(new List<ulong> { 1, 2 }) == null);
+        Check("seed d: moved onto the lot", SeedSrc.Fixes.Recheck(new List<ulong> { 1 }) != null);
+        Check("seed d: moved off the lot", SeedSrc.Fixes.Recheck(new List<ulong> { 1, 2, 3 }) != null);
+    }
+
+}
 }
