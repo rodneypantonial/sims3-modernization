@@ -76,12 +76,12 @@ static void TestH2Ic() {
     assert(t_hx.n == 1 && g_g0Win == 1 && g_hxOpen == 1);
     assert(ic0(1, 1) == 2 && k.hxStale == 1 && t_hx.n == 0 && g_g0Win == 0 && g_hxOpen == 0);
     // 5. a job running at entry is counted (the game's IC would wait for it at its +0x918 acquire)
-    g_icSleepMs = 40;
+    g_icGate = (LONG)me;  // the job stays running until the IC returned (a 40 ms body ended early when this thread was preempted)
     assert(Start(kH1));
     WAIT_CLAIMED(kH1);
     assert(ic0(1, 1) == 2 && k.hxRunningAtEntry == 1);
+    g_icGate = 0;
     Collect(kH1);
-    g_icSleepMs = 0;
     // 6. Mode 0: counted, no window, no frame
     k.hxMode = 0;
     assert(ic0(1, 1) == 2 && t_hx.n == 0 && g_g0Win == 0 && k.hxCalls[0] == 7);

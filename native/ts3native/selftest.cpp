@@ -454,6 +454,7 @@ static void __fastcall FakePass(void* self, void*, float dt) {
         case 2:  // a job running at entry finishes inside; the one queued meanwhile is held
             assert(JobFor(kH1)->state == J_RUNNING || JobFor(kH1)->state == J_DONE);
             assert(Start(kH2));
+            g_icGate = 0;  // kH1 ran since before the pass: let it end now
             WAIT_WHILE(JobFor(kH1)->state != J_DONE, 1);  // waits only for the running job: allowed
             Sleep(40);
             assert(JobFor(kH2)->state != J_DONE && !(g_async.state == A_RUNNING && g_async.handle == kH2));  // kH1 is J_DONE before the worker goes idle
@@ -553,7 +554,7 @@ static void TestLocoWindow() {
     Collect(kH1);
     assert(k.g0wPasses == 1 && k.g0wJobsHeld == 1 && k.g0wJobStartInPass == 0 && k.g0wHoldUs >= 40000 && k.g0wRunningAtEntry == 0);
     // 2. running at entry
-    g_icSleepMs = 50;
+    g_icGate = (LONG)GetCurrentThreadId();  // kH1 stays running until the pass (case 2) releases it, however late this thread is
     assert(Start(kH1));
     WAIT_CLAIMED(kH1);
     g_lpCase = 2;
@@ -561,7 +562,6 @@ static void TestLocoWindow() {
     assert(k.g0wRunningAtEntry == 1 && k.g0wJobStartInPass == 0 && k.g0wJobsHeld == 2);
     Collect(kH1);
     Collect(kH2);
-    g_icSleepMs = 0;
     // 3. drop before WaitJobDone
     g_lpCase = 3;
     CallThunk((void*)0x55, 1.0f);
@@ -842,8 +842,10 @@ static void TestA10() {
         k.arSyncN[i] = 0;  // the previous kind's mismatch case planned this IC once
         // 2. start -> not ready while running -> ready -> the IC takes the worker's result of its own kind
         g_icSleepMs = 30;
+        g_icGate = (LONG)GetCurrentThreadId();  // as above: running at the !Ready check
         assert(ArStart(kH1, kind, pt) && k.arStarted[i] == 1 && JobFor(kH1)->kind == kind);
         assert(!Ready(kH1));
+        g_icGate = 0;
         WaitReady(kH1);
         assert(ArCollect(kind, out, kH1, pt) == out && ArFromJob(out, kH1, kind, pt) && k.arCollected[i] == 1 && k.arJobUs[i] >= 25000);
         assert(!JobFor(kH1) && k.arSyncN[i] == 0);
@@ -896,9 +898,11 @@ static void TestA10() {
         }
         // 7. a job queued behind another route's running one, its IC called before it started: taken back, planned here
         g_icSleepMs = 40;
+        g_icGate = (LONG)GetCurrentThreadId();  // kH1 stays running, so kH2 cannot have started when its IC takes it back
         assert(Start(kH1) && ArStart(kH2, kind, pt));
         const LONG dr = k.arDropped[i];
         assert(ArCollect(kind, out, kH2, pt) == out && ArSync(out, kind) && k.arDropped[i] == dr + 1);
+        g_icGate = 0;
         WaitReady(kH1);
         assert(IcPlanHook(out, kH1) == out && *(DWORD*)(out + 0x40) == g_workerTid && out[0x3C] == 0);
         g_icSleepMs = 0;
@@ -2093,9 +2097,11 @@ static void TestRouteAsync() {
 
     // started -> not ready while running -> ready -> the next Route.Plan takes the worker's result
     g_icSleepMs = 30;
+    g_icGate = (LONG)me;  // still running at the !Ready check, however late this thread is
     assert(Start(kH1) && c.asyncStarted == 1);
     assert(!Ready(kH1));
     assert(Ready(kH2));  // no job for that route: "ready", nothing armed
+    g_icGate = 0;
     WaitReady(kH1);
     assert(IcPlanHook(out, kH1) == out && *(DWORD*)(out + 0x40) == g_workerTid && *(DWORD*)(out + 4) == kH1);
     assert(c.asyncCollected == 1 && g_async.state == A_IDLE && g_async.lock == m1Lock);
