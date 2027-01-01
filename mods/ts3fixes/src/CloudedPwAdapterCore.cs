@@ -271,7 +271,7 @@ namespace Ts3Fixes
             {
                 case PwPhase.Seed:
                     no = P.RecOpen(lot, Hash);
-                    return no == null ? PwEvent.Done : No(PwEvent.Refused, no);
+                    return no == null ? PwEvent.Done : no == "more" ? PwEvent.More : No(PwEvent.Refused, no);
                 case PwPhase.Native:
                     if (!mStarted)
                     {

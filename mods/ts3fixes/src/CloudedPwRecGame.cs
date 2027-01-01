@@ -49,6 +49,7 @@ namespace Ts3Fixes
                 Bind();
                 try
                 {
+                    seeding = null;
                     writer = new ScriptCore.PersistWriter();
                     writer.Begin();
                     stream = new FastStreamWriter();
@@ -64,32 +65,56 @@ namespace Ts3Fixes
                 catch { Free(null); throw; }
             }
 
-            // the header as PersistWriter.End writes it, the tokens of everything outside the lot, the task states
+            // the seed between its parts: the walk, the shadow take's own maps, and the numbers of the log line
+            IEnumerator<bool> seeding;
+            Dictionary<ulong, object> myObj, mySim, myDesc, myHh, myLot, myPruned;
+            int parts; long longestUs, totalUs, finalUs;
+
+            // the header as PersistWriter.End writes it, the tokens of everything outside the lot, the task states. In parts of
+            // kSliceBudgetUs; kSeedMore: call again
             public int Seed(object[] ours)
             {
-                if (Kinds == null) throw new InvalidOperationException("no page set");
-                records.WriteHeader();      // also puts our stream into the writer
+                if (seeding == null)
+                {
+                    if (Kinds == null) throw new InvalidOperationException("no page set");
+                    records.WriteHeader();      // also puts our stream into the writer
+                    myObj = mySim = myDesc = myHh = myLot = myPruned = null;
+                    parts = 0; longestUs = totalUs = 0;
+                }
                 // The shadow take runs after EA's own write of the same lot: it seeds into maps of its own and leaves the shared
                 // fields as it found them, the same instances (StepMap and RcSliceAbsorb compare by reference).
                 Dictionary<ulong, object> obj = sRcTokObject, sim = sRcTokSim, desc = sRcTokDesc, hh = sRcTokHh, lot = sRcTokLot, pruned = sRcTokPruned;
                 Dictionary<object, RcToken> statics = sRcStatics;
                 int unread = sRcStaticsUnread;
                 long us = sRcStaticsUs, scanUs = sRcScanUs;
+                bool more;
                 try
                 {
-                    if (Shadow) sRcTokObject = sRcTokSim = sRcTokDesc = sRcTokHh = sRcTokLot = sRcTokPruned = null;
-                    else TkpSeedLot(Lot);
-                    RcSeed(Kinds, new long[3]);
-                    named = sRcStatics; namedUnread = sRcStaticsUnread;
+                    if (Shadow) { sRcTokObject = myObj; sRcTokSim = mySim; sRcTokDesc = myDesc; sRcTokHh = myHh; sRcTokLot = myLot; sRcTokPruned = myPruned; }
+                    if (seeding == null)
+                    {
+                        if (!Shadow) TkpSeedLot(Lot);
+                        seeding = RcSeedSteps(Kinds, new long[3], new string[1], RecloudCore.kSliceBudgetUs);
+                    }
+                    long t0 = CbNowUs();
+                    more = seeding.MoveNext();
+                    long t = CbNowUs() - t0;
+                    parts++; totalUs += t; finalUs = t; if (t > longestUs) longestUs = t;
+                    if (!more) { named = sRcStatics; namedUnread = sRcStaticsUnread; }
                 }
                 finally
                 {
                     if (Shadow)
                     {
+                        myObj = sRcTokObject; mySim = sRcTokSim; myDesc = sRcTokDesc; myHh = sRcTokHh; myLot = sRcTokLot; myPruned = sRcTokPruned;
                         sRcTokObject = obj; sRcTokSim = sim; sRcTokDesc = desc; sRcTokHh = hh; sRcTokLot = lot; sRcTokPruned = pruned;
                         sRcStatics = statics; sRcStaticsUnread = unread; sRcStaticsUs = us; sRcScanUs = scanUs;
                     }
                 }
+                if (more) return PwRecordWrite.kSeedMore;
+                seeding = null;
+                DiagLine("pw-own seed lot=0x" + Lot.ToString("X16") + " slices=" + parts + " longest=" + (longestUs / 1000.0).ToString("F1")
+                    + " total=" + (totalUs / 1000.0).ToString("F1") + " final=" + (finalUs / 1000.0).ToString("F1") + " restarts=0");
                 return writer.AddObject(tasks);
             }
 

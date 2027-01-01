@@ -32,6 +32,43 @@ namespace Ts3Fixes
     public delegate long RwsClock();
     public delegate bool RwsStale();
 
+    public delegate object[] RwsWorld();     // every object there is now
+    public delegate void RwsSeedName(object o);  // gives it its page name if it needs one
+    public delegate void RwsRest();
+
+    // The page writer's seed in parts (docs/handoff/pw-seed-slices-0101.md). Invariant: when it ends, every object that is in the
+    // world in that call has been given to name(), as by a one-call seed. Kept by a last part with no yield: it reads the world
+    // again, names what is new, hands every object named before to gone() (which drops the name of a destroyed one), then runs rest().
+    public static class RwsSeed
+    {
+        sealed class ByRef : System.Collections.Generic.IEqualityComparer<object>
+        {
+            bool System.Collections.Generic.IEqualityComparer<object>.Equals(object a, object b) { return ReferenceEquals(a, b); }
+            int System.Collections.Generic.IEqualityComparer<object>.GetHashCode(object o) { return System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(o); }
+        }
+
+        // before: work that reads nothing of the world list. budgetUs long.MaxValue: one call.
+        public static System.Collections.Generic.IEnumerator<bool> Steps(System.Collections.Generic.IEnumerator<int> before, RwsWorld world, RwsSeedName name, RwsSeedName gone, RwsRest rest, RwsClock us, long budgetUs)
+        {
+            long t0 = us();
+            while (before.MoveNext()) if (us() - t0 >= budgetUs) { yield return true; t0 = us(); }
+            System.Collections.Generic.Dictionary<object, bool> seen = budgetUs == long.MaxValue ? null : new System.Collections.Generic.Dictionary<object, bool>(new ByRef());
+            bool cut = false;
+            foreach (object o in world())
+            {
+                name(o);
+                if (seen != null && o != null) seen[o] = true;
+                if (us() - t0 >= budgetUs) { yield return true; cut = true; t0 = us(); }
+            }
+            if (cut)
+            {
+                foreach (object o in world()) if (o != null && !seen.ContainsKey(o)) name(o);
+                foreach (object o in seen.Keys) gone(o);   // destroyed between two slices
+            }
+            rest();
+        }
+    }
+
     // The stream and object list behind EA's PersistWriter.End record loop. The header is written by the caller before the
     // first Step, the tables by WriteTables.
     public interface IRwsRecords

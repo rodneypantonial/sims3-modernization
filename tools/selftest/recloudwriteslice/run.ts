@@ -17,7 +17,7 @@ const EA = [...new Set([process.env.TS3_REF_DIR ?? '', join(main, 'game-copy', '
 if (!EA.length) console.log('SKIP ea shape: no ScriptCore.dll');
 
 // 'pass', 'failed' (a check said FAIL) or why nothing is proven
-function run(core: string, tag: string, records = adapter, pw = session, rg = game, pp = port): string {
+function run(core: string, tag: string, records = adapter, pw = session, rg = game, pp = port, sd = seedSrc): string {
   const r = join(out, `recloudwriteslice-records${tag}.cs`), c = join(out, `recloudwriteslice-core${tag}.cs`), exe = join(out, `recloudwriteslice-test${tag}.exe`);
   writeFileSync(c, core);
   writeFileSync(r, records);
@@ -25,9 +25,11 @@ function run(core: string, tag: string, records = adapter, pw = session, rg = ga
   writeFileSync(p, pw);
   const g = join(out, `recloudwriteslice-game${tag}.cs`), o = join(out, `recloudwriteslice-port${tag}.cs`);
   writeFileSync(g, rg);
+  const seedFile = join(out, `recloudwriteslice-seed${tag}.cs`);
+  writeFileSync(seedFile, sd);
   writeFileSync(o, 'using System;\nusing System.Collections.Generic;\nnamespace Ts3Fixes { public static partial class Fixes { sealed class PortSlice : IPortSlice {\npublic readonly PortLot L = new PortLot();\npublic bool Shadow;\n' + pp + '} } }\n');
   try {
-    execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', `/out:${exe}`, join(import.meta.dirname, 'SliceTest.cs'), join(import.meta.dirname, 'AdapterTest.cs'), join(import.meta.dirname, 'PwTest.cs'), join(import.meta.dirname, 'GameTest.cs'), join(SRC, 'DelegateBind.cs'), c, r, p, g, o], { stdio: tag ? 'pipe' : 'inherit', timeout: 60000 });
+    execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', `/out:${exe}`, join(import.meta.dirname, 'SliceTest.cs'), join(import.meta.dirname, 'AdapterTest.cs'), join(import.meta.dirname, 'PwTest.cs'), join(import.meta.dirname, 'GameTest.cs'), join(SRC, 'DelegateBind.cs'), c, r, p, g, o, seedFile], { stdio: tag ? 'pipe' : 'inherit', timeout: 60000 });
     // one process per game version: both have the same assembly names
   } catch (e: any) { return 'compile: ' + (/error CS\d+[^\r\n]*/.exec(String(e.stdout ?? '') + e.message)?.[0] ?? 'failed'); }
   try {
@@ -46,6 +48,48 @@ const port = (() => {
   const a = s.indexOf('public int NatSlice()'), b = s.indexOf('public void RecClose()');
   if (a < 0 || b < a) throw new Error('PwPort.NatSlice..RecClose not found');
   return s.slice(a, s.indexOf('\n', b) + 1);
+})();
+// RcSeed's gone(), the marshaler's answer and RcOwnRecheck, cut out of CloudedRecloud.cs
+const seedSrc = (() => {
+  const s = readFileSync(join(SRC, 'CloudedRecloud.cs'), 'utf8').replace(/\r\n/g, '\n');
+  const cut = (from: string, to: string) => {
+    const a = s.indexOf(from), b = s.indexOf(to, a);
+    if (a < 0 || b < 0) throw new Error(`not found in CloudedRecloud.cs: ${from}`);
+    return s.slice(a, b + to.length) + '\n';
+  };
+  const kinds = readFileSync(join(SRC, 'RecloudCore.cs'), 'utf8').match(/public const int kTokObject = .*/)![0];
+  return `using System;
+using System.Collections.Generic;
+using Ts3Fixes;
+namespace SeedSrc {
+public class GameObject { public ulong Id; public bool HasBeenDestroyed; }
+public class Lot { }
+public class RcPage { }
+public class RcToken { public int Kind; public ulong Id; }
+public static class RecloudCore { ${kinds}
+}
+static class FrozenPageOutCore { public static bool SameIds(List<ulong> a, List<ulong> b) { return string.Join(",", a.ConvertAll(i => i.ToString()).ToArray()) == string.Join(",", b.ConvertAll(i => i.ToString()).ToArray()); } }
+public static class Fixes {
+public static Dictionary<ulong, object> sRcTokObject, sRcTokSim, sRcTokLot;
+public static int sRead, sUnresolved;
+static string sFirstUnresolved;
+static readonly int[] sUnresKind = new int[10];
+static readonly List<object[]> sUnresFirst = new List<object[]>();
+public static List<ulong> Now;
+public static void Reset() { sRcTokObject = new Dictionary<ulong, object>(); sRcTokSim = new Dictionary<ulong, object>(); sRcTokLot = new Dictionary<ulong, object>(); }
+static object RcResolve(int kind, ulong id, string type, string field, string key) { return null; }
+static List<ulong> RcLotIds(ulong id) { return new List<ulong>(Now); }
+static void RkTrim(ulong id, List<ulong> ids) { }
+static void MgMovedNote(ulong id) { }
+static string RcPageRecheck(List<ulong> pageVec, List<ulong> all, RcPage page) { return null; }
+static string RcPetSettle(ulong id, Lot lot) { return null; }
+public static string Recheck(List<ulong> vector) { return RcOwnRecheck(1, null, vector, null, null, null); }
+public static object Read(int kind, ulong id) { string type = "", field = "", key = "";
+${cut('object o = null;\n            if (kind ==', 'return o;')}}
+public static RwsSeedName Gone(Dictionary<GameObject, RcToken> given) {
+${cut('RwsSeedName gone = delegate', 'k.Kind = RecloudCore.kTokGone;\n            };')}return gone; }
+${cut('static string RcOwnRecheck(', '\n        }')}} }
+`;
 })();
 if (!process.argv.includes('--mutate')) process.exit(run(core, '') === 'pass' ? 0 : 1);
 
@@ -185,7 +229,8 @@ for (const [a, b] of recordMutants) {
   judge('records', a, b, run(core, `-m${i++}`, adapter.replace(a, b)));
 }
 const pwMutants: [string, string][] = [
-  ['if (ours != null) return "records-open";', ''],
+  ['if (ours != null && !more) return "records-open";', ''],
+  ['if (ours != null && !more)', 'if (ours != null)'],
   ['if (first && pre == null) return "presave-type";', ''],
   ['if (n == 1) Page = bytes;', 'Page = bytes;'],
   ['return n == 1 ? "same" : n == -1', 'return n != -1 ? "same" : n == -1'],
@@ -196,15 +241,16 @@ const pwMutants: [string, string][] = [
   ['game.Free(o);', ''],
   ['string No(string why) { Close(); return why; }', 'string No(string why) { return why; }'],
   ['driver.Strict = true;', ''],
-  ['driver.Late = seed();', 'seed();'],
+  ['driver.Late = late;', ''],
   ['try { w(); Same(); }', 'try { w(); }'],
   ['                Same();\n', ''],
   ['return ok && Refused == null;', 'return ok;'],
-  ['driver.Late < 0 || ', ''],
+  ['late < 0 || ', ''],
   ['for (int i = 0; i < RwsStatics.kCount; i++) set(i, ours[i]);', ''],
   ['catch (Exception x) { Refused = Why(x); }\n            finally { statics.Leave(); if (Refused != null) statics.End(); }\n            return', 'finally { statics.Leave(); }\n            return'],
   ['catch (Exception x) { Refused = Why(x); }\n            finally { statics.Leave(); if (Refused != null) statics.End(); }\n        }', 'catch (Exception x) { Refused = Why(x); }\n        }'],
-  ['try { statics.Enter(); }', 'try { }'],
+  ['try { statics.Enter(); }', 'try { }'],   // the first: SeedOn's
+  ['try { statics.Enter(); }\n            catch (Exception x) { Refused = Why(x); return; }', 'try { }\n            catch (Exception x) { Refused = Why(x); return; }'],
   ['Refused = "changed"', 'Refused = null'],
   ['Refused = why;', ''],
   ['x is System.Reflection.TargetInvocationException', 'false'],
@@ -221,7 +267,9 @@ for (const [a, b] of pwMutants) {
 const gameMutants: [string, string][] = [
   ['sRcTokLot = lot; sRcTokPruned = pruned;', 'sRcTokLot = lot;'],
   ['finally\n                {\n                    if (Shadow)', 'catch { throw; }\n                {\n                    if (Shadow)'],
-  ['else TkpSeedLot(Lot);', ';\n                    TkpSeedLot(Lot);'],
+  ['if (!Shadow) TkpSeedLot(Lot);', 'TkpSeedLot(Lot);'],
+  ['if (more) return PwRecordWrite.kSeedMore;', ''],
+  ['myObj = sRcTokObject; ', ''],
   ['w.Begin();', ''],
   ['return Queued(trap[0], "mObjectsInOrder") + ', 'return '],
   [' + Queued(trap[1], "mTasks"); }', '; }'],
@@ -241,7 +289,7 @@ const gameMutants: [string, string][] = [
   ['if (Kinds == null) throw new InvalidOperationException("no page set");', ''],
   ['records.WriteHeader();', ''],
   ['TkpSeedLot(Lot);', ''],
-  ['RcSeed(Kinds, new long[3]);', ''],
+  ['seeding = RcSeedSteps(Kinds, new long[3], new string[1], RecloudCore.kSliceBudgetUs);', 'seeding = RcSeedSteps(Kinds, new long[3], new string[1], long.MaxValue);'],
   ['return writer.AddObject(tasks);', 'writer.AddObject(tasks); return 0;'],
   ['sRcStatics = map; ', ''],
   ['t == typeof(ScriptCore.VisualEffect) || ', ''],
@@ -286,6 +334,30 @@ for (const [a, b] of portMutants) {
   if (!port.includes(a)) { console.log(`NOMATCH port: ${a}`); survived++; continue; }
   judge('port', a, b, run(core, `-m${i++}`, adapter, session, game, port.replace(a, b)));
 }
-const total = [trapMutants, coreMutants, recordMutants, pwMutants, gameMutants, portMutants].reduce((n, m) => n + m.length, 0);
+// the sliced seed, one per rule: a created, b destroyed (four), c not named between parts, e households last
+const stepsMutants: [string, string][] = [
+  ['foreach (object o in world()) if (o != null && !seen.ContainsKey(o)) name(o);', ''],
+  ['foreach (object o in seen.Keys) gone(o);', ''],
+  ['{ yield return true; cut = true; t0 = us(); }', '{ yield return true; foreach (object n in world()) name(n); cut = true; t0 = us(); }'],
+  ['\n            rest();\n', '\n'],
+  ['bool cut = false;', 'bool cut = false; rest();'],
+];
+for (const [a, b] of stepsMutants) {
+  if (!core.includes(a)) { console.log(`NOMATCH steps: ${a}`); survived++; continue; }
+  judge('steps', a, b, run(core.replace(a, b), `-m${i++}`));
+}
+// d and the destroyed object's token
+const seedMutants: [string, string][] = [
+  ['!FrozenPageOutCore.SameIds(vector, now)', 'false'],
+  ['byRef.Remove(k.Id);', ';'],
+  ['k.Kind = RecloudCore.kTokGone;\n', ';\n'],
+  ['if (kind == RecloudCore.kTokGone) { sRead++; return null; }', ''],
+  ['if (kind == RecloudCore.kTokGone) { sRead++; return null; }', 'if (kind == RecloudCore.kTokGone) { sRead++; sUnresolved++; return null; }'],
+];
+for (const [a, b] of seedMutants) {
+  if (!seedSrc.includes(a)) { console.log(`NOMATCH seed: ${a}`); survived++; continue; }
+  judge('seed', a, b, run(core, `-m${i++}`, adapter, session, game, port, seedSrc.replace(a, b)));
+}
+const total = [stepsMutants, seedMutants, trapMutants, coreMutants, recordMutants, pwMutants, gameMutants, portMutants].reduce((n, m) => n + m.length, 0);
 console.log(`mutants: ${total - survived - unproven} killed, ${unproven} not proven, ${survived} survived`);
 process.exit(survived || unproven ? 1 : 0);

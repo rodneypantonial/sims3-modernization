@@ -849,7 +849,7 @@ namespace Ts3Fixes
         // Token key (D1, docs/51 I-666-1 / I-666-4): one place decides how an outside object is named in a page, so a switch to
         // stable keys stays local. Sims by SimDescriptionId (a Sim made after a load gets a new ObjectId), descriptions by
         // SimDescriptionId, households by HouseholdId, lots by LotId, other objects by ObjectGuid.
-        public const int kTokObject = 1, kTokStatic = 2, kTokStaticKey = 3, kTokDescription = 4, kTokHousehold = 5, kTokSim = 6, kTokLot = 7, kTokStaticPath = 8;
+        public const int kTokObject = 1, kTokStatic = 2, kTokStaticKey = 3, kTokDescription = 4, kTokHousehold = 5, kTokSim = 6, kTokLot = 7, kTokStaticPath = 8, kTokGone = 9;   // 9: destroyed while the sliced seed ran, reads as null
         public static int TokenKind(bool sim, bool description, bool household, bool lot, bool gameObject)
         {
             if (sim) return kTokSim;

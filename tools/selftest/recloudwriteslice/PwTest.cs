@@ -60,6 +60,12 @@ static partial class SliceTest
         Check("rec: sealed with a page", p.Stale() == "unknown" && p.Seal() == null && p.Page == null && p.Stale() == "same" && p.Page != null && Theirs() && p.Count == g.F.Count);
         p.Close(); p.Close();
         Check("rec: freed once", g.Freed == 1 && p.Count == -1);
+        RecGame two = new RecGame(); int part = 0; bool ourSecond = false;
+        two.OnSeed = () => { if (part++ == 0) return PwRecordWrite.kSeedMore; ourSecond = statics[1].Equals(11); return 10; };
+        PwRec q = Rec(two);
+        Check("rec: seed says more, theirs between", q.Open(null) == "more" && Theirs() && two.Freed == 0);
+        Check("rec: seed ends in ours, then theirs", q.Open(null) == null && ourSecond && Theirs() && part == 2);
+        q.Close();
         g = new RecGame(); g.Throws = true; p = Rec(g);
         Check("rec: failed seed frees", p.Open(null) != null && g.Freed == 1 && Theirs());
         g.Throws = false; g.F = new Fake();

@@ -17,22 +17,46 @@ namespace Ts3Fixes
         public delegate void Work();
         public delegate int Seed();
 
+        public const int kSeedMore = -2;    // seed's answer: not done, call it again with SeedOn
+        public bool Seeding;
+
         // ours: native writer, object writer, task states. seed adds the roots, the task states last; it returns their record number.
         public bool Open(object[] ours, Seed seed)
         {
             if (Refused != null || !statics.Begin()) return false;
+            mine = ours;
+            Seeding = true;
+            try { for (int i = 0; i < RwsStatics.kCount; i++) set(i, ours[i]); }
+            catch (Exception x) { Refused = Why(x); statics.End(); return false; }
+            return Part(seed);
+        }
+
+        // true: the seed is done and the write has begun. False with no Refused: call again.
+        public bool SeedOn(Seed seed)
+        {
+            if (Refused != null || !Seeding || !statics.IsOpen) return false;
+            try { statics.Enter(); }
+            catch (Exception x) { Refused = Why(x); statics.End(); return false; }
+            return Part(seed);
+        }
+
+        bool Part(Seed seed)
+        {
             try
             {
-                mine = ours;
-                for (int i = 0; i < RwsStatics.kCount; i++) set(i, ours[i]);
-                driver.Late = seed();
+                int late = seed();
                 Same();
-                driver.Strict = true;
-                if (driver.Late < 0 || !driver.Begin()) Refused = "seed";
+                if (late != kSeedMore)
+                {
+                    Seeding = false;
+                    driver.Late = late;
+                    driver.Strict = true;
+                    if (late < 0 || !driver.Begin()) Refused = "seed";
+                }
             }
             catch (Exception x) { Refused = Why(x); }
             finally { statics.Leave(); if (Refused != null) statics.End(); }
-            return Refused == null;
+            return Refused == null && !Seeding;
         }
 
         // true: no record left, or refused
@@ -129,13 +153,19 @@ namespace Ts3Fixes
 
         public string Open(RwsHasher hash)
         {
-            if (ours != null) return "records-open";
+            bool more = write != null && write.Seeding && write.Refused == null;   // the seed's next part
+            if (ours != null && !more) return "records-open";
             Page = null;
             try
             {
-                ours = game.Make(hash, out records);
-                write = new PwRecordWrite(new RwsDriver(records, clock), new RwsStatics(get, set), set);
-                if (write.Open(ours, delegate { return game.Seed(ours); })) return null;
+                if (!more)
+                {
+                    ours = game.Make(hash, out records);
+                    write = new PwRecordWrite(new RwsDriver(records, clock), new RwsStatics(get, set), set);
+                }
+                PwRecordWrite.Seed seed = delegate { return game.Seed(ours); };
+                if (more ? write.SeedOn(seed) : write.Open(ours, seed)) return null;
+                if (write.Seeding && write.Refused == null) return "more";
                 return No(write.Refused ?? "statics-busy");
             }
             catch (Exception x) { return No("records-open " + x.GetType().Name + " " + x.Message); }
