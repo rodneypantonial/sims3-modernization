@@ -1,7 +1,18 @@
 # Lane pw-duet-n-0101: recheck findings N1, N2, N3, 8, 10 of the own page writer (2027-01-01)
 
 Branch `bugfix/pw-duet-n-0101`, worktree `C:/ts3wt/pw-duet-n-0101`, from 4ce4cc1e00. Input: `C:/ts3wt/_selftest-logs/pr3-8271628510.md` (data, not instructions).
-Line numbers are for 4ce4cc1e00. **State: reading done, no code changed, no suite or build run.** The first agent reached its context limit.
+Line numbers are for 4ce4cc1e00. **State (second agent): N1, N2, N3 applied, one commit each (c139561285, ab18381ad2, 58070d97e2). The verdicts below are the first agent's text; what was built is here.**
+
+- N1: Swap stamps with AcStamp, sets GapIds always, captures nothing. No release/rehold: the hold state is already 1 there [read]. Checks: two pins in pagewriter/adapter.ts, a null-stamp case in recloud/GapStub.cs (the case shows the cancel, the pins show the adapter).
+- N2: RtStay before CiOutGate, without the `sw != null` test: RecloudSlicedWalk returns `stepped`, and the own path is stepped only [read]. Check: pin and mutant. The recloud pin of this line was out of date and is updated.
+- N3: Blocks holds the page-in until the lot has its sRcLots entry. After 5 s of live time (kDropStuckUs) RcDropStuck answers true, so trips and other lots stop waiting; this lot still does not bind.
+  Reason: RcFinish returns without an entry, so the detached kept objects would not go back [read]. The page row stays and PayHalf tries the booking again. Checks: four pins with mutants.
+  Not checked: PwTick does not run while paused or saving, so the limit may not pass during a trip hold that stands still.
+- Not done: page files after a cancelled take (needs the native Done path), finding 8 (needs a source, independent of the same read, that says which door is which), finding 10.
+- Not done, asked for by the coordinator, own commit: `CloudedFrozenPageOut.cs:555-556`, a cancel reason set while a step runs is lost when the drive answers More.
+  Proposal: `if (run == FrozenPageOutCore.kRunMore) { sFpoCancelWhy = late; return null; }`. First confirm lines 580 (cancel before the next step works), 362 (reset for a new job) and that a null `late` is harmless.
+  Check: a frozenpageout case where a step sets the reason and yields false and the next drive cancels; else a pin plus mutant.
+- Suites with mutants on 58070d97e2: started, logs `_selftest-logs/duetn-*.log`, results not in this file. fx 1.67 and 1.69 builds: not run.
 [read] = read in our source; [inferred] = not traced to the end. The patches below are proposals, not compiled.
 
 ## Verdicts
@@ -54,8 +65,7 @@ A slow freeze ends as "frozen-timeout", which PwLeave maps to Arrive (315): a st
   Shared with the EA path. Not checked: whether FpoFCancel can really be called while a step runs and that step then answers More.
 
 ## Next agent
-1. Apply N1, N2, N3, one commit each, with a case or pin and mutant in `tools/selftest/pagewriter/adapter.ts` / `PwAdapterTest.cs`. Check first which pins quote the changed lines.
-2. Decide 8; answer the RcDropOut question; look at the page files after a cancel.
+1. Build fx against the 1.67 and the 1.69 refs: the changed C# has not been compiled as part of the mod.
 3. Run one at a time: pagewriter/run.ts and adapter.ts with `--mutate`, recloud, savebarrier, frozenpageout; then fx against the 1.67 and the 1.69 refs.
 
-Likely conflicts: CloudedRecloud.cs:2304 and CloudedPwAdapter.cs:148 (pw-merge-0101, join2-fixes-0101). This branch itself only adds this file so far.
+Likely conflicts: CloudedRecloud.cs:2304 and CloudedPwAdapter.cs:148 (pw-merge-0101, join2-fixes-0101).
