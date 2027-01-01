@@ -43,3 +43,15 @@ fixes-require, test-audit.
 - Checked: ts3fixes compiles (EA 1.69, Steam 1.67; ts3agent too before this edit); suite rhcloud 63/63, mutants 58/58.
   Not run: rhinside, rhjig, rhdoor, recloud, cloudedcensus, householdexempt, keepidentity, fix-repro-check, fixes-require,
   test-audit.
+
+## Third pass, points 1 and 2 (same branch)
+1. `DesimClear` off: safe, no change. [verified by reading] A household, selected or unknown-scope Sim with a queued
+   interaction on the lot sets `OpenInteractions` (`CloudedRecloud.cs` RcFacts, with or without unloaddesim), which refuses
+   in `RecloudDecide` whatever `DesimClear` is; routing there refuses as `PendingRoutes`; a booked ceremony refuses in
+   `RkBegin`. Jobs must prove: such a honoree queued to attend, recloud asked, `recloud: REFUSED` with the open
+   interactions or pending routes reason.
+2. Stale ceremony: fixed. [verified, EA 1.69 IL] `CityHall.ImportContent` sets `CeremonyAwardInfo` with no alarm, and the
+   record has no date. `RkBegin` now keeps only while `IsCelebrationActive` (alarm handle set); booking, start and cleanup
+   maintain that handle. Log lines `recloud rh award record without alarm, not held lot=0x..` or
+   `... honoree unknown, held ...` (first such record per session). Jobs must prove: a booked household ceremony still
+   refuses with `household, selected or unknown-scope award ceremony booked`; neither new line appears for it.

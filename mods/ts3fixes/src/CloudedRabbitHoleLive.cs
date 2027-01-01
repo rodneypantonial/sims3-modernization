@@ -303,6 +303,7 @@ namespace Ts3Fixes
         const int kRkArmed = 9236, kRkPlayerInside = 9237, kRkKeptOther = 9238, kRkInsideNpc = 9239, kRkKeptObjects = 9240, kRkArmFailed = 9241, kRkExitPageIn = 9242, kRkErrors = 9243, kRkPagedIn = 9246, kRkPagedInSim = 9247;
 
         // null = go on (keep set armed, or no rabbit hole / switch off: whole-lot rules); else the refusal (the lot stays whole)
+        static bool sRkAwardNoted;
         static string RkBegin(Lot lot, ulong id, List<ulong> vector) { return RkBegin(lot, id, vector, false); }
         // pick = a harness pick only asks (RcPickOk): no counter, no log line
         static string RkBegin(Lot lot, ulong id, List<ulong> vector, bool pick)
@@ -330,7 +331,10 @@ namespace Ts3Fixes
                     if (hall != null && hall.CeremonyAwardInfo != null)
                     {
                         SimDescription who = hall.CeremonyAwardInfo.SimDesc;
-                        if (CloudedRhCloudCore.AwardHolds(who != null, who != null && IsPlayerDesc(who))) award++;
+                        bool alarm = hall.IsCelebrationActive;
+                        if (CloudedRhCloudCore.AwardHolds(alarm, who != null, who != null && IsPlayerDesc(who))) award++;
+                        string note = pick || sRkAwardNoted ? null : CloudedRhCloudCore.AwardNote(alarm, who != null, id);
+                        if (note != null) { sRkAwardNoted = true; DiagLine(note); }
                     }
                     foreach (RabbitHole h in new RabbitHole[] { rh, rh.RabbitHoleProxy })
                         if (h != null && h.ActorsUsingMe != null)
