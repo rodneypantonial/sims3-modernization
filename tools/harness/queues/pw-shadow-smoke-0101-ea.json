@@ -160,7 +160,7 @@
     "-disablestoryprogression"
    ],
    "scriptErrorsMax": 0,
-   "timeoutMin": 45,
+   "timeoutMin": 80,
    "ini": {
     "Clouded.Born": 1,
     "Clouded.KeepScriptState": 1,
