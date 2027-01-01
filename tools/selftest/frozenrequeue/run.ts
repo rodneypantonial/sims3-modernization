@@ -25,3 +25,5 @@ assert.ok(!new RegExp(step.mustMatch).test('log_match: none'), 'no timeout misse
 assert.match(`FAIL: HOLLOW-PRE ${step.preNeed}: x`, PRE_RE);
 console.log('frozenrequeue: ok');
 assert.ok(at('repros.json').find((r: { id: string }) => r.id === 'clouded-frozen-requeue-bp').steps.some((s: { until?: { cmd: string; args?: { reset?: boolean } } }) => s.until?.cmd === 'routing_now' && s.until.args?.reset === true), 'the quiet-town poll resets the routers that stay');
+{ const s = at('repros.json').find((r: { id: string }) => r.id === 'clouded-frozen-requeue-bp').steps, i = s.findIndex((x: { until?: { cmd: string } }) => x.until?.cmd === 'routing_now');
+  assert.ok([s[i + 1], s[i + 2]].every(x => x.cmd === 'routing_now' && !x.args && x.hollow && x.waitS >= 5 && new RegExp(x.mustMatch).test('{"count":0,"routing":[]}') && !new RegExp(x.mustMatch).test('{"count":2,"routing":[]}')), 'two more zero readings hold before the freeze is forced, else HOLLOW'); }

@@ -35,4 +35,4 @@ Run 1 of clouded-frozen-requeue-contract-r2-1230 did not start the game: queue.t
 ## r6 (01-01): branch head after bfed180859
 
 - r5 job ended HOLLOW at the quiet-town step: Matilda Smart, Odine Perry and a LightweightTaxi still had routes after 300 s [verified: probe log]; that they are one stuck taxi ride is inferred.
-- `routing_now {reset:true}` resets every router; the repro polls with it. Build `ts3agent.package.frozen-requeue-quiet-town-0101`, queue `clouded-frozen-requeue-contract-r6-0101` (dry run 0). NOT RUN, no gate or selftest-all on this head yet; whether the reset empties the list is not measured.
+- `routing_now {reset:true}` resets every router; the repro polls with it. Build `ts3agent.package.frozen-requeue-quiet-town-0101`, queue `clouded-frozen-requeue-contract-r6-0101` (dry run 0). NOT RUN, no gate or selftest-all on this head yet; whether the reset empties the list is not measured. Gate pass (01-01): the job now needs three zero readings over 10 s (two plain `routing_now` steps after the poll), else HOLLOW. Open for rule review: the reset also covers household Sims (test save only, nothing saved).
