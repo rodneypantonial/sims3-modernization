@@ -1,6 +1,6 @@
 # rhreset-0101: our NPC fades reset household Sims in the same rabbit hole
 
-Branch `bugfix/rabbithole-reset-household-0101`. Code written and reviewed once, **still not compiled, not tested**.
+Branch `bugfix/rabbithole-reset-household-0101`. Code reviewed once, compiled (EA 1.69 and Steam 1.67) and pure-tested. **No full selftest, gate or game run yet.**
 
 ## State
 - `UdHoleHeld(Sim)` (UnloadDesim.cs), logic `UnloadDesimCore.HoleHeld`: a hole (member or combo proxy, both lists read when
@@ -12,14 +12,15 @@ Branch `bugfix/rabbithole-reset-household-0101`. Code written and reviewed once,
   refuse the pass ("a rabbit hole user is held") instead of waiting every step.
 - `UdHoleTick` takes a destroyed Sim off the use list.
 
+## Tested (2027-01-01)
+- unloaddesim: cases, caller pins with one mutant each, 159/159 core mutants.
+- rhcloud 60/60, householdexempt 135/135 (sites.json: HoleHeld site, three City Hall award sites that were stale on the base),
+  recloud 347/347 plus wiring, cloudedcensus, farsimt4, farsceneact pass.
+
 ## To do
-1. Compile ts3fixes on EA 1.69 and Steam 1.67 (`node tools/setup/build-fixes.ts`, docs/BUILD.md).
-2. Selftests in `tools/selftest/unloaddesim` (`HoleHeld`, `HoleRetryDue`, `HoleDeadRef`; cases: household, selected, unknown
-   scope hold; NPCs only, destroyed entry, no hole do not; dead ref removed only when destroyed), source pins for the call
-   sites and the ClearArea refusal, one mutant per rule.
-3. Suites with mutants, one at a time: unloaddesim, rhcloud, householdexempt, farsimt4 / farsceneact if their pins break.
-4. PLAN.md row and fix ledger.
-5. Untracked leftovers to delete: `.rh-edit.py`, `build/rh-edit.cjs`.
+1. PLAN.md row and fix ledger.
+2. Full selftest and gate.
+3. Untracked leftovers to delete: `.rh-edit.py`, `build/rh-edit.cjs` (also ignored `build/rh*.py`, `build/rh*.mjs`, `build/st-*.log`).
 
 ## Not guarded
 - EA failsafe stand-ins: stuck, elevator, boat, hidden room, route fixes (RouteFixes.cs watchdog FadeOut),
