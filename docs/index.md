@@ -1428,3 +1428,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - `docs/handoff/npc-lanes-1231.md` (2026-12-31, NPC hold, sharks and NPC routes in one branch; save copy only for a far NPC without a body).
 - [handoff/floor-owner-scrub-0101.md](handoff/floor-owner-scrub-0101.md): Build mode floor draw use-after-free (lists +0x2E0 / +0x268), `[EaCrashFixes] FloorOwnerScrub` (1 Steam, 0 EA), queue floor-owner-scrub-0101.
 - `docs/handoff/jig-reload-ab-1231.md` (2026-12-31, branch `bugfix/jig-reload-ab-1231`): mop Jig save and load A/B 5/5 PASS (Born=0 save), Born=1 save proof 2/2 PASS; what a PASS does not prove, what is left.
+- `docs/handoff/pw-doors-0101.md` (2027-01-01, branch `bugfix/pw-doors-0101`): own page writer: front door ids compared with `World.GetLotFrontDoor` per slot (`doors-other-door`), type answers cleared when a second store assembly loads; not run in the game.
