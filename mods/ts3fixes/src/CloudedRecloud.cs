@@ -2352,6 +2352,9 @@ namespace Ts3Fixes
         // EA's bind 0xD7EC50 answers 0 for the same id and the lot loader destroys the fresh object (flag at 0x94F0CB, loop at 0xC7120D)
         static bool RcDropPending(ulong id)
         {
+#if TS3_PAGEWRITER
+            if (PwDropping(id)) return true;
+#endif
             RcLot r;
             if (id == sRcRace || !sRcLots.TryGetValue(id, out r) || r.Dropped == null) return false;
             Predicate<ulong> handle = delegate (ulong o) { return Simulator.GetProxy(new ObjectGuid(o)) != null; }, world = delegate (ulong o) { return Sims3.SimIFace.Objects.IsValid(new ObjectGuid(o)); };

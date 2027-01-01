@@ -187,6 +187,7 @@ namespace Ts3Fixes
             public void Reattach(ulong lot) { CiReattach(lot); }
             public int IdsHeld(ulong lot) { List<CloudedIdentityCore.Ref> r; return (sCiOut.TryGetValue(lot, out r) ? r.Count : 0) + (CiUrnsHeld(lot) ? 1 : 0); }
             public long IdsLost() { return sCiDangling + sCiUrnDangling; }
+            public bool Dropping(ulong lot) { return mOut.ContainsKey(lot); }
             public bool LotOut(ulong lot) { return CbIndex(lot) >= 0; }
             public void Log(string line) { DiagLine(line); }
         }
@@ -255,6 +256,8 @@ namespace Ts3Fixes
 
         // sPwPlay first: with the switch never on RcOut asks nothing and no switch line is logged
         static long PwWaitMs(ulong id) { return sPwPlay != null && PwOn() ? sPwPlay.WaitMs(id) : 0; }
+        // from the swap to the end of the drop or its booking: the lot is out, and neither sRcSlice nor sRcLots says so yet
+        static bool PwDropping(ulong lot) { return sPwPort != null && sPwPort.Dropping(lot); }
         static bool PwBroken(ulong lot) { return sPwPlay != null && sPwPlay.Broken(lot); }
         static void PwWhole(ulong lot) { if (sPwPlay != null) sPwPlay.Whole(lot); }
 

@@ -21,7 +21,7 @@ function run(text: string, tag: string, take = join(SRC, 'CloudedPwTake.cs'), ke
 }
 
 // wiring: the switch ships 0, every end of the frozen steps closes the take, no way on to EA's writer behind the switch
-const R = read('CloudedRecloud.cs'), F = read('CloudedFrozenPageOut.cs'), G = read('CloudedPwAdapter.cs'), B = read('CloudedSaveBarrier.cs');
+const R = read('CloudedRecloud.cs') + '\n' + read('CloudedIdentity.cs'), F = read('CloudedFrozenPageOut.cs'), G = read('CloudedPwAdapter.cs'), B = read('CloudedSaveBarrier.cs');
 // the drop record: game code, so its order is pinned in the text; every wire has a mutant below that must break it
 const body = (t: string, head: string) => { const i = t.indexOf(head); return i < 0 ? '' : t.slice(i, t.indexOf('\n        }\n', i)); };
 type Pin = [string, (r: string, p: string) => boolean, string, string, 'r' | 'p'];
@@ -38,6 +38,9 @@ const pins: Pin[] = [
   ['gap armed', (_, p) => p.includes('RcSliceTimers(s); s.GapKept = RcLayout(s.Kept); s.GapIds = RcGapIds(s);'), 's.GapIds = RcGapIds(s);', '', 'p'],
   ['Global hold off for the alarm capture', (_, p) => p.includes('FpoGlobalRelease(s.Id, true); RcSliceTimers(s);'), 'FpoGlobalRelease(s.Id, true); ', '', 'p'],
   ['seal census leaves the drop list alone', (_, p) => p.includes('RcCensus(lot, null);'), 'RcCensus(lot, null);', 'RcCensus(lot, L.Vector);', 'p'],
+  ['own drop running: released refs stay out', r => body(r, 'static void CiOutEnd(').includes('if (PwDropping(id)) return;'), 'if (PwDropping(id)) return;', '', 'r'],
+  ['own drop running: a page-in waits', r => body(r, 'static bool RcDropPending(').includes('if (PwDropping(id)) return true;'), 'if (PwDropping(id)) return true;', '', 'r'],
+  ['own drop running: asks the swapped lots', (_, p) => p.includes('Dropping(ulong lot) { return mOut.ContainsKey(lot); }'), 'return mOut.ContainsKey(lot);', 'return false;', 'p'],
   ['row in, record threw: booked out', (_, p) => /sRcDamaged = true; L\.Slice = null; mOut\.Remove\(lot\);[^}]*RcDropThrew\(s, x\);/.test(p), 'RcDropThrew(s, x);', '', 'p'],
   ['cancelled detach: no half out', (_, p) => /if \(RcSliceDetach\(L\.Slice\)\) return 1;\n\s*mOut\.Remove\(lot\);/.test(p), 'mOut.Remove(lot);   // cancelled', '// cancelled', 'p'],
   ['shadow: driver behind the switch only', r => r.split('PwShadowRun(').length === 2 && /\n {16}try \{ if \(PwShadowOn\(\)\) \{ PwShadowRun\(/.test(r), 'if (PwShadowOn())', 'if (true)', 'r'],

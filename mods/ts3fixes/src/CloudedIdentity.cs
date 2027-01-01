@@ -165,6 +165,9 @@ namespace Ts3Fixes
         static void CiOutEnd(ulong id)
         {
             if (RcSlicing(id) || RcIsOut(id)) return;
+#if TS3_PAGEWRITER
+            if (PwDropping(id)) return;   // the released refs belong to the page
+#endif
             List<CloudedIdentityCore.Ref> refs;
             if (!CiUrnsHeld(id) && !(sCiOut.TryGetValue(id, out refs) && refs.Count > 0)) return;
             DiagLine("clouded-ids: page-out ended with the lot in lot=0x" + id.ToString("X16") + ", released refs go back");
