@@ -747,6 +747,7 @@ namespace Ts3Fixes
                 case "oppcategoryprotect": return EpLive(typeof(BOaHook), 1, "sOaShared", sOaShared, null, "sOaShared", sOaShared, "static", "sOaValues", sOaValues, null);
                 case "oppchainworld": return EpLive(typeof(BOcHook), 1, "sOcReqWorld", sOcReqWorld, 0);
                 case "oppcheapest": return EpLive(typeof(OpiTakeHook), 0);
+                case "oppdeadlinetrip": return EpJoin(EpLive(typeof(OdtAcceptHook), 1), EpLive(typeof(OdtStoreHook), 1, "sOdtLoss", sOdtLoss, null));
                 case "oppdeadlisteners": return EpLive(typeof(OdlHook), 1);
                 case "oppdoubleall": return EpLive(typeof(OpiRewardHook), 0);
                 case "oppfailcharge": return EpLive(typeof(B13OfHook), 1);
