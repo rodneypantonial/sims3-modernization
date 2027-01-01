@@ -1,7 +1,7 @@
 {
-  "note": "NOT RUN, build set not built yet. Before use: see drafts/README.md. Burglar, repo man and service Sims on a far lot. Stress: the spawn and the service orders are forced.",
-  "gateBranch": "FILL",
-  "agentPackage": "FILL",
+  "note": "NOT RUN. Repin first (final-repin-1231.js). Burglar, repo man and service Sims on a far lot. Stress: the spawn and the service orders are forced. The switches ship off: the repro turns them on and reads them back.",
+  "gateBranch": "fold/clouding-final-1231",
+  "agentPackage": "OPEN",
   "rewind": "off",
   "rewindReason": "each job starts a new game",
   "independentJobs": true,
@@ -80,10 +80,10 @@
         "repro": "npctrip-osvisitor-sv"
       },
       "timeoutMin": 86,
-      "asi": "FILL",
-      "iniBase": "FILL",
-      "fixesPackage": "FILL",
-      "agentPackage": "FILL",
+      "asi": "OPEN",
+      "iniBase": "OPEN",
+      "fixesPackage": "OPEN",
+      "agentPackage": "OPEN",
       "logRequire": {
         "other-sims: type=\\S+ sim=.+ act=settle ": 2
       }
@@ -112,10 +112,10 @@
         "repro": "npctrip-service-sv"
       },
       "timeoutMin": 116,
-      "asi": "FILL",
-      "iniBase": "FILL",
-      "fixesPackage": "FILL",
-      "agentPackage": "FILL",
+      "asi": "OPEN",
+      "iniBase": "OPEN",
+      "fixesPackage": "OPEN",
+      "agentPackage": "OPEN",
       "logRequire": {
         "other-sims: type=\\S+ sim=.+ act=left ": 3
       }

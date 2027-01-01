@@ -581690,7 +581690,19 @@
           "cloudedrecloudauto": false,
           "cloudedrecloudgapdetach": true
         },
-        "note": "the switch under test"
+        "note": "the switch under test, read back",
+        "until": {
+          "cmd": "patches",
+          "args": {},
+          "all": [
+            {
+              "path": "unlisted.cloudedrecloudgapdetach",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 30
+        }
       },
       {
         "cmd": "reflect_call",
@@ -582182,7 +582194,19 @@
           "cloudedrecloudauto": false,
           "cloudedrecloudgapdetach": true
         },
-        "note": "the switch under test"
+        "note": "the switch under test, read back",
+        "until": {
+          "cmd": "patches",
+          "args": {},
+          "all": [
+            {
+              "path": "unlisted.cloudedrecloudgapdetach",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 30
+        }
       },
       {
         "cmd": "reflect_call",
@@ -593873,6 +593897,33 @@
         }
       },
       {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedOtherSims"
+        },
+        "mustMatch": "^true$",
+        "hollow": "kCloudedOtherSims is off after the set",
+        "note": "switch read-back after the set"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedOtherSimsOwnPass"
+        },
+        "mustMatch": "^true$",
+        "hollow": "kCloudedOtherSimsOwnPass is off after the set",
+        "note": "switch read-back after the set"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedOsVisitors"
+        },
+        "mustMatch": "^true$",
+        "hollow": "kCloudedOsVisitors is off after the set",
+        "note": "switch read-back after the set"
+      },
+      {
         "cmd": "dialog_expect",
         "args": {
           "seconds": 900,
@@ -594325,6 +594376,24 @@
           "path": "Ts3Fixes.Instantiator.kCloudedOtherSimsOwnPass",
           "value": true
         }
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedOtherSims"
+        },
+        "mustMatch": "^true$",
+        "hollow": "kCloudedOtherSims is off after the set",
+        "note": "switch read-back after the set"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedOtherSimsOwnPass"
+        },
+        "mustMatch": "^true$",
+        "hollow": "kCloudedOtherSimsOwnPass is off after the set",
+        "note": "switch read-back after the set"
       },
       {
         "cmd": "service_order",
