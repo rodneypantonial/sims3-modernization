@@ -23,3 +23,16 @@ Branch `merge/pagewriter-join2-0101`, worktree `C:/ts3wt/pw-merge-0101`, from 30
    - CloudedSaveGuard.cs:797: half-loaded page-in (rc == -21) calls no PwWhole, so mOut may keep the lot pending for good. Clear without marking whole.
      One commit each, with a case or mutant, or the reason with file:line why not real.
 4. Not proven: new checks are pinned in source text only (no behaviour case); cost of the page recheck inside the own-page Release call is unmeasured.
+
+## Third agent (2027-01-01), stopped at its context limit
+- Native compile, /W4 /WX, no C++ fix needed: EA 1.69 (/DTS3A_TABLE) ok, Steam 1.67 asi ok, retail 1.67 ok. Logs `C:/ts3wt/_selftest-logs/pw-merge3-0101-native-*.log`.
+- Steam native selftest: NO VERDICT. selftest.exe spun after the "P5 (Mode=2)" line (next expected line: P5b) for over 20 min with CPU rising, log unchanged; killed. Rerun `native/ts3native/build.cmd out-<name>` first; a second hang is a real failure to chase in the P5b test.
+- Gap a (245ab59a5e): real only if the resort-staff read in RcDropThrew throws (engine fault or out of memory). The lot entry is now set first.
+- Gap b (1827ff4f74): real but narrow, only after a booking that threw (PwBlocks is false then). A short page-in (-21, row gone) now clears the adapter entry through PwInShort; the take core is not told the lot is whole. Source pins only.
+- RcOwnRecheck timer: covered, no change. pl.Release runs inside PwStep, driven by `while (PwStep()) yield return true;` in the re-cloud op, which RcStep times (RcStepBegin / RcStepEnd); the max step is printed on "recloud stage=done".
+- fx: EA 1.69 refs and Steam 1.67 refs, both exit 0, refs-resolve 0 unresolved (pw-merge3-0101-fx-*.log).
+- adapter.ts --mutate: 395 checks, wiring 36/36, mutants 75/75.
+
+### Left
+- Steam native selftest verdict.
+- pagewriter/run.ts --mutate (148 before), recloud (346), savebarrier, frozenpageout, householdexempt, recloudstampwalk, petsettle, simrows, resortstaff and cloudedspawngate (both pin RcDropThrew).

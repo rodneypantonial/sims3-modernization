@@ -21,11 +21,15 @@ function run(text: string, tag: string, take = join(SRC, 'CloudedPwTake.cs'), ke
 }
 
 // wiring: the switch ships 0, every end of the frozen steps closes the take, no way on to EA's writer behind the switch
-const R = ['CloudedRecloud.cs', 'CloudedIdentity.cs', 'CloudedFrozenPageOut.cs', 'CloudedPwTake.cs', 'CloudedFrozenPageOutCore.cs'].map(read).join('\n'), F = read('CloudedFrozenPageOut.cs'), G = read('CloudedPwAdapter.cs'), B = read('CloudedSaveBarrier.cs');
+const R = ['CloudedRecloud.cs', 'CloudedIdentity.cs', 'CloudedFrozenPageOut.cs', 'CloudedPwTake.cs', 'CloudedFrozenPageOutCore.cs', 'CloudedSaveGuard.cs'].map(read).join('\n'), F = read('CloudedFrozenPageOut.cs'), G = read('CloudedPwAdapter.cs'), B = read('CloudedSaveBarrier.cs');
 // the drop record: game code, so its order is pinned in the text; every wire has a mutant below that must break it
 const body = (t: string, head: string) => { const i = t.indexOf(head); return i < 0 ? '' : t.slice(i, t.indexOf('\n        }\n', i)); };
 type Pin = [string, (r: string, p: string) => boolean, string, string, 'r' | 'p'];
 const pins: Pin[] = [
+  ['short page-in drops the booking, not whole', (_, p) => p.includes('static void PwInShort(ulong lot) { if (sPwPort != null && !sPwPort.LotOut(lot)) sPwPort.Whole(lot); }'), '!sPwPort.LotOut(lot)) sPwPort.Whole(lot);', '!sPwPort.LotOut(lot)) PwWhole(lot);', 'p'],
+  ['short page-in reaches the adapter', r => r.includes('if (rc == 0) PwWhole(k.Id); else PwInShort(k.Id);'), 'else PwInShort(k.Id);', '', 'r'],
+  ['entry before the game is read', r => { const b = body(r, 'static void RcDropThrew('), i = b.indexOf('sRcLots[s.Id] = r = RcLotOf(s);'); return i > 0 && b.indexOf('RcObj(') > i && b.indexOf('sRsf.') > i; },
+    'static void RcDropThrew(RcSlice s, Exception x)\n        {\n', 'static void RcDropThrew(RcSlice s, Exception x)\n        {\n            sRsf.StillLive(s.Id, s.Vector.FindAll(o => RcObj(o) != null));\n', 'r'],
   ['every field filled', r => { const b = body(r, 'static RcSlice RcDropFacts(') + body(r, 'static void RcDropRecord(');
     return ['Id', 'Lot', 'All', 'Kept', 'Before', 'Pose', 'Refs', 'KeptLayout', 'NativeOnly', 'Ensure', 'OrphanFx', 'FxSlots', 'Same', 'Census', 'State', 'Fp', 'T0', 'RkKept', 'RhKept', 'RhIds', 'Vector', 'Seeded'].every(f => new RegExp(`sl\\.${f} = `).test(b)); }, 'sl.State = RsStateOut(vector);', '', 'r'],
   ['both paths one record', r => r.split('RcDropFacts(id, lot, vector, kept, before, pose, fieldRefs)').length === 3 && r.includes('RcDropRecord(sl, rkDrop, rkKept, rkKinds, seeded);'), 'pl.Record = delegate { return RcDropFacts', 'pl.Record = delegate { return Other', 'r'],

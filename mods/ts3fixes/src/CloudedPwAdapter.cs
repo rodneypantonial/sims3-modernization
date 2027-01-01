@@ -269,6 +269,8 @@ namespace Ts3Fixes
         static bool PwBlocks(ulong lot) { return sPwPort != null && sPwPort.Blocks(lot); }
         static bool PwBroken(ulong lot) { return sPwPlay != null && sPwPlay.Broken(lot); }
         static void PwWhole(ulong lot) { if (sPwPlay != null) sPwPlay.Whole(lot); if (sPwPort != null) sPwPort.Whole(lot); }
+        // in but short (-21), row gone: nothing is left to book, and the take core keeps what it owes (not whole)
+        static void PwInShort(ulong lot) { if (sPwPort != null && !sPwPort.LotOut(lot)) sPwPort.Whole(lot); }
         static bool PwFlush(ulong lot)
         {
             if (sPwPlay == null || !sPwPlay.Flush(lot)) return false;
