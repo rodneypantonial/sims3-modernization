@@ -538296,7 +538296,10 @@
         },
         "mustMatch": "^recloud: (recloud out lot=0x[0-9A-F]{16}|FAIL)",
         "hollow": "the picked lot was not re-clouded: nothing was out while the clock moved",
-        "note": "the re-cloud answer kept by recloud-poll: the until above also stops on a refusal; a refusal is hollow, a re-cloud FAIL goes on and fails at recloud-in"
+        "note": "the re-cloud answer kept by recloud-poll: the until above also stops on a refusal; a refusal is hollow, a re-cloud FAIL goes on and fails at recloud-in",
+        "keep": {
+          "agedLot": "/out lot=(0x[0-9A-F]{16})/"
+        }
       },
       {
         "cmd": "reflect_call",
@@ -538584,6 +538587,22 @@
           "match": "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=\\S*FishTank\\.OnIncreaseDirtiness:[1-9]"
         },
         "mustMatch": "^log_match: (?!none$)"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "recloud out lot={{agedLot}} [^]*sliced-pagein: done lot={{agedLot}} rc=0 slices=([2-9]|[1-9][0-9]+) "
+        },
+        "mustMatch": "^log_match: (?!none$)",
+        "note": "kCloudedSlicedPageIn: the aged lot came back in 2 or more slices after its re-cloud (a page-in in one call writes no such line)"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "clouded-catchup: lot={{agedLot}} mechanisms=[^\\n]*(\\n[^\\n]*ts3fixes: \\+ [^\\n]*)*? slices=([2-9]|[1-9][0-9]+) "
+        },
+        "mustMatch": "^log_match: (?!none$)",
+        "note": "kCloudedCatchUpCost: the catch-up of the same lot ran in 2 or more slices (1 us budget above)"
       },
       {
         "cmd": "reflect_set",
@@ -539376,6 +539395,26 @@
         "noMatch": [
           "recloud: recloud out lot=0x0908001D21C2C960 ",
           "recloud: recloud refused lot=0x0908001D21C2C960 household lot"
+        ]
+      },
+      "recloud out lot={{agedLot}} [^]*sliced-pagein: done lot={{agedLot}} rc=0 slices=([2-9]|[1-9][0-9]+) ": {
+        "match": [
+          "ts3fixes: recloud out lot={{agedLot}} objects=40\nts3native: sliced-pagein: done lot={{agedLot}} rc=0 slices=30 max-slice-us=4100 total-us=90000"
+        ],
+        "noMatch": [
+          "ts3fixes: recloud out lot={{agedLot}} objects=40\nts3native: sliced-pagein: done lot={{agedLot}} rc=0 slices=1 max-slice-us=4100",
+          "ts3native: sliced-pagein: done lot={{agedLot}} rc=0 slices=30 max-slice-us=4100\nts3fixes: recloud out lot={{agedLot}} objects=40",
+          "ts3fixes: recloud out lot={{agedLot}} objects=40\nts3native: sliced-pagein: done lot=0x0000000000000001 rc=0 slices=30 max-slice-us=4100"
+        ]
+      },
+      "clouded-catchup: lot={{agedLot}} mechanisms=[^\\n]*(\\n[^\\n]*ts3fixes: \\+ [^\\n]*)*? slices=([2-9]|[1-9][0-9]+) ": {
+        "match": [
+          "clouded-catchup: lot={{agedLot}} mechanisms=Plant.EvaluatePlantGrowth:4 dt=96.0h fires=9 slices=3 cache=hit:1",
+          "clouded-catchup: lot={{agedLot}} mechanisms=Plant.EvaluatePlantGrowth:4 dt=96.0h\n12:00 ts3fixes: + moved=3 slices=12 parked=3 cache=hit:1"
+        ],
+        "noMatch": [
+          "clouded-catchup: lot={{agedLot}} mechanisms=Plant.EvaluatePlantGrowth:4 dt=96.0h fires=9 slices=1 cache=hit:1",
+          "clouded-catchup: lot={{agedLot}} mechanisms=none dt=96.0h cost=off\nclouded-catchup: lot=0x0000000000000001 mechanisms=none dt=96.0h slices=3 cache=hit:1"
         ]
       }
     }

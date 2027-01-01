@@ -55,17 +55,41 @@ Only if the main job fails or is unclear: resortguest-ctl, save-own-control.
 
 ## C. Missing jobs
 
-1. proof-stone-1231-ea: recloudAuto, retryOn (re-sends the stone re-cloud on a passing refusal), repin Q. Chain: group 1.
-2. to 5. Not started: a job that requires `slices=` over 1, timed family switch and choose-lot, several lots at once, Edit Town place, move and bulldoze.
-   What the harness can do for 3 and 5 was not checked.
+1. proof-stone-1231-ea: recloudAuto, retryOn, repin Q. Group 1. The retry is right [read in code]: `weather_stone_dup` with phase `recloud` returns
+   after `CbOp("recloud:<lot>")` (ReproHandlers.cs:804-822), before any stone is created. Only phases `make` and `made` create stones.
+2. Sliced page-in: done, no new job. `slices=` on the `clouded-catchup:` line belongs to kCloudedCatchUpCost, NOT to kCloudedSlicedPageIn;
+   kCloudedCatchUpFrameUs=1 forces only that one. The page-in's own line is `sliced-pagein: done lot=... rc=0 slices=n`
+   (clouded-sliced-ops.inl:243); a page-in in one call does not write it. cloud-j6-aged-sv now keeps the lot id (step 44, `agedLot`) and has two
+   new steps for that lot: page-in in 2 or more slices after its re-cloud, and catch-up in 2 or more slices. The queue requires both lines too.
+   The number of page-in slices is not forced: a small lot could finish in one slice, and the job then FAILs.
+3. Several lots at once, with the 200 ms check: not started.
+4. Family switch and choose-lot, timed: not started.
+5. Edit Town place, move, bulldoze: not started.
+
+Seen for 3 to 5 (names and comments only, not tried):
+- queue.ts FAILs a `clouding-step:` line over 200 ms in play in every clouding job. Job key `stepLimit: { "paths": [...] }` makes the job HOLLOW when a
+  named path never reported a time. No queue uses it yet. Use it for 3 and 4; path names are in CloudedStepCore.
+- family-switch-picker-yes-save-sv and family-switch-et-yes-sv hold the lot out on purpose and include a 20 s wait and a dialog. Their total time
+  says nothing about a normal switch: time a switch before `saveguard-keepout`, or with the lot free to load.
+- `recloud-in` queues every lot that is out (CloudedRecloud.cs:3670), so it can bring several back at once.
+- `et_lot_cycle` places a library lot on an empty plot and bulldozes it, in Edit Town or live mode; `stay`, `lot`, `{result: true, check: true}`.
+  It picks an empty unowned plot itself, so bulldozing a clouded lot with objects may not be possible with it. Check `et_move_lot` (enter, move,
+  result) for the move, and `lot_objects` and `save_census` for the count afterwards.
 
 ## Next agent
 
-- Check that each group 2 job turns its switch on and reads it back. Seen in text only for npctrip-guest and recloud-gap-detach jobs 1 and 2.
-- Trace `act=settle` and `act=left`, fill the visitor draft, add both queues to Q.
-- Look for stop settings in queue.ts and chain.ts, set them, cut the chains, then C2 to C5.
+- C3 to C5.
+- Group 2: check that each job turns its switch on and reads it back. Seen in text only for npctrip-guest and recloud-gap-detach jobs 1 and 2.
+- Trace `act=settle` and `act=left`, fill the visitor draft, add it and proof-routetied-cancel-0101-ea to Q in final-repin-1231.js.
+- Cut the chains. Stop settings that exist in queue.ts: `stopQueueOnFail` (job or queue level, or --stop-on-fail), `independentJobs` (not together with
+  a queue-level true). A HOLLOW-PRE row does not stop a queue (queue.ts:2069). chain.ts: a search for stopQueueOnFail, stopChain, stopOn and
+  maxMinutes found nothing; its own stop rules were not read.
+- Editing repros.json: `JSON.stringify(x, null, 2)` gives the file back byte for byte, so a small script is safe.
 
 ## Checks
+
+Second session (2027-01-01): results for proof-j6-1231-ea are in the commit message. Group 1 gets no new minutes from C2.
+First session:
 
 `test-audit.ts --at write`: no V on the 7 changed queues. J left: require-stricter in release-5-misc-ea (1) and recloud-gap-detach-1231-ea (1).
 queue-wiring, repro-wiring, repro-loop and final-repin self-checks pass. Not run: selftest-all, gate, queue dry run.
