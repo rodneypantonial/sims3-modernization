@@ -30,6 +30,9 @@ namespace Ts3Fixes
         // the take-out went on with NPCs at the door that held nothing (unseen): one line, so a job can tell the rule ran
         public static string DoorNote(int unseen, ulong lot) { return unseen > 0 ? "recloud rh door npc=" + unseen + " unseen, not held lot=0x" + lot.ToString("X16") : null; }
 
+        // a booked award ceremony: unknown honoree counts as household
+        public static bool AwardHolds(bool known, bool player) { return !known || player; }
+
         // page-in, first try (docs/370 §22 exact count): a Sim standing on the lot is in the native vector but is no foreign object;
         // left in, every first try fails until the 60 settle waits run out. kept ids are already off the count.
         public static int WithoutSims(int beside, ulong[] ids, int n, Predicate<ulong> isSim, Predicate<ulong> kept)
@@ -154,3 +157,5 @@ namespace Ts3Fixes
 // mutant: ["exit of a live lot pages in","rowOut && (player || seen)","(player || seen)"]
 // mutant: ["household exit waits","(player || seen)","(seen)"]
 // mutant: ["left can go negative","keptLive > 0 && onLot >= keptLive ?","keptLive > 0 ?"]
+// mutant: ["an NPC award holds","return !known || player;","return true;"]
+// mutant: ["an unknown honoree lets go","return !known || player;","return player;"]

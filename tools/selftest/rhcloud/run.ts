@@ -28,6 +28,8 @@ const MUT: [string, string, string][] = [
   ['an NPC that came out stays unjudged', 'return stillHidden;', 'return true;'],
   ['off ignored', '            if (!on) return kOff;\n', ''],
   ['unknown facts cloud', 'if (!known || playerInside', 'if (playerInside'],
+  ['an NPC award holds', 'return !known || player;', 'return true;'],
+  ['an unknown honoree lets go', 'return !known || player;', 'return player;'],
   ['household inside clouds', 'playerInside > 0 || carryBlockers', 'carryBlockers'],
   ['map tag clouds', 'carryBlockers > 0 || kept', 'kept'],
   ['empty keep set clouds', 'kept <= 0 || atDoor', 'atDoor'],

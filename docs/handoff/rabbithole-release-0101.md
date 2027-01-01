@@ -32,3 +32,14 @@ Merge into `merge/pagewriter-release-0101` after that branch's own checks have e
 4. Not checked: household honoree whose interaction targets the hall (`UdHeading`).
 Also not done: job log lines for 2-4 in chains 17 and 18; ts3fixes / ts3agent compile; other suites; fix-repro-check,
 fixes-require, test-audit.
+
+## Review findings, second pass (same branch)
+- Finding 4 / A: FIXED. `RkBegin` keeps a City Hall lot while a household, selected or unknown-scope award ceremony is booked
+  (`CloudedRhCloudCore.AwardHolds`); NPC ceremonies do not hold. Refusal text `household, selected or unknown-scope award ceremony booked`.
+  Not run in game. Risk [inferred]: a `CeremonyAwardInfo` carried over by world export without its alarm would hold that lot.
+- Finding 3 / B (destroyed faded NPC left in `ActorsUsingMe`, ~`CloudedRabbitHoleLive.cs` 336): OPEN, not read.
+- Finding 2 / C (what `UdStart` loses for a leaving NPC): OPEN.
+- Job proof in chains 17 / 18 for A and B: not added.
+- Checked: ts3fixes compiles (EA 1.69, Steam 1.67; ts3agent too before this edit); suite rhcloud 63/63, mutants 58/58.
+  Not run: rhinside, rhjig, rhdoor, recloud, cloudedcensus, householdexempt, keepidentity, fix-repro-check, fixes-require,
+  test-audit.

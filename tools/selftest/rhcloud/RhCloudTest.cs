@@ -29,6 +29,9 @@ static class RhCloudTest
         Ok(R.DoorHolds(false, false), "no de-sim: nothing would clear it, keeps");
         Ok(R.DoorNote(2, 0x2AUL) == "recloud rh door npc=2 unseen, not held lot=0x000000000000002A", "unseen NPCs at the door are named");
         Ok(R.DoorNote(0, 0x2AUL) == null, "nobody unseen at the door: no line");
+        Ok(R.AwardHolds(true, true), "a household award ceremony keeps");
+        Ok(R.AwardHolds(false, false), "an unknown honoree keeps");
+        Ok(!R.AwardHolds(true, false), "an NPC award ceremony may end");
         System.Predicate<ulong> sim = i => i == 1 || i == 3 || i == 4;
         Ok(R.WithoutSims(3, new ulong[] { 1, 2, 3, 4 }, 3, sim, i => i == 3) == 2, "Sims on the lot are not foreign objects");
         Ok(R.OnlySims(new ulong[] { 1, 3, 2 }, 3, sim, i => i == 2), "only Sims beside the kept ids: no settle wait");
