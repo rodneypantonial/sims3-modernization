@@ -1,6 +1,6 @@
 # tied-resume-0101: give back the trip a re-cloud cancelled
 
-Branch `feature/tied-resume-0101` (from `292cb3b27a`). Behind `cloudedrecloudtiedcancel` (still off by default). No new switch, no counter, no dialog, nothing saved.
+Branch `feature/tied-resume-0101` (from `292cb3b27a`). Behind `cloudedrecloudtiedcancel` (still off by default). No new switch, no counter, no dialog, nothing saved. Since `bugfix/npc-trip-minors-0101` (NOT RUN in game): the give-back has its own switch `cloudedrecloudtripresume` (default on; off drops a due trip); a Sim is not cancelled again within 10 min of its give-back; a held Sim keeps the lot on "(retry)" for 60 s; after 3 capture throws in a row the cancel goes out without a trip.
 
 ## What it does
 
