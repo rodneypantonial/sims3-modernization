@@ -118,3 +118,8 @@ No lost fix found, so nothing was put back.
   `clouding-savematrix-frozen-requeue-quiet-town-1231` and `clouding-savematrix-recloud-frozen-1229`.
 - The earlier native-steam/ea/retail logs (`join2-final3-0101-native-*`) are invalid: each compiled the EA selftest only.
   Real builds: `_selftest-logs/join2-final4-0101-native-*.log`.
+
+Native builds on 1fcbd0e5cb (2027-01-01), all rc 0: Steam `build.cmd` (Steam selftest "selftest ok", no stall), retail
+`build-retail.cmd`, EA asi and EA selftest ("selftest ok", `_selftest-logs/join2-final4-0101-native.cmd ea`). Logs
+`join2-final4-0101-native-{steam,ea,retail}.log`. The suite run of 10:52-11:14 stands (no suite source changed since). Only
+`--path-loads` is left.
