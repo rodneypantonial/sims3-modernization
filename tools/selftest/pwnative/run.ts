@@ -52,7 +52,7 @@ let bad = base.rc === 0 ? 0 : 1;
 const muts: [string, string, string][] = [
   ['no session begun at the seal', 's->ea.scriptBegin(s->ea.g);', ''],
   ['a handle left behind passes', 'if (rc >= 0 && s->ea.scriptLeft(s->ea.g)) rc = kPwNatScript;', ''],
-  ['writer stays on after a bad end', 's->off = true;', ''],
+  ['writer stays on after a bad end', 's->off = true;', 's->off = false;'],
   ['switched-off writer opens', 'if (s->off) return kPwNatOff;', ''],
   ['count of all objects', 'if (r) t->written++;', 't->written++; if (r) ;'],
   ['refused record stays', 'else if (!t->o.seek(t->o.g, at))', 'else if (!at)'],
@@ -130,7 +130,7 @@ const muts: [string, string, string][] = [
   ['unsealed buffer handed out', '!s->sealed || !s->script', '!s->script'],
   ['close keeps the buffer', 'PwNatFree(s), s->stage = s->part = 0;\n', 's->stage = s->part = 0;\n'],
   ['seal runs in one step', 's->stage++, s->part = 0;\n    return kPwNatMore;', 's->stage++, s->part = 0;\n    return PwNatSeal(s, t);'],
-  ['a part is not counted', 's->part++;', ''],
+  ['a part is not counted', 's->part++;', 's->part += 2;'],
   ['the seal never stops in a step', 'if (now - t0 >= PW_SEAL_US) return kPwNatMore;', ''],
   ['every part stops', 'if (now - t0 >= PW_SEAL_US) return kPwNatMore;', 'return kPwNatMore;'],
   ['a stop with the script session open', 'if (rc == kPwNatMore && s->ea.scriptOpen(s->ea.g)) {', 'if (false) {'],

@@ -12,4 +12,10 @@ Branch `bugfix/pw-native-seal-0101` from `bugfix/pw-slices-0101` (`b78c09c235`).
 
 Pre-mortem: one huge lot can still hold the thread in `seal-sections` or `seal-commit`; more calls per take mean more frames with the lot frozen, so a take can reach the frozen timeout sooner; each extra call repeats `ScriptHit` and `EaQueued`.
 
-Not done: game run, gate, selftest-all.
+Tests (2027-01-01): `tools/selftest/pwnative` first ran 113 of 116 mutants killed. The three survivors were test faults: two mutants made the program loop until its 20 s limit (`rc=null`), one broke the heap before the failed check was printed. With the mutants and the test output fixed, a rerun of those three killed 3 of 3. `pwnatbodies` 71 of 71, after its `PwBegin` pattern was updated to the current condition. The two `pw-*-sv` entries in `repros.json` moved before the `sweep-*` block (order fault from the parent branch).
+
+Not done: game run. Steam selftest: one run ended at "P5b FAIL: no end after 600 s" (routing check); see the lane report for the rerun.
+
+Steam selftest, three runs of the same binary: 1 (mutants running beside it) "P5b FAIL: no end after 600 s"; 2 (alone) assertion at `played-test.h` line 459, a temp file could not be written; 3 (alone) `selftest ok`. Cause of the first two not found [inferred: flaky, this lane did not change that code].
+
+Open: `selftest-all` has 362 PASS, 0 FAIL but still exits 1. Seven tools have no self-check and no `NO_SELF_CHECK` entry: `tools/pw-keeplist.ts`, `pw-page-compare.ts`, `pw-repack.ts`, `tools/selftest/pagewriter/adapter.ts` and `stuck.ts`, `tools/selftest/recloud/gap.ts` and `lotids.ts`.

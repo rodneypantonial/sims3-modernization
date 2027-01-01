@@ -589012,6 +589012,739 @@
     ]
   },
   {
+    "id": "pw-shadow-sv",
+    "bug": "docs/handoff/pw-join-1231.md rounds 9-12: the page writer shadow run has never run in the game",
+    "fix": "cloudedownpageshadow (default off): after EA's page is written our writer writes the same lot to pwpairs",
+    "save": "menu",
+    "note": "new game on Sunset Valley, re-cloud the venue lot and up to 12 homes with the shadow on, page all in. No save written. NOT RUN. The page-outs are FORCED (recloud op, preload ring off) and the household is held (autonomy off).",
+    "expect": "pw-shadow result=ok and a pwnat pair for at least 5 lots; all lots back, census equal",
+    "regexCases": {
+      "cloudedborn: ep-venue recloud queued=[1-9]": {
+        "match": [
+          "cloudedborn: ep-venue recloud queued=1 lots=0x7D6F001A00D62480"
+        ],
+        "noMatch": [
+          "cloudedborn: ep-venue recloud queued=0"
+        ]
+      },
+      "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)": {
+        "match": [
+          "recloud: recloud out lot=0x6C11001BA64BDBA0 objects=55",
+          "recloud: REFUSED busy with recloud:0x1"
+        ],
+        "noMatch": [
+          "recloud: running recloud:0x6C11001BA64BDBA0"
+        ]
+      },
+      "^recloud: in asked 0 started 0 pending 0 ": {
+        "match": [
+          "recloud: in asked 0 started 0 pending 0 deferred 0"
+        ],
+        "noMatch": [
+          "recloud: in asked 6 started 6 pending 6 deferred 0",
+          "recloud: in asked 0 started 0 pending 2 deferred 0"
+        ]
+      },
+      "born-second-pass feed done": {
+        "match": [
+          "ts3fixes: cloudedborn: born-second-pass feed done"
+        ],
+        "noMatch": [
+          "ts3fixes: cloudedborn: born-second-pass feed started"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 264
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "sameMaxS": 810
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 270
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "note": "FORCED: household stays home, else lots are refused as near a household Sim"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "cloudedborn: ep-venue recloud queued=[1-9]"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60,
+          "hollow": "no EP venue target kept and queued (born skip list left from an earlier job, or no marked venue)"
+        },
+        "note": "fail early: without a queued venue nothing is taken or re-clouded"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 20,
+        "note": "as picker_play left the game: the moment lines say whether live mode starts paused"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "cloudedrecloudauto": false
+        },
+        "note": "the in-play trigger does not use the slot, so 9580 can only rise for the ep-venue queue"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "cloudedownpage": false,
+          "cloudedownpageshadow": true
+        },
+        "note": "before any page-out this repro forces, the venue one included"
+      },
+      {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedOwnPageShadowPairs",
+          "value": 20
+        },
+        "note": "disk: at most 20 file pairs; read back by pairs=20 in the switch line"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedPreloadCheck",
+          "args": [
+            "off"
+          ]
+        },
+        "mustMatch": "^clouded-preload: harness off ",
+        "note": "FORCED: else the preload ring pages lots straight back in and cancels the pair"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "born-second-pass feed done"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none)"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "sameMaxS": 810,
+          "hollow": "the born second pass never finished feeding the re-cloud slot"
+        },
+        "note": "EA's own takes end and the second pass frees the one re-cloud slot"
+      },
+      {
+        "cmd": "recloud_free",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud:0x6C11001BA64BDBA0,0x6C11001B93EA3970,0x6C11001FE4606BD0,0x6C11001AE6152170,0x6C11001BA7277F80,0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580",
+          "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
+          "maxS": 120,
+          "settleS": 15
+        },
+        "max": 600,
+        "note": "page-out 1 of 8, each starting at another lot; a refusal is not a FAIL, the pw-shadow count is the gate",
+        "optional": true
+      },
+      {
+        "cmd": "recloud_free",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud:0x6C11001B93EA3970,0x6C11001FE4606BD0,0x6C11001AE6152170,0x6C11001BA7277F80,0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580,0x6C11001BA64BDBA0",
+          "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
+          "maxS": 120,
+          "settleS": 15
+        },
+        "max": 600,
+        "note": "page-out 2 of 8, each starting at another lot; a refusal is not a FAIL, the pw-shadow count is the gate",
+        "optional": true
+      },
+      {
+        "cmd": "recloud_free",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud:0x6C11001FE4606BD0,0x6C11001AE6152170,0x6C11001BA7277F80,0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580,0x6C11001BA64BDBA0,0x6C11001B93EA3970",
+          "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
+          "maxS": 120,
+          "settleS": 15
+        },
+        "max": 600,
+        "note": "page-out 3 of 8, each starting at another lot; a refusal is not a FAIL, the pw-shadow count is the gate",
+        "optional": true
+      },
+      {
+        "cmd": "recloud_free",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud:0x6C11001AE6152170,0x6C11001BA7277F80,0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580,0x6C11001BA64BDBA0,0x6C11001B93EA3970,0x6C11001FE4606BD0",
+          "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
+          "maxS": 120,
+          "settleS": 15
+        },
+        "max": 600,
+        "note": "page-out 4 of 8, each starting at another lot; a refusal is not a FAIL, the pw-shadow count is the gate",
+        "optional": true
+      },
+      {
+        "cmd": "recloud_free",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud:0x6C11001BA7277F80,0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580,0x6C11001BA64BDBA0,0x6C11001B93EA3970,0x6C11001FE4606BD0,0x6C11001AE6152170",
+          "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
+          "maxS": 120,
+          "settleS": 15
+        },
+        "max": 600,
+        "note": "page-out 5 of 8, each starting at another lot; a refusal is not a FAIL, the pw-shadow count is the gate",
+        "optional": true
+      },
+      {
+        "cmd": "recloud_free",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud:0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580,0x6C11001BA64BDBA0,0x6C11001B93EA3970,0x6C11001FE4606BD0,0x6C11001AE6152170,0x6C11001BA7277F80",
+          "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
+          "maxS": 120,
+          "settleS": 15
+        },
+        "max": 600,
+        "note": "page-out 6 of 8, each starting at another lot; a refusal is not a FAIL, the pw-shadow count is the gate",
+        "optional": true
+      },
+      {
+        "cmd": "recloud_free",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud:0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580,0x6C11001BA64BDBA0,0x6C11001B93EA3970,0x6C11001FE4606BD0,0x6C11001AE6152170,0x6C11001BA7277F80,0x6C11001C82372890",
+          "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
+          "maxS": 120,
+          "settleS": 15
+        },
+        "max": 600,
+        "note": "page-out 7 of 8, each starting at another lot; a refusal is not a FAIL, the pw-shadow count is the gate",
+        "optional": true
+      },
+      {
+        "cmd": "recloud_free",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud:0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580,0x6C11001BA64BDBA0,0x6C11001B93EA3970,0x6C11001FE4606BD0,0x6C11001AE6152170,0x6C11001BA7277F80,0x6C11001C82372890,0x6C11001AE960E9F0",
+          "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
+          "maxS": 120,
+          "settleS": 15
+        },
+        "max": 600,
+        "note": "page-out 8 of 8, each starting at another lot; a refusal is not a FAIL, the pw-shadow count is the gate",
+        "optional": true
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "waitS": 60,
+        "note": "page in every re-clouded lot",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-in"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: in asked 0 started 0 pending 0 "
+            }
+          ],
+          "everyS": 30,
+          "maxS": 600,
+          "sameMaxS": 540,
+          "hollow": "a re-clouded lot did not come back: see the last recloud-in answer"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        }
+      }
+    ]
+  },
+  {
+    "id": "pw-own-sv",
+    "bug": "docs/handoff/pw-join-1231.md: the own page writer (cloudedownpage) has never run in the game",
+    "fix": "cloudedownpage (default off): a frozen re-cloud writes the lot page with our own writer, never EA's",
+    "save": "menu",
+    "note": "new game on Sunset Valley, re-cloud the venue lot and up to 12 homes with our own writer on, page all in. No save written. NOT RUN. Not before pw-shadow-sv has passed. The page-outs are FORCED (recloud op, preload ring off) and the household is held (autonomy off). Only a frozen (stepped) re-cloud reaches the own writer.",
+    "expect": "pw-own switch line with native=1 pack=1; lots answer own-page written; all lots back, census equal",
+    "regexCases": {
+      "cloudedborn: ep-venue recloud queued=[1-9]": {
+        "match": [
+          "cloudedborn: ep-venue recloud queued=1 lots=0x7D6F001A00D62480"
+        ],
+        "noMatch": [
+          "cloudedborn: ep-venue recloud queued=0"
+        ]
+      },
+      "^recloud: in asked 0 started 0 pending 0 ": {
+        "match": [
+          "recloud: in asked 0 started 0 pending 0 deferred 0"
+        ],
+        "noMatch": [
+          "recloud: in asked 6 started 6 pending 6 deferred 0",
+          "recloud: in asked 0 started 0 pending 2 deferred 0"
+        ]
+      },
+      "born-second-pass feed done": {
+        "match": [
+          "ts3fixes: cloudedborn: born-second-pass feed done"
+        ],
+        "noMatch": [
+          "ts3fixes: cloudedborn: born-second-pass feed started"
+        ]
+      },
+      "^recloud: (own page lot=0x[0-9A-F]{16}|recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)": {
+        "match": [
+          "recloud: own page lot=0x6C11001BA64BDBA0: own-page written",
+          "recloud: recloud refused lot=0x6C11001BA64BDBA0: own-page partial-lot",
+          "recloud: REFUSED busy with recloud:0x1"
+        ],
+        "noMatch": [
+          "recloud: running recloud:0x6C11001BA64BDBA0"
+        ]
+      },
+      "pw-own switch cloudedownpage=1 native=1 pack=1 ": {
+        "match": [
+          "ts3fixes: pw-own switch cloudedownpage=1 native=1 pack=1 ic=25 need=25"
+        ],
+        "noMatch": [
+          "ts3fixes: pw-own switch cloudedownpage=1 native=1 pack=0 ic=25 need=25"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 264
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "sameMaxS": 810
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 270
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "note": "FORCED: household stays home, else lots are refused as near a household Sim"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "cloudedborn: ep-venue recloud queued=[1-9]"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60,
+          "hollow": "no EP venue target kept and queued (born skip list left from an earlier job, or no marked venue)"
+        },
+        "note": "fail early: without a queued venue nothing is taken or re-clouded"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 20,
+        "note": "as picker_play left the game: the moment lines say whether live mode starts paused"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "cloudedrecloudauto": false
+        },
+        "note": "the in-play trigger does not use the slot, so 9580 can only rise for the ep-venue queue"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "cloudedownpage": true,
+          "cloudedownpageshadow": false
+        },
+        "note": "before any page-out this repro forces, the venue one included"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedPreloadCheck",
+          "args": [
+            "off"
+          ]
+        },
+        "mustMatch": "^clouded-preload: harness off ",
+        "note": "FORCED: else the preload ring pages lots straight back in and cancels the pair"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "born-second-pass feed done"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none)"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "sameMaxS": 810,
+          "hollow": "the born second pass never finished feeding the re-cloud slot"
+        },
+        "note": "EA's own takes end and the second pass frees the one re-cloud slot"
+      },
+      {
+        "cmd": "recloud_free",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud:0x6C11001BA64BDBA0,0x6C11001B93EA3970,0x6C11001FE4606BD0,0x6C11001AE6152170,0x6C11001BA7277F80,0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580",
+          "accept": "^recloud: (own page lot=0x[0-9A-F]{16}|recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
+          "maxS": 120,
+          "settleS": 15
+        },
+        "max": 600,
+        "note": "page-out 1 of 8, each starting at another lot; a refusal is not a FAIL, the switch line and the page-in are the gate",
+        "optional": true
+      },
+      {
+        "cmd": "recloud_free",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud:0x6C11001B93EA3970,0x6C11001FE4606BD0,0x6C11001AE6152170,0x6C11001BA7277F80,0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580,0x6C11001BA64BDBA0",
+          "accept": "^recloud: (own page lot=0x[0-9A-F]{16}|recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
+          "maxS": 120,
+          "settleS": 15
+        },
+        "max": 600,
+        "note": "page-out 2 of 8, each starting at another lot; a refusal is not a FAIL, the switch line and the page-in are the gate",
+        "optional": true
+      },
+      {
+        "cmd": "recloud_free",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud:0x6C11001FE4606BD0,0x6C11001AE6152170,0x6C11001BA7277F80,0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580,0x6C11001BA64BDBA0,0x6C11001B93EA3970",
+          "accept": "^recloud: (own page lot=0x[0-9A-F]{16}|recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
+          "maxS": 120,
+          "settleS": 15
+        },
+        "max": 600,
+        "note": "page-out 3 of 8, each starting at another lot; a refusal is not a FAIL, the switch line and the page-in are the gate",
+        "optional": true
+      },
+      {
+        "cmd": "recloud_free",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud:0x6C11001AE6152170,0x6C11001BA7277F80,0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580,0x6C11001BA64BDBA0,0x6C11001B93EA3970,0x6C11001FE4606BD0",
+          "accept": "^recloud: (own page lot=0x[0-9A-F]{16}|recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
+          "maxS": 120,
+          "settleS": 15
+        },
+        "max": 600,
+        "note": "page-out 4 of 8, each starting at another lot; a refusal is not a FAIL, the switch line and the page-in are the gate",
+        "optional": true
+      },
+      {
+        "cmd": "recloud_free",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud:0x6C11001BA7277F80,0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580,0x6C11001BA64BDBA0,0x6C11001B93EA3970,0x6C11001FE4606BD0,0x6C11001AE6152170",
+          "accept": "^recloud: (own page lot=0x[0-9A-F]{16}|recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
+          "maxS": 120,
+          "settleS": 15
+        },
+        "max": 600,
+        "note": "page-out 5 of 8, each starting at another lot; a refusal is not a FAIL, the switch line and the page-in are the gate",
+        "optional": true
+      },
+      {
+        "cmd": "recloud_free",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud:0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580,0x6C11001BA64BDBA0,0x6C11001B93EA3970,0x6C11001FE4606BD0,0x6C11001AE6152170,0x6C11001BA7277F80",
+          "accept": "^recloud: (own page lot=0x[0-9A-F]{16}|recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
+          "maxS": 120,
+          "settleS": 15
+        },
+        "max": 600,
+        "note": "page-out 6 of 8, each starting at another lot; a refusal is not a FAIL, the switch line and the page-in are the gate",
+        "optional": true
+      },
+      {
+        "cmd": "recloud_free",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud:0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580,0x6C11001BA64BDBA0,0x6C11001B93EA3970,0x6C11001FE4606BD0,0x6C11001AE6152170,0x6C11001BA7277F80,0x6C11001C82372890",
+          "accept": "^recloud: (own page lot=0x[0-9A-F]{16}|recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
+          "maxS": 120,
+          "settleS": 15
+        },
+        "max": 600,
+        "note": "page-out 7 of 8, each starting at another lot; a refusal is not a FAIL, the switch line and the page-in are the gate",
+        "optional": true
+      },
+      {
+        "cmd": "recloud_free",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud:0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580,0x6C11001BA64BDBA0,0x6C11001B93EA3970,0x6C11001FE4606BD0,0x6C11001AE6152170,0x6C11001BA7277F80,0x6C11001C82372890,0x6C11001AE960E9F0",
+          "accept": "^recloud: (own page lot=0x[0-9A-F]{16}|recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
+          "maxS": 120,
+          "settleS": 15
+        },
+        "max": 600,
+        "note": "page-out 8 of 8, each starting at another lot; a refusal is not a FAIL, the switch line and the page-in are the gate",
+        "optional": true
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "pw-own switch cloudedownpage=1 native=1 pack=1 "
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60,
+          "hollow": "the own writer was never asked, or its native part is missing"
+        },
+        "note": "no frozen page-out reached the own writer: nothing is proven"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "waitS": 60,
+        "note": "page in every re-clouded lot",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-in"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: in asked 0 started 0 pending 0 "
+            }
+          ],
+          "everyS": 30,
+          "maxS": 600,
+          "sameMaxS": 540,
+          "hollow": "a re-clouded lot did not come back: see the last recloud-in answer"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        }
+      }
+    ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
@@ -592196,738 +592929,5 @@
       }
     ],
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
-  },
-  {
-    "id": "pw-shadow-sv",
-    "bug": "docs/handoff/pw-join-1231.md rounds 9-12: the page writer shadow run has never run in the game",
-    "fix": "cloudedownpageshadow (default off): after EA's page is written our writer writes the same lot to pwpairs",
-    "save": "menu",
-    "note": "new game on Sunset Valley, re-cloud the venue lot and up to 12 homes with the shadow on, page all in. No save written. NOT RUN. The page-outs are FORCED (recloud op, preload ring off) and the household is held (autonomy off).",
-    "expect": "pw-shadow result=ok and a pwnat pair for at least 5 lots; all lots back, census equal",
-    "regexCases": {
-      "cloudedborn: ep-venue recloud queued=[1-9]": {
-        "match": [
-          "cloudedborn: ep-venue recloud queued=1 lots=0x7D6F001A00D62480"
-        ],
-        "noMatch": [
-          "cloudedborn: ep-venue recloud queued=0"
-        ]
-      },
-      "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)": {
-        "match": [
-          "recloud: recloud out lot=0x6C11001BA64BDBA0 objects=55",
-          "recloud: REFUSED busy with recloud:0x1"
-        ],
-        "noMatch": [
-          "recloud: running recloud:0x6C11001BA64BDBA0"
-        ]
-      },
-      "^recloud: in asked 0 started 0 pending 0 ": {
-        "match": [
-          "recloud: in asked 0 started 0 pending 0 deferred 0"
-        ],
-        "noMatch": [
-          "recloud: in asked 6 started 6 pending 6 deferred 0",
-          "recloud: in asked 0 started 0 pending 2 deferred 0"
-        ]
-      },
-      "born-second-pass feed done": {
-        "match": [
-          "ts3fixes: cloudedborn: born-second-pass feed done"
-        ],
-        "noMatch": [
-          "ts3fixes: cloudedborn: born-second-pass feed started"
-        ]
-      }
-    },
-    "steps": [
-      {
-        "cmd": "game_state",
-        "until": {
-          "cmd": "auto_dialog",
-          "args": {
-            "accept": true
-          },
-          "all": [
-            {
-              "path": "title"
-            }
-          ],
-          "everyS": 2,
-          "maxS": 330,
-          "sameMaxS": 264
-        },
-        "note": "accept Mod Scripts Found at the main menu"
-      },
-      {
-        "cmd": "dialog_expect",
-        "args": {
-          "seconds": 900,
-          "accept_all": true,
-          "all_seconds": 900
-        },
-        "note": "the autopilot accepts new-game dialogs"
-      },
-      {
-        "cmd": "load_world",
-        "timeoutS": 900,
-        "args": {
-          "file": "Sunset Valley.world",
-          "state": "PlayFlow"
-        },
-        "waitS": 10,
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "controller",
-              "equals": true
-            },
-            {
-              "path": "model_ready",
-              "equals": true
-            }
-          ],
-          "everyS": 10,
-          "maxS": 900,
-          "sameMaxS": 810
-        },
-        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
-      },
-      {
-        "cmd": "picker_play",
-        "args": {},
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "live",
-              "equals": true
-            },
-            {
-              "path": "target_active",
-              "equals": true
-            }
-          ],
-          "everyS": 5,
-          "maxS": 300,
-          "sameMaxS": 270
-        },
-        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
-      },
-      {
-        "cmd": "autonomy",
-        "args": {
-          "sim": "household",
-          "enabled": false
-        },
-        "note": "FORCED: household stays home, else lots are refused as near a household Sim"
-      },
-      {
-        "cmd": "game_state",
-        "args": {},
-        "until": {
-          "cmd": "log_match",
-          "args": {
-            "match": "cloudedborn: ep-venue recloud queued=[1-9]"
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "^log_match: (?!none)"
-            }
-          ],
-          "everyS": 5,
-          "maxS": 60,
-          "hollow": "no EP venue target kept and queued (born skip list left from an earlier job, or no marked venue)"
-        },
-        "note": "fail early: without a queued venue nothing is taken or re-clouded"
-      },
-      {
-        "cmd": "game_state",
-        "args": {},
-        "waitS": 20,
-        "note": "as picker_play left the game: the moment lines say whether live mode starts paused"
-      },
-      {
-        "cmd": "patches",
-        "args": {
-          "cloudedrecloudauto": false
-        },
-        "note": "the in-play trigger does not use the slot, so 9580 can only rise for the ep-venue queue"
-      },
-      {
-        "cmd": "patches",
-        "args": {
-          "cloudedownpage": false,
-          "cloudedownpageshadow": true
-        },
-        "note": "before any page-out this repro forces, the venue one included"
-      },
-      {
-        "cmd": "reflect_set",
-        "args": {
-          "path": "Ts3Fixes.Instantiator.kCloudedOwnPageShadowPairs",
-          "value": 20
-        },
-        "note": "disk: at most 20 file pairs; read back by pairs=20 in the switch line"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedPreloadCheck",
-          "args": [
-            "off"
-          ]
-        },
-        "mustMatch": "^clouded-preload: harness off ",
-        "note": "FORCED: else the preload ring pages lots straight back in and cancels the pair"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        },
-        "note": "re-cloud runs on unpaused frames only"
-      },
-      {
-        "cmd": "game_state",
-        "args": {},
-        "until": {
-          "cmd": "log_match",
-          "args": {
-            "match": "born-second-pass feed done"
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "^log_match: (?!none)"
-            }
-          ],
-          "everyS": 10,
-          "maxS": 900,
-          "sameMaxS": 810,
-          "hollow": "the born second pass never finished feeding the re-cloud slot"
-        },
-        "note": "EA's own takes end and the second pass frees the one re-cloud slot"
-      },
-      {
-        "cmd": "recloud_free",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "op": "recloud:0x6C11001BA64BDBA0,0x6C11001B93EA3970,0x6C11001FE4606BD0,0x6C11001AE6152170,0x6C11001BA7277F80,0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580",
-          "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
-          "maxS": 120,
-          "settleS": 15
-        },
-        "max": 600,
-        "note": "page-out 1 of 8, each starting at another lot; a refusal is not a FAIL, the pw-shadow count is the gate",
-        "optional": true
-      },
-      {
-        "cmd": "recloud_free",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "op": "recloud:0x6C11001B93EA3970,0x6C11001FE4606BD0,0x6C11001AE6152170,0x6C11001BA7277F80,0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580,0x6C11001BA64BDBA0",
-          "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
-          "maxS": 120,
-          "settleS": 15
-        },
-        "max": 600,
-        "note": "page-out 2 of 8, each starting at another lot; a refusal is not a FAIL, the pw-shadow count is the gate",
-        "optional": true
-      },
-      {
-        "cmd": "recloud_free",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "op": "recloud:0x6C11001FE4606BD0,0x6C11001AE6152170,0x6C11001BA7277F80,0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580,0x6C11001BA64BDBA0,0x6C11001B93EA3970",
-          "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
-          "maxS": 120,
-          "settleS": 15
-        },
-        "max": 600,
-        "note": "page-out 3 of 8, each starting at another lot; a refusal is not a FAIL, the pw-shadow count is the gate",
-        "optional": true
-      },
-      {
-        "cmd": "recloud_free",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "op": "recloud:0x6C11001AE6152170,0x6C11001BA7277F80,0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580,0x6C11001BA64BDBA0,0x6C11001B93EA3970,0x6C11001FE4606BD0",
-          "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
-          "maxS": 120,
-          "settleS": 15
-        },
-        "max": 600,
-        "note": "page-out 4 of 8, each starting at another lot; a refusal is not a FAIL, the pw-shadow count is the gate",
-        "optional": true
-      },
-      {
-        "cmd": "recloud_free",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "op": "recloud:0x6C11001BA7277F80,0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580,0x6C11001BA64BDBA0,0x6C11001B93EA3970,0x6C11001FE4606BD0,0x6C11001AE6152170",
-          "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
-          "maxS": 120,
-          "settleS": 15
-        },
-        "max": 600,
-        "note": "page-out 5 of 8, each starting at another lot; a refusal is not a FAIL, the pw-shadow count is the gate",
-        "optional": true
-      },
-      {
-        "cmd": "recloud_free",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "op": "recloud:0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580,0x6C11001BA64BDBA0,0x6C11001B93EA3970,0x6C11001FE4606BD0,0x6C11001AE6152170,0x6C11001BA7277F80",
-          "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
-          "maxS": 120,
-          "settleS": 15
-        },
-        "max": 600,
-        "note": "page-out 6 of 8, each starting at another lot; a refusal is not a FAIL, the pw-shadow count is the gate",
-        "optional": true
-      },
-      {
-        "cmd": "recloud_free",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "op": "recloud:0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580,0x6C11001BA64BDBA0,0x6C11001B93EA3970,0x6C11001FE4606BD0,0x6C11001AE6152170,0x6C11001BA7277F80,0x6C11001C82372890",
-          "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
-          "maxS": 120,
-          "settleS": 15
-        },
-        "max": 600,
-        "note": "page-out 7 of 8, each starting at another lot; a refusal is not a FAIL, the pw-shadow count is the gate",
-        "optional": true
-      },
-      {
-        "cmd": "recloud_free",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "op": "recloud:0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580,0x6C11001BA64BDBA0,0x6C11001B93EA3970,0x6C11001FE4606BD0,0x6C11001AE6152170,0x6C11001BA7277F80,0x6C11001C82372890,0x6C11001AE960E9F0",
-          "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
-          "maxS": 120,
-          "settleS": 15
-        },
-        "max": 600,
-        "note": "page-out 8 of 8, each starting at another lot; a refusal is not a FAIL, the pw-shadow count is the gate",
-        "optional": true
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud-in"
-          ]
-        },
-        "waitS": 60,
-        "note": "page in every re-clouded lot",
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-            "args": [
-              "recloud-in"
-            ]
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "^recloud: in asked 0 started 0 pending 0 "
-            }
-          ],
-          "everyS": 30,
-          "maxS": 600,
-          "sameMaxS": 540,
-          "hollow": "a re-clouded lot did not come back: see the last recloud-in answer"
-        }
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "pause"
-        }
-      }
-    ]
-  },
-  {
-    "id": "pw-own-sv",
-    "bug": "docs/handoff/pw-join-1231.md: the own page writer (cloudedownpage) has never run in the game",
-    "fix": "cloudedownpage (default off): a frozen re-cloud writes the lot page with our own writer, never EA's",
-    "save": "menu",
-    "note": "new game on Sunset Valley, re-cloud the venue lot and up to 12 homes with our own writer on, page all in. No save written. NOT RUN. Not before pw-shadow-sv has passed. The page-outs are FORCED (recloud op, preload ring off) and the household is held (autonomy off). Only a frozen (stepped) re-cloud reaches the own writer.",
-    "expect": "pw-own switch line with native=1 pack=1; lots answer own-page written; all lots back, census equal",
-    "regexCases": {
-      "cloudedborn: ep-venue recloud queued=[1-9]": {
-        "match": [
-          "cloudedborn: ep-venue recloud queued=1 lots=0x7D6F001A00D62480"
-        ],
-        "noMatch": [
-          "cloudedborn: ep-venue recloud queued=0"
-        ]
-      },
-      "^recloud: in asked 0 started 0 pending 0 ": {
-        "match": [
-          "recloud: in asked 0 started 0 pending 0 deferred 0"
-        ],
-        "noMatch": [
-          "recloud: in asked 6 started 6 pending 6 deferred 0",
-          "recloud: in asked 0 started 0 pending 2 deferred 0"
-        ]
-      },
-      "born-second-pass feed done": {
-        "match": [
-          "ts3fixes: cloudedborn: born-second-pass feed done"
-        ],
-        "noMatch": [
-          "ts3fixes: cloudedborn: born-second-pass feed started"
-        ]
-      },
-      "^recloud: (own page lot=0x[0-9A-F]{16}|recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)": {
-        "match": [
-          "recloud: own page lot=0x6C11001BA64BDBA0: own-page written",
-          "recloud: recloud refused lot=0x6C11001BA64BDBA0: own-page partial-lot",
-          "recloud: REFUSED busy with recloud:0x1"
-        ],
-        "noMatch": [
-          "recloud: running recloud:0x6C11001BA64BDBA0"
-        ]
-      },
-      "pw-own switch cloudedownpage=1 native=1 pack=1 ": {
-        "match": [
-          "ts3fixes: pw-own switch cloudedownpage=1 native=1 pack=1 ic=25 need=25"
-        ],
-        "noMatch": [
-          "ts3fixes: pw-own switch cloudedownpage=1 native=1 pack=0 ic=25 need=25"
-        ]
-      }
-    },
-    "steps": [
-      {
-        "cmd": "game_state",
-        "until": {
-          "cmd": "auto_dialog",
-          "args": {
-            "accept": true
-          },
-          "all": [
-            {
-              "path": "title"
-            }
-          ],
-          "everyS": 2,
-          "maxS": 330,
-          "sameMaxS": 264
-        },
-        "note": "accept Mod Scripts Found at the main menu"
-      },
-      {
-        "cmd": "dialog_expect",
-        "args": {
-          "seconds": 900,
-          "accept_all": true,
-          "all_seconds": 900
-        },
-        "note": "the autopilot accepts new-game dialogs"
-      },
-      {
-        "cmd": "load_world",
-        "timeoutS": 900,
-        "args": {
-          "file": "Sunset Valley.world",
-          "state": "PlayFlow"
-        },
-        "waitS": 10,
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "controller",
-              "equals": true
-            },
-            {
-              "path": "model_ready",
-              "equals": true
-            }
-          ],
-          "everyS": 10,
-          "maxS": 900,
-          "sameMaxS": 810
-        },
-        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
-      },
-      {
-        "cmd": "picker_play",
-        "args": {},
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "live",
-              "equals": true
-            },
-            {
-              "path": "target_active",
-              "equals": true
-            }
-          ],
-          "everyS": 5,
-          "maxS": 300,
-          "sameMaxS": 270
-        },
-        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
-      },
-      {
-        "cmd": "autonomy",
-        "args": {
-          "sim": "household",
-          "enabled": false
-        },
-        "note": "FORCED: household stays home, else lots are refused as near a household Sim"
-      },
-      {
-        "cmd": "game_state",
-        "args": {},
-        "until": {
-          "cmd": "log_match",
-          "args": {
-            "match": "cloudedborn: ep-venue recloud queued=[1-9]"
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "^log_match: (?!none)"
-            }
-          ],
-          "everyS": 5,
-          "maxS": 60,
-          "hollow": "no EP venue target kept and queued (born skip list left from an earlier job, or no marked venue)"
-        },
-        "note": "fail early: without a queued venue nothing is taken or re-clouded"
-      },
-      {
-        "cmd": "game_state",
-        "args": {},
-        "waitS": 20,
-        "note": "as picker_play left the game: the moment lines say whether live mode starts paused"
-      },
-      {
-        "cmd": "patches",
-        "args": {
-          "cloudedrecloudauto": false
-        },
-        "note": "the in-play trigger does not use the slot, so 9580 can only rise for the ep-venue queue"
-      },
-      {
-        "cmd": "patches",
-        "args": {
-          "cloudedownpage": true,
-          "cloudedownpageshadow": false
-        },
-        "note": "before any page-out this repro forces, the venue one included"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedPreloadCheck",
-          "args": [
-            "off"
-          ]
-        },
-        "mustMatch": "^clouded-preload: harness off ",
-        "note": "FORCED: else the preload ring pages lots straight back in and cancels the pair"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        },
-        "note": "re-cloud runs on unpaused frames only"
-      },
-      {
-        "cmd": "game_state",
-        "args": {},
-        "until": {
-          "cmd": "log_match",
-          "args": {
-            "match": "born-second-pass feed done"
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "^log_match: (?!none)"
-            }
-          ],
-          "everyS": 10,
-          "maxS": 900,
-          "sameMaxS": 810,
-          "hollow": "the born second pass never finished feeding the re-cloud slot"
-        },
-        "note": "EA's own takes end and the second pass frees the one re-cloud slot"
-      },
-      {
-        "cmd": "recloud_free",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "op": "recloud:0x6C11001BA64BDBA0,0x6C11001B93EA3970,0x6C11001FE4606BD0,0x6C11001AE6152170,0x6C11001BA7277F80,0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580",
-          "accept": "^recloud: (own page lot=0x[0-9A-F]{16}|recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
-          "maxS": 120,
-          "settleS": 15
-        },
-        "max": 600,
-        "note": "page-out 1 of 8, each starting at another lot; a refusal is not a FAIL, the switch line and the page-in are the gate",
-        "optional": true
-      },
-      {
-        "cmd": "recloud_free",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "op": "recloud:0x6C11001B93EA3970,0x6C11001FE4606BD0,0x6C11001AE6152170,0x6C11001BA7277F80,0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580,0x6C11001BA64BDBA0",
-          "accept": "^recloud: (own page lot=0x[0-9A-F]{16}|recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
-          "maxS": 120,
-          "settleS": 15
-        },
-        "max": 600,
-        "note": "page-out 2 of 8, each starting at another lot; a refusal is not a FAIL, the switch line and the page-in are the gate",
-        "optional": true
-      },
-      {
-        "cmd": "recloud_free",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "op": "recloud:0x6C11001FE4606BD0,0x6C11001AE6152170,0x6C11001BA7277F80,0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580,0x6C11001BA64BDBA0,0x6C11001B93EA3970",
-          "accept": "^recloud: (own page lot=0x[0-9A-F]{16}|recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
-          "maxS": 120,
-          "settleS": 15
-        },
-        "max": 600,
-        "note": "page-out 3 of 8, each starting at another lot; a refusal is not a FAIL, the switch line and the page-in are the gate",
-        "optional": true
-      },
-      {
-        "cmd": "recloud_free",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "op": "recloud:0x6C11001AE6152170,0x6C11001BA7277F80,0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580,0x6C11001BA64BDBA0,0x6C11001B93EA3970,0x6C11001FE4606BD0",
-          "accept": "^recloud: (own page lot=0x[0-9A-F]{16}|recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
-          "maxS": 120,
-          "settleS": 15
-        },
-        "max": 600,
-        "note": "page-out 4 of 8, each starting at another lot; a refusal is not a FAIL, the switch line and the page-in are the gate",
-        "optional": true
-      },
-      {
-        "cmd": "recloud_free",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "op": "recloud:0x6C11001BA7277F80,0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580,0x6C11001BA64BDBA0,0x6C11001B93EA3970,0x6C11001FE4606BD0,0x6C11001AE6152170",
-          "accept": "^recloud: (own page lot=0x[0-9A-F]{16}|recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
-          "maxS": 120,
-          "settleS": 15
-        },
-        "max": 600,
-        "note": "page-out 5 of 8, each starting at another lot; a refusal is not a FAIL, the switch line and the page-in are the gate",
-        "optional": true
-      },
-      {
-        "cmd": "recloud_free",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "op": "recloud:0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580,0x6C11001BA64BDBA0,0x6C11001B93EA3970,0x6C11001FE4606BD0,0x6C11001AE6152170,0x6C11001BA7277F80",
-          "accept": "^recloud: (own page lot=0x[0-9A-F]{16}|recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
-          "maxS": 120,
-          "settleS": 15
-        },
-        "max": 600,
-        "note": "page-out 6 of 8, each starting at another lot; a refusal is not a FAIL, the switch line and the page-in are the gate",
-        "optional": true
-      },
-      {
-        "cmd": "recloud_free",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "op": "recloud:0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580,0x6C11001BA64BDBA0,0x6C11001B93EA3970,0x6C11001FE4606BD0,0x6C11001AE6152170,0x6C11001BA7277F80,0x6C11001C82372890",
-          "accept": "^recloud: (own page lot=0x[0-9A-F]{16}|recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
-          "maxS": 120,
-          "settleS": 15
-        },
-        "max": 600,
-        "note": "page-out 7 of 8, each starting at another lot; a refusal is not a FAIL, the switch line and the page-in are the gate",
-        "optional": true
-      },
-      {
-        "cmd": "recloud_free",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "op": "recloud:0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580,0x6C11001BA64BDBA0,0x6C11001B93EA3970,0x6C11001FE4606BD0,0x6C11001AE6152170,0x6C11001BA7277F80,0x6C11001C82372890,0x6C11001AE960E9F0",
-          "accept": "^recloud: (own page lot=0x[0-9A-F]{16}|recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
-          "maxS": 120,
-          "settleS": 15
-        },
-        "max": 600,
-        "note": "page-out 8 of 8, each starting at another lot; a refusal is not a FAIL, the switch line and the page-in are the gate",
-        "optional": true
-      },
-      {
-        "cmd": "game_state",
-        "args": {},
-        "until": {
-          "cmd": "log_match",
-          "args": {
-            "match": "pw-own switch cloudedownpage=1 native=1 pack=1 "
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "^log_match: (?!none)"
-            }
-          ],
-          "everyS": 5,
-          "maxS": 60,
-          "hollow": "the own writer was never asked, or its native part is missing"
-        },
-        "note": "no frozen page-out reached the own writer: nothing is proven"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud-in"
-          ]
-        },
-        "waitS": 60,
-        "note": "page in every re-clouded lot",
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-            "args": [
-              "recloud-in"
-            ]
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "^recloud: in asked 0 started 0 pending 0 "
-            }
-          ],
-          "everyS": 30,
-          "maxS": 600,
-          "sameMaxS": 540,
-          "hollow": "a re-clouded lot did not come back: see the last recloud-in answer"
-        }
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "pause"
-        }
-      }
-    ]
   }
 ]

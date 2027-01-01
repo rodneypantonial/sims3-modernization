@@ -653,6 +653,7 @@ static void Joins() {
     g_pwNatDrop = false, g_pwNatTid = 0;
 }
 int main() {
+    setvbuf(stdout, NULL, _IONBF, 0);  // a check still prints when a mutant broke the heap
     Tasks();
     Sessions();
     Guards();
