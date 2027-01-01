@@ -1,4 +1,4 @@
-// [EaCrashFixes] FloorOwnerScrub (default 0; active where every address below is mapped: Steam 1.67 and EA 1.69, retail is skipped;
+// [EaCrashFixes] FloorOwnerScrub (default 1 on Steam 1.67, 0 on EA 1.69; active where every address below is mapped: Steam 1.67 and EA 1.69, retail is skipped;
 // docs/handoff/floor-owner-scrub-0101.md): EA use-after-free in Build mode. The floor geometry's draw lists +0x2E0
 // (0xA851F0, by index) and +0x268 (0xA85E40) hold the owners of its maps +0x278 / +0x298 without a reference; the rebuild,
 // the reset, the reload and the single delete free owners and leave the lists as they are until the dirty flush refills
@@ -13,7 +13,7 @@
 static const DWORD kFoClearA = TS3A(0x00A89592), kFoResetA = TS3A(0x00A88A6F), kFoResetB = TS3A(0x00A88A7B), kFoReload = TS3A(0x00A9EE66),
     kFoSingleA = TS3A(0x00A89452), kFoSingleB = TS3A(0x00A89E7E), kFoFreeMap = TS3A(0x00A88650), kFoReloadFn = TS3A(0x00A89CB0),
     kFoOneFn = TS3A(0x00A890F0), kFoDraw = TS3A(0x00A851F0), kFoSlot = TS3A(0x01062698), kFoGeomVt = TS3A(0x01062680);
-struct FloorOwnerCounters { volatile LONG on, clear, reload, single, staleDraws, scrubs, other, liveHw, pastDraws; };
+struct FloorOwnerCounters { volatile LONG on, clear, reload, single, staleDraws, scrubs, other, liveHw, pastDraws, us, maxUs; };
 // entries taken out after a map clear / reload / single delete, draws that met a taken-out entry, scrubs run, geometries
 // left alone (other vtable), most live owners collected (the size of the one buffer), draws skipped at an index past the count
 extern "C" __declspec(dllexport) FloorOwnerCounters ts3native_floorowner = {};
@@ -62,8 +62,23 @@ static void FoLog() {
     const DWORD now = GetTickCount();
     if (kinds == seen && now - at < 2000) return;  // a kind's first is always logged: the harness reads these
     seen = kinds, at = now;
-    Log("ea fix: floor owner scrub: map clear %ld, reload %ld, single %ld, stale draws skipped %ld (%ld scrubs, past count %ld, %ld other geometry)",
-        k.clear, k.reload, k.single, k.staleDraws, k.scrubs, k.pastDraws, k.other);
+    Log("ea fix: floor owner scrub: map clear %ld, reload %ld, single %ld, stale draws skipped %ld (%ld scrubs, past count %ld, %ld other geometry), scrub time total %ld us, max %ld us",
+        k.clear, k.reload, k.single, k.staleDraws, k.scrubs, k.pastDraws, k.other, k.us, k.maxUs);
+}
+static LONGLONG FoQpcUs() {
+    static LARGE_INTEGER f;
+    LARGE_INTEGER t;
+    if (!f.QuadPart) QueryPerformanceFrequency(&f);
+    QueryPerformanceCounter(&t);
+    return t.QuadPart / f.QuadPart * 1000000 + t.QuadPart % f.QuadPart * 1000000 / f.QuadPart;
+}
+static LONGLONG (*g_foClock)() = FoQpcUs;  // selftest makes one scrub slow
+static volatile LONG g_foSlow;
+static void FoTime(LONGLONG from) {
+    const LONG us = (LONG)(g_foClock() - from);
+    InterlockedExchangeAdd(&ts3native_floorowner.us, us);
+    if (us > ts3native_floorowner.maxUs) ts3native_floorowner.maxUs = us;
+    if (us > 50000 && !InterlockedExchange(&g_foSlow, 1)) Log("ea fix: floor owner scrub: slow call %ld us (over 50 ms, logged once)", us);
 }
 static bool FoPush(DWORD v) {
     if (g_foN == g_foCap) {
@@ -100,6 +115,7 @@ static void FoScrub(u8* g, volatile LONG* removed, bool allFreed = false) {  // 
         FoLog();
         return;
     }
+    const LONGLONG t0 = g_foClock();
     AcquireSRWLockExclusive(&g_foLock);
     // no memory for the sets: nothing is live, the whole floor is blank until the next refill (never a freed owner)
     g_foN = 0;
@@ -129,7 +145,9 @@ static void FoScrub(u8* g, volatile LONG* removed, bool allFreed = false) {  // 
     *(DWORD**)(g + 0x26C) = w;
     ReleaseSRWLockExclusive(&g_foLock);
     InterlockedIncrement(&ts3native_floorowner.scrubs);
-    if (n) InterlockedExchangeAdd(removed, n), FoLog();
+    FoTime(t0);
+    if (n) InterlockedExchangeAdd(removed, n);
+    FoLog();  // also with nothing removed, so the times print (at most every 2 s)
 }
 static DWORD __cdecl FoOwnerMapHook(u8* map) {  // 0xA88A6F: map = geometry +0x278
     FoThread("owner clear");
@@ -364,8 +382,11 @@ static void FfInstall() {
     Log("OK   crash forensics floor freed draw check (FloorFreedDrawCheck=1): both floor draw paths against the owner free ring "
         "and the released buffers");
 }
+// [EaCrashFixes] FloorOwnerScrub without a row: 1 on Steam 1.67 (passed in game), 0 on EA 1.69 (gate only, not run in game)
+static const int FO_DEF = TS3A_PICK(1, 0, 0);
+static bool FoWanted(const wchar_t* ini) { return GetPrivateProfileIntW(L"EaCrashFixes", L"FloorOwnerScrub", FO_DEF, ini) != 0; }
 static bool ApplyFloorOwnerScrub(const wchar_t* ini) {
-    const bool fix = GetPrivateProfileIntW(L"EaCrashFixes", L"FloorOwnerScrub", 0, ini) != 0;
+    const bool fix = FoWanted(ini);
     bool det = GetPrivateProfileIntW(L"CrashForensics", L"FloorFreedDrawCheck", 0, ini) != 0;
     if (det && (!g_fdOn || !g_vbOn)) {
         Log("SKIP crash forensics floor freed draw check: needs Steam 1.67 or EA 1.69, FloorDrawCheck=1, VbGuard=1 and the draw slot as expected");

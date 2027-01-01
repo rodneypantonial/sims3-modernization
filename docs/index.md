@@ -1425,4 +1425,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - `docs/handoff/clouding-scans-1231.md` (2026-12-31, shared reads in the re-cloud and far-Sim scans, switches `cloudedscanfull` and `farwakeslice`: what is built, what is open).
 - `docs/handoff/clouding-join2-0101.md` (2027-01-01, the combined clouding set: what is merged, what passed, what is open).
 - `docs/handoff/npc-lanes-1231.md` (2026-12-31, NPC hold, sharks and NPC routes in one branch; save copy only for a far NPC without a body).
-- [handoff/floor-owner-scrub-0101.md](handoff/floor-owner-scrub-0101.md): Build mode floor draw use-after-free (lists +0x2E0 / +0x268), `[EaCrashFixes] FloorOwnerScrub` (0), queue floor-owner-scrub-0101.
+- [handoff/floor-owner-scrub-0101.md](handoff/floor-owner-scrub-0101.md): Build mode floor draw use-after-free (lists +0x2E0 / +0x268), `[EaCrashFixes] FloorOwnerScrub` (1 Steam, 0 EA), queue floor-owner-scrub-0101.

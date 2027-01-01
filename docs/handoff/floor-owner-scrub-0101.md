@@ -19,7 +19,7 @@ only BuildDrawList 0xA8A490 and its filler refill them.
 - c: remove the stale entries (not delay): a delay only moves the crash to a list left stale over 2 s, and an owner zeroed
   for the ring would still be drawn through +0x268. With no list entry left nothing holds the pointer, so no delay layer.
 
-## Fix: `[EaCrashFixes] FloorOwnerScrub` (default 0), `native/ts3native/floorowner.h`
+## Fix: `[EaCrashFixes] FloorOwnerScrub` (default 1 on Steam 1.67, 0 on EA 1.69; total and maximum scrub time in the counter line), `native/ts3native/floorowner.h`
 Both control crashes have 0xA852ED on the raw stack scan, which per the call-site table of the RE means the +0x2E0 list
 [inferred: raw stack scan, not an unwound stack].
 
