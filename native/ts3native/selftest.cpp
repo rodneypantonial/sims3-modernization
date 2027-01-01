@@ -950,10 +950,11 @@ static void TestA10() {
         g_objSvc = ArDSvc;
         g_objRelease = ArDRelease;
         k.discMode = 1;
-        g_icSleepMs = 30;
+        g_icGate = (LONG)GetCurrentThreadId();  // kH1 stays running until the deferred assert (a 30 ms body ended early when this thread was preempted)
         assert(ArStart(kH1, 3, p1));
         WAIT_CLAIMED(kH1);
         assert(DiscRemoveHook(world, NULL, g_arDObj) == 1 && g_discCount == 1 && g_arDLogN == 0);  // deferred
+        g_icGate = 0;
         WAIT_WHILE(JobFor(kH1)->state != J_DONE, 1);  // no READY in between (READY is a drain point too)
         g_arOrig[3] = (void*)ArFakePt3D;
         g_arDAtJob = -1;

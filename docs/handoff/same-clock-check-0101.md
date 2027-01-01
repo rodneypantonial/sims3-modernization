@@ -44,3 +44,11 @@ Not done:
 - JobYield: jobs held by `g_icGate` (new `g_icGateH` for step 7); collect / drop / disc waits open it from the product's own `WaitForMultipleObjects` (`FdGateOnWait`, flakediag.h). Compiles; NOT run, mutants NOT run. Mutant for :41: watchdoglockskip answers 0 while a job holds +0x918. Mutant for waits: drop the `SwNote` count in `WaitJobDone`.
 - H2 threaded window test: `g_g0wMaxHoldUs` 60 s there, restored after; case 5 keeps 250 ms. Compiles; NOT run, mutant NOT run (drop the `G0wDrop` in `WaitJobDone` must fail).
 - Open: p5c-test.h:409, clouded put() (no change), 5 full EA runs, Steam tables (`selftest-only.cmd` takes only an out folder: check how build.cmd selects `ts3addr-retail167.h` and compile selftest.cpp with the same define), selftest-all.
+
+## 01-01 fourth pass
+- Editions: `selftest-only.cmd <out>` = Steam 1.67; `selftest-only.cmd <out> /DTS3A_TABLE` = EA 1.69. Earlier "full runs" above were Steam.
+- EA full runs: 2 of 2 passed (before the DiscRemove fix). P5c share / mean waits were "not judged, CPU starved" (cpu/wall 0.50 / 0.58).
+- Mutants killed (EA): wouldlock (jobyield-test.h:42), SwNote only when no wait (jobyield-test.h:77), G0wDrop in WaitJobDone removed (selftest.cpp:468), WpApply wait 0 ms (watchpt-test.h:14), P5c phase 2 not free (p5c-test.h:384, the untimed assert).
+- WpApply: after 5 s it returned 0 without a word; the helper may still set the registers later. Arm line printed 0, trap set / refresh / disarm said nothing. Debug features only (all off in the shipped ini). Now logs. The one watchpoint miss coming from this path: [inferred].
+- DiscRemove deferred assert (selftest.cpp, design D case 11): cause [verified] by a forced 100 ms stall (fails); held by g_icGate it passes with the same stall (full EA run).
+- Proof (5 EA + 2 Steam in a row): `bash C:/ts3wt/scc-run/proof.sh > C:/ts3wt/scc-run/proof.out`; results in proof.out, logs proof-*.log. Started at this commit; read proof.out before claiming it. Not done: selftest-all.
