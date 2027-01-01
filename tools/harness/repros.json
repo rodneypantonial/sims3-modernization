@@ -598264,5 +598264,3061 @@
         }
       }
     ]
+  },
+  {
+    "id": "pw-writer-on-sv",
+    "bug": "docs/handoff/pw-join-1231.md: the own page writer (cloudedownpage) has never run in the game",
+    "fix": "cloudedownpage (default off): a frozen re-cloud writes the lot page with our own writer, never EA's",
+    "save": "menu",
+    "note": "Four lots out and back twice with our writer on, a third time out, then save and reload. NOT RUN. Needs kSealCounted true, else every lot stays loaded and the run stops as HOLLOW.",
+    "expect": "our writer wrote pages; every lot back with equal census, also after the reload",
+    "regexCases": {
+      "cloudedborn: ep-venue recloud queued=[1-9]": {
+        "match": [
+          "cloudedborn: ep-venue recloud queued=1 lots=0x7D6F001A00D62480"
+        ],
+        "noMatch": [
+          "cloudedborn: ep-venue recloud queued=0"
+        ]
+      },
+      "born-second-pass feed done": {
+        "match": [
+          "ts3fixes: cloudedborn: born-second-pass feed done"
+        ],
+        "noMatch": [
+          "ts3fixes: cloudedborn: born-second-pass feed started"
+        ]
+      },
+      "^pwstuck: snap lot=0x[0-9A-F]{16} objects=[1-9]": {
+        "match": [
+          "pwstuck: snap lot=0x6C11001BA64BDBA0 objects=55"
+        ],
+        "noMatch": [
+          "pwstuck: REFUSED no lot lot=0x6C11001BA64BDBA0"
+        ]
+      },
+      "^pwstuck: same lot=0x[0-9A-F]{16} objects=[1-9][0-9]* lost=0 extra=0 ": {
+        "match": [
+          "pwstuck: same lot=0x6C11001BA64BDBA0 objects=55 lost=0 extra=0 first=-"
+        ],
+        "noMatch": [
+          "pwstuck: same lot=0x6C11001BA64BDBA0 objects=55 lost=1 extra=0 first=x",
+          "pwstuck: same lot=0x6C11001BA64BDBA0 objects=55 lost=0 extra=2 first=x"
+        ]
+      },
+      "^recloud: (own page|recloud out) lot=0x6C11001BA64BDBA0": {
+        "match": [
+          "recloud: own page lot=0x6C11001BA64BDBA0: own-page written",
+          "recloud: recloud out lot=0x6C11001BA64BDBA0 objects=55"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x6C11001BA64BDBA0: own-page stays"
+        ]
+      },
+      "^(?!recloud: running)(?!recloud: (own page|recloud out) lot=0x6C11001BA64BDBA0)": {
+        "match": [
+          "recloud: recloud refused lot=0x6C11001BA64BDBA0: x (retry)"
+        ],
+        "noMatch": [
+          "recloud: running recloud:0x6C11001BA64BDBA0",
+          "recloud: own page lot=0x6C11001BA64BDBA0: own-page written"
+        ]
+      },
+      "^recloud: (own page|recloud out) lot=0x6C11001B93EA3970": {
+        "match": [
+          "recloud: own page lot=0x6C11001B93EA3970: own-page written",
+          "recloud: recloud out lot=0x6C11001B93EA3970 objects=55"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x6C11001B93EA3970: own-page stays"
+        ]
+      },
+      "^(?!recloud: running)(?!recloud: (own page|recloud out) lot=0x6C11001B93EA3970)": {
+        "match": [
+          "recloud: recloud refused lot=0x6C11001B93EA3970: x (retry)"
+        ],
+        "noMatch": [
+          "recloud: running recloud:0x6C11001B93EA3970",
+          "recloud: own page lot=0x6C11001B93EA3970: own-page written"
+        ]
+      },
+      "^recloud: (own page|recloud out) lot=0x6C11001AFEEEF710": {
+        "match": [
+          "recloud: own page lot=0x6C11001AFEEEF710: own-page written",
+          "recloud: recloud out lot=0x6C11001AFEEEF710 objects=55"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x6C11001AFEEEF710: own-page stays"
+        ]
+      },
+      "^(?!recloud: running)(?!recloud: (own page|recloud out) lot=0x6C11001AFEEEF710)": {
+        "match": [
+          "recloud: recloud refused lot=0x6C11001AFEEEF710: x (retry)"
+        ],
+        "noMatch": [
+          "recloud: running recloud:0x6C11001AFEEEF710",
+          "recloud: own page lot=0x6C11001AFEEEF710: own-page written"
+        ]
+      },
+      "^recloud: (own page|recloud out) lot=0x6C11001FE4606BD0": {
+        "match": [
+          "recloud: own page lot=0x6C11001FE4606BD0: own-page written",
+          "recloud: recloud out lot=0x6C11001FE4606BD0 objects=55"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x6C11001FE4606BD0: own-page stays"
+        ]
+      },
+      "^(?!recloud: running)(?!recloud: (own page|recloud out) lot=0x6C11001FE4606BD0)": {
+        "match": [
+          "recloud: recloud refused lot=0x6C11001FE4606BD0: x (retry)"
+        ],
+        "noMatch": [
+          "recloud: running recloud:0x6C11001FE4606BD0",
+          "recloud: own page lot=0x6C11001FE4606BD0: own-page written"
+        ]
+      },
+      "^ts3fixes: pw-own lot=0x[0-9A-F]{16} result=": {
+        "match": [
+          "ts3fixes: pw-own lot=0x6C11001BA64BDBA0 result=written reason=- longest=12.5 total=300.0 bytes=40960",
+          "ts3fixes: pw-own lot=0x6C11001BA64BDBA0 result=stays reason=not-proven longest=12.5 total=300.0 bytes=0"
+        ],
+        "noMatch": [
+          "ts3fixes: pw-own switch cloudedownpage=1 native=1 pack=1 ic=25 need=25"
+        ]
+      },
+      "result=written ": {
+        "match": [
+          "ts3fixes: pw-own lot=0x6C11001BA64BDBA0 result=written reason=- longest=12.5 total=300.0 bytes=40960"
+        ],
+        "noMatch": [
+          "ts3fixes: pw-own lot=0x6C11001BA64BDBA0 result=stays reason=not-proven longest=12.5 total=300.0 bytes=0",
+          "[]"
+        ]
+      },
+      "^ts3fixes: pw-own lot=0x[0-9A-F]{16} result=(stays|half) ": {
+        "match": [
+          "ts3fixes: pw-own lot=0x6C11001BA64BDBA0 result=stays reason=not-proven longest=12.5 total=300.0 bytes=0"
+        ],
+        "noMatch": [
+          "ts3fixes: pw-own lot=0x6C11001BA64BDBA0 result=written reason=- longest=12.5 total=300.0 bytes=40960"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 264
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "sameMaxS": 810
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 270
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "note": "FORCED: household stays home, else lots are refused as near a household Sim"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "cloudedborn: ep-venue recloud queued=[1-9]"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60,
+          "hollow": "no EP venue target kept and queued (born skip list left from an earlier job, or no marked venue)"
+        },
+        "note": "fail early: without a queued venue nothing is taken or re-clouded"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 20,
+        "note": "as picker_play left the game: the moment lines say whether live mode starts paused"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "cloudedrecloudauto": false
+        },
+        "note": "the in-play trigger does not use the slot, so 9580 can only rise for the ep-venue queue"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "cloudedownpage": true,
+          "cloudedownpageshadow": false
+        },
+        "note": "before any page-out this repro forces, the venue one included"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedPreloadCheck",
+          "args": [
+            "off"
+          ]
+        },
+        "mustMatch": "^clouded-preload: harness off ",
+        "note": "FORCED: else the preload ring pages lots straight back in and cancels the pair"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "born-second-pass feed done"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none)"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "sameMaxS": 810,
+          "hollow": "the born second pass never finished feeding the re-cloud slot"
+        },
+        "note": "EA's own takes end and the second pass frees the one re-cloud slot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "waitS": 20,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 300,
+          "sameMaxS": 270
+        },
+        "note": "page in every lot that is out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Agent.PwStuck.Op",
+          "args": [
+            "snap:0x6C11001BA64BDBA0"
+          ]
+        },
+        "mustMatch": "^pwstuck: snap lot=0x[0-9A-F]{16} objects=[1-9]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Agent.PwStuck.Op",
+          "args": [
+            "snap:0x6C11001B93EA3970"
+          ]
+        },
+        "mustMatch": "^pwstuck: snap lot=0x[0-9A-F]{16} objects=[1-9]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Agent.PwStuck.Op",
+          "args": [
+            "snap:0x6C11001AFEEEF710"
+          ]
+        },
+        "mustMatch": "^pwstuck: snap lot=0x[0-9A-F]{16} objects=[1-9]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Agent.PwStuck.Op",
+          "args": [
+            "snap:0x6C11001FE4606BD0"
+          ]
+        },
+        "mustMatch": "^pwstuck: snap lot=0x[0-9A-F]{16} objects=[1-9]"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Nick Alto"
+        },
+        "optional": true,
+        "note": "household at home, away from the lots"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Vita Alto"
+        },
+        "optional": true,
+        "note": "household at home, away from the lots"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001BA64BDBA0"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (own page|recloud out) lot=0x6C11001BA64BDBA0"
+            }
+          ],
+          "retryOn": {
+            "path": "",
+            "matches": "^(?!recloud: running)(?!recloud: (own page|recloud out) lot=0x6C11001BA64BDBA0)",
+            "maxS": 300,
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "recloud:0x6C11001BA64BDBA0"
+              ]
+            }
+          },
+          "everyS": 5,
+          "maxS": 340,
+          "sameMaxS": 300,
+          "hollow": "lot 0x6C11001BA64BDBA0 did not page out in 300 s"
+        },
+        "note": "page out, by our writer or EA's; soft: the next step stops the run and names the reasons",
+        "soft": true
+      },
+      {
+        "cmd": "native_log",
+        "args": {
+          "match": "^ts3fixes: pw-own lot=0x[0-9A-F]{16} result="
+        },
+        "until": {
+          "cmd": "native_log",
+          "args": {
+            "match": "^ts3fixes: pw-own lot=0x[0-9A-F]{16} result="
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "result=written "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 6,
+          "hollow": "our writer wrote no page; the lines name each lot's reason"
+        },
+        "note": "stop early: zero pages by our writer proves nothing"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Nick Alto"
+        },
+        "optional": true,
+        "note": "household at home, away from the lots"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Vita Alto"
+        },
+        "optional": true,
+        "note": "household at home, away from the lots"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001B93EA3970"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (own page|recloud out) lot=0x6C11001B93EA3970"
+            }
+          ],
+          "retryOn": {
+            "path": "",
+            "matches": "^(?!recloud: running)(?!recloud: (own page|recloud out) lot=0x6C11001B93EA3970)",
+            "maxS": 300,
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "recloud:0x6C11001B93EA3970"
+              ]
+            }
+          },
+          "everyS": 5,
+          "maxS": 340,
+          "sameMaxS": 300,
+          "hollow": "lot 0x6C11001B93EA3970 did not page out in 300 s"
+        },
+        "note": "page out, by our writer or EA's"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Nick Alto"
+        },
+        "optional": true,
+        "note": "household at home, away from the lots"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Vita Alto"
+        },
+        "optional": true,
+        "note": "household at home, away from the lots"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001AFEEEF710"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (own page|recloud out) lot=0x6C11001AFEEEF710"
+            }
+          ],
+          "retryOn": {
+            "path": "",
+            "matches": "^(?!recloud: running)(?!recloud: (own page|recloud out) lot=0x6C11001AFEEEF710)",
+            "maxS": 300,
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "recloud:0x6C11001AFEEEF710"
+              ]
+            }
+          },
+          "everyS": 5,
+          "maxS": 340,
+          "sameMaxS": 300,
+          "hollow": "lot 0x6C11001AFEEEF710 did not page out in 300 s"
+        },
+        "note": "page out, by our writer or EA's"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Nick Alto"
+        },
+        "optional": true,
+        "note": "household at home, away from the lots"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Vita Alto"
+        },
+        "optional": true,
+        "note": "household at home, away from the lots"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001FE4606BD0"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (own page|recloud out) lot=0x6C11001FE4606BD0"
+            }
+          ],
+          "retryOn": {
+            "path": "",
+            "matches": "^(?!recloud: running)(?!recloud: (own page|recloud out) lot=0x6C11001FE4606BD0)",
+            "maxS": 300,
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "recloud:0x6C11001FE4606BD0"
+              ]
+            }
+          },
+          "everyS": 5,
+          "maxS": 340,
+          "sameMaxS": 300,
+          "hollow": "lot 0x6C11001FE4606BD0 did not page out in 300 s"
+        },
+        "note": "page out, by our writer or EA's"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "waitS": 20,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 300,
+          "sameMaxS": 270
+        },
+        "note": "page in every lot that is out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Agent.PwStuck.Op",
+          "args": [
+            "same:0x6C11001BA64BDBA0"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Agent.PwStuck.Op",
+            "args": [
+              "same:0x6C11001BA64BDBA0"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^pwstuck: same lot=0x[0-9A-F]{16} objects=[1-9][0-9]* lost=0 extra=0 "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "every object once, by type and place: nothing lost, nothing doubled"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Agent.PwStuck.Op",
+          "args": [
+            "same:0x6C11001B93EA3970"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Agent.PwStuck.Op",
+            "args": [
+              "same:0x6C11001B93EA3970"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^pwstuck: same lot=0x[0-9A-F]{16} objects=[1-9][0-9]* lost=0 extra=0 "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "every object once, by type and place: nothing lost, nothing doubled"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Agent.PwStuck.Op",
+          "args": [
+            "same:0x6C11001AFEEEF710"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Agent.PwStuck.Op",
+            "args": [
+              "same:0x6C11001AFEEEF710"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^pwstuck: same lot=0x[0-9A-F]{16} objects=[1-9][0-9]* lost=0 extra=0 "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "every object once, by type and place: nothing lost, nothing doubled"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Agent.PwStuck.Op",
+          "args": [
+            "same:0x6C11001FE4606BD0"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Agent.PwStuck.Op",
+            "args": [
+              "same:0x6C11001FE4606BD0"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^pwstuck: same lot=0x[0-9A-F]{16} objects=[1-9][0-9]* lost=0 extra=0 "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "every object once, by type and place: nothing lost, nothing doubled"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Nick Alto"
+        },
+        "optional": true,
+        "note": "household at home, away from the lots"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Vita Alto"
+        },
+        "optional": true,
+        "note": "household at home, away from the lots"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001BA64BDBA0"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (own page|recloud out) lot=0x6C11001BA64BDBA0"
+            }
+          ],
+          "retryOn": {
+            "path": "",
+            "matches": "^(?!recloud: running)(?!recloud: (own page|recloud out) lot=0x6C11001BA64BDBA0)",
+            "maxS": 300,
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "recloud:0x6C11001BA64BDBA0"
+              ]
+            }
+          },
+          "everyS": 5,
+          "maxS": 340,
+          "sameMaxS": 300,
+          "hollow": "lot 0x6C11001BA64BDBA0 did not page out in 300 s"
+        },
+        "note": "page out, by our writer or EA's"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Nick Alto"
+        },
+        "optional": true,
+        "note": "household at home, away from the lots"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Vita Alto"
+        },
+        "optional": true,
+        "note": "household at home, away from the lots"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001B93EA3970"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (own page|recloud out) lot=0x6C11001B93EA3970"
+            }
+          ],
+          "retryOn": {
+            "path": "",
+            "matches": "^(?!recloud: running)(?!recloud: (own page|recloud out) lot=0x6C11001B93EA3970)",
+            "maxS": 300,
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "recloud:0x6C11001B93EA3970"
+              ]
+            }
+          },
+          "everyS": 5,
+          "maxS": 340,
+          "sameMaxS": 300,
+          "hollow": "lot 0x6C11001B93EA3970 did not page out in 300 s"
+        },
+        "note": "page out, by our writer or EA's"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Nick Alto"
+        },
+        "optional": true,
+        "note": "household at home, away from the lots"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Vita Alto"
+        },
+        "optional": true,
+        "note": "household at home, away from the lots"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001AFEEEF710"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (own page|recloud out) lot=0x6C11001AFEEEF710"
+            }
+          ],
+          "retryOn": {
+            "path": "",
+            "matches": "^(?!recloud: running)(?!recloud: (own page|recloud out) lot=0x6C11001AFEEEF710)",
+            "maxS": 300,
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "recloud:0x6C11001AFEEEF710"
+              ]
+            }
+          },
+          "everyS": 5,
+          "maxS": 340,
+          "sameMaxS": 300,
+          "hollow": "lot 0x6C11001AFEEEF710 did not page out in 300 s"
+        },
+        "note": "page out, by our writer or EA's"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Nick Alto"
+        },
+        "optional": true,
+        "note": "household at home, away from the lots"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Vita Alto"
+        },
+        "optional": true,
+        "note": "household at home, away from the lots"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001FE4606BD0"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (own page|recloud out) lot=0x6C11001FE4606BD0"
+            }
+          ],
+          "retryOn": {
+            "path": "",
+            "matches": "^(?!recloud: running)(?!recloud: (own page|recloud out) lot=0x6C11001FE4606BD0)",
+            "maxS": 300,
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "recloud:0x6C11001FE4606BD0"
+              ]
+            }
+          },
+          "everyS": 5,
+          "maxS": 340,
+          "sameMaxS": 300,
+          "hollow": "lot 0x6C11001FE4606BD0 did not page out in 300 s"
+        },
+        "note": "page out, by our writer or EA's"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "waitS": 20,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 300,
+          "sameMaxS": 270
+        },
+        "note": "page in every lot that is out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Agent.PwStuck.Op",
+          "args": [
+            "same:0x6C11001BA64BDBA0"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Agent.PwStuck.Op",
+            "args": [
+              "same:0x6C11001BA64BDBA0"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^pwstuck: same lot=0x[0-9A-F]{16} objects=[1-9][0-9]* lost=0 extra=0 "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "every object once, by type and place: nothing lost, nothing doubled"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Agent.PwStuck.Op",
+          "args": [
+            "same:0x6C11001B93EA3970"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Agent.PwStuck.Op",
+            "args": [
+              "same:0x6C11001B93EA3970"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^pwstuck: same lot=0x[0-9A-F]{16} objects=[1-9][0-9]* lost=0 extra=0 "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "every object once, by type and place: nothing lost, nothing doubled"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Agent.PwStuck.Op",
+          "args": [
+            "same:0x6C11001AFEEEF710"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Agent.PwStuck.Op",
+            "args": [
+              "same:0x6C11001AFEEEF710"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^pwstuck: same lot=0x[0-9A-F]{16} objects=[1-9][0-9]* lost=0 extra=0 "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "every object once, by type and place: nothing lost, nothing doubled"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Agent.PwStuck.Op",
+          "args": [
+            "same:0x6C11001FE4606BD0"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Agent.PwStuck.Op",
+            "args": [
+              "same:0x6C11001FE4606BD0"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^pwstuck: same lot=0x[0-9A-F]{16} objects=[1-9][0-9]* lost=0 extra=0 "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "every object once, by type and place: nothing lost, nothing doubled"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Nick Alto"
+        },
+        "optional": true,
+        "note": "household at home, away from the lots"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Vita Alto"
+        },
+        "optional": true,
+        "note": "household at home, away from the lots"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001BA64BDBA0"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (own page|recloud out) lot=0x6C11001BA64BDBA0"
+            }
+          ],
+          "retryOn": {
+            "path": "",
+            "matches": "^(?!recloud: running)(?!recloud: (own page|recloud out) lot=0x6C11001BA64BDBA0)",
+            "maxS": 300,
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "recloud:0x6C11001BA64BDBA0"
+              ]
+            }
+          },
+          "everyS": 5,
+          "maxS": 340,
+          "sameMaxS": 300,
+          "hollow": "lot 0x6C11001BA64BDBA0 did not page out in 300 s"
+        },
+        "note": "page out, by our writer or EA's"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Nick Alto"
+        },
+        "optional": true,
+        "note": "household at home, away from the lots"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Vita Alto"
+        },
+        "optional": true,
+        "note": "household at home, away from the lots"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001B93EA3970"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (own page|recloud out) lot=0x6C11001B93EA3970"
+            }
+          ],
+          "retryOn": {
+            "path": "",
+            "matches": "^(?!recloud: running)(?!recloud: (own page|recloud out) lot=0x6C11001B93EA3970)",
+            "maxS": 300,
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "recloud:0x6C11001B93EA3970"
+              ]
+            }
+          },
+          "everyS": 5,
+          "maxS": 340,
+          "sameMaxS": 300,
+          "hollow": "lot 0x6C11001B93EA3970 did not page out in 300 s"
+        },
+        "note": "page out, by our writer or EA's"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Nick Alto"
+        },
+        "optional": true,
+        "note": "household at home, away from the lots"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Vita Alto"
+        },
+        "optional": true,
+        "note": "household at home, away from the lots"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001AFEEEF710"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (own page|recloud out) lot=0x6C11001AFEEEF710"
+            }
+          ],
+          "retryOn": {
+            "path": "",
+            "matches": "^(?!recloud: running)(?!recloud: (own page|recloud out) lot=0x6C11001AFEEEF710)",
+            "maxS": 300,
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "recloud:0x6C11001AFEEEF710"
+              ]
+            }
+          },
+          "everyS": 5,
+          "maxS": 340,
+          "sameMaxS": 300,
+          "hollow": "lot 0x6C11001AFEEEF710 did not page out in 300 s"
+        },
+        "note": "page out, by our writer or EA's"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Nick Alto"
+        },
+        "optional": true,
+        "note": "household at home, away from the lots"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Vita Alto"
+        },
+        "optional": true,
+        "note": "household at home, away from the lots"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001FE4606BD0"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (own page|recloud out) lot=0x6C11001FE4606BD0"
+            }
+          ],
+          "retryOn": {
+            "path": "",
+            "matches": "^(?!recloud: running)(?!recloud: (own page|recloud out) lot=0x6C11001FE4606BD0)",
+            "maxS": 300,
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "recloud:0x6C11001FE4606BD0"
+              ]
+            }
+          },
+          "everyS": 5,
+          "maxS": 340,
+          "sameMaxS": 300,
+          "hollow": "lot 0x6C11001FE4606BD0 did not page out in 300 s"
+        },
+        "note": "page out, by our writer or EA's"
+      },
+      {
+        "cmd": "native_log",
+        "args": {
+          "match": "^ts3fixes: pw-own lot=0x[0-9A-F]{16} result=(stays|half) "
+        },
+        "optional": true,
+        "note": "REPORT: takes our writer gave up, with the reason (last 20)"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "PwWriterOn"
+        },
+        "waitS": 60
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "PwWriterOn.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "PwWriterOn.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "reload"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 300,
+          "accept_all": true,
+          "all_seconds": 300
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "waitS": 20,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 300,
+          "sameMaxS": 270
+        },
+        "note": "page in every lot that is out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Agent.PwStuck.Op",
+          "args": [
+            "same:0x6C11001BA64BDBA0"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Agent.PwStuck.Op",
+            "args": [
+              "same:0x6C11001BA64BDBA0"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^pwstuck: same lot=0x[0-9A-F]{16} objects=[1-9][0-9]* lost=0 extra=0 "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "every object once, by type and place: nothing lost, nothing doubled"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Agent.PwStuck.Op",
+          "args": [
+            "same:0x6C11001B93EA3970"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Agent.PwStuck.Op",
+            "args": [
+              "same:0x6C11001B93EA3970"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^pwstuck: same lot=0x[0-9A-F]{16} objects=[1-9][0-9]* lost=0 extra=0 "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "every object once, by type and place: nothing lost, nothing doubled"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Agent.PwStuck.Op",
+          "args": [
+            "same:0x6C11001AFEEEF710"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Agent.PwStuck.Op",
+            "args": [
+              "same:0x6C11001AFEEEF710"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^pwstuck: same lot=0x[0-9A-F]{16} objects=[1-9][0-9]* lost=0 extra=0 "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "every object once, by type and place: nothing lost, nothing doubled"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Agent.PwStuck.Op",
+          "args": [
+            "same:0x6C11001FE4606BD0"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Agent.PwStuck.Op",
+            "args": [
+              "same:0x6C11001FE4606BD0"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^pwstuck: same lot=0x[0-9A-F]{16} objects=[1-9][0-9]* lost=0 extra=0 "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "every object once, by type and place: nothing lost, nothing doubled"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        }
+      }
+    ]
+  },
+  {
+    "id": "pw-stuck-save-sv",
+    "bug": "docs/handoff/pw-join-1231.md: the own page writer (cloudedownpage) has never run in the game",
+    "fix": "cloudedownpage (default off): a frozen re-cloud writes the lot page with our own writer, never EA's",
+    "save": "menu",
+    "note": "FORCED: the agent takes a list from the drop record, so the drop and every booking throw. Saved while stuck; given back only after the reload. NOT RUN. Needs a build in which our writer keeps its page (kSealCounted).",
+    "expect": "one notice, the other lot pages in, the save ends, after the reload every object of both lots is there exactly once",
+    "regexCases": {
+      "cloudedborn: ep-venue recloud queued=[1-9]": {
+        "match": [
+          "cloudedborn: ep-venue recloud queued=1 lots=0x7D6F001A00D62480"
+        ],
+        "noMatch": [
+          "cloudedborn: ep-venue recloud queued=0"
+        ]
+      },
+      "born-second-pass feed done": {
+        "match": [
+          "ts3fixes: cloudedborn: born-second-pass feed done"
+        ],
+        "noMatch": [
+          "ts3fixes: cloudedborn: born-second-pass feed started"
+        ]
+      },
+      "^pwstuck: snap lot=0x[0-9A-F]{16} objects=[1-9]": {
+        "match": [
+          "pwstuck: snap lot=0x6C11001BA64BDBA0 objects=55"
+        ],
+        "noMatch": [
+          "pwstuck: REFUSED no lot lot=0x6C11001BA64BDBA0"
+        ]
+      },
+      "^pwstuck: same lot=0x[0-9A-F]{16} objects=[1-9][0-9]* lost=0 extra=0 ": {
+        "match": [
+          "pwstuck: same lot=0x6C11001BA64BDBA0 objects=55 lost=0 extra=0 first=-"
+        ],
+        "noMatch": [
+          "pwstuck: same lot=0x6C11001BA64BDBA0 objects=55 lost=1 extra=0 first=x",
+          "pwstuck: same lot=0x6C11001BA64BDBA0 objects=55 lost=0 extra=2 first=x"
+        ]
+      },
+      "^recloud: (own page|recloud out) lot=0x6C11001B93EA3970": {
+        "match": [
+          "recloud: own page lot=0x6C11001B93EA3970: own-page written",
+          "recloud: recloud out lot=0x6C11001B93EA3970 objects=55"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x6C11001B93EA3970: own-page stays"
+        ]
+      },
+      "^(?!recloud: running)(?!recloud: (own page|recloud out) lot=0x6C11001B93EA3970)": {
+        "match": [
+          "recloud: recloud refused lot=0x6C11001B93EA3970: x (retry)"
+        ],
+        "noMatch": [
+          "recloud: running recloud:0x6C11001B93EA3970",
+          "recloud: own page lot=0x6C11001B93EA3970: own-page written"
+        ]
+      },
+      "^pwstuck: state .* held=1 ": {
+        "match": [
+          "pwstuck: state lot=0x6C11001BA64BDBA0 held=1 next=12 stuck=0 told=0 out=0 err=-"
+        ],
+        "noMatch": [
+          "pwstuck: state lot=0x6C11001BA64BDBA0 held=0 next=12 stuck=0 told=0 out=0 err=-"
+        ]
+      },
+      "^pwstuck: state .* held=1 .* stuck=1 told=1 out=0 err=-$": {
+        "match": [
+          "pwstuck: state lot=0x6C11001BA64BDBA0 held=1 next=12 stuck=1 told=1 out=0 err=-"
+        ],
+        "noMatch": [
+          "pwstuck: state lot=0x6C11001BA64BDBA0 held=1 next=12 stuck=1 told=0 out=0 err=-",
+          "pwstuck: state lot=0x6C11001BA64BDBA0 held=0 next=12 stuck=0 told=1 out=1 err=-"
+        ]
+      },
+      "^pwstuck: free held=1$": {
+        "match": [
+          "pwstuck: free held=1"
+        ],
+        "noMatch": [
+          "pwstuck: free held=0"
+        ]
+      },
+      "^pwstuck: armed ": {
+        "match": [
+          "pwstuck: armed lot=0x6C11001BA64BDBA0"
+        ],
+        "noMatch": [
+          "pwstuck: REFUSED household or unknown scope lot=0x6C11001BA64BDBA0"
+        ]
+      },
+      "^pwstuck: state .* held=0 .* stuck=0 .* out=1 ": {
+        "match": [
+          "pwstuck: state lot=0x6C11001BA64BDBA0 held=0 next=12 stuck=0 told=1 out=1 err=-"
+        ],
+        "noMatch": [
+          "pwstuck: state lot=0x6C11001BA64BDBA0 held=1 next=12 stuck=1 told=1 out=0 err=-"
+        ]
+      },
+      "^ts3fixes: pw-own lot=0x[0-9A-F]{16} result=": {
+        "match": [
+          "ts3fixes: pw-own lot=0x6C11001BA64BDBA0 result=written reason=- longest=12.5 total=300.0 bytes=40960",
+          "ts3fixes: pw-own lot=0x6C11001BA64BDBA0 result=stays reason=not-proven longest=12.5 total=300.0 bytes=0"
+        ],
+        "noMatch": [
+          "ts3fixes: pw-own switch cloudedownpage=1 native=1 pack=1 ic=25 need=25"
+        ]
+      },
+      "result=written ": {
+        "match": [
+          "ts3fixes: pw-own lot=0x6C11001BA64BDBA0 result=written reason=- longest=12.5 total=300.0 bytes=40960"
+        ],
+        "noMatch": [
+          "ts3fixes: pw-own lot=0x6C11001BA64BDBA0 result=stays reason=not-proven longest=12.5 total=300.0 bytes=0",
+          "[]"
+        ]
+      },
+      "^recloud: begun recloud:0x[0-9A-F]{16}$": {
+        "match": [
+          "recloud: begun recloud:0x6C11001BA64BDBA0"
+        ],
+        "noMatch": [
+          "recloud: REFUSED own page pause lot=0x6C11001BA64BDBA0"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 264
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "sameMaxS": 810
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 270
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "note": "FORCED: household stays home, else lots are refused as near a household Sim"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "cloudedborn: ep-venue recloud queued=[1-9]"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60,
+          "hollow": "no EP venue target kept and queued (born skip list left from an earlier job, or no marked venue)"
+        },
+        "note": "fail early: without a queued venue nothing is taken or re-clouded"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 20,
+        "note": "as picker_play left the game: the moment lines say whether live mode starts paused"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "cloudedrecloudauto": false
+        },
+        "note": "the in-play trigger does not use the slot, so 9580 can only rise for the ep-venue queue"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "cloudedownpage": true,
+          "cloudedownpageshadow": false
+        },
+        "note": "before any page-out this repro forces, the venue one included"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedPreloadCheck",
+          "args": [
+            "off"
+          ]
+        },
+        "mustMatch": "^clouded-preload: harness off ",
+        "note": "FORCED: else the preload ring pages lots straight back in and cancels the pair"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "born-second-pass feed done"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none)"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "sameMaxS": 810,
+          "hollow": "the born second pass never finished feeding the re-cloud slot"
+        },
+        "note": "EA's own takes end and the second pass frees the one re-cloud slot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "waitS": 20,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 300,
+          "sameMaxS": 270
+        },
+        "note": "page in every lot that is out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Agent.PwStuck.Op",
+          "args": [
+            "snap:0x6C11001BA64BDBA0"
+          ]
+        },
+        "mustMatch": "^pwstuck: snap lot=0x[0-9A-F]{16} objects=[1-9]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Agent.PwStuck.Op",
+          "args": [
+            "snap:0x6C11001B93EA3970"
+          ]
+        },
+        "mustMatch": "^pwstuck: snap lot=0x[0-9A-F]{16} objects=[1-9]"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Nick Alto"
+        },
+        "optional": true,
+        "note": "household at home, away from the lots"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Vita Alto"
+        },
+        "optional": true,
+        "note": "household at home, away from the lots"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001B93EA3970"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (own page|recloud out) lot=0x6C11001B93EA3970"
+            }
+          ],
+          "retryOn": {
+            "path": "",
+            "matches": "^(?!recloud: running)(?!recloud: (own page|recloud out) lot=0x6C11001B93EA3970)",
+            "maxS": 300,
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "recloud:0x6C11001B93EA3970"
+              ]
+            }
+          },
+          "everyS": 5,
+          "maxS": 340,
+          "sameMaxS": 300,
+          "hollow": "lot 0x6C11001B93EA3970 did not page out in 300 s"
+        },
+        "note": "page out, by our writer or EA's; soft: the next step stops the run and names the reasons",
+        "soft": true
+      },
+      {
+        "cmd": "native_log",
+        "args": {
+          "match": "^ts3fixes: pw-own lot=0x[0-9A-F]{16} result="
+        },
+        "until": {
+          "cmd": "native_log",
+          "args": {
+            "match": "^ts3fixes: pw-own lot=0x[0-9A-F]{16} result="
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "result=written "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 6,
+          "hollow": "our writer wrote no page; the lines name each lot's reason"
+        },
+        "note": "stop early: zero pages by our writer proves nothing"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Nick Alto"
+        },
+        "optional": true,
+        "note": "household at home, away from the lots"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Vita Alto"
+        },
+        "optional": true,
+        "note": "household at home, away from the lots"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Agent.PwStuck.Op",
+          "args": [
+            "arm:0x6C11001BA64BDBA0"
+          ]
+        },
+        "mustMatch": "^pwstuck: armed "
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001BA64BDBA0"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud:0x[0-9A-F]{16}$",
+        "hollow": "the armed page-out was refused"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Agent.PwStuck.Op",
+          "args": [
+            "state:0x6C11001BA64BDBA0"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Agent.PwStuck.Op",
+            "args": [
+              "state:0x6C11001BA64BDBA0"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^pwstuck: state .* held=1 "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "our writer never reached the drop of the lot",
+          "sameMaxS": 100
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in:0x6C11001B93EA3970"
+          ]
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in:0x6C11001BA64BDBA0"
+          ]
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Agent.PwStuck.Op",
+          "args": [
+            "state:0x6C11001BA64BDBA0"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Agent.PwStuck.Op",
+            "args": [
+              "state:0x6C11001BA64BDBA0"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^pwstuck: state .* held=1 .* stuck=1 told=1 out=0 err=-$"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Agent.PwStuck.Op",
+          "args": [
+            "same:0x6C11001B93EA3970"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Agent.PwStuck.Op",
+            "args": [
+              "same:0x6C11001B93EA3970"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^pwstuck: same lot=0x[0-9A-F]{16} objects=[1-9][0-9]* lost=0 extra=0 "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "the other lot is not held up by the stuck one"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Agent.PwStuck.Op",
+          "args": [
+            "state:0x6C11001BA64BDBA0"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Agent.PwStuck.Op",
+            "args": [
+              "state:0x6C11001BA64BDBA0"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^pwstuck: state .* held=1 .* stuck=1 told=1 out=0 err=-$"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 30
+        },
+        "waitS": 6,
+        "note": "still stuck while paused, no hang"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "PwStuckSave"
+        },
+        "waitS": 60
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "PwStuckSave.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "PwStuckSave.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "reload"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 300,
+          "accept_all": true,
+          "all_seconds": 300
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Agent.PwStuck.Op",
+          "args": [
+            "free"
+          ]
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "waitS": 20,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 300,
+          "sameMaxS": 270
+        },
+        "note": "page in every lot that is out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Agent.PwStuck.Op",
+          "args": [
+            "same:0x6C11001BA64BDBA0"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Agent.PwStuck.Op",
+            "args": [
+              "same:0x6C11001BA64BDBA0"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^pwstuck: same lot=0x[0-9A-F]{16} objects=[1-9][0-9]* lost=0 extra=0 "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "every object once, by type and place: nothing lost, nothing doubled"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Agent.PwStuck.Op",
+          "args": [
+            "same:0x6C11001B93EA3970"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Agent.PwStuck.Op",
+            "args": [
+              "same:0x6C11001B93EA3970"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^pwstuck: same lot=0x[0-9A-F]{16} objects=[1-9][0-9]* lost=0 extra=0 "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "every object once, by type and place: nothing lost, nothing doubled"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        }
+      }
+    ]
+  },
+  {
+    "id": "pw-stuck-free-sv",
+    "bug": "docs/handoff/pw-join-1231.md: the own page writer (cloudedownpage) has never run in the game",
+    "fix": "cloudedownpage (default off): a frozen re-cloud writes the lot page with our own writer, never EA's",
+    "save": "menu",
+    "note": "FORCED: the agent takes a list from the drop record, so the drop and every booking throw. Given back before the save: the retry books the lot. NOT RUN. Needs a build in which our writer keeps its page (kSealCounted).",
+    "expect": "one notice, the other lot pages in, the save ends, after the reload every object of both lots is there exactly once",
+    "regexCases": {
+      "cloudedborn: ep-venue recloud queued=[1-9]": {
+        "match": [
+          "cloudedborn: ep-venue recloud queued=1 lots=0x7D6F001A00D62480"
+        ],
+        "noMatch": [
+          "cloudedborn: ep-venue recloud queued=0"
+        ]
+      },
+      "born-second-pass feed done": {
+        "match": [
+          "ts3fixes: cloudedborn: born-second-pass feed done"
+        ],
+        "noMatch": [
+          "ts3fixes: cloudedborn: born-second-pass feed started"
+        ]
+      },
+      "^pwstuck: snap lot=0x[0-9A-F]{16} objects=[1-9]": {
+        "match": [
+          "pwstuck: snap lot=0x6C11001BA64BDBA0 objects=55"
+        ],
+        "noMatch": [
+          "pwstuck: REFUSED no lot lot=0x6C11001BA64BDBA0"
+        ]
+      },
+      "^pwstuck: same lot=0x[0-9A-F]{16} objects=[1-9][0-9]* lost=0 extra=0 ": {
+        "match": [
+          "pwstuck: same lot=0x6C11001BA64BDBA0 objects=55 lost=0 extra=0 first=-"
+        ],
+        "noMatch": [
+          "pwstuck: same lot=0x6C11001BA64BDBA0 objects=55 lost=1 extra=0 first=x",
+          "pwstuck: same lot=0x6C11001BA64BDBA0 objects=55 lost=0 extra=2 first=x"
+        ]
+      },
+      "^recloud: (own page|recloud out) lot=0x6C11001B93EA3970": {
+        "match": [
+          "recloud: own page lot=0x6C11001B93EA3970: own-page written",
+          "recloud: recloud out lot=0x6C11001B93EA3970 objects=55"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x6C11001B93EA3970: own-page stays"
+        ]
+      },
+      "^(?!recloud: running)(?!recloud: (own page|recloud out) lot=0x6C11001B93EA3970)": {
+        "match": [
+          "recloud: recloud refused lot=0x6C11001B93EA3970: x (retry)"
+        ],
+        "noMatch": [
+          "recloud: running recloud:0x6C11001B93EA3970",
+          "recloud: own page lot=0x6C11001B93EA3970: own-page written"
+        ]
+      },
+      "^pwstuck: state .* held=1 ": {
+        "match": [
+          "pwstuck: state lot=0x6C11001BA64BDBA0 held=1 next=12 stuck=0 told=0 out=0 err=-"
+        ],
+        "noMatch": [
+          "pwstuck: state lot=0x6C11001BA64BDBA0 held=0 next=12 stuck=0 told=0 out=0 err=-"
+        ]
+      },
+      "^pwstuck: state .* held=1 .* stuck=1 told=1 out=0 err=-$": {
+        "match": [
+          "pwstuck: state lot=0x6C11001BA64BDBA0 held=1 next=12 stuck=1 told=1 out=0 err=-"
+        ],
+        "noMatch": [
+          "pwstuck: state lot=0x6C11001BA64BDBA0 held=1 next=12 stuck=1 told=0 out=0 err=-",
+          "pwstuck: state lot=0x6C11001BA64BDBA0 held=0 next=12 stuck=0 told=1 out=1 err=-"
+        ]
+      },
+      "^pwstuck: free held=1$": {
+        "match": [
+          "pwstuck: free held=1"
+        ],
+        "noMatch": [
+          "pwstuck: free held=0"
+        ]
+      },
+      "^pwstuck: armed ": {
+        "match": [
+          "pwstuck: armed lot=0x6C11001BA64BDBA0"
+        ],
+        "noMatch": [
+          "pwstuck: REFUSED household or unknown scope lot=0x6C11001BA64BDBA0"
+        ]
+      },
+      "^pwstuck: state .* held=0 .* stuck=0 .* out=1 ": {
+        "match": [
+          "pwstuck: state lot=0x6C11001BA64BDBA0 held=0 next=12 stuck=0 told=1 out=1 err=-"
+        ],
+        "noMatch": [
+          "pwstuck: state lot=0x6C11001BA64BDBA0 held=1 next=12 stuck=1 told=1 out=0 err=-"
+        ]
+      },
+      "^ts3fixes: pw-own lot=0x[0-9A-F]{16} result=": {
+        "match": [
+          "ts3fixes: pw-own lot=0x6C11001BA64BDBA0 result=written reason=- longest=12.5 total=300.0 bytes=40960",
+          "ts3fixes: pw-own lot=0x6C11001BA64BDBA0 result=stays reason=not-proven longest=12.5 total=300.0 bytes=0"
+        ],
+        "noMatch": [
+          "ts3fixes: pw-own switch cloudedownpage=1 native=1 pack=1 ic=25 need=25"
+        ]
+      },
+      "result=written ": {
+        "match": [
+          "ts3fixes: pw-own lot=0x6C11001BA64BDBA0 result=written reason=- longest=12.5 total=300.0 bytes=40960"
+        ],
+        "noMatch": [
+          "ts3fixes: pw-own lot=0x6C11001BA64BDBA0 result=stays reason=not-proven longest=12.5 total=300.0 bytes=0",
+          "[]"
+        ]
+      },
+      "^recloud: begun recloud:0x[0-9A-F]{16}$": {
+        "match": [
+          "recloud: begun recloud:0x6C11001BA64BDBA0"
+        ],
+        "noMatch": [
+          "recloud: REFUSED own page pause lot=0x6C11001BA64BDBA0"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 264
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "sameMaxS": 810
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 270
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "note": "FORCED: household stays home, else lots are refused as near a household Sim"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "cloudedborn: ep-venue recloud queued=[1-9]"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60,
+          "hollow": "no EP venue target kept and queued (born skip list left from an earlier job, or no marked venue)"
+        },
+        "note": "fail early: without a queued venue nothing is taken or re-clouded"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 20,
+        "note": "as picker_play left the game: the moment lines say whether live mode starts paused"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "cloudedrecloudauto": false
+        },
+        "note": "the in-play trigger does not use the slot, so 9580 can only rise for the ep-venue queue"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "cloudedownpage": true,
+          "cloudedownpageshadow": false
+        },
+        "note": "before any page-out this repro forces, the venue one included"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedPreloadCheck",
+          "args": [
+            "off"
+          ]
+        },
+        "mustMatch": "^clouded-preload: harness off ",
+        "note": "FORCED: else the preload ring pages lots straight back in and cancels the pair"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "born-second-pass feed done"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none)"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "sameMaxS": 810,
+          "hollow": "the born second pass never finished feeding the re-cloud slot"
+        },
+        "note": "EA's own takes end and the second pass frees the one re-cloud slot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "waitS": 20,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 300,
+          "sameMaxS": 270
+        },
+        "note": "page in every lot that is out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Agent.PwStuck.Op",
+          "args": [
+            "snap:0x6C11001BA64BDBA0"
+          ]
+        },
+        "mustMatch": "^pwstuck: snap lot=0x[0-9A-F]{16} objects=[1-9]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Agent.PwStuck.Op",
+          "args": [
+            "snap:0x6C11001B93EA3970"
+          ]
+        },
+        "mustMatch": "^pwstuck: snap lot=0x[0-9A-F]{16} objects=[1-9]"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Nick Alto"
+        },
+        "optional": true,
+        "note": "household at home, away from the lots"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Vita Alto"
+        },
+        "optional": true,
+        "note": "household at home, away from the lots"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001B93EA3970"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (own page|recloud out) lot=0x6C11001B93EA3970"
+            }
+          ],
+          "retryOn": {
+            "path": "",
+            "matches": "^(?!recloud: running)(?!recloud: (own page|recloud out) lot=0x6C11001B93EA3970)",
+            "maxS": 300,
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "recloud:0x6C11001B93EA3970"
+              ]
+            }
+          },
+          "everyS": 5,
+          "maxS": 340,
+          "sameMaxS": 300,
+          "hollow": "lot 0x6C11001B93EA3970 did not page out in 300 s"
+        },
+        "note": "page out, by our writer or EA's; soft: the next step stops the run and names the reasons",
+        "soft": true
+      },
+      {
+        "cmd": "native_log",
+        "args": {
+          "match": "^ts3fixes: pw-own lot=0x[0-9A-F]{16} result="
+        },
+        "until": {
+          "cmd": "native_log",
+          "args": {
+            "match": "^ts3fixes: pw-own lot=0x[0-9A-F]{16} result="
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "result=written "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 6,
+          "hollow": "our writer wrote no page; the lines name each lot's reason"
+        },
+        "note": "stop early: zero pages by our writer proves nothing"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Nick Alto"
+        },
+        "optional": true,
+        "note": "household at home, away from the lots"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "Vita Alto"
+        },
+        "optional": true,
+        "note": "household at home, away from the lots"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Agent.PwStuck.Op",
+          "args": [
+            "arm:0x6C11001BA64BDBA0"
+          ]
+        },
+        "mustMatch": "^pwstuck: armed "
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001BA64BDBA0"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud:0x[0-9A-F]{16}$",
+        "hollow": "the armed page-out was refused"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Agent.PwStuck.Op",
+          "args": [
+            "state:0x6C11001BA64BDBA0"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Agent.PwStuck.Op",
+            "args": [
+              "state:0x6C11001BA64BDBA0"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^pwstuck: state .* held=1 "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "hollow": "our writer never reached the drop of the lot",
+          "sameMaxS": 100
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in:0x6C11001B93EA3970"
+          ]
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in:0x6C11001BA64BDBA0"
+          ]
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Agent.PwStuck.Op",
+          "args": [
+            "state:0x6C11001BA64BDBA0"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Agent.PwStuck.Op",
+            "args": [
+              "state:0x6C11001BA64BDBA0"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^pwstuck: state .* held=1 .* stuck=1 told=1 out=0 err=-$"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Agent.PwStuck.Op",
+          "args": [
+            "same:0x6C11001B93EA3970"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Agent.PwStuck.Op",
+            "args": [
+              "same:0x6C11001B93EA3970"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^pwstuck: same lot=0x[0-9A-F]{16} objects=[1-9][0-9]* lost=0 extra=0 "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "the other lot is not held up by the stuck one"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Agent.PwStuck.Op",
+          "args": [
+            "state:0x6C11001BA64BDBA0"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Agent.PwStuck.Op",
+            "args": [
+              "state:0x6C11001BA64BDBA0"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^pwstuck: state .* held=1 .* stuck=1 told=1 out=0 err=-$"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 30
+        },
+        "waitS": 6,
+        "note": "still stuck while paused, no hang"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Agent.PwStuck.Op",
+          "args": [
+            "free"
+          ]
+        },
+        "mustMatch": "^pwstuck: free held=1$"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Agent.PwStuck.Op",
+          "args": [
+            "state:0x6C11001BA64BDBA0"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Agent.PwStuck.Op",
+            "args": [
+              "state:0x6C11001BA64BDBA0"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^pwstuck: state .* held=0 .* stuck=0 .* out=1 "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 90,
+          "sameMaxS": 70
+        }
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "PwStuckFree"
+        },
+        "waitS": 60
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "PwStuckFree.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "PwStuckFree.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "reload"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 300,
+          "accept_all": true,
+          "all_seconds": 300
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Agent.PwStuck.Op",
+          "args": [
+            "free"
+          ]
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "waitS": 20,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 2,
+          "maxS": 300,
+          "sameMaxS": 270
+        },
+        "note": "page in every lot that is out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Agent.PwStuck.Op",
+          "args": [
+            "same:0x6C11001BA64BDBA0"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Agent.PwStuck.Op",
+            "args": [
+              "same:0x6C11001BA64BDBA0"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^pwstuck: same lot=0x[0-9A-F]{16} objects=[1-9][0-9]* lost=0 extra=0 "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "every object once, by type and place: nothing lost, nothing doubled"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Agent.PwStuck.Op",
+          "args": [
+            "same:0x6C11001B93EA3970"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Agent.PwStuck.Op",
+            "args": [
+              "same:0x6C11001B93EA3970"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^pwstuck: same lot=0x[0-9A-F]{16} objects=[1-9][0-9]* lost=0 extra=0 "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "every object once, by type and place: nothing lost, nothing doubled"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        }
+      }
+    ]
   }
 ]
