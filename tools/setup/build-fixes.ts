@@ -1746,6 +1746,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kHeirFamilyInv value="True" />
     <kFamAppreciate value="False" />
     <kContainerGiveBack value="True" />
+    <kLtrTraitMult value="True" />
+    <kLtrTraitMultHh value="True" />
     <kBunkMakeBedHousehold value="True" />
     <kRakePick value="True" />
     <kRakePickHh value="True" />

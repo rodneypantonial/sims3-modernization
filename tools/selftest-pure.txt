@@ -664,6 +664,7 @@ tools/gen-retired-modules.ts PURE
 .claude/hooks/agent-procs.ts TIMING
 tools/selftest/designercookmetric/run.ts PURE
 tools/selftest/petsavechess/run.ts PURE
+tools/selftest/ltrtraitmult/run.ts PURE
 tools/selftest/icguard/run.ts PURE
 tools/selftest/identityserial/run.ts PURE
 tools/srm3-match.ts PURE

@@ -910,6 +910,7 @@ namespace Ts3Fixes
             ApplyOppCallTime();       // OppCallTime.cs (docs/3505): oppcalltime, on; swaps the private Sim.ScheduleOpportunityCall(int, int, float) only when on at load
             ApplyAutoSkillDesire();  // AutoSkillDesire.cs (docs/4503): autoskilldesire, ON (restores EA intent)
             ApplyCareerBack();         // CareerBack.cs (docs/12330): raidback, newsstoryagent, newsstorykeep, ON; always patched, switches read per call
+            ApplyLtrTraitMult();       // docs/2184 (LtrTraitMult.cs): ltrtraitmult / ltrtraitmulthh, on by default; swaps LongTermRelationship.UpdateLiking(float) only when kLtrTraitMult or kLtrTraitMultHh is True at load
             // Last, so its hooks are the outermost of every stacked swap: a hook patched later that answers without calling its
             // original (initstacktrace's OnAddedToQueue) would cut the probe off (docs/684 §7; tools/probe-swap-order.ts checks)
             ApplyEmptyPick2();    // docs/957 (EmptyPick2.cs): emptypick2 / emptypick2hh, empty picks EA null-checks end on its null path (swaps Violin.Serenade.PerformSetup, PingPongTable.PlayPingPong.Run, UnderwaterCave.WoohooInCave.Run, PetBed.SnugglePetPicker.Run, DrillHole.TriggerConvictEscape), off by default
@@ -1491,6 +1492,9 @@ namespace Ts3Fixes
         // [2181-2183] aptgasleak (AptJobTargets.cs, docs/863): earthquake gas leaks in hidden apartment units dropped / seen with the switch off / errors.
         // [2184-2186] aptpossess (AptJobTargets.cs, docs/863): ghost-hunter spirit hops into hidden apartment units re-picked / seen with the switch off / errors.
         // [2187-2190] firedoorkeep (FireDoorKeep.cs, docs/864): door locks given back after a large-fire cleanup / job door locks undone after another job type / doors seen with the switch off / errors.
+        // [11500-11502] ltrtraitmult(hh) (LtrTraitMult.cs, docs/2184; reservation fixes-11500, block 11500-11549, 2026-12-19, fix/ltrtraitmult;
+        //   11503-11549 spare): liking changes corrected / of them with an active-household Sim / errors.
+        // [16241] ltrtraitmult(hh) (LtrTraitMult.cs): would-fix (off) liking changes that would be corrected with the switch for their scope off (repro-1221 block 16000-16499).
         // [6340-6355] inusesweep (InUseSweep.cs, docs/961; 6356-6379 spare): passes / stopped / holds checked / marked orphaned / use-list holds released /
         // part holds released / would (off) / exempt (household without inusesweephh, toddlers) / errors / lines / marks high-water / mark overflows /
         // objects in the last pass / longest slice us / check errors / released holds of household Sims.
@@ -4565,6 +4569,8 @@ namespace Ts3Fixes
                 case "renopurchaseflush": return Instantiator.kRenoPurchaseFlush;  // RenoPurchaseFlush.cs (docs/4902): a build/buy exit through EA's renovation (or Edit Town) branch no longer leaves the purchase list and funds delta for the player's next build/buy exit, ON
                 case "compactionfail": return false;  // test only (Compaction.cs, docs/204 §6): the reload throws after the screen is up
                 case "spotspread": return true;
+                case "ltrtraitmult": return Instantiator.kLtrTraitMult;  // ON (LtrTraitMult.cs, docs/2184): Office Hero / Bot Fan bonus on both sides, Bot Fan off losses
+                case "ltrtraitmulthh": return Instantiator.kLtrTraitMultHh;  // ON (LtrTraitMult.cs, docs/2184): the same for relationships with an active-household Sim
                 case "routefaillog": return true;  // ON in release (Rodney 2026-11-08): helps triage player reports in early releases
                 case "asyncroute": case "asyncreplan": case "asyncreplanforeign": case "overwatchstuck": case "savedstacks": case "swapdelegates": case "gm6trace": case "savecleanup": return true;  // were on through the old default: true
                 case "seashellfade": return Instantiator.kSeashellFade;  // ON (EA intent, water rule 2026-12-22) (SeashellFade.cs, docs/2154): a shell pick-up the inventory refuses gets its opacity back
@@ -5851,6 +5857,7 @@ namespace Ts3Fixes
                 }
                 finally { VisitTripEnd(actor, trip); }
             }
+
             public bool RunHook()
             {
                 // visitonlot (default ON, townies only; nothing is moved): a townie already standing on the lot it visits arrives
