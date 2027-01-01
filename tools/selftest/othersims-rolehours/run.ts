@@ -19,7 +19,7 @@ const need: string[] = [
   'if (r == null) return OsHold(type, "no role");',
   'if (!OtherSimsRoleHoursCore.Open(r.Type == Role.RoleType.Tourist, r.Type.ToString(), Instantiator.kCloudedOtherSimsHold)) return OsHold(',
   'if (OsRhAsk(s, lot, type, sOsRhStartSafe).Act != OtherSimsCore.kLeave) return false;',
-  'new OneShotFunction((Function)Fixes.Bind(typeof(Function), r, BodyOn(r.GetType(), end)))',
+  'new Sims3.Gameplay.OneShotFunctionTask((Function)Fixes.Bind(typeof(Function), r, BodyOn(r.GetType(), end)))',
   'if (sOsRhSim == null || sOsRhShot == null || sOsRhStart == null) startSafe = false;',
   'd.Household == null || d.Household == Household.ActiveHousehold) return true;',
   'CqHousehold(d.CreatedSim, out why)',

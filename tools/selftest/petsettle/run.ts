@@ -14,8 +14,8 @@ const test = join(import.meta.dirname, 'PetSettleTest.cs');
 const passes = (code: string, name: string) => {
   const cs = join(out, name + '.cs'), exe = join(out, name + '.exe');
   writeFileSync(cs, code);
-  execFileSync(csc, ['/nologo', '/out:' + exe, cs, test], { stdio: 'inherit' });
-  try { execFileSync(exe, { stdio: 'pipe' }); return true; } catch { return false; }
+  execFileSync(csc, ['/nologo', '/out:' + exe, cs, test], { stdio: 'inherit', windowsHide: true });
+  try { execFileSync(exe, { stdio: 'pipe', windowsHide: true }); return true; } catch { return false; }
 };
 
 // the two "object in use" filters ahead of the settle step ask RcUseHolds
@@ -28,7 +28,7 @@ for (const call of ['if (g != null && RcUseHolds(g)) used = true;', 'if (g.InUse
   '!FpoBusy(g) || RcPlayerUses(g)) continue;', 'if (!UdPlayer(u)) sRcOurs[u.ObjectId.Value] = true;', 'RcPetSettle(id, lot) ?? RcTaskRefusal(id'])
   if (!game.includes(call)) { console.log('FAIL wiring: ' + call); process.exit(1); }
 
-if (!passes(src, 'core')) { execFileSync(join(out, 'core.exe'), { stdio: 'inherit' }); process.exit(1); }
+if (!passes(src, 'core')) { execFileSync(join(out, 'core.exe'), { stdio: 'inherit', windowsHide: true }); process.exit(1); }
 if (!process.argv.includes('--no-mutants')) {
   const lines = src.split('\n').filter(l => /a\.Add\(k/.test(l) || l.includes('if (p.PlayerUser) return a;'));
   let survived = 0;

@@ -57,7 +57,7 @@ const pins: [string, (w: string) => boolean][] = [
   ['kill noted before the calls', w => w.indexOf('OtherSimsVehicleCore.Killed(rec') > 0 && w.indexOf('OtherSimsVehicleCore.Killed(rec') < w.indexOf('.KillRoute(')],
   ['one GetOut, scope first', w => count(w, '.GetOut(') === 1 && /!OsVhStillOthers\(w\)\) \{ all = false; break; \}\s+v\.GetOut\(s\);/.test(w)],
   ['one Park, own car, after the get-outs, scope first', w => count(w, '.Park(') === 1 && has(w, 'if (step == OtherSimsVehicleCore.kPark)') && has(w, 'CarOwnable car = v as CarOwnable;') && has(w, 'OsVhStillOthers(w)) car.Park(null, w.Driver);')],
-  ['police: household before the empty car', w => has(w, 'if (OsVhOurs(s)) { why') && has(w, 'if (OsVhOurs(officer)) { why') && w.indexOf('OsVhOurs(officer)') < w.indexOf('OsVhLook(car, officer, others)')],
+  ['household asked again before a call', w => has(w, 'if (w.Sims[i] == null ? w.Occ[i].Scope != OtherSimsVehicleCore.kOtherSim : OsVhOurs(w.Sims[i])) return false;')],
   ['no wait of ours', w => !/Simulator\.Sleep|Simulator\.Yield|AddObject\(/.test(w)],
 ];
 for (const [name, ok] of pins) check('pin: ' + name, ok(wire));
@@ -69,7 +69,7 @@ if (process.argv.includes('--mutate')) {
     [' || IsPlayerSim(s);', ';'], ['ours ? OtherSimsVehicleCore.kHouseholdSim', 'ours ? OtherSimsVehicleCore.kOtherSim'], ['owner == null || ', ''], ['catch (Exception) { return null; }', 'catch (Exception) { return new OsVhView(); }'],
     ['s == officer ? OtherSimsVehicleCore.kOfficer', 's == officer ? OtherSimsVehicleCore.kPoolDriver'], ['w.Boarding && step', 'false && step'], ['|| OtherSimsCore.HeldBack(OtherSimsCore.kVehicle, Instantiator.kCloudedOtherSimsHold)', ''],
     ['v.RoutingComponent.KillRoute(false)', 'v.RoutingComponent.KillRoute(true)'], ['OsVhStillOthers(w)) s.RoutingComponent', 'true) s.RoutingComponent'], ['OtherSimsVehicleCore.Killed(rec, OsVhNow());', ''],
-    [' || !OsVhStillOthers(w)) { all', ') { all'], ['&& OsVhStillOthers(w)) car.Park', ') car.Park'], ['if (step == OtherSimsVehicleCore.kPark)', 'if (true)'], ['if (OsVhOurs(officer))', 'if (false)']];
+    [' || !OsVhStillOthers(w)) { all', ') { all'], ['&& OsVhStillOthers(w)) car.Park', ') car.Park'], ['if (step == OtherSimsVehicleCore.kPark)', 'if (true)'], [': OsVhOurs(w.Sims[i])) return false;', ': false) return false;']];
   for (const [a, b] of wired) { check('swap text present: ' + a, wire.includes(a)); const m = wire.replace(a, b); check('SURVIVED: ' + a + ' => ' + b, pins.some(([, ok]) => !ok(m))); }
   console.log(`othersims-vehicle wiring mutations: ${wired.length} tried`);
 }

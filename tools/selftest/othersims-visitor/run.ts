@@ -29,7 +29,7 @@ const wired = (t: string): boolean => {
     && inOrder(needs, 'if (!Instantiator.kCloudedOtherSims || OsFvHeld()) return true;', 'if (v.Allowed(lot)) return true;', 'sOsFvTries = 0', 'FmsEaLot(l) && v.Allowed(l)', 'if (OtherSimsVisitorCore.DrawAgain(any, sOsFvTries))', 'sOsFvTries++', 'svc.AssignAnother = true', 'return false;')
     && inOrder(find, 'if (!Instantiator.kCloudedOtherSims || OsFvHeld()) return FindOrig(current);', 'v = new OsFvView()', 'lot == current ||', 'lot.IsWorldLot ||', '!lot.IsResidentialLot ||', 'lot.IsNeighborOfPlayer() ||', 'lot.IsActive ||', 'lot.IsPlayerHomeLot) continue;', 'v == null || OsFvAllowed(v, lot)', 'list.Count == 0 ? null')
     && inOrder(hold, 'if (CqHousehold(s, out why)) return', 'FindServiceSituationInvolving', 'ss.Worker != s', '== Household.NpcHousehold && d.DeathStyle == SimDescription.DeathType.None', '!TownieUnseen(s, null), s.Parent != null, sOsFvNeeds && sOsFvFind, removes', 'sOsFvAsked.ContainsKey(ss)')
-    && inOrder(leave, 'if (OsFvHold(s) != null) return false;', 'sOsFvAsked[ss] = true;', 'sOsFvLast =', 'Simulator.AddObject(new OneShotFunction(new Function(ss.Exit)))');
+    && inOrder(leave, 'if (OsFvHold(s) != null) return false;', 'sOsFvAsked[ss] = true;', 'sOsFvLast =', 'Simulator.AddObject(new Sims3.Gameplay.OneShotFunctionTask(ss.Exit))');
 };
 let bad = 0;
 const check = (ok: boolean, what: string) => { if (!ok) { bad++; console.log(`FAIL ${what}`); } };
@@ -46,7 +46,7 @@ if (process.argv.includes('--mutate')) {
     ['if (!Instantiator.kCloudedOtherSims || OsFvHeld()) return FindOrig(current);', ''], ['|| OsFvHeld()) return true', ') return true'], ['|| OsFvHeld()) return FindOrig', ') return FindOrig'], ['"FakeMetaAutonomy", Instantiator', 'null, Instantiator'], ['lot == current || ', ''], ['lot.IsNeighborOfPlayer() || ', ''], ['lot.IsPlayerHomeLot) continue', 'false) continue'], ['v == null || OsFvAllowed(v, lot)', 'true'],
     ['if (CqHousehold(s, out why)) return "household:" + why;', ''], [' || ss.Worker != s', ''], ['== Household.NpcHousehold', '!= null'], [' && d.DeathStyle == SimDescription.DeathType.None', ''],
     ['sOsFvNeeds && sOsFvFind, removes', 'true, removes'], ['sOsFvAsked.ContainsKey(ss)', 'false'], ['if (OsFvHold(s) != null) return false;', ''], ['sOsFvAsked[ss] = true;', ''],
-    ['Simulator.AddObject(new OneShotFunction(new Function(ss.Exit)));', 'ss.Exit();'], ['!RtSeen(lot)', 'true'], ['!FarLotExempt(lot)', 'true'], ['return true; }\n            }\n            public bool NeedsOrig', 'return false; }\n            }\n            public bool NeedsOrig']];
+    ['Simulator.AddObject(new Sims3.Gameplay.OneShotFunctionTask(ss.Exit));', 'ss.Exit();'], ['!RtSeen(lot)', 'true'], ['!FarLotExempt(lot)', 'true'], ['return true; }\n            }\n            public bool NeedsOrig', 'return false; }\n            }\n            public bool NeedsOrig']];
   for (const [a, b] of cut) { check(game.includes(a), `game mutation text missing: ${a}`); check(!wired(game.replace(a, b)), `game mutant survived: ${a} -> ${b}`); }
   console.log(`mutants: ${swap.length} rules, ${cut.length} game side`);
 }

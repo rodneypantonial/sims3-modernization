@@ -555,10 +555,10 @@ opp_accept,LotsSpecialHandlers,Live,accepting an adventure / opportunity offered
 opp_state,LotsSpecialHandlers,Any,none (read: the last opp_accept phase and id),harness,,handler,none
 scuba_dive,LotsSpecialHandlers,Live,Go Here to a dive lot then Scuba Dive Here on the buoy,natural,EP Island Paradise; active household Sim; a dive lot with a scuba buoy (docs/370 §59.6),handler + R-HH-4,live
 scuba_state,LotsSpecialHandlers,Any,none (read: Sim on a dive lot; scuba interaction seen),harness,,handler,none
-marine_state,MarineHandlers,Live,none (read: sharks on a dive lot; the NPC diver),harness,,handler,none
-marine_spawn,MarineHandlers,Live,none (EA spawner SpawnObject forced),forced,EP Island Paradise; dive lot with a marine life spawner,handler,live
-marine_diver,MarineHandlers,Live,NPC goes to the dive lot and scuba dives (pushed),forced,non-household grown NPC only; dive lot with a buoy,handler + R-HH-4,live
-marine_attack,MarineHandlers,Live,none (shark AttackInit state request on the NPC diver),forced,non-household NPC on the dive lot; a shark there,handler,live
+marine_state,MarineHandlers,Live,none (read: sharks on a dive lot; the NPC diver),harness,,handler,live
+marine_spawn,MarineHandlers,Live,none (EA spawner SpawnObject forced),stress,EP Island Paradise; dive lot with a marine life spawner,handler,live
+marine_diver,MarineHandlers,Live,NPC goes to the dive lot and scuba dives (pushed),stress,non-household grown NPC only; dive lot with a buoy,handler + R-HH-4,live
+marine_attack,MarineHandlers,Live,none (shark AttackInit state request on the NPC diver),stress,non-household NPC on the dive lot; a shark there,handler,live
 marine_recloud,MarineHandlers,Live,none (ts3fixes re-cloud of the dive lot),harness,ts3fixes with the recloud switches,handler,live
 season_settings,HarnessHandlers,Live,Options > Seasons: enable or disable seasons and set their lengths (the same EA options path),cheat,needs Seasons (EP8); never SaveOptions; refuses to disable the last enabled season,handler + docs/408,live
 start_room_fire,StoryHandlers,Live,"none: fires come from cooking at low skill / fireplaces / candles / lightning (a whole room at once is a test setup; docs/629)",cheat,home lot,handler,live

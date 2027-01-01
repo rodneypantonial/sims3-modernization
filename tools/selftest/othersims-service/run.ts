@@ -17,7 +17,7 @@ const rules = (text: string, tag: string): 'ok' | 'fail' | 'no build' => {
 // the game side: the reads behind each condition; a line that must be there
 const WIRE = [
   '? OtherServiceCore.kFirefighter : OtherServiceCore.kOther;', // an unknown service type holds
-  'if (OsServiceAsk(s, lot).Act != OtherSimsCore.kLeave) return false;',
+  'if (OsServiceAsk(s, lot, false).Act != OtherSimsCore.kLeave) return false;',
   'FindServiceSituationInvolving(s).SetToLeave();',
   'if (f.Kind == OtherServiceCore.kOther) return f;',
   'f.Body = ss.Worker == s && !s.HasBeenDestroyed && s.Motives != null',

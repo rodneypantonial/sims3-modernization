@@ -82,7 +82,7 @@ namespace Ts3Fixes
         // mark lists
         static readonly Dictionary<ulong, Dictionary<ulong, ulong>> sCbMsPar = new Dictionary<ulong, Dictionary<ulong, ulong>>();
         static readonly List<int> sCbMarkClasses = new List<int>(), sCbMarkIds = new List<int>(), sCbMarkLv = new List<int>(), sCbMarkOut = new List<int>(), sCbMarkNoScript = new List<int>(), sCbMarkGate = new List<int>();
-        static readonly Dictionary<ulong, Dictionary<ulong, ulong>> sCbMsPar = new Dictionary<ulong, Dictionary<ulong, ulong>>();
+        static List<string> RcCensus(ulong id, object o) { return new List<string>(); }
         static void CiMarkClear() { } static void FpClear() { }
         // page all
         static int sCbEpoch; static List<ulong> sPaged = new List<ulong>(); static Exception sPageThrows; static readonly int[] sCounters = new int[6008];
