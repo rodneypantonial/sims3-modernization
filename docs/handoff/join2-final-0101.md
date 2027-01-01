@@ -48,3 +48,21 @@ Worktree `C:/ts3wt/join2-fixes-0101`, branch `merge/clouding-join2-final-0101` f
 - Behaviour note: join2's RtStay / RecloudCore.GameStay (RecloudCore.cs:1376, DesimReturn.cs:243) turns a Sim hold of a feed op into
   "(stays)" unless it ran out of time, so the feed does NOT requeue Sim-held lots (r7 alone did); they stay for the auto trigger.
   Where the trigger is off they stay loaded. Both designs kept as they are; decide if that is wanted.
+
+## Third agent (2027-01-01): merge committed (92f898051e, pushed to dev)
+This section supersedes "Still open" and "Open" above for items 1, 2 and 4 (commit, fx/ag builds).
+- fx167, ag167, fx169, ag169: rc 0 (`C:/ts3wt/_selftest-logs/join2-final3-0101-*`).
+- queue.ts and save-matrix.ts: join2's version whole. r7's versions: `_selftest-logs/j2f/queue.r7.ts`, `save-matrix.r7.ts`.
+- Reservation row ledger-887 copied from the main checkout. It names the page-in hold (pagein-hold-ledger-1231), not r7.
+  The other-Sims `## 887.` section has no row and was not renumbered: main session decides (`registry.ts reserve ledger`).
+- Step 2, not ported yet: r7's `queueLoad` (save-matrix.r7.ts:380-400, 6 call sites) loads every save path's save again
+  (`--extra <index>`, `reloadSides`). The queues using `--recloud-first` parse the same under join2, but r7's own
+  `clouding-savematrix-frozen-requeue-quiet-town-1231` (NOT RUN, wanted before the fold) and
+  `clouding-savematrix-recloud-frozen-1229` then reload fewer saves. No queue logRequire names the extra loads.
+  To do: port under an own name (e.g. `--path-loads`, sides `path0..`) and add it to those two queues only.
+- Checks running at handoff: `_selftest-logs/join2-final3-0101-checks.sh` (suites, self-checks, check-docs-code,
+  native steam/ea/retail via `join2-final3-0101-native.cmd`), logs with the same prefix.
+- Step 3 script `_selftest-logs/join2-final3-0101-s3.cjs` (repros ids, lost lines, union dups): it crashes-noisy on files
+  that are new since a71324fbe3 (stderr "exists on disk, but not in"); run with 2>/dev/null and read the stdout.
+- "recloud: sim-check over": no hit in tools/, mods/, native/ was confirmed yet (grep output lost); re-run the grep.
+- notSent and save_game: not verified. Find where "previous request still pending" is raised (not in mods/ts3agent/src).
