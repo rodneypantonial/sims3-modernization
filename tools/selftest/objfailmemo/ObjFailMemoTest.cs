@@ -74,6 +74,14 @@ static class ObjFailMemoTest
         m.Forget(1, 9);
         Check(m.Count == 0 && m.BlockedCount == 0 && m.Test(1, 9, true, false, 130) == ObjFailMemoCore.kPass, "success lifts the block");
 
+        // docs/12249: the object's surroundings changed: its counts and blocks go, other objects stay
+        m.Clear();
+        Rec(m, 1, 9, false, NoPath, 0, 100); Rec(m, 1, 9, false, NoPath, 0, 101); Rec(m, 2, 9, false, NoPath, 0, 100);
+        Rec(m, 1, 8, false, NoPath, 0, 100); Rec(m, 1, 8, false, NoPath, 0, 101);
+        m.ForgetObject(9);
+        Check(m.Count == 1 && m.BlockedCount == 1 && m.Test(1, 9, true, false, 102) == ObjFailMemoCore.kPass
+            && m.Test(1, 8, true, false, 102) == ObjFailMemoCore.kRefuse, "forget one object");
+
         // bounded table: stale windows pruned; a table of live blocks is wiped, never grows
         m.Clear();
         for (ulong s = 1; s <= ObjFailMemoCore.kMax; s++) Rec(m, s, 7, false, NoPath, 1, 100);

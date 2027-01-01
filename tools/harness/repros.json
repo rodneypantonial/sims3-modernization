@@ -330011,6 +330011,261 @@
     "cleanup": []
   },
   {
+    "id": "paparazziown-check",
+    "bug": "paparazzicooldown (default on) refused paparazzi follows of the player's own celebrity for two sim-hours, and started those two hours also after a follow whose first route failed: no celebrity points, no In The Limelight (docs/12249 §1); and a refused paparazzo asked for the same celebrity again several times a second (docs/12249 §1)",
+    "fix": "ts3fixes PaparazziCooldown.cs: paparazzicooldown (default on), docs/12249 §1",
+    "save": "any save with a selected Sim and two adult townspeople in the world",
+    "note": "PaparazziCooldownCheck makes follow instances that are never run and asks our own rule: own celebrity, another celebrity (control, must be refused), another celebrity after a failed route. again, againlook, called: two test Sims at the mailbox, a celebrity and a paparazzo whose cooldown runs; he follows her in his own queue, then again with a call behind it. Needs Late Night (EP3). No switch for the old behaviour: BROKEN is what the old code printed. Not yet run in game.",
+    "expect": "'verdict: FIXED'. SETUP is no verdict. The refused follow lasts 200 sim ticks or more, and a called follow queued behind a refused one starts at once.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "paparazzicooldown": true
+        },
+        "note": "the default",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.PaparazziCooldownCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "waitS": 2,
+        "note": "ask",
+        "mustMatch": "verdict: FIXED"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.PaparazziCooldownCheck",
+          "args": [
+            "again"
+          ]
+        },
+        "waitS": 1,
+        "max": 900,
+        "note": "two test Sims; he follows the same celebrity once more",
+        "mustMatch": "the cooldown runs, follow asked True"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 3,
+        "note": "time for the refused follow to end",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.PaparazziCooldownCheck",
+            "args": [
+              "againlook"
+            ]
+          },
+          "timeoutS": 60,
+          "all": [
+            {
+              "path": "",
+              "matches": "againlook \\(switch on\\).*verdict: FIXED"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 90,
+          "hollow": "\"againlook\" gave no verdict in time"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10,
+        "note": "behind another refused follow comes one marked as called; time for the first one to end",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.PaparazziCooldownCheck",
+            "args": [
+              "called"
+            ]
+          },
+          "timeoutS": 60,
+          "all": [
+            {
+              "path": "",
+              "matches": "called \\(switch on\\).*verdict: (FIXED|BROKEN)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120,
+          "hollow": "\"called\" gave no verdict in time"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.PaparazziCooldownCheck",
+          "args": [
+            "called"
+          ]
+        },
+        "waitS": 1,
+        "max": 900,
+        "note": "behind another refused follow comes one marked as called; the wait gives the first one time to end",
+        "mustMatch": "called \\(switch on\\).*verdict: FIXED"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.PaparazziCooldownCheck",
+          "args": [
+            "againclean"
+          ]
+        },
+        "max": 400,
+        "waitS": 1,
+        "note": "takes the test Sims away"
+      }
+    ],
+    "regexCases": {
+      "the cooldown runs, follow asked True": {
+        "match": [
+          "paparazzicooldown again (switch on): the cooldown runs, follow asked True"
+        ],
+        "noMatch": [
+          "paparazzicooldown again (switch on): no test Sims could be made; verdict: SETUP"
+        ]
+      },
+      "againlook \\(switch on\\).*verdict: FIXED": {
+        "match": [
+          "paparazzicooldown againlook (switch on): follow refused 1 time, ended after a wait of 437 sim ticks; verdict: FIXED"
+        ],
+        "noMatch": [
+          "paparazzicooldown againlook (switch on): follow refused 1 time, ended after a wait of -1 sim ticks; verdict: BROKEN"
+        ]
+      },
+      "called \\(switch on\\).*verdict: FIXED": {
+        "match": [
+          "paparazzicooldown called (switch on): a second follow refused True and over True after 0 sim ticks, the called follow runs True; verdict: FIXED"
+        ],
+        "noMatch": [
+          "paparazzicooldown called (switch on): a second follow refused True and over True after 0 sim ticks, the called follow runs False; verdict: BROKEN",
+          "paparazzicooldown called (switch on): not yet: second follow still there True, refused so far 1; verdict: SETUP"
+        ]
+      }
+    }
+  },
+  {
+    "id": "routememo-check",
+    "bug": "backoff, poolfailmemo and objfailmemo (all default on) kept 'no way there' for 30 to 60 sim-minutes after a door was unlocked or build/buy had changed the lot (docs/12249 §2)",
+    "fix": "ts3fixes RouteMemoForget.cs: backoff, poolfailmemo, objfailmemo, reachmemodish (default on), docs/12249 §2",
+    "save": "any save whose active home lot has a door",
+    "note": "RouteMemoCheck stores one answer in each memory under an id no Sim has, raises the lot's door version with EA's own call (door) or the count of build/buy enters (build), asks again and takes the entries out.",
+    "expect": "four lines 'verdict: FIXED' for door and for build; first line 'still refuse True'. SETUP is no verdict.",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RouteMemoCheck",
+          "args": [
+            "door"
+          ]
+        },
+        "waitS": 2,
+        "note": "a door was locked or unlocked",
+        "mustMatch": "still refuse True(?![\\s\\S]*(BROKEN|SETUP))"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RouteMemoCheck",
+          "args": [
+            "build"
+          ]
+        },
+        "waitS": 2,
+        "note": "build/buy was entered",
+        "mustMatch": "still refuse True(?![\\s\\S]*(BROKEN|SETUP))"
+      }
+    ]
+  },
+  {
+    "id": "servicefadewalk-reaper",
+    "bug": "servicefadewalk (default on) could send the Grim Reaper, already faded out, on a walk to the road for up to 30 sim-minutes instead of letting EA remove him (docs/12249 §4)",
+    "fix": "ts3fixes VhomeFadeWalk.cs SfwOwnFade: servicefadewalk (default on), docs/12249 §4",
+    "save": "any save where the selected Sim stands on a lot with an adult townsperson nearby; do not save afterwards",
+    "note": "EA's Sim.Kill (old age) on the nearest adult townsperson; an alarm follows the Reaper every 0.25 sim-minute until his object is gone. Counter 8714 = walked off by us.",
+    "expect": "state: walked off by us +0, object gone within 2 sim-minutes of the end of his situation, 'verdict: FIXED'. SETUP or WAIT at the end is no verdict.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "servicefadewalk": true
+        },
+        "note": "the default",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ServiceFadeReaperForce",
+          "args": [
+            "kill"
+          ]
+        },
+        "waitS": 2,
+        "note": "a townsperson dies in view",
+        "mustMatch": "kill: done"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ServiceFadeReaperForce",
+          "args": [
+            "state"
+          ]
+        },
+        "waitS": 2,
+        "note": "wait until the Reaper has left",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.ServiceFadeReaperForce",
+            "args": [
+              "state"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "verdict: (FIXED|BROKEN)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ServiceFadeReaperForce",
+          "args": [
+            "state"
+          ]
+        },
+        "waitS": 1,
+        "note": "the verdict",
+        "mustMatch": "verdict: FIXED"
+      }
+    ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
