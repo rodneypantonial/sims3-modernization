@@ -593345,6 +593345,1325 @@
     ]
   },
   {
+    "id": "rhcloud-award-jig-sv-0101",
+    "bug": "City Hall's award jig (CityHall.AwardJig) must neither refuse nor delay clouding, nor be lost or doubled",
+    "fix": "ts3fixes CloudedRabbitHoleLive.cs RkBegin keeps hall.AwardJig live (docs/1003 sec. 14)",
+    "save": "menu",
+    "note": "NOT RUN (2027-01-01). RabbitHoleCloud=1. The award ceremony is FORCED (AwardKeepCheck setup). Ceremony and jig first, then City Hall out (far, unseen) and back.",
+    "expect": "City Hall whole on the first try, census=equal, the same award jig exactly once",
+    "regexCases": {
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      },
+      "done=True": {
+        "match": [
+          "secondpass done=True"
+        ],
+        "noMatch": [
+          "secondpass done=False"
+        ]
+      },
+      "^recloud-auto: off$": {
+        "match": [
+          "recloud-auto: off"
+        ],
+        "noMatch": [
+          "recloud-auto: on"
+        ]
+      },
+      "^recloud: recloud out lot={{hex16:LOT}} objects=[1-9][0-9]* ": {
+        "match": [
+          "recloud: recloud out lot={{hex16:LOT}} objects=40 census=0x1A2B3C4D same=0 kept=3"
+        ],
+        "noMatch": [
+          "recloud: recloud out lot=0x08F300536B484CF0 objects=40 census=0x1",
+          "recloud: recloud refused lot=0x6C11001B182E9ED0: map tag",
+          "recloud: recloud out lot=0x6C11001B182E9ED0 objects=0 census=0x1"
+        ]
+      },
+      "^\\[\\{[^{}]*\\}\\]$": {
+        "match": [
+          "[{\"id\":\"5\",\"name\":\"City Hall\",\"type\":\"community:None\"}]"
+        ],
+        "noMatch": [
+          "[]",
+          "[{\"id\":\"5\",\"name\":\"City Hall\"},{\"id\":\"6\",\"name\":\"City Hall Park\"}]"
+        ]
+      },
+      "^recloud: in asked 1 started 1 ": {
+        "match": [
+          "recloud: in asked 1 started 1 pending 1 deferred 0"
+        ],
+        "noMatch": [
+          "recloud: in asked 1 started 0 pending 0 deferred 0"
+        ]
+      },
+      "^log_match: ts3fixes: recloud in lot={{hex16:LOT}} census=equal ": {
+        "match": [
+          "log_match: ts3fixes: recloud in lot={{hex16:LOT}} census=equal objects=2/2"
+        ],
+        "noMatch": [
+          "log_match: ts3fixes: recloud in lot={{hex16:LOT}} census=differs objects=1/2",
+          "log_match: none"
+        ]
+      },
+      "^log_match: none$": {
+        "match": [
+          "log_match: none"
+        ],
+        "noMatch": [
+          "log_match: cloudedborn: settled lot={{hex16:LOT}} tries=1 lag=view why=x"
+        ]
+      },
+      "ts3fixes: recloud in lot={{hex16:LOT}} census=equal ": {
+        "match": [
+          "ts3fixes: recloud in lot={{hex16:LOT}} census=equal objects=2/2"
+        ],
+        "noMatch": [
+          "ts3fixes: recloud in lot={{hex16:LOT}} census=differs objects=1/2"
+        ]
+      },
+      "cloudedborn: settled lot={{hex16:LOT}} .*lag=view": {
+        "match": [
+          "cloudedborn: settled lot={{hex16:LOT}} tries=1 lag=view why=x"
+        ],
+        "noMatch": [
+          "cloudedborn: settled lot={{hex16:LOT}} tries=1 lag=sims why=x"
+        ]
+      },
+      "\\(retry\\)|in use|interaction targets|REFUSED busy|a Sim|near a household Sim|near the camera|sliced-loading|a role, situation or service refers|near the selected Sim|a route ends on or crosses|changed between the first and the second mark": {
+        "match": [
+          "recloud: recloud refused lot=0x6C11001B182E9ED0: a role, situation or service refers",
+          "recloud: recloud refused lot=0x6C11001B182E9ED0: near the selected Sim",
+          "recloud: recloud refused lot=0x6C11001B182E9ED0: a route ends on or crosses",
+          "recloud: recloud refused lot=0x6C11001B182E9ED0: lot changed between the first and the second mark",
+          "recloud: recloud refused lot=0x0000000000000005: near a household Sim",
+          "recloud: recloud refused lot=0x0000000000000005: near the camera",
+          "recloud: recloud refused lot=0x0000000000000005: sliced-loading"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x0000000000000005: pinned: rabbit hole"
+        ]
+      },
+      "^rh_jig lot={{hex16:LOT}} jig=0x[0-9A-F]{16} n=1 users=[0-9]+ verdict=ok$": {
+        "match": [
+          "rh_jig lot={{hex16:LOT}} jig=0x00000000000000AB n=1 users=0 verdict=ok"
+        ],
+        "noMatch": [
+          "rh_jig lot={{hex16:LOT}} jig=0x00000000000000AB n=0 users=0 verdict=none",
+          "rh_jig lot={{hex16:LOT}} jig=0x00000000000000AB n=2 users=0 verdict=count",
+          "rh_jig lot={{hex16:LOT}} jig=0x00000000000000AB n=2 users=0 verdict=ok",
+          "rh_jig lot=0x0000000000000005 jig=0x00000000000000AB n=1 users=0 verdict=ok"
+        ]
+      },
+      "^rh_jig lot={{hex16:LOT}} jig=0x[0-9A-F]{16} n=[0-9]+ users=[0-9]+ verdict=(ok|none|other|count)$": {
+        "match": [
+          "rh_jig lot={{hex16:LOT}} jig=0x00000000000000AB n=1 users=0 verdict=ok",
+          "rh_jig lot={{hex16:LOT}} jig=0x00000000000000AB n=2 users=0 verdict=count",
+          "rh_jig lot={{hex16:LOT}} jig=0x00000000000000AB n=0 users=0 verdict=none",
+          "rh_jig lot={{hex16:LOT}} jig=0x00000000000000AB n=1 users=0 verdict=other"
+        ],
+        "noMatch": [
+          "rh_jig lot={{hex16:LOT}} jig=0x00000000000000AB n=1 users=0 verdict=closed",
+          "rh_jig lot=0x0000000000000005 jig=0x00000000000000AB n=1 users=0 verdict=ok"
+        ]
+      },
+      "verdict=ok$": {
+        "match": [
+          "rh_jig lot={{hex16:LOT}} jig=0x00000000000000AB n=1 users=0 verdict=ok"
+        ],
+        "noMatch": [
+          "rh_jig lot={{hex16:LOT}} jig=0x00000000000000AB n=1 users=0 verdict=closed",
+          "rh_jig lot={{hex16:LOT}} jig=0x00000000000000AB n=0 users=0 verdict=none"
+        ]
+      },
+      "recloud refused lot={{hex16:LOT}}: .*(jig|in use|interaction targets)": {
+        "match": [
+          "recloud refused lot={{hex16:LOT}}: interaction targets",
+          "recloud refused lot={{hex16:LOT}}: in use"
+        ],
+        "noMatch": [
+          "recloud refused lot={{hex16:LOT}}: near the camera"
+        ]
+      },
+      "^setup ok: ceremony open True": {
+        "match": [
+          "setup ok: ceremony open True, mayor made later by a one-shot task"
+        ],
+        "noMatch": [
+          "setup ok: ceremony open False, mayor made later by a one-shot task",
+          "awardkeep check: CreateCelebration refused"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [0-9]+ marks [1-9]"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 60
+        }
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the first window ended after 900 s (agent cap); covers new game 2"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+        "note": "born lots right after load (game 2 is a born game). left may already be 0: rc1i-rerun1 filled all lots before the check, the fill must finish anyway for the re-cloud baselines, so marks [1-9] proves the born game",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [0-9]+ marks [1-9]"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 60
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10,
+        "note": "no hold: the fill pages every born lot in; each passed check records the re-cloud baseline (D3)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "every born lot paged in (bare int answer: path \"\")",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 20,
+          "maxS": 1200,
+          "sameMaxS": 660
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:off"
+          ]
+        },
+        "mustMatch": "^recloud-auto: off$",
+        "note": "no game-started re-cloud: only this repro moves the lot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "secondpass"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "secondpass"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "done=True"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "sameMaxS": 300
+        },
+        "note": "the born second pass holds the re-cloud slot until it is done"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 12
+        },
+        "waitS": 30,
+        "note": "daytime: NPCs are out and about"
+      },
+      {
+        "cmd": "list_lots",
+        "args": {
+          "query": "city hall"
+        },
+        "keep": {
+          "LOT": "0.id"
+        },
+        "mustMatch": "^\\[\\{[^{}]*\\}\\]$",
+        "hollow": "\"city hall\" did not match exactly one lot",
+        "note": "the town rabbit hole lot"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "lot": "lot:{{LOT}}"
+        },
+        "keep": {
+          "RX": "lot_centre.x",
+          "RZ": "lot_centre.z"
+        },
+        "note": "lot position, read back"
+      },
+      {
+        "cmd": "pick_lot",
+        "args": {
+          "sim": "active"
+        },
+        "keep": {
+          "FAR": "id"
+        },
+        "note": "the selected Sim's home: where the camera waits"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "lot": "lot:{{FAR}}"
+        },
+        "farFrom": {
+          "from": "{{RX}},{{RZ}}",
+          "m": 400
+        },
+        "waitS": 10,
+        "note": "camera away before the cloud (400 m or more, else HOLLOW)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AwardKeepCheck",
+          "args": [
+            "setup"
+          ]
+        },
+        "mustMatch": "^setup ok: ceremony open True",
+        "waitS": 10,
+        "note": "FORCED ceremony: EA CreateCelebration + GreatSuccessCelebrationStart for the active Sim; never ended by this job"
+      },
+      {
+        "cmd": "rh_jig",
+        "args": {
+          "mode": "note"
+        },
+        "mustMatch": "^rh_jig lot={{hex16:LOT}} jig=0x[0-9A-F]{16} n=1 users=[0-9]+ verdict=ok$",
+        "hollow": "no award jig within 180 s of the ceremony setup",
+        "until": {
+          "cmd": "rh_jig",
+          "args": {
+            "mode": "note"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "verdict=ok$"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180,
+          "sameMaxS": 160
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:{{hex:LOT}}"
+          ]
+        },
+        "note": "cloud the rabbit hole lot; retried on transient refusals",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: recloud out lot={{hex16:LOT}} objects=[1-9][0-9]* "
+            }
+          ],
+          "retryOn": {
+            "path": "",
+            "matches": "\\(retry\\)|in use|interaction targets|REFUSED busy|a Sim|near a household Sim|near the camera|sliced-loading|a role, situation or service refers|near the selected Sim|a route ends on or crosses|changed between the first and the second mark",
+            "maxS": 420,
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "recloud:{{hex:LOT}}"
+              ]
+            }
+          },
+          "everyS": 5,
+          "maxS": 480,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 240
+          },
+          "hollow": "City Hall never went out (see the last recloud-poll answer for the rule)"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-poll"
+          ]
+        },
+        "mustMatch": "^recloud: recloud out lot={{hex16:LOT}} objects=[1-9][0-9]* ",
+        "note": "the lot that went out is the rabbit hole lot"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "recloud refused lot={{hex16:LOT}}: .*(jig|in use|interaction targets)"
+        },
+        "mustMatch": "^log_match: none$",
+        "note": "no refusal or wait because of the jig (or any object in use)"
+      },
+      {
+        "cmd": "rh_jig",
+        "args": {
+          "mode": "check"
+        },
+        "mustMatch": "^rh_jig lot={{hex16:LOT}} jig=0x[0-9A-F]{16} n=[0-9]+ users=[0-9]+ verdict=(ok|none|other|count)$",
+        "hollow": "the ceremony had ended while City Hall was out"
+      },
+      {
+        "cmd": "rh_jig",
+        "args": {
+          "mode": "check"
+        },
+        "mustMatch": "^rh_jig lot={{hex16:LOT}} jig=0x[0-9A-F]{16} n=1 users=[0-9]+ verdict=ok$",
+        "note": "same jig, exactly once, while City Hall was out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in:{{hex:LOT}}"
+          ]
+        },
+        "mustMatch": "^recloud: in asked 1 started 1 ",
+        "note": "request the page-in"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "ts3fixes: recloud in lot={{hex16:LOT}} census=equal "
+        },
+        "mustMatch": "^log_match: ts3fixes: recloud in lot={{hex16:LOT}} census=equal ",
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "ts3fixes: recloud in lot={{hex16:LOT}} census=equal "
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "census=equal"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 30
+        },
+        "note": "loaded whole within 30 s of the request: measured page-ins in docs take 0.2-0.3 s of work, 30 s is about 100x that and absorbs polling and a busy machine, while a wait on a retry or a stall runs past it"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "cloudedborn: settled lot={{hex16:LOT}} .*lag=view"
+        },
+        "mustMatch": "^log_match: none$",
+        "note": "first try: a settled line with lag=view prints only after an earlier failed try"
+      },
+      {
+        "cmd": "rh_jig",
+        "args": {
+          "mode": "check"
+        },
+        "mustMatch": "^rh_jig lot={{hex16:LOT}} jig=0x[0-9A-F]{16} n=[0-9]+ users=[0-9]+ verdict=(ok|none|other|count)$",
+        "hollow": "the ceremony had ended after the page-in"
+      },
+      {
+        "cmd": "rh_jig",
+        "args": {
+          "mode": "check"
+        },
+        "mustMatch": "^rh_jig lot={{hex16:LOT}} jig=0x[0-9A-F]{16} n=1 users=[0-9]+ verdict=ok$",
+        "note": "same jig, exactly once, after the page-in"
+      }
+    ]
+  },
+  {
+    "id": "rhcloud-award-jig-out-sv-0101",
+    "bug": "City Hall's award jig (CityHall.AwardJig) must neither refuse nor delay clouding, nor be lost or doubled",
+    "fix": "ts3fixes CloudedRabbitHoleLive.cs RkBegin keeps hall.AwardJig live (docs/1003 sec. 14)",
+    "save": "menu",
+    "note": "NOT RUN (2027-01-01). RabbitHoleCloud=1. The award ceremony is FORCED (AwardKeepCheck setup). City Hall out first, then the ceremony, then page-in.",
+    "expect": "City Hall whole on the first try, census=equal, the same award jig exactly once",
+    "regexCases": {
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      },
+      "done=True": {
+        "match": [
+          "secondpass done=True"
+        ],
+        "noMatch": [
+          "secondpass done=False"
+        ]
+      },
+      "^recloud-auto: off$": {
+        "match": [
+          "recloud-auto: off"
+        ],
+        "noMatch": [
+          "recloud-auto: on"
+        ]
+      },
+      "^recloud: recloud out lot={{hex16:LOT}} objects=[1-9][0-9]* ": {
+        "match": [
+          "recloud: recloud out lot={{hex16:LOT}} objects=40 census=0x1A2B3C4D same=0 kept=3"
+        ],
+        "noMatch": [
+          "recloud: recloud out lot=0x08F300536B484CF0 objects=40 census=0x1",
+          "recloud: recloud refused lot=0x6C11001B182E9ED0: map tag",
+          "recloud: recloud out lot=0x6C11001B182E9ED0 objects=0 census=0x1"
+        ]
+      },
+      "^\\[\\{[^{}]*\\}\\]$": {
+        "match": [
+          "[{\"id\":\"5\",\"name\":\"City Hall\",\"type\":\"community:None\"}]"
+        ],
+        "noMatch": [
+          "[]",
+          "[{\"id\":\"5\",\"name\":\"City Hall\"},{\"id\":\"6\",\"name\":\"City Hall Park\"}]"
+        ]
+      },
+      "^recloud: in asked 1 started 1 ": {
+        "match": [
+          "recloud: in asked 1 started 1 pending 1 deferred 0"
+        ],
+        "noMatch": [
+          "recloud: in asked 1 started 0 pending 0 deferred 0"
+        ]
+      },
+      "^log_match: ts3fixes: recloud in lot={{hex16:LOT}} census=equal ": {
+        "match": [
+          "log_match: ts3fixes: recloud in lot={{hex16:LOT}} census=equal objects=2/2"
+        ],
+        "noMatch": [
+          "log_match: ts3fixes: recloud in lot={{hex16:LOT}} census=differs objects=1/2",
+          "log_match: none"
+        ]
+      },
+      "^log_match: none$": {
+        "match": [
+          "log_match: none"
+        ],
+        "noMatch": [
+          "log_match: cloudedborn: settled lot={{hex16:LOT}} tries=1 lag=view why=x"
+        ]
+      },
+      "ts3fixes: recloud in lot={{hex16:LOT}} census=equal ": {
+        "match": [
+          "ts3fixes: recloud in lot={{hex16:LOT}} census=equal objects=2/2"
+        ],
+        "noMatch": [
+          "ts3fixes: recloud in lot={{hex16:LOT}} census=differs objects=1/2"
+        ]
+      },
+      "cloudedborn: settled lot={{hex16:LOT}} .*lag=view": {
+        "match": [
+          "cloudedborn: settled lot={{hex16:LOT}} tries=1 lag=view why=x"
+        ],
+        "noMatch": [
+          "cloudedborn: settled lot={{hex16:LOT}} tries=1 lag=sims why=x"
+        ]
+      },
+      "\\(retry\\)|in use|interaction targets|REFUSED busy|a Sim|near a household Sim|near the camera|sliced-loading|a role, situation or service refers|near the selected Sim|a route ends on or crosses|changed between the first and the second mark": {
+        "match": [
+          "recloud: recloud refused lot=0x6C11001B182E9ED0: a role, situation or service refers",
+          "recloud: recloud refused lot=0x6C11001B182E9ED0: near the selected Sim",
+          "recloud: recloud refused lot=0x6C11001B182E9ED0: a route ends on or crosses",
+          "recloud: recloud refused lot=0x6C11001B182E9ED0: lot changed between the first and the second mark",
+          "recloud: recloud refused lot=0x0000000000000005: near a household Sim",
+          "recloud: recloud refused lot=0x0000000000000005: near the camera",
+          "recloud: recloud refused lot=0x0000000000000005: sliced-loading"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x0000000000000005: pinned: rabbit hole"
+        ]
+      },
+      "^rh_jig lot={{hex16:LOT}} jig=0x[0-9A-F]{16} n=1 users=[0-9]+ verdict=ok$": {
+        "match": [
+          "rh_jig lot={{hex16:LOT}} jig=0x00000000000000AB n=1 users=0 verdict=ok"
+        ],
+        "noMatch": [
+          "rh_jig lot={{hex16:LOT}} jig=0x00000000000000AB n=0 users=0 verdict=none",
+          "rh_jig lot={{hex16:LOT}} jig=0x00000000000000AB n=2 users=0 verdict=count",
+          "rh_jig lot={{hex16:LOT}} jig=0x00000000000000AB n=2 users=0 verdict=ok",
+          "rh_jig lot=0x0000000000000005 jig=0x00000000000000AB n=1 users=0 verdict=ok"
+        ]
+      },
+      "^rh_jig lot={{hex16:LOT}} jig=0x[0-9A-F]{16} n=[0-9]+ users=[0-9]+ verdict=(ok|none|other|count)$": {
+        "match": [
+          "rh_jig lot={{hex16:LOT}} jig=0x00000000000000AB n=1 users=0 verdict=ok",
+          "rh_jig lot={{hex16:LOT}} jig=0x00000000000000AB n=2 users=0 verdict=count",
+          "rh_jig lot={{hex16:LOT}} jig=0x00000000000000AB n=0 users=0 verdict=none",
+          "rh_jig lot={{hex16:LOT}} jig=0x00000000000000AB n=1 users=0 verdict=other"
+        ],
+        "noMatch": [
+          "rh_jig lot={{hex16:LOT}} jig=0x00000000000000AB n=1 users=0 verdict=closed",
+          "rh_jig lot=0x0000000000000005 jig=0x00000000000000AB n=1 users=0 verdict=ok"
+        ]
+      },
+      "verdict=ok$": {
+        "match": [
+          "rh_jig lot={{hex16:LOT}} jig=0x00000000000000AB n=1 users=0 verdict=ok"
+        ],
+        "noMatch": [
+          "rh_jig lot={{hex16:LOT}} jig=0x00000000000000AB n=1 users=0 verdict=closed",
+          "rh_jig lot={{hex16:LOT}} jig=0x00000000000000AB n=0 users=0 verdict=none"
+        ]
+      },
+      "recloud refused lot={{hex16:LOT}}: .*(jig|in use|interaction targets)": {
+        "match": [
+          "recloud refused lot={{hex16:LOT}}: interaction targets",
+          "recloud refused lot={{hex16:LOT}}: in use"
+        ],
+        "noMatch": [
+          "recloud refused lot={{hex16:LOT}}: near the camera"
+        ]
+      },
+      "^setup ok: ceremony open True": {
+        "match": [
+          "setup ok: ceremony open True, mayor made later by a one-shot task"
+        ],
+        "noMatch": [
+          "setup ok: ceremony open False, mayor made later by a one-shot task",
+          "awardkeep check: CreateCelebration refused"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [0-9]+ marks [1-9]"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 60
+        }
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept_all": true,
+          "all_seconds": 900
+        },
+        "note": "the first window ended after 900 s (agent cap); covers new game 2"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+        "note": "born lots right after load (game 2 is a born game). left may already be 0: rc1i-rerun1 filled all lots before the check, the fill must finish anyway for the re-cloud baselines, so marks [1-9] proves the born game",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [0-9]+ marks [1-9]"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 60
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10,
+        "note": "no hold: the fill pages every born lot in; each passed check records the re-cloud baseline (D3)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "every born lot paged in (bare int answer: path \"\")",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 20,
+          "maxS": 1200,
+          "sameMaxS": 660
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:off"
+          ]
+        },
+        "mustMatch": "^recloud-auto: off$",
+        "note": "no game-started re-cloud: only this repro moves the lot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "secondpass"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "secondpass"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "done=True"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "sameMaxS": 300
+        },
+        "note": "the born second pass holds the re-cloud slot until it is done"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 12
+        },
+        "waitS": 30,
+        "note": "daytime: NPCs are out and about"
+      },
+      {
+        "cmd": "list_lots",
+        "args": {
+          "query": "city hall"
+        },
+        "keep": {
+          "LOT": "0.id"
+        },
+        "mustMatch": "^\\[\\{[^{}]*\\}\\]$",
+        "hollow": "\"city hall\" did not match exactly one lot",
+        "note": "the town rabbit hole lot"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "lot": "lot:{{LOT}}"
+        },
+        "keep": {
+          "RX": "lot_centre.x",
+          "RZ": "lot_centre.z"
+        },
+        "note": "lot position, read back"
+      },
+      {
+        "cmd": "pick_lot",
+        "args": {
+          "sim": "active"
+        },
+        "keep": {
+          "FAR": "id"
+        },
+        "note": "the selected Sim's home: where the camera waits"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "lot": "lot:{{FAR}}"
+        },
+        "farFrom": {
+          "from": "{{RX}},{{RZ}}",
+          "m": 400
+        },
+        "waitS": 10,
+        "note": "camera away before the cloud (400 m or more, else HOLLOW)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:{{hex:LOT}}"
+          ]
+        },
+        "note": "cloud the rabbit hole lot; retried on transient refusals",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: recloud out lot={{hex16:LOT}} objects=[1-9][0-9]* "
+            }
+          ],
+          "retryOn": {
+            "path": "",
+            "matches": "\\(retry\\)|in use|interaction targets|REFUSED busy|a Sim|near a household Sim|near the camera|sliced-loading|a role, situation or service refers|near the selected Sim|a route ends on or crosses|changed between the first and the second mark",
+            "maxS": 420,
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "recloud:{{hex:LOT}}"
+              ]
+            }
+          },
+          "everyS": 5,
+          "maxS": 480,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 240
+          },
+          "hollow": "City Hall never went out (see the last recloud-poll answer for the rule)"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-poll"
+          ]
+        },
+        "mustMatch": "^recloud: recloud out lot={{hex16:LOT}} objects=[1-9][0-9]* ",
+        "note": "the lot that went out is the rabbit hole lot"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "recloud refused lot={{hex16:LOT}}: .*(jig|in use|interaction targets)"
+        },
+        "mustMatch": "^log_match: none$",
+        "note": "no refusal or wait because of the jig (or any object in use)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AwardKeepCheck",
+          "args": [
+            "setup"
+          ]
+        },
+        "mustMatch": "^setup ok: ceremony open True",
+        "waitS": 10,
+        "note": "FORCED ceremony: EA CreateCelebration + GreatSuccessCelebrationStart for the active Sim; never ended by this job",
+        "hollow": "the ceremony setup could not run with City Hall out (see the step output)"
+      },
+      {
+        "cmd": "rh_jig",
+        "args": {
+          "mode": "note"
+        },
+        "mustMatch": "^rh_jig lot={{hex16:LOT}} jig=0x[0-9A-F]{16} n=1 users=[0-9]+ verdict=ok$",
+        "hollow": "no award jig within 180 s of the ceremony setup",
+        "until": {
+          "cmd": "rh_jig",
+          "args": {
+            "mode": "note"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "verdict=ok$"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180,
+          "sameMaxS": 160
+        }
+      },
+      {
+        "cmd": "rh_jig",
+        "args": {
+          "mode": "check"
+        },
+        "mustMatch": "^rh_jig lot={{hex16:LOT}} jig=0x[0-9A-F]{16} n=[0-9]+ users=[0-9]+ verdict=(ok|none|other|count)$",
+        "hollow": "the ceremony had ended before the page-in"
+      },
+      {
+        "cmd": "rh_jig",
+        "args": {
+          "mode": "check"
+        },
+        "mustMatch": "^rh_jig lot={{hex16:LOT}} jig=0x[0-9A-F]{16} n=1 users=[0-9]+ verdict=ok$",
+        "note": "same jig, exactly once, before the page-in"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in:{{hex:LOT}}"
+          ]
+        },
+        "mustMatch": "^recloud: in asked 1 started 1 ",
+        "note": "request the page-in"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "ts3fixes: recloud in lot={{hex16:LOT}} census=equal "
+        },
+        "mustMatch": "^log_match: ts3fixes: recloud in lot={{hex16:LOT}} census=equal ",
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "ts3fixes: recloud in lot={{hex16:LOT}} census=equal "
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "census=equal"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 30
+        },
+        "note": "loaded whole within 30 s of the request: measured page-ins in docs take 0.2-0.3 s of work, 30 s is about 100x that and absorbs polling and a busy machine, while a wait on a retry or a stall runs past it"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "cloudedborn: settled lot={{hex16:LOT}} .*lag=view"
+        },
+        "mustMatch": "^log_match: none$",
+        "note": "first try: a settled line with lag=view prints only after an earlier failed try"
+      },
+      {
+        "cmd": "rh_jig",
+        "args": {
+          "mode": "check"
+        },
+        "mustMatch": "^rh_jig lot={{hex16:LOT}} jig=0x[0-9A-F]{16} n=[0-9]+ users=[0-9]+ verdict=(ok|none|other|count)$",
+        "hollow": "the ceremony had ended after the page-in"
+      },
+      {
+        "cmd": "rh_jig",
+        "args": {
+          "mode": "check"
+        },
+        "mustMatch": "^rh_jig lot={{hex16:LOT}} jig=0x[0-9A-F]{16} n=1 users=[0-9]+ verdict=ok$",
+        "note": "same jig, exactly once, after the page-in"
+      }
+    ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",

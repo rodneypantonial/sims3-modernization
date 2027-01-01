@@ -49,3 +49,10 @@ dry run. One at a time. No selftest-all, gate or game run. `pw-stuck-save-sv` fa
   `game-copy` junction in this worktree: remove the worktree only with `tools/worktree-clean.ts`.
 - Failing from the base, not from job C: `fixes-require` / `fix-repro-check` (`pw-stuck-save-sv`), `interaction-sweep-report --self-check`
   (10 `npctrip-*` / `pw-*` entries after the sweep block).
+
+## Job A written (2027-01-01); B open
+- Queue jobs `rhcloud-award-jig` (ceremony, then out and back) and `rhcloud-award-jig-out` (out, then ceremony, then page-in); repros
+  `rhcloud-award-jig-sv-0101`, `rhcloud-award-jig-out-sv-0101`. Ceremony FORCED by `AwardKeepCheck("setup")`, never ended.
+- New read-only agent op `rh_jig {mode: note|check}` (`RhJigHandlers.cs` / `RhJigCore.cs`, selftest `tools/selftest/rhjig`, 6/6 mutants).
+- Not checked until run: when the jig appears (180 s bound, else HOLLOW) and whether setup runs with City Hall out (else HOLLOW).
+- ts3agent compiles on 1.69 and 1.67; test-audit leaves only `unregistered-pin`.

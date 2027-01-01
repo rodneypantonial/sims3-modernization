@@ -1,5 +1,5 @@
 {
-  "note": "EA 1.69. NOT RUN. Rabbit-hole cloud gaps, docs/1003: C (visible Sim on a clouded lot); A and B follow. Correctness only.",
+  "note": "EA 1.69. NOT RUN. Rabbit-hole cloud gaps, docs/1003: C (visible Sim on a clouded lot), A (City Hall award jig, two jobs); B follows. Correctness only.",
   "gateBranch": "test/rabbithole-jobs-0101",
   "edition": "ea",
   "agentPackage": "game-copy/ts3agent.package.OPEN-ea169",
@@ -39,6 +39,96 @@
         "clouded: born version [0-9]+ Born=1 SaveLoad=[0-9]+ Verbose=[0-9]+ KeepObjects=1 RabbitHoleCloud=1: ": 1,
         "recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ": 1,
         "recloud in lot=0x[0-9A-F]{16} census=equal ": 2,
+        "recloud stage=done .*max-step-us=[1-9][0-9]*": 1
+      },
+      "logForbid": {
+        "^FAIL\\b": 0,
+        "census=differs": 0,
+        "clouded: native fault": 0,
+        "clouded: fault in": 0,
+        "cloudedborn: .* threw": 0,
+        "[/]Users[/][^<]": 0,
+        "recloud stage=done .*max-step-us=([2-9][0-9]{5}|[0-9]{7,}) ": 0,
+        "recloud-auto: step max us=([2-9][0-9]{5}|[1-9][0-9]{6,}) at=": 0
+      }
+    },
+    {
+      "id": "rhcloud-award-jig",
+      "note": "[est 40 min] City Hall's award jig with a live ceremony (ceremony FORCED by AwardKeepCheck setup): cloud City Hall far and unseen, page in. PASS: out with no refusal over the jig, back census=equal within 30 s, no lag=view, the same jig exactly once, no step of 200 ms or more. FAIL: refused, slow, census differs, jig lost, replaced or doubled, long step. HOLLOW: no jig after setup, ceremony ended early, lot pick missed. All pins OPEN (ts3agent must contain rh_jig).",
+      "asi": "game-copy/ts3native.asi.OPEN-ea169",
+      "iniBase": "game-copy/ts3native.ini.OPEN-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.OPEN-ea169",
+      "pinReason": "OPEN: final set; ts3agent with rh_jig",
+      "releaseDefaults": true,
+      "noiseCheck": false,
+      "rewind": false,
+      "save": "menu",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "scriptErrorsMax": 0,
+      "timeoutMin": 170,
+      "ini": {
+        "Clouded.Born": 1,
+        "Clouded.KeepObjects": 1,
+        "Clouded.RabbitHoleCloud": 1,
+        "UserDiag.LinesPerPrefix": 8000
+      },
+      "run": {
+        "repro": "rhcloud-award-jig-sv-0101"
+      },
+      "logRequire": {
+        "^ts3native OPEN ": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedKeepObjects(, |$)": 1,
+        "clouded: born version [0-9]+ Born=1 SaveLoad=[0-9]+ Verbose=[0-9]+ KeepObjects=1 RabbitHoleCloud=1: ": 1,
+        "recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ": 1,
+        "recloud in lot=0x[0-9A-F]{16} census=equal ": 1,
+        "recloud stage=done .*max-step-us=[1-9][0-9]*": 1
+      },
+      "logForbid": {
+        "^FAIL\\b": 0,
+        "census=differs": 0,
+        "clouded: native fault": 0,
+        "clouded: fault in": 0,
+        "cloudedborn: .* threw": 0,
+        "[/]Users[/][^<]": 0,
+        "recloud stage=done .*max-step-us=([2-9][0-9]{5}|[0-9]{7,}) ": 0,
+        "recloud-auto: step max us=([2-9][0-9]{5}|[1-9][0-9]{6,}) at=": 0
+      }
+    },
+    {
+      "id": "rhcloud-award-jig-out",
+      "note": "[est 40 min] Same, but City Hall is out BEFORE the (FORCED) ceremony is created, then paged in. PASS: back census=equal on the first try within 30 s, no lag=view, jig exactly once. HOLLOW: setup cannot run with the lot out, no jig, ceremony ended early. All pins OPEN.",
+      "asi": "game-copy/ts3native.asi.OPEN-ea169",
+      "iniBase": "game-copy/ts3native.ini.OPEN-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.OPEN-ea169",
+      "pinReason": "OPEN: final set; ts3agent with rh_jig",
+      "releaseDefaults": true,
+      "noiseCheck": false,
+      "rewind": false,
+      "save": "menu",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "scriptErrorsMax": 0,
+      "timeoutMin": 170,
+      "ini": {
+        "Clouded.Born": 1,
+        "Clouded.KeepObjects": 1,
+        "Clouded.RabbitHoleCloud": 1,
+        "UserDiag.LinesPerPrefix": 8000
+      },
+      "run": {
+        "repro": "rhcloud-award-jig-out-sv-0101"
+      },
+      "logRequire": {
+        "^ts3native OPEN ": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedKeepObjects(, |$)": 1,
+        "clouded: born version [0-9]+ Born=1 SaveLoad=[0-9]+ Verbose=[0-9]+ KeepObjects=1 RabbitHoleCloud=1: ": 1,
+        "recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ": 1,
+        "recloud in lot=0x[0-9A-F]{16} census=equal ": 1,
         "recloud stage=done .*max-step-us=[1-9][0-9]*": 1
       },
       "logForbid": {

@@ -159,6 +159,7 @@ namespace Ts3Agent
             RegisterSchoolCensus(); // SchoolCensusHandlers.cs, docs/574 §9
             RegisterRhInside(); // RhInsideHandlers.cs, docs/1003 (repros rhcloud-inside-*)
             RegisterRhOnLot(); // RhOnLotHandlers.cs (repro rhcloud-sim-on-lot-sv-0101)
+            RegisterRhJig(); // RhJigHandlers.cs (repro rhcloud-award-jig-sv-0101)
             RegisterSimHealth(); // SimHealthHandlers.cs: soak health census
             RegisterInteractionSweep(); // InteractionSweepHandlers.cs, docs/268
             RegisterFightOrphan(); // FightOrphanHandlers.cs, repro ip-fight-orphan
