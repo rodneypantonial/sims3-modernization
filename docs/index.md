@@ -1430,3 +1430,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - `docs/handoff/jig-reload-ab-1231.md` (2026-12-31, branch `bugfix/jig-reload-ab-1231`): mop Jig save and load A/B 5/5 PASS (Born=0 save), Born=1 save proof 2/2 PASS; what a PASS does not prove, what is left.
 
 - `docs/handoff/pw-slices-0101.md`: own page writer, step name in the pw-own line; design for slicing Seed, RecSeal, RecStale, NatSeal (not built); shadow conflict
+- `docs/handoff/pw-native-seal-0101.md`: own page writer, native seal resumable (50 ms; parts seal-sections, seal-handles, seal-table, seal-commit, seal-check), abort between parts
