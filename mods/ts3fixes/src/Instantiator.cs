@@ -1916,6 +1916,8 @@ namespace Ts3Fixes
         [Tunable] public static float kNpcStallEndHours = 3f;          // npcstallend: sim-hours without progress before the cancel (1..1000, else 3)
         [Tunable] public static bool kHouseboatNoDest = false;  // houseboatnodest (docs/2006, HouseboatNoDest.cs): logging only; a Sim whose plans from one spot end with no destination 3 times for 2+ goals gets its lot, houseboat and route state dumped (3 lines)
         [Tunable] public static bool kObjFailMemo = true;              // objfailmemo (docs/650): a Sim (household included, docs/1024) whose plans to one object failed (no path / no destination / locked portal) kObjFailMemoFails times within kObjFailMemoWindowHours is refused that object in autonomy for kObjFailMemoHours
+        [Tunable] public static bool kJamExitStuck = false;           // jamexitstuck (JamExitStuck.cs, default off): an NPC leaving a jam whose RemoveJammer wait (PendingExit, or a sweet move) held 20 sim-minutes gets the state EA's jam update would have written (Exited / Playing)
+        [Tunable] public static bool kJamExitStuckHh = false;         // jamexitstuckhh: the same for household and selected Sims (unknown scope counts as household)
         [Tunable] public static int kObjFailMemoFails = 2;             // objfailmemo: failed attempts (interaction instances) before the block (1..100, else 2)
         [Tunable] public static float kObjFailMemoWindowHours = 2f;    // objfailmemo: sim-hours from the first counted failure in which the attempts count
         [Tunable] public static float kObjFailMemoHours = 1f;          // objfailmemo: sim-hours a block lasts

@@ -17513,6 +17513,15 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-97930",
+      "kind": "fixes",
+      "from": 97930,
+      "to": 97934,
+      "by": "Dalexlol",
+      "what": "(moved from 4062-4066) jamexitstuck (JamExitStuck.cs), contributor range, reserved by hand: free in source, registry and open PRs",
+      "at": "2026-12-04T12:00:00.000Z"
     }
   ]
 }
