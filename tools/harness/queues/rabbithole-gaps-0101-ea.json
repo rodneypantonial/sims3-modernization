@@ -144,7 +144,7 @@
     },
     {
       "id": "rhcloud-door-npc",
-      "note": "[est 35 min] A visible NPC at City Hall's door (its exit is FORCED: the visit is cancelled) does not hold the far, unseen lot. PASS: out with no \"at the door (retry)\", back census=equal, the NPC description exactly once. FAIL: the lot is held or differs. HOLLOW: no NPC at the door at the moment of the request, or de-sim off. All pins OPEN.",
+      "note": "[est 35 min] A visible NPC at City Hall's door (its exit is FORCED: the visit is cancelled) does not hold the far, unseen lot. PASS: out with no \"at the door (retry)\", back census=equal, the NPC description exactly once. FAIL: the lot is held or differs. HOLLOW: no NPC at the door at the moment of the request, or de-sim off, or the lot out without the \"unseen, not held\" line. All pins OPEN.",
       "asi": "game-copy/ts3native.asi.OPEN-ea169",
       "iniBase": "game-copy/ts3native.ini.OPEN-ea169",
       "fixesPackage": "game-copy/ts3fixes.package.OPEN-ea169",

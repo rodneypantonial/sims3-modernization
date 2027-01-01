@@ -594671,6 +594671,8 @@
     "note": "NOT RUN (2027-01-01). RabbitHoleCloud=1. City Hall: camera far, the visit of an NPC inside is cancelled (FORCED exit), re-cloud asked while it is at the door.",
     "expect": "lot out with no \"at the door (retry)\", back census=equal, the NPC description exactly once",
     "regexCases": {
+      "recloud rh door npc=[1-9][0-9]* unseen, not held lot={{hex16:LOT}}(?:(?!recloud rh-keep lot={{hex16:LOT}} )[\\s\\S])*recloud rh-keep lot={{hex16:LOT}} (?![\\s\\S]*recloud rh-keep lot={{hex16:LOT}} )": {"match": ["ts3fixes: recloud rh door npc=1 unseen, not held lot={{hex16:LOT}}\nts3fixes: recloud rh-keep lot={{hex16:LOT}} kept=3 inside-npc=0\n", "ts3fixes: recloud rh-keep lot={{hex16:LOT}} kept=3 inside-npc=0\nx\nts3fixes: recloud rh door npc=1 unseen, not held lot={{hex16:LOT}}\nts3fixes: recloud rh-keep lot={{hex16:LOT}} kept=3 inside-npc=0\n"], "noMatch": ["ts3fixes: recloud rh-keep lot={{hex16:LOT}} kept=3 inside-npc=0\n", "ts3fixes: recloud rh door npc=1 unseen, not held lot={{hex16:LOT}}\nts3fixes: recloud rh-keep lot={{hex16:LOT}} kept=3 inside-npc=0\nts3fixes: recloud rh-keep lot={{hex16:LOT}} kept=3 inside-npc=0\n", "ts3fixes: recloud rh door npc=0 unseen, not held lot={{hex16:LOT}}\nts3fixes: recloud rh-keep lot={{hex16:LOT}} kept=3 inside-npc=0\n"]},
+      "^log_match: .*recloud rh-keep lot={{hex16:LOT}} ": {"match": ["log_match: ts3fixes: recloud rh-keep lot={{hex16:LOT}} kept=3 inside-npc=0"], "noMatch": ["log_match: none"]},
       "cloudedborn: status left [0-9]+ marks [1-9]": {
         "match": [
           "cloudedborn: status left 0 marks 1 ok 0 failed 0",
@@ -595207,6 +595209,15 @@
         },
         "mustMatch": "^rh_door who sim=0x[0-9A-F]{16} desc=1 live=[01] verdict=once$",
         "note": "the NPC description exists exactly once; its Sim object may be gone while the lot is unseen"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "recloud rh door npc=[1-9][0-9]* unseen, not held lot={{hex16:LOT}}(?:(?!recloud rh-keep lot={{hex16:LOT}} )[\\s\\S])*recloud rh-keep lot={{hex16:LOT}} (?![\\s\\S]*recloud rh-keep lot={{hex16:LOT}} )"
+        },
+        "mustMatch": "^log_match: .*recloud rh-keep lot={{hex16:LOT}} ",
+        "hollow": "the lot went out without the unseen-door line: the NPC had left the door when the take-out looked",
+        "note": "the last take-out of this lot decided with an unseen NPC at the door"
       }
     ]
   },

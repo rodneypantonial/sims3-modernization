@@ -42,6 +42,8 @@ const MUT: [string, string, string][] = [
   ['an unseen NPC at the door still holds', 'return seen || !desim;', 'return true;'],
   ['a seen NPC at the door no longer holds', 'return seen || !desim;', 'return !desim;'],
   ['door NPC passed over with nothing to clear it', 'return seen || !desim;', 'return seen;'],
+  ['the unseen door line is dropped', 'return unseen > 0 ? "recloud rh door', 'return unseen > 99 ? "recloud rh door'],
+  ['a door line with nobody there', 'return unseen > 0 ?', 'return unseen >= 0 ?'],
   ['a Sim on the lot fails the first page-in try', 'isSim(ids[i])) beside--;', 'isSim(ids[i])) { }'],
   ['a kept Sim is taken off twice', '!kept(ids[i]) && isSim', 'isSim'],
   ['ids past the count are read', 'i < n; i++) if (!kept', 'i < ids.Length; i++) if (!kept'],
@@ -127,6 +129,12 @@ function shape(): [string, boolean][] {
   ];
 }
 
+// the call site of the door line: [name, line without which the job can no longer tell, the order it must hold]
+const LIVE: [string, string, RegExp][] = [
+  ['the take-out says which unseen door NPCs held nothing', 'if (doorNote != null) DiagLine(doorNote);', /else unseen\+\+;[^]*if \(pick\) return null;[^]{0,300}CloudedRhCloudCore\.DoorNote\(unseen, id\);\s+if \(doorNote != null\) DiagLine\(doorNote\);/],
+];
+const liveSrc = nl(readFileSync(join(SRC, 'CloudedRabbitHoleLive.cs'), 'utf8'));
+
 // docs/1003 sec. 12, the two callers of Spare: [name, line without which a kept object is destroyed, the order it must hold]
 const BORN: [string, string, RegExp][] = [
   ['the placeholder destroy spares kept objects', 'CloudedRhCloudCore.Spare(e, g => g.ObjectId.Value, CbKeptLive(id));', /List<GameObject> e = CbEnsureObjects\(lot\)[^\n]*\n\s*CloudedRhCloudCore\.Spare\(e, [^\n]*CbKeptLive\(id\)\);[^]*?CbDestroyGated\(g\); PatchCounters\(\)\[6012\]/],
@@ -141,7 +149,8 @@ if (args.includes('--mutate')) {
     if (!isKilled(name, () => run(once(core, a, b), `-m${i}`))) survivors.push(name);
   }
   for (const [name, line, re] of BORN) if (re.test(once(bornSrc, line, ''))) survivors.push(name);
-  const all = MUT.length + BORN.length;
+  for (const [name, line, re] of LIVE) if (re.test(once(liveSrc, line, ''))) survivors.push(name);
+  const all = MUT.length + BORN.length + LIVE.length;
   console.log(`rhcloud mutation: ${all - survivors.length}/${all} killed` + (survivors.length ? '; SURVIVED: ' + survivors.join(', ') : ''));
   process.exit(survivors.length ? 1 : 0);
 }
@@ -150,6 +159,7 @@ const sh = shape();
 sh.push(['stale check compares without the kept rabbit holes', /RkTrim\(id, now\);[^\n]*\n\s*g = RcGen\(id\);[\s\S]{0,600}SameIds\(census, now\)/.test(readFileSync(join(import.meta.dirname, '../../../mods/ts3fixes/src/CloudedRecloud.cs'), 'utf8'))]);
 sh.push(['short page-in check leaves the kept NPCs out', /r\.Census = CloudedRhCloudCore\.Compared\(r\.Census, r\.RhIds\);[^\n]*\n\s*SgHalve\(k\.Id, r\.Census\);[\s\S]{0,120}e\.Source = r\.Census;/.test(readFileSync(join(import.meta.dirname, '../../../mods/ts3fixes/src/CloudedSaveGuard.cs'), 'utf8'))]);
 for (const [name, , re] of BORN) sh.push([name, re.test(bornSrc)]);
+for (const [name, , re] of LIVE) sh.push([name, re.test(liveSrc)]);
 for (const [name, ok] of sh) if (!ok) { bad++; console.log('FAIL shape: ' + name); }
 console.log(`rhcloud shape: ${sh.length - bad}/${sh.length}`);
 if (!run(core, '')) bad++;

@@ -27,6 +27,8 @@ static class RhCloudTest
         Ok(!R.DoorHolds(true, false), "an unseen NPC at the door holds nothing");
         Ok(R.DoorHolds(true, true), "a seen NPC at the door keeps");
         Ok(R.DoorHolds(false, false), "no de-sim: nothing would clear it, keeps");
+        Ok(R.DoorNote(2, 0x2AUL) == "recloud rh door npc=2 unseen, not held lot=0x000000000000002A", "unseen NPCs at the door are named");
+        Ok(R.DoorNote(0, 0x2AUL) == null, "nobody unseen at the door: no line");
         System.Predicate<ulong> sim = i => i == 1 || i == 3 || i == 4;
         Ok(R.WithoutSims(3, new ulong[] { 1, 2, 3, 4 }, 3, sim, i => i == 3) == 2, "Sims on the lot are not foreign objects");
 

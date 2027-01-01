@@ -314,7 +314,7 @@ namespace Ts3Fixes
             if (rhs == null || rhs.Length == 0) return null;
             bool known = true;
             List<GameObject> awardJigs = new List<GameObject>();
-            int player = 0, door = 0;
+            int player = 0, door = 0, unseen = 0;
             Dictionary<ulong, bool> keep = new Dictionary<ulong, bool>();
             Dictionary<Sim, RabbitHole> inside = new Dictionary<Sim, RabbitHole>();
             try
@@ -334,7 +334,7 @@ namespace Ts3Fixes
                                 if (UdPlayer(s) || s == Sim.ActiveActor) player++;
                                 else if (RkHidden(true, h, s)) inside[s] = h;
                                 else if (CloudedRhCloudCore.DoorHolds(UdOn(), UfLotSeen(lot) || UcOnScreen(h) || !FarFromViewers(h.Position))) door++;   // entering or leaving, in view: retry later
-                                // unseen NPC: no hold, ClearArea de-sims it like any NPC on the lot (hole and jig stay live)
+                                else unseen++;   // no hold, ClearArea de-sims it like any NPC on the lot (hole and jig stay live)
                             }
                 }
                 int n = vector.Count;
@@ -369,6 +369,8 @@ namespace Ts3Fixes
             CloudedRhCloudCore.Trim(vector, keep);
             if (pick) return null;
             c[kRkArmed]++; c[kRkInsideNpc] += inside.Count; c[kRkKeptObjects] += keep.Count;
+            string doorNote = CloudedRhCloudCore.DoorNote(unseen, id);
+            if (doorNote != null) DiagLine(doorNote);
             DiagLine("recloud rh-keep lot=0x" + id.ToString("X16") + " kept=" + keep.Count + " inside-npc=" + inside.Count);
             return null;
         }
