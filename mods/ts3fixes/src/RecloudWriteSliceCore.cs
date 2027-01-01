@@ -57,10 +57,12 @@ namespace Ts3Fixes
     // EA's EndSaveObjects. Nothing counts as the lot's page unless Finish returned true.
     public sealed class RwsDriver
     {
-        const int kIdle = 0, kRecords = 1, kDone = 2, kAborted = 3;
+        const int kIdle = 0, kRecords = 1, kDone = 2, kAborted = 3, kSealing = 4;
         readonly IRwsRecords r;
         readonly RwsClock clock;
         int state, next;
+        int checkedTo = -1;                     // records compared by the seal so far; -1: its own records are not written yet
+        bool compared;
         readonly System.Collections.Generic.List<ulong> written = new System.Collections.Generic.List<ulong>();
         public int Late = -1;                   // the task states: they keep their number, their record is written in Finish
         public bool Strict;                     // a throwing record ends the write (EA's writer takes the lot), not a null record
@@ -72,6 +74,7 @@ namespace Ts3Fixes
         public RwsDriver(IRwsRecords records, RwsClock us) { r = records; clock = us; }
 
         public bool IsOpen { get { return state == kRecords; } }
+        public bool Sealing { get { return state == kSealing; } }     // Finish wants another call
         public bool AllWritten { get { return state == kRecords && next >= r.Count; } }
 
         public bool Begin()
@@ -114,12 +117,14 @@ namespace Ts3Fixes
 
         // again: records of PersistPreSave types only, they change themselves when saved. Any other record here is refused.
         // Each is written once more at the end, its table entry moves, the old bytes stay dead.
-        public bool Finish(RwsStale stale, int[] again)
+        // With a budget the compare may take more calls: false and Sealing. A record that changes after its compare is not seen here,
+        // the final check of the page hashes all of them again.
+        public bool Finish(RwsStale stale, int[] again, long budgetUs = long.MaxValue)
         {
-            if (state != kRecords) return false;
-            if (Late >= 0 || again != null) return Seal(stale, again ?? new int[0]);
+            if (state != kRecords && state != kSealing) return false;
+            if (state == kSealing || Late >= 0 || again != null) return Seal(stale, again ?? new int[0], budgetUs);
             state = kAborted;                   // until complete
-            if (stale == null || stale() || !Unchanged()) return false;
+            if (stale == null || stale() || !Unchanged(0, long.MaxValue)) return false;
             while (next < r.Count) Record();
             if (r.Written != r.Count) return false;
             r.WriteTables();
@@ -128,9 +133,22 @@ namespace Ts3Fixes
         }
 
         // As Finish, but game code runs in here (PersistPreSave, task states), so every record is checked after all of it.
-        bool Seal(RwsStale stale, int[] again)
+        bool Seal(RwsStale stale, int[] again, long budgetUs)
         {
+            long t0 = clock();
             state = kAborted;                   // until complete
+            if (checkedTo < 0 && !Last(stale, again)) return false;
+            if (r.Written != r.Count || !Unchanged(t0, budgetUs)) return false;
+            // the tables get a call of their own
+            if (checkedTo < written.Count || budgetUs != long.MaxValue && !compared) { compared = checkedTo >= written.Count; state = kSealing; return false; }
+            r.WriteTables();
+            state = kDone;
+            return true;
+        }
+
+        // the records the seal writes itself, in one call
+        bool Last(RwsStale stale, int[] again)
+        {
             if (stale == null || blind || Late >= r.Count) return false;
             Rest();
             foreach (int i in again)
@@ -150,10 +168,7 @@ namespace Ts3Fixes
                 r.Save(Late);
                 Rest();
             }
-            if (blind || stale() || r.Written != r.Count || !Unchanged()) return false;
-            r.WriteTables();
-            state = kDone;
-            return true;
+            return !blind && !stale();
         }
 
         void Rest()
@@ -178,32 +193,34 @@ namespace Ts3Fixes
         }
 
         // the records of earlier frames against their hashes. Those written from here on share the frame with the check.
-        bool Unchanged()
+        bool Unchanged(long t0, long budgetUs)
         {
             if (blind) return false;
-            ulong[] now = new ulong[written.Count];
-            long t0 = clock();
-            bool read = Late < 0 ? r.Hashes(0, now) : ReadAround(now);
-            FinishHashUs = clock() - t0;
-            if (!read) return false;
-            for (int i = 0; i < now.Length; i++) if (now[i] != written[i]) return false;
-            return true;
-        }
-
-        bool ReadAround(ulong[] now)
-        {
-            int cut = Math.Min(Late, now.Length);
-            ulong[] a = new ulong[cut], b = new ulong[Math.Max(0, now.Length - Late - 1)];
-            if (cut > 0 && !r.Hashes(0, a) || b.Length > 0 && !r.Hashes(Late + 1, b)) return false;
-            a.CopyTo(now, 0);
-            b.CopyTo(now, now.Length - b.Length);
+            if (checkedTo < 0) checkedTo = 0;
+            int chunk = budgetUs == long.MaxValue ? Math.Max(1, written.Count) : 256;   // each Hashes call reads the memory regions again
+            while (checkedTo < written.Count)
+            {
+                if (checkedTo == Late) { checkedTo++; continue; }
+                int end = Math.Min(written.Count, checkedTo + chunk);
+                if (checkedTo < Late && end > Late) end = Late;
+                ulong[] now = new ulong[end - checkedTo];
+                long h0 = clock();
+                bool read = r.Hashes(checkedTo, now);
+                long h1 = clock();
+                FinishHashUs += h1 - h0;
+                if (!read) return false;
+                for (int i = 0; i < now.Length; i++) if (now[i] != written[checkedTo + i]) return false;
+                checkedTo = end;
+                if (h1 - t0 >= budgetUs) break;
+                if (h1 - h0 < budgetUs / 8 && chunk < 65536) chunk *= 2;
+            }
             return true;
         }
 
         public string Abort(int flags)
         {
             string why = RecloudWriteSliceCore.AbortWhy(flags);
-            if (why == null || state != kRecords) return null;
+            if (why == null || state != kRecords && state != kSealing) return null;
             state = kAborted;
             return why;
         }

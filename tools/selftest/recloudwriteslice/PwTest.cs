@@ -34,6 +34,7 @@ static partial class SliceTest
         public object[] Make(RwsHasher h, out IRwsRecords r) { F.Objs[7] = 1; r = Real ?? F; return new object[] { 10, 11, 12 }; }
         public int Seed(object[] o) { if (Throws) throw new InvalidOperationException("seed"); return OnSeed == null ? 10 : OnSeed(); }
         public int NamedStatics() { if (Names == 9) throw new InvalidOperationException("names"); return Names; }
+        public int NamedStep(long us) { return NamedStatics(); }
         public int[] PreSave(object[] o) { return Pick != null ? Pick() : NoType ? null : new int[0]; }
         public int[] TaskCodes(object[] o) { return new int[] { -1 }; }
         public byte[] Bytes(object[] o) { return NoBytes ? null : new byte[] { 1 }; }
@@ -184,6 +185,17 @@ static partial class SliceTest
         f = new Fake(); p = Pw(f, 10, out d); while (!p.Step(30)) { }
         f.OnPre = i => f.Changed[2] = 5;            // the code of one record changes another
         Check("pw: another record changed at the seal", !p.Seal(() => false, new int[] { 4 }, none) && p.Refused == "changed" && Theirs());
+        foreach (int at in new int[] { -1, 2, 30 })   // in parts: before its compare a change refuses here, the abort between two parts gives the statics back
+        {
+            f = new Fake(); p = Pw(f, 10, out d); while (!p.Step(30)) { }
+            if (at >= 0) f.Changed[at] = 5;
+            bool ok2 = false; int parts = 0; do { ok2 = p.Seal(() => false, null, parts == 0 ? none : null, 1); parts++; } while (p.More && parts < 50);
+            Check("pw: seal in parts " + at, ok2 == (at < 0) && (at == 2 || parts >= 2) && Theirs() && p.Refused == (at < 0 ? null : "changed"));
+        }
+        f = new Fake(); p = Pw(f, 10, out d); while (!p.Step(30)) { }
+        Check("pw: abort between two parts of the seal", !p.Seal(() => false, null, none, 1) && p.More && p.Abort(RecloudWriteSliceCore.kWhySave) == "save" && !p.More && Theirs());
+        f = new Fake(); f.Lose = true; p = Pw(f, 4, out d); while (!p.Step(30)) { }
+        Check("pw: a lost table entry: no page", !p.Seal(() => false, null, none) && f.Written == 9 && Theirs());
         foreach (int at in new int[] { 2, 30 })
         {
             f = new Fake(); p = Pw(f, 10, out d); while (!p.Step(30)) { }

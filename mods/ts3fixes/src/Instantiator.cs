@@ -1320,6 +1320,7 @@ namespace Ts3Fixes
         [Tunable] public static bool kCloudedRecloudStaticsSlice = true;  // cloudedrecloudstaticsslice (CloudedRecloud.cs): the first statics scan of a session runs in 5 ms steps
         [Tunable] public static bool kCloudedRecloudGapDetach = false;  // cloudedrecloudgapdetach (CloudedRecloud.cs): a sliced drop detaches in its own step, not in the commit; off until its game run passes
         [Tunable] public static bool kCloudedOwnPageShadow = false;  // cloudedownpageshadow (CloudedPwAdapter.cs): after EA's page is written our writer writes the lot to a file nothing reads
+        [Tunable] public static int kCloudedOwnPageShadowMs = 150;  // ... a shadow take over this many ms in its one step ends, EA's drop goes on; a smoke job raises it
         [Tunable] public static int kCloudedOwnPageShadowPairs = 200;  // ... at most this many file pairs per session
         [Tunable] public static bool kCloudedOwnPage = false;  // cloudedownpage (CloudedPwAdapter.cs): a frozen re-cloud writes the lot page with our own writer, EA's only when ours is refused before its release; off until its game test passes
         [Tunable] public static bool kCloudedRecloudCagedPets = false;  // cloudedrecloudcagedpets (CloudedRecloud.cs): lots with EA bird cages and caged small pets may re-cloud; off until its game test passed

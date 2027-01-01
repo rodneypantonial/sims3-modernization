@@ -140,6 +140,8 @@ static partial class SliceTest
 
     static RcToken Tok(string field, string key) { return new RcToken { Kind = 5, Type = "T", Field = field, Key = key }; }
 
+    static string SealAll(IPortSlice p) { string s; while ((s = p.RecSeal(9)) == "more") { } return s; }
+    static string StaleAll(IPortSlice p) { string s; while ((s = p.RecStale(9)) == "more") { } return s; }
     // what NamedStatics says after the game's statics change; the seed's map has A and B
     static void NamedCase(string what, int want, Action before, Action after)
     {
@@ -214,7 +216,7 @@ static partial class SliceTest
         int steps = 0;
         while (!p.RecStep(out no) && no == null && steps++ < 100) { }
         Check("port: stepped", no == null);
-        Check("port: sealed, statics unknown", p.RecSeal(9) == null && p.RecStale(9) == "unknown");
+        Check("port: sealed, statics unknown", SealAll(p) == null && StaleAll(p) == "unknown");
         p.RecClose();
         Check("port: closed", p.RecSeal(9) == "records-closed" && p.RecCount() == -1 && ScriptCore.LoadSaveManager.Destroyed.Count == 1 && ran == 1);
         no = p.RecOpen(9, FakeHash);
@@ -237,7 +239,7 @@ static partial class SliceTest
         no = p.RecOpen(9, FakeHash);
         steps = 0;
         while (no == null && !p.RecStep(out no) && no == null && steps++ < 100) { }
-        Check("port: a record that cannot be hashed gives no page", no == null && p.RecSeal(9) == "changed" && p.RecStale(9) == "unknown");
+        Check("port: a record that cannot be hashed gives no page", no == null && SealAll(p) == "changed" && p.RecStale(9) == "unknown");
         p.RecClose();
         ScriptCore.PersistWriter.NoEntry = false;
         Fixes.SeedThrows = true;
@@ -338,6 +340,8 @@ namespace Ts3Fixes
             if (BuildThrows) throw new InvalidOperationException("build");
             return null;
         }
+        sealed class RcStaticsMap { public Dictionary<object, RcToken> Map = new Dictionary<object, RcToken>(Live); public int Unread; }
+        static IEnumerator<int> RcStaticsSteps(RcStaticsMap m) { m.Unread = Fixes.Unread; if (BuildThrows) throw new InvalidOperationException("build"); yield return 1; yield return 2; }
         public static int Named(IPwRecGame g) { return ((PwRecGame)g).NamedStatics(); }
         public static string Shared() { return System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(sRcStatics) + " " + sRcStaticsUnread + " " + sRcStaticsUs + " " + sRcScanUs; }
         static void TkpSeedLot(ulong lot) { Calls.Add("tkp " + lot); }

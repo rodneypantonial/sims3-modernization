@@ -47,17 +47,22 @@ namespace Ts3Fixes
 
         // preSave: record numbers of the PersistPreSave types. taskCodes: one per entry of the task states, as EA would write
         // it (0 failed, -1 no context, else a body); null: not known.
-        public bool Seal(RwsStale stale, int[] preSave, int[] taskCodes)
+        // false and More: the budget ran out, call again (preSave and taskCodes are read by the first call only)
+        public bool Seal(RwsStale stale, int[] preSave, int[] taskCodes, long budgetUs = long.MaxValue)
         {
             bool body = taskCodes == null;
-            if (!body) foreach (int c in taskCodes) body |= c != kTaskNone;
+            if (More) body = false;
+            else if (!body) foreach (int c in taskCodes) body |= c != kTaskNone;
             if (body && Refused == null) { Refused = "task-body"; statics.End(); return false; }
             bool ok = false;
-            Run(delegate { ok = driver.Finish(stale, preSave); });
+            Run(delegate { ok = driver.Finish(stale, preSave, budgetUs); });
+            if (More) return false;
             if (!ok && Refused == null) Refused = "changed";
             statics.End();
             return ok && Refused == null;
         }
+
+        public bool More { get { return Refused == null && driver.Sealing; } }
 
         public string Abort(int flags)
         {
@@ -95,6 +100,7 @@ namespace Ts3Fixes
         object[] Make(RwsHasher hash, out IRwsRecords records);    // private writer, stream, native writer, task states
         int Seed(object[] ours);        // header and RcSeed; returns the task states' record number
         int NamedStatics();             // now against the seed: 1 same, -1 changed, else unknown
+        int NamedStep(long budgetUs);   // the same in parts; PwRec.kMore: call again
         int[] PreSave(object[] ours);   // null: a PersistPreSave type that is not allowed
         int[] TaskCodes(object[] ours); // null: not known
         byte[] Bytes(object[] ours);
@@ -176,27 +182,32 @@ namespace Ts3Fixes
             finally { set(1, writer); set(2, tasks); game.Drop(trap); }
         }
 
-        public string Seal()
+        public const int kMore = 2;
+
+        // null: sealed; "more": the budget ran out, call again
+        public string Seal(long budgetUs = long.MaxValue)
         {
             if (write == null) return "records-closed";
             try
             {
-                int[] pre = game.PreSave(ours);
-                if (pre == null) return "presave-type";
-                if (!write.Seal(delegate { return false; }, pre, game.TaskCodes(ours))) return write.Refused ?? "records-closed";
+                bool first = !write.More;
+                int[] pre = first ? game.PreSave(ours) : null;
+                if (first && pre == null) return "presave-type";
+                if (!write.Seal(delegate { return false; }, pre, first ? game.TaskCodes(ours) : null, budgetUs)) return write.More ? "more" : write.Refused ?? "records-closed";
                 bytes = game.Bytes(ours);     // the statics are compared in Stale, a step of its own
                 return bytes == null ? "records-bytes" : null;
             }
             catch (Exception x) { return "records-seal " + x.GetType().Name + " " + x.Message; }
         }
 
-        // "same", "changed" or "unknown"; only "same" gives the page out
-        public string Stale()
+        // "more" (call again), "same", "changed" or "unknown"; only "same" gives the page out
+        public string Stale(long budgetUs = long.MaxValue)
         {
             if (bytes == null) return "unknown";
             int n;
-            try { n = game.NamedStatics(); }
+            try { n = game.NamedStep(budgetUs); }
             catch (Exception) { n = 0; }
+            if (n == kMore) return "more";
             if (n == 1) Page = bytes;
             return n == 1 ? "same" : n == -1 ? "changed" : "unknown";
         }

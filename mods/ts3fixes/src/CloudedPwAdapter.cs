@@ -113,8 +113,9 @@ namespace Ts3Fixes
                 return Rec().Open(hash);
             }
             public bool RecStep(out string refused) { return mRec.Step(RecloudCore.kSliceBudgetUs, out refused); }
-            public string RecSeal(ulong lot) { return mRec.Seal(); }
-            public string RecStale(ulong lot) { return mRec.Stale(); }
+            public string RecSeal(ulong lot) { return mRec.Seal(kSealBudgetUs); }
+            public string RecStale(ulong lot) { return mRec.Stale(kSealBudgetUs); }
+            const long kSealBudgetUs = 50000;   // one step of the rehash or of the statics compare
             public int RecCount() { return mRec == null ? -1 : mRec.Count; }
             public void RecClose() { if (mRec != null) mRec.Close(); }
             public void FreeBuffers() { PwNat.Abort(); }   // asked only for a sealed page that was not posted: it is given up
@@ -251,6 +252,7 @@ namespace Ts3Fixes
             {
                 if (sPwShadow == null) { sPwShadowPort = new PwPort(); sPwShadowPort.Shadow = true; sPwShadow = new PwShadow(sPwShadowPort); }
                 if (!sPwShadow.Pending) { PwLot l = new PwLot(); l.Lot = lot; l.Vector = vector; l.Kinds = kinds; sPwShadowPort.L = l; }
+                sPwShadow.BoundUs = Instantiator.kCloudedOwnPageShadowMs * 1000L;
                 sPwShadow.Run(lot.LotId, partial);
             }
             catch (Sims3.SimIFace.ResetException) { throw; }
