@@ -14,7 +14,7 @@ namespace Ts3Fixes
     // CancelAllInteractions; the lot is refused "(retry)" until the Sim no longer holds it. No fade, no teleport, the Sim stays.
     public static partial class Fixes
     {
-        sealed class RtNc { public Sim S; public long At; public bool Sent, TimedOut, Blocked; public int Reason; public ulong Lot, HeldLot; }
+        sealed class RtNc { public Sim S; public long At; public bool Sent, TimedOut, Blocked, HeldOver; public int Reason; public ulong Lot, HeldLot; public long HeldAt; }
         static readonly Dictionary<Sim, RtNc> sRtNc = new Dictionary<Sim, RtNc>();   // bounded at 256, cleared on world reset
         static readonly int[] sRtNcN = new int[12];   // reason (route, use, tied, situation) x (blocked, cancelled, timed out)
         static bool RtNcOn() { return RtOn() && ShortcutOn("cloudedrecloudnpccancel"); }
@@ -184,9 +184,14 @@ namespace Ts3Fixes
                     try { lost = TrLost(c.S); }
                     catch (Sims3.SimIFace.ResetException) { throw; }
                     catch (Exception x) { lost = "unreadable:" + x.GetType().Name; }
-                    if (lost == null) { send.Add(c); continue; }
-                    held++;
+                    if (lost == null) { c.HeldAt = 0; send.Add(c); continue; }
+                    if (c.HeldLot != lot) c.HeldAt = 0;
                     if (c.HeldLot != lot) { c.HeldLot = lot; TrCounted(kTrNHeld, "held lot=0x" + lot.ToString("X16") + " sim=" + c.S.SimDescription.SimDescriptionId + " " + RcSimName(c.S) + " reason=npc-cancel interaction=" + lost); }
+                    long since = RecloudCore.NpcHeldSince(c.HeldAt, now);
+                    if (since != c.HeldAt) { c.HeldAt = since; c.HeldOver = false; }
+                    if (!RecloudCore.NpcHeldOver(since, now)) { held++; continue; }
+                    late++;   // past the ceiling: as timed out, nobody is cancelled and the lot is not asked again at once
+                    if (!c.HeldOver) { c.HeldOver = true; RtNcCount(c, 2, "held over ceiling"); }
                 }
             }
             if (late == 0 && held == 0)

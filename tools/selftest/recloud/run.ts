@@ -630,6 +630,7 @@ console.log(`recloud wiring: ${WIRING.length} call sites ok, ${WIRING.length} mu
     ['trip resume: no keeper cancel for a held trip', 'CloudedRecloud.cs', '(TrHeld(x.S, lot.LotId) || !TrCapture(x.S, lot.LotId))) continue;\n                try', '(!TrCapture(x.S, lot.LotId))) continue;\n                try'],
     ['trip resume: a re-cloud route cancel that threw is forgotten', 'CloudedRecloud.cs', 'catch (Exception) { TrForget(x.S); }\r\n                    sRcRouteCancel', 'catch (Exception) { }\r\n                    sRcRouteCancel'],
     ['trip resume: a keeper cancel that threw is forgotten', 'CloudedRecloud.cs', 'catch (Exception) { TrForget(x.S); }\r\n                sRcRouteCancel', 'catch (Exception) { }\r\n                sRcRouteCancel'],
+    ['npc cancel: a held Sim has a ceiling', 'CloudedRecloudNpcCancel.cs', 'if (!RecloudCore.NpcHeldOver(since, now)) { held++; continue; }', 'held++; continue;'],
     ['tied resume: held time wired', 'CloudedRecloudNpcCancel.cs', 'RecloudCore.TripUnhold(t, sTrHeld, now);', ''],
     ['route cancel: off by switch', 'CloudedRecloudRouteCancel.cs', 'if (!ShortcutOn("cloudedrecloudroutecancel")) return false;', ''],
     ['route cancel: household, selected and unknown refused', 'CloudedRecloudRouteCancel.cs', 'if (UdPlayer(s) || s.SimDescription == null ||', 'if ('],
