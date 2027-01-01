@@ -134,6 +134,16 @@ namespace Ts3Fixes
         {
             public ScriptExecuteType InitHook(bool postLoad)
             {
+                AbqInit(this);  // docs/12574: a kind of object the world gains (AbsentQuery.cs)
+                ScriptExecuteType t = InitOrig(postLoad);
+                if (sDrPins.Count > 0) try { sDrPins.Attach(Simulator.CurrentTask.Value, ObjectId.Value); } catch (Exception) { PatchCounters()[410]++; }
+                DrPlInit(this);
+                SdiUrnInit(this);  // docs/359: urnstones the world gains (SimDescIndex.cs)
+                return t;
+            }
+            // the body released in v0.3.7, for saves with a task asleep in it
+            public ScriptExecuteType InitHook_v037(bool postLoad)
+            {
                 ScriptExecuteType t = InitOrig(postLoad);
                 if (sDrPins.Count > 0) try { sDrPins.Attach(Simulator.CurrentTask.Value, ObjectId.Value); } catch (Exception) { PatchCounters()[410]++; }
                 DrPlInit(this);
