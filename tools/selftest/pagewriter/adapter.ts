@@ -148,6 +148,7 @@ if (process.argv.includes('--mutate') && !bad) {
     ['compare skipped', 'if (!mNamed)\n', 'if (!mNamed && (mNamed = true) && false)\n'],
     ['check without the compare', 'if (!mNamed) return No(PwEvent.Differs, "check statics-not-compared");', ''],
     ['records of the seal unchecked', 'else if (no == null) no = Untyped();', ''],
+    ['doors not read again', 'return No(PwEvent.Differs, "doors-changed");', '{ }'],
     ['type rule gone', 'if (!P.Proven(o.GetType())) return', 'if (false) return'],
     ['shadow gated by type', 'if (!Shadow) foreach', 'foreach'],
     ['no take gated by type', 'if (!Shadow) foreach', 'if (Shadow) foreach'],

@@ -299,6 +299,7 @@ static class T
 
         p = new Port(); p.SeedTwice = true; y = Run(p); Ok(y.Result == "written" && p.LastWas.Length == 3 && p.LastWas[1] == 8 && p.LastWas[0] == 7, "a second write stamps its record again");
         p = new Port(); p.List = "pagewriter-keep 1 x 1\nSystem.String"; p.Late = new Random(1); y = Run(p); Ok(y.Result == "stays" && !p.Out && Last(p).Contains("type-unproven System.Random"), "a record the seal adds is checked too " + Last(p));
+        p = new Port(); p.InRelease = delegate { p.DoorA = 11; }; y = Run(p); Ok(y.Result == "stays" && !p.Out && Last(p).Contains("doors-changed"), "a door changed since the open " + Last(p));
         p = new Port(); p.DetachRc = 0; y = Run(p); Ok(y.Result == "half" && p.Halves == 1 && !p.Calls.Contains("drop") && Last(p).Contains("changed-before-detach"), "changed before detach");
         p = new Port(); p.DetachThrows = true; y = Run(p); Ok(y.Result == "half" && p.Halves == 1 && p.Calls.FindAll(delegate(string s) { return s == "detach"; }).Count == 1 && !p.Calls.Contains("drop"), "a detach that threw is not run again");
         p = new Port(); p.DropRc = -1; y = Run(p); Ok(y.Result == "half" && p.Halves == 1, "failed drop");

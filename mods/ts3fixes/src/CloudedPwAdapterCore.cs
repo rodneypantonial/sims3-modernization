@@ -292,7 +292,11 @@ namespace Ts3Fixes
         public PwEvent Confirm(ulong lot)
         {
             string no = P.ConfirmGate(lot);
-            return no != null ? No(PwEvent.Refused, no) : Final(lot, true);   // same call as Check (PwCore.OneCall): nothing yields between them
+            if (no != null) return No(PwEvent.Refused, no);
+            byte[] doors = new byte[24];   // read at the open, many frames ago
+            int d = P.Doors(lot, doors);
+            if (d < 0 || BitConverter.ToString(d == 0 ? new byte[0] : doors) != BitConverter.ToString(mDoors ?? new byte[0])) return No(PwEvent.Differs, "doors-changed");
+            return Final(lot, true);   // same call as Check (PwCore.OneCall): nothing yields between them
         }
 
         public PwEvent Swap(int take, ulong lot) { return P.Swap(take, lot, mSnap) ? PwEvent.Done : No(PwEvent.Fail, "swap"); }
