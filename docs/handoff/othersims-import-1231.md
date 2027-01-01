@@ -9,7 +9,7 @@ No game run, gate, push or selftest-all. WIP: the imported selftests have no rec
   save-matrix.ts, repro.ts, repro-loop.ts, verdict.ts, precheck.ts, proven-fixes.txt merged 3-way. tools/swap-stack-audit.ts merged.
   Queue pins are old packages: repin before any run. No queue was dry-run.
 - docs: missing handoffs and results taken; PR additions merged into the differing docs; fix-ledger +11 rows; builds.json +9 rows
-  (only packages a lane queue names). docs/51: two lines added to section 885, section 886 added.
+  (only packages a lane queue names). docs/51: two lines added to section 890, section 886 added.
 
 ## Left for the next agent
 1. Run every `tools/selftest/*/run.ts` imported here, then cloudscope, othersims, othersims-mover, recloud, recloudtrigger, reprostep,

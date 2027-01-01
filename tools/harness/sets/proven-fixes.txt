@@ -681,8 +681,6 @@ reachmemofirehh
 # by 10aa36bc4f (Rodney 12-24: all clouding and far-Sim switches are ON for the preview), so no longer listed; none has run in game, so none is in the set.
 # recreatelostsim (DesimSave.cs DsRecreate: a failed repair builds the Sim again), default off, NOT RUN in game:
 #   recreatelostsim
-# docs/12387 cloudedvisitorclear (CloudedVisitorClear.cs, 2026-12-29): far lots held only by visitors, default off, not proven in game yet:
-#   cloudedvisitorclear
 # docs/12387 cloudedvisitorcount (CloudedVisitorCount.cs): measurement only, read-only count, test only:
 #   cloudedvisitorcount
 # owprobespawn (docs/2075, fix/owprobespawn-1212), default off, built from code 2026-12-12, not yet run in game: spawn-spot probes EA plans with the selected Sim hidden from NRaas Overwatch:
