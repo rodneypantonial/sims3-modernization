@@ -2301,7 +2301,7 @@ namespace Ts3Fixes
                     pl.Record = delegate { return RcDropFacts(id, lot, vector, kept, before, pose, fieldRefs); };
                     pl.Rows = delegate (RcSlice s) { s.Same = s.Same && !RecloudCore.SavePageIn(CloudedIc.PagedState(Lo(id), Hi(id))); s.Stepped = stepped; RcDropRecord(s, rkDrop, null, null, "own-page"); s.Drop = rkDrop; RcDropDue(s); RcDropOut(s, rkDrop); };
                     pl.Gates = delegate { if (part) return "partial-lot"; ohSeen.Write = true; int pr = RtGameOp(id) ? RtRingGate(lot, CloudedCore.kCloudable) : CloudedCore.kCloudable; return RcStale(id, vector, swGen) ?? FlRefusal(lot) ?? (pr == CloudedCore.kCloudable ? null : CloudedCore.Name(pr)) ?? OhRefusal(lot, rkDrop, kept, ohSeen) ?? RcTaskRefusal(id, kinds, sHsKeepPort.ContainsKey(id) ? rkKept : null); };
-                    pl.Release = delegate { return RcIdsStale(id, ci, 0) ?? RcOwnRecheck(id, lot, vector, pageVec, page, kinds) ?? RhRecloudGate(lot) ?? AcRefusal(lot) ?? CiOutGate(lot, ci); };   // Release, Confirm and Swap are one call: nothing yields between this and the row
+                    pl.Release = delegate { return RcIdsStale(id, ci, 0) ?? RcOwnRecheck(id, lot, vector, pageVec, page, kinds) ?? RhRecloudGate(lot) ?? AcRefusal(lot) ?? RtStay(id, RtNpcHold(lot)) ?? CiOutGate(lot, ci); };   // Release, Confirm and Swap are one call: nothing yields between this and the row
                     pl.Confirm = delegate { return AcRunning(lot, vector); };
                     string pw = PwBegin(pl);
                     if (pw == null) { while (PwStep()) yield return true; pw = sPwPlay.Result; }
@@ -2695,7 +2695,13 @@ namespace Ts3Fixes
         // handles, so EA refuses the binds: a real short load (docs/handoff/short-pagein-rootcause-1213.md "Forced repro")
         static ulong sRcRace;
         // reported as stuck and still pending: out of the sliced queue, where it would hold back every other lot
-        static bool RcDropStuck(ulong id) { RcLot r; return sRcLots.TryGetValue(id, out r) && r.PendTold && RcDropPending(id); }
+        static bool RcDropStuck(ulong id)
+        {
+#if TS3_PAGEWRITER
+            if (PwStuck(id)) return true;
+#endif
+            RcLot r; return sRcLots.TryGetValue(id, out r) && r.PendTold && RcDropPending(id);
+        }
         // report only: the handles of a dropped lot are gone, the page-in that waited for them may go ([9340] waits, [9341] longest ms).
         // The wait runs from the first ask that found a handle to the first ask that found none
         static void RcDropWaited(RcLot r, long us)

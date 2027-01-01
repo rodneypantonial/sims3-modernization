@@ -39,8 +39,9 @@ const pins: Pin[] = [
   ['nothing before the row', (_, p) => { const b = body(p, 'public bool Swap('); const row = b.indexOf('if (!PwPackNat.Row(take, lot)) throw'), kid = b.indexOf('PwCheckCore.HasKid(snap,');
     return kid >= 0 && kid < row && b.indexOf('L.Rows(s);') > row && b.indexOf('mOut[lot] = s;') > kid && b.indexOf('mOut[lot] = s;') < row; }, 'if (!PwPackNat.Row(take, lot)) throw new InvalidOperationException("row refused");\n                    L.Rows(s);', 'L.Rows(s);\n                if (!PwPackNat.Row(take, lot)) return false;\n                try\n                {', 'p'],
   ['moved child refuses', (_, p) => /if \(!PwCheckCore\.HasKid\(snap, [^\n]*\n\s*\{\n[^\n]*\n\s*return false;/.test(p), 'id=" + k.Item.ObjectId.Value.ToString("X16"));\n                        return false;', 'id=");', 'p'],
-  ['gap armed', (_, p) => p.includes('RcSliceTimers(s); s.GapKept = RcLayout(s.Kept); s.GapIds = RcGapIds(s);'), 's.GapIds = RcGapIds(s);', '', 'p'],
-  ['Global hold off for the alarm capture', (_, p) => p.includes('FpoGlobalRelease(s.Id, true); RcSliceTimers(s);'), 'FpoGlobalRelease(s.Id, true); ', '', 'p'],
+  ['gap armed', (_, p) => p.includes('s.GapTimers = AcStamp(s.Lot, s.Drop); s.GapIds = RcGapIds(s);'), 's.GapIds = RcGapIds(s);', '', 'p'],
+  ['timers stamped at the swap', (_, p) => p.includes('s.GapTimers = AcStamp(s.Lot, s.Drop);'), 's.GapTimers = AcStamp(s.Lot, s.Drop); ', '', 'p'],
+  ['timers not taken before the detach', (_, p) => !/RcSliceTimers|FpoGlobalRelease|AcCapture/.test(body(p, 'public bool Swap(') || p), 's.GapTimers = AcStamp(', 'RcSliceTimers(s); s.GapTimers = AcStamp(', 'p'],
   ['seal census leaves the drop list alone', (_, p) => p.includes('RcCensus(lot, null);'), 'RcCensus(lot, null);', 'RcCensus(lot, L.Vector);', 'p'],
   ['own drop running: released refs stay out', r => body(r, 'static void CiOutEnd(').includes('if (PwDropping(id)) return;'), 'if (PwDropping(id)) return;', '', 'r'],
   ['own drop running: a page-in waits', r => body(r, 'static bool RcDropPending(').includes('if (PwBlocks(id)) return true;'), 'if (PwBlocks(id)) return true;', '', 'r'],
@@ -55,15 +56,19 @@ const pins: Pin[] = [
   ['shadow: off means off', (_, p) => p.includes('if (!ShortcutOn("cloudedownpageshadow")) return false;') && p.includes('return !ShortcutOn("cloudedownpage");'), 'return !ShortcutOn("cloudedownpage");', 'return true;', 'p'],
   ['counted seal for the shadow port only', (_, p) => p.includes('return PwNat.Seal(take); }, Shadow || kSealCounted);') && p.includes('const bool kSealCounted = false;') && p.split('.Shadow = true').length === 2, 'const bool kSealCounted = false;', 'const bool kSealCounted = true;', 'p'],
   ['a page-in finishes our own drop', r => body(r, 'static bool RcSliceFlush(').includes('if (PwFlush(id)) return true;'), 'if (PwFlush(id)) return true;', '', 'r'],
-  ['a booking that throws stops no page-in', (_, p) => p.includes('catch (Exception) { mUnbooked[lot] = true; throw; }') && p.includes('return Dropping(lot) && !mUnbooked.ContainsKey(lot);'), 'mUnbooked[lot] = true; throw;', 'throw;', 'p'],
+  ['unbooked: a page-in waits for the entry', (_, p) => p.includes('return Dropping(lot) && !(mUnbooked.ContainsKey(lot) && RcIsOut(lot));'), ' && RcIsOut(lot));', ');', 'p'],
+  ['unbooked: the first throw counts', (_, p) => p.includes('catch (Exception) { if (!mUnbooked.ContainsKey(lot)) mUnbooked[lot] = Live; throw; }'), 'if (!mUnbooked.ContainsKey(lot)) mUnbooked', 'mUnbooked', 'p'],
+  ['unbooked: the wait has a limit', (_, p) => p.includes('mUnbooked.TryGetValue(lot, out t) && Live - t >= RecloudCore.kDropStuckUs && Blocks(lot);'), 'Live - t >= RecloudCore.kDropStuckUs && ', 'false && ', 'p'],
+  ['unbooked past the limit: trips and other lots go on', r => body(r, 'static bool RcDropStuck(').includes('if (PwStuck(id)) return true;'), 'if (PwStuck(id)) return true;', '', 'r'],
   ['paged in: nothing left to book', (_, p) => p.includes('public void Whole(ulong lot) { mOut.Remove(lot); mUnbooked.Remove(lot); }') && p.includes('if (sPwPort != null) sPwPort.Whole(lot);'), 'if (sPwPort != null) sPwPort.Whole(lot);', '', 'p'],
   ['take cap under the freeze cap', r => Number(/kTakeMs = (\d+)/.exec(r)?.[1]) * 1000 < Number(/long kCapUs = (\d+)L/.exec(r)?.[1]), 'kTakeMs = 25000', 'kTakeMs = 60000', 'r'],
   ['a cancel from the drive keeps its reason', r => /why = why \?\? late;\n\s*PwLeave\(id, why\);[^\n]*\n\s*FpoFClear\(\);/.test(r), 'PwLeave(id, why);   // before', '// before', 'r'],
   ['record threw: refused', (_, p) => p.includes('return "drop-record-threw";'), 'return "drop-record-threw";', 'return null;', 'p'],
   ...([['same-ids census', 'if (!FrozenPageOutCore.SameIds(vector, now)) { MgMovedNote(id);', 'if (false) { MgMovedNote(id);'],
     ['page recheck', 'return RcPageRecheck(pageVec, all, page) ?? ', 'return '], ['pet settle', ' ?? RcPetSettle(id, lot);\n', ';\n'],
-    ['commit tests before the release', 'RcOwnRecheck(id, lot, vector, pageVec, page, kinds) ?? ', ''], ['alarm refusal', 'AcRefusal(lot) ?? CiOutGate(lot, ci); };', 'CiOutGate(lot, ci); };']] as const).map(([n, a, b]): Pin =>
-    [`own path: ${n}`, r => { const c = body(r, 'static string RcOwnRecheck('); return r.includes('pl.Release = delegate { return RcIdsStale(id, ci, 0) ?? RcOwnRecheck(id, lot, vector, pageVec, page, kinds) ?? RhRecloudGate(lot) ?? AcRefusal(lot) ?? CiOutGate(lot, ci); };')
+    ['commit tests before the release', 'RcOwnRecheck(id, lot, vector, pageVec, page, kinds) ?? ', ''], ['alarm refusal', 'AcRefusal(lot) ?? RtStay(id, RtNpcHold(lot)) ?? CiOutGate(lot, ci); };', 'RtStay(id, RtNpcHold(lot)) ?? CiOutGate(lot, ci); };'],
+    ['a Sim that set off during the take', 'RtStay(id, RtNpcHold(lot)) ?? CiOutGate(lot, ci); };', 'CiOutGate(lot, ci); };']] as const).map(([n, a, b]): Pin =>
+    [`own path: ${n}`, r => { const c = body(r, 'static string RcOwnRecheck('); return r.includes('pl.Release = delegate { return RcIdsStale(id, ci, 0) ?? RcOwnRecheck(id, lot, vector, pageVec, page, kinds) ?? RhRecloudGate(lot) ?? AcRefusal(lot) ?? RtStay(id, RtNpcHold(lot)) ?? CiOutGate(lot, ci); };')
       && c.includes('if (!FrozenPageOutCore.SameIds(vector, now)) { MgMovedNote(id); return ') && c.includes('return RcPageRecheck(pageVec, all, page) ?? RcPetSettle(id, lot);'); }, a, b, 'r']),
 ];
 const wires: [string, boolean][] = [

@@ -196,6 +196,8 @@ static partial class P
                 if (k == 0 || k > 5) Chk(Done == 0 && Captured == 2 && Books == 0, "no timer of the lot changed: goes out, case " + k + by);
                 else Chk(Kept(s) && Answer.EndsWith("(retry)"), "timer fired, owner-less fired, added, moved, lot timer gone: cancel, case " + k + by);
             }
+            s = New(false); s.GapTimers = null; Go(s, v);
+            Chk(Kept(s) && Captured == 0 && Answer.EndsWith("(retry)"), "ids but no timer stamp: cancel, nothing captured" + by);
             s = New(true); IdleThrows = true; Go(s, v);
             Chk(Kept(s) && Answer.StartsWith("recloud: FAIL gap cancel threw"), "throw after the row's end: the lot stays in, not booked out" + by);
             s = New(true); IdsThrow = true; Go(s, v);
