@@ -596,7 +596,8 @@ console.log(`recloud wiring: ${WIRING.length} call sites ok, ${WIRING.length} mu
     ['npc cancel: a trip that cannot be pushed again is not cancelled', 'CloudedRecloudNpcCancel.cs', 'if (lost == null) { c.HeldAt = 0; send.Add(c); continue; }', 'if (true) { c.HeldAt = 0; send.Add(c); continue; }'],
     ['npc cancel: one held Sim means nobody is cancelled', 'CloudedRecloudNpcCancel.cs', 'if (late == 0 && held == 0)', 'if (late == 0)'],
     ['npc cancel: a Sim its id does not find keeps the refusal', 'CloudedRecloudNpcCancel.cs', 'if (c.S != s) return null;', ''],
-    ['npc cancel: an unreadable queue holds', 'CloudedRecloudNpcCancel.cs', 'catch (Exception x) { lost = "unreadable:" + x.GetType().Name; }', 'catch (Exception x) { lost = null; }'],
+    ['npc cancel: an unreadable queue holds', 'CloudedRecloudNpcCancel.cs', 'catch (Exception x) { lost = "unreadable:" + x.GetType().Name; }\n                    if (lost == null) { c.HeldAt = 0;', 'catch (Exception x) { lost = null; }\n                    if (lost == null) { c.HeldAt = 0;'],
+    ['trip resume: an unreadable queue holds the route cancel', 'CloudedRecloudNpcCancel.cs', 'catch (Exception x) { lost = "unreadable:" + x.GetType().Name; }\n            if (lost == null) return false;', 'catch (Exception x) { lost = null; }\n            if (lost == null) return false;'],
     ['npc cancel: a held lot is asked again', 'CloudedRecloudNpcCancel.cs', '(sent + wait + held > 0 ? " (retry)" : "")', '(sent + wait > 0 ? " (retry)" : "")'],
     ['npc cancel: a change of lot keeps the held clock', 'CloudedRecloudNpcCancel.cs', 'send.Add(c); continue; }\n                    if (c.HeldLot != lot) { c.HeldLot = lot;', 'send.Add(c); continue; }\n                    if (c.HeldLot != lot) c.HeldAt = 0;'],
     ['npc cancel: the last held time is noted', 'CloudedRecloudNpcCancel.cs', 'c.HeldSeen = now;', ''],
@@ -714,9 +715,10 @@ console.log(`recloud wiring: ${WIRING.length} call sites ok, ${WIRING.length} mu
     if (/sRcJob = (sEvrJob = )?"recloud/.test(src(f))) { console.log(`FAIL wiring: rc1219 ${f} starts a recloud job outside RcBegin`); w2bad++; }
   for (const [name, f, must, mut] of W2) {
     const norm = (x: string) => x.split(String.fromCharCode(13)).join('');
-    if (!norm(src(f)).includes(norm(must))) { console.log(`FAIL wiring: ${name}`); w2bad++; }
-    void mut;
+    const ok = (x: string) => x.includes(norm(must)), text = norm(src(f));
+    if (!ok(text)) { console.log(`FAIL wiring: ${name}`); w2bad++; continue; }
+    if (ok(text.replace(norm(must), () => norm(mut)))) { console.log(`FAIL wiring mutation not caught: ${name}`); w2bad++; }
   }
   if (w2bad) process.exit(1);
-  console.log(`recloud wiring 1209: ${W2.length} call sites pinned (text presence; the replacement column is what a regression looks like)`);
+  console.log(`recloud wiring 1209: ${W2.length} call sites ok, ${W2.length} mutations caught`);
 }
