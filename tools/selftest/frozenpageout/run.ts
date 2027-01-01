@@ -143,6 +143,7 @@ function pins(s: Record<string, string>, xml: string): string[] {
   need(/if \(rn\[0\] > 0\) \{ vector\.Clear\(\); before = RcCensus\(id, vector\); RkTrim\(id, vector\); pose = RcPose\(id, RkOn\(id\) \? sRkKeep : null\); fieldRefs = RcRefs\(vector\); FpoGlobalHold\(vector\); \}/.test(iter) && /if \(rw\[0\] != null\)[\s\S]*?yield break;/.test(iter), 'S3: a reset reads the census again, a refusal ends the op');
   need(iter.includes('sl.Stepped = stepped;') && /static void RcSliceTimers\(RcSlice s\)\s*\{\s*FpoGlobalRelease\(s\.Id, true\);[^\n]*\r?\n\s*AcCapture\(s\.Lot, s\.Id, s\.Drop\);[^\n]*\r?\n\s*if \(s\.Stepped\) FpoGlobalRehold\(s\.Id\);/.test(rc) && rc.indexOf('RcSliceTimers(s);') < rc.indexOf('MrpMark(lot, s.Id, true)'), 'S3: the Global hold goes on right after AcCapture (stepped only)');
   need(/FpoGlobalEnd[\s\S]*?else if \(sFpoHeldState == 1\) FpoGlobalShift\(FrozenPageOutCore\.GlobalRelease\(dt, FrozenPageOutCore\.kGlobalHoldTicks, false\), dtPart\);/.test(fp), 'S3: the drop end gives a survivor hold plus the frozen time back');
+  need(iter.includes('ShortcutOn("cloudedrecloudgapdetach")) { FpoGlobalRehold(id); sl.GapKept = '), 'the Global hold goes on before the gap to the detach');
   need(/static void FpoGlobalRehold\(ulong id\)\s*\{\s*if \(sFpoHeldState != 2 \|\| !FpoFrozen\(id\)\) return;/.test(fp), 'S3: rehold only after the release, only for the frozen lot');
   const sc = fp.slice(fp.indexOf('static string FpoResetScan('), fp.indexOf('static IEnumerator<bool> FpoResetIter('));
   need(sc.indexOf('if (IsPlayerSim(u)) { c[kFpo + 22]++; return FrozenPageOutCore.HouseholdUser') > 0 && sc.indexOf('IsPlayerSim(u)') < sc.indexOf('CancelAllInteractions') && sc.indexOf('IsPlayerSim(u)') < sc.indexOf('UdFade(u)'), 'S3: a household / selected / unknown-scope user refuses the pass before any cancel or fade');
@@ -459,7 +460,7 @@ if (MUTATE) {
     ['CloudedRecloud.cs', 'slice throw keeps the freeze', 'if (!s.GapIn) { sRcDamaged = true; RcDropThrew(s, x); } FpoRelease(s.Id); r = "recloud: FAIL slice threw ', 'sRcDamaged = true; RcDropThrew(s, x); r = "recloud: FAIL slice threw '],
     ['CloudedRecloud.cs', 'world reset keeps the freeze', 'FpoReset(); sRcLots.Clear();', 'sRcLots.Clear();'],
     ['Instantiator.cs', 'switch default off', 'kCloudedFrozenPageOut = true;', 'kCloudedFrozenPageOut = false;'],
-    ['CloudedRecloud.cs', 'census guard dropped', 'if (!FrozenPageOutCore.SameIds(vector, now))', 'if (false)'],
+    ['CloudedRecloud.cs', 'census guard dropped', 'if (!FrozenPageOutCore.SameIds(vector, now))   // the freeze held the lot', 'if (false)   // the freeze held the lot'],
     ['CloudedRecloud.cs', 'RcStep never drives F', 'r = inF ? FpoFDrive() : RcRun(op);', 'r = RcRun(op);'],
     ['CloudedRecloud.cs', 'job dropped while F pends', 'if (sRcSlice == null && sFpoIt == null) sRcJob = null;', 'if (sRcSlice == null) sRcJob = null;'],
     ['CloudedRecloud.cs', 'flush lot does not cancel F', 'FpoFCancel(l.LotId, why); if (sRcSlice', 'if (sRcSlice'],
@@ -482,7 +483,7 @@ if (MUTATE) {
     ['CloudedFrozenPageOut.cs', 'household user treated as NPC', 'FrozenPageOutCore.UserStep(false, !TownieUnseen(u, null)', 'FrozenPageOutCore.UserStep(IsPlayerSim(u) && false, !TownieUnseen(u, null)'],
     ['CloudedFrozenPageOut.cs', 'no rescan after the cancel', 'try { refuse = FpoResetScan(lot, vector, todo, true); }', 'try { }'],
     ['CloudedFrozenPageOut.cs', 'cancel without the switch', 'if (!cut && RtOurs', 'if (false && RtOurs'],
-    ['CloudedRecloud.cs', 'gap leaves the Global timers running', 'sl.GapIds = RcLotIds(id); if (stepped) FpoGlobalRehold(id);', 'sl.GapIds = RcLotIds(id);'],
+    ['CloudedRecloud.cs', 'gap leaves the Global timers running', '{ FpoGlobalRehold(id); sl.GapKept = ', '{ sl.GapKept = '],
     ['CloudedFrozenPageOut.cs', 'exclusion list unused', 'if (FrozenPageOutCore.ResetExcluded(FpoTypeNames(g), thr)) {', 'if (false) {'],
     ['CloudedFrozenPageOut.cs', 'exclusion before the user wait', 'if (wait > 0) return FrozenPageOutCore.UsersWait(wait);', ''],
     ['CloudedFrozenPageOut.cs', 'Sims are reset objects', 'g == null || g is Sim || g.HasBeenDestroyed || !FpoBusy(g)', 'g == null || g.HasBeenDestroyed || !FpoBusy(g)'],
