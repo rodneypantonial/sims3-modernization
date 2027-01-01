@@ -323,7 +323,7 @@ namespace Ts3Fixes
             catch (Exception x)
             {
                 ulong key = SimKey(s);
-                int n = RecloudCore.TrThrew(sTrThrew, key, CbNowUs());
+                int n = RecloudCore.TrThrew(sTrThrew, key, lot, CbNowUs());
                 if (!RecloudCore.TrCaptureGiveUp(n)) { TrLine("capture threw " + x.GetType().Name); return false; }   // no capture, no cancel: the lot waits
                 // it keeps throwing: cancel without a trip, else the lot waits for good
                 TrForget(s);

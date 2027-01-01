@@ -1557,14 +1557,15 @@ namespace Ts3Fixes
         public static bool NpcHeldOver(long since, long now) { return now - since >= kNcHeldUs; }
         public const int kTrCaptureTries = 3;
         public static bool TrCaptureGiveUp(int throws) { return throws >= kTrCaptureTries; }
-        // throws of one Sim ({ count, last throw }) count together only within kTrThrewUs of each other; at most 256 Sims
+        // throws of one Sim ({ count, last throw, lot }) count together only on one lot and within kTrThrewUs of each other; at most 256 Sims
         public const long kTrThrewUs = 600000000L;
-        public static int TrThrew(Dictionary<ulong, long[]> t, ulong id, long now)
+        public static int TrThrew(Dictionary<ulong, long[]> t, ulong id, ulong lot, long now)
         {
             long[] v;
-            if (!t.TryGetValue(id, out v)) { if (t.Count >= 256) t.Clear(); t[id] = v = new long[2]; }
-            if (now - v[1] >= kTrThrewUs) v[0] = 0;
+            if (!t.TryGetValue(id, out v)) { if (t.Count >= 256) t.Clear(); t[id] = v = new long[3]; }
+            if (now - v[1] >= kTrThrewUs || v[2] != (long)lot) v[0] = 0;
             v[1] = now;
+            v[2] = (long)lot;
             return (int)++v[0];
         }
         // cloudedrecloudroutecancel: sent = cancels of this Sim for this lot; after kRxMax of them it holds the lot for kRxHoldUs

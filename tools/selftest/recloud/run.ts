@@ -426,7 +426,9 @@ MUTATIONS.push(
   ['trip retry: a pause is not given back twice', 'if (r.Seen != 0) r.Seen = TripUnheld(r.Seen, heldSinceUs, nowUs);', ''],
 );
 MUTATIONS.push(
-  ['trip capture: old throws are forgotten', 'if (now - v[1] >= kTrThrewUs) v[0] = 0;', ''],
+  ['trip capture: old throws are forgotten', 'if (now - v[1] >= kTrThrewUs || v[2] != (long)lot) v[0] = 0;', ''],
+  ['trip capture: another lot starts again', ' || v[2] != (long)lot', ''],
+  ['trip capture: the lot is noted', 'v[2] = (long)lot;', ''],
   ['trip capture: the last throw is noted', 'v[1] = now;', ''],
   ['trip capture: the throw table is bounded', 'if (t.Count >= 256) t.Clear(); ', ''],
 );
@@ -652,7 +654,8 @@ console.log(`recloud wiring: ${WIRING.length} call sites ok, ${WIRING.length} mu
     ['npc cancel: a full table is not purged per NPC', 'CloudedRecloudNpcCancel.cs', 'if (now - sRtNcFullAt < 1000000L) return false;', ''],
     ['npc cancel: a purge that frees nothing is noted', 'CloudedRecloudNpcCancel.cs', 'sRtNcFullAt = now;', ''],
     ['npc cancel: one Sim lookup per entry', 'CloudedRecloudNpcCancel.cs', 'Sim s = who[c];', 'Sim s = c.S;'],
-    ['trip capture: throws age out', 'CloudedRecloudNpcCancel.cs', 'int n = RecloudCore.TrThrew(sTrThrew, key, CbNowUs());', 'int n = RecloudCore.TrThrew(sTrThrew, key, 0);'],
+    ['trip capture: throws age out', 'CloudedRecloudNpcCancel.cs', 'int n = RecloudCore.TrThrew(sTrThrew, key, lot, CbNowUs());', 'int n = RecloudCore.TrThrew(sTrThrew, key, lot, 0);'],
+    ['trip capture: a world reset forgets the throws', 'CloudedRecloudNpcCancel.cs', 'sTrThrew.Clear(); ', ''],
     ['statics steps: the field scan is sliced, and only a finished list is read', 'CloudedRecloud.cs', 'while ((fields = RcStaticFields(RecloudCore.kSliceBudgetUs)) == null) yield return read;', 'fields = RcStaticFields();'],
     ['npc cancel: a held Sim has a ceiling', 'CloudedRecloudNpcCancel.cs', 'if (!RecloudCore.NpcHeldOver(since, now)) { held++; continue; }', 'held++; continue;'],
     ['tied resume: held time wired', 'CloudedRecloudNpcCancel.cs', 'RecloudCore.TripUnhold(t, sTrHeld, now);', ''],

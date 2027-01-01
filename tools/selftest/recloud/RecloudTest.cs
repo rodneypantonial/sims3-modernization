@@ -1103,9 +1103,10 @@ static class RecloudTest
         Chk(!RecloudCore.TrCaptureGiveUp(2) && RecloudCore.TrCaptureGiveUp(3) && RecloudCore.TrCaptureGiveUp(4), "trip capture: gives up at the third throw");
         {
             var th = new System.Collections.Generic.Dictionary<ulong, long[]>();
-            Chk(RecloudCore.TrThrew(th, 1, 5) == 1 && RecloudCore.TrThrew(th, 1, 6) == 2 && RecloudCore.TrThrew(th, 2, 7) == 1, "trip capture: throws counted per Sim");
-            Chk(RecloudCore.TrThrew(th, 1, 600000005L) == 3 && RecloudCore.TrThrew(th, 1, 1200000005L) == 1, "trip capture: a throw 10 minutes after the last starts again");
-            for (ulong i = 3; i <= 257; i++) RecloudCore.TrThrew(th, i, 8);
+            Chk(RecloudCore.TrThrew(th, 1, 9, 5) == 1 && RecloudCore.TrThrew(th, 1, 9, 6) == 2 && RecloudCore.TrThrew(th, 2, 9, 7) == 1, "trip capture: throws counted per Sim");
+            Chk(RecloudCore.TrThrew(th, 1, 9, 600000005L) == 3 && RecloudCore.TrThrew(th, 1, 9, 1200000005L) == 1, "trip capture: a throw 10 minutes after the last starts again");
+            Chk(RecloudCore.TrThrew(th, 2, 10, 8) == 1 && RecloudCore.TrThrew(th, 2, 10, 9) == 2, "trip capture: a throw on another lot starts again");
+            for (ulong i = 3; i <= 257; i++) RecloudCore.TrThrew(th, i, 9, 8);
             Chk(th.Count <= 256, "trip capture: the throw table is bounded");
         }
         // cloudedrecloudroutecancel: the limit per Sim and lot
