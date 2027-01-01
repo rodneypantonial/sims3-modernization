@@ -20,6 +20,7 @@ static volatile LONG g_p5bBody;            // the worker is inside a job body (b
 static volatile LONG g_p5bTStop, g_p5bBad, g_p5bAsks, g_p5bLivePlans;
 static volatile LONG g_p5bNeedDestroy;      // TestP5b: a lent clone run stays put until the sim has destroyed its frame's object
 static HANDLE g_p5bGo;
+static volatile LONG g_p5bLateOpen;         // one job: the body runs 200 ms before it can open its window
 static volatile LONG g_p5bProbe;           // probes left: the lent clone run stays put until the sim has made them
 static LONG g_p5bSpinUs = 3000;            // clone-run work before and after its door ask
 static int* g_p5bArgs[4];
@@ -150,6 +151,7 @@ static DWORD WINAPI P5bWorker(LPVOID) {
         QueryPerformanceCounter(&t0);
         DWORD* fo = g_p5bFrame;  // the IC frame holds the object across Route_PlanLocked
         P4LiveBegin(&j);
+        if (g_p5bLateOpen) Sleep(200);
         int* list = g_p5bArgs[0];
         list[0] = list[1] = (int)(uintptr_t)list;
         int o1 = -1;
@@ -374,6 +376,7 @@ static void TestP5b() {
         const LONG w0 = k.p5bWinUs;
         // one job per lending mode: 1 steering call (release only), then a gate-12 read and a gate-0 hit (gates)
         g_p5bProbe = i == 41 ? 1 : i == 201 ? 2 : 0;
+        g_p5bLateOpen = i == 40;  // the first lending job: the sim runs with the body started and no window yet
         InterlockedExchange(&j.state, J_QUEUED);
         SetEvent(g_p5bGo);
         bool destroyed = false;
@@ -416,6 +419,13 @@ static void TestP5b() {
                 Sleep(0);
                 continue;
             }
+            // A destroy still due: nothing that can block the sim until the lent body runs. Chosen before the window opens, a
+            // destroy waits for the job and a held-out acquire waits for the window, while the worker waits for that destroy
+            if (g_p5bNeedDestroy && ph && !destroyed && !(g_p5bWin && g_p5bBody)) {
+                Sleep(0);
+                continue;
+            }
+            if (g_p5bLateOpen && g_p5bBody) act = 31;  // forces that order: without the wait above the run hangs here
             if (probe) act = ph == 1 ? 0 : g_p5bProbe == 2 ? 16 : 22;
             if (act >= 14 && act < 16) {  // a try outside a steering frame: the worker's hold, lent out or not
                 const bool lent = g_p5bWin != 0;

@@ -94,6 +94,7 @@ static void TestPlayed() {
     auto put = [](const wchar_t* f, const char* body) {
         HANDLE h = CreateFileW(f, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
         DWORD w = 0;
+        if (h == INVALID_HANDLE_VALUE) printf("played: cannot create %ls (%lu)\n", f, GetLastError());
         assert(h != INVALID_HANDLE_VALUE && WriteFile(h, body, (DWORD)strlen(body), &w, NULL)), CloseHandle(h);
     };
     auto same = [](const wchar_t* f) { wcscpy_s(g_clLoadNhd, f), PlLine("ownsame"); assert(!g_clLoadNhd[0]); return g_plAnswer == 1; };
@@ -456,6 +457,7 @@ static void TestSimRows() {
     auto put = [](const wchar_t* f, const char* body, size_t len) {
         HANDLE h = CreateFileW(f, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
         DWORD w = 0;
+        if (h == INVALID_HANDLE_VALUE) printf("rows: cannot create %ls (%lu)\n", f, GetLastError());
         assert(h != INVALID_HANDLE_VALUE && WriteFile(h, body, (DWORD)len, &w, NULL)), CloseHandle(h);
     };
     auto ok = [](const char* l) { PlLine(l); return PlAnswer() == 1; };
