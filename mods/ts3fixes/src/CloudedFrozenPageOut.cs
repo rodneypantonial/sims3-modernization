@@ -605,7 +605,7 @@ namespace Ts3Fixes
             if (lot == null || lot.HasBeenDestroyed) return "lot-gone";
             if (FarLotExempt(lot)) return "household";   // household, selected or unknown scope arrived: the vanilla path, the lot waits
             if (sSaveBarrier || SaveInProgress()) return "save";   // decision 3: cancel, restart after the save
-            if (!GameStates.IsLiveState) return "not-live";   // asked at the start of the op only until now; each yield gives the game a turn
+            if (!GameStates.IsLiveState) return "not-live (retry)";   // asked at the start of the op only until now; each yield gives the game a turn. (retry): the second pass queues the lot again and waits for live mode
             if (!RecloudOn() || !FpoOn()) return "off";
             if (FrozenPageOutCore.TimedOut(sFpoUs, CbNowUs())) return "frozen-timeout";
             return null;

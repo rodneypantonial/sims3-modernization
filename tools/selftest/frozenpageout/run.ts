@@ -128,7 +128,7 @@ function pins(s: Record<string, string>, xml: string): string[] {
   need(rc.includes('r = inF ? FpoFDrive() : RcRun(op); if (r == null && (sRcSlice != null || sFpoIt != null))') && rc.includes('if (sRcSlice == null && sFpoIt == null) sRcJob = null;'), 'RcStep: F goes on through FpoFDrive, the job stays while F is pending');
   need(rc.includes('FpoFCancel(l.LotId, why); if (sRcSlice != null) RcSliceFlush(l.LotId, why);') && rc.includes('if (sFpoIt != null) FpoFCancel(sFpoItId, why);'), 'a reader flush cancels F (household Sim insert / run, save, quit, travel)');
   const fcw = fp.slice(fp.indexOf('static string FpoFCancelWhy()'), fp.indexOf('static void FpoFCancel('));
-  need(fcw.includes('FarLotExempt(lot)) return "household";') && fcw.includes('SaveInProgress()) return "save";') && fcw.includes('return "lot-gone";') && fcw.includes('if (!GameStates.IsLiveState) return "not-live";') && fcw.includes('TimedOut(sFpoUs, CbNowUs())) return "frozen-timeout";'), 'F cancel check: lot, household exemption re-read, save, live state, cap');
+  need(fcw.includes('FarLotExempt(lot)) return "household";') && fcw.includes('SaveInProgress()) return "save";') && fcw.includes('return "lot-gone";') && fcw.includes('if (!GameStates.IsLiveState) return "not-live (retry)";') && fcw.includes('TimedOut(sFpoUs, CbNowUs())) return "frozen-timeout";'), 'F cancel check: lot, household exemption re-read, save, live state, cap');
   const dg = fp.slice(fp.indexOf('static string FpoDropGate('), fp.indexOf('static bool FpoGate('));
   need((fp + rc).split(/\bFpoFCancelWhy\b/).length === 3 && rc.includes('if (!RecloudCore.StepRuns(sRcJob != null, RcPaused(), sSaveBarrier || SaveInProgress()))') && dg.length > 0 && !/IsLiveState|FpoFCancelWhy/.test(dg), 'the live state is asked before an F step only: no F step runs in a save, and a drop whose row is written goes on');
   need(/Drive\(sFpoIt, RtBudget\(id, FrozenPageOutCore\.kFBudgetUs\), [\s\S]*?FpoFCancelWhy, out why, out steps\)/.test(fp), 'FpoFDrive: 10 ms budget (1 ms for a triggered job, docs/416) with the cancel check');
@@ -507,7 +507,8 @@ if (MUTATE) {
     ['CloudedTeleportGate.cs', 'teleport household waits for F', 'if (FpoArriveCancel(lot, sim)) st = TgState(lot);', ''],
     ['CloudedFrozenPageOut.cs', 'F cancel ignores the household exemption', 'if (FarLotExempt(lot)) return "household";', ''],
     ['CloudedFrozenPageOut.cs', 'F cancel ignores a save', 'if (sSaveBarrier || SaveInProgress()) return "save";', ''],
-    ['CloudedFrozenPageOut.cs', 'F cancel ignores the live state', 'if (!GameStates.IsLiveState) return "not-live";', ''],
+    ['CloudedFrozenPageOut.cs', 'F cancel ignores the live state', 'if (!GameStates.IsLiveState) return "not-live (retry)";', ''],
+    ['CloudedFrozenPageOut.cs', 'a not-live cancel drops the lot from the second pass', 'if (!GameStates.IsLiveState) return "not-live (retry)";', 'if (!GameStates.IsLiveState) return "not-live";'],
     ['CloudedFrozenPageOut.cs', 'a started drop stops out of live mode', 'if (!FpoFrozen(s.Id)) return null;', 'if (!FpoFrozen(s.Id)) return null;\n            if (!GameStates.IsLiveState) return "not-live";'],
     ['CloudedFrozenPageOut.cs', 'a half-out lot goes to EA', 'if (PwBroken(id)) return', 'if (false) return'],
     ['CloudedFrozenPageOut.cs', 'a half-out lot goes to EA with the switch off', 'if (PwBroken(id)) return', 'if (PwOn() && PwBroken(id)) return'],

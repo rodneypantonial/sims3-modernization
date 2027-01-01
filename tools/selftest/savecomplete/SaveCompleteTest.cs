@@ -32,6 +32,8 @@ static class SaveCompleteTest
         Check(SaveAllCore.SecondRequeue("recloud: REFUSED frozen lot cancelled (save)", SaveAllCore.kWalkRetries - 1), "second pass: last retry");
         Check(!SaveAllCore.SecondRequeue("recloud: REFUSED frozen lot cancelled (frozen-timeout)", SaveAllCore.kWalkRetries), "second pass: retries have a limit");
         Check(!SaveAllCore.SecondRequeue("recloud: REFUSED frozen lot cancelled (household)", 0), "second pass: household not requeued");
+        Check(SaveAllCore.SecondRequeue("recloud: REFUSED frozen lot cancelled (not-live (retry))", 0), "second pass: a lot cancelled out of live mode is requeued");
+        Check(SaveAllCore.After("recloud: REFUSED frozen lot cancelled (not-live (retry))", 0, 1) == 2, "queues: a lot cancelled out of live mode is asked again");
         const string slow = "recloud: recloud refused lot=0x1: the Sim check ran out of time (retry)";
         Check(SaveAllCore.SecondRequeue(slow, 0) && !SaveAllCore.SecondRequeue(slow, SaveAllCore.kWalkRetries), "second pass: (retry) refusal requeued within the cap");
         Check(!SaveAllCore.SecondRequeue("recloud: recloud refused lot=0x1: a household lives here", 0), "second pass: final refusal stays final");
