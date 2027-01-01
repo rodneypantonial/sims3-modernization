@@ -653,7 +653,8 @@ static void TestSatbLog() {
     HANDLE th = CreateThread(NULL, 0, SatbTestReader, NULL, 0, NULL);
     unsigned x = 777;
     LONG stores = 0;
-    for (int job = 0; job < 200; job++) {
+    // more jobs until the reader has read: on a loaded machine its thread can start after 200 jobs (0 reads once, 01-01)
+    for (int job = 0; job < 200 || (g_sbReads <= 1000 && job < 20000); job++) {
         InterlockedExchange(&g_sbPause, 1);  // no reader during a reset, as in the game (the worker is idle at a cut)
         while (!g_sbIdle) YieldProcessor();
         SatbReset();
