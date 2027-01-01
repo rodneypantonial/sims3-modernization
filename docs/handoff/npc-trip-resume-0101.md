@@ -38,7 +38,7 @@ Branch `feature/npc-trip-resume-0101` (from `7b290a108c`). Extends `docs/handoff
 
 ## Built: pending trips kept over save and load (not tested in game)
 
-Owner `trip` in the per-save row store, key = SimDescriptionId, values `[2, dest lot, clouded lot, wasOut, time left us, refused before, destination wait used us]` (version 1 rows of earlier test builds are removed at load). Codec, restore decision and row set (cap 40): `RecloudCore.cs`; wiring: `CloudedRecloudNpcCancel.cs` (`TrRestore`, `TrDrop`, `TrWorldReset`). No native change, no new switch.
+Owner `trip` in the per-save row store, key = SimDescriptionId, values `[3, dest lot, clouded lot, wasOut, time left us, refused before, destination wait used us, visit stamp ticks]` (version 1 and 2 rows of earlier test builds are removed at load). Codec, restore decision and row set (cap 40): `RecloudCore.cs`; wiring: `CloudedRecloudNpcCancel.cs` (`TrRestore`, `TrDrop`, `TrWorldReset`). No native change, no new switch.
 
 - Rows are written at capture and about once a second; removed when a trip is resumed or dropped. World quit keeps them [inferred].
 - Restore once per world, live and not saving. A live trip is not overwritten. Refused rows are removed and counted [verified: offline tests].
@@ -64,4 +64,13 @@ Lines, once per trip and reason (again after a reload):
 - `recloud tied-resume refused sim= lot= dest= after-s= lot-was-out= dest-out=0|1 retry=0|1 reason=<why> totals=..`
 - `recloud tied-resume dropped sim= .. reason=expired last-refusal=<why> totals=..`
 
-Open [inferred]: `VisitLot.Run` writes `LastAutonomousVisitDate` at its start (docs/347 section 2.4). A home visit cancelled after it started to run is then refused by EA for 3 days, so it is a final refusal here. Look for `reason=EA's test refused: visited on its own too recently` in the game test.
+## The visit's own stamp no longer blocks it (not tested in game)
+
+The gap was real [verified: IL of `Sims3GameplaySystems`, EA 1.69]: `VisitLot.Run` writes `Sim.LastAutonomousVisitDate` at IL_00a5, before any routing, and `Lot.CommonVisitTest` (IL_005e) refuses an autonomous visit for 3 days after it. A home visit cancelled on the way was a final refusal.
+
+- `TrCapture` notes the stamp with the trip (`TripRec.Stamp`, also in the row). `RecloudCore.TripOwnStamp`: on a resume, a stamp not newer than the noted one does not block. A newer one (a later visit) blocks as before.
+- Only then the visit is pushed with EA's own flag `VisitLot.Definition.mShouldTestTimeOfLastVisit = false`, so EA's test before the run passes too. EA's stamp is never written by us.
+- That flag also skips "visited someone within a day" and "houseboat not docked"; `FsvOwnGate` still refuses both (the houseboat for now, the other for good). The household guard runs before all of it.
+- Game test: cancel a home visit on the way, expect `kept` then `resumed`, not `visited on its own too recently`.
+
+Still to run on this head: full `recloud --mutate` (the last full run missed 5 of 339, fixed since, never repeated; 7 mutants are new), and `savebarrier` to its end (a 150 s limit cut it off). Then merge into `merge/clouding-join2-fixes-0101`: merge open, a `selftest-all --self-check` was running in that worktree.

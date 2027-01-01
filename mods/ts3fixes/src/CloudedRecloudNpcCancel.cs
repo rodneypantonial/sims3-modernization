@@ -262,7 +262,7 @@ namespace Ts3Fixes
                     acts += (acts.Length == 0 ? "" : ",") + i.GetType().FullName;
                     Sims3.Gameplay.Core.Lot to = i.Target as Sims3.Gameplay.Core.Lot;
                     if (t == null && to != null && (i is VisitLot || i is VisitCommunityLot))
-                        t = new Trip { Dest = to.LotId, Lot = lot, At = CbNowUs() };
+                        t = new Trip { Dest = to.LotId, Lot = lot, At = CbNowUs(), Stamp = s.LastAutonomousVisitDate.Ticks };
                 }
                 if (t != null)
                 {
@@ -366,7 +366,7 @@ namespace Ts3Fixes
             if (a == RecloudCore.kTrResume)
             {
                 string no;
-                int p = RecloudCore.TripPush(t, destOut, now, delegate(out string n, out bool f) { return FsvPush(s, dest, true, out n, out f); }, delegate { return TrQueued(s, dest); }, out no);
+                int p = RecloudCore.TripPush(t, destOut, now, delegate(out string n, out bool f) { return FsvPush(s, dest, t, out n, out f); }, delegate { return TrQueued(s, dest); }, out no);
                 if (p == RecloudCore.kTrWait) sTrRows.Put(id, RecloudCore.TripPack(t, now)); else TrDrop(id);
                 if (p == RecloudCore.kTrResume) { TrCounted(kTrNResumed, "resumed" + who); return; }
                 t.Last = no;

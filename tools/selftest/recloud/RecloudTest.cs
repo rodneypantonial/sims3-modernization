@@ -284,9 +284,9 @@ static class RecloudTest
         RecloudCore.TripRec l = new RecloudCore.TripRec();
         Chk(RecloudCore.TripUnpack(v, 2000, l) && l.Dest == 7 && l.Lot == 9 && l.WasOut && l.LoadedAt == 2000 && l.At == 2000 - 5000000L, "trip row: round trip keeps the time left");
         Chk(RecloudCore.TripPack(s, 100 + end + 1)[4] == 0 && RecloudCore.TripPack(s, 0)[4] == (ulong)end, "trip row: time left stays in range");
-        Chk(!Un(null) && !Un(new ulong[] { 2, 7, 9, 0, 1, 0 }) && !Un(new ulong[] { 2, 7, 9, 0, 1, 0, 0, 0 }), "trip row: short or long refused");
-        Chk(!Un(new ulong[] { 1, 7, 9, 0, 1, 0, 0 }) && !Un(new ulong[] { 3, 7, 9, 0, 1, 0, 0 }), "trip row: other version refused");
-        Chk(!Un(new ulong[] { 2, 0, 9, 0, 1, 0, 0 }) && !Un(new ulong[] { 2, 7, 0, 0, 1, 0, 0 }) && !Un(new ulong[] { 2, 7, 9, 2, 1, 0, 0 }) && !Un(new ulong[] { 2, 7, 9, 0, (ulong)end + 1, 0, 0 }), "trip row: damaged refused");
+        Chk(!Un(null) && !Un(new ulong[] { 3, 7, 9, 0, 1, 0 }) && !Un(new ulong[] { 3, 7, 9, 0, 1, 0, 0, 0, 0 }), "trip row: short or long refused");
+        Chk(!Un(new ulong[] { 2, 7, 9, 0, 1, 0, 0, 0 }) && !Un(new ulong[] { 4, 7, 9, 0, 1, 0, 0, 0 }), "trip row: other version refused");
+        Chk(!Un(new ulong[] { 3, 0, 9, 0, 1, 0, 0, 0 }) && !Un(new ulong[] { 3, 7, 0, 0, 1, 0, 0, 0 }) && !Un(new ulong[] { 3, 7, 9, 2, 1, 0, 0, 0 }) && !Un(new ulong[] { 3, 7, 9, 0, (ulong)end + 1, 0, 0, 0 }), "trip row: damaged refused");
         Chk(RecloudCore.TripRestored(false, false, 0, 0) == RecloudCore.kTrGone, "trip restore: no such Sim description");
         Chk(RecloudCore.TripRestored(true, false, end - 1, extra) == RecloudCore.kTrWait && RecloudCore.TripRestored(true, false, end, extra - 1) == RecloudCore.kTrWait, "trip restore: an unspawned Sim waits");
         Chk(RecloudCore.TripRestored(true, false, end, extra) == RecloudCore.kTrGone, "trip restore: the wait ends");
@@ -313,10 +313,24 @@ static class RecloudTest
         bad.Put(1, v);
         Chk(bad.Count == 0 && bad.Unsaved == 1, "trip rows: a failed put is not a row, and is counted once");
         RecloudCore.TripRec h = new RecloudCore.TripRec();
-        RecloudCore.TripUnpack(new ulong[] { 2, 7, 9, 0, 0, 0, 0 }, 1000, h);
+        RecloudCore.TripUnpack(new ulong[] { 3, 7, 9, 0, 0, 0, 0, 0 }, 1000, h);
         long after = 2000 + 2 * extra;
         RecloudCore.TripUnhold(h, 2000, after);
         Chk(RecloudCore.TripRestored(true, false, after - h.At, after - h.LoadedAt) == RecloudCore.kTrWait, "trip restore: a pause does not use up the wait after load");
+    }
+
+    // FsvPush's recency rule over a game clock: a home visit stamps the Sim when it starts, EA refuses the next one for 3 days
+    static bool Recent(RecloudCore.TripRec trip, long stamp, long now) { return !RecloudCore.TripOwnStamp(trip, stamp) && stamp > 0 && now - stamp < 3000; }
+    static void TripStamp()
+    {
+        RecloudCore.TripRec r = new RecloudCore.TripRec { Dest = 7, Lot = 9, At = 100, Stamp = 5000 };   // started at 5000, cancelled midway
+        Chk(!Recent(r, 5000, 5010), "trip stamp: a visit cancelled midway is given back");
+        Chk(Recent(r, 5005, 5010), "trip stamp: a later visit of its own still blocks");
+        Chk(Recent(null, 5000, 5010), "trip stamp: a push that is no resume is refused as before");
+        Chk(!RecloudCore.TripOwnStamp(r, 0) && !RecloudCore.TripOwnStamp(new RecloudCore.TripRec(), 0), "trip stamp: never visited is no stamp");
+        RecloudCore.TripRec l = new RecloudCore.TripRec();
+        Chk(RecloudCore.TripUnpack(RecloudCore.TripPack(r, 200), 300, l) && !Recent(l, 5000, 5010) && Recent(l, 5005, 5010), "trip stamp: kept over save and load");
+        Chk(!Un(new ulong[] { 3, 7, 9, 0, 1, 0, 0, ulong.MaxValue }), "trip stamp: a damaged stamp is refused");
     }
 
     // a push whose answer the test sets; sPushN = visits queued
@@ -387,7 +401,7 @@ static class RecloudTest
         l = new RecloudCore.TripRec(); RecloudCore.TripUnpack(v, 5000 * sec, l); sOk = true;
         Chk(Sec(l, false, 5001 * sec) == wait && Sec(l, false, 5010 * sec) == RecloudCore.kTrResume && sPushN == 1, "trip retry: sent after the reload");
         sOk = false; sPushN = 0;
-        Chk(Un(new ulong[] { 2, 7, 9, 0, 0, 1, 0 }) && !Un(new ulong[] { 2, 7, 9, 0, 0, 2, 0 }) && !Un(new ulong[] { 2, 7, 9, 0, 0, 1, 600000001 }), "trip retry: bad retry values are refused");
+        Chk(Un(new ulong[] { 3, 7, 9, 0, 0, 1, 0, 0 }) && !Un(new ulong[] { 3, 7, 9, 0, 0, 2, 0, 0 }) && !Un(new ulong[] { 3, 7, 9, 0, 0, 1, 600000001, 0 }), "trip retry: bad retry values are refused");
         r = Trip(2); Sec(r, true, sec);
         RecloudCore.TripUnhold(r, sec, 101 * sec); Sec(r, true, 101 * sec);
         Chk(r.At == 100 * sec && r.OutUs == 0, "trip retry: a pause is given back once");
@@ -396,6 +410,7 @@ static class RecloudTest
     {
         TripRetry();
         TripRowsTest();
+        TripStamp();
         long up = RecloudCore.kTrGiveUpUs, end = RecloudCore.kCancelKeptUs;
         RecloudCore.TripRec r = Trip(2);
         Chk(Tr(r, false, 1) == RecloudCore.kTrWait && Tr(r, true, 2) == RecloudCore.kTrResume, "tied resume: after the lot is out");

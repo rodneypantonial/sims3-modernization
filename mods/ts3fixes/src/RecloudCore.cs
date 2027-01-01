@@ -1387,7 +1387,7 @@ namespace Ts3Fixes
 
         // docs/handoff/tied-resume-0101.md, npc-trip-resume-0101.md: the visit a re-cloud cancelled.
         // Dest = where the Sim was going, Lot = the lot being re-clouded.
-        public class TripRec { public ulong Dest, Lot; public long At, LoadedAt; public bool WasOut, Done; public long Tried, Seen, OutUs; }   // Tried: last push that was refused for now (0 = none), OutUs: TripOut; LoadedAt: restored from a row, Sim not seen yet (0 = no)
+        public class TripRec { public ulong Dest, Lot; public long At, LoadedAt; public bool WasOut, Done; public long Tried, Seen, OutUs, Stamp; }   // Tried: last push that was refused for now (0 = none), OutUs: TripOut; Stamp: TripOwnStamp; LoadedAt: restored from a row, Sim not seen yet (0 = no)
         public const int kTrWait = 0, kTrResume = 1, kTrGone = 2, kTrPlayer = 3, kTrExpired = 4, kTrBusy = 5, kTrDone = 6, kTrRefused = 7;
         public const long kTrGiveUpUs = 60000000L;   // the lot never went out and is not the destination; the trigger asks a "(retry)" lot again after 30 s
         // cancelling = a cancelled interaction is still queued; attempt = a re-cloud job runs. Any answer but wait ends the record.
@@ -1407,6 +1407,9 @@ namespace Ts3Fixes
             r.Done = true;
             return a;
         }
+        // EA stamps Sim.LastAutonomousVisitDate when a home visit starts to run. Stamp = its ticks when the trip was kept: a stamp that is not
+        // newer comes from the kept visit itself (or from before it), a newer one from a later visit. r null = not a resume.
+        public static bool TripOwnStamp(TripRec r, long stampTicks) { return r != null && stampTicks > 0 && stampTicks <= r.Stamp; }
         // A refused push: tried again every 10 s for the trip's time left (at least 60 s). Time spent only waiting for a clouded destination
         // is not counted, up to 10 min per trip, so every trip ends.
         public const long kTrRetryUs = 10000000L, kTrRetryMinUs = 60000000L, kTrOutCapUs = 600000000L;
@@ -1434,20 +1437,20 @@ namespace Ts3Fixes
             return final ? kTrRefused : kTrWait;
         }
 
-        // the trip's row in the per-save row store (SimRows.cs): version, target, clouded lot, was-out, time left, refused before, OutUs
-        public const ulong kTrRowVer = 2;
+        // the trip's row in the per-save row store (SimRows.cs): version, target, clouded lot, was-out, time left, refused before, OutUs, Stamp
+        public const ulong kTrRowVer = 3;
         public const int kTrRowCap = 40;   // the store holds 200 rows, shared with the butler and mummy rows
         public const long kTrLoadWaitUs = 60000000L;   // a restored Sim may spawn this long after the load, even with no time left
         public static ulong[] TripPack(TripRec r, long now)
         {
             long left = Math.Max(0, Math.Min(kCancelKeptUs, kCancelKeptUs - (now - r.At)));
-            return new ulong[] { kTrRowVer, r.Dest, r.Lot, r.WasOut ? 1UL : 0UL, (ulong)left, r.Tried != 0 ? 1UL : 0UL, (ulong)r.OutUs };
+            return new ulong[] { kTrRowVer, r.Dest, r.Lot, r.WasOut ? 1UL : 0UL, (ulong)left, r.Tried != 0 ? 1UL : 0UL, (ulong)r.OutUs, (ulong)r.Stamp };
         }
         public static bool TripUnpack(ulong[] v, long now, TripRec r)   // false = refused
         {
-            if (v == null || v.Length != 7 || v[0] != kTrRowVer || v[1] == 0 || v[2] == 0 || v[3] > 1 || v[4] > (ulong)kCancelKeptUs || v[5] > 1 || v[6] > (ulong)kTrOutCapUs) return false;
+            if (v == null || v.Length != 8 || v[0] != kTrRowVer || v[1] == 0 || v[2] == 0 || v[3] > 1 || v[4] > (ulong)kCancelKeptUs || v[5] > 1 || v[6] > (ulong)kTrOutCapUs || v[7] > long.MaxValue) return false;
             r.Dest = v[1]; r.Lot = v[2]; r.WasOut = v[3] == 1; r.At = now - (kCancelKeptUs - (long)v[4]); r.LoadedAt = now;
-            r.Tried = v[5] == 1 ? now : 0; r.OutUs = (long)v[6]; r.Seen = now;
+            r.Tried = v[5] == 1 ? now : 0; r.OutUs = (long)v[6]; r.Stamp = (long)v[7]; r.Seen = now;
             return true;
         }
         // a restored trip before TripStep: kTrWait = the Sim may still spawn, kTrGone = drop, kTrResume = go on to the live checks

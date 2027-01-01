@@ -170,26 +170,33 @@ namespace Ts3Fixes
         }
 
         // EA's own visit interaction at autonomous priority; InteractionQueue.Add runs its Test (EA refuses what EA would not do).
-        static bool FsvPush(Sim s, Lot lot) { string no; bool final; return FsvPush(s, lot, false, out no, out final); }
-        // resume = a re-cloud gives a cancelled visit back; no = why it was refused, final = asking again will not help
-        static bool FsvPush(Sim s, Lot lot, bool resume, out string no, out bool final)
+        static bool FsvPush(Sim s, Lot lot) { string no; bool final; return FsvPush(s, lot, null, out no, out final); }
+        // trip = the cancelled visit a re-cloud gives back (null = a new visit); no = why it was refused, final = asking again will not help
+        static bool FsvPush(Sim s, Lot lot, RecloudCore.TripRec trip, out string no, out bool final)
         {
             final = true;
+            bool resume = trip != null, own = false;
             int[] k = PatchCounters();
             no = s == null || s.HasBeenDestroyed || s.SimDescription == null ? "Sim gone" : lot == null ? "no lot" : null;
             if (no == null && IsPlayerSim(s)) { k[kFsv + 11]++; no = "household, selected or unknown scope"; }
             if (no == null && lot.IsCommunityLot && lot.Household != null) no = "a household owns the lot";
             if (no == null && !lot.IsCommunityLot) no = FsvHhGate(s.SimDescription, lot, resume);
+            if (no == null && !lot.IsCommunityLot && RecloudCore.TripOwnStamp(trip, s.LastAutonomousVisitDate.Ticks))
+            {
+                own = true;
+                no = FsvOwnGate(s, lot, out final);
+            }
             bool ok = false;
             if (no == null)
             {
                 InteractionDefinition def = lot.IsCommunityLot ? VisitCommunityLot.Singleton : VisitLot.Singleton;
+                if (own) def = new VisitLot.Definition { mShouldTestTimeOfLastVisit = false };   // EA's own flag; holds for the test before the run too
                 try { ok = s.InteractionQueue.Add(def.CreateInstance(lot, s, new InteractionPriority(InteractionPriorityLevel.Autonomous), true, true)); }
                 catch (ResetException) { throw; }
                 catch (Exception x) { no = "push threw " + x.GetType().Name; }
                 if (!ok)
                 {
-                    string why = resume && no == null && !lot.IsCommunityLot ? FsvEaFinal(s) : null;
+                    string why = resume && no == null && !lot.IsCommunityLot ? FsvEaFinal(s, own) : null;
                     final = why != null;
                     if (no == null) no = "EA's test refused" + (why != null ? ": " + why : "");
                 }
@@ -215,11 +222,22 @@ namespace Ts3Fixes
             return null;
         }
 
+        // What mShouldTestTimeOfLastVisit = false skips in EA's Lot.CommonVisitTest besides the recency of the visit itself: still refused here.
+        static string FsvOwnGate(Sim s, Lot lot, out bool final)
+        {
+            final = true;
+            if (FsvWithinDays(s.LastVisitedSomeone, 1f)) return "visited someone within a day";
+            Sims3.Gameplay.Objects.Island.Houseboat hb = lot.IsHouseboatLot() ? lot.GetHouseboat() : null;
+            if (hb == null || hb.CurrentStatus == Sims3.Gameplay.Objects.Island.Houseboat.Status.Docked) return null;
+            final = false;   // it may dock again
+            return "houseboat not docked";
+        }
+
         // The refusals of VisitLot's Test that a retry cannot outlast (docs/347 §2.4); null = none of them, so the cause may pass.
-        static string FsvEaFinal(Sim s)
+        static string FsvEaFinal(Sim s, bool own)
         {
             if (Sims3.Gameplay.Situations.VisitSituation.IsTooLateToVisit()) return "too late to visit";
-            if (FsvWithinDays(s.LastAutonomousVisitDate, FsvTunable("kAutonomousVisitFrequencyInDays", 3f))) return "visited on its own too recently";
+            if (!own && FsvWithinDays(s.LastAutonomousVisitDate, FsvTunable("kAutonomousVisitFrequencyInDays", 3f))) return "visited on its own too recently";
             return FsvWithinDays(s.LastVisitedSomeone, 1f) ? "visited someone within a day" : null;
         }
         static bool FsvWithinDays(DateAndTime at, float days)
