@@ -21,3 +21,8 @@ Shadow smoke: no risk to the save found by reading, and the result is usable. Ta
 - Fixes 1-4 are in game code that no offline test can run: they are pinned in the text by `adapter.ts` wiring rows, each with a mutant.
 - While the game is paused, a sliced page-in of a lot in our own drop waits for the drop (`RcSliceFlush` does not finish it); saves and trips do finish it. Not run.
 - If the booking itself keeps throwing, `RcDropPending` stays true for that lot and the trip wait sees it as progress.
+
+## Risks and rest (0101, not run in game)
+- Done: page-in finishes our own drop (0e98e7d249); throwing booking no longer blocks page-ins (89032c020b); kTakeMs 25 s under the 30 s freeze cap (cda537e425).
+- Finding 9 open: tables (`pw-offline-compare-<ed>.tsv`, type/state/verdict) carry no assembly names. Kept-type roots: Sims3.Gameplay, Sims3.SimIFace, Sims3.Store, Sims3.UI, ScriptCore, System, System.Collections, 6 without namespace. Needs the assembly per type from the page class table or the game DLLs; do not guess a root-to-assembly map.
+- Mutants 155 to 148: the 7 `ready without *` went with `KeepReady` in 00994c8656 (replaced by the keep list), on purpose.
