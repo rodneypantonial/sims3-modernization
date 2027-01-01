@@ -26,6 +26,8 @@ const R = ['CloudedRecloud.cs', 'CloudedIdentity.cs', 'CloudedFrozenPageOut.cs',
 const body = (t: string, head: string) => { const i = t.indexOf(head); return i < 0 ? '' : t.slice(i, t.indexOf('\n        }\n', i)); };
 type Pin = [string, (r: string, p: string) => boolean, string, string, 'r' | 'p'];
 const pins: Pin[] = [
+  ['entry before the game is read', r => { const b = body(r, 'static void RcDropThrew('), i = b.indexOf('sRcLots[s.Id] = r = RcLotOf(s);'); return i > 0 && b.indexOf('RcObj(') > i && b.indexOf('sRsf.') > i; },
+    'static void RcDropThrew(RcSlice s, Exception x)\n        {\n', 'static void RcDropThrew(RcSlice s, Exception x)\n        {\n            sRsf.StillLive(s.Id, s.Vector.FindAll(o => RcObj(o) != null));\n', 'r'],
   ['every field filled', r => { const b = body(r, 'static RcSlice RcDropFacts(') + body(r, 'static void RcDropRecord(');
     return ['Id', 'Lot', 'All', 'Kept', 'Before', 'Pose', 'Refs', 'KeptLayout', 'NativeOnly', 'Ensure', 'OrphanFx', 'FxSlots', 'Same', 'Census', 'State', 'Fp', 'T0', 'RkKept', 'RhKept', 'RhIds', 'Vector', 'Seeded'].every(f => new RegExp(`sl\\.${f} = `).test(b)); }, 'sl.State = RsStateOut(vector);', '', 'r'],
   ['both paths one record', r => r.split('RcDropFacts(id, lot, vector, kept, before, pose, fieldRefs)').length === 3 && r.includes('RcDropRecord(sl, rkDrop, rkKept, rkKinds, seeded);'), 'pl.Record = delegate { return RcDropFacts', 'pl.Record = delegate { return Other', 'r'],

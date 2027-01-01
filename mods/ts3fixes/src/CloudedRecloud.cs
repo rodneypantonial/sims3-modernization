@@ -2894,13 +2894,14 @@ namespace Ts3Fixes
         // its page-in read it), and what the drop left standing is the page's own content: half loaded, the page-in brings the rest.
         static void RcDropThrew(RcSlice s, Exception x)
         {
-            sRsf.StillLive(s.Id, s.Vector.FindAll(o => RcObj(o) != null));   // CloudedResortStaff.cs: a later sale of these deletes
             RcLot r;
             if (!sRcLots.TryGetValue(s.Id, out r) || r.Census != s.Before)
             {
                 sRcLots[s.Id] = r = RcLotOf(s);
                 try { r.OutT = FrozenPageOutCore.OutClock(FpoFrozen(s.Id), sFpoTicks, Sims3.Gameplay.Utilities.SimClock.CurrentTicks); } catch (Exception y) { SgThrew(s.Id, "re-cloud drop clock", y); }
             }
+            // after the entry: it reads the game, and a throw here must not leave an unblocked page-in without one
+            sRsf.StillLive(s.Id, s.Vector.FindAll(o => RcObj(o) != null));   // CloudedResortStaff.cs: a later sale of these deletes
             sRcFlushedAt[s.Id] = CbNowUs();
             sRcDropEnd[s.Id] = "re-cloud drop that threw";
             sSgDue.Remove(s.Id);   // a failed drop owes no clear
