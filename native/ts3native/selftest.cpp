@@ -15442,6 +15442,7 @@ int main(int argc, char** argv) {
     if (argc > 2 && !strcmp(argv[1], "--savekeep")) return TestSaveKeep(atoi(argv[2])), 0;
     if (argc > 1 && !strcmp(argv[1], "--monojit")) return TestMonoJit(), 0;  // docs/396: the [MonoJit] checks alone (tools/selftest/cloudwarm/covmut.ts)
     if (argc > 1 && !strcmp(argv[1], "--played")) return TestPlayed(), TestSimRows(), puts("played ok"), 0;  // the played file, lost-Sim list and rows checks alone
+    if (argc > 1 && !strcmp(argv[1], "--p5b")) return TestP5b(), puts("p5b ok"), 0;  // TestP5b (with P5c, P5 faults) alone
     if (argc > 1 && !strcmp(argv[1], "--saveslim")) return TestSaveSlim(), 0;  // the [SaveSlim] checks alone
     if (argc > 1 && !strcmp(argv[1], "--pwrepack")) return TestPwRepack(argc, argv);  // clouded-pw-pack-test.h
     if (argc > 1 && !strcmp(argv[1], "--pwpack")) return TestPwPack(), puts("pwpack ok"), 0;  // the packer checks alone (no timing asserts)
