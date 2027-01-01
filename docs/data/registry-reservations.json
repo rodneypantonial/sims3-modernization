@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-2662",
+      "kind": "doc",
+      "from": 2662,
+      "to": 2662,
+      "by": "veh2-1222",
+      "what": "vehresetpocket / vehresetpockethh / ageupvehkeep: an owned vehicle is not left stranded with PendingUse on after a reset, a broken get-in or an age-up",
+      "at": "2026-12-22T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-29520",
+      "kind": "fixes",
+      "from": 29520,
+      "to": 29539,
+      "by": "veh2-1222",
+      "what": "vehresetpocket / vehresetpockethh / ageupvehkeep 29520-29539 (29520 flag only, 29521 pocketed, 29522 would, 29523 hh would, 29524 kept, 29525 errors, 29526 hourly healed, 29527 hourly would, 29528 hh pocketed, 29530-29532 ageupvehkeep home / would / kept, rest spare)",
+      "at": "2026-12-22T12:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }

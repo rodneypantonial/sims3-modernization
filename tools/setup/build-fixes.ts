@@ -1045,6 +1045,9 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kUpgradeFailAlarm value="True" />
     <kRepairTimeCache value="True" />
     <kStatueArrowQuit value="True" />
+    <kVehResetPocket value="True" />
+    <kVehResetPocketHousehold value="True" />
+    <kAgeUpVehKeep value="True" />
     <kBurglarIdle value="True" />
     <kWwagonExit value="False" />
     <kBurglarReact value="False" />
