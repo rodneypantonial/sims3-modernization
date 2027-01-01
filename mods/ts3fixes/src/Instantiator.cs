@@ -107,6 +107,13 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kSvcbirthdayjob = true;  // ON by default (EA bug fix; household services); svcbirthdayjob (docs/9401): a worker whose birthday is near finishes his job first; the butler has his birthday in the house
+        [Tunable] public static bool kSitterbutler = true;  // ON by default (EA bug fix, EA's own count of carers; household); sitterbutler (docs/9401): no babysitter comes by herself while the butler or Bonehilda looks after the children
+        [Tunable] public static bool kServicereorder = true;  // ON by default (EA bug fix; household services); servicereorder (docs/9401): a maid or paper cancelled by mistake can be ordered again at once
+        [Tunable] public static bool kDeliveryretry = true;  // ON by default (better logic; one more try a day); deliveryretry (docs/9401): a worker who never got to the house is sent once more on the same day
+        [Tunable] public static bool kServicesenter = true;  // ON by default (EA bug fix); servicesenter (docs/9401): Enter in the services list respects the greyed-out button
+        [Tunable] public static bool kMailreachnote = true;  // ON by default (EA bug fix); mailreachnote (docs/9401): the note that the mailbox cannot be reached is shown to the player
+        [Tunable] public static bool kMaidchecklazy = true;  // ON by default (less work, same answer); maidchecklazy (docs/9401): the maid is not checked against the whole house while she is cleaning something
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)
