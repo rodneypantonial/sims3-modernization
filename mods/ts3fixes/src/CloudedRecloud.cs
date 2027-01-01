@@ -1196,8 +1196,8 @@ namespace Ts3Fixes
             {
                 if (x.S == null || !RecloudCore.RouteCancelsKeeper(x.Household, UhOn()) || sRcRouteCancel.ContainsKey(x.S) || !DhKeeps(x.S)) continue;
                 bool ok = false;
-                if (x.S.InteractionQueue != null && !TrCapture(x.S, lot.LotId)) continue;
-                try { if (x.S.InteractionQueue != null) { x.S.InteractionQueue.CancelAllInteractions(); ok = true; } } catch (Exception) { }
+                if (x.S.InteractionQueue != null && (TrHeld(x.S, lot.LotId) || !TrCapture(x.S, lot.LotId))) continue;
+                try { if (x.S.InteractionQueue != null) { x.S.InteractionQueue.CancelAllInteractions(); ok = true; } } catch (Exception) { TrForget(x.S); }
                 sRcRouteCancel[x.S] = CbNowUs();
                 PatchCounters()[kRcRouteCancelled]++;
                 DiagLine("recloud route-cancel-early lot=0x" + lot.LotId.ToString("X16") + " sim=" + RcSimName(x.S) + " route=" + (x.Reach ? "reach" : "near") + " scope=npc cancel=" + (ok ? "ea" : "none"));
@@ -1243,8 +1243,8 @@ namespace Ts3Fixes
                 if (st == RecloudCore.kRtCancel)
                 {
                     bool ok = false;
-                    if (x.S.InteractionQueue != null && !TrCapture(x.S, lot.LotId)) continue;   // counted in wait
-                    try { if (x.S.InteractionQueue != null) { x.S.InteractionQueue.CancelAllInteractions(); ok = true; } } catch (Exception) { }
+                    if (x.S.InteractionQueue != null && (TrHeld(x.S, lot.LotId) || !TrCapture(x.S, lot.LotId))) continue;   // counted in wait
+                    try { if (x.S.InteractionQueue != null) { x.S.InteractionQueue.CancelAllInteractions(); ok = true; } } catch (Exception) { TrForget(x.S); }
                     sRcRouteCancel[x.S] = CbNowUs();
                     DiagLine("recloud route-cancel" + at + who + " scope=npc cancel=" + (ok ? "ea" : "none"));
                 }

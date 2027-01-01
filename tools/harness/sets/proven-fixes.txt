@@ -712,3 +712,5 @@ reachmemofirehh
 #   cloudedvisitorclear cloudedossituations
 # clouding join2 switches, default off, not game-proven:
 #   cloudedrecloudgapdetach cloudedrecloudcagedpets cloudedscanfull farwakeslice cloudedrecloudroutecancel cloudedrecloudtiedcancel cloudedrecloudmarine
+# trip give-back switch, default on, not game-proven:
+#   cloudedrecloudtripresume

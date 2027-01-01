@@ -1549,6 +1549,14 @@ namespace Ts3Fixes
             if (!sent || !CancelKept(sinceUs)) return kNcSend;
             return sinceUs < kNcCeilingUs ? kNcWait : kNcTimedOut;
         }
+        // a Sim whose trip cannot be given back holds the "(retry)" for this long, then the refusal is a plain one (as a timed out cancel)
+        public const long kNcHeldUs = 60000000L;
+        // the gap is longer than the 30 s until the trigger asks a "(retry)" lot again, else the ceiling is never reached
+        public const long kNcHeldGapUs = 90000000L;
+        public static long NpcHeldSince(long since, long seen, long now) { return since == 0 || now - seen >= kNcHeldGapUs ? now : since; }
+        public static bool NpcHeldOver(long since, long now) { return now - since >= kNcHeldUs; }
+        public const int kTrCaptureTries = 3;
+        public static bool TrCaptureGiveUp(int throws) { return throws >= kTrCaptureTries; }
         // cloudedrecloudroutecancel: sent = cancels of this Sim for this lot; after kRxMax of them it holds the lot for kRxHoldUs
         public const int kRxSend = 0, kRxWait = 1, kRxHeld = 2, kRxMax = 3;
         public const long kRxHoldUs = 600000000L;
