@@ -1642,6 +1642,19 @@ namespace Ts3Fixes
             return diff == 0 ? null : "page set changed while sliced (" + diff + " lines, retry)";
         }
 
+#if TS3_PAGEWRITER
+        // our page: EA's commit tests, in the Release call (nothing yields up to the row). The take reads over many frames, so the
+        // page set is read again whether or not it was sliced
+        static string RcOwnRecheck(ulong id, Lot lot, List<ulong> vector, List<ulong> pageVec, RcPage page, Dictionary<ulong, int> kinds)
+        {
+            List<ulong> now = RcLotIds(id);
+            List<ulong> all = new List<ulong>(now);
+            RkTrim(id, now);
+            if (!FrozenPageOutCore.SameIds(vector, now)) { MgMovedNote(id); return "lot changed while frozen (census moved, retry)"; }
+            return RcPageRecheck(pageVec, all, page) ?? RcPetSettle(id, lot);
+        }
+#endif
+
         // what g holds now: its slot children and its inventory. A child put there between slices is on no list of the first read
         static void RcHolds(GameObject g, List<ulong> into)
         {
@@ -2288,7 +2301,7 @@ namespace Ts3Fixes
                     pl.Record = delegate { return RcDropFacts(id, lot, vector, kept, before, pose, fieldRefs); };
                     pl.Rows = delegate (RcSlice s) { s.Same = s.Same && !RecloudCore.SavePageIn(CloudedIc.PagedState(Lo(id), Hi(id))); s.Stepped = stepped; RcDropRecord(s, rkDrop, null, null, "own-page"); s.Drop = rkDrop; RcDropDue(s); RcDropOut(s, rkDrop); };
                     pl.Gates = delegate { if (part) return "partial-lot"; ohSeen.Write = true; int pr = RtGameOp(id) ? RtRingGate(lot, CloudedCore.kCloudable) : CloudedCore.kCloudable; return RcStale(id, vector, swGen) ?? FlRefusal(lot) ?? (pr == CloudedCore.kCloudable ? null : CloudedCore.Name(pr)) ?? OhRefusal(lot, rkDrop, kept, ohSeen) ?? RcTaskRefusal(id, kinds, sHsKeepPort.ContainsKey(id) ? rkKept : null); };
-                    pl.Release = delegate { return RcIdsStale(id, ci, 0) ?? RhRecloudGate(lot) ?? CiOutGate(lot, ci); };   // Release, Confirm and Swap are one call: nothing yields between this and the row
+                    pl.Release = delegate { return RcIdsStale(id, ci, 0) ?? RcOwnRecheck(id, lot, vector, pageVec, page, kinds) ?? RhRecloudGate(lot) ?? AcRefusal(lot) ?? CiOutGate(lot, ci); };   // Release, Confirm and Swap are one call: nothing yields between this and the row
                     pl.Confirm = delegate { return AcRunning(lot, vector); };
                     string pw = PwBegin(pl);
                     if (pw == null) { while (PwStep()) yield return true; pw = sPwPlay.Result; }
