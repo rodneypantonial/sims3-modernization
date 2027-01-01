@@ -1318,6 +1318,14 @@ export function stepVerdict(text: string, j: StepJob): string[] {
     .map(m => ({ ms: +m[1], play: m[2] !== 'save-pages' && !['pause', 'load', 'save'].includes(m[3]), text: `${m[2]} ${m[1]} ms (${m[3]})` }));
   const max = j.stepLimit?.maxMs ?? 200, out: string[] = [];
   if (steps.length) out.push(`REPORT: clouding steps over 50 ms: ${steps.map(x => x.text).join('; ')}`);
+  // named paths: the longest time, also under 50 ms, and whether the limit skipped a long one (Play and Edit Town run paused)
+  // mutant: ["a skipped long step not marked", "!play && ms > max && t.startsWith(", "play && ms > max && t.startsWith("]
+  const longest = (j.stepLimit?.paths ?? []).flatMap(p => {
+    const all = [...text.matchAll(new RegExp(`clouding-step summary: .* ${p}=([0-9.]+)|clouding-step: ms=([0-9.]+) path=${p} `, 'g'))].map(m => +(m[1] ?? m[2]));
+    const skipped = steps.filter(({ ms, play, text: t }) => !play && ms > max && t.startsWith(`${p} `));
+    return all.length ? [`${p}=${Math.max(...all).toFixed(1)}${skipped.length ? ` (NOT JUDGED over ${max}: ${skipped.map(x => x.text).join(', ')})` : ''}`] : [];
+  });
+  if (longest.length) out.push(`REPORT: clouding step longest ms per named path: ${longest.join('; ')}`);
   const bad = steps.filter(({ ms, play }) => play && ms > max);
   const allowed = steps.filter(({ ms, play }) => play && ms > 200 && ms <= max);
   if (allowed.length) out.push(`REPORT: clouding step over 200 ms (blocks release), allowed here by stepLimit ${max} ms (${j.stepLimit!.why}): ${allowed.map(x => x.text).join('; ')}`);
@@ -2781,7 +2789,9 @@ if (values['self-check']) {
     assert.match(v(['ts3fixes: recloud: out lot=0x1'])[0], /^HOLLOW: /);
     assert.deepEqual(v([S], { id: 'clouded-load', asi: 'a.asi' }), [], 'summary proves the timer ran');
     const need = (...paths: string[]) => ({ ...job, stepLimit: { paths } });
-    assert.deepEqual(v([S], need('cb-step')), [], 'expected path reported');
+    assert.deepEqual(v([S], need('cb-step')), ['REPORT: clouding step longest ms per named path: cb-step=3.1'], 'expected path reported, its time under 50 ms too');
+    assert.ok(v([S, L(850, 'pause', 'page-first')], need('page-first')).includes('REPORT: clouding step longest ms per named path: page-first=850.0 (NOT JUDGED over 200: page-first 850.0 ms (pause))'), 'a paused family switch step is recorded');
+    assert.ok(!v([S, L(850, 'play', 'page-first')], need('page-first')).some(l => /NOT JUDGED/.test(l)));
     assert.deepEqual(v([S], need('sim-check')), ['HOLLOW: clouding step path never reported: sim-check']);
     assert.ok(!v([S, L(60, 'play', 'sim-check')], need('sim-check')).some(l => /^HOLLOW/.test(l)), 'its step line proves it too');
     assert.match(v([S.replace('cb-step=3.1', 'cb-step=-')], { id: 'clouded-load', asi: 'a.asi' })[0], /^HOLLOW: .*cb-step or far-frame/);

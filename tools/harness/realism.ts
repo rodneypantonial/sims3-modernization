@@ -58,14 +58,14 @@ export function stepLabel(s: { cmd: string; args?: any }, t = table()): Label {
 export const worst = (ls: Label[]): Label => LABELS[Math.max(0, ...ls.map(l => LABELS.indexOf(l)))];
 
 // game mode a step leaves the game in (the agent's mode commands), and steps sent in a mode their row does not allow
-const NEXT: Record<string, (a: any) => string> = {
+const NEXT: Record<string, (a: any) => string | undefined> = {
   build_mode: a => a?.on === false ? 'Live' : 'Build', buy_open: () => 'Buy', buy_close: () => 'Live', cas_open: () => 'CAS',
   cas_close: () => 'Live', cas_accept: () => 'Live', enter_live_mode: () => 'Live', travel_vacation: () => 'Travel', travel_university: () => 'Travel',
   travel_future: () => 'Travel', travel_home: () => 'Live', fresh_world: () => 'Live', load_save: () => 'Live', main_menu: () => 'MainMenu',
   // start-of-game paths (StartPathHandlers.cs): the family picker is the map view
   load_world: a => (a?.state === 'PlayFlow' ? 'Map' : a?.state === 'EditTown' ? 'EditTown' : 'Live'), enter_play_flow: () => 'Map',
   picker_play: () => 'Live', picker_nav: a => ((a?.nav ?? 'Play') === 'Play' ? 'Live' : 'Map'), picker_cas: () => 'CAS',
-  et_move_lot: () => 'EditTown',
+  et_move_lot: a => /result$/.test(a?.action ?? '') ? undefined : 'EditTown', // the result polls read only, in either mode
   // Edit Town "Switch to" ends in live mode (Yes, or no question); No is handled in modeViolations
   et_switch: () => 'Live',
 };
@@ -145,7 +145,7 @@ function selfCheck() {
   assert.deepEqual(modeViolations(cas, t, 'MainMenu'), []);
   assert.deepEqual(labelRepro({ save: 'menu', steps: cas }).modes, []);
   assert.deepEqual(modeViolations([{ cmd: 'picker_play' }]), ['step 0 picker_play in Live (valid: Map)']);
-  assert.deepEqual(modeViolations([{ cmd: 'et_move_lot', args: { action: 'enter' } }, { cmd: 'et_move_lot' }, { cmd: 'enter_live_mode' }, { cmd: 'go_here' }]), []);
+  assert.deepEqual(modeViolations([{ cmd: 'et_move_lot', args: { action: 'enter' } }, { cmd: 'et_move_lot' }, { cmd: 'enter_live_mode' }, { cmd: 'et_move_lot', args: { action: 'bulldoze_result' } }, { cmd: 'go_here' }]), []);
   // Edit Town "Switch to": Yes to "Switch anyway?" ends in live mode, No stays in Edit Town
   const sw = (accept: boolean) => [{ cmd: 'et_move_lot', args: { action: 'enter' } }, { cmd: 'et_switch' }, { cmd: 'auto_dialog', args: { expect: 'x', accept } }, { cmd: 'set_speed' }, { cmd: 'et_switch' }];
   assert.deepEqual(modeViolations(sw(true)), ['step 4 et_switch in Live (valid: EditTown)']);

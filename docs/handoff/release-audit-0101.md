@@ -62,9 +62,39 @@ Only if the main job fails or is unclear: resortguest-ctl, save-own-control.
    (clouded-sliced-ops.inl:243); a page-in in one call does not write it. cloud-j6-aged-sv now keeps the lot id (step 44, `agedLot`) and has two
    new steps for that lot: page-in in 2 or more slices after its re-cloud, and catch-up in 2 or more slices. The queue requires both lines too.
    The number of page-in slices is not forced: a small lot could finish in one slice, and the job then FAILs.
-3. Several lots at once, with the 200 ms check: not started.
-4. Family switch and choose-lot, timed: not started.
-5. Edit Town place, move, bulldoze: not started.
+3. Several lots at once: written, not run. clouding-several-switch-0101-ea, one job (about 30 min, estimate; limit 145), pins OPEN. Four lots go out
+   one after another (page-out has one slot, so several lots cannot go OUT at once), then one `recloud-in` must answer `asked 4 started 4`; twice.
+   All four must come back `census=equal` twice. stepLimit paths: recloud, pagein-slice, pagein-finish, page-first.
+4. Normal family switch: in the same job, after the two rounds. Goth home out, nothing keeps it out, Play on Goth in the picker; `play pick ... born=1
+   paged=1` is required, live within 180 s, no dialog, same object count. Total time = stamp of the `picker_play` step to the stamp of the next step
+   in the job log (1 s polling). It is read by hand: no queue check compares it with a limit except the 180 s.
+   Choose-lot (RealEstateManager.ChooseLot, path `choose-lot`): NOT covered. No agent op was found that opens EA's property choice, so the path
+   would always read HOLLOW; it is not in stepLimit.paths.
+   The 200 ms limit does NOT judge the `page-first` step of the switch [read in code]: leaving live mode pauses the clock (docs/205 sec. 2.3c), CsState
+   tests the pause before play, and stepVerdict skips `pause` (or `load` with a loading screen up). The same holds for `page-all` at the Edit Town
+   entry. The limit is unchanged; queue.ts now adds a line to the result with the longest time of every path named in stepLimit.paths, also under
+   50 ms, and `NOT JUDGED over 200` when a skipped one was longer. It is the longest of the whole job per path, not of one step.
+   The total switch time is still read from the job log.
+5. Edit Town: written, not run. clouding-edit-town-0101-ea, repro clouding-edit-town-sv, one job (about 25 min, estimate; limit 150), pins OPEN.
+   Four lots out, read back with RcIsOut right before the entry (else HOLLOW), enter, all four in again, place and bulldoze on an empty plot
+   (et_lot_cycle), move the lot 0x6C11001BA64BDBA0 (et_move_lot), bulldoze one more of the four, leave, the move still there and the
+   bulldozed lot empty, then the other two cloud again and come back. census=equal once for the moved and the bulldozed lot, twice for the others.
+   Still about 25 min: one page-out less, one bulldoze more (estimate). No autopilot accept from before the entry on: a blocking dialog fails the wait.
+   Gaps:
+   - Entering Edit Town pages EVERY clouded lot in (CloudedBorn.cs:3167, :3117), so an edit beside a lot that is still clouded cannot happen.
+     et_lot_cycle picks the first fitting empty plot by id; nothing makes it a neighbour of the four lots.
+   - The moved lot is not clouded again at its new plot, and nothing is saved and reloaded: the edit is proven kept for this session only.
+   - Bulldozing a lot that was clouded: built, not run. `et_move_lot {action: bulldoze, lot}` and `bulldoze_result`
+     (StartPathHandlers.cs, rules in EtBulldozeCore.cs). It makes the calls of EA's tool after its confirm: EditTownModel.BulldozeLot, then
+     ResetMaptags [read in the EA 1.69 IL]; the confirm dialog itself is not shown. Refused: unknown id, a lot with a household or an unknown
+     owner, the active lot (also the active household's home, or one of its Sims on the lot), a locked or not valid lot, an empty lot.
+     The repro bulldozes 0x6C11001AFEEEF710 (residential, vacant). `old_back` counts objects of the old lot, by type and place, that were gone
+     when the bulldoze ended and are there again. It must be 0 with `empty` true in Edit Town, in live mode, and after the last page-in.
+     A community lot ends in EA's message dialog, which blocks: take a residential one.
+     Not covered: the skip list or page file of the bulldozed lot after a save and reload; clouding the empty lot itself.
+     The repro needs an agent package with this op. It compiles against EA 1.69 (assemblies-ea169) and game-copy/assemblies; not installed,
+     not registered.
+   - First run: if et_move_lot says no empty plot fits, or the lot is refused, put another of the four lots in `from`.
 
 Seen for 3 to 5 (names and comments only, not tried):
 - queue.ts FAILs a `clouding-step:` line over 200 ms in play in every clouding job. Job key `stepLimit: { "paths": [...] }` makes the job HOLLOW when a
@@ -78,7 +108,7 @@ Seen for 3 to 5 (names and comments only, not tried):
 
 ## Next agent
 
-- C3 to C5.
+- Pin clouding-several-switch-0101-ea and clouding-edit-town-0101-ea and add them to Q in final-repin-1231.js.
 - Group 2: check that each job turns its switch on and reads it back. Seen in text only for npctrip-guest and recloud-gap-detach jobs 1 and 2.
 - Trace `act=settle` and `act=left`, fill the visitor draft, add it and proof-routetied-cancel-0101-ea to Q in final-repin-1231.js.
 - Cut the chains. Stop settings that exist in queue.ts: `stopQueueOnFail` (job or queue level, or --stop-on-fail), `independentJobs` (not together with
@@ -87,6 +117,15 @@ Seen for 3 to 5 (names and comments only, not tried):
 - Editing repros.json: `JSON.stringify(x, null, 2)` gives the file back byte for byte, so a small script is safe.
 
 ## Checks
+
+Fifth session, the bulldoze op: etbulldoze self-check 9/9. queue.ts mutant "a skipped long step not marked": killed (that one mutant, by a
+one-off script, baseline passed). The 7 mutants in EtBulldozeCore.cs are NOT run: run-mutants.ts refuses them on a lane, so they are for the
+merger: `run-mutants.ts mods/ts3agent/src/plugin/EtBulldozeCore.cs --check "node tools/selftest/etbulldoze/run.ts"`. realism.ts --self-check
+failed on 36488956a7 already (the result poll in live mode was read as Edit Town); fixed.
+
+Fourth session: clouding-edit-town-0101-ea and the path times in queue.ts; results in the commit messages. Queue dry run not done (pins OPEN).
+
+Third session: clouding-several-switch-0101-ea; see the commit message. Queue dry run not done (pins OPEN).
 
 Second session (2027-01-01): results for proof-j6-1231-ea are in the commit message. Group 1 gets no new minutes from C2.
 First session:
