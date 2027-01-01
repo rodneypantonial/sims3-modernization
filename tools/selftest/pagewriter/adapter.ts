@@ -41,6 +41,7 @@ const pins: Pin[] = [
   ['own drop running: released refs stay out', r => body(r, 'static void CiOutEnd(').includes('if (PwDropping(id)) return;'), 'if (PwDropping(id)) return;', '', 'r'],
   ['own drop running: a page-in waits', r => body(r, 'static bool RcDropPending(').includes('if (PwDropping(id)) return true;'), 'if (PwDropping(id)) return true;', '', 'r'],
   ['own drop running: asks the swapped lots', (_, p) => p.includes('Dropping(ulong lot) { return mOut.ContainsKey(lot); }'), 'return mOut.ContainsKey(lot);', 'return false;', 'p'],
+  ['a lot that is back in is not booked out', (_, p) => { const b = body(p, 'public bool HalfOut('); return !b.includes('L.Slice') && b.includes('return !LotOut(lot) || RcIsOut(lot);'); }, 'if (!mOut.TryGetValue(lot, out s)) return !LotOut(lot) || RcIsOut(lot);', 'if (!mOut.TryGetValue(lot, out s)) s = L.Slice;', 'p'],
   ['row in, record threw: booked out', (_, p) => /sRcDamaged = true; L\.Slice = null;\n[^}]*RcDropThrew\(s, x\); \}/.test(body(p, 'public bool Swap(')), 'RcDropThrew(s, x);', '', 'p'],
   ['swap failed with the row in: not undone', (_, p) => /catch \(Exception x\)\n\s*\{\n\s*if \(!LotOut\(lot\)\) \{ mOut\.Remove\(lot\); return false; \}/.test(body(p, 'public bool Swap(')), 'if (!LotOut(lot)) { mOut.Remove(lot); return false; }', 'mOut.Remove(lot); return false;', 'p'],
   ['booking has a vector', (_, p) => body(p, 'public bool Swap(').includes('if (s.Vector == null) s.Vector = s.All;'), 'if (s.Vector == null) s.Vector = s.All;', '', 'p'],

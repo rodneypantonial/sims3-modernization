@@ -175,9 +175,8 @@ namespace Ts3Fixes
             public bool HalfOut(ulong lot)
             {
                 RcSlice s;
-                // a failed undo comes before the swap: the drop record of the take's lot, the old page is the last good one
-                if (!mOut.TryGetValue(lot, out s) && L != null && L.Lot != null && L.Lot.LotId == lot) s = L.Slice;
-                if (s == null) return false;
+                // not swapped, or its detach was cancelled: in with no row, or booked by RcGapCancel. Nothing to book
+                if (!mOut.TryGetValue(lot, out s)) return !LotOut(lot) || RcIsOut(lot);
                 RcDropThrew(s, new InvalidOperationException("own page: half out"));
                 mOut.Remove(lot);
                 return true;
