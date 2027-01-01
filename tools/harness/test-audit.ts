@@ -50,6 +50,22 @@ export async function plugins(dir = AUDIT): Promise<Plugin[]> {
   return out;
 }
 // ids a `?--only=a,b&--from=x` spec leaves out (chain.ts splitFlags grammar; queue.ts applies --from first, then --only)
+// A queue of the release chains: a job that no chain names and the repin table (release-queue-state) does not list never runs.
+export function unchained(queue: string, ids: string[], chains: string[], table: string): string[] {
+  const specs = chains.flatMap(c => [...c.matchAll(new RegExp(`/${queue}\\.json(\\?[^'\\s]*)?'`, 'g'))].map(m => /--only=([^&]+)/.exec(m[1] ?? '')?.[1].split(',')));
+  if (!specs.length || specs.includes(undefined)) return []; // not a release queue, or some chain runs it whole
+  const row = table.split('\n').find(l => l.startsWith(`| ${queue} |`)) ?? '';
+  return ids.filter(id => !specs.some(o => o!.includes(id)) && !row.split(/[|<> ]+/).includes(id));
+}
+function releaseGaps(path: string): string[] {
+  const here = import.meta.dirname, dir = `${here}/chains`, queue = path.replace(/^.*[\\/]/, '').replace(/\.json$/, '');
+  try {
+    const chains = readdirSync(dir).filter(n => n.startsWith('release-0101-')).map(n => readFileSync(`${dir}/${n}`, 'utf8'));
+    const table = readFileSync(`${here}/../../docs/handoff/release-queue-state-1231.md`, 'utf8');
+    return unchained(queue, JSON.parse(readFileSync(path, 'utf8')).jobs.map((j: { id: string }) => j.id), chains, table).map(id => `WARN ${queue} ${id}: in no release chain and not in the repin table`);
+  } catch { return []; } // warning only
+}
+
 export function skipped(flags: string, ids: string[]): string[] {
   const f = Object.fromEntries(flags.split('&').map(kv => [kv.split('=')[0], kv.slice(kv.indexOf('=') + 1)]));
   const only = f['--only']?.split(',').map(s => s.trim()), from = f['--from'] ? ids.indexOf(f['--from']) : 0;
@@ -418,7 +434,7 @@ async function runMutants() {
 if (import.meta.main) {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: { at: { type: 'string' }, json: { type: 'boolean' }, 'budget-min': { type: 'string' }, cutoff: { type: 'string' }, base: { type: 'string' },
     repo: { type: 'string' }, list: { type: 'boolean' }, 'self-check': { type: 'boolean' }, mutants: { type: 'boolean' } } });
-  if (values['self-check']) await selfCheck(!!values.mutants);
+  if (values['self-check']) { assert.deepEqual(unchained('q', ['a', 'b', 'c'], ["'x/q.json?--only=a'"], '| q | b (1) |'), ['c']); assert.deepEqual(unchained('q', ['a'], ["'x/q.json'"], ''), []); assert.deepEqual(unchained('z', ['a'], ["'x/q.json'"], ''), []); await selfCheck(!!values.mutants); }
   else if (values.list) { for (const p of await plugins()) for (const r of p.rules ?? []) console.log(`${String(r.n).padStart(3)} ${r.id.padEnd(18)} ${r.moments.padEnd(22)} ${p.file.padEnd(16)} ${r.source}`); }
   else {
     const m = values.at as Moment, repo = resolve(values.repo ?? join(HERE, '..', '..'));
@@ -434,6 +450,7 @@ if (import.meta.main) {
     const fs = await run({ moment: m, queues, repo, base });
     if (values.json) console.log(JSON.stringify(fs, null, 1));
     else for (const f of fs) console.log(line(f));
+    for (const p of positionals.filter(p => p.endsWith('.json'))) for (const w of releaseGaps(p)) console.error(w); // warning only, never the exit code
     process.exit(exitOf(fs, m));
   }
 }

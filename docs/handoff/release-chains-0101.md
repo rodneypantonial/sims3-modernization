@@ -16,12 +16,13 @@ Do not copy the files into the watchdog backlog: the path to chain.ts is relativ
 | release-0101-08 | 1 | 13 | 222 | no | proof-j2-1231-ea, farwake-1231-ea, release-route-sample-1231-ea, release-resortstaff-ea, release-proof-three-1231-ea, slcancel-leftover-1230-ea |
 | release-0101-09 | 1 | 8 | 156 | no | resort-guests-1231-ea, visit-home-rerun1-1231-ea, clouding-off-l1-rerun1-1231-ea, release-1-matrix-ea, proof-stone-1231-ea |
 | release-0101-10 | 2 | 2 | 202 | no | npc-visitor-service-0101-ea |
-| release-0101-11 | 2 | 4 | 210 | no | npc-trip-0101-ea, rabbithole-cloud-1231-ea |
-| release-0101-12 | 2 | 9 | 194 | no | rabbithole-cloud-1231-ea, rabbithole-resort-1231-ea, homes-at-load-1231-ea, homewake-force-1231-ea169 |
+| release-0101-11 | 2 | 1 | 100 | no | npc-trip-0101-ea |
+| release-0101-12 | 2 | 8 | 159 | no | rabbithole-resort-1231-ea, homes-at-load-1231-ea, homewake-force-1231-ea169 |
 | release-0101-13 | 2 | 6 | 232 | no | homewake-matrix-1231-ea, recloud-gap-detach-1231-ea, proof-routetied-cancel-0101-ea |
 | release-0101-14 | 2 | 1 | 110 | no | proof-routetied-cancel-0101-ea |
 | release-0101-15 | 2 | 1 | 108 | no | clouding-recskip-gates-rerun1-1224 |
 | release-0101-16 | 1 | 2 | 65 | yes | clouding-several-switch-0101-ea, clouding-edit-town-0101-ea |
+| release-0101-17 | 2 | 6 | 197 | yes (FAIL, HOLLOW) | rabbithole-cloud-1231-ea (smoke first; rhcloud-cityhall-off by hand) |
 
 Group 1: 76 jobs, 1405 min. Group 2: 24 jobs, 1145 min. Minutes come from release-queues-0101.md and release-queue-state-1231.md; for the npc and routetied jobs they are time limits.
 The three jobs added on `bugfix/release-audit-0101` go at the end of release-0101-06 (87 min free); what does not fit goes to 09 (84 min free) or 04 (111 min free).
