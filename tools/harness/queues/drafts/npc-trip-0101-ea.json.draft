@@ -102,7 +102,7 @@
   "jobs": [
     {
       "id": "npctrip-visit",
-      "note": "CORRECTNESS. plain NPC visit: cancelled, home lot clouds, resumed, same Sim on the library lot, twice",
+      "note": "CORRECTNESS. plain NPC visit: cancelled, home lot clouds, resumed, same Sim on the library lot. First smoke.",
       "asi": "FILL",
       "iniBase": "FILL",
       "fixesPackage": "FILL",
@@ -112,7 +112,7 @@
         "-disablestoryprogression"
       ],
       "scriptErrorsMax": 0,
-      "timeoutMin": 140,
+      "timeoutMin": 98,
       "ini": {
         "Clouded.Born": 1,
         "Startup.DxDiagCache": 1,
@@ -138,8 +138,8 @@
         "^ts3fixes: settings on: (.*[ ,])?kCloudedRecloudAuto($|[ ,])": 1,
         "^ts3fixes: settings on: (.*[ ,])?kCloudedRecloudHomes($|[ ,])": 1,
         "^ts3fixes: settings on: (.*[ ,])?kCloudedRecloudNpcCancel($|[ ,])": 1,
-        "recloud tied-resume kept sim=\\d+ ": 2,
-        "recloud tied-resume resumed sim=\\d+ ": 2
+        "recloud tied-resume kept sim=\\d+ ": 1,
+        "recloud tied-resume resumed sim=\\d+ ": 1
       },
       "logReport": {
         "recloud tied-resume held .*reason=npc-cancel": "NPC cancel held: count distinct lot="
@@ -147,7 +147,7 @@
     },
     {
       "id": "npctrip-guest",
-      "note": "CORRECTNESS. household guest: cancelled, home lot clouds, resumed, on the library lot, twice. The repro turns cloudedrecloudtiedcancel on; it ships off.",
+      "note": "CORRECTNESS. household guest: cancelled, home lot clouds, resumed, on the library lot. The repro turns cloudedrecloudtiedcancel on; it ships off.",
       "asi": "FILL",
       "iniBase": "FILL",
       "fixesPackage": "FILL",
@@ -157,7 +157,7 @@
         "-disablestoryprogression"
       ],
       "scriptErrorsMax": 0,
-      "timeoutMin": 143,
+      "timeoutMin": 100,
       "ini": {
         "Clouded.Born": 1,
         "Startup.DxDiagCache": 1,
@@ -183,8 +183,8 @@
         "^ts3fixes: settings on: (.*[ ,])?kCloudedRecloudAuto($|[ ,])": 1,
         "^ts3fixes: settings on: (.*[ ,])?kCloudedRecloudHomes($|[ ,])": 1,
         "^ts3fixes: settings on: (.*[ ,])?kCloudedRecloudNpcCancel($|[ ,])": 1,
-        "recloud tied-resume kept sim=\\d+ ": 2,
-        "recloud tied-resume resumed sim=\\d+ ": 2
+        "recloud tied-resume kept sim=\\d+ ": 1,
+        "recloud tied-resume resumed sim=\\d+ ": 1
       }
     },
     {

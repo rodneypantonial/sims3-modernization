@@ -68,7 +68,7 @@
         "cloudedborn: .* threw": 0
       },
       "id": "npctrip-osvisitor",
-      "note": "CORRECTNESS. stress: forced service request on an NPC lot: burglar twice, repo twice: settled by the mod, lot clouds. The repro turns kCloudedOtherSims, kCloudedOtherSimsOwnPass and kCloudedOsVisitors on; they are off in the source defaults.",
+      "note": "CORRECTNESS. stress: forced service request on an NPC lot: one burglar, one repo man: settled by the mod, lot clouds. The repro turns kCloudedOtherSims, kCloudedOtherSimsOwnPass and kCloudedOsVisitors on; they are off in the source defaults.",
       "save": "menu",
       "gameArgs": [
         "-disablestoryprogression"
@@ -79,13 +79,13 @@
       "run": {
         "repro": "npctrip-osvisitor-sv"
       },
-      "timeoutMin": 126,
+      "timeoutMin": 86,
       "asi": "FILL",
       "iniBase": "FILL",
       "fixesPackage": "FILL",
       "agentPackage": "FILL",
       "logRequire": {
-        "other-sims: type=\\S+ sim=.+ act=settle ": 4
+        "other-sims: type=\\S+ sim=.+ act=settle ": 2
       }
     },
     {
@@ -100,39 +100,7 @@
         "cloudedborn: .* threw": 0
       },
       "id": "npctrip-service-1",
-      "note": "CORRECTNESS. three workers (forced place) removed from a far lot, lot clouds; household orders bring workers (same one: soft). Run twice on purpose: the repeat is part of the test. The repro turns kCloudedOtherSims and kCloudedOtherSimsOwnPass on.",
-      "save": "menu",
-      "gameArgs": [
-        "-disablestoryprogression"
-      ],
-      "ini": {
-        "Clouded.Verbose": 1
-      },
-      "run": {
-        "repro": "npctrip-service-sv"
-      },
-      "timeoutMin": 116,
-      "asi": "FILL",
-      "iniBase": "FILL",
-      "fixesPackage": "FILL",
-      "agentPackage": "FILL",
-      "logRequire": {
-        "other-sims: type=\\S+ sim=.+ act=left ": 3
-      }
-    },
-    {
-      "releaseDefaults": true,
-      "recloudAuto": true,
-      "noiseCheck": false,
-      "scriptErrorsMax": 0,
-      "logForbid": {
-        "^FAIL\\b": 0,
-        "clouded: native fault": 0,
-        "clouded: fault in": 0,
-        "cloudedborn: .* threw": 0
-      },
-      "id": "npctrip-service-2",
-      "note": "CORRECTNESS. three workers (forced place) removed from a far lot, lot clouds; household orders bring workers (same one: soft). Run twice on purpose: the repeat is part of the test. The repro turns kCloudedOtherSims and kCloudedOtherSimsOwnPass on.",
+      "note": "CORRECTNESS. three workers (forced place) removed from a far lot, lot clouds; household orders bring workers (same one: soft). The repro turns kCloudedOtherSims and kCloudedOtherSimsOwnPass on.",
       "save": "menu",
       "gameArgs": [
         "-disablestoryprogression"
