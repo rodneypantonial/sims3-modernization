@@ -138,7 +138,7 @@
   "jobs": [
     {
       "id": "recskip-gates-1224",
-      "note": "all player-path gates a test can drive",
+      "note": "all player-path gates a test can drive, then 60 s unpaused for the count; build and buy on community lots are stress",
       "asi": "OPEN",
       "iniBase": "OPEN",
       "fixesPackage": "OPEN",
@@ -149,7 +149,7 @@
         "-disablestoryprogression"
       ],
       "scriptErrorsMax": 0,
-      "timeoutMin": 106,
+      "timeoutMin": 108,
       "ini": {
         "Clouded.RecordSkip": 1
       },

@@ -432456,7 +432456,7 @@
         "args": {
           "op": "build"
         },
-        "note": "build mode on a skipped lot; CbTask ticks in Build/Buy"
+        "note": "build mode on a skipped lot; CbTask ticks in Build/Buy (stress: community lot, a player cannot build there in live mode)"
       },
       {
         "cmd": "recskip_gate",
@@ -432481,7 +432481,7 @@
         "args": {
           "op": "buy"
         },
-        "note": "buy mode on a skipped lot"
+        "note": "buy mode on a skipped lot (stress: community lot, a player cannot build there in live mode)"
       },
       {
         "cmd": "recskip_gate",
@@ -432609,6 +432609,29 @@
             "status"
           ]
         }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "note": "RsTick runs live and unpaused only"
+      },
+      {
+        "cmd": "game_state",
+        "waitS": 60,
+        "note": "game 2: the live drain, one lot per second"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "skipped \\d",
+        "note": "end count; 0 is valid"
       }
     ],
     "regexCases": {
@@ -432674,6 +432697,14 @@
         ],
         "noMatch": [
           "recskip: gatetest movein none"
+        ]
+      },
+      "skipped \\d": {
+        "match": [
+          "recskip: skipped 0 left 0"
+        ],
+        "noMatch": [
+          "recskip: not ready"
         ]
       }
     }
