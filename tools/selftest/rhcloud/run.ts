@@ -48,6 +48,9 @@ const MUT: [string, string, string][] = [
   ['a kept Sim is taken off twice', '!kept(ids[i]) && isSim', 'isSim'],
   ['ids past the count are read', 'i < n; i++) if (!kept', 'i < ids.Length; i++) if (!kept'],
   ['any object counts as a Sim', '&& isSim(ids[i])) beside--;', ') beside--;'],
+  ['a lot with a foreign object passes as Sims only', 'if (!isSim(ids[k])) return false; sims++;', 'sims++;'],
+  ['a kept object spoils a Sims-only lot', 'if (!kept(ids[k])) { if', 'if (true) { if'],
+  ['an empty lot passes as Sims only', 'return sims > 0;', 'return true;'],
   ['unlisted hidden', '!player && listed && distSq', '!player && distSq'],
   ['visible hidden', 'listed && distSq < kHideM * kHideM', 'listed'],
   ['hide radius not squared', 'kHideM * kHideM', 'kHideM'],
@@ -95,7 +98,7 @@ function shape(): [string, boolean][] {
     ['keep set by type (rabbit hole + door jig), KeepPlan closure', /kind\[i\] = g is RabbitHole \|\| g is Sims3\.Gameplay\.Abstracts\.RabbitHoleDoorJig;/.test(rh) && /CloudedCore\.KeepPlan\(parent, kind, pins\)/.test(rh)],
     ['City Hall AwardJig is kept like a door jig, as comes-and-goes, and refuses nothing', /if \(hall != null && hall\.AwardJig != null\) awardJigs\.Add\(hall\.AwardJig\);/.test(rh) && /\|\| \(g != null && awardJigs\.Contains\(g\)\);\s+if \(sim\[i\]\) kind\[i\] = true;/.test(rh) && !/ceremony at City Hall \(retry\)/.test(rh)],
     ['a visible NPC at the door holds only a seen lot', /else if \(CloudedRhCloudCore\.DoorHolds\(UdOn\(\), UfLotSeen\(lot\) \|\| UcOnScreen\(h\) \|\| !FarFromViewers\(h\.Position\)\)\) door\+\+;/.test(rh)],
-    ['first page-in try leaves Sims out of the exact count', /ns = CloudedRhCloudCore\.WithoutSims\(nk, vv, vn, CbIsSim, CbKeptLive\(id\)\);\s+\}\s+if \(!CloudedCore\.KeepBeside\(ns, /.test(born)],
+    ['first page-in try leaves Sims out of the exact count', /ns = CloudedRhCloudCore\.WithoutSims\(nk, vv, vn, CbIsSim, CbKeptLive\(id\)\);\s+\}\s+if \(!simsOnly && !CloudedCore\.KeepBeside\(ns, /.test(born)],
     ['household / selected / unknown scope inside keeps the lot', /if \(UdPlayer\(s\) \|\| s == Sim\.ActiveActor\) player\+\+;/.test(rh)],
     ['RkBegin right after the first census, trims after every re-census', /List<string> before = RcCensus\(id, vector\);\s*string rkWhy = RkBegin\(lot, id, vector\);/.test(rc)
       && (rc.match(/before = RcCensus\(id, vector\); RkTrim\(id, vector\);/g) ?? []).length === (rc.match(/(?<!List<string> )before = RcCensus\(/g) ?? []).length && /before = RcCensus\(id, vector\); RkTrim/.test(rc) && /RkTrim\(id, now\);/.test(rc)],

@@ -31,6 +31,9 @@ static class RhCloudTest
         Ok(R.DoorNote(0, 0x2AUL) == null, "nobody unseen at the door: no line");
         System.Predicate<ulong> sim = i => i == 1 || i == 3 || i == 4;
         Ok(R.WithoutSims(3, new ulong[] { 1, 2, 3, 4 }, 3, sim, i => i == 3) == 2, "Sims on the lot are not foreign objects");
+        Ok(R.OnlySims(new ulong[] { 1, 3, 2 }, 3, sim, i => i == 2), "only Sims beside the kept ids: no settle wait");
+        Ok(!R.OnlySims(new ulong[] { 1, 2 }, 2, sim, i => false), "an object that is no Sim (or has no script yet) still waits");
+        Ok(!R.OnlySims(new ulong[] { 2 }, 1, sim, i => i == 2), "no Sim at all: the exact count rules");
 
         // hidden: an NPC on the users list at the hide position, switch on; the walk-out; the churn counter
         Ok(R.Hidden(true, false, true, 0.24f), "hidden NPC");

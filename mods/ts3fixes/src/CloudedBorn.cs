@@ -1526,12 +1526,14 @@ namespace Ts3Fixes
             int nk = CloudedCore.BesideKept(n, CloudedIc.KeptOn(id));   // §56.5: the lot's objects beside its kept ones (native count)
             bool again = tries > 0 || last;
             int ns = nk;   // first try only: Sims standing on the lot are not counted (all born lots, not only RabbitHoleCloud)
+            bool simsOnly = false;   // and nothing else on it at all
             if (!again && nk > e.Count + p.Count + sp.Count)
             {
                 int vn; ulong[] vv = CbLotIds(id, out vn);
+                simsOnly = e.Count + p.Count + sp.Count == 0 && CloudedRhCloudCore.OnlySims(vv, vn, CbIsSim, CbKeptLive(id));
                 ns = CloudedRhCloudCore.WithoutSims(nk, vv, vn, CbIsSim, CbKeptLive(id));
             }
-            if (!CloudedCore.KeepBeside(ns, e.Count, p.Count, sp.Count, again))
+            if (!simsOnly && !CloudedCore.KeepBeside(ns, e.Count, p.Count, sp.Count, again))
             {
                 // the first try may see a native object before its script init: only a refused retry is a real foreign lot (§22)
                 if (tries == 0) lag = CloudedCore.kLagView;

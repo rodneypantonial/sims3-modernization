@@ -20,3 +20,15 @@ Known from the old base: `pw-stuck-save-sv`. No queue dry run, selftest-all, nat
 Merge into `merge/pagewriter-release-0101` after that branch's own checks have ended (`git merge-tree`: no conflicts at
 5bc7b2571a). `C:\ts3wt\rabbithole-door-0101` holds an older, uncommitted partial join (door fix plus inside test at
 64738d7bf6). Its extra `rh_inside check ... new=2` fixture lines were not pushed and are not here; take them if they are.
+
+## Review findings (branch `bugfix/rhdoor-review-0101`, stopped at the context limit)
+1. Fixed: a Sims-and-kept-objects-only born lot no longer runs the settle waits (`CloudedRhCloudCore.OnlySims`, used in
+   `CbClearEnsure`). Decided from the lot's ids, so an object without its script still waits.
+2. Partly read, not proven, no change. [verified, EA 1.69 IL] `StartWorking` and `FinishWorking` (the pay) are both called
+   inside `WorkInRabbitHole::InRabbitHole`, so an NPC still at the door has no shift started. `ClearArea` already tries the
+   far take first (`UdHandOff`; `FarCareer` models pay for a far record not at work). Open: what the stub path (`UdStart`)
+   loses, and whether cancelling a leaving NPC skips `AfterExitingRabbitHole` cleanup.
+3. Not checked: whether EA's reset takes a faded Sim off `ActorsUsingMe` (`CloudedRabbitHoleLive.cs` ~330).
+4. Not checked: household honoree whose interaction targets the hall (`UdHeading`).
+Also not done: job log lines for 2-4 in chains 17 and 18; ts3fixes / ts3agent compile; other suites; fix-repro-check,
+fixes-require, test-audit.

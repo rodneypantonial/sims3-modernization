@@ -38,6 +38,15 @@ namespace Ts3Fixes
             return beside;
         }
 
+        // page-in, first try: nothing but Sims beside the kept ids (an object without its script yet is no Sim: it counts against this).
+        // Read off the ids alone, not the native counts: the exact-count rule cannot pass a lot with no placeholder, pond or spawn.
+        public static bool OnlySims(ulong[] ids, int n, Predicate<ulong> isSim, Predicate<ulong> kept)
+        {
+            int sims = 0;
+            for (int k = 0; k < n; k++) if (!kept(ids[k])) { if (!isSim(ids[k])) return false; sims++; }
+            return sims > 0;
+        }
+
         // Live scan and page-out: may this Sim be left out of "a Sim is on the lot / refers to the lot"? Only an NPC on a rabbit hole's
         // users list that stands at the hide position: EA lists it before the walk-in and unlists it after the walk-out, so a listed
         // Sim on a door slot is visible and counts [verified RabbitHole.cs AnimateEnterRabbitHole / AnimateExitRabbitHole].
