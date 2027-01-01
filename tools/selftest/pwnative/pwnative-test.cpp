@@ -289,6 +289,13 @@ static void Parts() {
       CHECK(SealAll(&s, &t) == 0 && g.b == Want(-1)); }
     { Ea ea; Game g; PwNatSess s = {}; PwNat t; SlowBegin(&ea, &g, &s, &t, 60000, false);  // the session is still open after the sections: no stop there
       CHECK(PwNatSeal(&s, &t) == kPwNatMore && !ea.script && s.stage == 1 && Log_("ABCDEFSh!") && g.b == Want(-1)); PwNatClose(&s); }
+    for (int c = 0; c < 2; c++) {  // the handle table part leaves a session open or a handle behind: no page
+        Ea ea; Game g; PwNatSess s = {}; PwNat t; SlowBegin(&ea, &g, &s, &t, 60000);
+        CHECK(PwNatSeal(&s, &t) == kPwNatMore && s.part == 1);
+        if (c) t.o.handles = [](void* g) { Say('h'), Rep(g, 0x4A, 29), E->left = true; return true; };
+        else t.o.handles = [](void* g) { Say('h'), Rep(g, 0x4A, 29), E->script = true; return true; };
+        CHECK(PwNatSeal(&s, &t) == kPwNatScript && t.phase == kPwNatScript && !s.depth && !s.stage && s.off);
+    }
     for (int at = 1; at <= 5; at++)
         for (int other = 0; other < 2; other++) {  // other: only marked, the next call closes
             Ea ea; Game g; PwNatSess s = {}; PwNat t; SlowBegin(&ea, &g, &s, &t, 60000);

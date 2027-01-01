@@ -88,6 +88,7 @@ const muts: [string, string, string][] = [
   ['step closed twice', 's->ea.step[i].close(s->ea.g);', 's->ea.step[i].close(s->ea.g), s->ea.step[i].close(s->ea.g);'],
   ['seal while recording', 's->depth != kPwSteps || t->phase != (s->part ? 4 : 2) ||', 's->depth != kPwSteps ||'],
   ['script left open is a page', 'if (rc >= 0 && s->ea.scriptOpen(s->ea.g)) rc = kPwNatScript;', ''],
+  ['handle table part unchecked', 'return rc >= 0 && (s->ea.scriptOpen(s->ea.g) || s->ea.scriptLeft(s->ea.g)) ? kPwNatScript : rc;', 'return rc;'],
   ['failed finish is a page', 'return s->ea.finish(s->ea.g) ? kPwNatMore : kPwNatStream;', 'return s->ea.finish(s->ea.g), kPwNatMore;'],
   ['failed commit is a page', 'return s->ea.commit(s->ea.g) ? kPwNatMore : kPwNatStream;', 'return s->ea.commit(s->ea.g), kPwNatMore;'],
   ['package closed before commit', 'PwNatPop(s, kPwOpenPkg + 1);', 'PwNatPop(s, 0);'],
