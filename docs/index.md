@@ -1428,3 +1428,22 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - `docs/handoff/npc-lanes-1231.md` (2026-12-31, NPC hold, sharks and NPC routes in one branch; save copy only for a far NPC without a body).
 - [handoff/floor-owner-scrub-0101.md](handoff/floor-owner-scrub-0101.md): Build mode floor draw use-after-free (lists +0x2E0 / +0x268), `[EaCrashFixes] FloorOwnerScrub` (1 Steam, 0 EA), queue floor-owner-scrub-0101.
 - `docs/handoff/jig-reload-ab-1231.md` (2026-12-31, branch `bugfix/jig-reload-ab-1231`): mop Jig save and load A/B 5/5 PASS (Born=0 save), Born=1 save proof 2/2 PASS; what a PASS does not prove, what is left.
+- `docs/handoff/pagewriter-final-0101.md`: pagewriter-final-0101: page writer and joined clouding branch merged.
+- `docs/handoff/pagewriter-join-1231.md`: Page writer join: steps 3-5 wired, step 2 NOT built (2026-12-31).
+- `docs/handoff/pagewriter-join2-0101.md`: Lane pagewriter-join2-0101: merge of 2b65a396ae into the page writer branch (2027-01-01).
+- `docs/handoff/pw-duet-n-0101.md`: Lane pw-duet-n-0101: recheck findings N1, N2, N3, 8, 10 of the own page writer (2027-01-01).
+- `docs/handoff/pw-join-1231.md`: Page writer join: hand-off (merge/pagewriter-join-1231).
+- `docs/handoff/pw-joined-review-0101.md`: Review findings on the joined page writer (2027-01-01).
+- `docs/handoff/pw-natbodies-0101.md`: Page writer native bodies, handoff (2027-01-01).
+- `docs/handoff/pw-slice-0101.md`: pw-slice 0101: drop record for our own lot page writer.
+- `docs/handoff/pw-stuck-0101.md`: Lane pw-stuck-0101: a lot whose booking keeps throwing (2027-01-01).
+- `docs/handoff/pw-suites-0101.md`: pw-suites-0101: red suites after the page writer join.
+- `docs/handoff/pw-take-review-1231.md`: Page writer take: review findings (branch bugfix/pw-take-review-1231, 2026-12-31).
+- `docs/handoff/pw-wp1-1231.md`: Page writer WP1: native record driver, handoff (2026-12-31).
+- `docs/handoff/pw-wp2-1231.md`: Own lot page writer, work package 2 (package and worker job): handoff, 2026-12-31.
+- `docs/handoff/pw-wp3-1231.md`: WP3: script records of our own lot page (feature/pw-wp3-1231).
+- `docs/handoff/pw-wp4-1231.md`: Handoff: page writer work package 4, the final check (2026-12-31).
+- `docs/handoff/pw-wp5-1231.md`: Page writer WP5, first half: handoff (2026-12-31).
+- `docs/handoff/pw-wp5-adapter-1231.md`: Page writer WP5 adapter: results and what is left (2026-12-31).
+- `docs/handoff/recloud-slicewrite-1229.md`: Re-cloud sliced write (lane slicewrite-1229).
+- `docs/handoff/recloud-slicewrite-1231.md`: Re-cloud sliced write (lane slicewrite-1231).

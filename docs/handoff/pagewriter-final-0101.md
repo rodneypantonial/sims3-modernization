@@ -22,7 +22,21 @@ Open: a lot that our writer refused also has a pause of 40 s or more; a second p
 `node C:/ts3wt/_selftest-logs/pwfinal2-0101-run.mjs [names]` runs all checks one at a time; results in `pwfinal2-0101-summary.txt`
 (END line = finished). Rerun one by its name. fx logs: check the edition in the log, the references are `assemblies-ea169` and `assemblies`.
 
+The native Steam and EA checks pass only with the line "selftest ok" in the log. Retail has no selftest, it is only built.
+
+## Repaired after the first run
+1. householdexempt: two scope sites were listed twice in sites.json (both sides had reviewed them).
+2. recloud: the replacement column of the 1209 text table now runs (127 of 127 caught). It is still a text check: it does not
+   run the code of `RtNcAsk`.
+3. Steam native selftest: satb-test.h stopped with 0 reads because the reader thread started after the writer had finished.
+   The writer now goes on until the reader has read. Test only. Log of the failure: `pwfinal2-0101-native-steam-satbfail.txt`.
+4. `FpoFCancelWhy`: the cancel out of live mode also runs on EA's path, and the second pass dropped the lot. The reason is now
+   "not-live (retry)": the second pass queues the lot again (at most 3 tries) and waits for live mode before the next try.
+
+## Behaviour change without a switch
+`RcDropThrew` (CloudedRecloud.cs): `sRsf.StillLive` now runs after the `sRcLots` entry, before it ran first. It reads the game and
+can throw; the lot must have its entry by then. This is active with `cloudedownpage` off too, for every drop that throws.
+
 ## Left
-1. Read the summary, repair red checks.
-2. Merge the later follow-up of join2-review-0101, if any.
-3. Full selftest, gate, registered build, game run: not done on purpose.
+1. Full selftest, gate, registered build, game run: not done on purpose.
+2. Open points of `cloudedownpage`: row in PLAN.md, "Clouding switched off, to fix".
