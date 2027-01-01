@@ -51,7 +51,7 @@ const bad = [...diff(other, traps, 'ts3fixes externs', 'icguard.inl traps'), ...
 if (!/L"Sims3Launcher\.exe"/.test(inlText)) bad.push('icguard.inl host test lacks Sims3Launcher.exe (EA app host)');
 if (!/SimLoopAdd\(IcGuardTick/.test(inlText)) bad.push('icguard.inl has no load-time SimLoopAdd call site');
 if (!/ApplyIcGuard\(\);/.test(readFileSync(join(ROOT, 'native', 'ts3native', 'ts3native.cpp'), 'utf8'))) bad.push('ts3native.cpp does not call ApplyIcGuard()');
-if (other.length !== 9) bad.push(`expected 9 non-Clouded/AutShadow externs, found ${other.length}`);
+if (other.length !== 11) bad.push(`expected 11 non-Clouded/AutShadow externs, found ${other.length}`);
 for (const b of bad) console.log(`FAIL ${b}`);
 fail += bad.length;
 console.log(`icguard: ${inl.length} stub rows, ${externs(cs).length} externs, ${run.length} real icalls, ${bad.length} mismatches`);

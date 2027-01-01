@@ -90,7 +90,7 @@ need.push(
   [born, 'extern int Reserve(int op, uint lo, uint hi);', 'Reserve icall declared'],
   [born, 'CiResWorld(n > 0);', 'reserve cleared + born mark ids at world load'],
   [born, 'CiResWorld(false);', 'reserve cleared at world quit'],
-  [rc, 'CiResAdd(id, vector);', 're-cloud page ids reserved after the write'],
+  [rc, 'CiResAdd(id, sl.All);', 're-cloud page ids reserved after the write'],
   [glue, 'CiResPageIn(id);   // §58.8', 'page-in: ids leave the set, pairs remap'],
   [glue, 'h += CloudedIdentityCore.Remap(refs, o, nu);', 'pairs feed Remap'],
   [glue, 'if (n > 0) CloudedIc.Reserve(10, 0, 0);', 'pairs dropped once read'],
@@ -106,8 +106,10 @@ need.push(
 {
   const pin = glue.indexOf('CiResPageIn(id);   // §58.8'), att = glue.indexOf('CiReattach(id);', pin);
   if (pin < 0 || att < 0) { console.log('FAIL reserve: remap must run before the reattach'); process.exit(1); }
-  const w = rc.indexOf('CiResAdd(id, vector);'), wr = rc.indexOf('rc = CloudedIc.OutWrite(');
-  if (w < wr) { console.log('FAIL reserve: re-cloud ids reserved before the page was written'); process.exit(1); }
+  // the add lives in RcDropOut, so the runtime order is the call's position
+  const w = rc.indexOf('RcDropOut(sl, rkDrop);'), wr = rc.indexOf('rc = CloudedIc.OutWrite(');
+  const out = rc.slice(rc.indexOf('static void RcDropOut('), rc.indexOf('RcLap("record");'));
+  if (wr < 0 || w < wr || !out.includes('CiResAdd(id, sl.All);')) { console.log('FAIL reserve: re-cloud ids reserved before the page was written'); process.exit(1); }
 }
 {
   const step = urn.slice(urn.indexOf('static bool CiGhostStep('), urn.indexOf('static void CiGhostTick('));

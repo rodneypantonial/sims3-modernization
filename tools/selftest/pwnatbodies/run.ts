@@ -39,7 +39,7 @@ let bad = problems.length ? 1 : 0;
 // ---- the icalls ----
 mkdirSync(OUT, { recursive: true });
 const vs = execFileSync(join(process.env['ProgramFiles(x86)']!, 'Microsoft Visual Studio/Installer/vswhere.exe'),
-  ['-latest', '-products', '*', '-requires', 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64', '-property', 'installationPath'], { encoding: 'utf8' }).trim();
+  ['-latest', '-products', '*', '-requires', 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64', '-property', 'installationPath'], { encoding: 'utf8', windowsHide: true }).trim();
 type Mut = [string, string, string];
 // one test file over one .inl: the source as it is, then (with --mutate) every mutant must fail a CHECK
 function unit(test: string, inl: string, muts: Mut[]) {
@@ -48,9 +48,9 @@ function unit(test: string, inl: string, muts: Mut[]) {
   const SRC = lf(join(NAT, inl));
   const run = (src: string) => {
     writeFileSync(join(OUT, inl), src);
-    const b = spawnSync('cmd.exe', ['/d', '/c', join(OUT, 'b.cmd')], { encoding: 'utf8', timeout: 300e3 });
+    const b = spawnSync('cmd.exe', ['/d', '/c', join(OUT, 'b.cmd')], { encoding: 'utf8', windowsHide: true, timeout: 300e3 });
     if (b.status !== 0) return { built: false, rc: -1, text: b.stdout };
-    const r = spawnSync(join(OUT, 't.exe'), [], { encoding: 'utf8', timeout: 60e3 });
+    const r = spawnSync(join(OUT, 't.exe'), [], { encoding: 'utf8', windowsHide: true, timeout: 60e3 });
     return { built: true, rc: r.status, text: r.stdout };
   };
   const base = run(SRC);

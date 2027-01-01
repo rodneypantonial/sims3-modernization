@@ -60,15 +60,7 @@ EA's writer freezes up to seconds (over 200 ms blocks the release). In a real ta
 
 **What this branch does.** `SbPass` calls `PwSavePass(travel, ref owed)` outside the `sFpoIt` test (Duet finding 3). `SbSnapshot` calls it again right before the write; if anything is still owed, one `SgNotice` per save and the previous save is kept (`SbCopyOld`). The save goes through. Wiring check in `tools/selftest/pagewriter/run.ts`.
 
-**The adapter must add** (without it both calls compile to nothing):
-
-```csharp
-static partial void PwSavePass(bool travel, ref int broken)
-{
-    PwLeave(0, travel ? "travel" : "save");
-    if (sPwPlay != null) broken = sPwPlay.Run.Owed + sPwPlay.Run.HalfOwed;
-}
-```
+**The adapter must add** (without it both calls compile to nothing) the `PwSavePass` partial method: it calls `PwLeave` for all lots with the reason `travel` or `save`, and when a run exists it sets `broken` to the run's `Owed` plus `HalfOwed`.
 
 **Adapter faults seen on `feature/pw-wp5-adapter-1231` @ 87caaae7c8 (read only, not changed).**
 - `PwPort.HalfOut` returns false when the row is not swapped (`mOut` is set in `Swap`), against contract 1: such a booking stays owed for ever and no take of that lot starts.

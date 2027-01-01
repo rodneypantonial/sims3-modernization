@@ -29,6 +29,7 @@ static const char* const kIcTrapNames[] = {
     "Ts3Fixes.RecSkipNative::Pick", "Ts3Fixes.RecSkipNative::PageIn", "Ts3Fixes.RecSkipNative::Out", "Ts3Fixes.RecSkipNative::Stat",
     "Ts3Fixes.UnseenTableNative::Fetch", "Ts3Fixes.UnseenTableNative::PosUnseen", "Ts3Fixes.UnseenTableNative::Bits",
     "Ts3Fixes.EnvOrderNative::LotPrint", "Ts3Fixes.LevelPinNative::Refresh",
+    "Ts3Fixes.PwCheckNative::Stamp", "Ts3Fixes.PwCheckNative::Hash",
 };
 template <int N> static unsigned __int64 __cdecl IcTrap() {
     static volatile LONG once;
@@ -37,7 +38,8 @@ template <int N> static unsigned __int64 __cdecl IcTrap() {
     return 0;
 }
 static const void* const kIcTraps[] = {(const void*)IcTrap<0>, (const void*)IcTrap<1>, (const void*)IcTrap<2>, (const void*)IcTrap<3>, (const void*)IcTrap<4>,
-                                       (const void*)IcTrap<5>, (const void*)IcTrap<6>, (const void*)IcTrap<7>, (const void*)IcTrap<8>};
+                                       (const void*)IcTrap<5>, (const void*)IcTrap<6>, (const void*)IcTrap<7>, (const void*)IcTrap<8>,
+                                       (const void*)IcTrap<9>, (const void*)IcTrap<10>};
 static bool IcClLive();  // clouded.cpp: RecSkipNative rides ClRegisterIcs (born live only)
 static bool g_icGuardDone;
 static void IcGuardRegister();
@@ -59,8 +61,8 @@ static void IcGuardRegister() {
             (int)(sizeof kIcAsNames / sizeof kIcAsNames[0]));
     }
     // trap rows: i 0-3 RecSkip, 4-6 UnseenTable + 7 EnvOrder (UtbPump, [UnseenTable] on), 8 LevelPin
-    for (int i = 0; i < 9; i++) {
-        const bool real = i < 4 ? IcClLive() : i < 8 ? g_utbOn : g_lpOn;
+    for (int i = 0; i < 11; i++) {
+        const bool real = i < 4 || i > 8 ? IcClLive() : i < 8 ? g_utbOn : g_lpOn;
         if (!real) g_asAddIc(kIcTrapNames[i], kIcTraps[i]);
     }
 }

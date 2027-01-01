@@ -26,6 +26,8 @@ namespace Ts3Fixes
         readonly MethodInfo tableAdd, save, saveAs, w8, w32, wu32, wu64, flush, seek, getClass, writeClass, typeCode, fastWrite;
         readonly object keys;
         const int kObjectInst = 16;
+        delegate object RwsGetClass(Type type, bool requireClassReference);
+        readonly RwsGetClass getClassOn;
         readonly object[] at = new object[1];
         // a marshaled type whose marshaler reads the record object only (our RcToken): hashed as plain. Any other is refused.
         public Type OwnToken;
@@ -44,10 +46,10 @@ namespace Ts3Fixes
             table = Field(writer, "mObjectTable").GetValue(writer);
             keys = Field(writer, "mResourceKeyTable").GetValue(writer);
             orderCount = Field(order, "Count"); tableCount = Field(table, "Count"); keyCount = Field(keys, "Count");
-            orderItem = order.GetType().GetProperty("Item");
-            tableItem = table.GetType().GetProperty("Item");
-            keyItem = keys.GetType().GetProperty("Item");
-            tableAdd = table.GetType().GetMethod("Add");
+            orderItem = order.GetType().GetProperty("Item");   // swapped-ok: EA's chunked list; get_Item is swapped on ReferenceHashtable
+            tableItem = table.GetType().GetProperty("Item");   // swapped-ok: chunked int list
+            keyItem = keys.GetType().GetProperty("Item");   // swapped-ok: chunked key list
+            tableAdd = table.GetType().GetMethod("Add");   // swapinvoke-ok: chunked int list, no Add swap on it
             Type w = writer.GetType(), s = stream.GetType();
             save = w.GetMethod("SaveBaseObject", kAll);
             saveAs = w.GetMethod("SaveObjectAsType", kAll);
@@ -57,17 +59,19 @@ namespace Ts3Fixes
             fClasses = Field(db, "mClasses"); fInOrder = Field(db, "mClassesInOrder");
             getClass = db.GetType().GetMethod("GetPersistedClass", kAll);
             if (getClass == null) throw new MissingMemberException("PersistedClassDB shape");
+            // CachedReflection swaps GetPersistedClass, so Invoke throws TargetException: a bound delegate runs the swapped body
+            getClassOn = (RwsGetClass)Fixes.Bind(typeof(RwsGetClass), db, getClass);
             Type pc = getClass.ReturnType;
             fFormatter = Field(pc, "mCustomFormatter"); fFields = Field(pc, "mFields"); fFast = Field(pc, "mFastFields");
             fFastSize = Field(pc, "mMaxFastFieldsSize"); fIndex = Field(pc, "mIndex");
             Type pfi = fFields.FieldType.GetElementType();
             fCode = Field(pfi, "mCode"); fInfo = Field(pfi, "mFieldInfo");
-            writeClass = pc.GetMethod("Write", kAll, null, new Type[] { s }, null);     // there is a second one with three arguments
+            writeClass = pc.GetMethod("Write", kAll, null, new Type[] { s }, null);     // there is a second one with three arguments. swapinvoke-ok: PersistedClass.Write is not swapped
             const BindingFlags st = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
             typeCode = w.Assembly.GetType("ScriptCore.Persist", true).GetMethod("GetPersistedTypeCode", st, null, new Type[] { typeof(Type), db.GetType() }, null);
             fastWrite = w.Assembly.GetType("ScriptCore.PersistImports", true).GetMethod("Serializer_WriteFastFields", st);
             handle = s.GetProperty("Handle");
-            position = s.GetProperty("Position");
+            position = s.GetProperty("Position");   // swapped-ok: our stream; get_Position is swapped on MapTag
             w8 = s.GetMethod("Write", new Type[] { typeof(byte) });
             w32 = s.GetMethod("Write", new Type[] { typeof(int) });
             wu32 = s.GetMethod("Write", new Type[] { typeof(uint) });
@@ -153,7 +157,7 @@ namespace Ts3Fixes
         // PersistWriter.SaveObjectAsType(o, ObjectInst), with the result of Serializer_WriteFastFields read: EA drops it
         void WriteObject(object o)
         {
-            object pc = getClass.Invoke(db, new object[] { o.GetType(), true });
+            object pc = getClassOn(o.GetType(), true);
             if (fFormatter.GetValue(pc) != null)
             {
                 saveAs.Invoke(writer, new object[] { o, Enum.ToObject(saveAs.GetParameters()[1].ParameterType, kObjectInst) });

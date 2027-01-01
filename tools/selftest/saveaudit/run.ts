@@ -32,16 +32,19 @@ static class T {
 
 wiring('a3-drop', (s: string) => {
   const e: string[] = [], o = s.slice(s.indexOf('rc = CloudedIc.OutWrite('), s.indexOf('// ---- sliced drop'));
-  const rec = o.indexOf('sl.Before = before;'), t = o.indexOf('string dropFail = null;'), hull = o.indexOf('RcHullsOut(rkDrop)'), call = o.indexOf('if (sl.GapIds == null) RcSliceDetach(sl);'), c = o.indexOf('catch (Exception x)\n            {\n                sRcDamaged = true;'), book = o.indexOf('RcDropThrew(sl, x);\n            }');
+  const rec = o.search(/^ {12}RcDropRecord\(sl, /m), t = o.indexOf('string dropFail = null;'), hull = o.indexOf('RcDropOut(sl, rkDrop);'), call = o.indexOf('if (sl.GapIds == null) RcSliceDetach(sl);'), c = o.indexOf('catch (Exception x)\n            {\n                sRcDamaged = true;'), book = o.indexOf('RcDropThrew(sl, x);\n            }');
   const d = method(s, 'static bool RcSliceDetach('), ring = d.indexOf('RcRingStart(s);'), emp = d.indexOf('RcEmpty(empty);'), idle = (x: string) => x.replace(/\/\/.*|[\s}]/g, '') === '';
   // docs/370 §114: the detach is RcSliceDetach, the try's last call; after its emptying only the gap's log line and the answer
   const gapLog = 'if (gap) DiagLine("recloud-detach: lot=0x" + s.Id.ToString("X16") + " gap=1 us=" + (CbNowUs() - t0));';
-  if (!(rec > 0 && t > rec && hull > t)) e.push('the drop record is whole before the first step that can throw');
+  // the record: RcDropFacts before the write, RcDropRecord after it; the hulls go first in RcDropOut, inside the try
+  const facts = method(s, 'static RcSlice RcDropFacts('), out = method(s, 'static void RcDropOut(').replace(/\/\/.*/g, '');
+  if (!(facts.includes('sl.Before = before;') && /\{\s*ulong id = sl\.Id;\s*string hullWhy = RcHullsOut\(rkDrop\);/.test(out) && rec > 0 && t > rec && hull > t)) e.push('the drop record is whole before the first step that can throw');
   if (!(call > hull && ring > 0 && emp > ring && c > call && book > c)) e.push('the inventories are emptied last inside the try, whose catch books the lot as out');
   if (!idle(o.slice(call + 'if (sl.GapIds == null) RcSliceDetach(sl);'.length, c)) || !idle(d.slice(emp + 'RcEmpty(empty);'.length).replace(gapLog, '').replace('return true;', ''))) e.push('nothing runs after the emptying');
   return e;
 }, rc, [
   ['no-book', swap(rc, 'RcDropThrew(sl, x);\n            }', '}')],
+  ['record-late', swap(swap(rc, '            RcDropRecord(sl, rkDrop, rkKept, rkKinds, seeded);', ''), 'RcDropOut(sl, rkDrop);\n                sl.Drop', 'RcDropOut(sl, rkDrop);\n            RcDropRecord(sl, rkDrop, rkKept, rkKinds, seeded);\n                sl.Drop')],
   ['empty-early', swap(swap(rc, 'RcEmpty(empty);   //', '//'), 's.Detached = RcDetach(s.Kept, empty);', 's.Detached = RcDetach(s.Kept, empty); RcEmpty(empty);')],
 ]);
 
@@ -133,6 +136,8 @@ static class T {
   static int ids, early; static void RhHhSaveIds() { ids++; }
   static void CslAlarmBackRaw(bool a, string b) { if (ids == 0) early++; } static bool CbLive() { return false; } static void CbClock() {} static void CbSaveSnapTake() {}
   static void CslStageStep(string k) {} static bool ScOn() { return false; } static int CbIndex(ulong id) { return -1; }
+  // the page writer pays what it owes before the attach, which follows every wait of the save
+  static int warns; static void PwSaveWarn(bool travel) { warns++; if (attached >= warns) early++; }
   static void BuSaveAttach() { attached++; } static void ShortcutLog(string s) {}
   ${body}
   static int Main() { SbSnapshot(false, "save", new List<ulong>()); int a = attached, once = ids; SbSnapshot(false, "hold", new List<ulong>()); return a == 1 && attached == 1 && once == 1 && ids == 2 && early == 0 ? 0 : 1; }

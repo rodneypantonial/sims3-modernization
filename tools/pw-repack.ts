@@ -44,7 +44,7 @@ for (const [n, { file, size }] of picked.entries()) {
       fs.writeFileSync(r.from, r.bytes);
       argv.push(r.type.toString(16), r.group.toString(16), r.inst.toString(16), r.from);
     }
-    const run = spawnSync(exe, argv, { encoding: 'utf8', timeout: 120000 });
+    const run = spawnSync(exe, argv, { encoding: 'utf8', windowsHide: true, timeout: 120000 });
     if (run.status !== 0) throw new Error(`packer exit ${run.status}: ${(run.stdout + run.stderr).trim().slice(-200)}`);
     const made = fs.readdirSync(out).filter(f => NAME.test(f));
     if (made.length !== 1) throw new Error(`${made.length} pages written`);

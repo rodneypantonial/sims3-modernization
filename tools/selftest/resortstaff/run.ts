@@ -31,7 +31,8 @@ const wiring = (s: Src): [string, boolean][] => {
     ['the shift ends before any answer, so EA\'s body finds none', before(unreg, 'RsfEndShift(w, info);', 'bool keep = dispose')],
     ['switch off: EA only, no shift ended and no record touched by us', before(unreg, '!RsfOn() ||', 'RsfEndShift(w, info);') && rs.includes('if (!RsfOn()) { DisposeOrig(ownerObject); return; }')],
     ['the Sim leaves in EA\'s one-shot task, never in our frame', rs.includes('OneShotFunctionTask(s.SetToLeave)') && !rs.includes('SetToLeave()') && rs.split('DisposeOrig(ownerObject);').length === 2],
-    ['ids noted before the drop', before(rc, 'sRsf.Out(id, vector);', 'if (sl.GapIds == null) RcSliceDetach(sl);')],
+    ['ids noted before the drop', before(rc, 'RcDropOut(sl, rkDrop);', 'if (sl.GapIds == null) RcSliceDetach(sl);')
+      && rc.slice(rc.indexOf('static void RcDropOut('), rc.indexOf('RcLap("record");')).includes('sRsf.Out(id, sl.All);')],
     ['a broken drop names what stayed', rc.includes('sRsf.StillLive(s.Id, s.Vector.FindAll(o => RcObj(o) != null));')],
     ['only the page-in that passed is whole', id.includes('RsfPageIn(id, false);') && /CiResPageIn\(id\);[^\n]*\n\s*RsfPageIn\(id, true\);/.test(id)],
     ['records move with the collision pairs', id.includes('RsfMove(o, nu);')],
@@ -79,7 +80,7 @@ const WMUT: [string, string, string, string][] = [
   ['shift not ended', 'CloudedResortStaff.cs', '            RsfEndShift(w, info);\n            bool keep', '            bool keep'],
   ['switch off ends the shift', 'CloudedResortStaff.cs', 'if (!RsfOn() || all', 'if (all'],
   ['switch off skips EA on a sale', 'CloudedResortStaff.cs', 'if (!RsfOn()) { DisposeOrig(ownerObject); return; }', ''],
-  ['ids not noted', 'CloudedRecloud.cs', 'sRsf.Out(id, vector);', ''],
+  ['ids not noted', 'CloudedRecloud.cs', 'sRsf.Out(id, sl.All);', ''],
   ['broken drop not reported', 'CloudedRecloud.cs', 'sRsf.StillLive(s.Id,', 'sRsf.Count.ToString(s.Id,'],
   ['short page-in taken as whole', 'CloudedIdentity.cs', 'RsfPageIn(id, false);', 'RsfPageIn(id, true);'],
   ['broken drop names every object', 'CloudedRecloud.cs', 's.Vector.FindAll(o => RcObj(o) != null)', 's.Vector'],

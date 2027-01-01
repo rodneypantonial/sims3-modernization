@@ -126,7 +126,7 @@ must(born.includes('else if (r == CloudedCore.kPinned && hbUnit == 0 && markHh =
 must(rc.includes('try { kpWhy = RkPlan(lot, vector, out rkKept, out rkKinds); }'), 'the op re-reads the keep set live');
 must(rc.includes('RcObjectsRefusal(lot, rkDrop)') && rc.includes('sl.Vector = ShortcutOn("cloudedrecloudmarkerlast") ? RecloudCore.MoveLast(rkDrop, RcIsMarker) : rkDrop;') && rc.includes('sl.Drop = rkDrop;') && rc.includes('AcCapture(s.Lot, s.Id, s.Drop);'), 'kept objects stay off the refusal, the drop and the alarm capture');
 must(rc.indexOf('RkRegister(id, rkDrop, rkKept.Count)') > 0 && rc.indexOf('RkRegister(id, rkDrop, rkKept.Count)') < rc.indexOf('int rc = CloudedIc.OutBegin(lo, hi);'), 'native keep ids before OutBegin');
-must(rc.includes('CloudedCore.RecloudOutSame(same, rkKept != null)'), 'OutWrite carries the keep bit');
+must(rc.includes('CloudedCore.RecloudOutSame(sl.Same, rkKept != null)'), 'OutWrite carries the keep bit');
 must(rc.includes('CbDiag(CloudedCore.KeepKindLine(id, rkKinds, rkKept.Count, rkDrop.Count) + " recloud");'), 'one keepkind recloud line per keep re-cloud');
 must(rc.includes('FAIL keep set lost'), 'a lost kept object fails the drop');
 must(/kCloudedKeepVehicles = true;/.test(inst) && tuning.includes('<kCloudedKeepVehicles value="True" />'), 'kCloudedKeepVehicles on with clouding (switch + tuning XML)');
