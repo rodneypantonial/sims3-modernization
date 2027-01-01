@@ -75,6 +75,7 @@ const { values } = parseArgs({ options: {
   lot: { type: 'string' }, // with --recloud-first: cloud this lot only, never another
   'setup-repro': { type: 'string' }, // repros.json id run first in the loaded game (repro.ts run --no-load), before the world check
   'refuse-first': { type: 'boolean' }, // with --recloud-first --cases reload: seed a lot and have its clouding refused before the case
+  'bm-lot': { type: 'string' }, 'bm-recloud': { type: 'boolean' }, 'bm-rounds': { type: 'string', default: '30' }, // case bm-loop
   'new-game': { type: 'string' }, 'strict-dialogs': { type: 'boolean' },
 } });
 if (values['refuse-first'] && (!values['recloud-first'] || values.lot !== undefined || values.cases !== 'reload')) { console.error('--refuse-first needs --recloud-first --cases reload and no --lot'); process.exit(2); }
@@ -344,6 +345,29 @@ export async function setTunables(ag: (c: string, a?: any) => Promise<any>, name
 }
 // the --script-on switches that the agent's `patches` answer does not show as on
 export const scriptNotOn = (names: string[], p: any) => names.filter(n => p?.[n] !== true && p?.unlisted?.[n] !== true);
+// bm-loop: only a floor draw mismatch stops; the VB lines are counted. checked = draws tested so far (count line every 2 s).
+export function bmLog(text: string): { mismatch: string; checked: number; bad: number; guard: number; late: number } {
+  const lines = text.split(/\r?\n/), n = (re: RegExp) => lines.filter(l => re.test(l)).length;
+  return { mismatch: (lines.find(l => /floor draw MISMATCH/.test(l)) ?? '').trim(),
+    checked: Math.max(0, ...[...text.matchAll(/floor draw check: checked (\d+) mismatch/g)].map(m => Number(m[1]))),
+    bad: n(/VB BAD #/), guard: n(/VB guard: (?!.*device module)/), late: n(/VB late owner draw/) };
+}
+// bm-loop: what a re-cloud destroyed, from two lot_objects answers: stairs, columns and fences first, then by count, at most 10
+// shortcut: lot_objects samples no wall objects; those show only in the wall/door/window counts
+export function bmGone(before: any, after: any): string {
+  const count = (o: any) => (o.samples ?? []).reduce((m: Map<string, number>, s: any) => m.set(s.name, (m.get(s.name) ?? 0) + 1), new Map<string, number>());
+  const now = count(after), first = (s: string) => /stair|column|fence/i.test(s) ? 1 : 0;
+  const gone = [...count(before) as Map<string, number>].map(([k, v]) => [k, v - (now.get(k) ?? 0)] as const).filter(([, v]) => v > 0)
+    .sort((a, b) => first(b[0]) - first(a[0]) || b[1] - a[1]);
+  const d = ['objects', 'wall_objects', 'doors', 'windows'].map(k => `${k} ${before[k]}>${after[k]}`).join(' ');
+  return `${d}; gone ${gone.length} names: ${gone.slice(0, 10).map(([k, v]) => `${k} x${v}`).join(', ') || 'none'}`;
+}
+// build mode must be on the home lot, the one agent build_mode asks for; both ids come from reflect_get, so any agent package works
+// (JSON numbers: compared by their rounding)
+export function bmLotWrong(home: any, build: any): string {
+  return home && build === home ? '' : `build mode lot ${build ?? 'not read'}, asked ${home ?? 'not read'}`;
+}
+export const lotPagedIn = (instate: string) => / clouded=0 /.test(instate) && !pageInPending(instate);
 // --recloud-first: the verdict line; a lot out with objects>=1 is the only PASS
 export const RECLOUD_ACCEPT = '^recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ';
 export const RECLOUD_ROUNDS_S = 360, RECLOUD_ROUND_MS = 30_000; // rounds over every lot until this budget; a new round after this wait
@@ -1987,6 +2011,15 @@ if (values['self-check']) {
     for (const [l, lots] of [['', [H]], [line.replace('=97', '=0'), [H]], [`ts3fixes: recloud save paged lot=${H} page=0 beside=0 saved=0`, [H]], [line, [H, '0x00000000000000CD']]] as const)
       assert.throws(() => assertPagedIn(l, [...lots], 's'), /hollow repro: save s: no "recloud save page-in" with objects for lot 0x/);
   }
+  const bm = bmLog(['crash forensics: floor draw check: checked 4 mismatch 0 other 0 frees 0 VB BAD 0', 'crash forensics: VB BAD #1: x',
+    'crash forensics: VB late owner draw #1: NULL stream', 'VB guard: eax in device module', 'VB guard: eax released',
+    'crash forensics: floor draw check: checked 9 mismatch 0 other 0 frees 2 VB BAD 1'].join('\r\n'));
+  assert.deepEqual(bm, { mismatch: '', checked: 9, bad: 1, guard: 1, late: 1 });
+  assert.match(bmLog('a\ncrash forensics: floor draw MISMATCH #1: w\n').mismatch, /MISMATCH #1/); assert.equal(bmLog('').checked, 0);
+  const lo = (names: string[]) => ({ objects: names.length, wall_objects: 0, doors: 0, windows: 0, samples: names.map(name => ({ name })) });
+  assert.equal(bmGone(lo(['Chair', 'Chair', 'Stairs', 'Bed']), lo(['Bed'])), 'objects 4>1 wall_objects 0>0 doors 0>0 windows 0>0; gone 2 names: Stairs x1, Chair x2');
+  assert.equal(bmLotWrong(7, 7), ''); assert.equal(bmLotWrong(7, 8), 'build mode lot 8, asked 7'); assert.equal(bmLotWrong(undefined, undefined), 'build mode lot not read, asked not read');
+  assert.deepEqual([' clouded=0 queued=0 loading=0', ' clouded=0 queued=1 loading=0', ' clouded=1 queued=0 loading=0'].map(lotPagedIn), [true, false, false]);
   console.log('self-check ok');
   process.exit(0);
 }
@@ -2693,6 +2726,78 @@ const CASES: Case[] = [
     }
     await queuePath('build-mode', s, lots);
     return { fixes, saves: [s], checks: [...availableCheck(fixes), { name: 'in build mode at save', status: 'pass', why: st }, ...saveChecks(s)] };
+  } },
+  // forced repro of the SetVertexDeclaration AV after a re-cloud (job rr6, docs/67 §44): re-cloud (--bm-recloud), pause,
+  // build mode (camera stays home), draw, build mode off, then a save, every round. A floor draw mismatch, refused save or miss
+  // stops it; VB lines are only counted. Needs FloorDrawCheck=1: no new checked draws in build mode = hollow.
+  { id: 'bm-loop', optIn: true, timeoutS: 3000, desc: 'build mode loop on one lot (--bm-lot), with --bm-recloud the lot stays re-clouded through Build, then a save', run: async () => {
+    const fixes = await setFixes(allOn), checks = availableCheck(fixes), saves: SaveRec[] = [];
+    const lot = values['bm-lot'] ?? '', rounds = Number(values['bm-rounds']);
+    if (!/^0x[0-9A-F]{16}$/.test(lot) || !(rounds >= 1)) throw new Error(`hollow repro: bm-loop needs --bm-lot 0x<16 hex> and --bm-rounds >= 1, not "${lot}" ${rounds}`);
+    const id = BigInt(lot).toString(), off = logSize();
+    const instate = async () => String((await ag('reflect_call', { path: 'Ts3Fixes.Fixes.CloudedBornCheck', args: [`recloud-instate:${lot}`] })).result);
+    const liveMode = async () => { await dialogs(); return (await ag('game_state')).result?.sub_state === 'LiveModeState'; };
+    const clean = () => { const m = bmLog(logFrom(off)).mismatch; if (m) throw new Error(`detector: ${m}`); };
+    const objects = async () => { const r = await ag('lot_objects', { lot: id, samples: 5000 }); if (!r.ok) throw new Error(`hollow repro: lot_objects: ${r.error}`); return r.result as any; };
+    let n = 0, outs = 0, gone = '';
+    try {
+      for (n = 1; n <= rounds; n++) {
+        // the lot back in first, so each round re-clouds from real floors
+        await ag('reflect_call', { path: 'Ts3Fixes.Fixes.CloudedBornCheck', args: [`recloud-in:${lot}`] });
+        await ag('set_speed', { speed: 'normal' });
+        await until(`lot ${lot} paged in`, 120, async () => lotPagedIn(await instate()), 1000);
+        if (!await cameraOffLot(lot)) throw new Error(`hollow repro: round ${n} camera not proven ${CAM_CLEAR_M} m from lot ${lot}`);
+        const before = await objects();   // both arms, so they differ in the re-cloud alone
+        if (values['bm-recloud']) {
+          await ag('set_speed', { speed: 'normal' });
+          const r = await recloudFree({ path: 'Ts3Fixes.Fixes.CloudedBornCheck', op: `recloud:${lot}`, accept: RECLOUD_ACCEPT, maxS: 180 }, freeIo());
+          log(`bm-loop round ${n}: ${r.result ?? r.error}`);
+          if (!r.ok) throw new Error(`hollow repro: round ${n} re-cloud: ${r.error}`);
+          outs++;
+        }
+        const state = await instate(), after = await objects(), state2 = await instate();
+        if (state !== state2) throw new Error(`hollow repro: round ${n} lot_objects changed the lot: ${state} > ${state2}`);
+        gone = bmGone(before, after);
+        if (values['bm-recloud']) log(`bm-loop round ${n} destroyed: ${gone}`);
+        await pause();
+        const b = await ag('build_mode', { on: true });
+        if (!b.ok) throw new Error(`hollow repro: round ${n} enter build mode: ${b.error}`);
+        await until('build mode', 120, async () => /Build/.test((await ag('game_state')).result?.sub_state ?? ''));
+        // no pan: rr6 crashed with the camera where Build put it (home lot) and this lot still clouded
+        const lotId = async (path: string) => (await ag('reflect_get', { path })).result;
+        const wrong = bmLotWrong(await lotId('Sims3.Gameplay.CAS.Household.ActiveHousehold.LotHome.LotId'), await lotId('Sims3.Gameplay.Core.LotManager.sActiveBuildBuyLot.LotId'));
+        if (wrong) throw new Error(`hollow repro: round ${n} ${wrong}`);
+        // rr6 state: with the re-cloud the lot is still out, without it paged in; anything else is another test
+        const lotState = async (when: string) => { const i = await instate(); if (values['bm-recloud'] ? !(i.includes(`lot=${lot} clouded=1 `) && !pageInPending(i)) : !lotPagedIn(i)) throw new Error(`hollow repro: round ${n} lot ${lot} ${values['bm-recloud'] ? 'not clouded' : 'not paged in'} ${when} the build mode draws: ${i}`); };
+        await lotState('before');
+        const drawn = bmLog(logFrom(off)).checked;
+        await sleep(5000);
+        clean();
+        // the scrub drops draw list entries; a floor tile it should not have dropped shows only in a picture (fail-soft, reviewed by eye)
+        const shot = await ag('screenshot', { name: `bmloop-${n}` }, 30);
+        log(`bm-loop round ${n} build mode shot: ${shot.result?.file ?? `none, ${shot.error}`}`);
+        if (!(bmLog(logFrom(off)).checked > drawn)) throw new Error(`hollow repro: round ${n} no floor draw checked in build mode (stays ${drawn})`);
+        await lotState('after');
+        await ag('build_mode', { on: false });
+        await until('live mode', 120, liveMode);
+        clean();
+        // EA refuses saves in build mode (CanSaveGame false, docs/204), so the round saves right after leaving it
+        log(`bm-loop round ${n} at the save: ${await instate()}`);
+        const s = await save('bmloop', { overwrite: saves[0]?.name });
+        saves.push(s);
+        if (!s.ok) throw new Error(`round ${n} save refused: ${s.error}`);
+        clean();
+        log(`bm-loop round ${n} of ${rounds} done`);
+      }
+    } catch (e) {
+      checks.push({ name: `loop round ${n}`, status: 'fail', why: String(e) });
+      if (bmLog(logFrom(off)).mismatch) log(`bm-loop mismatch in round ${n}, last re-cloud: ${gone}`);
+    }
+    const c = bmLog(logFrom(off));
+    log(`bm-loop counts: floor draws checked ${c.checked}, VB BAD ${c.bad}, VB guard ${c.guard}, VB late owner draw ${c.late}`);
+    checks.push({ name: 'no floor draw mismatch', status: c.mismatch ? 'fail' : 'pass', why: c.mismatch || `checked ${c.checked}; counted only: VB BAD ${c.bad}, VB guard ${c.guard}, VB late owner draw ${c.late}` });
+    checks.push({ name: 'rounds', status: n > rounds ? 'pass' : 'fail', why: `${Math.min(n - 1, rounds)} of ${rounds}, ${outs} forced re-clouds, ${saves.length} saves` });
+    return { fixes, saves, checks: [...checks, ...saves.flatMap(saveChecks)] };
   } },
   { id: 'verify-counters', desc: 'fixes on with compress Verify (+0x154, runtime) on: game compressor runs too, mismatches 0; footprint verify if the ini has it', run: async () => {
     const fixes = await setFixes(allOn);

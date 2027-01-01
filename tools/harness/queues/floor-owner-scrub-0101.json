@@ -1,0 +1,460 @@
+{
+ "note": "Fix proof for the Build mode floor draw crash: FloorOwnerScrub=1 from the code default (no ini line, read back in the log), FloorFreedDrawCheck=1 (any hit fails). The smoke proves only the install; the full job is the proof (map clear > 0 and stale draws > 0). Control: floor-owner-scrub-control-0101. Needs no quiet machine. STEAM 1.67 ONLY. REPIN BEFORE THE RUN: asi, iniBase, fixesPackage, agentPackage and the version line are old, replace them with the final Steam set. iniBase must have no active FloorOwnerScrub line.",
+ "gateBranch": "bugfix/release-gaps-0101",
+ "rewind": "off",
+ "rewindReason": "each job is a fresh load of its baseline save",
+ "agentPackage": "game-copy/ts3agent.package.buildmode-decl-crash-1231-r3-steam167",
+ "jobs": [
+  {
+   "id": "smoke-bmcrash-fix-0101",
+   "note": "[est 8 min] SMOKE: 3 forced re-clouds with objects destroyed, build mode opened on the lot, VbGuard and floor draw check installed (log read-back), destroyed>=1, one save.",
+   "asi": "game-copy/ts3native.asi.floor-owner-fixrun-0101-steam167",
+   "iniBase": "game-copy/ts3native.ini.savematrix-join-1230-steam167",
+   "fixesPackage": "game-copy/ts3fixes.package.savematrix-join-1230-steam167",
+   "releaseDefaults": true,
+   "agentArm": "sim_gone_load",
+   "save": "Baseline-BP-Spring",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "noiseCheck": false,
+   "rewind": false,
+   "saveMatrix": {
+    "fixes": "shipped"
+   },
+   "scriptErrorsMax": 0,
+   "ini": {
+    "Clouded.Born": 1,
+    "UserDiag.LinesPerPrefix": 8000,
+    "CrashForensics.Light": 1,
+    "CrashForensics.VbGuard": 1,
+    "CrashForensics.FloorDrawCheck": 1,
+    "Clouded.DestroyRecord": 1,
+    "Clouded.ImposterVeto": 1,
+    "CrashForensics.FloorFreedDrawCheck": 1
+   },
+   "timeoutMin": 25,
+   "stopQueueOnFail": true,
+   "run": {
+    "matrix": [
+     "--cases",
+     "bm-loop",
+     "--bm-lot",
+     "0xF59000345CBEAE40",
+     "--bm-rounds",
+     "3",
+     "--script-on",
+     "savefaildetail",
+     "--bm-recloud"
+    ]
+   },
+   "logRequire": {
+    "^crash forensics: VB guard \\(docs/67 .{1,3}44\\) on: release ring ": 1,
+    "^OK   detour crash forensics VB release 0x619E10 \\(check only\\)": 1,
+    "^OK   ea fix: VbFreeDelay \\(docs/67 .{1,3}44\\): VB wrappers freed ": 1,
+    "^OK   ea fix: VbOwnerDelay \\(docs/67 .{1,3}44[.]1\\): draw owners ": 1,
+    "^ts3native 0[.]36[.]377-v037into ": 1,
+    "^OK   crash forensics floor draw check 0xA84D16, owner frees 0xA886C3 0xA89D4F \\(log only\\): 3 call sites": 1,
+    "^crash forensics: floor draw check: checked [1-9][0-9]* mismatch ": 1,
+    "^OK   clouded: imposter veto ImposterVeto=1 ": 1,
+    "^OK   clouded: destroy record DestroyRecord=1 ": 1,
+    "^ts3fixes: recloud out lot=0xF59000345CBEAE40 objects=[1-9][0-9]* .* destroyed=[1-9][0-9]* ": 1,
+    "^OK   ea fix floor owner scrub \\(FloorOwnerScrub=1\\)": 1,
+    "^OK   crash forensics floor freed draw check \\(FloorFreedDrawCheck=1\\)": 1,
+    "^crash forensics: floor freed draw check: hits [0-9]+ .* checked [1-9][0-9]*, ": 1,
+    "^floor owner threads: thread [0-9]+ at ": 1
+   },
+   "logForbid": {
+    "^FAIL\\b": 0,
+    "VB guard .*PARTIAL": 0,
+    "floor draw MISMATCH": 0,
+    "floor owner scrub: (sites not mapped|vtable slot|write failed)": 0,
+    "^crash forensics: floor FREED DRAW #[0-9]+: owner ": 0,
+    "^crash forensics: floor alias draw, buffer released #[0-9]+: owner ": 0,
+    "^crash forensics: floor freed draw reused\\? #[0-9]+: owner ": 0,
+    "^crash forensics: floor alias draw, buffer reused\\? #[0-9]+: owner ": 0,
+    "^floor owner threads: SECOND THREAD ": 0
+   },
+   "offOnPurpose": {
+    "cloudedrecloudauto": "the 3 forced re-clouds of lot 0xF59000345CBEAE40 are the only ones the smoke counts (destroyed>=1 in its own line)"
+   }
+  },
+  {
+   "id": "bmcrash-recloud-fix-0101",
+   "note": "[est 30 min] arm a: with the re-cloud.",
+   "asi": "game-copy/ts3native.asi.floor-owner-fixrun-0101-steam167",
+   "iniBase": "game-copy/ts3native.ini.savematrix-join-1230-steam167",
+   "fixesPackage": "game-copy/ts3fixes.package.savematrix-join-1230-steam167",
+   "releaseDefaults": true,
+   "agentArm": "sim_gone_load",
+   "save": "Baseline-BP-Spring",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "noiseCheck": false,
+   "rewind": false,
+   "saveMatrix": {
+    "fixes": "shipped"
+   },
+   "scriptErrorsMax": 0,
+   "ini": {
+    "Clouded.Born": 1,
+    "UserDiag.LinesPerPrefix": 8000,
+    "CrashForensics.Light": 1,
+    "CrashForensics.VbGuard": 1,
+    "CrashForensics.FloorDrawCheck": 1,
+    "Clouded.DestroyRecord": 1,
+    "Clouded.ImposterVeto": 1,
+    "CrashForensics.FloorFreedDrawCheck": 1
+   },
+   "timeoutMin": 65,
+   "stopQueueOnFail": false,
+   "run": {
+    "matrix": [
+     "--cases",
+     "bm-loop",
+     "--bm-lot",
+     "0xF59000345CBEAE40",
+     "--bm-rounds",
+     "30",
+     "--script-on",
+     "savefaildetail",
+     "--bm-recloud"
+    ]
+   },
+   "logRequire": {
+    "^crash forensics: VB guard \\(docs/67 .{1,3}44\\) on: release ring ": 1,
+    "^OK   detour crash forensics VB release 0x619E10 \\(check only\\)": 1,
+    "^OK   ea fix: VbFreeDelay \\(docs/67 .{1,3}44\\): VB wrappers freed ": 1,
+    "^OK   ea fix: VbOwnerDelay \\(docs/67 .{1,3}44[.]1\\): draw owners ": 1,
+    "^ts3native 0[.]36[.]377-v037into ": 1,
+    "^OK   crash forensics floor draw check 0xA84D16, owner frees 0xA886C3 0xA89D4F \\(log only\\): 3 call sites": 1,
+    "^crash forensics: floor draw check: checked [1-9][0-9]* mismatch ": 1,
+    "^OK   clouded: imposter veto ImposterVeto=1 ": 1,
+    "^OK   clouded: destroy record DestroyRecord=1 ": 1,
+    "^ts3fixes: recloud out lot=0xF59000345CBEAE40 objects=[1-9][0-9]* .* destroyed=[1-9][0-9]* ": 1,
+    "^OK   ea fix floor owner scrub \\(FloorOwnerScrub=1\\)": 1,
+    "^ea fix: floor owner scrub: map clear [1-9][0-9]*, ": 1,
+    "^ea fix: floor owner scrub: .* stale draws skipped [1-9][0-9]* .*, 0 other geometry\\)": 1,
+    "^OK   crash forensics floor freed draw check \\(FloorFreedDrawCheck=1\\)": 1,
+    "^crash forensics: floor freed draw check: hits [0-9]+ .* checked [1-9][0-9]*, ": 1,
+    "^floor owner threads: thread [0-9]+ at ": 1
+   },
+   "logForbid": {
+    "^FAIL\\b": 0,
+    "VB guard .*PARTIAL": 0,
+    "floor draw MISMATCH": 0,
+    "floor owner scrub: (sites not mapped|vtable slot|write failed)": 0,
+    "^crash forensics: floor FREED DRAW #[0-9]+: owner ": 0,
+    "^crash forensics: floor alias draw, buffer released #[0-9]+: owner ": 0,
+    "^crash forensics: floor freed draw reused\\? #[0-9]+: owner ": 0,
+    "^crash forensics: floor alias draw, buffer reused\\? #[0-9]+: owner ": 0,
+    "^floor owner threads: SECOND THREAD ": 0
+   },
+   "offOnPurpose": {
+    "cloudedrecloudauto": "30 rounds page the lot in, count its objects and force it out again; a trigger take-out between the count and the forced one leaves the round without a re-cloud"
+   }
+  },
+  {
+   "id": "bmcrash-norecloud-fix-0101",
+   "note": "[est 22 min] arm b: same loop, no re-cloud (bmcrash-norecloud-1231).",
+   "asi": "game-copy/ts3native.asi.floor-owner-fixrun-0101-steam167",
+   "iniBase": "game-copy/ts3native.ini.savematrix-join-1230-steam167",
+   "fixesPackage": "game-copy/ts3fixes.package.savematrix-join-1230-steam167",
+   "releaseDefaults": true,
+   "agentArm": "sim_gone_load",
+   "save": "Baseline-BP-Spring",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "noiseCheck": false,
+   "rewind": false,
+   "saveMatrix": {
+    "fixes": "shipped"
+   },
+   "scriptErrorsMax": 0,
+   "ini": {
+    "Clouded.Born": 1,
+    "UserDiag.LinesPerPrefix": 8000,
+    "CrashForensics.Light": 1,
+    "CrashForensics.VbGuard": 1,
+    "CrashForensics.FloorDrawCheck": 1,
+    "Clouded.DestroyRecord": 1,
+    "Clouded.ImposterVeto": 1,
+    "CrashForensics.FloorFreedDrawCheck": 1
+   },
+   "timeoutMin": 65,
+   "stopQueueOnFail": false,
+   "run": {
+    "matrix": [
+     "--cases",
+     "bm-loop",
+     "--bm-lot",
+     "0xF59000345CBEAE40",
+     "--bm-rounds",
+     "30",
+     "--script-on",
+     "savefaildetail"
+    ]
+   },
+   "logRequire": {
+    "^crash forensics: VB guard \\(docs/67 .{1,3}44\\) on: release ring ": 1,
+    "^OK   detour crash forensics VB release 0x619E10 \\(check only\\)": 1,
+    "^OK   ea fix: VbFreeDelay \\(docs/67 .{1,3}44\\): VB wrappers freed ": 1,
+    "^OK   ea fix: VbOwnerDelay \\(docs/67 .{1,3}44[.]1\\): draw owners ": 1,
+    "^ts3native 0[.]36[.]377-v037into ": 1,
+    "^OK   crash forensics floor draw check 0xA84D16, owner frees 0xA886C3 0xA89D4F \\(log only\\): 3 call sites": 1,
+    "^crash forensics: floor draw check: checked [1-9][0-9]* mismatch ": 1,
+    "^OK   clouded: imposter veto ImposterVeto=1 ": 1,
+    "^OK   clouded: destroy record DestroyRecord=1 ": 1,
+    "^OK   ea fix floor owner scrub \\(FloorOwnerScrub=1\\)": 1,
+    "^ea fix: floor owner scrub: map clear [1-9][0-9]*, ": 1,
+    "^ea fix: floor owner scrub: .* stale draws skipped [1-9][0-9]* .*, 0 other geometry\\)": 1,
+    "^OK   crash forensics floor freed draw check \\(FloorFreedDrawCheck=1\\)": 1,
+    "^crash forensics: floor freed draw check: hits [0-9]+ .* checked [1-9][0-9]*, ": 1,
+    "^floor owner threads: thread [0-9]+ at ": 1
+   },
+   "logForbid": {
+    "^FAIL\\b": 0,
+    "VB guard .*PARTIAL": 0,
+    "floor draw MISMATCH": 0,
+    "floor owner scrub: (sites not mapped|vtable slot|write failed)": 0,
+    "^crash forensics: floor FREED DRAW #[0-9]+: owner ": 0,
+    "^crash forensics: floor alias draw, buffer released #[0-9]+: owner ": 0,
+    "^ts3fixes: recloud-auto: lot=0x[0-9A-F]{16} out ": 0,
+    "^ts3fixes: recloud out lot=": 0,
+    "^crash forensics: floor freed draw reused\\? #[0-9]+: owner ": 0,
+    "^crash forensics: floor alias draw, buffer reused\\? #[0-9]+: owner ": 0,
+    "^floor owner threads: SECOND THREAD ": 0
+   },
+   "offOnPurpose": {
+    "cloudedrecloudauto": "the arm without a re-cloud: the lot must stay paged in through Build, any recloud out line fails the job"
+   }
+  }
+ ],
+ "regexCases": {
+  "^OK   ea fix: VbFreeDelay \\(docs/67 .{1,3}44\\): VB wrappers freed ": {
+   "match": [
+    "OK   ea fix: VbFreeDelay (docs/67 §44): VB wrappers freed 2000 ms after their destructor (late draw 0xA84D00 binds NULL, not reused memory)"
+   ],
+   "noMatch": [
+    "PARTIAL ea fix: VbFreeDelay (docs/67 §44): VB wrappers freed 2000 ms after their destructor",
+    "SKIP ea fix: VbFreeDelay (docs/67 §44): VB wrapper dtors not mapped"
+   ]
+  },
+  "^OK   ea fix: VbOwnerDelay \\(docs/67 .{1,3}44[.]1\\): draw owners ": {
+   "match": [
+    "OK   ea fix: VbOwnerDelay (docs/67 §44.1): draw owners of 0xA85DF0 freed 2000 ms after their destructor, +0x70 cleared"
+   ],
+   "noMatch": [
+    "SKIP ea fix: VbOwnerDelay (docs/67 §44.1): draw owners of 0xA85DF0 freed 2000 ms after their destructor",
+    "ea fix: VbOwnerDelay (docs/67 §44.1) off (VbOwnerDelay=0)"
+   ]
+  },
+  "^crash forensics: VB guard \\(docs/67 .{1,3}44\\) on: release ring ": {
+   "match": [
+    "crash forensics: VB guard (docs/67 §44) on: release ring 2048, owner delete ring 2048, 5 mod images for the release stacks"
+   ],
+   "noMatch": [
+    "crash forensics: VB guard (docs/67 §44) PARTIAL: release ring 2048"
+   ]
+  },
+  "^OK   detour crash forensics VB release 0x619E10 \\(check only\\)": {
+   "match": [
+    "OK   detour crash forensics VB release 0x619E10 (check only)"
+   ],
+   "noMatch": [
+    "FAIL crash forensics VB release 0x619E10 (check only)"
+   ]
+  },
+  "VB guard .*PARTIAL": {
+   "match": [
+    "crash forensics: VB guard (docs/67) PARTIAL: x"
+   ],
+   "noMatch": [
+    "crash forensics: VB guard (docs/67) on: x"
+   ]
+  },
+  "^ts3fixes: recloud-auto: lot=0x[0-9A-F]{16} out ": {
+   "match": [
+    "ts3fixes: recloud-auto: lot=0xF59000345CBEAE40 out home=0 n=1 hour=1 answer=x"
+   ],
+   "noMatch": [
+    "ts3fixes: recloud-auto: lot=0xF59000345CBEAE40 stays answer=x"
+   ]
+  },
+  "^FAIL\\b": {
+   "match": [
+    "FAIL uaf check: ring (err 8)"
+   ],
+   "noMatch": [
+    "FAILED to open x",
+    "SKIP uaf check: x"
+   ]
+  },
+  "^ts3native 0[.]36[.]377-v037into ": {
+   "match": [
+    "ts3native 0.36.377-v037into 2026-12-24 00:00:00"
+   ],
+   "noMatch": [
+    "ts3native 0.0.0 2026-12-24 00:00:00"
+   ]
+  },
+  "^OK   crash forensics floor draw check 0xA84D16, owner frees 0xA886C3 0xA89D4F \\(log only\\): 3 call sites": {
+   "match": [
+    "OK   crash forensics floor draw check 0xA84D16, owner frees 0xA886C3 0xA89D4F (log only): 3 call sites"
+   ],
+   "noMatch": [
+    "SKIP crash forensics floor draw check: Steam 1.67 only"
+   ]
+  },
+  "^crash forensics: floor draw check: checked [1-9][0-9]* mismatch ": {
+   "match": [
+    "crash forensics: floor draw check: checked 12 mismatch 0 other 0 frees 0 VB BAD 0"
+   ],
+   "noMatch": [
+    "crash forensics: floor draw check: checked 0 mismatch 0 other 1 frees 0 VB BAD 0"
+   ]
+  },
+  "^OK   clouded: imposter veto ImposterVeto=1 ": {
+   "match": [
+    "OK   clouded: imposter veto ImposterVeto=1 (0xAE6080 bit 1 dropped)"
+   ],
+   "noMatch": [
+    "OK   clouded: imposter veto ImposterVeto=0 (x)"
+   ]
+  },
+  "^OK   clouded: destroy record DestroyRecord=1 ": {
+   "match": [
+    "OK   clouded: destroy record DestroyRecord=1 (0xD745A0 detoured)"
+   ],
+   "noMatch": [
+    "FAIL clouded: destroy record DestroyRecord=1 x"
+   ]
+  },
+  "^ts3fixes: recloud out lot=0xF59000345CBEAE40 objects=[1-9][0-9]* .* destroyed=[1-9][0-9]* ": {
+   "match": [
+    "ts3fixes: recloud out lot=0xF59000345CBEAE40 objects=97 census=0x1 same=0 kept=16 (detached 16) destroyed=95 native-only=2"
+   ],
+   "noMatch": [
+    "ts3fixes: recloud out lot=0xF59000345CBEAE40 objects=97 census=0x1 same=0 kept=16 (detached 16) destroyed=0 native-only=2"
+   ]
+  },
+  "^ts3fixes: recloud out lot=": {
+   "match": [
+    "ts3fixes: recloud out lot=0xF59000345CBEAE40 objects=97 census=0x1 same=0 kept=16 (detached 16) destroyed=95 native-only=2"
+   ],
+   "noMatch": [
+    "ts3fixes: recloud save keep lot=0xF59000345CBEAE40"
+   ]
+  },
+  "floor draw MISMATCH": {
+   "match": [
+    "crash forensics: floor draw MISMATCH #1: wrapper 0x1"
+   ],
+   "noMatch": [
+    "crash forensics: floor draw check: checked 1 mismatch 0"
+   ]
+  },
+  "^OK   ea fix floor owner scrub \\(FloorOwnerScrub=1\\)": {
+   "match": [
+    "OK   ea fix floor owner scrub (FloorOwnerScrub=1): floor draw lists scrubbed after each owner free"
+   ],
+   "noMatch": [
+    "SKIP ea fix floor owner scrub: sites not mapped on this exe build"
+   ]
+  },
+  "^ea fix: floor owner scrub: map clear [1-9][0-9]*, ": {
+   "match": [
+    "ea fix: floor owner scrub: map clear 4, reload 0, single 0, stale draws skipped 0 (1 scrubs, past count 0, 0 other geometry)"
+   ],
+   "noMatch": [
+    "ea fix: floor owner scrub: map clear 0, reload 3, single 0, stale draws skipped 0 (1 scrubs, past count 0, 0 other geometry)"
+   ]
+  },
+  "^ea fix: floor owner scrub: .* stale draws skipped [1-9][0-9]* .*, 0 other geometry\\)": {
+   "match": [
+    "ea fix: floor owner scrub: map clear 4, reload 0, single 0, stale draws skipped 2 (1 scrubs, past count 0, 0 other geometry)"
+   ],
+   "noMatch": [
+    "ea fix: floor owner scrub: map clear 4, reload 0, single 0, stale draws skipped 0 (1 scrubs, past count 0, 0 other geometry)"
+   ]
+  },
+  "^OK   crash forensics floor freed draw check \\(FloorFreedDrawCheck=1\\)": {
+   "match": [
+    "OK   crash forensics floor freed draw check (FloorFreedDrawCheck=1): both floor draw paths against the owner free ring"
+   ],
+   "noMatch": [
+    "SKIP crash forensics floor freed draw check: needs Steam 1.67, FloorDrawCheck=1, VbGuard=1 and the draw slot as expected"
+   ]
+  },
+  "^crash forensics: floor freed draw check: hits [0-9]+ .* checked [1-9][0-9]*, ": {
+   "match": [
+    "crash forensics: floor freed draw check: hits 0 (idx 0, seq 0), reused 0, reused? 0, buffer released 0, buffer reused 0, buffer reused? 0, checked 12, owner frees 4 (ring 2048)"
+   ],
+   "noMatch": [
+    "crash forensics: floor freed draw check: hits 0 (idx 0, seq 0), reused 0, reused? 0, buffer released 0, buffer reused 0, buffer reused? 0, checked 0, owner frees 4 (ring 2048)",
+    "SKIP crash forensics floor freed draw check: needs Steam 1.67, FloorDrawCheck=1, VbGuard=1 and the draw slot as expected"
+   ]
+  },
+  "^crash forensics: floor FREED DRAW #[0-9]+: owner ": {
+   "match": [
+    "crash forensics: floor FREED DRAW #1: owner 0x1A2B3C40, freed at 00A886C8 00A89597 00A8A000, 35.2 ms ago, path +0x268, geometry 0x1F000000"
+   ],
+   "noMatch": [
+    "crash forensics: floor freed draw check: hits 0 (idx 0, seq 0), reused 0, reused? 0, buffer released 0, buffer reused 0, buffer reused? 0, checked 12, owner frees 4 (ring 2048)",
+    "crash forensics: floor freed draw reused? #1: owner 0x1A2B3C40, freed at 00A886C8 00A89597 00A8A000, 35.2 ms ago, path +0x268, geometry 0x1F000000"
+   ]
+  },
+  "floor owner scrub: (sites not mapped|vtable slot|write failed)": {
+   "match": [
+    "SKIP ea fix floor owner scrub: vtable slot 0x01062698 is not 0x00A851F0, nothing written",
+    "FAIL ea fix floor owner scrub: write failed (err 5), earlier sites put back (0 could not be), not installed"
+   ],
+   "noMatch": [
+    "OK   ea fix floor owner scrub (FloorOwnerScrub=1): floor draw lists scrubbed after each owner free"
+   ]
+  },
+  "^crash forensics: floor alias draw, buffer released #[0-9]+: owner ": {
+   "match": [
+    "crash forensics: floor alias draw, buffer released #1: owner 0x1A2B3C40, buffer 0x1B000000, freed at 00A88A74, 23.8 ms ago, path +0x2E0, geometry 0x1F000000"
+   ],
+   "noMatch": [
+    "crash forensics: floor alias draw, buffer reused? #1: owner 0x1A2B3C40, buffer 0x1B000000, freed at 00A88A74, 23.8 ms ago, path +0x2E0, geometry 0x1F000000",
+    "crash forensics: floor FREED DRAW #1: owner 0x1A2B3C40, freed at 00A886C8 00A89597 00A8A000, 35.2 ms ago, path +0x268, geometry 0x1F000000"
+   ]
+  },
+  "^crash forensics: floor freed draw reused\\? #[0-9]+: owner ": {
+   "match": [
+    "crash forensics: floor freed draw reused? #1: owner 0x2F047470, freed at 00A886C8 00A89597 00A8A871, 23.8 ms ago, path +0x2E0, geometry 0x10000000"
+   ],
+   "noMatch": [
+    "crash forensics: floor FREED DRAW #1: owner 0x2F047470, freed at 00A886C8"
+   ]
+  },
+  "^crash forensics: floor alias draw, buffer reused\\? #[0-9]+: owner ": {
+   "match": [
+    "crash forensics: floor alias draw, buffer reused? #1: owner 0x2F047470, buffer 0x11111111, freed at 00A886C8, 23.8 ms ago, path +0x2E0, geometry 0x10000000"
+   ],
+   "noMatch": [
+    "crash forensics: floor freed draw check: hits 0 (idx 0, seq 0), reused 0, reused? 0, buffer released 0, buffer reused 0, buffer reused? 0, checked 5, owner frees 3 (ring 2048)"
+   ]
+  },
+  "^floor owner threads: SECOND THREAD ": {
+   "match": [
+    "floor owner threads: SECOND THREAD 2000 at draw +0x2E0 (first 1472)"
+   ],
+   "noMatch": [
+    "floor owner threads: thread 1472 at draw +0x2E0"
+   ]
+  },
+  "^floor owner threads: thread [0-9]+ at ": {
+   "match": [
+    "floor owner threads: thread 1472 at draw +0x2E0"
+   ],
+   "noMatch": [
+    "floor owner threads: SECOND THREAD 2000 at reload (first 1472)"
+   ]
+  }
+ }
+}
