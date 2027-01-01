@@ -282,6 +282,8 @@ namespace Ts3Fixes
                 case "disposespread": return EpJoin(EpJoin(EpJoin(EpLive(typeof(DestroyMyselfHook), 1), EpLive(typeof(DisposeSaveHook), 1)), EpLive(typeof(FadeDestroyHook), 1)), EpLive(typeof(TrafficReleaseHook), 1));
                 case "disposevirtualslot": return EpLive(typeof(BDvHook), 1);
                 case "distressgate": return EpLive(typeof(BDgHook), 1, "sDgSim", sDgSim, null);
+                case "diveagain": return EpJoin(EpLive(typeof(DvmDownHook), 0, "sDvmRetro", sDvmRetro, typeof(bool)), EpLive(typeof(DvmUpHook), 0));
+                case "divetired": return EpLive(typeof(DvmTiredHook), 0);
                 case "djcleanup": return EpJoin(EpLive(typeof(DjPlayHook), 0), EpLive(typeof(DjRequestHook), 1));
                 case "dnpdisposelistener": return EpLive(typeof(LfDnp), 0);
                 case "dnpsubjzero": return EpLive(typeof(LwSubjectHook), 1, "sLwCache", sLwCache, null);
