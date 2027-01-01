@@ -6,7 +6,7 @@ using Ts3Fixes;
 //TYPES
 static class P
 {
-    public static long Now = 1000000; public static bool Throws; public static Dictionary<ulong, bool> Booked = new Dictionary<ulong, bool>();
+    public static long Now = 50000000; public static bool Throws; public static Dictionary<ulong, bool> Booked = new Dictionary<ulong, bool>();
     static long CbNowUs() { return Now; }
     static bool RcIsOut(ulong id) { return Booked.ContainsKey(id); }
     static void RcDropThrew(RcSlice s, Exception x) { if (Throws) throw new OutOfMemoryException(); Booked[s.Id] = true; }
