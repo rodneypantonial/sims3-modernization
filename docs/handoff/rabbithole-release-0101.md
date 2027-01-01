@@ -64,3 +64,17 @@ fixes-require, test-audit.
    reference answers `rabbit-hole cloud kept: 1 household, selected or unknown-scope Sim(s) inside` with no household
    Sim there; `recloud rh-keep lot=0x..` means the list was clean. Jobs must also read the list for a destroyed Sim
    before saving (`recloud-rhout` skips destroyed Sims today, so it cannot show one).
+
+## Fourth pass: job proof and suites (same branch)
+- a) `rhcloud-award-jig` (gaps queue): now expects the re-cloud REFUSED with `household, selected or unknown-scope award ceremony booked`,
+  forbids both award note lines, jig once. Its page-out / page-in steps are gone (they cannot happen with a household ceremony);
+  the jig through a page-out is no longer covered, `rhcloud-award-jig-out` still covers the page-in side.
+- b) MISSING: no chain 17 / 18 job queues the honoree (`EventCeremonyCheck start <n>` is in none). Also [verified by reading]
+  `RkBegin` runs before `RecloudDecide`, so with a booked ceremony the answer is the award reason, never open interactions or
+  pending routes; the third-pass point 1 expectation cannot appear on City Hall.
+- c) `rhcloud-door-npc`: after the fade line, asks the same lot out again; `Sim(s) inside` = FAIL, second `recloud rh-keep` = pass,
+  no fade = HOLLOW.
+- Passed with mutants: rhcloud, rhinside, rhonlot, rhjig, rhdoor, cloudedcensus, householdexempt, keepidentity, recloud.
+  fix-repro-check, fixes-require, interaction-sweep-report, test-audit self-checks passed. ts3agent not touched, not compiled.
+- Pins (`householdexempt/sites.json`): rabbit-hole counter and refusal text updated for `award`, `AwardHolds` line added (exempt).
+  The stale pins came from 148cfea94f. Not run in game.
