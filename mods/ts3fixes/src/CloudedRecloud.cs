@@ -57,6 +57,7 @@ namespace Ts3Fixes
             ulong id = reader.ReadUInt64();
             string type = reader.ReadString(), field = reader.ReadString(), key = reader.ReadString();
             object o = null;
+            if (kind == RecloudCore.kTokGone) { sRead++; return null; }   // dropped on purpose: not unresolved
             try { o = Fixes.RcResolve(kind, id, type, field, key); } catch (Exception) { }
             sRead++;
             if (o == null && sUnresolved++ == 0) sFirstUnresolved = kind + ":" + id.ToString("X16") + ":" + type + "." + field + ":" + key;
@@ -1994,7 +1995,9 @@ namespace Ts3Fixes
             RcStaticsMap m = new RcStaticsMap();
             bool proved = false;
             int objects = 0, sims = 0, lots = 0, descs = 0, hhs = 0;
-            RwsName name = delegate (object item)
+            // the token of each named object, kept only when the seed can be cut
+            Dictionary<object, RcToken> given = budgetUs == long.MaxValue ? null : new Dictionary<object, RcToken>(new RcByRef());
+            RwsSeedName name = delegate (object item)
             {
                 GameObject o = (GameObject)item;
                     if (o == null || o.HasBeenDestroyed) return;
@@ -2010,6 +2013,7 @@ namespace Ts3Fixes
                     }
                     RcToken k = RcTokenFor(o);
                     if (k == null) return;
+                    if (given != null) given[o] = k;
                     ta = CbNowUs();
                     add(o, RecloudCore.VisitedIndex(writer.AddObject(k)));
                     tAdd += CbNowUs() - ta; nAdd++;
@@ -2019,6 +2023,17 @@ namespace Ts3Fixes
                         proved = true;
                     }
                     if (k.Kind == RecloudCore.kTokSim) sims++; else if (k.Kind == RecloudCore.kTokLot) lots++; else objects++;
+            };
+            // destroyed after it got its name: the record is already the writer's, so the token is emptied; not written yet
+            RwsSeedName gone = delegate (object item)
+            {
+                GameObject o = (GameObject)item;
+                RcToken k;
+                if (!o.HasBeenDestroyed || !given.TryGetValue(o, out k)) return;
+                Dictionary<ulong, object> byRef = k.Kind == RecloudCore.kTokSim ? sRcTokSim : k.Kind == RecloudCore.kTokLot ? sRcTokLot : sRcTokObject;
+                object was;
+                if (byRef.TryGetValue(k.Id, out was) && ReferenceEquals(was, o)) byRef.Remove(k.Id);
+                k.Kind = RecloudCore.kTokGone;
             };
             // households, descriptions and statics: the last part, in the call that looks at the objects again
             string statics = null;
@@ -2048,7 +2063,7 @@ namespace Ts3Fixes
                 tm[0] = CbNowUs() - t0; tm[1] = tAdd; tm[2] = nAdd;
             };
             IEnumerator<bool> parts = RwsSeed.Steps(RcSeedStatics(m, budgetUs),
-                delegate { return (object[])Sims3.Gameplay.Queries.GetObjects<GameObject>(); }, name, last, CbNowUs, budgetUs);
+                delegate { return (object[])Sims3.Gameplay.Queries.GetObjects<GameObject>(); }, name, gone, last, CbNowUs, budgetUs);
             while (parts.MoveNext()) yield return true;
             ans[0] = "object " + objects + " sim " + sims + " lot " + lots + " description " + descs + " household " + hhs + " " + statics;
         }

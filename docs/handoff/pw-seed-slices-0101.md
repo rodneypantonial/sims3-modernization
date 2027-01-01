@@ -1,6 +1,6 @@
 # Page writer: seed in slices (bugfix/pw-seed-slices-0101, WIP)
 
-State: WIP. Not compiled, no suite run, no test or mutant added.
+State: WIP. Compiles (EA 1.69 and Steam 1.67 reference sets, build-fixes.ts). No suite run.
 
 ## What the seed is for
 It names every object outside the paged lot (world GameObjects, households, Sim descriptions, statics) in the writer's
@@ -24,13 +24,27 @@ CloudedPwRecords.cs (kSeedMore, SeedOn, PwRec.Open answers "more"), CloudedPwAda
 CloudedPwRecGame.cs (one part per call, shadow maps kept between parts, log `pw-own seed ... slices= longest= total=`).
 No switch, icall or CL_IC_VERSION change. EA path: same order, no yield.
 
+## Destroyed after its name (added, compiled, untested)
+A token record of a destroyed object could reach the page. Now RwsSeed.Steps hands every named object to `gone` in the last
+part; a destroyed one gets token kind kTokGone (9, reads as null, not counted unresolved) and leaves the by-ref map.
+(d) moved on or off the lot: not the seed's rule; RcOwnRecheck (same call as the swap) refuses when the lot's object list or
+page set differs from the one read (from code reading, not tested).
+Not covered: an object destroyed after the seed, during the sliced record write (same as before this branch).
+
 ## To do, in order
-1. Compile ts3fixes for EA 1.69 and Steam 1.67. The `name` delegate body in RcSeedSteps is over-indented (cosmetic).
-2. tools/selftest/recloudwriteslice: GameTest.cs fakes `RcSeed`; it needs `RcSeedSteps`. run.ts gameMutants
-   `'RcSeed(Kinds, new long[3]);'` is now a stale anchor; `'TkpSeedLot(Lot);'` and `'else TkpSeedLot(Lot);'` moved.
-3. New cases for RwsSeed.Steps: create, destroy, change between slices, compared with budget long.MaxValue; mutants:
-   drop the second world() read, drop `!seen.ContainsKey`, drop `cut = true`. Add PwRecordWrite.SeedOn cases.
-4. Run suites pagewriter and recloudwriteslice with --mutate.
+1. tools/selftest/recloudwriteslice: GameTest.cs fake is now `RcSeedSteps` and has `SlicedSeed()`, which is not yet called in
+   Main (call it next to ShadowSeed()). Line 71 expects Calls "tkp 7,seed": the new `pw-own seed` DiagLine may add one.
+   run.ts gameMutants `'RcSeed(Kinds, new long[3]);'` is stale (re-anchor on `more = seeding.MoveNext();`), and check
+   `'TkpSeedLot(Lot);'` / `'else TkpSeedLot(Lot);'` still match (source is now `if (!Shadow) TkpSeedLot(Lot);`).
+   Add mutants: drop myObj save, drop `if (more) return PwRecordWrite.kSeedMore;`.
+2. New cases for RwsSeed.Steps (signature now before, world, name, gone, rest, us, budget): create, destroy, create and
+   destroy, household added, compared with budget long.MaxValue; mutants: drop the second world() read, drop
+   `!seen.ContainsKey`, drop `cut = true`, drop the gone() loop. PwRecordWrite.SeedOn cases.
+3. (d): a mutant on RcOwnRecheck exists in pagewriter/adapter.ts (anchors not run).
+4. Suites with mutants: recloudwriteslice, pagewriter, recloud.
+5. Log line `pw-own seed` has slices, longest, total in ms, no separate final part: add final= and use us.
+   Last part cost: one GetObjects call, one dictionary lookup per object, naming of new ones, HasBeenDestroyed per named
+   object, then every household, description and static.
 
 ## Still one call
 - `GetObjects<GameObject>()` (twice), the last part (households, descriptions, statics adds, the recheck walk).

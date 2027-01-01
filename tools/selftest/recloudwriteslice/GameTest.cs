@@ -199,6 +199,26 @@ static partial class SliceTest
         }
     }
 
+    // a seed in two parts: "more" first, the shared fields whole between the parts, the take's own maps carried to the second
+    static void SlicedSeed()
+    {
+        foreach (bool shadow in new bool[] { true, false })
+        {
+            GameReset(); Fixes.SharedReset();
+            IRwsRecords r; IPwRecGame g = Fixes.NewRecGame(7, new Dictionary<ulong, int>()); object[] o = g.Make(FakeHash, out r);
+            Fixes.SetShadow(g, shadow); Fixes.SeedThrowsLate = false; Fixes.SeedTwoParts = true; Fixes.SecondPartSawFirst = false;
+            string before = Fixes.Ten(), what = shadow ? " shadow" : " normal";
+            Check("sliced seed: first part says more," + what, g.Seed(o) == PwRecordWrite.kSeedMore);
+            Check("sliced seed: the ten fields between parts," + what, !shadow || Fixes.Ten() == before);
+            Check("sliced seed: second part ends," + what, g.Seed(o) != PwRecordWrite.kSeedMore && Calls.FindAll(c => c == "seed").Count == 1);
+            Check("sliced seed: maps carried," + what, Fixes.SecondPartSawFirst);
+            Check("sliced seed: the ten fields after," + what, !shadow || Fixes.Ten() == before);
+            Check("sliced seed: one prune call," + what, Calls.FindAll(c => c == "tkp 7").Count == (shadow ? 0 : 1));
+            g.Free(o);
+            Fixes.SeedTwoParts = false;
+        }
+    }
+
     static void Port()
     {
         GameReset();
@@ -345,7 +365,8 @@ namespace Ts3Fixes
         public static int Named(IPwRecGame g) { return ((PwRecGame)g).NamedStatics(); }
         public static string Shared() { return System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(sRcStatics) + " " + sRcStaticsUnread + " " + sRcStaticsUs + " " + sRcScanUs; }
         static void TkpSeedLot(ulong lot) { Calls.Add("tkp " + lot); }
-        static string RcSeed(Dictionary<ulong, int> kinds, long[] tm)
+        public static bool SeedTwoParts, SecondPartSawFirst;
+        static IEnumerator<bool> RcSeedSteps(Dictionary<ulong, int> kinds, long[] tm, string[] ans, long budgetUs)
         {
             if (SeedThrows) throw new InvalidOperationException("seed");
             RcBuildStatics(); Calls.Add("seed"); ScriptCore.PersistWriter.Made.AddObject(new object());
@@ -357,8 +378,13 @@ namespace Ts3Fixes
             object moved;
             if (sRcTokObject.TryGetValue(1, out moved)) { sRcTokPruned[1] = moved; sRcTokObject.Remove(1); }
             sRcTokObject[2] = new object();
+            if (SeedTwoParts)
+            {
+                object mine = sRcTokObject[2];
+                yield return true;
+                SecondPartSawFirst = sRcTokObject != null && sRcTokObject.ContainsKey(2) && ReferenceEquals(sRcTokObject[2], mine);
+            }
             if (SeedThrowsLate) throw new InvalidOperationException("seed late");
-            return null;
         }
         static Dictionary<ulong, object> sRcTokObject, sRcTokSim, sRcTokDesc, sRcTokHh, sRcTokLot, sRcTokPruned;
         public static void SharedReset()

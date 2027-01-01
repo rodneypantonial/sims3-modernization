@@ -33,12 +33,12 @@ namespace Ts3Fixes
     public delegate bool RwsStale();
 
     public delegate object[] RwsWorld();     // every object there is now
-    public delegate void RwsName(object o);  // gives it its page name if it needs one
+    public delegate void RwsSeedName(object o);  // gives it its page name if it needs one
     public delegate void RwsRest();
 
     // The page writer's seed in parts (docs/handoff/pw-seed-slices-0101.md). Invariant: when it ends, every object that is in the
     // world in that call has been given to name(), as by a one-call seed. Kept by a last part with no yield: it reads the world
-    // again, names what is new, then runs rest(). An object destroyed after its name keeps an extra name nothing refers to.
+    // again, names what is new, hands every object named before to gone() (which drops the name of a destroyed one), then runs rest().
     public static class RwsSeed
     {
         sealed class ByRef : System.Collections.Generic.IEqualityComparer<object>
@@ -48,7 +48,7 @@ namespace Ts3Fixes
         }
 
         // before: work that reads nothing of the world list. budgetUs long.MaxValue: one call.
-        public static System.Collections.Generic.IEnumerator<bool> Steps(System.Collections.Generic.IEnumerator<int> before, RwsWorld world, RwsName name, RwsRest rest, RwsClock us, long budgetUs)
+        public static System.Collections.Generic.IEnumerator<bool> Steps(System.Collections.Generic.IEnumerator<int> before, RwsWorld world, RwsSeedName name, RwsSeedName gone, RwsRest rest, RwsClock us, long budgetUs)
         {
             long t0 = us();
             while (before.MoveNext()) if (us() - t0 >= budgetUs) { yield return true; t0 = us(); }
@@ -61,7 +61,10 @@ namespace Ts3Fixes
                 if (us() - t0 >= budgetUs) { yield return true; cut = true; t0 = us(); }
             }
             if (cut)
+            {
                 foreach (object o in world()) if (o != null && !seen.ContainsKey(o)) name(o);
+                foreach (object o in seen.Keys) gone(o);   // destroyed between two slices
+            }
             rest();
         }
     }
