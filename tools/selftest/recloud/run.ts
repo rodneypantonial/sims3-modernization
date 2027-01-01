@@ -594,6 +594,7 @@ console.log(`recloud wiring: ${WIRING.length} call sites ok, ${WIRING.length} mu
     ['npc cancel: a held lot is asked again', 'CloudedRecloudNpcCancel.cs', '(sent + wait + held > 0 ? " (retry)" : "")', '(sent + wait > 0 ? " (retry)" : "")'],
     ['npc cancel: the held line is counted once per lot', 'CloudedRecloudNpcCancel.cs', 'if (c.HeldLot != lot) { c.HeldLot = lot; TrCounted(kTrNHeld,', 'if (false) { TrCounted(kTrNHeld,'],
     ['trip resume: a capture that threw is no capture', 'CloudedRecloudNpcCancel.cs', 'return false; }   // no capture, no cancel', '}   // '],
+    ['trip resume: a capture that keeps throwing gives up', 'CloudedRecloudNpcCancel.cs', 'if (!RecloudCore.TrCaptureGiveUp(n))', 'if (true)'],
     ['trip resume: a trigger cancel that threw is forgotten', 'CloudedRecloudNpcCancel.cs', 'catch (Exception) { TrForget(c.S); ', 'catch (Exception) { '],
     ['trip resume: a route cancel that threw is forgotten', 'CloudedRecloudRouteCancel.cs', 'catch (Exception) { TrForget(s); }', 'catch (Exception) { }'],
     ['trip resume: a Sim already there is not sent again', 'CloudedRecloudNpcCancel.cs', 'TripThere(gone, cancelling, !gone && s.LotCurrent == dest)) { TrDrop(id);', 'TripThere(gone, cancelling, false)) { TrDrop(id);'],

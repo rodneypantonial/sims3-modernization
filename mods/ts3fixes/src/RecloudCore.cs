@@ -1553,6 +1553,8 @@ namespace Ts3Fixes
         public const long kNcHeldUs = 60000000L;
         public static long NpcHeldSince(long since, long now) { return since == 0 || !CancelKept(now - since) ? now : since; }   // a hold older than 10 min starts anew
         public static bool NpcHeldOver(long since, long now) { return now - since >= kNcHeldUs; }
+        public const int kTrCaptureTries = 3;
+        public static bool TrCaptureGiveUp(int throws) { return throws >= kTrCaptureTries; }
         // cloudedrecloudroutecancel: sent = cancels of this Sim for this lot; after kRxMax of them it holds the lot for kRxHoldUs
         public const int kRxSend = 0, kRxWait = 1, kRxHeld = 2, kRxMax = 3;
         public const long kRxHoldUs = 600000000L;

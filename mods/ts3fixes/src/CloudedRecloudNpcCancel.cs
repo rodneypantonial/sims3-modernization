@@ -221,7 +221,7 @@ namespace Ts3Fixes
         static long sTrReadTried;
         static int sTrReadN, sTrReadWait, sTrReadBad;
         // world quit / reset: memory only, the rows belong to the save
-        static void TrWorldReset() { sTr.Clear(); sTrBack.Clear(); sTrHeldSaid.Clear(); sTrRows.Clear(); sTrRead = false; sTrReadTried = 0; sTrReadN = sTrReadWait = sTrReadBad = 0; }
+        static void TrWorldReset() { sTr.Clear(); sTrBack.Clear(); sTrHeldSaid.Clear(); sTrThrew.Clear(); sTrRows.Clear(); sTrRead = false; sTrReadTried = 0; sTrReadN = sTrReadWait = sTrReadBad = 0; }
         static int sTrLines, sTrNav;
         static void TrLine(string s) { if (sTrLines++ < 400) DiagLine("recloud tied-resume " + s); }
         static string TrWho(ulong id, ulong lot) { return " sim=" + id + " lot=0x" + lot.ToString("X16"); }
@@ -270,6 +270,7 @@ namespace Ts3Fixes
             return true;
         }
 
+        static readonly Dictionary<Sim, int> sTrThrew = new Dictionary<Sim, int>();   // captures that threw in a row
         // just before a cancel: keep the Sim's visit; a queue without one is only logged by class
         static bool TrCapture(Sim s, ulong lot)
         {
@@ -299,7 +300,16 @@ namespace Ts3Fixes
                 else if (old.Count > 0 && !sTr.ContainsKey(id) && sTrNav++ < 50) TrLine("not-a-visit" + TrWho(id, lot) + " interaction=" + acts);
             }
             catch (Sims3.SimIFace.ResetException) { throw; }
-            catch (Exception x) { TrLine("capture threw " + x.GetType().Name); return false; }   // no capture, no cancel: the lot waits
+            catch (Exception x)
+            {
+                int n; sTrThrew.TryGetValue(s, out n); sTrThrew[s] = ++n;
+                if (!RecloudCore.TrCaptureGiveUp(n)) { TrLine("capture threw " + x.GetType().Name); return false; }   // no capture, no cancel: the lot waits
+                // it keeps throwing: cancel without a trip, else the lot waits for good
+                TrForget(s);
+                if (n == RecloudCore.kTrCaptureTries) DiagLine("recloud tied-resume capture gave up sim=" + RcSimName(s) + " lot=0x" + lot.ToString("X16") + " threw=" + x.GetType().Name + " (cancel without a trip)");
+                return true;
+            }
+            sTrThrew.Remove(s);
             return true;
         }
         // the cancel threw: the Sim may still be on its way, so nothing is pushed
