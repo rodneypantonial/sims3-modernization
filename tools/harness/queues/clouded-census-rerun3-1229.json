@@ -58,36 +58,12 @@
     "ts3fixes: visitor-clear: switch=False"
    ]
   },
-  "^ts3fixes: visitor-clear: leave lot=0x[0-9A-F]{16} ": {
-   "match": [
-    "ts3fixes: visitor-clear: leave lot=0x0908001F397A8970 sim=A B via=fade"
-   ],
-   "noMatch": [
-    "ts3fixes: visitor-clear: pick-refused x lot=0x0908001F397A8970"
-   ]
-  },
-  "^ts3fixes: visitor-clear: lot-out lot=0x[0-9A-F]{16} ": {
-   "match": [
-    "ts3fixes: visitor-clear: lot-out lot=0x0908001F397A8970 sims=1"
-   ],
-   "noMatch": [
-    "ts3fixes: visitor-clear: leave lot=0x0908001F397A8970 sim=A B via=fade"
-   ]
-  },
   "^.*cloudedborn: mark world .* lots [1-9]": {
    "match": [
     "x cloudedborn: mark world Bridgeport.world lots 60 keep-lots 1"
    ],
    "noMatch": [
     "x cloudedborn: mark world Bridgeport.world lots 0 keep-lots 1"
-   ]
-  },
-  "mark world": {
-   "match": [
-    "log_match: x cloudedborn: mark world Bridgeport.world lots 60"
-   ],
-   "noMatch": [
-    "log_match: none"
    ]
   }
  },

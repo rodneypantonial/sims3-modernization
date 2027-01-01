@@ -374,7 +374,7 @@ for (const s0 of (r.steps ?? []).slice(stepFrom, stepTo)) {
     const ok = (res: any) => { const moved = mv ? movesSeen(mv, u.moves, res, Date.now()) : true; return moved && res?.ok && untilAll(u.all, base, p => get(res.result, p)); };
     let last: any = null, met = true;
     const seenMenu: { since?: number } = {}, seenModal: { title?: string; since?: number } = {}, seenSame: { v?: string; since?: number } = {};
-    let unknownLogged = false;
+    let unknownLogged = false, eachSent = 0, eachOk = 0;
     const pr = u.progress, seenPr: { v?: string; since?: number } = {}, signal = pr ? progressSignal(pr, { ag, log: join(BIN, 'ts3native.log'), saves: join(process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3'), 'Saves') }) : null;
     const prBad = pr ? progressBad(pr, u.maxS ?? 300) : '';
     if (prBad) await fail(`${stamp()} FAIL: harness: step ${stepNo}: ${prBad}`);
@@ -423,12 +423,15 @@ for (const s0 of (r.steps ?? []).slice(stepFrom, stepTo)) {
       // mutant: ["until each never sent", "if (u.each) {", "if (false) {"]
       if (u.each) {
         const x = await ag(u.each.cmd, u.each.args ?? {});
+        eachSent++; if (x?.ok) eachOk++;
         if (!x?.ok || x.result?.count) console.log(`${stamp()}   each ${u.each.cmd}: ${JSON.stringify(x?.ok ? x.result : x?.error).slice(0, 300)}`);
       }
       await sleep((u.everyS ?? 5) * 1000);
     }
     if (met) console.log(`${stamp()}   until met after ${((Date.now() - t0) / 1000).toFixed(0)} s: ${JSON.stringify(show(last.result, u.show)).slice(0, u.show ? 1200 : 160)}`);
     if (met && mv) console.log(`${stamp()}   ${mv.line}`);
+    // mutant: ["each failing on every poll passes", "if (eachSent && !eachOk) await bad(", "if (false) await bad("]
+    if (eachSent && !eachOk) await bad(s, stepNo, `${stamp()} FAIL: ${s.cmd} until: each ${u.each.cmd} failed on every poll (${eachSent})`);
     const mp = met && onPoll ? mustMatchFail(s, last) : null;
     if (mp) await bad(s, stepNo, 'FAIL: ' + mp);
     const lost = met && s.cmd === 'save_game' ? notWritten({ ...s, args }, await ag('game_state')) : null;

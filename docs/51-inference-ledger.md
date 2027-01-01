@@ -10857,7 +10857,7 @@ The actions are read in the disassembly and each has a blind second namer. In th
 - [inferred, sub-agent read of the decompile, not re-read] `PetPool` counts descriptions, not bodies; a wild horse without a body is made again at the next herd check; strays are picked only without a body. Check: docs/12387 §6 questions 1-3.
 - [inferred] Far visitors of a lot that is paged in get bodies after the lot shows (near wake, one per real second, `FarSimT4Core.cs:66-78`). Check: page-in repro with one far trip record, frame of first body against frame of lot shown.
 
-## 885. Clouded lots, the other Sims (2026-12-28; static only, managed code, no game run; docs/12392)
+## 887. Clouded lots, the other Sims (2026-12-28; static only, managed code, no game run; docs/12392)
 - [verified, EA 1.69 and 1.67 IL, agent read] `ServiceSituation.EndService()` does not remove the worker: `mDestroyWorkerOnExit` is set to false (S:2100850-2100863). The body goes only through `Service.OnAssignmentFinished`, for a worker in the NPC household, `DeathStyle` 0, not socializing (S:404006-404164).
 - [verified, EA 1.69 IL] Urn ghosts and lamp genies are in the NPC household (S:1292501, S:552485).
 - [inferred] A butler ended early either loops (recurrent request) or is lost for good (none); `kIsRecurrent` is not read. Held as `service.butler`. Check: read the tuning XML.
