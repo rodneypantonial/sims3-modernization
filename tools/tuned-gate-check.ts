@@ -165,15 +165,16 @@ export function scan(files: { file: string; text: string }[], rootFile = 'Fixes.
   for (const m of all) { m.body = dropDeferred(m.body); (byName.get(m.name) ?? byName.set(m.name, []).get(m.name)!).push(m); }
   const known = new Set(byName.keys());
   for (const n of INSTALL) known.delete(n);
+  // the root is no install for its namesakes: names merge, so any unrelated Apply(x) would else count as one
+  const root = (byName.get('Apply') ?? []).find(m => m.file.endsWith(rootFile) && m.params.trim() === '');
   // installers: call Patch / SwapMethod, or a method that does (fixed point)
   const installs = new Set<string>(INSTALL);
   const instRe = () => new RegExp(`(?<![\\w])(${[...installs].join('|')})\\s*\\(`);
   for (let changed = true; changed;) {
     changed = false;
     const re = instRe();
-    for (const [n, ms] of byName) if (!installs.has(n) && ms.some(m => re.test(m.body))) { installs.add(n); changed = true; }
+    for (const [n, ms] of byName) if (!installs.has(n) && ms.some(m => m !== root && re.test(m.body))) { installs.add(n); changed = true; }
   }
-  const root = (byName.get('Apply') ?? []).find(m => m.file.endsWith(rootFile) && m.params.trim() === '');
   if (!root) return { hits: [], reachable: 0, root: false };
   const seen = new Set<string>(), queue = callees(root.body, known);
   while (queue.length) {
@@ -240,6 +241,8 @@ function selfCheck() {
   assert.deepEqual(run('ApplyG();', 'static void ApplyG() { // if (!Instantiator.kFoo) return;\n Log("if (!Instantiator.kFoo) return;"); Patch(typeof(int), "U"); }\n static void Log(string s) { }'), []);
   // Fixes.-qualified call and bare tunable name
   assert.deepEqual(run('Fixes.ApplyH();', 'static void ApplyH() { if (kFoo) Patch(typeof(int), "T"); }'), ['ApplyH']);
+  // an unrelated Apply(int) behind a gate is not the root Apply(): no hit
+  assert.deepEqual(run('ApplyI();', 'static void ApplyI() { if (kFoo) { Take.Nop(); Apply(1); } Patch(typeof(int), "S"); }\n class Take { public static void Nop() { } void Apply(int n) { } }'), []);
   assert.equal(strip('a "x//y" /* z */ b').replace(/\s+/g, ' '), 'a " " b');
   console.log('tuned-gate-check self-check ok');
 }
