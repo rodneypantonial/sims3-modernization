@@ -89,7 +89,7 @@ namespace Ts3Fixes
             public bool NatHand(int take, ulong lot, byte[] doors)
             {
                 if (mRec == null || mRec.Page == null) return false;
-                List<string> census = RcCensus(lot, L.Vector);
+                List<string> census = RcCensus(lot, null);   // L.Vector is the drop list of the caller
                 return PwNat.Hand(take, mRec.Page, doors, census.Count, RecloudCore.Hash(census));
             }
             public int NatSeal(int take) { return Rec().Trapped(delegate { return PwNat.Seal(take); }, Shadow || kSealCounted); }

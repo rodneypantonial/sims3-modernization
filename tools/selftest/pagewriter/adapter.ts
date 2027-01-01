@@ -37,6 +37,7 @@ const pins: Pin[] = [
   ['moved child refuses', (_, p) => /if \(!PwCheckCore\.HasKid\(snap, [^\n]*\n\s*\{\n[^\n]*\n\s*return false;/.test(p), 'id=" + k.Item.ObjectId.Value.ToString("X16"));\n                        return false;', 'id=");', 'p'],
   ['gap armed', (_, p) => p.includes('RcSliceTimers(s); s.GapKept = RcLayout(s.Kept); s.GapIds = RcGapIds(s);'), 's.GapIds = RcGapIds(s);', '', 'p'],
   ['Global hold off for the alarm capture', (_, p) => p.includes('FpoGlobalRelease(s.Id, true); RcSliceTimers(s);'), 'FpoGlobalRelease(s.Id, true); ', '', 'p'],
+  ['seal census leaves the drop list alone', (_, p) => p.includes('RcCensus(lot, null);'), 'RcCensus(lot, null);', 'RcCensus(lot, L.Vector);', 'p'],
   ['row in, record threw: booked out', (_, p) => /sRcDamaged = true; L\.Slice = null; mOut\.Remove\(lot\);[^}]*RcDropThrew\(s, x\);/.test(p), 'RcDropThrew(s, x);', '', 'p'],
   ['cancelled detach: no half out', (_, p) => /if \(RcSliceDetach\(L\.Slice\)\) return 1;\n\s*mOut\.Remove\(lot\);/.test(p), 'mOut.Remove(lot);   // cancelled', '// cancelled', 'p'],
   ['shadow: driver behind the switch only', r => r.split('PwShadowRun(').length === 2 && /\n {16}try \{ if \(PwShadowOn\(\)\) \{ PwShadowRun\(/.test(r), 'if (PwShadowOn())', 'if (true)', 'r'],
