@@ -23,3 +23,12 @@ on a wrong reason (ancestry only showed the branch as unmerged). The merge commi
 - Rule question: `RkBegin` refuses City Hall while its award jig exists (EA object makes a lot wait, up to about 180 sim
   minutes, docs/1003 sec. 14), against "EA objects neither refuse a lot nor make it wait".
 - Step time (200 ms, target 50) of the rabbit hole take-out was not measured.
+
+## 2027-01-01 second session (stopped at the context cap)
+- Done: the City Hall award jig is kept live, not a refusal (docs/1003 sec. 14). rhcloud 30/30 shape, 51/51 rules, 43/43 mutants.
+- NOT done: compile of ts3fixes / ts3agent (1.69, 1.67); the test agent op reading interactions of Sims inside; its use in
+  `rhcloud-inside-day` and `rhcloud-inside-eject` (FAIL on lost or restarted interaction, HOLLOW if nobody inside); the job with a
+  household Sim inside (lot stays loaded, interaction unchanged); test-audit; queue dry run. No game run.
+- Where to add the op: harness ops in `CloudedRabbitHoleLive.cs` `RhHarness` (`recloud-rhids` lists the kept NPCs).
+- Visible NPC at the door: the hold is `door > 0` in `RkBegin` (a Sim on the users list but not at the hide position), so it is the
+  Sim, not an object. Read only, not changed; the "allowed for lots in view" half was not traced.

@@ -15,16 +15,15 @@ static class RhCloudTest
     static int Main()
     {
         // decide: off keeps the old refusal; household / selected / unknown scope inside, a map tag, unknown facts or no keep set keep the lot
-        Ok(R.Decide(false, true, 0, 0, 3, 0, false) == R.kOff, "off");
-        Ok(R.Decide(true, true, 0, 0, 3, 0, false) == R.kCloud, "NPCs only: cloud");
-        Ok(R.Decide(true, false, 0, 0, 3, 0, false) == R.kKeep, "unknown facts keep");
-        Ok(R.Decide(true, true, 1, 0, 3, 0, false) == R.kKeep, "household Sim inside keeps");
-        Ok(R.Decide(true, true, 0, 1, 3, 0, false) == R.kKeep, "map tag keeps");
-        Ok(R.Decide(true, true, 0, 0, 0, 0, false) == R.kKeep, "no keep set keeps");
-        Ok(R.Decide(true, true, 0, 0, 1, 0, false) == R.kCloud, "one kept object is a keep set");
+        Ok(R.Decide(false, true, 0, 0, 3, 0) == R.kOff, "off");
+        Ok(R.Decide(true, true, 0, 0, 3, 0) == R.kCloud, "NPCs only: cloud");
+        Ok(R.Decide(true, false, 0, 0, 3, 0) == R.kKeep, "unknown facts keep");
+        Ok(R.Decide(true, true, 1, 0, 3, 0) == R.kKeep, "household Sim inside keeps");
+        Ok(R.Decide(true, true, 0, 1, 3, 0) == R.kKeep, "map tag keeps");
+        Ok(R.Decide(true, true, 0, 0, 0, 0) == R.kKeep, "no keep set keeps");
+        Ok(R.Decide(true, true, 0, 0, 1, 0) == R.kCloud, "one kept object is a keep set");
 
-        Ok(R.Decide(true, true, 0, 0, 3, 1, false) == R.kKeep, "a Sim at the door keeps");
-        Ok(R.Decide(true, true, 0, 0, 3, 0, true) == R.kKeep, "an award ceremony keeps");
+        Ok(R.Decide(true, true, 0, 0, 3, 1) == R.kKeep, "a Sim at the door keeps");
 
         // hidden: an NPC on the users list at the hide position, switch on; the walk-out; the churn counter
         Ok(R.Hidden(true, false, true, 0.24f), "hidden NPC");

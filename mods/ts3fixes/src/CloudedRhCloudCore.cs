@@ -14,12 +14,12 @@ namespace Ts3Fixes
         public const int kOff = 0, kKeep = 1, kCloud = 2;
 
         // off: the docs/370 sec. 201 refusal stays. A household / selected / unknown-scope Sim inside any rabbit hole of the lot, a
-        // carry blocker (map tag), a City Hall award ceremony (its AwardJig), an empty keep set, a Sim at the door (on the users list but not hidden: entering or leaving) or any
+        // carry blocker (map tag), an empty keep set, a Sim at the door (on the users list but not hidden: entering or leaving) or any
         // unknown fact keeps the whole lot. NPCs inside never block.
-        public static int Decide(bool on, bool known, int playerInside, int carryBlockers, int kept, int atDoor, bool ceremony)
+        public static int Decide(bool on, bool known, int playerInside, int carryBlockers, int kept, int atDoor)
         {
             if (!on) return kOff;
-            if (!known || playerInside > 0 || carryBlockers > 0 || kept <= 0 || atDoor > 0 || ceremony) return kKeep;
+            if (!known || playerInside > 0 || carryBlockers > 0 || kept <= 0 || atDoor > 0) return kKeep;
             return kCloud;
         }
 
