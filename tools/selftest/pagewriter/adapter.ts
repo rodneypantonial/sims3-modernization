@@ -32,8 +32,8 @@ const pins: Pin[] = [
   ['facts have no side effect', r => !/sSgDue|CbEnsureStore|RcHullsOut|CdForget|FpRcHold|sRsf|CiResAdd/.test(body(r, 'static RcSlice RcDropFacts(')), 'return sl;\n        }', 'CiResAdd(id, vector);\n            return sl;\n        }', 'r'],
   ['own path: all of the row', r => /pl\.Rows = [^\n]*s\.Stepped = stepped; RcDropRecord\([^\n]*s\.Drop = rkDrop; RcDropDue\(s\); RcDropOut\(s, rkDrop\);/.test(r), 'RcDropDue(s); RcDropOut', 'RcDropOut', 'r'],
   ['partial lot refused', r => r.includes('bool part = rkKept != null || RkOn(id) || rkDrop.Exists(RcIsHull);') && r.includes('pl.Gates = delegate { if (part) return "partial-lot";'), 'if (part) return', 'if (false) return', 'r'],
-  ['nothing before the row', (_, p) => { const b = body(p, 'public bool Swap('); const row = b.indexOf('if (!PwPackNat.Row(take, lot)) return false;'), kid = b.indexOf('PwCheckCore.HasKid(snap,');
-    return kid >= 0 && kid < row && b.indexOf('L.Rows(s);') > row && b.indexOf('mOut[lot] = s;') > row; }, 'if (!PwPackNat.Row(take, lot)) return false;\n                try\n                {\n                    L.Rows(s);', 'L.Rows(s);\n                if (!PwPackNat.Row(take, lot)) return false;\n                try\n                {', 'p'],
+  ['nothing before the row', (_, p) => { const b = body(p, 'public bool Swap('); const row = b.indexOf('if (!PwPackNat.Row(take, lot)) throw'), kid = b.indexOf('PwCheckCore.HasKid(snap,');
+    return kid >= 0 && kid < row && b.indexOf('L.Rows(s);') > row && b.indexOf('mOut[lot] = s;') > kid && b.indexOf('mOut[lot] = s;') < row; }, 'if (!PwPackNat.Row(take, lot)) throw new InvalidOperationException("row refused");\n                    L.Rows(s);', 'L.Rows(s);\n                if (!PwPackNat.Row(take, lot)) return false;\n                try\n                {', 'p'],
   ['moved child refuses', (_, p) => /if \(!PwCheckCore\.HasKid\(snap, [^\n]*\n\s*\{\n[^\n]*\n\s*return false;/.test(p), 'id=" + k.Item.ObjectId.Value.ToString("X16"));\n                        return false;', 'id=");', 'p'],
   ['gap armed', (_, p) => p.includes('RcSliceTimers(s); s.GapKept = RcLayout(s.Kept); s.GapIds = RcGapIds(s);'), 's.GapIds = RcGapIds(s);', '', 'p'],
   ['Global hold off for the alarm capture', (_, p) => p.includes('FpoGlobalRelease(s.Id, true); RcSliceTimers(s);'), 'FpoGlobalRelease(s.Id, true); ', '', 'p'],
@@ -41,7 +41,9 @@ const pins: Pin[] = [
   ['own drop running: released refs stay out', r => body(r, 'static void CiOutEnd(').includes('if (PwDropping(id)) return;'), 'if (PwDropping(id)) return;', '', 'r'],
   ['own drop running: a page-in waits', r => body(r, 'static bool RcDropPending(').includes('if (PwDropping(id)) return true;'), 'if (PwDropping(id)) return true;', '', 'r'],
   ['own drop running: asks the swapped lots', (_, p) => p.includes('Dropping(ulong lot) { return mOut.ContainsKey(lot); }'), 'return mOut.ContainsKey(lot);', 'return false;', 'p'],
-  ['row in, record threw: booked out', (_, p) => /sRcDamaged = true; L\.Slice = null; mOut\.Remove\(lot\);[^}]*RcDropThrew\(s, x\);/.test(p), 'RcDropThrew(s, x);', '', 'p'],
+  ['row in, record threw: booked out', (_, p) => /sRcDamaged = true; L\.Slice = null;\n[^}]*RcDropThrew\(s, x\); \}/.test(body(p, 'public bool Swap(')), 'RcDropThrew(s, x);', '', 'p'],
+  ['swap failed with the row in: not undone', (_, p) => /catch \(Exception x\)\n\s*\{\n\s*if \(!LotOut\(lot\)\) \{ mOut\.Remove\(lot\); return false; \}/.test(body(p, 'public bool Swap(')), 'if (!LotOut(lot)) { mOut.Remove(lot); return false; }', 'mOut.Remove(lot); return false;', 'p'],
+  ['booking has a vector', (_, p) => body(p, 'public bool Swap(').includes('if (s.Vector == null) s.Vector = s.All;'), 'if (s.Vector == null) s.Vector = s.All;', '', 'p'],
   ['cancelled detach: no half out', (_, p) => /if \(RcSliceDetach\(L\.Slice\)\) return 1;\n\s*mOut\.Remove\(lot\);/.test(p), 'mOut.Remove(lot);   // cancelled', '// cancelled', 'p'],
   ['shadow: driver behind the switch only', r => r.split('PwShadowRun(').length === 2 && /\n {16}try \{ if \(PwShadowOn\(\)\) \{ PwShadowRun\(/.test(r), 'if (PwShadowOn())', 'if (true)', 'r'],
   ['shadow: no result for EA\'s path', r => { const i = r.indexOf('if (PwShadowOn())'), b = r.slice(i, r.indexOf('finally', i)); return i > 0 && !/ans\[|\brc\b|yield/.test(b); }, 'through = true; }', 'through = true; ans[0] = "x"; }', 'r'],

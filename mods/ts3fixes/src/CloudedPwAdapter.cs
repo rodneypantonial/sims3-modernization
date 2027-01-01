@@ -136,19 +136,22 @@ namespace Ts3Fixes
                         DiagLine("pw-own refused lot=0x" + lot.ToString("X16") + ": kept moved id=" + k.Item.ObjectId.Value.ToString("X16"));
                         return false;
                     }
-                if (!PwPackNat.Row(take, lot)) return false;
+                mOut[lot] = s;   // before the row: once it is in, only the end of the drop or a booking lets go of the lot
                 try
                 {
+                    if (!PwPackNat.Row(take, lot)) throw new InvalidOperationException("row refused");
                     L.Rows(s);
-                    mOut[lot] = s;
                     // Detach is a later call: it compares the lot and the kept objects with these first
                     FpoGlobalRelease(s.Id, true); RcSliceTimers(s); s.GapKept = RcLayout(s.Kept); s.GapIds = RcGapIds(s);
                 }
-                catch (Exception x)   // the row is in: booked out, Detach answers failed
+                catch (Exception x)
                 {
-                    sRcDamaged = true; L.Slice = null; mOut.Remove(lot);
+                    if (!LotOut(lot)) { mOut.Remove(lot); return false; }
+                    // the row is in, whatever the native side answered: booked out, Detach answers failed and HalfOut books again
+                    sRcDamaged = true; L.Slice = null;
+                    if (s.Vector == null) s.Vector = s.All;   // threw before RcDropRecord: the booking reads it
                     DiagLine("pw-own drop record lot=0x" + lot.ToString("X16") + " FAIL " + x.GetType().Name + ": " + x.Message);
-                    RcDropThrew(s, x);
+                    try { RcDropThrew(s, x); } catch (Exception y) { DiagLine("pw-own booking threw " + y.GetType().Name + ": " + y.Message); }
                 }
                 return true;
             }
