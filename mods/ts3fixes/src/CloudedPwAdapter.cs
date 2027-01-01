@@ -145,7 +145,7 @@ namespace Ts3Fixes
                     if (!PwPackNat.Row(take, lot)) throw new InvalidOperationException("row refused");
                     L.Rows(s);
                     // Detach is a later call: it compares the lot and the kept objects with these first
-                    FpoGlobalRelease(s.Id, true); RcSliceTimers(s); s.GapKept = RcLayout(s.Kept); s.GapIds = RcGapIds(s);
+                    s.GapKept = RcLayout(s.Kept); s.GapTimers = AcStamp(s.Lot, s.Drop); s.GapIds = RcGapIds(s);   // the Global timers are still held from the freeze; a null stamp cancels at the detach
                 }
                 catch (Exception x)
                 {

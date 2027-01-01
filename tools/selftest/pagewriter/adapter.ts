@@ -39,8 +39,9 @@ const pins: Pin[] = [
   ['nothing before the row', (_, p) => { const b = body(p, 'public bool Swap('); const row = b.indexOf('if (!PwPackNat.Row(take, lot)) throw'), kid = b.indexOf('PwCheckCore.HasKid(snap,');
     return kid >= 0 && kid < row && b.indexOf('L.Rows(s);') > row && b.indexOf('mOut[lot] = s;') > kid && b.indexOf('mOut[lot] = s;') < row; }, 'if (!PwPackNat.Row(take, lot)) throw new InvalidOperationException("row refused");\n                    L.Rows(s);', 'L.Rows(s);\n                if (!PwPackNat.Row(take, lot)) return false;\n                try\n                {', 'p'],
   ['moved child refuses', (_, p) => /if \(!PwCheckCore\.HasKid\(snap, [^\n]*\n\s*\{\n[^\n]*\n\s*return false;/.test(p), 'id=" + k.Item.ObjectId.Value.ToString("X16"));\n                        return false;', 'id=");', 'p'],
-  ['gap armed', (_, p) => p.includes('RcSliceTimers(s); s.GapKept = RcLayout(s.Kept); s.GapIds = RcGapIds(s);'), 's.GapIds = RcGapIds(s);', '', 'p'],
-  ['Global hold off for the alarm capture', (_, p) => p.includes('FpoGlobalRelease(s.Id, true); RcSliceTimers(s);'), 'FpoGlobalRelease(s.Id, true); ', '', 'p'],
+  ['gap armed', (_, p) => p.includes('s.GapTimers = AcStamp(s.Lot, s.Drop); s.GapIds = RcGapIds(s);'), 's.GapIds = RcGapIds(s);', '', 'p'],
+  ['timers stamped at the swap', (_, p) => p.includes('s.GapTimers = AcStamp(s.Lot, s.Drop);'), 's.GapTimers = AcStamp(s.Lot, s.Drop); ', '', 'p'],
+  ['timers not taken before the detach', (_, p) => !/RcSliceTimers|FpoGlobalRelease|AcCapture/.test(body(p, 'public bool Swap(') || p), 's.GapTimers = AcStamp(', 'RcSliceTimers(s); s.GapTimers = AcStamp(', 'p'],
   ['seal census leaves the drop list alone', (_, p) => p.includes('RcCensus(lot, null);'), 'RcCensus(lot, null);', 'RcCensus(lot, L.Vector);', 'p'],
   ['own drop running: released refs stay out', r => body(r, 'static void CiOutEnd(').includes('if (PwDropping(id)) return;'), 'if (PwDropping(id)) return;', '', 'r'],
   ['own drop running: a page-in waits', r => body(r, 'static bool RcDropPending(').includes('if (PwBlocks(id)) return true;'), 'if (PwBlocks(id)) return true;', '', 'r'],
