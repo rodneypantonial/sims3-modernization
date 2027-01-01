@@ -2342,10 +2342,19 @@ static void SvFlush() {  // steps 9 and 11 flush the new save folder
 }
 static void SvFile(const wchar_t* rel, const char* text);
 static u64 SvHash(const wchar_t* rel);
+// An exclusive open of a test file. Something outside the selftest (no holder is listed: a scanner or filter) can have a just renamed or
+// written file open for a moment (error 32): wait that out. The lock, once taken, is as exclusive as before.
 static HANDLE SvLock(const wchar_t* rel) {
     wchar_t p[MAX_PATH];
     swprintf_s(p, L"%s\\%s", g_sv, rel);
-    const HANDLE h = CreateFileW(p, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);
+    HANDLE h = INVALID_HANDLE_VALUE;
+    int n = 0;
+    for (; n < 2000; n++) {
+        h = CreateFileW(p, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);
+        if (h != INVALID_HANDLE_VALUE || GetLastError() != ERROR_SHARING_VIOLATION) break;
+        Sleep(1);
+    }
+    if (n || h == INVALID_HANDLE_VALUE) printf("SvLock %ls: %d retries, err %lu\n", rel, n, h == INVALID_HANDLE_VALUE ? GetLastError() : 0);
     assert(h != INVALID_HANDLE_VALUE);
     return h;
 }
@@ -2535,7 +2544,15 @@ static void TestSaveKeep(int which) {
         swprintf_s(from, L"%s\\Saves\\%s", g_sv, g_swKeptName);
         swprintf_s(to, L"%s\\Saves\\Foo.sims3", g_sv);
         assert(MoveFileW(from, to) && SvHash(L"Saves\\Foo.sims3") == old);
+        // Forced: another reader has Meta.data open when the test wants its lock; without SvLock's wait this asserts
+        swprintf_s(from, L"%s\\Saves\\Foo.sims3\\Meta.data", g_sv);
+        const HANDLE rd = CreateFileW(from, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, 0, NULL);
+        assert(rd != INVALID_HANDLE_VALUE);
+        const HANDLE th = CreateThread(NULL, 0, [](void* a) -> DWORD { Sleep(200); CloseHandle((HANDLE)a); return 0; }, rd, 0, NULL);
+        assert(th);
         const HANDLE lk = SvLock(L"Saves\\Foo.sims3\\Meta.data");
+        WaitForSingleObject(th, INFINITE);
+        CloseHandle(th);
         g_swKeepRes = 0;
         assert(SaveGameHook(NULL, NULL, g_svDesc, 0, 0) == 2 && g_swKept == 3);  // not half a save in two places; FakeGame 2 = info refused, not written over (docs/12392)
         // The info step answered SW_KEEP_REFUSED (11). ts3fixes does not act on 11 but on op 28 (g_swRkRes) = -2: SgBackstopTell calls
