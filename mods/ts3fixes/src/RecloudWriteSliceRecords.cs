@@ -60,7 +60,7 @@ namespace Ts3Fixes
             getClass = db.GetType().GetMethod("GetPersistedClass", kAll);
             if (getClass == null) throw new MissingMemberException("PersistedClassDB shape");
             // CachedReflection swaps GetPersistedClass, so Invoke throws TargetException: a bound delegate runs the swapped body
-            getClassOn = (RwsGetClass)Delegate.CreateDelegate(typeof(RwsGetClass), db, getClass);
+            getClassOn = (RwsGetClass)Fixes.Bind(typeof(RwsGetClass), db, getClass);
             Type pc = getClass.ReturnType;
             fFormatter = Field(pc, "mCustomFormatter"); fFields = Field(pc, "mFields"); fFast = Field(pc, "mFastFields");
             fFastSize = Field(pc, "mMaxFastFieldsSize"); fIndex = Field(pc, "mIndex");

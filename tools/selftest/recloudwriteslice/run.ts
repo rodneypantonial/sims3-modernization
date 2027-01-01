@@ -27,7 +27,7 @@ function run(core: string, tag: string, records = adapter, pw = session, rg = ga
   writeFileSync(g, rg);
   writeFileSync(o, 'using System;\nusing System.Collections.Generic;\nnamespace Ts3Fixes { public static partial class Fixes { sealed class PortSlice : IPortSlice {\npublic readonly PortLot L = new PortLot();\npublic bool Shadow;\n' + pp + '} } }\n');
   try {
-    execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', `/out:${exe}`, join(import.meta.dirname, 'SliceTest.cs'), join(import.meta.dirname, 'AdapterTest.cs'), join(import.meta.dirname, 'PwTest.cs'), join(import.meta.dirname, 'GameTest.cs'), c, r, p, g, o], { stdio: tag ? 'pipe' : 'inherit', timeout: 60000 });
+    execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', `/out:${exe}`, join(import.meta.dirname, 'SliceTest.cs'), join(import.meta.dirname, 'AdapterTest.cs'), join(import.meta.dirname, 'PwTest.cs'), join(import.meta.dirname, 'GameTest.cs'), join(SRC, 'DelegateBind.cs'), c, r, p, g, o], { stdio: tag ? 'pipe' : 'inherit', timeout: 60000 });
     // one process per game version: both have the same assembly names
   } catch (e: any) { return 'compile: ' + (/error CS\d+[^\r\n]*/.exec(String(e.stdout ?? '') + e.message)?.[0] ?? 'failed'); }
   try {
