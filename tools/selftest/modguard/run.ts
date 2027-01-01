@@ -86,7 +86,7 @@ function pins(s: Record<string, string>, xml: string): string[] {
   need(s['Fixes.cs'].includes('ApplyModGuard();  //') && s['Fixes.cs'].indexOf('ApplyModGuard();  //') > s['Fixes.cs'].indexOf('internal static void ApplyTuned(string when)') && s['Fixes.cs'].indexOf('ApplyModGuard();  //') < s['Fixes.cs'].indexOf('static void TunedLog('), 'ApplyModGuard called from ApplyTuned (after the tuning load)');
   need(/static bool MgLogOn\(\) \{ return Instantiator\.kCloudedModGuardLog && Instantiator\.kCloudedFrozenPageOut; \}/.test(mg), 'M needs both switches');
   need(/static void MgDirtyLater\([^)]*\)\s*\{\s*MgDirtyFlush\(\);\s*if \(!MgLogOn\(\) \|\| !FpoFrozen\(id\)\) return;/.test(mg), 'M only for a frozen lot, switch read');
-  need(rc.includes('MgDirtyLater(id, before, born);   // docs/402 M') && /static void RcStepBegin\(\) \{ (?:sRcCs = CsBegin\(\); )?MgDirtyFlush\(\);/.test(rc) && rc.indexOf('MgDirtyLater(id, before, born);') < rc.indexOf('bool same = FpoSame(id, RecloudCore.Unchanged(before, born, kept.Count));'), 'M line before the path decision');
+  need(rc.includes('MgDirtyLater(id, before, born);   // docs/402 M') && /static void RcStepBegin\(\) \{ (?:sRcCs = CsBegin\(\); )?MgDirtyFlush\(\);/.test(rc) && rc.indexOf('MgDirtyLater(id, before, born);') < rc.indexOf('sl.Same = FpoSame(id, RecloudCore.Unchanged(before, born, kept.Count));'), 'M line before the path decision');
   need(rc.includes('c[kFpo + 14]++; MgMovedNote(id);'), 'census-moved refusal noted');
   need(s['CloudedCreate.cs'].includes('p.Creator = CdCreator(); MgCreatorNote(g, p.Creator);'), 'creator noted from createdetect (no extra walk)');
   need(fp.includes('PatchCounters()[kFpo + counter]++; MgMarkNote(lot.LotId, counter); }'), 'first mark kind noted');
