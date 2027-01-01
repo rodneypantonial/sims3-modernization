@@ -312,7 +312,8 @@ namespace Ts3Fixes
             RabbitHole[] rhs;
             try { rhs = lot.GetObjects<RabbitHole>(); } catch (Exception) { return "rabbit-hole cloud: rabbit holes unreadable (unknown scope)"; }
             if (rhs == null || rhs.Length == 0) return null;
-            bool known = true, ceremony = false;
+            bool known = true;
+            List<GameObject> awardJigs = new List<GameObject>();
             int player = 0, door = 0;
             Dictionary<ulong, bool> keep = new Dictionary<ulong, bool>();
             Dictionary<Sim, RabbitHole> inside = new Dictionary<Sim, RabbitHole>();
@@ -322,10 +323,9 @@ namespace Ts3Fixes
                 foreach (RabbitHole rh in rhs)
                 {
                     if (rh == null) continue;
-                    // the award jig is a plain object, not in the keep set. Set by CityHall.CreateCelebration, cleared by its cleanup at
-                    // the latest from the persisted 120 sim-minute timer (docs/1003 sec. 14), so the refusal ends
+                    // the award ceremony's jig stays live like a door jig (docs/1003 sec. 14): EA alone destroys it
                     CityHall hall = rh as CityHall;
-                    if (hall != null && hall.AwardJig != null) ceremony = true;
+                    if (hall != null && hall.AwardJig != null) awardJigs.Add(hall.AwardJig);
                     foreach (RabbitHole h in new RabbitHole[] { rh, rh.RabbitHoleProxy })
                         if (h != null && h.ActorsUsingMe != null)
                             foreach (Sim s in h.ActorsUsingMe)
@@ -333,7 +333,8 @@ namespace Ts3Fixes
                                 // household, selected or unknown scope keeps the whole lot; HouseholdToo never lifts a page-out (a cut)
                                 if (UdPlayer(s) || s == Sim.ActiveActor) player++;
                                 else if (RkHidden(true, h, s)) inside[s] = h;
-                                else door++;   // entering or leaving, visible: retry later
+                                else if (CloudedRhCloudCore.DoorHolds(UdOn(), UfLotSeen(lot) || UcOnScreen(h) || !FarFromViewers(h.Position))) door++;   // entering or leaving, in view: retry later
+                                // unseen NPC: no hold, ClearArea de-sims it like any NPC on the lot (hole and jig stay live)
                             }
                 }
                 int n = vector.Count;
@@ -347,7 +348,8 @@ namespace Ts3Fixes
                     ulong pg = RkParent(vector[i]);
                     kind[i] = g is RabbitHole || g is Sims3.Gameplay.Abstracts.RabbitHoleDoorJig;   // by type, never by id
                     // an NPC left inside sits in the lot vector too (docs/370 §59): kept, with what it carries, else "a Sim" refuses the lot
-                    sim[i] = g is Sim && inside.ContainsKey((Sim)g);
+                    // the award jig counts the same way: EA may destroy it while the lot is out, so its loss is not lost content
+                    sim[i] = (g is Sim && inside.ContainsKey((Sim)g)) || (g != null && awardJigs.Contains(g));
                     if (sim[i]) kind[i] = true;
                     int pi;
                     parent[i] = pg == 0 ? -1 : at.TryGetValue(pg, out pi) ? pi : -2;   // a parent off the lot: -2 (refuses if kept)
@@ -358,11 +360,11 @@ namespace Ts3Fixes
             catch (Exception) { known = false; PatchCounters()[kRkErrors]++; }
             int carry = 0;
             try { if (MtRecloudRefusal(lot) != null) carry++; } catch (Exception) { known = false; }
-            int d = CloudedRhCloudCore.Decide(true, known, player, carry, keep.Count, door, ceremony);
+            int d = CloudedRhCloudCore.Decide(true, known, player, carry, keep.Count, door);
             int[] c = PatchCounters();
             if (!pick && d != CloudedRhCloudCore.kCloud) c[known && player > 0 ? kRkPlayerInside : kRkKeptOther]++;
             if (d != CloudedRhCloudCore.kCloud)
-                return "rabbit-hole cloud kept: " + (!known ? "unknown scope" : player > 0 ? player + " household, selected or unknown-scope Sim(s) inside" : carry > 0 ? "map tag" : ceremony ? "award ceremony at City Hall (retry)" : door > 0 ? door + " Sim(s) at the door (retry)" : "no keep set");
+                return "rabbit-hole cloud kept: " + (!known ? "unknown scope" : player > 0 ? player + " household, selected or unknown-scope Sim(s) inside" : carry > 0 ? "map tag" : door > 0 ? door + " Sim(s) at the door (retry)" : "no keep set");
             sRkKeep = keep; sRkInside = inside;
             CloudedRhCloudCore.Trim(vector, keep);
             if (pick) return null;

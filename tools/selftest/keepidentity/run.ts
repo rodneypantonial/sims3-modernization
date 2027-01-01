@@ -27,7 +27,7 @@ const ntest = readFileSync(join(ROOT, 'native', 'ts3native', 'clouded-test.h'), 
 // managed sites
 must(/bool kept = keeps && CloudedIc\.IsKept\(lot\.LotId, g\.ObjectId\.Value\);/.test(born), 'CbSpawns asks the identity set');
 must(/if \(!CloudedCore\.SpawnCandidate\(CloudedCore\.Has\(h, CloudedCore\.kRuleEnsure\) \|\| CloudedCore\.Has\(h, CloudedCore\.kRuleEng\), kept\)\) continue;/.test(born), 'CbSpawns filters by SpawnCandidate');
-must(/int nk = CloudedCore\.BesideKept\(n, CloudedIc\.KeptOn\(id\)\);/.test(born) && /KeepBeside\(nk, e\.Count/.test(born) && /int hidden = nk - e\.Count/.test(born), 'CbClearEnsure counts beside the kept objects');
+must(/int nk = CloudedCore\.BesideKept\(n, CloudedIc\.KeptOn\(id\)\);/.test(born) && /int ns = nk;/.test(born) && /CloudedRhCloudCore\.WithoutSims\(nk,/.test(born) && /KeepBeside\(ns, e\.Count/.test(born) && /int hidden = nk - e\.Count/.test(born), 'CbClearEnsure counts beside the kept objects');
 must(/CloudedCore\.KeptHint\(sp\.Count, CloudedIc\.KeptOn\(id\), CloudedIc\.LotCount/.test(born), 'CbSpawnHint counts kept objects in the hint');
 must(/if \(CbKeptIdAssert\(id, g\.ObjectId, "late"\)\) return false;/.test(born), 'late spawn guard');
 must(/!CbKeptIdAssert\(id, o, "settle"\)/.test(born), 'kept-settle never moves a kept object');

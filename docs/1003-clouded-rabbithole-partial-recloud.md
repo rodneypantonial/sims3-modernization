@@ -113,9 +113,11 @@ Handoff with the full agent history: `docs/handoff/clouded-rabbithole-1211.md`.
 
 ## 14. City Hall award ceremony (2026-12-31; rhcloud selftest only, not run in the game)
 
-`CityHall.AwardJig` (a `SocialJigTwoPerson`) is not in the keep set, so a page-out would take it during a ceremony. `RkBegin` now refuses the lot with "award ceremony at City Hall (retry)" while it is set, for every caller and every Sim. [verified, IL of the EA 1.69 Sims3GameplayObjects.dll]:
+`CityHall.AwardJig` (a `SocialJigTwoPerson`). Rodney 12-31: an EA object neither refuses a lot nor makes it wait, so since 2027-01-01 it no longer refuses: `RkBegin` keeps it live by identity, like a door jig, with keep value false (it may end while the lot is out, so the compare leaves it out). Native already counts only live kept ids (`ClKeptOn`) [verified by reading]. EA life cycle [verified, IL of the EA 1.69 Sims3GameplayObjects.dll]:
 
 - Set by `CityHall.CreateCelebration` (called by `TriggerCelebration.Run`), which adds an AlwaysPersisted alarm of 60 sim minutes (`kPreCelebrationTime`) for `GreatSuccessCelebrationStart`. That one adds an AlwaysPersisted alarm of 120 sim minutes (`kMaxCelebrationTime`) for `MissedCelebrationCallback`.
 - Cleared by `GreatSuccessCelebrationCleanup` (from `GiveAward.Cleanup` of the master, `CancelGathering.Run`, `MissedCelebrationCallback`, the last also when the guest has no live Sim) and by `Dispose`.
 
-So the refusal ends at the latest about 180 sim minutes after the ceremony is triggered (both values are the code defaults and tunable). [inferred] It could stay set for good only if a persisted alarm were lost or a callback threw before the cleanup; the lot then just stays loaded, which loses nothing, so no second timeout.
+- Not run in the game. [inferred] The page record of the jig, if EA writes one, loads as a twin and is destroyed (section 12), so a finished ceremony leaves no second jig.
+- Open: a ceremony booked while the lot is out puts a new jig beside the kept ids, so the first page-in can answer -7 (as for effects, sections 10 and 11).
+- Static review and pre-mortem: household, selected and unknown-scope checks unchanged; crowd and honoree are visible Sims, judged by the normal Sim rules; EA destroys the jig, never us. Open [inferred]: a Sim still on the way whose interaction targets the kept hall is no page holder (as for any kept rabbit hole).

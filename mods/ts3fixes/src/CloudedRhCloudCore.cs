@@ -14,13 +14,25 @@ namespace Ts3Fixes
         public const int kOff = 0, kKeep = 1, kCloud = 2;
 
         // off: the docs/370 sec. 201 refusal stays. A household / selected / unknown-scope Sim inside any rabbit hole of the lot, a
-        // carry blocker (map tag), a City Hall award ceremony (its AwardJig), an empty keep set, a Sim at the door (on the users list but not hidden: entering or leaving) or any
+        // carry blocker (map tag), an empty keep set, a Sim at the door (on the users list but not hidden: entering or leaving) or any
         // unknown fact keeps the whole lot. NPCs inside never block.
-        public static int Decide(bool on, bool known, int playerInside, int carryBlockers, int kept, int atDoor, bool ceremony)
+        public static int Decide(bool on, bool known, int playerInside, int carryBlockers, int kept, int atDoor)
         {
             if (!on) return kOff;
-            if (!known || playerInside > 0 || carryBlockers > 0 || kept <= 0 || atDoor > 0 || ceremony) return kKeep;
+            if (!known || playerInside > 0 || carryBlockers > 0 || kept <= 0 || atDoor > 0) return kKeep;
             return kCloud;
+        }
+
+        // An NPC visible at the door keeps the lot only while it is seen. Unseen it is cleared like any NPC on the lot (ClearArea);
+        // without unloaddesim nothing clears it, so it holds as before. Household / selected / unknown scope never get here.
+        public static bool DoorHolds(bool desim, bool seen) { return seen || !desim; }
+
+        // page-in, first try (docs/370 §22 exact count): a Sim standing on the lot is in the native vector but is no foreign object;
+        // left in, every first try fails until the 60 settle waits run out. kept ids are already off the count.
+        public static int WithoutSims(int beside, ulong[] ids, int n, Predicate<ulong> isSim, Predicate<ulong> kept)
+        {
+            for (int i = 0; i < n; i++) if (!kept(ids[i]) && isSim(ids[i])) beside--;
+            return beside;
         }
 
         // Live scan and page-out: may this Sim be left out of "a Sim is on the lot / refers to the lot"? Only an NPC on a rabbit hole's
@@ -122,6 +134,8 @@ namespace Ts3Fixes
         public static int Left(int onLot, int keptLive) { return keptLive > 0 && onLot >= keptLive ? onLot - keptLive : onLot; }
     }
 }
+// mutant: ["an unseen NPC at the door still holds","return seen || !desim;","return true;"]
+// mutant: ["a Sim on the lot fails the first page-in try","isSim(ids[i])) beside--;","isSim(ids[i])) { }"]
 // mutant: ["unlisted hidden","!player && listed && distSq","!player && distSq"]
 // mutant: ["hide radius not squared","kHideM * kHideM","kHideM"]
 // mutant: ["another Sim on the lot ignored","other || listed + kept == 0","listed + kept == 0"]
