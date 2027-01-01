@@ -7,4 +7,6 @@ All three review findings match the code; fixed, one commit each.
 
 Changed pins (rule still checked): recloud/run.ts trigger capture + trigger cancel threw (c.S to s); recloudtrigger/run.ts "every entry checked" and "send that throws" (c.S to s); householdexempt/sites.json UdPlayer row (c.S to s).
 
-NOT DONE (context cap): run with mutants, one at a time: recloudtrigger, recloudwriteslice, recloud (about 9 min), pagewriter, householdexempt; also namedwarphold, othersims-off/-opportunity/-pregnant, desimrefs (read this file). Compile on both: TS3_REF_DIR=<main>/game-copy/assemblies-ea169 and .../assemblies, TS3_BUILD_DIR=<wt>/build/<v>, tools/setup/build-fixes.ts. No game run, gate, merge or doc/PLAN update.
+DONE 0101: ts3fixes compiles for EA 1.69 and Steam 1.67 (exit 0 at 007dbb8c09). B4 now also restarts the throw count on another lot. CloudedRecloud.cs keeps its own line endings again (one commit had rewritten it to CRLF). Suites with mutants, all exit 0: recloud 352/352 + wiring 56, 134 + gap 39 + lotids 5; recloudtrigger 327/327; recloudwriteslice 193/193; pagewriter 148/148, adapter 103 (+53 wiring, 16 stuck); householdexempt 135/135; namedwarphold 30/30; othersims-off 8/8, -opportunity 57 tried, -pregnant 82/82; desimrefs 34/34.
+
+NOT DONE: game run, gate, full selftest, merge, doc/PLAN update, builds.json.
