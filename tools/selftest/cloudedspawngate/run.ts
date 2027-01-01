@@ -55,7 +55,7 @@ const dueOk = (r: string) => /try \{ sSgDue\[id\] = [^\n]*\n\s*catch \(Exception
 if (!dueOk(src('CloudedRecloud.cs'))) fail('owed list: a throw after the row write escapes, or a failed drop stays owed');
 if (dueOk(src('CloudedRecloud.cs').replace('sSgDue.Remove(s.Id);', ''))) fail('mutant not caught: failed drop stays owed');
 // the owed ids survive the page-out and are merged after SgClear's own fresh CbSpawned()
-const owedOk = (r: string, g: string) => /sSgDue\[id\] = .*CloudedSpawnGateCore\.Owed\(vector, CbSpawned\(\), .*SgSpaceRock\(/.test(r)
+const owedOk = (r: string, g: string) => /sSgDue\[id\] = .*CloudedSpawnGateCore\.Owed\(sl\.All, CbSpawned\(\), .*SgSpaceRock\(/.test(r)
   && r.includes('if (skip == null) SgClear(lot, null, "recloud", owed);') && /spawned = CbSpawned\(\);\s*if \(owed != null\) foreach \(ulong id in owed\) spawned\[id\] = true;/.test(g);
 if (!owedOk(src('CloudedRecloud.cs'), gate)) fail('the spawns of the page-out must reach the owed clear');
 if (owedOk(src('CloudedRecloud.cs'), gate.replace('spawned[id] = true;', ''))) fail('mutant not caught: owed ids dropped');
