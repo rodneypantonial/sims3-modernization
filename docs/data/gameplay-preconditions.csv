@@ -586,3 +586,9 @@ townmatch_force,ForceTownMatchHandlers,Live,"none (forced repro): draws the seco
 townjobs_force,ForceTownMatchHandlers,Live,"none (forced repro): GetJob.ChooseRandomCareer called 200 times per person; no job is assigned",stress,,handler,live
 containergiveback_force,ForceContainerGiveBackHandlers,Live,"none: creates a catalogue treasure chest owned by the home lot (kept out of the world), stores two toy boats in it and destroys it with the buy-mode flag set for that one call, as a Buy mode delete does; undo removes the toys (test set-up, docs/2185)",cheat,"an active household with a home lot; World Adventures (TreasureChest)",handler,live
 aging_alarm,AgingAlarmHandlers,Live,"none (read: one Sim's aging alarm; docs/512 §6)",harness,,handler,none
+draftblock_force,ForceSmallBitsHandlers,Live,"none (forced repro, test set-up): places a drafting table and lets an NPC draw; undo destroys what it made",stress,,handler,live
+fertilizerkeep_force,ForceSmallBitsHandlers,Live,"none (forced repro, test set-up): makes things out of world and lets EA copy them; undo destroys what it made",stress,,handler,live
+potionkeep_force,ForceSmallBitsHandlers,Live,"none (forced repro, test set-up): makes things out of world and lets EA copy them; undo destroys what it made",stress,,handler,live
+motorcyclekeep_force,ForceSmallBitsHandlers,Live,"none (forced repro, test set-up): makes things out of world and lets EA copy them; undo destroys what it made",stress,,handler,live
+ensorcelroommate_force,ForceSmallBitsHandlers,Live,"none (forced repro, test set-up): ensorcels an NPC and asks EA's step after a death; put back in the same call; undo destroys what it made",stress,,handler,live
+smallkeep_save,ForceSmallBitsHandlers,Live,"none (test set-up): puts copies into the family inventory and reads them after a load; undo destroys them",stress,,handler,live
