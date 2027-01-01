@@ -213,6 +213,13 @@ if (process.argv.includes('--mutate') && !bad) {
     ['longest step lost', 'if (now - t > mLongest) { mLongest = now - t; mLongestAt = A.At; }', ''],
     ['name of the longest step lost', 'mLongestAt = A.At;', ''],
     ['part of the seal not named', 'At = "Seal-statics";', ''],
+    ['open in one call', 'Shadow ? long.MaxValue : t + kOpenSliceUs', 'long.MaxValue'],
+    ['open takes over a stopped take', 'mTake = take; mOpening = false;', 'mTake = take;'],
+    ['early script forgotten', 'if (ScriptHit(lot, ids, mAt, n, mScan)) mScriptHit = true;', 'mScriptHit = ScriptHit(lot, ids, mAt, n, mScan);'],
+    ['changed objects not rechecked', 'if (!SameIds(P.PageIds(lot), ids) || !SameIds(mWorld.LotIds(), mSnap.LotIds))', 'if (false)'],
+    ['changed page list not rechecked', '!SameIds(P.PageIds(lot), ids) || ', ''],
+    ['new context not rechecked', 'if (mWorld.TaskContexts(ids) != 0)', 'if (false)'],
+    ['detach line lost', 'SliceLog("detach", lot, 1, us, us);', ''],
   ];
   let killed = 0;
   for (const [n, a, b] of muts) {

@@ -48,15 +48,18 @@ namespace Ts3Fixes
             public object BaseRecord(ulong lot) { return L.Lot; }
             public ulong[] PageIds(ulong lot) { return L.Vector.ToArray(); }
 
-            public PwScript[] Scripts(ulong lot)
+            // ids[from..from+n); states, when given, gets the type and context count of each for the seal
+            public PwScript[] Scripts(ulong lot, ulong[] ids, int from, int n, object[] states)
             {
                 List<PwScript> all = new List<PwScript>();
-                foreach (ulong id in L.Vector)
+                for (int i = from; i < from + n; i++)
                 {
+                    ulong id = ids[i];
                     GameObject g = RcObj(id);
                     if (g == null) return null;
                     string x = g.GetScriptExecuteType().ToString();
                     int ctx = PwNat.TaskCtx(new ulong[] { id });
+                    if (states != null) { states[2 * i] = x; states[2 * i + 1] = ctx; }
                     if (ctx == 0 && (x == "None" || x == "InitFailed")) continue;
                     Type t = g.GetType();
                     PwScript s = new PwScript();

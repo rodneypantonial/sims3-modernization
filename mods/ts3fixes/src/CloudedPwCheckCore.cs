@@ -89,13 +89,19 @@ namespace Ts3Fixes
         // The writer keeps the snapshot until Check has run. null: not usable, or why (a task hit means EA writes this lot).
         public static PwSnapshot Seal(IPwWorld w, object[] records, byte[] fmts, ulong[] pageIds, PwVerdict v)
         {
+            return Seal(w, records, fmts, pageIds, v, null);
+        }
+
+        // tasks: TaskStates() read earlier by the caller (type, context count per page id), null = read here
+        public static PwSnapshot Seal(IPwWorld w, object[] records, byte[] fmts, ulong[] pageIds, PwVerdict v, object[] tasks)
+        {
             if (!Usable(w)) { v.Reason = "ic-version"; return null; }
             try
             {
                 long t0 = w.NowUs();
                 if (records == null || records.Length == 0 || fmts == null || fmts.Length != records.Length || pageIds == null || pageIds.Length == 0
                     || Array.IndexOf(records, null) >= 0) { v.Reason = "input"; return null; }
-                if (!Gate(w, pageIds, v)) return null;
+                if (!Gate(w, pageIds, v, tasks)) return null;
                 PwSnapshot s = new PwSnapshot();
                 s.Records = (object[])records.Clone(); s.Fmts = (byte[])fmts.Clone(); s.PageIds = (ulong[])pageIds.Clone();
                 s.Was = new ulong[records.Length]; s.Loc = new ulong[records.Length];
@@ -104,7 +110,7 @@ namespace Ts3Fixes
                 s.RecloudGen = w.RecloudGen();
                 if (s.RecloudGen == 0 || s.RecloudGen == -1) { v.Reason = "recloud-gen"; return null; }
                 // no statics here: the record seed runs later and keeps the named baseline
-                s.Tasks = Copy(w.TaskStates());
+                s.Tasks = Copy(tasks ?? w.TaskStates());
                 if (s.Tasks == null) { v.Reason = "task-states"; return null; }
                 s.Lot = w.LotId(); s.World = w.LotObject();
                 if (s.Lot == 0 || s.World == null) { v.Reason = "lot"; return null; }
@@ -252,7 +258,7 @@ namespace Ts3Fixes
                 if (w.LotId() != s.Lot) return Say(v, PwResult.Unknown, "other-lot");
                 if (!ReferenceEquals(w.LotObject(), s.World)) return Say(v, PwResult.Unknown, "other-world");
                 long t = w.NowUs();
-                bool gate = Gate(w, s.PageIds, v);   // first: a task changes the objects the other compares read
+                bool gate = Gate(w, s.PageIds, v, null);   // first: a task changes the objects the other compares read
                 v.UsGate = Us(w, ref t);
                 if (!gate) return v;
                 if (s.Lost != null) return Say(v, s.LostAs, s.Lost);
@@ -315,7 +321,7 @@ namespace Ts3Fixes
             try
             {
                 int creates, destroys;
-                if (!Gate(w, s.PageIds, v) || !Objects(w, s, v, out creates, out destroys)) return v;
+                if (!Gate(w, s.PageIds, v, null) || !Objects(w, s, v, out creates, out destroys)) return v;
                 if (w.CreateHead() != creates || w.DestroyHead() != destroys) return Say(v, PwResult.Changed, "ring-moved");
                 return Say(v, PwResult.Same, "equal-again");
             }
@@ -360,14 +366,14 @@ namespace Ts3Fixes
         static bool No(PwVerdict v, PwResult a, string reason) { Say(v, a, reason); return false; }
 
         // addendum sec. 3: no page object has a script task, by type and by the native context count
-        static bool Gate(IPwWorld w, ulong[] ids, PwVerdict v)
+        static bool Gate(IPwWorld w, ulong[] ids, PwVerdict v, object[] tasks)
         {
             v.Answer = PwResult.TaskHit;
             try
             {
                 for (int i = 0; i < ids.Length; i++)
                 {
-                    string type = w.ExecuteType(ids[i]);
+                    string type = tasks == null ? w.ExecuteType(ids[i]) : (string)tasks[2 * i];
                     if (type != "None" && type != "InitFailed") { v.Reason = "task-type " + type + " id=" + ids[i].ToString("X"); return false; }
                 }
                 int n = w.TaskContexts(ids);

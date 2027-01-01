@@ -21,7 +21,8 @@ namespace Ts3Fixes
         IPwWorld World(ulong lot, PwSnapCount count);   // of the final check; its RecordCount must answer count()
         object BaseRecord(ulong lot);               // any object of the page: Seal wants one record
         ulong[] PageIds(ulong lot);
-        PwScript[] Scripts(ulong lot);              // objects of the page with a script task or context; null = unknown
+        // of ids[from..from+n): those with a script task or context; null = unknown. states (or null) gets TaskStates' pair per id
+        PwScript[] Scripts(ulong lot, ulong[] ids, int from, int n, object[] states);
         int Doors(ulong lot, byte[] into);          // 24 bytes of 07CD07EC: 1 taken, 0 none, below 0 unknown
         bool IsDoor(ulong id);
         ulong EaDoor(ulong lot, int at);            // what EA's own getter names for the id at that byte of the record; 0 = none
@@ -65,7 +66,7 @@ namespace Ts3Fixes
         int mSealed = -1;           // record count of the writer at its seal
         int mTake;                  // the worker slot of the running take
         bool mHanded;               // script, doors and row numbers are with the native side
-        public void Named(int take) { mTake = take; }
+        public void Named(int take) { mTake = take; mOpening = false; }   // a take stopped in its open leaves no scan behind
         public bool Shadow;         // of the running take: EA's page is the one used, so no type is gated
         bool mStarted, mDetached, mChanged, mSealing, mNamed;   // mNamed: the statics of the sealed records answered "same"
         ulong[] mIds;
@@ -92,9 +93,9 @@ namespace Ts3Fixes
         PwEvent No(PwEvent e, string why) { if (Reason == null) Reason = why; return e; }
 
         // Unknown counts as a script: no page.
-        bool ScriptHit(ulong lot)
+        bool ScriptHit(ulong lot, ulong[] ids, int from, int n, object[] states)
         {
-            PwScript[] all = P.Scripts(lot);
+            PwScript[] all = P.Scripts(lot, ids, from, n, states);
             if (all == null) { No(PwEvent.TaskCtx, "script-unknown"); return true; }
             bool hit = false;
             foreach (PwScript s in all)
@@ -122,22 +123,78 @@ namespace Ts3Fixes
         // Seal of the check takes one stand-in record. Hashed records replace it; a writer that took more since its seal does not count the same.
         int SnapCount() { return mSnap == null ? 1 : mSealed < 0 ? -1 : mSnap.Records.Length + P.RecCount() - mSealed; }
 
+        const int kOpenChunk = 8;
+        const long kOpenSliceUs = 5000;
+        bool mOpening, mScriptHit;
+        int mAt, mSlices;
+        object[] mScan;   // type and task-context count of each page object, read once
+        long mOpenMax, mOpenUs;
+
+        // Open in slices: the script scan, then the seal, then the children per object. Nothing is frozen or open natively before the
+        // last slice, which rechecks what the game may have changed in between. A shadow take has one sim step: one call.
         PwEvent Open(ulong lot)
         {
-            Clear(lot);
-            string no = P.Ready(lot);
-            if (no != null) return No(PwEvent.Refused, no);
-            if (ScriptHit(lot)) return PwEvent.TaskCtx;
-            // the baseline of the final check comes before the first read of the page
-            ulong[] ids = P.PageIds(lot);
-            mWorld = P.World(lot, SnapCount);
-            PwVerdict v = new PwVerdict();
-            PwSnapshot s = PwCheckCore.Seal(mWorld, new object[] { P.BaseRecord(lot) }, new byte[1], ids, v);
-            if (s == null) return No(v.Answer == PwResult.TaskHit ? PwEvent.TaskCtx : PwEvent.Refused, "baseline " + v.Reason);
-            s.Records = new object[0]; s.Fmts = new byte[0]; s.Was = new ulong[0]; s.Loc = new ulong[0];
-            mSnap = s;
-            // the children of every page object, before any of them is read. One call, counted in the check's budget.
-            if (!PwCheckCore.Hold(mWorld, s, 0, ids.Length)) return No(PwEvent.Refused, "hold");
+            long t = P.NowUs();
+            if (!mOpening || mLot != lot) { Clear(lot); mScriptHit = false; mAt = mSlices = 0; mScan = null; mOpenMax = mOpenUs = 0; }
+            mSlices++;
+            mOpening = false;   // stays so when the slice refuses or throws
+            PwEvent e = OpenSlice(lot, Shadow ? long.MaxValue : t + kOpenSliceUs);
+            mOpening = e == PwEvent.More;
+            long us = P.NowUs() - t;
+            mOpenUs += us;
+            if (us > mOpenMax) mOpenMax = us;
+            if (e == PwEvent.Done && !Shadow) SliceLog("open", lot, mSlices, mOpenMax, mOpenUs);
+            return e;
+        }
+
+        void SliceLog(string what, ulong lot, int slices, long longest, long total)
+        {
+            P.Log("pw-own " + what + " lot=0x" + lot.ToString("X16") + " objects=" + (mIds == null ? 0 : mIds.Length) + " slices=" + slices
+                + " longest=" + (longest / 1000.0).ToString("F1") + " total=" + (total / 1000.0).ToString("F1"));
+        }
+
+        PwEvent OpenSlice(ulong lot, long until)
+        {
+            if (mScan == null)
+            {
+                string no = P.Ready(lot);
+                if (no != null) return No(PwEvent.Refused, no);
+                mIds = P.PageIds(lot);
+                mScan = new object[2 * mIds.Length];
+            }
+            ulong[] ids = mIds;
+            if (mSnap == null)
+            {
+                while (mAt < ids.Length)
+                {
+                    int n = Math.Min(kOpenChunk, ids.Length - mAt);
+                    if (ScriptHit(lot, ids, mAt, n, mScan)) mScriptHit = true;
+                    mAt += n;
+                    if (mAt < ids.Length && P.NowUs() >= until) return PwEvent.More;
+                }
+                if (mScriptHit) return PwEvent.TaskCtx;
+                // the baseline of the final check comes before the first read of the page
+                mWorld = P.World(lot, SnapCount);
+                PwVerdict v = new PwVerdict();
+                PwSnapshot s = PwCheckCore.Seal(mWorld, new object[] { P.BaseRecord(lot) }, new byte[1], ids, v, mScan);
+                if (s == null) return No(v.Answer == PwResult.TaskHit ? PwEvent.TaskCtx : PwEvent.Refused, "baseline " + v.Reason);
+                s.Records = new object[0]; s.Fmts = new byte[0]; s.Was = new ulong[0]; s.Loc = new ulong[0];
+                mSnap = s;
+                mAt = 0;
+            }
+            // the children of every page object, before any of them is read. Counted in the check's budget.
+            while (mAt < ids.Length)
+            {
+                if (P.NowUs() >= until) return PwEvent.More;
+                int n = Math.Min(kOpenChunk, ids.Length - mAt);
+                if (!PwCheckCore.Hold(mWorld, mSnap, mAt, n)) return No(PwEvent.Refused, "hold");
+                mAt += n;
+            }
+            if (mSlices > 1)
+            {
+                if (!SameIds(P.PageIds(lot), ids) || !SameIds(mWorld.LotIds(), mSnap.LotIds)) return No(PwEvent.Refused, "open-changed objects");
+                if (mWorld.TaskContexts(ids) != 0) return No(PwEvent.TaskCtx, "open-changed task-contexts");
+            }
             mIndex = new Dictionary<object, int>(new ByRef());
             byte[] doors = new byte[24];
             int d = P.Doors(lot, doors);
@@ -151,9 +208,17 @@ namespace Ts3Fixes
             }
             if (!DoorsAsEa(lot, doors)) return No(PwEvent.Refused, "doors-other-door");
             mDoors = doors;
-            mIds = ids;
             int rc = P.NatOpen(lot);
             return rc == 0 ? PwEvent.Done : No(PwEvent.Refused, "native-open " + rc);
+        }
+
+        static bool SameIds(ulong[] a, ulong[] b)
+        {
+            if (a == null || b == null || a.Length != b.Length) return false;
+            ulong[] x = (ulong[])a.Clone(), y = (ulong[])b.Clone();
+            Array.Sort(x); Array.Sort(y);
+            for (int i = 0; i < x.Length; i++) if (x[i] != y[i]) return false;
+            return true;
         }
 
         // Swapped slots or a wrong offset can name another real door of the lot: each id must be the one EA's getter gives for its slot.
@@ -220,7 +285,7 @@ namespace Ts3Fixes
                     bool all = P.RecStep(out no);
                     return no != null ? No(PwEvent.Refused, no) : all ? PwEvent.Done : PwEvent.More;
                 case PwPhase.Seal:
-                    if (ScriptHit(lot)) return PwEvent.TaskCtx;
+                    if (ScriptHit(lot, mIds, 0, mIds.Length, null)) return PwEvent.TaskCtx;
                     if (mSealed < 0)        // a split native seal comes here again: the records are sealed once
                     {
                         // a shadow take passes: comparing is how a type gets proven
@@ -328,11 +393,14 @@ namespace Ts3Fixes
             if (mChanged) return PwEvent.Differs;   // the re-cloud forgets its list before it compares: a second call would skip it
             if (mDetached) return PwEvent.Done;
             mChanged = true;                        // stays so when the call throws: its list may be gone
+            long t = P.NowUs();
             int rc = P.Detach(lot);
+            long us = P.NowUs() - t;
             mChanged = rc == 0;
             if (rc == 0) { return No(PwEvent.Differs, "changed-before-detach"); }
             if (rc != 1) return No(PwEvent.Fail, "detach " + rc);
             mDetached = true;
+            SliceLog("detach", lot, 1, us, us);
             return PwEvent.Done;
         }
 
