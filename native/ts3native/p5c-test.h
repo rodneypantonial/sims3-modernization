@@ -176,7 +176,7 @@ static void TestP5cIn(void* lock, const DWORD* hitKey, const DWORD* missKey, int
     LONG jobsAfterHand = -1;
     int handAt = -1;
     for (int i = 0; i < kMax && (i < kN || handAt < 0 || i <= handAt + 1); i++) {
-        const int ph = i < 30 ? 0 : i < 150 ? 1 : i < 270 ? 2 : 3;  // 3: FreeLock + HoldKeyed (docs/189 phase 1; 1 and 2 alternate, §10)
+        const int ph = i < 30 ? 0 : i < 270 ? 1 + (i & 1) : 3;  // 1 and 2 alternate job by job, so load drift hits both alike; 3: FreeLock + HoldKeyed (docs/189 phase 1; hgOn 1 and 2 alternate, §10)
         k.p5bRelease = ph > 0, k.p5bGates = ph > 0, k.p5cFree = ph >= 2, k.hgOn = ph == 3 ? 1 + (i & 1) : 0;
         const bool freeLock = ph >= 2 && !k.p5cOff;  // this job admits writers
         DWORD* fo = P5cNewObj();
