@@ -31,7 +31,8 @@ sealed class Port : IPwPort, IPwWorld
     public string Ready(ulong l) { return NotReady; }
     public IPwWorld World(ulong l, PwSnapCount c) { mCount = c; return this; }
     public object BaseRecord(ulong l) { return this; } public ulong[] Ids2; public ulong[] PageIds(ulong l) { return Ids2 ?? new ulong[] { 11 }; }
-    public PwScript[] Scripts(ulong l) { C("scripts"); return NoScripts ? null : Script; }
+    public PwScript[] Scripts(ulong l, ulong[] ids, int from, int n, object[] st) { C("scripts"); if (st != null) for (int i = from; i < from + n; i++) { st[2 * i] = ExecuteType(ids[i]); st[2 * i + 1] = TaskContexts(new ulong[] { ids[i] }); } Ms += ScanMs; return NoScripts ? null : OnlyFirst && from > 0 ? new PwScript[0] : Script; }
+    public int ScanMs, KidMs; public bool OnlyFirst;
     public int Doors(ulong l, byte[] b) { C("doors"); b[0] = 5; BitConverter.GetBytes(DoorA).CopyTo(b, 8); BitConverter.GetBytes(DoorB).CopyTo(b, 16); return DoorsRc; }
     public ulong DoorA, DoorB; public bool Door = true; public bool IsDoor(ulong i) { return Door; }
     public ulong? EaA, EaB; public ulong EaDoor(ulong l, int at) { return at == 8 ? EaA ?? (DoorsRc == 0 ? 0 : DoorA) : EaB ?? (DoorsRc == 0 ? 0 : DoorB); }
@@ -69,14 +70,14 @@ sealed class Port : IPwPort, IPwWorld
     public int Ring, PackWait, HashRc; public bool SlowKids;
     public int IcVersion() { return PwCheckCore.kIcVersion; } public int PwCap() { return PwCheckCore.kPwCap; } public string ExecuteType(ulong id) { return "None"; } public int TaskContexts(ulong[] ids) { return Ctx; }
     public int RecordCount() { return mCount(); } public long SimStamp() { C("base"); return Sim; } public long RecloudGen() { return 7; }
-    public int NamedStatics() { return NamedNow; } public string Names = "same"; public long NameMs = 1; public string RecStale(ulong l) { C("recstale"); Ms += NameMs; if (StaleParts-- > 0) { if (BetweenNames != null && StaleParts == 0) BetweenNames(); return "more"; } return Names; } public object[] TaskStates() { return new object[0]; }
+    public int NamedStatics() { return NamedNow; } public string Names = "same"; public long NameMs = 1; public string RecStale(ulong l) { C("recstale"); Ms += NameMs; if (StaleParts-- > 0) { if (BetweenNames != null && StaleParts == 0) BetweenNames(); return "more"; } return Names; } public object[] TaskStates() { return PwCheckCore.TaskStatesOf(this, PageIds(1)); }
     public int Stamp(object[] r, byte[] f, ulong[] was, ulong[] loc, int from, int n) { C("stamp"); for (int i = from; i < from + n; i++) was[i] = Val(r[i]); return StampRc; }
     public int Hash(object[] r, byte[] f, ulong[] was, ulong[] loc, int t, int[] info) { C("hash"); LastWas = was; bool same = HashRc == 0; for (int i = 0; i < r.Length; i++) same &= was[i] == Val(r[i]); info[0] = same ? 0 : 1; return same ? 0 : 1; }
     public ulong LotId() { return 1; } public ulong[] LotIds() { C("lotids"); return Page; } public int ArmCreates() { return 1; }
     public int CreateHead() { return Creates; } public int DestroyHead() { return 0; } public ulong CreatedId(int s) { return Ring != 0 && s >= Creates - 1 ? (ulong)(100 + s) : 0; } public ulong DestroyedId(int s) { return 0; }
     public ulong Holder(ulong i) { return 0; } public ulong LotOf(ulong i) { return 2; }
     public ulong[] Kids = new ulong[0]; public ulong Keep; public bool Kept(ulong i, bool inv) { return inv && i == Keep; }
-    public PwChild[] Children(ulong i) { C("children"); if (SlowKids) Ms += 300; return Kids == null ? null : Array.ConvertAll(Kids, delegate(ulong k) { PwChild c = new PwChild(); c.Id = k; c.Inventory = true; c.Obj = this; return c; }); } public object LotObject() { return this; }
+    public PwChild[] Children(ulong i) { C("children"); Ms += KidMs; if (SlowKids) Ms += 300; return Kids == null ? null : Array.ConvertAll(Kids, delegate(ulong k) { PwChild c = new PwChild(); c.Id = k; c.Inventory = true; c.Obj = this; return c; }); } public object LotObject() { return this; }
 }
 
 static class T
@@ -86,6 +87,47 @@ static class T
     static PwPlay Run(Port p) { PwPlay y = new PwPlay(p); Ok(y.Begin(1) == null, "begin"); for (int i = 0; i < 60 && y.Open; i++) { p.Ms += 10; p.C("step"); y.Step(); } Ok(!y.Open, "ends"); return y; }
     static int Count(Port p, string c) { return p.Calls.FindAll(delegate(string s) { return s == c; }).Count; }
     static string Last(Port p) { return p.Lines.FindLast(delegate(string s) { return s.StartsWith("pw-own "); }) ?? ""; }
+    // 24 page objects, a chunk of 8 over the slice budget in both per-object loops
+    static Port Big() { Port p = new Port(); p.Ids2 = new ulong[24]; for (int i = 0; i < 24; i++) p.Ids2[i] = (ulong)(11 + i); p.Page = p.Ids2; p.ScanMs = 6; p.KidMs = 1; return p; }
+    static PwEvent Open(PwAdapter a, Port p, Action<Port> atHold)
+    {
+        PwEvent e = PwEvent.More;
+        for (int i = 0; i < 20 && e == PwEvent.More; i++)
+        {
+            if (atHold != null && Count(p, "children") > 0) { atHold(p); atHold = null; }
+            e = a.Slice(PwPhase.Open, 1);
+        }
+        return e;
+    }
+    static void Sliced()
+    {
+        Port p = Big(); PwAdapter a = new PwAdapter(p);
+        Ok(a.Slice(PwPhase.Open, 1) == PwEvent.More && Count(p, "scripts") == 1 && Count(p, "children") == 0, "open: one chunk a slice");
+        Ok(Open(a, p, null) == PwEvent.Done && Count(p, "scripts") == 3 && Count(p, "children") == 24 && Count(p, "natopen") == 1, "open: each object once, native open last");
+        Ok(p.Lines.Exists(delegate(string s) { return s == "pw-own open lot=0x0000000000000001 objects=24 slices=6 longest=8.0 total=42.0"; }), "open: line " + p.Lines[p.Lines.Count - 1]);
+        Action<Port>[] changes = { delegate(Port q) { ulong[] x = new ulong[25]; q.Page.CopyTo(x, 0); x[24] = 99; q.Page = x; },
+            delegate(Port q) { ulong[] x = new ulong[23]; Array.Copy(q.Page, x, 23); q.Page = x; },
+            delegate(Port q) { ulong[] x = (ulong[])q.Ids2.Clone(); x[0] = 99; q.Ids2 = x; },
+            delegate(Port q) { q.Ctx = 1; } };
+        for (int i = 0; i < changes.Length; i++)
+        {
+            p = Big(); a = new PwAdapter(p);
+            Ok(Open(a, p, changes[i]) == (i == 3 ? PwEvent.TaskCtx : PwEvent.Refused) && Count(p, "natopen") == 0, "open: changed between slices " + i);
+        }
+        p = Big(); p.OnlyFirst = true; p.Script = new PwScript[] { new PwScript { Id = 11, Class = "X", Assembly = "mod", Base = "-", Script = "Script", Reason = "execute-type" } }; a = new PwAdapter(p);
+        Ok(Open(a, p, null) == PwEvent.TaskCtx && Count(p, "children") == 0, "open: a script in the first slice is not forgotten");
+        string[] stops = { "save", "page-in", "travel" };
+        for (int at = 1; at <= 4; at += 3)
+            foreach (string stop in stops)
+            {
+                p = Big(); PwPlay y = new PwPlay(p); y.Begin(1); for (int i = 0; i < at; i++) y.Step();
+                Ok(y.Open && y.Run.Phase == PwPhase.Open, "open: still open after slice " + at);
+                if (stop == "page-in") y.PageIn(); else y.Abort(1, stop == "save" ? PwEvent.Save : PwEvent.Travel, stop);
+                Ok(!y.Open && y.Result == "stays" && Count(p, "natopen") == 0 && !p.Calls.Contains("swap"), "open: " + stop + " after slice " + at);
+                p.Ms += 700000; p.Calls.Clear(); Ok(y.Begin(1) == null, "open: asked again after " + stop);
+                y.Step(); Ok(Count(p, "scripts") == 1 && Count(p, "children") == 0, "open: a new take starts over after " + stop);
+            }
+    }
     static string Sh(Port p) { return p.Lines.FindLast(delegate(string s) { return s.StartsWith("pw-shadow lot="); }) ?? ""; }
     static PwShadow ShRun(Port p) { PwShadow s = new PwShadow(p); s.Run(1, false); Ok(!s.Play.Open, "shadow take ends in the one step"); return s; }
     // EA's path: nothing of the loaded lot was released, swapped or taken out
@@ -241,7 +283,9 @@ static class T
     static int Main()
     {
         ToEa();
+        Sliced();
         Port p = new Port(); PwPlay y = Run(p);
+        Ok(p.Lines.Exists(delegate(string s) { return s.StartsWith("pw-own detach lot=0x0000000000000001 objects=1 slices=1 longest="); }), "detach line");
         Ok(y.Result == "written", "whole take: " + Last(p));
         Ok(Last(p).StartsWith("pw-own lot=0x0000000000000001 result=written reason=- longest=3.0 total=") && Last(p).EndsWith(" bytes=1234"), "log line " + Last(p));
         { Port slow = new Port(); slow.NameMs = 50; Run(slow); Ok(Last(slow).Contains(" step=Seal-statics bytes="), "longest step named " + Last(slow)); }
