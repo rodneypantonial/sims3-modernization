@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/11304-kept-things.md` (2026-12-22, decompiled, built, NOT RUN): `littermomkeep` (100070-100072), `scavengerkeep` (100073-100075), `holidayselect` (100076-100078), `stallionrefresh` (100079-100081), `mayordispose` (100082-100084), all ON; `trainboost` (docs/569) now covers four Store actions. Repros `<switch>-force` and `littermomkeep-save`.
