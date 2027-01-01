@@ -1438,6 +1438,7 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - `docs/handoff/pagewriter-join2-0101.md`: Lane pagewriter-join2-0101: merge of 2b65a396ae into the page writer branch (2027-01-01).
 - `docs/handoff/pw-duet-n-0101.md`: Lane pw-duet-n-0101: recheck findings N1, N2, N3, 8, 10 of the own page writer (2027-01-01).
 - `docs/handoff/pw-join-1231.md`: Page writer join: hand-off (merge/pagewriter-join-1231).
+- `docs/handoff/pw-smoke-0101.md`: Page writer shadow smoke on EA 1.69: runbook (gate rule, start, where the pairs land, compare command). Queue pw-shadow-smoke-0101-ea, set pwsmoke0101-ea169.
 - `docs/handoff/pw-joined-review-0101.md`: Review findings on the joined page writer (2027-01-01).
 - `docs/handoff/pw-natbodies-0101.md`: Page writer native bodies, handoff (2027-01-01).
 - `docs/handoff/pw-slice-0101.md`: pw-slice 0101: drop record for our own lot page writer.
@@ -1459,3 +1460,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - `docs/handoff/release-audit-0101.md`: release queue audit: fixes, job order, stop rules, several-switch and Edit Town jobs, bulldoze op; nothing run (2027-01-01).
 - `docs/handoff/pw-doors-0101.md` (2027-01-01, branch `bugfix/pw-doors-0101`): own page writer: front door ids compared with `World.GetLotFrontDoor` per slot (`doors-other-door`), type answers cleared when a second store assembly loads; not run in the game.
 - `docs/handoff/pw-slices-0101.md`: own page writer, step name in the pw-own line; design for slicing Seed, RecSeal, RecStale, NatSeal (not built); shadow conflict
+- `docs/handoff/pw-native-seal-0101.md`: own page writer, native seal resumable (50 ms; parts seal-sections, seal-handles, seal-table, seal-commit, seal-check), abort between parts

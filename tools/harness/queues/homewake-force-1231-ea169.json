@@ -1,8 +1,8 @@
 {
   "note": "Forced off/on test of unloaddesimhomewake (docs/handoff/homewake-force-test-1230.md). EA 1.69 variant. NOT RUN. OPEN for the merger: build set and pins (every OPEN below, pinReason, the ts3native version line in logRequire). Correctness only, no timing. New game Sunset Valley per job; household checks in every homewake op (household held 0). Third job: forced final refusal (recloudrefusalrelease).",
-  "agentPackage": "game-copy/ts3agent.package.OPEN-ea169",
+  "agentPackage": "game-copy/ts3agent.package.pwsmoke0101-ea169",
   "edition": "ea",
-  "gateBranch": "bugfix/homewake-port-1231",
+  "gateBranch": "merge/release-candidate-0101",
   "rewind": "off",
   "independentJobs": true,
   "regexCases": {
@@ -436,9 +436,9 @@
         "ts3fixes: farsimt4: golive sim=Susan Wainwright kind=3 wakes=1 held=36min onscreen=False cam=577m household=570m rfar=300m"
       ]
     },
-    "^ts3native OPEN ": {
+    "^ts3native 0.36.381-clfinal1231b ": {
       "match": [
-        "ts3native OPEN 2026-12-30 04:50:00"
+        "ts3native 0.36.381-clfinal1231b 2026-12-30 04:50:00"
       ],
       "noMatch": [
         "ts3native 0.36.370-rc1219n 2026-12-18 21:20:00"
@@ -470,10 +470,10 @@
         "cloudedrecloudauto": "reads which cause wakes the one forced-out home at Saturday 01:00; a second taken home changes what is out when the wake is read"
       },
       "note": "[forced repro] unloaddesimhomewake=1; the two jobs differ only in the switch. HOLLOW if no eligible placeholder or another wake fires first.",
-      "asi": "game-copy/ts3native.asi.OPEN-ea169",
-      "iniBase": "game-copy/ts3native.ini.OPEN-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.OPEN-ea169",
-      "pinReason": "OPEN: build with the homewake-* check ops (bugfix/homewake-port-1231)",
+      "asi": "game-copy/ts3native.asi.pwsmoke0101-ea169",
+      "iniBase": "game-copy/ts3native.ini.pwsmoke0101-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.pwsmoke0101-ea169",
+      "pinReason": "candidate set pwsmoke0101-ea169 (built from 7bceeaf3b4); repin before the run of the final build",
       "releaseDefaults": true,
       "save": "menu",
       "gameArgs": [
@@ -493,7 +493,7 @@
       "timeoutMin": 90,
       "scriptErrorsMax": 0,
       "logRequire": {
-        "^ts3native OPEN ": 1,
+        "^ts3native 0.36.381-clfinal1231b ": 1,
         "^ts3fixes: clouded-desim: far state on=True .* wake-home=True/[0-9]+": 1
       },
       "logForbid": {
@@ -554,10 +554,10 @@
         "cloudedrecloudauto": "control for the home wake: the one forced-out home must stay out unless a viewer nears it; a trigger take-out adds homes the job does not watch"
       },
       "note": "[forced repro] unloaddesimhomewake=0; the two jobs differ only in the switch. HOLLOW if no eligible placeholder or another wake fires first.",
-      "asi": "game-copy/ts3native.asi.OPEN-ea169",
-      "iniBase": "game-copy/ts3native.ini.OPEN-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.OPEN-ea169",
-      "pinReason": "OPEN: build with the homewake-* check ops (bugfix/homewake-port-1231)",
+      "asi": "game-copy/ts3native.asi.pwsmoke0101-ea169",
+      "iniBase": "game-copy/ts3native.ini.pwsmoke0101-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.pwsmoke0101-ea169",
+      "pinReason": "candidate set pwsmoke0101-ea169 (built from 7bceeaf3b4); repin before the run of the final build",
       "releaseDefaults": true,
       "save": "menu",
       "gameArgs": [
@@ -577,7 +577,7 @@
       "timeoutMin": 90,
       "scriptErrorsMax": 0,
       "logRequire": {
-        "^ts3native OPEN ": 1,
+        "^ts3native 0.36.381-clfinal1231b ": 1,
         "^ts3fixes: clouded-desim: far state on=True .* wake-home=False/[0-9]+": 1
       },
       "logForbid": {
@@ -638,10 +638,10 @@
         "cloudedrecloudauto": "cancels the second re-cloud ask in its frozen phase; a trigger re-cloud could be the ask that gets cancelled, or take the lot first"
       },
       "note": "[forced repro] a final re-cloud refusal gives the takes back and wakes them. FAIL on a build without 02ec298385. HOLLOW if no take or no forced refusal. Run as shipped (home wake off).",
-      "asi": "game-copy/ts3native.asi.OPEN-ea169",
-      "iniBase": "game-copy/ts3native.ini.OPEN-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.OPEN-ea169",
-      "pinReason": "OPEN: build with the homewake-* check ops (bugfix/homewake-port-1231)",
+      "asi": "game-copy/ts3native.asi.pwsmoke0101-ea169",
+      "iniBase": "game-copy/ts3native.ini.pwsmoke0101-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.pwsmoke0101-ea169",
+      "pinReason": "candidate set pwsmoke0101-ea169 (built from 7bceeaf3b4); repin before the run of the final build",
       "releaseDefaults": true,
       "save": "menu",
       "gameArgs": [
@@ -661,7 +661,7 @@
       "timeoutMin": 90,
       "scriptErrorsMax": 0,
       "logRequire": {
-        "^ts3native OPEN ": 1,
+        "^ts3native 0.36.381-clfinal1231b ": 1,
         "^ts3fixes: clouded-desim: far state on=True .* wake-home=False/[0-9]+": 1
       },
       "logForbid": {

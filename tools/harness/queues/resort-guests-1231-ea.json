@@ -1,7 +1,7 @@
 {
   "note": "docs/handoff/resort-guests-1230.md 7a: VIP room guest survives a clouded resort. Rerun of resort-guests-1230-ea (1231): read mustMatch now matches the {\"result\":..} answer and requires holder = guest in the guest's own room. NOT RUN. Correctness. Minutes are estimates. A control FAIL means a resortguest FAIL proves nothing. The resort is unowned, so it pays nothing: missed-day payments are not tested.",
-  "gateBranch": "bugfix/resort-guests-1230",
-  "agentPackage": "game-copy/ts3agent.package.OPEN",
+  "gateBranch": "merge/release-candidate-0101",
+  "agentPackage": "game-copy/ts3agent.package.pwsmoke0101-ea169",
   "rewind": "off",
   "regexCases": {
     "resortguests: on=True ": {
@@ -68,10 +68,10 @@
       "id": "resortguest",
       "offOnPurpose": { "cloudedrecloudauto": "the job takes the resort out with its own recloud op, then pages it in and checks the guest; the automatic trigger could hold the single re-cloud slot or take the resort out again before those checks" },
       "note": "[est 16 min] cloud, days pass, page in, save, reload",
-      "asi": "OPEN",
-      "iniBase": "OPEN",
-      "fixesPackage": "OPEN",
-      "pinReason": "OPEN: build of bugfix/resort-guests-1230 (resort_guest op)",
+      "asi": "game-copy/ts3native.asi.pwsmoke0101-ea169",
+      "iniBase": "game-copy/ts3native.ini.pwsmoke0101-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.pwsmoke0101-ea169",
+      "pinReason": "candidate set pwsmoke0101-ea169 (built from 7bceeaf3b4); repin before the run of the final build",
       "save": "menu",
       "gameArgs": [
         "-disablestoryprogression"
@@ -98,10 +98,10 @@
       "id": "resortguest-ctl",
       "offOnPurpose": { "cloudedrecloudauto": "control: the resort must never be out; the automatic trigger could take it out" },
       "note": "[est 13 min] control: the same without clouding",
-      "asi": "OPEN",
-      "iniBase": "OPEN",
-      "fixesPackage": "OPEN",
-      "pinReason": "OPEN: build of bugfix/resort-guests-1230 (resort_guest op)",
+      "asi": "game-copy/ts3native.asi.pwsmoke0101-ea169",
+      "iniBase": "game-copy/ts3native.ini.pwsmoke0101-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.pwsmoke0101-ea169",
+      "pinReason": "candidate set pwsmoke0101-ea169 (built from 7bceeaf3b4); repin before the run of the final build",
       "save": "menu",
       "gameArgs": [
         "-disablestoryprogression"

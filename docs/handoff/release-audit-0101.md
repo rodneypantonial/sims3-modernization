@@ -132,3 +132,20 @@ First session:
 
 `test-audit.ts --at write`: no V on the 7 changed queues. J left: require-stricter in release-5-misc-ea (1) and recloud-gap-detach-1231-ea (1).
 queue-wiring, repro-wiring, repro-loop and final-repin self-checks pass. Not run: selftest-all, gate, queue dry run.
+
+## Second audit (branch bugfix/release-audit2-0101, 2027-01-01; replaces C3 to C5 where they differ)
+
+- several-switch: seven candidate lots per round (`soft: "ok"`, 120 s of retries each); four or more must be out at the ask, else HOLLOW. The candidates
+  have page-out lines in older logs; those counts do not separate forced page-outs from second-pass ones. 0x6C11001AFEEEF710 and 0x6C11001FE4606BD0 are out.
+  Goth: same retries and HOLLOW as the lots; RcIsOut is read right before the pick. Object count: report only. Estimate 40 min, limit 175.
+- Edit Town: moves the vacant lot 0x6C11001FE4606BD0; a refusal or no fitting plot is HOLLOW (reason in the ERROR of that step). It still needs its four
+  named lots, two of them with weak page-out evidence (0x6C11001AFEEEF710, 0x6C11001FE4606BD0): this is the larger HOLLOW risk.
+- Census counts in logRequire can include the page-in at the start. log_match steps count after the last `recloud: in asked` line instead; for the
+  page-in at the Edit Town entry the RcIsOut steps and the forbidden `census=differs` are the proof.
+- Both: kCloudedRecloudAuto is read back; only the dialog "Mod Scripts Found" is accepted at the menu.
+- recskip-count-1224 is no longer run: the gates job ends with its 60 s unpaused and `status`. It counts after the gates paged lots in, so the
+  number of records left is not comparable with a count-only game.
+- Chain 16 has --stop-on-fail: any failed or HOLLOW first job stops it, not only one before step 23.
+- Not done: the test-audit.ts rule for a per-lot log count that an earlier step can also log. recloud-in without a lot names no lot, so the rule needs
+  a table of which step can log which line.
+- No game run, no queue dry run (pins OPEN).

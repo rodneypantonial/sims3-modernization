@@ -969,3 +969,4 @@ tools/harness/pagein-share.ts PURE
 tools/selftest/cloudedmodevents/run.ts PURE
 tools/selftest/othersims-core/run.ts PURE
 tools/selftest/autonomyall/run.ts PURE
+tools/pw-keeplist.ts SLOW
