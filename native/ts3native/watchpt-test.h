@@ -10,6 +10,8 @@ static DWORD WINAPI WpTestProc(LPVOID) {
     g_wpTv = &v;
     const int s = g_wpTSlot = WpArm((const void*)&v, 4, true);
     assert(s >= 0);
+    if (g_wpThreads <= 0) printf("watchpoint: set pass failed, no thread confirmed (%ld failed)\n", g_wpSetFail), fflush(stdout);
+    assert(g_wpThreads > 0);
     const LONG h0 = g_wpHits[s];
     const DWORD r = v;  // a read: no hit
     assert(r == 0 && g_wpHits[s] == h0);

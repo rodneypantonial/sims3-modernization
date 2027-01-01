@@ -65,11 +65,13 @@ static DWORD WINAPI WpApplyAll(LPVOID) {
 }
 
 static LONG WpApply() {  // threads set
+    g_wpThreads = 0;
     HANDLE t = CreateThread(NULL, 64 << 10, WpApplyAll, NULL, STACK_SIZE_PARAM_IS_A_RESERVATION, NULL);
-    if (!t) return 0;
     DWORD n = 0;
-    if (WaitForSingleObject(t, 5000) == WAIT_OBJECT_0) GetExitCodeThread(t, &n);
-    CloseHandle(t);
+    const DWORD w = t ? WaitForSingleObject(t, 5000) : WAIT_FAILED;
+    if (w == WAIT_OBJECT_0) GetExitCodeThread(t, &n);
+    if (t) CloseHandle(t);
+    if (!n) Log("watchpoint: set pass failed, no thread confirmed (%s)", !t ? "no helper thread" : w == WAIT_TIMEOUT ? "helper not done after 5 s, it may still set them later" : "helper set none");
     g_wpThreads = (LONG)n;
     return (LONG)n;
 }
