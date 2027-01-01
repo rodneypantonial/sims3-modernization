@@ -561979,7 +561979,7 @@
           "rh_inside check sims=2 same=0 shiftend=2 left=0 lost=0 changed=0 restarted=0"
         ]
       },
-      "^rh_inside check [^\\n]* lost=0 changed=0 restarted=0(\\n|$)": {
+      "^rh_inside check [^\\n]* lost=0 changed=0 restarted=0( new=[0-9]+)?(\\n|$)": {
         "match": [
           "rh_inside check sims=2 same=2 shiftend=0 left=0 lost=0 changed=0 restarted=0",
           "rh_inside check sims=2 same=2 shiftend=1 left=1 lost=0 changed=0 restarted=0\nrh_inside sim=0x0000000000000001 lot=0x0000000000000002 interaction=Sims3.Gameplay.Careers.WorkInRabbitHole target=0x0000000000000003 start=5 hh=0 verdict=shiftend"
@@ -562409,7 +562409,7 @@
           "mode": "check",
           "lot": "{{RH}}"
         },
-        "mustMatch": "^rh_inside check [^\\n]* lost=0 changed=0 restarted=0(\\n|$)",
+        "mustMatch": "^rh_inside check [^\\n]* lost=0 changed=0 restarted=0( new=[0-9]+)?(\\n|$)",
         "note": "while the lot is out: no interaction lost, changed or restarted"
       },
       {
@@ -562490,7 +562490,7 @@
           "mode": "check",
           "lot": "{{RH}}"
         },
-        "mustMatch": "^rh_inside check [^\\n]* lost=0 changed=0 restarted=0(\\n|$)",
+        "mustMatch": "^rh_inside check [^\\n]* lost=0 changed=0 restarted=0( new=[0-9]+)?(\\n|$)",
         "note": "after the page-in: no interaction lost, changed or restarted"
       },
       {
@@ -562952,7 +562952,7 @@
           "rh_inside check sims=2 same=0 shiftend=2 left=0 lost=0 changed=0 restarted=0"
         ]
       },
-      "^rh_inside check [^\\n]* lost=0 changed=0 restarted=0(\\n|$)": {
+      "^rh_inside check [^\\n]* lost=0 changed=0 restarted=0( new=[0-9]+)?(\\n|$)": {
         "match": [
           "rh_inside check sims=2 same=2 shiftend=0 left=0 lost=0 changed=0 restarted=0",
           "rh_inside check sims=2 same=2 shiftend=1 left=1 lost=0 changed=0 restarted=0\nrh_inside sim=0x0000000000000001 lot=0x0000000000000002 interaction=Sims3.Gameplay.Careers.WorkInRabbitHole target=0x0000000000000003 start=5 hh=0 verdict=shiftend"
@@ -563457,7 +563457,7 @@
           "lot": "{{RH}}",
           "skip": "{{EJ}}"
         },
-        "mustMatch": "^rh_inside check [^\\n]* lost=0 changed=0 restarted=0(\\n|$)",
+        "mustMatch": "^rh_inside check [^\\n]* lost=0 changed=0 restarted=0( new=[0-9]+)?(\\n|$)",
         "note": "after the hold, lot out or refused: no interaction lost, changed or restarted"
       },
       {
@@ -563533,7 +563533,7 @@
           "lot": "{{RH}}",
           "skip": "{{EJ}}"
         },
-        "mustMatch": "^rh_inside check [^\\n]* lost=0 changed=0 restarted=0(\\n|$)",
+        "mustMatch": "^rh_inside check [^\\n]* lost=0 changed=0 restarted=0( new=[0-9]+)?(\\n|$)",
         "note": "after the page-in: no interaction lost, changed or restarted"
       },
       {
@@ -563601,7 +563601,7 @@
           "rh_inside check sims=2 same=0 shiftend=2 left=0 lost=0 changed=0 restarted=0"
         ]
       },
-      "^rh_inside check [^\\n]* lost=0 changed=0 restarted=0(\\n|$)": {
+      "^rh_inside check [^\\n]* lost=0 changed=0 restarted=0( new=[0-9]+)?(\\n|$)": {
         "match": [
           "rh_inside check sims=2 same=2 shiftend=0 left=0 lost=0 changed=0 restarted=0",
           "rh_inside check sims=2 same=2 shiftend=1 left=1 lost=0 changed=0 restarted=0\nrh_inside sim=0x0000000000000001 lot=0x0000000000000002 interaction=Sims3.Gameplay.Careers.WorkInRabbitHole target=0x0000000000000003 start=5 hh=0 verdict=shiftend"
@@ -564091,7 +564091,7 @@
           "mode": "check",
           "lot": "{{RH}}"
         },
-        "mustMatch": "^rh_inside check [^\\n]* lost=0 changed=0 restarted=0(\\n|$)",
+        "mustMatch": "^rh_inside check [^\\n]* lost=0 changed=0 restarted=0( new=[0-9]+)?(\\n|$)",
         "note": "after the refusal: no interaction lost, changed or restarted"
       },
       {

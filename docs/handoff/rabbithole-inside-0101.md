@@ -4,7 +4,7 @@ Branch `test/rabbithole-inside-0101` from `merge/rabbithole-join-0101` @ 96edc77
 
 ## Built
 - Agent op `rh_inside {mode: snap|check, lot, skip}` (`RhInsideHandlers.cs`). Lines:
-  `rh_inside snap sims=N` / `rh_inside check sims=N same= shiftend= left= lost= changed= restarted=`, then per Sim
+  `rh_inside snap sims=N` / `rh_inside check sims=N same= shiftend= left= lost= changed= restarted= new=`, then per Sim
   `rh_inside sim=0x.. lot=0x.. interaction=TYPE target=0x.. start=TICKS hh=0|1 verdict=seen|same|shiftend|left|lost|changed|restarted`.
 - Start time = `InteractionInstance.InteractionStartedAt`, set in `StartInteraction` [verified, IL 1.69]. No remaining time.
 - shiftend: work or school interaction (`ICountsAsWorking`) and neither career `ShouldBeAtWork()`. EA stores no visit end:
@@ -20,5 +20,5 @@ Branch `test/rabbithole-inside-0101` from `merge/rabbithole-join-0101` @ 96edc77
 
 ## Not done
 - No selftest-all, gate or game run. The new op is not in the ts3agent README.
-- Fixtures prove the log patterns only; the op's verdict logic has no offline selftest.
-- Sims that enter between snap and take-out are not judged (`recloud-rhwho` still counts them).
+- Verdict rules: `RhInsideCore.cs`, `tools/selftest/rhinside` (13 mutants). `new=` = Sims inside now but not in the snap (not judged).
+- `new=` Sims are not judged (`recloud-rhwho` still counts them).

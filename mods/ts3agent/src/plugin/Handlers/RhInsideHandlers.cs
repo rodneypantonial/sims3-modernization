@@ -102,28 +102,27 @@ namespace Ts3Agent
             foreach (KeyValuePair<ulong, RhSeen> kv in sRhSeenInside)
             {
                 RhSeen was = kv.Value;
-                if ((only != 0 && was.Lot != only) || kv.Key == skip) continue;
-                sims++;
+                if (only != 0 && was.Lot != only) continue;
                 Sim s;
-                string v;
-                RhSeen now = was;
-                if (!all.TryGetValue(kv.Key, out s)) { lost++; v = "lost"; }
-                else
-                {
-                    now = RhNow(s, was.Lot);
-                    if (now.Type == was.Type && now.Target == was.Target && now.Start == was.Start) { same++; v = "same"; }
-                    // a work or school interaction may end or change only once EA's schedule says the day is over
-                    else if (was.Works && RhShiftOver(s.SimDescription)) { shiftend++; v = "shiftend"; }
-                    // EA stores no end time for a visit: a Sim that walked out of the hole cannot be judged
-                    else if (!was.Works && !inside.ContainsKey(kv.Key)) { left++; v = "left"; }
-                    else if (now.Type == "none") { lost++; v = "lost"; }
-                    else if (now.Type == was.Type && now.Target == was.Target) { restarted++; v = "restarted"; }
-                    else { changed++; v = "changed"; }
-                }
+                bool found = all.TryGetValue(kv.Key, out s);
+                RhSeen now = found ? RhNow(s, was.Lot) : was;
+                string v = RhInsideCore.Verdict(kv.Key == skip, found, was.Type, was.Target, was.Start, was.Works,
+                    now.Type, now.Target, now.Start, inside.ContainsKey(kv.Key), found && was.Works && !RhShiftOver(s.SimDescription));
+                if (v == "") continue;
+                sims++;
+                if (v == "same") same++;
+                else if (v == "shiftend") shiftend++;
+                else if (v == "left") left++;
+                else if (v == "lost") lost++;
+                else if (v == "restarted") restarted++;
+                else changed++;
                 lines.Append(RhLine(v, kv.Key, now));
             }
+            List<ulong> here = new List<ulong>();
+            foreach (KeyValuePair<ulong, ulong> kv in at) if (only == 0 || kv.Value == only) here.Add(kv.Key);
             return "rh_inside check sims=" + sims + " same=" + same + " shiftend=" + shiftend + " left=" + left
-                + " lost=" + lost + " changed=" + changed + " restarted=" + restarted + lines;
+                + " lost=" + lost + " changed=" + changed + " restarted=" + restarted
+                + " new=" + RhInsideCore.New(here, sRhSeenInside.Keys, skip) + lines;
         }
     }
 }
