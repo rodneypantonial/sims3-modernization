@@ -50,9 +50,9 @@ Open work (recskip, Steam travel, FloorOwnerScrub queues): `release-gaps-0101.md
 
 Limits, not estimates: jig-born1-save-1231 (2 jobs, 50), jig-reload-ab-1231 (5, 110), retry-refs-1231-steam167 (1, 45), lot-page-copy-1228-steam167
 (2, 235), lot-repair-page-1228-steam167 (2, 352), lot-repair-save-mid-1228-steam167 (1, 162). Together 954 min of limits.
-Plus two runs without a queue on this branch:
+Plus one run without a queue on this branch and the Build mode queues:
 - Travel and save + quit: clouding-savematrix-recloud-frozen-1229-rerun6-20261231 (see point 2).
-- FloorOwnerScrub, short Build mode run. The ini must have no active FloorOwnerScrub line (the shipped one is a comment). ts3native.log must show
+- FloorOwnerScrub: queues floor-owner-scrub-0101 (3 jobs) and floor-owner-scrub-control-0101 (2 jobs), 112 min estimated, see `release-gaps-0101.md`. The ini must have no active FloorOwnerScrub line (the shipped one is a comment). ts3native.log must show
   `OK   ea fix floor owner scrub (FloorOwnerScrub=1)`. Also read the counter line: stale draws skipped above 0, freed-owner hits 0, scrub time
   total and maximum; 30 of 30 rounds, 0 new script errors. Stale draws 0 means the fix was not exercised.
 

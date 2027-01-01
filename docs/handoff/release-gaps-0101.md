@@ -1,7 +1,7 @@
 # Release gaps 0101: handoff (2027-01-01)
 
 Branch `bugfix/release-gaps-0101` from c57228f05c, worktree `C:/ts3wt/release-gaps-0101`. Stopped at the context limit.
-Docs are done; NO tool or queue file is changed yet. Plan and chain table: `release-queues-0101.md`.
+Docs and section 2 (the Steam build mode queues) are done; sections 1, 3 and 4 are not started. Order: 1, 4, 3. Plan and chain table: `release-queues-0101.md`.
 
 ## Done
 - Point 4: proof-routetied-cancel-0101-ea is in the chain table as chain 11.
@@ -29,17 +29,16 @@ save), 867-878 (self-check), 2059-2068 (start, FAIL row). Commits 2d792739bf and
   The first two jobs need `offOnPurpose` for the trigger (copy the reason from the EA quiet-town queue). Change `gateBranch`, and say in the note that
   the pins are old and must be replaced with the Steam set.
 
-### 2. FloorOwnerScrub queues
-Source: commit 4a25a312ea (same as fixrun c4c5d0ac7c plus `"repin": false`), files `floor-owner-scrub-0101.json` and `floor-owner-scrub-control-0101.json`.
-- BLOCKER found: both run `save-matrix.ts --cases bm-loop --bm-lot --bm-rounds --bm-recloud`. This branch's save-matrix.ts has no `bm-loop` case and none of
-  these options. Port them from the same commit (4a25a312ea) first. Check also that the agent commands the case uses exist here.
-- Fix queue: remove `EaCrashFixes.FloorOwnerScrub` from `ini` in all three jobs and keep the required log line
-  `^OK   ea fix floor owner scrub \(FloorOwnerScrub=1\)`: it then proves the default. Code default: `TS3A_PICK(1, 0, 0)` (eafix-test.h:534).
-  The iniBase must have no active FloorOwnerScrub line; the old pin savematrix-join-1230 was not checked.
-- Control: keep `EaCrashFixes.FloorOwnerScrub: 0` explicit.
-- Remove `"repin": false` from both, or the final set never reaches them. Change `gateBranch`. Version line `0.36.377-v037into` must match the final asi.
-- Estimates from the notes: fix 8 + 30 + 22 min. Control: read its notes. Add to the Steam section.
-- No EA control: it proves nothing without Apex.
+### 2. FloorOwnerScrub queues: DONE in 146abf60e6, not run in game
+- save-matrix.ts has the case `bm-loop` (`--bm-lot --bm-rounds --bm-recloud`), without the `--bm-mem`, `--bm-idle`, `--bm-no-build` and `--bm-clouded` options of the source.
+- This branch's agent has no `lot` in `build_mode`, no `build_lot` in `camera` and refuses `camera` in build mode. The case reads
+  `LotManager.sActiveBuildBuyLot.LotId` and the home lot with `reflect_get` instead, so the final agent package works
+  [inferred: that path was not read in game; the smoke stops in round 1 as hollow if it cannot be read].
+- Self-check: 4 mutants (draw mismatch, build lot, destroyed list, page-in pending) all killed. Audit: only unregistered-pin.
+- Steam only. Before the run replace asi, iniBase, fixesPackage and agentPackage with the final Steam set in BOTH queues, and the version
+  line `^ts3native 0[.]36[.]377-v037into ` in logRequire and regexCases (final-repin-1231.js does not know the `[.]` form). iniBase must have no active
+  FloorOwnerScrub line. The smoke and both full fix jobs fail without `FloorOwnerScrub=1` in the log.
+- The control needs the same final builds (its pinReason is removed). No hit in the control = HOLLOW, not a PASS.
 
 ### 3. recskip reruns
 `clouding-recskip-count-rerun1-1224` and `-gates-rerun1-1224`, one job each: add the trigger setting, pins of the final EA set, one dialog window of at most
@@ -52,5 +51,10 @@ writes another `skip`. queue.ts `pathLoadsLine` still counts it in "N of M saves
 - Self-check: one path with a lot and one without is hollow and names the second; all with a lot pass. Build mode refused by the game stays left out.
 
 ### 5. Checks, one at a time
-save-matrix and queue self-checks, queue-wiring, repro-wiring, `test-audit.ts` on each changed queue (unregistered-pin is expected). None run yet.
+save-matrix and queue self-checks, queue-wiring, repro-wiring, `test-audit.ts` on each changed queue (unregistered-pin is expected). Run and green after section 2 (also check-docs-code); repeat after each further step.
 Then the chain table and totals.
+
+## Steam totals, as it stands
+- 13 jobs in the six queues listed in `release-queues-0101.md`: 954 min of limits, no estimates.
+- Build mode, 5 jobs: 112 min estimated (fix 8 + 30 + 22, control 30 + 22), 285 min of limits (fix 25 + 65 + 65, control 65 + 65).
+- Sum 18 jobs, 1239 min of limits. rerun6 is not counted until section 1 is done.
