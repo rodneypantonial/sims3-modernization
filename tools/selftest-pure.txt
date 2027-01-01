@@ -79,6 +79,7 @@ tools/p5-mismatch-report.ts
 tools/port-ghidra-names.ts
 tools/probe-swap-order.ts
 tools/product-names.ts
+tools/pw-keeplist.ts
 tools/release-features.ts
 tools/release/atlas-kit.ts
 tools/retail-port-check.ts
