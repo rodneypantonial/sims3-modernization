@@ -552,7 +552,8 @@ namespace Ts3Fixes
             bool Act(Sim s, long now, int counter, string why)
             {
                 bool second;
-                if (!ResetAllowed(s, now, out second)) return false;
+                // our own rescue, not EA's: none while a household Sim shares a rabbit hole (UnloadDesim.cs); asked again later
+                if (!ResetAllowed(s, now, out second) || UdHoleHeld(s)) return false;
                 NoteReset(s, now, second);
                 PatchCounters()[counter]++;
                 string what = "watchdog " + why + (second ? " (2nd)" : "") + " in " + (s.CurrentInteraction != null ? s.CurrentInteraction.GetType().Name : "nothing")
@@ -586,7 +587,7 @@ namespace Ts3Fixes
                     if (!mSeen.TryGetValue(id, out seen) || (s.Position - seen.Pos).Length() > 1f)
                         seen = new Seen { Pos = s.Position, Since = now };
                     bool second;
-                    if (ResetAllowed(s, now, out second) && now - seen.Since >= (home ? goHome : routing))
+                    if (ResetAllowed(s, now, out second) && now - seen.Since >= (home ? goHome : routing) && !UdHoleHeld(s))   // held: seen stays, retried
                     {
                         int[] c = PatchCounters();
                         c[31]++;

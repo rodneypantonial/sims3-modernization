@@ -183,6 +183,7 @@ namespace Ts3Fixes
         // then tries a routable spot nearby and the lot's front door, else home.
         static void HrMoveOut(Sim s, Lot lot, ref HrTrap t, int[] c)
         {
+            if (UdHoleHeld(s)) return;   // household in the same rabbit hole: no try spent, next pass
             t.Tries++;
             int fromRoom = s.RoomId;  // before the move: AttemptToPutInSafeLocation moves at once, so s.RoomId after it is the new room
             string how;
