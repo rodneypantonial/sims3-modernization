@@ -1441,6 +1441,7 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - `docs/handoff/pw-natbodies-0101.md`: Page writer native bodies, handoff (2027-01-01).
 - `docs/handoff/pw-slice-0101.md`: pw-slice 0101: drop record for our own lot page writer.
 - `docs/handoff/pw-stuck-0101.md`: Lane pw-stuck-0101: a lot whose booking keeps throwing (2027-01-01).
+- [handoff/pw-tests-0101.md](handoff/pw-tests-0101.md): game tests for cloudedownpage on: queues pw-writer-on-0101-ea, pw-stuck-0101-ea, agent op PwStuck; not run
 - `docs/handoff/pw-suites-0101.md`: pw-suites-0101: red suites after the page writer join.
 - `docs/handoff/pw-take-review-1231.md`: Page writer take: review findings (branch bugfix/pw-take-review-1231, 2026-12-31).
 - `docs/handoff/pw-wp1-1231.md`: Page writer WP1: native record driver, handoff (2026-12-31).
