@@ -3,10 +3,36 @@
 #if TS3_PAGEWRITER
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using System.Text;
 
 namespace Ts3Fixes
 {
+    // The list compares names only: a mod or a store item can ship a type of the same full name. The type, its element type and
+    // its generic arguments must each come from one of EA's assemblies: the very ones given, or the one of the given name.
+    // Not caught: a core mod that replaces an EA DLL keeps its assembly name.
+    public sealed class PwEaTypes
+    {
+        readonly string mName; readonly Assembly[] mKnown;
+        readonly Dictionary<Type, bool> mTypes = new Dictionary<Type, bool>();
+        public PwEaTypes(string name, params Assembly[] known) { mName = name; mKnown = known; }
+
+        public bool From(Type t)
+        {
+            bool ok;
+            if (!mTypes.TryGetValue(t, out ok)) mTypes[t] = ok = Ask(t);
+            return ok;
+        }
+
+        bool Ask(Type t)
+        {
+            if (t.IsArray) return From(t.GetElementType());
+            if (Array.IndexOf(mKnown, t.Assembly) < 0 && t.Assembly.GetName().Name != mName) return false;
+            if (t.IsGenericType) foreach (Type a in t.GetGenericArguments()) if (!From(a)) return false;
+            return true;
+        }
+    }
+
     public sealed class PwKeep
     {
         readonly Dictionary<string, bool> mNames = new Dictionary<string, bool>(StringComparer.Ordinal);
