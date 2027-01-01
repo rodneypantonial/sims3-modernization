@@ -9,10 +9,8 @@ Line numbers are for 4ce4cc1e00. **State (second agent): N1, N2, N3 applied, one
   Reason: RcFinish returns without an entry, so the detached kept objects would not go back [read]. The page row stays and PayHalf tries the booking again. Checks: four pins with mutants.
   Not checked: PwTick does not run while paused or saving, so the limit may not pass during a trip hold that stands still.
 - Not done: page files after a cancelled take (needs the native Done path), finding 8 (needs a source, independent of the same read, that says which door is which), finding 10.
-- Not done, asked for by the coordinator, own commit: `CloudedFrozenPageOut.cs:555-556`, a cancel reason set while a step runs is lost when the drive answers More.
-  Proposal: `if (run == FrozenPageOutCore.kRunMore) { sFpoCancelWhy = late; return null; }`. First confirm lines 580 (cancel before the next step works), 362 (reset for a new job) and that a null `late` is harmless.
-  Check: a frozenpageout case where a step sets the reason and yields false and the next drive cancels; else a pin plus mutant.
-- Suites with mutants on 58070d97e2: started, logs `_selftest-logs/duetn-*.log`, results not in this file. fx 1.67 and 1.69 builds: not run.
+- Late cancel (`CloudedFrozenPageOut.cs:555-556`), own commit, shared with the EA path: a reason set in the last step of a drive is kept, and the next drive cancels before its first step. Check: source pin and mutant in frozenpageout, no behaviour test.
+- Suites: pagewriter/run.ts and adapter.ts with `--mutate`, recloud and savebarrier passed on 58070d97e2; frozenpageout `--mutate` passed with the late cancel fix. Logs `_selftest-logs/duetn-*.log`. fx builds: logs `duetn-fx-steam167.log`, `duetn-fx-ea169.log`.
 [read] = read in our source; [inferred] = not traced to the end. The patches below are proposals, not compiled.
 
 ## Verdicts

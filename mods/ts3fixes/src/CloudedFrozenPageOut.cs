@@ -553,7 +553,7 @@ namespace Ts3Fixes
             FpoLotSnap(id, SimClock.CurrentTicks);   // sec. 10.3 O4: handles the steps added start now
             c[kFpo + 12] += steps;
             string late = sFpoCancelWhy; sFpoCancelWhy = null;   // a reader asked for the cancel while a step ran: the step finished first
-            if (run == FrozenPageOutCore.kRunMore) return null;
+            if (run == FrozenPageOutCore.kRunMore) { sFpoCancelWhy = late; return null; }   // the next drive reads it before its first step
             if (run == FrozenPageOutCore.kRunCancel || (late != null && sRcSlice == null))
             {
                 why = why ?? late;

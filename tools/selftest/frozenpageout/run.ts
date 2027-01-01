@@ -134,6 +134,7 @@ function pins(s: Record<string, string>, xml: string): string[] {
   need(/Drive\(sFpoIt, RtBudget\(id, FrozenPageOutCore\.kFBudgetUs\), [\s\S]*?FpoFCancelWhy, out why, out steps\)/.test(fp), 'FpoFDrive: 10 ms budget (1 ms for a triggered job, docs/416) with the cancel check');
   need(/frozen && sliced\)[\s\S]*?RcOutTry\(id, true, sFpoAns, true\)[\s\S]*?return FpoFDrive\(\);/.test(fp), 'RcOut: a frozen sliced op steps its F');
   need(/if \(sFpoRunning\) \{ sFpoCancelWhy = /.test(fp) && fp.includes('string late = sFpoCancelWhy;'), 'a cancel asked while a step runs waits for the step');
+  need(fp.includes('if (run == FrozenPageOutCore.kRunMore) { sFpoCancelWhy = late; return null; }'), 'a cancel asked in the last step of a drive is kept for the next drive');
   need(fo.indexOf('public void ReactHook(float timePassed, bool simulateFullLot)') > 0 && /ReactHook\(float timePassed, bool simulateFullLot\)\s*\{ if \(FpoReactSkip\(\(Lot\)\(object\)this\)\) return;/.test(fo), 'FoLotHook.ReactHook skips the frozen lot first (O6: FarObj owns the body)');
   need(fp.slice(fp.indexOf('static bool FpoReactSkip(Lot lot)'), fp.indexOf('static bool FpoReactSkip(Lot lot)') + 260).includes('sFpoId != lot.LotId || FarLotExempt(lot)) return false;'), 'reactions skip only the frozen lot and never an exempt one');
   need(!/HpClouded\(lot\)/.test(sg) && (sg.match(/HpCloudedNpc\(lot\)/g) ?? []).length === 3, 'spawn gate reads HpCloudedNpc (3 sites)');
@@ -518,6 +519,7 @@ if (MUTATE) {
     ['CloudedFrozenPageOut.cs', 'Global hold takes Sims', 'owner == null || owner is Sim || ', 'owner == null || '],
     ['CloudedFrozenPageOut.cs', 'Global hold takes cleared timers', ' || ((byte)sCxData.GetValue(t) & 0x20) != 0', ''],
     ['CloudedFrozenPageOut.cs', 'Global end skipped', 'FpoGlobalEnd(dt, dropped);', ''],
+    ['CloudedFrozenPageOut.cs', 'late cancel lost when the drive goes on', '{ sFpoCancelWhy = late; return null; }', 'return null;'],
     ['CloudedFrozenPageOut.cs', 'late cancel ignored', 'string late = sFpoCancelWhy; sFpoCancelWhy = null;', 'string late = null; sFpoCancelWhy = null;'],
     ['CloudedFrozenPageOut.cs', 'npc reader plain HpClouded', 'return FrozenPageOutCore.NpcClouded(cl, fr);', 'return cl;'],
     ['FarObj.cs', 'reactions never skipped', '{ if (FpoReactSkip((Lot)(object)this)) return;', '{'],
