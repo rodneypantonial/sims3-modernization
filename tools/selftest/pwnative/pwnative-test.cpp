@@ -67,7 +67,9 @@ static int Run(Game* g, PwNat* t, uint32_t budget, int* steps) {
     PwNatOps o = Ops(g);
     int r = PwNatStart(t, &o, g_ids, 5);
     for (*steps = 0; r == kPwNatMore && *steps < 50; ++*steps) r = PwNatStep(t, budget);
-    return r ? r : PwNatFinish(t);
+    if (r) return r;
+    r = PwNatFinish(t);
+    return r == kPwNatMore ? PwNatFinish(t) : r;
 }
 static int Fault(PwNat* t) { __try { return PwNatStep(t, 1000); } __except (EXCEPTION_EXECUTE_HANDLER) { return 77; } }
 static void Ends(int want, void (*set)(Game*)) {
@@ -102,7 +104,7 @@ struct Ea {
  bool needScript = false; int cancels = 0;
     char log[64] = {}; int len = 0, fail = -1, boom = -1, closeBoom = -1;
     bool busy = false, script = false, left = false, noBegin = false, stuck = false, noFinish = false, noCommit = false, lost = false, endBoom = false, secEnds = false;
-    Game* game = NULL; int ends = 0, notes = 0; uint32_t noteUs = 0;
+    Game* game = NULL; int ends = 0, notes = 0; uint32_t noteUs = 0, slow = 0; std::string longs;  // slow: each EA part of the seal takes this long
 };
 static Ea* E;
 static void Say(char c) { if (E->len < 63) E->log[E->len++] = c; }
@@ -124,8 +126,8 @@ static PwNatEa Fake(const uint32_t* rows) {
         [](void*) { Say('S'), E->script = !E->noBegin; },
         [](void*) { const bool was = E->left; E->left = false; return was; },
         [](void*) { E->ends++, E->game->clock += 7, Say('!'); if (E->endBoom) RaiseException(0xE0000004, 0, 0, NULL); E->script = E->stuck; },
-        [](void*) { return Say('F'), !E->noFinish; }, [](void*) { return Say('M'), !E->noCommit; }, [](void*) { return !E->lost; },
-        [](void*, uint32_t us) { E->notes++, E->noteUs = us; }, [](void*) { Say('X'); },
+        [](void*) { return Say('F'), E->game->clock += E->slow, !E->noFinish; }, [](void*) { return Say('M'), E->game->clock += E->slow, !E->noCommit; }, [](void*) { return E->game->clock += E->slow, !E->lost; },
+        [](void*, const char* what, uint32_t us) { if (!strcmp(what, "script-end")) E->notes++, E->noteUs = us; else E->longs += what, E->longs += ' '; }, [](void*) { Say('X'); },
         [](void*, uint32_t, uint8_t* p, uint32_t) { Say('P'); const bool no = E->needScript && !p; free(p); return no ? (int)kPwNatNoScript : 1; },
         [](void*, uint32_t) { Say('p'); return 0; }, [](void*, uint32_t) { E->cancels++; }};
     return e;
@@ -261,6 +263,45 @@ static void Steps() {
       PwNatStart(&t, &o, g_ids, 5); while (PwNatStep(&t, 0) == kPwNatMore) {}
       ea.needScript = true, PwNatSeal(&s, &t); PwNatSeal(&s, &t); PwNatDiscard(&s);
       CHECK(PwNatSeal(&s, &t) == kPwNatNoScript && !s.stage && Log_("ABCDEFS!FfedcbMXP")); }
+}
+// the seal stops between two parts when its 50 ms are used, goes on there, and an abort in between leaves nothing
+static void SlowBegin(Ea* ea, Game* g, PwNatSess* s, PwNat* t, uint32_t slow, bool secEnds = true) {
+    E = ea, ea->game = g, ea->slow = slow;
+    const PwNatEa e = Fake(g_rows);
+    PwNatOpen(s, &e, 1, 2);
+    PwNatOps o = Ops(g);
+    if (secEnds) o.sections = [](void* g) { Say('s'), Rep(g, 0x51, 17), G->clock += E->slow, E->script = false; return true; };
+    o.handles = [](void* g) { Say('h'), Rep(g, 0x4A, 29), G->clock += E->slow; return true; };
+    PwNatStart(t, &o, g_ids, 5);
+    while (PwNatStep(t, 0) == kPwNatMore) {}
+}
+static void Parts() {
+    static const char* const log[] = {"ABCDEF", "ABCDEFSs", "ABCDEFSsh", "ABCDEFSshF", "ABCDEFSshFfedcbM", "ABCDEFSshFfedcbM"};
+    static const char* const gone[] = {"fedcba", "fedcba", "fedcba", "fedcba", "a", "X"};
+    for (uint32_t slow : {50000u, 50001u}) {  // both use up the budget, only the longer one is logged
+        Ea ea; Game g; PwNatSess s = {}; PwNat t; SlowBegin(&ea, &g, &s, &t, slow);
+        for (int i = 1; i <= 5; i++) CHECK(PwNatSeal(&s, &t) == kPwNatMore && Log_(log[i]) && !ea.script && s.sealed == (i == 5) && s.stage == (i < 2 ? 0 : i < 5 ? 1 : 2));
+        CHECK(g.b == Want(-1) && ea.notes == 1 && ea.longs == (slow == 50000 ? "" : "seal-sections seal-handles seal-table seal-commit seal-check "));
+        CHECK(SealAll(&s, &t) == 0 && Log_("ABCDEFSshFfedcbMPpX"));
+    }
+    { Ea ea; Game g; PwNatSess s = {}; PwNat t; SlowBegin(&ea, &g, &s, &t, 49999);  // below the budget: one more part, then the stop
+      CHECK(PwNatSeal(&s, &t) == kPwNatMore && s.stage == 1 && !s.part && PwNatSeal(&s, &t) == kPwNatMore && s.stage == 1 && s.part == 2 && ea.longs.empty());
+      CHECK(SealAll(&s, &t) == 0 && g.b == Want(-1)); }
+    { Ea ea; Game g; PwNatSess s = {}; PwNat t; SlowBegin(&ea, &g, &s, &t, 60000, false);  // the session is still open after the sections: no stop there
+      CHECK(PwNatSeal(&s, &t) == kPwNatMore && !ea.script && s.stage == 1 && Log_("ABCDEFSh!") && g.b == Want(-1)); PwNatClose(&s); }
+    for (int at = 1; at <= 5; at++)
+        for (int other = 0; other < 2; other++) {  // other: only marked, the next call closes
+            Ea ea; Game g; PwNatSess s = {}; PwNat t; SlowBegin(&ea, &g, &s, &t, 60000);
+            for (int i = 0; i < at; i++) PwNatSeal(&s, &t);
+            if (other) g_pwNatDrop = true; else PwNatDrop(&s);
+            CHECK(PwNatSeal(&s, &t) == kPwNatDropped && !s.depth && !s.stage && !s.part && !s.sealed && !ea.script);
+            CHECK(Log_((std::string(log[at]) + gone[at]).c_str()));
+            const PwNatEa e = Fake(g_rows); CHECK(PwNatOpen(&s, &e, 1, 2) == 0 && !s.part); PwNatClose(&s);  // the next take starts clean
+        }
+    { Ea ea; Game g; PwNatSess s = {}; PwNat t; SlowBegin(&ea, &g, &s, &t, 60000); PwNatSeal(&s, &t); g.count = 4;  // the lot changed in between
+      CHECK(PwNatSeal(&s, &t) == kPwNatLot && !s.depth && Log_("ABCDEFSsfedcba")); }
+    { Ea ea; Game g; PwNatSess s = {}; PwNat t; SlowBegin(&ea, &g, &s, &t, 60000); PwNatSeal(&s, &t);  // no script chunk once the seal has begun
+      CHECK(!PwPackScript(&s, 1, g_chunk, 4, 4) && !s.depth && !s.part); }
 }
 static uint32_t g_vtSim[4] = {0, 0, 0, 100}, g_vtModel[4] = {0, 0, 0, 200}, g_vtAnim[4] = {0, 0, 0, 300}, g_vtOther[4] = {0, 0, 0, 400};
 static void Guards() {
@@ -638,7 +679,7 @@ int main() {
     w[0] = 0x39; CHECK(PwNatVisual(v, 10, true) && !memcmp(v, w, 10)); CHECK(!PwNatVisual(v, 10, true));
     v[0] = 0x28; CHECK(PwNatVisual(v, 10, true) && v[0] == 0x38);  // a hidden object stays hidden: bit 0x1 is not touched
     Chunks();
-    Steps();
+    Steps(); Parts();
     Joins();
     printf("pwnative: %d failed\n", g_bad);
     return g_bad != 0;
