@@ -123,7 +123,8 @@ namespace Ts3Fixes
                 L.Slice = null;
                 string no = L.Confirm();
                 if (no != null) return no;
-                try { L.Slice = L.Record(); } catch (Exception x) { DiagLine("pw-own drop record threw " + x.GetType().Name + ": " + x.Message); return "drop-record-threw"; }
+                // the entry a booking needs is made here too: no memory for it refuses the take while the lot is still loaded
+                try { RcSlice s = L.Record(); s.Rec = RcLotOf(s); L.Slice = s; } catch (Exception x) { DiagLine("pw-own drop record threw " + x.GetType().Name + ": " + x.Message); return "drop-record-threw"; }
                 return null;
             }
 

@@ -29,8 +29,9 @@ type Pin = [string, (r: string, p: string) => boolean, string, string, 'r' | 'p'
 const pins: Pin[] = [
   ['short page-in drops the booking, not whole', (_, p) => p.includes('static void PwInShort(ulong lot) { if (sPwPort != null && !sPwPort.LotOut(lot)) sPwPort.Whole(lot); }'), '!sPwPort.LotOut(lot)) sPwPort.Whole(lot);', '!sPwPort.LotOut(lot)) PwWhole(lot);', 'p'],
   ['short page-in reaches the adapter', r => r.includes('if (rc == 0) PwWhole(k.Id); else PwInShort(k.Id);'), 'else PwInShort(k.Id);', '', 'r'],
-  ['entry before the game is read', r => { const b = body(r, 'static void RcDropThrew('), i = b.indexOf('sRcLots[s.Id] = r = RcLotOf(s);'); return i > 0 && b.indexOf('RcObj(') > i && b.indexOf('sRsf.') > i; },
+  ['entry before the game is read', r => { const b = body(r, 'static void RcDropThrew('), i = b.indexOf('sRcLots[s.Id] = r = RcLotFill(s.Rec ?? new RcLot(), s);'); return i > 0 && b.indexOf('RcObj(') > i && b.indexOf('sRsf.') > i; },
     'static void RcDropThrew(RcSlice s, Exception x)\n        {\n', 'static void RcDropThrew(RcSlice s, Exception x)\n        {\n            sRsf.StillLive(s.Id, s.Vector.FindAll(o => RcObj(o) != null));\n', 'r'],
+  ['a booking uses the entry made before the swap', r => body(r, 'static void RcDropThrew(').includes('RcLotFill(s.Rec ?? new RcLot(), s);'), 'RcLotFill(s.Rec ?? new RcLot(), s)', 'RcLotOf(s)', 'r'],
   ['every field filled', r => { const b = body(r, 'static RcSlice RcDropFacts(') + body(r, 'static void RcDropRecord(');
     return ['Id', 'Lot', 'All', 'Kept', 'Before', 'Pose', 'Refs', 'KeptLayout', 'NativeOnly', 'Ensure', 'OrphanFx', 'FxSlots', 'Same', 'Census', 'State', 'Fp', 'T0', 'RkKept', 'RhKept', 'RhIds', 'Vector', 'Seeded'].every(f => new RegExp(`sl\\.${f} = `).test(b)); }, 'sl.State = RsStateOut(vector);', '', 'r'],
   ['both paths one record', r => r.split('RcDropFacts(id, lot, vector, kept, before, pose, fieldRefs)').length === 3 && r.includes('RcDropRecord(sl, rkDrop, rkKept, rkKinds, seeded);'), 'pl.Record = delegate { return RcDropFacts', 'pl.Record = delegate { return Other', 'r'],

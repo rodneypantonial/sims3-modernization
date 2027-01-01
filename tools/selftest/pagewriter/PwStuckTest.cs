@@ -26,11 +26,14 @@ static class P
         foreach (ulong x in new ulong[] { 1, 2, 3, 9 }) if (sCbAfterFlush.Has(x)) s += x;
         return s;
     }
+    static void DiagLine(string s) { }
+    class RcLot { public ulong Id; public object Census, Kept, KeptLayout, Same, Pose, Refs, State, FxSlots, RhKept, RhIds, KeepIds; public List<ulong> Dropped; }
+    class PwLot { public RcSlice Slice; public Func<string> Confirm = delegate { return null; }; public Func<RcSlice> Record; }
     //STUBS
-    class RcSlice { public ulong Id; /*SLICE*/ }
+    class RcSlice { public ulong Id; public RcLot Rec; public object Before, Kept, KeptLayout, Same, Pose, Refs, State, FxSlots, RhKept, RhIds, RkKept; public List<ulong> All, Vector, NativeOnly; }
     class PwPort
     {
-        public long Live = 7;
+        public long Live = 7; public PwLot L = new PwLot();
         public readonly Dictionary<ulong, RcSlice> mOut = new Dictionary<ulong, RcSlice>();
         bool LotOut(ulong lot) { return true; }
         //PORT
@@ -57,6 +60,16 @@ static class P
         Chk(Unit(2, 0, 3) == "no::3", "unit: a member that only settles holds the unit");
         Chk(Unit(2, 3, 1) == "no::1" && Unit(2, 2, 1) == "no::12", "unit: a settling member holds the unit, before or after a stuck one");
         Chk(Unit(9, 9, 0) == "no::9", "unit: a stuck lot that is not known holds the unit");
+        RcSlice d = new RcSlice(); d.Id = 5; d.All = new List<ulong>(new ulong[] { 1, 2, 3 }); d.NativeOnly = new List<ulong>(new ulong[] { 4 });
+        sPwPort.L.Record = delegate { return d; };
+        Chk(sPwPort.ConfirmGate(5) == null && sPwPort.L.Slice == d && d.Rec != null && d.Rec.Id == 5 && d.Rec.Dropped.Count == 4, "confirm: the entry is made before the swap");
+        if (d.Rec != null)
+        {
+            List<ulong> room = d.Rec.Dropped; int cap = room.Capacity; d.Vector = new List<ulong>(new ulong[] { 2, 3, 1 }); d.State = "s";
+            RcLot f = RcLotFill(d.Rec, d);
+            Chk(f == d.Rec && f.Dropped == room && room.Capacity == cap && string.Join(",", room.ConvertAll(o => o.ToString()).ToArray()) == "2,3,1,4" && (string)f.State == "s", "booking: the same entry, refreshed in place");
+        }
+        d.NativeOnly = null; Chk(sPwPort.ConfirmGate(5) == "drop-record-threw" && sPwPort.L.Slice == null, "confirm: no entry, no take");
         //CASES
         if (bad == 0) Console.WriteLine("stuck lot ok");
         return bad == 0 ? 0 : 1;

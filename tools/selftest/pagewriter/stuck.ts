@@ -11,8 +11,8 @@ export function stuckLot(srcDir: string, out: string, mutate: boolean): boolean 
   };
   const ad = 'CloudedPwAdapter.cs';
   const port = cut(ad, 'readonly Dictionary<ulong, long> mUnbooked', 'public void WorldGone()') + cut(ad, 'public bool HalfOut(', 'public bool OutOfPlay()')
-    + cut(ad, 'public bool Dropping(', 'public bool LotOut(');
-  const game = cut('CloudedHouseboats.cs', 'static bool HbPageUnit(', '// once per world session in live mode');
+    + cut(ad, 'public string ConfirmGate(', 'public bool Swap(') + cut(ad, 'public bool Dropping(', 'public bool LotOut(');
+  const game = cut('CloudedHouseboats.cs', 'static bool HbPageUnit(', '// once per world session in live mode') + cut('CloudedRecloud.cs', 'static RcLot RcLotOf(', '// a drop that threw: its page');
   const stub = readFileSync(join(import.meta.dirname, 'PwStuckTest.cs'), 'utf8');
   const run = (p: string, g: string) => {
     const cs = join(out, 'stuck.cs'), exe = join(out, 'stuck.exe');
@@ -35,6 +35,10 @@ export function stuckLot(srcDir: string, out: string, mutate: boolean): boolean 
     ['any waiting member is left out', 'PwStuck(x) ? LotManager.GetLot(x) : null', 'LotManager.GetLot(x)'],
     ['a stuck member is not asked again', 'sCbAfterFlush.Defer(x, why);', ''],
     ['a stuck lot reported as in', 'return ok && !held.Contains(id);', 'return ok;'],
+    ['entry not made before the swap', 's.Rec = RcLotOf(s);', ''],
+    ['a take whose entry failed goes on', 'return "drop-record-threw";', 'return null;'],
+    ['a booking makes the list again', 'if (r.Dropped == null) r.Dropped', 'if (true) r.Dropped'],
+    ['the list is filled twice', 'else r.Dropped.Clear();', ''],
     ['every throw starts the wait again', 'if (!mUnbooked.ContainsKey(lot)) mUnbooked', 'mUnbooked'],
   ];
   let killed = 0;
