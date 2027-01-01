@@ -123,3 +123,6 @@ Changes to the repro [all unverified until dry-run]:
 - Limits: `farsimt4: ... rebuilt before` is capped at 20 lines per session (farheld=True is the primary proof);
   no re-cloud op is called, so no busy answer is retried; a trip REFUSED reads HOLLOW-PRE.
 - Follow-up: save/load with the far record held (separate job).
+- Dry-run passed after the log_match prefix fix. test-audit `--at write`: no J lines. Left: reach WARN step 5
+  (inherited status check after Play), WARN on the `far gate open` require; dry-run made a `game-copy` junction in this
+  worktree (delete the link before removing the worktree).

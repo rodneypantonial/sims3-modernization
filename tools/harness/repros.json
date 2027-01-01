@@ -253041,7 +253041,7 @@
           "all": [
             {
               "path": "",
-              "matches": "^log_match: ts3fixes: clouded-tpgate: far-arrive sim="
+              "matches": "^log_match: clouded-tpgate: far-arrive sim="
             }
           ],
           "everyS": 5,
@@ -275267,7 +275267,7 @@
           "all": [
             {
               "path": "",
-              "matches": "^log_match: ts3fixes: clouded-tpgate: far-arrive sim="
+              "matches": "^log_match: clouded-tpgate: far-arrive sim="
             }
           ],
           "everyS": 5,
@@ -606782,7 +606782,7 @@
           "all": [
             {
               "path": "",
-              "matches": "^log_match: ts3fixes: clouded-tpgate: far-take "
+              "matches": "^log_match: clouded-tpgate: far-take "
             }
           ],
           "everyS": 5,
@@ -606836,7 +606836,7 @@
           "all": [
             {
               "path": "",
-              "matches": "^log_match: ts3fixes: clouded-tpgate: far-arrive "
+              "matches": "^log_match: clouded-tpgate: far-arrive "
             }
           ],
           "everyS": 5,
@@ -606960,17 +606960,17 @@
           "ts3fixes: farsimt4: {{NPC}} rebuilt before approach\nts3fixes: clouded-tpgate: far-take sim={{NPC}} lot=x"
         ]
       },
-      "^log_match: ts3fixes: clouded-tpgate: far-take ": {
+      "^log_match: clouded-tpgate: far-take ": {
         "match": [
-          "log_match: ts3fixes: clouded-tpgate: far-take sim=A B lot=x"
+          "log_match: clouded-tpgate: far-take sim=A B lot=x"
         ],
         "noMatch": [
           "log_match: none"
         ]
       },
-      "^log_match: ts3fixes: clouded-tpgate: far-arrive ": {
+      "^log_match: clouded-tpgate: far-arrive ": {
         "match": [
-          "log_match: ts3fixes: clouded-tpgate: far-arrive sim=A B lot=x"
+          "log_match: clouded-tpgate: far-arrive sim=A B lot=x"
         ],
         "noMatch": [
           "log_match: none"
