@@ -653,6 +653,7 @@ console.log(`recloud wiring: ${WIRING.length} call sites ok, ${WIRING.length} mu
     ['npc cancel: a purge that frees nothing is noted', 'CloudedRecloudNpcCancel.cs', 'sRtNcFullAt = now;', ''],
     ['npc cancel: one Sim lookup per entry', 'CloudedRecloudNpcCancel.cs', 'Sim s = who[c];', 'Sim s = c.S;'],
     ['trip capture: throws age out', 'CloudedRecloudNpcCancel.cs', 'int n = RecloudCore.TrThrew(sTrThrew, key, CbNowUs());', 'int n = RecloudCore.TrThrew(sTrThrew, key, 0);'],
+    ['statics steps: the field scan is sliced, and only a finished list is read', 'CloudedRecloud.cs', 'while ((fields = RcStaticFields(RecloudCore.kSliceBudgetUs)) == null) yield return read;', 'fields = RcStaticFields();'],
     ['npc cancel: a held Sim has a ceiling', 'CloudedRecloudNpcCancel.cs', 'if (!RecloudCore.NpcHeldOver(since, now)) { held++; continue; }', 'held++; continue;'],
     ['tied resume: held time wired', 'CloudedRecloudNpcCancel.cs', 'RecloudCore.TripUnhold(t, sTrHeld, now);', ''],
     ['route cancel: off by switch', 'CloudedRecloudRouteCancel.cs', 'if (!ShortcutOn("cloudedrecloudroutecancel")) return false;', ''],

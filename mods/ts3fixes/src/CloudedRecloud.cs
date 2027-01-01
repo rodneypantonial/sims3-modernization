@@ -1830,7 +1830,9 @@ namespace Ts3Fixes
         {
             Dictionary<Type, List<FieldInfo>> memo = sRcParamMemo;
             int read = 0;
-            List<FieldInfo> fields = RcStaticFields();
+            List<FieldInfo> fields;
+            // the field scan of all types is sliced too (again after a new assembly); null = not finished, never a partial list
+            while ((fields = RcStaticFields(RecloudCore.kSliceBudgetUs)) == null) yield return read;
             foreach (FieldInfo f in fields)
             {
                 if ((++read & 15) == 0) yield return read;
