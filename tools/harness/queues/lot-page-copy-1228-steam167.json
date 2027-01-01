@@ -7,6 +7,7 @@
  "jobs": [
   {
    "id": "page-copy-save-steam167",
+   "offOnPurpose": { "cloudedrecloudauto": "marks and damages the page files of lot 0x6C11001CBF267060 as saved; a trigger take-out would write more pages into the same save copy" },
    "asi": "game-copy/ts3native.asi.lotpagecopy1228b",
    "iniBase": "game-copy/ts3native.ini.damaged-page-repro-1228",
    "fixesPackage": "game-copy/ts3fixes.package.copy-first-save-1227",
@@ -41,6 +42,7 @@
   },
   {
    "id": "page-copy-hdr-steam167",
+   "offOnPurpose": { "cloudedrecloudauto": "damages the page header of lot 0x6C11001CBF267060 and reads the copy made at the next load; the lots out must be the ones the job put out" },
    "asi": "game-copy/ts3native.asi.lotpagecopy1228b",
    "iniBase": "game-copy/ts3native.ini.damaged-page-repro-1228",
    "fixesPackage": "game-copy/ts3fixes.package.copy-first-save-1227",

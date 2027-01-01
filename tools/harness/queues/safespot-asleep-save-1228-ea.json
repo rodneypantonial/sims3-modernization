@@ -1,5 +1,5 @@
 {
-  "note": "SafeSpot save during a held route check, EA 1.69, safespot-asleep-1228 package (docs/1016). HOLLOW when no holding line or routable_waiting 0. released 2 = once after the save, once from the loaded stack: the hold was not active at the save. No hitch arm (not designed).",
+  "note": "DO NOT RUN: replaced by job safespot-asleep-save-ea in release-4-saveown-ea (this queue pins the old ini copyfirst1227-ea169-eacrash). SafeSpot save during a held route check, EA 1.69, safespot-asleep-1228 package (docs/1016). HOLLOW when no holding line or routable_waiting 0. released 2 = once after the save, once from the loaded stack: the hold was not active at the save. No hitch arm (not designed).",
   "gateBranch": "bugfix/safespot-asleep-save-1228",
   "rewind": "off",
   "rewindReason": "one job, own load",

@@ -1,6 +1,9 @@
 {
- "note": "Save matrix for this branch (CloudedSaveAll.cs, DesimSave.cs) on the census queue r4 builds. One clouded lot is put out, every save must hold it, then reloads compare households, Sims, lots and objects. The lot resident list is info only (this ts3agent build lists no residents). Saves get new Matrix-* names; Baseline saves are only read.",
+ "note": "DO NOT RUN: same two jobs as clouding-savematrix-frozen-requeue-quiet-town-1231, older builds. Save matrix for this branch (CloudedSaveAll.cs, DesimSave.cs) on the census queue r4 builds. One clouded lot is put out, every save must hold it, then reloads compare households, Sims, lots and objects. The lot resident list is info only (this ts3agent build lists no residents). Saves get new Matrix-* names; Baseline saves are only read.",
  "gateBranch": "bugfix/recloud-frozen-timeout-1229",
+ "offOnPurpose": {
+  "cloudedrecloudauto": "the job forces one lot out with --recloud-first and compares lot objects after every load; a trigger take-out would cloud lots the census does not expect. The shipped trigger is proven by release-matrix-bp-trip-ea"
+ },
  "rewind": "off",
  "rewindReason": "each job runs save-matrix.ts from a fresh load of its baseline save",
  "stopQueueOnFail": true,

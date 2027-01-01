@@ -7,6 +7,7 @@
  "jobs": [
   {
    "id": "lot-repair-save-mid-steam167",
+   "offOnPurpose": { "cloudedrecloudauto": "saves while the page check of lot 0x6C11001CBF267060 is frozen; a trigger take-out would add its own page work to that save flush" },
    "asi": "game-copy/ts3native.asi.lot-repair-page-1228",
    "iniBase": "game-copy/ts3native.ini.lot-repair-page-1228",
    "fixesPackage": "game-copy/ts3fixes.package.lot-repair-page-1228",

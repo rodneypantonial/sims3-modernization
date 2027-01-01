@@ -2003,11 +2003,14 @@ export function keepLoadLog(log: string, prefix: string, before: string | undefi
   return f;
 }
 // save-matrix.ts --path-loads: how many of the expected saves were loaded back; fewer, or no path save at all, is a FAIL
+// A path save made with no lot out (travel-away, travel-home when no lot was free) tests nothing: named, and a FAIL as well.
 // mutant: ["a path save not loaded passes","ran.length < sides.length","false"]
-export function pathLoadsLine(matrix: unknown, sides: string[], ran: string[]): string[] {
+// mutant: ["a path save with no clouded lot passes","|| bare.length > 0","|| false"]
+export function pathLoadsLine(matrix: unknown, sides: string[], ran: string[], pend: any): string[] {
   if (!Array.isArray(matrix) || !matrix.includes('--path-loads')) return [];
-  const bad = ran.length < sides.length || !sides.some(s => s.startsWith('path-'));
-  return [`${bad ? 'FAIL: hollow repro: ' : ''}path-loads: ${ran.length} of ${sides.length} saves reloaded${bad ? `, not: ${sides.filter(s => !ran.includes(s)).join(', ') || 'no path save listed'}` : ''}`];
+  const paths = sides.filter(s => s.startsWith('path-')), bare = paths.filter(s => pend[s]?.save && !pend[s].cloud?.lot);
+  const short = ran.length < sides.length || !paths.length, bad = short || bare.length > 0;
+  return [`${bad ? 'FAIL: hollow repro: ' : ''}path-loads: ${ran.length} of ${sides.length} saves reloaded${short ? `, not: ${sides.filter(s => !ran.includes(s)).join(', ') || 'no path save listed'}` : ''}${bare.length ? `; no clouded lot: ${bare.map(s => s.slice(5)).join(', ')}` : ''}`];
 }
 export function reloadLoad(pend: any, side: string): { name: string } | { hollow: string } {
   const name = String(pend[side]?.load ?? pend[side]?.save ?? '');
@@ -3180,14 +3183,17 @@ assert.throws(() => parseQueue([{ ...pj('n'), memAtLoad: 'yes' }]), /memAtLoad/)
     assert.deepEqual(reloadLoad({ held: { load: 'a' } }, 'held'), { name: 'a' });
     assert.match((reloadLoad({}, 'held-check') as { hollow: string }).hollow, /^FAIL: hollow repro: reload held-check: /);
     assert.throws(() => reloadLoad({}, 'off'), /no off save/);
-    { const m = ['--path-loads'], sides = ['on', 'off', 'path-overwrite'];
+    { const m = ['--path-loads'], sides = ['on', 'off', 'path-overwrite'], lot = { save: 'a', cloud: { lot: '0x1' } }, pend = { 'path-overwrite': lot };
       assert.deepEqual(reloadCheckArgs('path-overwrite', m), ['--reload-check', '--extra', 'path-overwrite']);
       assert.ok(isFail((reloadLoad({ 'path-overwrite': { save: '' } }, 'path-overwrite') as { hollow: string }).hollow));
-      assert.deepEqual(pathLoadsLine(m, sides, sides), ['path-loads: 3 of 3 saves reloaded']);
-      const short = pathLoadsLine(m, sides, ['on', 'off'])[0];
+      assert.deepEqual(pathLoadsLine(m, sides, sides, pend), ['path-loads: 3 of 3 saves reloaded']);
+      const short = pathLoadsLine(m, sides, ['on', 'off'], pend)[0];
       assert.ok(isFail(short)); assert.match(short, /2 of 3 saves reloaded, not: path-overwrite$/);
-      assert.ok(isFail(pathLoadsLine(m, ['on', 'off'], ['on', 'off'])[0]), 'no path save listed');
-      assert.deepEqual(pathLoadsLine([], sides, ['on']), []); }
+      assert.ok(isFail(pathLoadsLine(m, ['on', 'off'], ['on', 'off'], {})[0]), 'no path save listed');
+      const two = [...sides, 'path-travel-away'];
+      assert.deepEqual(pathLoadsLine(m, two, two, { ...pend, 'path-travel-away': { save: 'b' } }), ['FAIL: hollow repro: path-loads: 4 of 4 saves reloaded; no clouded lot: travel-away']);
+      assert.deepEqual(pathLoadsLine(m, two, two, { ...pend, 'path-travel-away': lot }), ['path-loads: 4 of 4 saves reloaded']);
+      assert.deepEqual(pathLoadsLine([], sides, ['on'], pend), []); }
     { const d = mkdtempSync(join(tmpdir(), 'test-release-matrix-1231-')), src = join(d, 'ts3native.log');
       writeFileSync(src, 'ON load');
       assert.equal(keepLoadLog(src, join(d, 'job'), undefined), undefined, 'the first load has none before it');
@@ -5540,7 +5546,7 @@ for (const [n, j] of jobs.entries()) {
           // a failed ON load still gets its OFF load (evidence; reloadFinal keeps the FAIL)
           if (rc.code !== 0 || rc.timedOut) { row.timedOut ||= rc.timedOut; if (rc.timedOut || !/\breload: PENDING/.test(rc.out)) { missing.push(...skippedLoads(sides, side)); break; } }
         }
-        missing.push(...pathLoadsLine(j.run.matrix, sides, rcs.map(x => x.side)));
+        missing.push(...pathLoadsLine(j.run.matrix, sides, rcs.map(x => x.side), pend));
         const fin = reloadFinal(row.verdict, row.exitCode, rcs); // the final reload result decides, not the first run's PENDING
         row.verdict = [...fin.verdict, ...missing]; row.exitCode = fin.exitCode || (missing.some(isFail) ? 1 : 0);
       }

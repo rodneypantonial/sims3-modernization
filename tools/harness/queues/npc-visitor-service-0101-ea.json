@@ -1,0 +1,125 @@
+{
+  "note": "NOT RUN. Repin first (final-repin-1231.js). Burglar, repo man and service Sims on a far lot. Stress: the spawn and the service orders are forced. The switches ship off: the repro turns them on and reads them back.",
+  "gateBranch": "fold/clouding-final-1231",
+  "agentPackage": "OPEN",
+  "rewind": "off",
+  "rewindReason": "each job starts a new game",
+  "independentJobs": true,
+  "regexCases": {
+    "other-sims: type=\\S+ sim=.+ act=settle ": {
+      "match": [
+        "ts3fixes: other-sims: type=visitor.burglar sim=A B id=1F lot=6C act=settle why=returns"
+      ],
+      "noMatch": [
+        "ts3fixes: other-sims: type=visitor.burglar sim=A B id=1F lot=6C act=hold why=x"
+      ]
+    },
+    "other-sims: type=\\S+ sim=.+ act=left ": {
+      "match": [
+        "ts3fixes: other-sims: type=service.maid sim=A B id=1F lot=6C act=left why=body gone"
+      ],
+      "noMatch": [
+        "ts3fixes: other-sims: type=service.maid sim=A B id=1F lot=6C act=failed why=timeout"
+      ]
+    },
+    "^FAIL\\b": {
+      "match": [
+        "FAIL x"
+      ],
+      "noMatch": [
+        "ts3fixes: FAILx"
+      ]
+    },
+    "clouded: native fault": {
+      "match": [
+        "clouded: native fault at 0x1"
+      ],
+      "noMatch": [
+        "clouded: native ok"
+      ]
+    },
+    "clouded: fault in": {
+      "match": [
+        "clouded: fault in x"
+      ],
+      "noMatch": [
+        "clouded: page in x"
+      ]
+    },
+    "cloudedborn: .* threw": {
+      "match": [
+        "ts3fixes: cloudedborn: fill threw X"
+      ],
+      "noMatch": [
+        "ts3fixes: cloudedborn: status left 0"
+      ]
+    }
+  },
+  "jobs": [
+    {
+      "releaseDefaults": true,
+      "recloudAuto": true,
+      "noiseCheck": false,
+      "scriptErrorsMax": 0,
+      "logForbid": {
+        "^FAIL\\b": 0,
+        "clouded: native fault": 0,
+        "clouded: fault in": 0,
+        "cloudedborn: .* threw": 0
+      },
+      "id": "npctrip-osvisitor",
+      "note": "CORRECTNESS. stress: forced service request on an NPC lot: one burglar, one repo man: settled by the mod, lot clouds. The repro turns kCloudedOtherSims, kCloudedOtherSimsOwnPass and kCloudedOsVisitors on; they are off in the source defaults.",
+      "save": "menu",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "ini": {
+        "Clouded.Verbose": 1
+      },
+      "run": {
+        "repro": "npctrip-osvisitor-sv"
+      },
+      "timeoutMin": 86,
+      "asi": "OPEN",
+      "iniBase": "OPEN",
+      "fixesPackage": "OPEN",
+      "agentPackage": "OPEN",
+      "logRequire": {
+        "other-sims: type=\\S+ sim=.+ act=settle ": 2
+      }
+    },
+    {
+      "releaseDefaults": true,
+      "recloudAuto": true,
+      "noiseCheck": false,
+      "scriptErrorsMax": 0,
+      "logForbid": {
+        "^FAIL\\b": 0,
+        "clouded: native fault": 0,
+        "clouded: fault in": 0,
+        "cloudedborn: .* threw": 0
+      },
+      "id": "npctrip-service-1",
+      "note": "CORRECTNESS. three workers (forced place) removed from a far lot, lot clouds; household orders bring workers (same one: soft). The repro turns kCloudedOtherSims and kCloudedOtherSimsOwnPass on.",
+      "save": "menu",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "ini": {
+        "Clouded.Verbose": 1
+      },
+      "run": {
+        "repro": "npctrip-service-sv"
+      },
+      "timeoutMin": 116,
+      "asi": "OPEN",
+      "iniBase": "OPEN",
+      "fixesPackage": "OPEN",
+      "agentPackage": "OPEN",
+      "logRequire": {
+        "other-sims: type=\\S+ sim=.+ act=left ": 3
+      }
+    }
+  ],
+  "edition": "ea"
+}

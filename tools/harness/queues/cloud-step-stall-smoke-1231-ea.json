@@ -1,80 +1,89 @@
 {
- "note": "clouding step limit smoke (WRITTEN, NOT RUN, PIN FIRST): no registered ts3fixes build has the step timer yet, so set fixesPackage on both jobs to this branch's EA build before arming. About 15 min. Job 1: the harness stall is caught (the only FAIL allowed). Job 2: control, summary line and no stall step.",
- "edition": "ea",
- "agentPackage": "game-copy/ts3agent.package.clfinal1231d-ea169",
- "gateBranch": "feature/clouding-steplimit-1231",
- "rewind": "off",
- "rewindReason": "two jobs from the baseline save",
- "regexCases": {
-  "clouding-step: ms=[0-9.]+ path=repro .*state=play": {
-   "match": [
-    "ts3fixes: clouding-step: ms=250.5 path=repro lot=0x0000000000000000 objects=0 state=play inner=- inner-ms=0.0"
-   ],
-   "noMatch": [
-    "ts3fixes: clouding-step: ms=250.5 path=repro lot=0x0000000000000000 objects=0 state=load inner=- inner-ms=0.0",
-    "ts3fixes: clouding-step: ms=250.5 path=cb-step lot=0x0000000000000000 objects=0 state=play inner=- inner-ms=0.0"
-   ]
+  "note": "clouding step limit smoke (WRITTEN, NOT RUN, PIN FIRST): no registered ts3fixes build has the step timer yet, so set fixesPackage on both jobs to this branch's EA build before arming. About 15 min. Job 1: the harness stall is caught (the only FAIL allowed). Job 2: control, summary line and no stall step.",
+  "edition": "ea",
+  "agentPackage": "game-copy/ts3agent.package.clfinal1231d-ea169",
+  "gateBranch": "feature/clouding-steplimit-1231",
+  "rewind": "off",
+  "rewindReason": "two jobs from the baseline save",
+  "regexCases": {
+    "clouding-step: ms=[0-9.]+ path=repro .*state=play": {
+      "match": [
+        "ts3fixes: clouding-step: ms=250.5 path=repro lot=0x0000000000000000 objects=0 state=play inner=- inner-ms=0.0"
+      ],
+      "noMatch": [
+        "ts3fixes: clouding-step: ms=250.5 path=repro lot=0x0000000000000000 objects=0 state=load inner=- inner-ms=0.0",
+        "ts3fixes: clouding-step: ms=250.5 path=cb-step lot=0x0000000000000000 objects=0 state=play inner=- inner-ms=0.0"
+      ]
+    },
+    "clouding-step summary: ": {
+      "match": [
+        "ts3fixes: clouding-step summary: at=quit over50=1 yielded=0 repro=250.5"
+      ],
+      "noMatch": [
+        "ts3fixes: clouding-step: ms=250.5 path=repro lot=0x0000000000000000 objects=0 state=play inner=- inner-ms=0.0"
+      ]
+    },
+    "recloud-auto: start lot=": {
+      "match": [
+        "ts3fixes: recloud-auto: start lot=0x6C11001CBF267060 "
+      ],
+      "noMatch": [
+        "ts3fixes: recloud-auto: pre-refused lot=0x6C11001CBF267060 "
+      ]
+    }
   },
-  "clouding-step summary: ": {
-   "match": [
-    "ts3fixes: clouding-step summary: at=quit over50=1 yielded=0 repro=250.5"
-   ],
-   "noMatch": [
-    "ts3fixes: clouding-step: ms=250.5 path=repro lot=0x0000000000000000 objects=0 state=play inner=- inner-ms=0.0"
-   ]
-  }
- },
- "jobs": [
-  {
-   "id": "cloud-step-stall-1231",
-   "note": "[est 8 min] Pass: the step verdict FAILs on the repro path and nothing else fails.",
-   "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
-   "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
-   "releaseDefaults": true,
-   "recloudAuto": true,
-   "noiseCheck": false,
-   "callSites": false,
-   "gameArgs": [
-    "-disablestoryprogression"
-   ],
-   "save": "Baseline-SV-Spring",
-   "scriptErrorsMax": 0,
-   "run": {
-    "repro": "cloud-step-stall"
-   },
-   "timeoutMin": 30,
-   "logRequire": {
-    "clouding-step: ms=[0-9.]+ path=repro .*state=play": 1,
-    "clouding-step summary: ": 1
-   },
-   "expectFail": true,
-   "expectFailSeen": "clouding-step: ms=[0-9.]+ path=repro .*state=play",
-   "expectFailOnly": "^FAIL: clouding step in play over 200 ms: repro [0-9.]+ ms \\(play\\)$"
-  },
-  {
-   "id": "cloud-step-quiet-1231",
-   "note": "[est 8 min] Control. Pass: summary line, no clouding step over 200 ms in play.",
-   "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
-   "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
-   "releaseDefaults": true,
-   "recloudAuto": true,
-   "noiseCheck": false,
-   "callSites": false,
-   "gameArgs": [
-    "-disablestoryprogression"
-   ],
-   "save": "Baseline-SV-Spring",
-   "scriptErrorsMax": 0,
-   "run": {
-    "repro": "cloud-step-quiet"
-   },
-   "timeoutMin": 30,
-   "logRequire": {
-    "clouding-step summary: ": 1
-   },
-   "logForbid": {
-    "clouding-step: ms=[0-9.]+ path=repro .*state=play": 0
-   }
-  }
- ]
+  "jobs": [
+    {
+      "id": "cloud-step-stall-1231",
+      "note": "[est 8 min] Pass: the step verdict FAILs on the repro path and nothing else fails.",
+      "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
+      "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
+      "releaseDefaults": true,
+      "recloudAuto": true,
+      "noiseCheck": false,
+      "callSites": false,
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "save": "Baseline-SV-Spring",
+      "scriptErrorsMax": 0,
+      "run": {
+        "repro": "cloud-step-stall"
+      },
+      "timeoutMin": 30,
+      "logRequire": {
+        "clouding-step: ms=[0-9.]+ path=repro .*state=play": 1,
+        "clouding-step summary: ": 1
+      },
+      "expectFail": true,
+      "expectFailSeen": "clouding-step: ms=[0-9.]+ path=repro .*state=play",
+      "expectFailOnly": "^FAIL: clouding step in play over 200 ms: repro [0-9.]+ ms \\(play\\)$"
+    },
+    {
+      "id": "cloud-step-quiet-1231",
+      "note": "[est 15 min] Control. Pass: the trigger clouds a lot, summary line, no clouding step over 200 ms in play.",
+      "asi": "game-copy/ts3native.asi.clfinal1231d-ea169",
+      "iniBase": "game-copy/ts3native.ini.clfinal1231d-ea169",
+      "releaseDefaults": true,
+      "recloudAuto": true,
+      "noiseCheck": false,
+      "callSites": false,
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "save": "Baseline-SV-Spring",
+      "scriptErrorsMax": 0,
+      "run": {
+        "repro": "cloud-step-quiet"
+      },
+      "timeoutMin": 30,
+      "logRequire": {
+        "clouding-step summary: ": 1,
+        "recloud-auto: start lot=": 1
+      },
+      "logForbid": {
+        "clouding-step: ms=[0-9.]+ path=repro .*state=play": 0
+      }
+    }
+  ]
 }

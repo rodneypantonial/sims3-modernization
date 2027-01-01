@@ -1,5 +1,5 @@
 {
- "note": "Release blocker: does our load lose a mop Jig, or is it already missing from the save? The rerun5 X2 save (Matrix-NewDowntownWorld-run-1) is gone, so: force a mop, save mid-mop with Born=0, then load that save twice per arm and look the Jig id up. Read: present only with born0 = our load loses it; absent in all = lost at the save side or by EA. Lookup jobs PASS on a valid lookup, whatever the answer. Lookup jobs run paused and plan no route: noRoutes; RouteAsync stays on (read back by logRequire).",
+ "note": "REPIN BEFORE THE RUN to the final Steam set (the pins are 1230 Steam builds). Release blocker: does our load lose a mop Jig, or is it already missing from the save? The rerun5 X2 save (Matrix-NewDowntownWorld-run-1) is gone, so: force a mop, save mid-mop with Born=0, then load that save twice per arm and look the Jig id up. Read: present only with born0 = our load loses it; absent in all = lost at the save side or by EA. Lookup jobs PASS on a valid lookup, whatever the answer. Lookup jobs run paused and plan no route: noRoutes; RouteAsync stays on (read back by logRequire).",
  "gateBranch": "bugfix/jig-reload-ab-1231",
  "rewind": "off",
  "rewindReason": "each job is a fresh load of one save",
