@@ -41,3 +41,12 @@ Branch `merge/pagewriter-release-0101` (C:\ts3wt\pw-join-0101). The writer's def
 - Native selftest, EA 1.69: first run stopped at the same assert and was NOT rerun.
 - `selftest-all.ts --full` (TIMING) and `gate-check.ts` were not part of the last check set.
 - Logs: `probe-out/checks-0101/`.
+
+## First batch of review fixes (2027-01-01)
+- `57cd41abf8`: bugfix/svlock-selftest-0101 (15cc69232e), native selftest only.
+- `809039a787`: bugfix/pw-review-managed-0101 (23a52c209a): NPC cancel table, statics scan budget, trip failure count.
+- `584a8488b4`: bugfix/pw-open-detach-0101 (6e6649f5b5): page writer open sliced. No merge conflict. The branch had turned `CloudedPwCheckCore.cs` into CRLF as a whole; the merge commit restores LF (two lines keep their CR, as before).
+- Follow-up commit: three `pwcheck` managed mutant anchors follow the new `Gate(..., tasks)` signature.
+- Green: ts3fixes and ts3agent on EA 1.69 and Steam 1.67; with mutants pagewriter run.ts and adapter.ts, pwcheck `--mutate --managed` (144 of 144; one "does not build" in the full run passed alone, cause not looked at), recloudtrigger, recloudwriteslice; fix-repro-check, fixes-require. Logs: `probe-out/checks-0101c/`.
+- Waits for the second batch, NOT run here: recloud, cloudedcensus, householdexempt, native selftest. Also not run: pwcheck native mutants, selftest-all, gate-check, game runs.
+- Second batch (bugfix/rabbithole-reset-household-0101 910b396391, bugfix/pw-seed-slices-0101 6f1508801f, bugfix/pw-review-native-0101 ef847ecbdc): `git merge-tree`, one by one and stacked in that order, shows no conflict. bugfix/ciwalk-household-0101 (Alienware) not checked.
