@@ -1820,7 +1820,7 @@ Separate struct of `LONG`, not versioned (`[EaCrashFixes] VbFreeDelayMs` / `VbOw
 
 ## ts3native `ts3native_floorowner` export (`FloorOwnerCounters` in `native/ts3native/floorowner.h`)
 
-Separate struct of `LONG`, not versioned (`[EaCrashFixes] FloorOwnerScrub`). Append fields at the end only: `on`, `clear`, `reload`, `single`, `staleDraws`, `scrubs`, `other`, `liveHw`, `pastDraws`.
+Separate struct of `LONG`, not versioned (`[EaCrashFixes] FloorOwnerScrub`). Append fields at the end only: `on`, `clear`, `reload`, `single`, `staleDraws`, `scrubs`, `other`, `liveHw`, `pastDraws`, `us` (total scrub time in microseconds, calls = `scrubs`), `maxUs` (longest scrub). Default of the switch: 1 on Steam 1.67, 0 on EA 1.69.
 
 ## ts3native `ts3native_floorfreed` export (`FloorFreedCounters` in `native/ts3native/floorowner.h`)
 

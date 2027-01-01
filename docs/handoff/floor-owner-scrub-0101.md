@@ -1,6 +1,13 @@
 # floor-owner-scrub-0101: Build mode floor draw crash (release blocker)
 
-Branch `bugfix/floor-owner-delay-0101` (from buildmode-decl-crash-1231). Status: built, offline tests only, not run in game.
+Branch `bugfix/floor-owner-delay-0101` (from buildmode-decl-crash-1231). Status: default 1 on Steam 1.67, 0 on EA 1.69, inactive on retail.
+
+Steam game run: PASS. Jobs `bmcrash-recloud-fix-0101` and `bmcrash-norecloud-fix-0101`, 30/30 build mode rounds each, 0 new script errors. The result
+file `docs/data/results/2026-12-31-queue-floor-owner-scrub-0101.md` and the counters are in commit e12102561e (branch `dev/feature/clouding-mem-0101`),
+not in this branch. The fix acted: 656 and 1800 stale draws skipped, about 18000 entries removed at map clears in each job. "0 hits" is the detector:
+no freed owner was drawn. Without the fix the control crashed in round 6 and round 1. The run used build 42e9c01f0d, not the merged build.
+Not proven: unchanged floors (one camera and level) and the memory growth seen in the run.
+EA 1.69: no game proof. The control job is reported HOLLOW (status log, no result file found); no rerun without Apex.
 
 ## Cause [verified disasm, Steam 1.67]
 The floor geometry's draw lists +0x2E0 (draw 0xA851F0, by index) and +0x268 (draw 0xA85E40) hold the owners of maps
@@ -19,7 +26,7 @@ only BuildDrawList 0xA8A490 and its filler refill them.
 - c: remove the stale entries (not delay): a delay only moves the crash to a list left stale over 2 s, and an owner zeroed
   for the ring would still be drawn through +0x268. With no list entry left nothing holds the pointer, so no delay layer.
 
-## Fix: `[EaCrashFixes] FloorOwnerScrub` (default 0), `native/ts3native/floorowner.h`
+## Fix: `[EaCrashFixes] FloorOwnerScrub` (default 1 on Steam 1.67, 0 on EA 1.69; total and maximum scrub time in the counter line), `native/ts3native/floorowner.h`
 Both control crashes have 0xA852ED on the raw stack scan, which per the call-site table of the RE means the +0x2E0 list
 [inferred: raw stack scan, not an unwound stack].
 
@@ -142,7 +149,7 @@ Refill after each path:
 ## Risks
 - Known limit [inferred]: a new owner allocated at a freed address before the scrub keeps the stale list entry, which then
   points at a live owner (possibly a wrong tile, no use-after-free).
-- Not run in game. Walks EA's map layout (+4 buckets, +8 count, +0xC size, node +8 / +0x10).
+- Run in game on Steam 1.67 only. Walks EA's map layout (+4 buckets, +8 count, +0xC size, node +8 / +0x10).
 - A free path not found by the rel32 scan of the two free calls would not be covered.
 - Existing, not fixed: aliases freed by the map clear stay in VbOwnerDelay's alias table until their wrapper is released.
 

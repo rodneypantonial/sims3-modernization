@@ -1,0 +1,157 @@
+{
+ "note": "Save matrix for this branch (CloudedSaveAll.cs, DesimSave.cs) on the census queue r4 builds. One clouded lot is put out, every save must hold it, then reloads compare households, Sims, lots and objects. The lot resident list is info only (this ts3agent build lists no residents). Saves get new Matrix-* names; Baseline saves are only read.",
+ "gateBranch": "bugfix/recloud-frozen-timeout-1229",
+ "rewind": "off",
+ "rewindReason": "each job runs save-matrix.ts from a fresh load of its baseline save",
+ "stopQueueOnFail": true,
+ "agentPackage": "game-copy/ts3agent.package.cvl-census-r4-1229",
+ "jobs": [
+  {
+   "id": "smoke-savematrix-recloud-frozen-1229",
+   "note": "[est 10 min] SMOKE, case reload only.",
+   "asi": "game-copy/ts3native.asi.cvl-census-r4-1229",
+   "iniBase": "game-copy/ts3native.ini.cvl-census-r4-1229",
+   "pinReason": "save matrix measures build recloud-frozen-timeout-1229; the frozen requeue lane ((retry) requeue, 10 s wait, Sim-check budget after the scan) is not measured by it",
+   "fixesPackage": "game-copy/ts3fixes.package.recloud-frozen-timeout-1229",
+   "releaseDefaults": true,
+   "save": "Baseline-BP-Spring",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "noiseCheck": false,
+   "rewind": false,
+   "ini": {
+    "Clouded.Born": 1,
+    "UserDiag.LinesPerPrefix": 8000
+   },
+   "saveMatrix": {
+    "fixes": "shipped"
+   },
+   "scriptErrorsMax": 0,
+   "logRequire": {
+    "recloud save keep lot=0x[0-9A-F]{16} ": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
+    "^ts3native 0[.]36[.]376-followfold1224b ": 1
+   },
+   "logForbid": {
+    "^FAIL\\b": 0,
+    "^ts3fixes: (desimsave|directsave): .* refused [1-9]": 0,
+    "^ts3fixes: .*(save refused|save-guard: refused once)": 0
+   },
+   "run": {
+    "matrix": [
+     "--recloud-first",
+     "--cases",
+     "reload"
+    ]
+   },
+   "timeoutMin": 40
+  },
+  {
+   "id": "bp-savematrix-recloud-frozen-1229",
+   "note": "[est 45 min] all cases and travel, then the reloads.",
+   "asi": "game-copy/ts3native.asi.cvl-census-r4-1229",
+   "iniBase": "game-copy/ts3native.ini.cvl-census-r4-1229",
+   "pinReason": "save matrix measures build recloud-frozen-timeout-1229; the frozen requeue lane ((retry) requeue, 10 s wait, Sim-check budget after the scan) is not measured by it",
+   "fixesPackage": "game-copy/ts3fixes.package.recloud-frozen-timeout-1229",
+   "releaseDefaults": true,
+   "save": "Baseline-BP-Spring",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "noiseCheck": false,
+   "rewind": false,
+   "ini": {
+    "Clouded.Born": 1,
+    "UserDiag.LinesPerPrefix": 8000
+   },
+   "saveMatrix": {
+    "fixes": "shipped"
+   },
+   "scriptErrorsMax": 0,
+   "logRequire": {
+    "^ts3fixes: desimsave: held [1-9][0-9]* made [1-9][0-9]* refused 0 simless-by-us 0 kind=save ": 1,
+    "recloud save keep lot=0x[0-9A-F]{16} ": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
+    "^ts3native 0[.]36[.]376-followfold1224b ": 1
+   },
+   "logForbid": {
+    "^FAIL\\b": 0,
+    "^ts3fixes: (desimsave|directsave): .* refused [1-9]": 0,
+    "^ts3fixes: .*(save refused|save-guard: refused once)": 0
+   },
+   "run": {
+    "matrix": [
+     "--recloud-first",
+     "--travel", "--path-loads"
+    ]
+   },
+   "timeoutMin": 120
+  }
+ ],
+ "regexCases": {
+  "^ts3fixes: desimsave: held [1-9][0-9]* made [1-9][0-9]* refused 0 simless-by-us 0 kind=save ": {
+   "match": [
+    "ts3fixes: desimsave: held 1 made 1 refused 0 simless-by-us 0 kind=save placeholders-left=0 not-ours scope=0"
+   ],
+   "noMatch": [
+    "ts3fixes: desimsave: held 0 made 0 refused 0 simless-by-us 0 kind=save placeholders-left=0",
+    "ts3fixes: desimsave: held 2 made 1 refused 1 simless-by-us 0 kind=save placeholders-left=0"
+   ]
+  },
+  "recloud save keep lot=0x[0-9A-F]{16} ": {
+   "match": [
+    "ts3fixes: recloud save keep lot=0x6C11001BA64BDAF0 state=1 same=1"
+   ],
+   "noMatch": [
+    "ts3fixes: recloud save page-in lot=0x6C11001BA64BDAF0 threw X"
+   ]
+  },
+  "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
+   "match": [
+    "ts3fixes: settings on: kA, kCloudedBorn, kZ"
+   ],
+   "noMatch": [
+    "ts3fixes: settings on: kCloudedBornUrns",
+    "ts3fixes: settings off: kCloudedBorn"
+   ]
+  },
+  "^ts3native 0[.]36[.]376-followfold1224b ": {
+   "match": [
+    "ts3native 0.36.376-followfold1224b 2026-12-24 00:00:00"
+   ],
+   "noMatch": [
+    "ts3native 0.0.0 2026-12-24 00:00:00"
+   ]
+  },
+  "^FAIL\\b": {
+   "match": [
+    "FAIL uaf check: ring (err 8)"
+   ],
+   "noMatch": [
+    "FAILED to open x",
+    "SKIP uaf check: x"
+   ]
+  },
+  "^ts3fixes: (desimsave|directsave): .* refused [1-9]": {
+   "match": [
+    "ts3fixes: desimsave: held 2 made 1 refused 1 simless-by-us 0 kind=save placeholders-left=0",
+    "ts3fixes: directsave: held 1 direct 0 fallback 0 refused 1 ms 1.0"
+   ],
+   "noMatch": [
+    "ts3fixes: desimsave: held 1 made 1 refused 0 simless-by-us 0 kind=save placeholders-left=0",
+    "ts3fixes: cloudedsaveload: mark source=save lots=0 vacant=0 refused 2 x"
+   ]
+  },
+  "^ts3fixes: .*(save refused|save-guard: refused once)": {
+   "match": [
+    "ts3fixes: bornurn: save refused, not attached 1 parked urns",
+    "ts3fixes: save-guard: refused once, no full copy could be armed kind=save"
+   ],
+   "noMatch": [
+    "ts3fixes: save-guard: kind=travel (travel or town move: not refused)",
+    "ts3fixes: save-guard: this save is written without its full copy, with a warning, not refused (kind=save)"
+   ]
+  }
+ }
+}

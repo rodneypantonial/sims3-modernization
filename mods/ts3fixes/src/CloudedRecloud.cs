@@ -1208,8 +1208,8 @@ namespace Ts3Fixes
             {
                 if (x.S == null || !RecloudCore.RouteCancelsKeeper(x.Household, UhOn()) || sRcRouteCancel.ContainsKey(x.S) || !DhKeeps(x.S)) continue;
                 bool ok = false;
-                if (x.S.InteractionQueue != null && !TrCapture(x.S, lot.LotId)) continue;
-                try { if (x.S.InteractionQueue != null) { x.S.InteractionQueue.CancelAllInteractions(); ok = true; } } catch (Exception) { }
+                if (x.S.InteractionQueue != null && (TrHeld(x.S, lot.LotId) || !TrCapture(x.S, lot.LotId))) continue;
+                try { if (x.S.InteractionQueue != null) { x.S.InteractionQueue.CancelAllInteractions(); ok = true; } } catch (Exception) { TrForget(x.S); }
                 sRcRouteCancel[x.S] = CbNowUs();
                 PatchCounters()[kRcRouteCancelled]++;
                 DiagLine("recloud route-cancel-early lot=0x" + lot.LotId.ToString("X16") + " sim=" + RcSimName(x.S) + " route=" + (x.Reach ? "reach" : "near") + " scope=npc cancel=" + (ok ? "ea" : "none"));
@@ -1255,8 +1255,8 @@ namespace Ts3Fixes
                 if (st == RecloudCore.kRtCancel)
                 {
                     bool ok = false;
-                    if (x.S.InteractionQueue != null && !TrCapture(x.S, lot.LotId)) continue;   // counted in wait
-                    try { if (x.S.InteractionQueue != null) { x.S.InteractionQueue.CancelAllInteractions(); ok = true; } } catch (Exception) { }
+                    if (x.S.InteractionQueue != null && (TrHeld(x.S, lot.LotId) || !TrCapture(x.S, lot.LotId))) continue;   // counted in wait
+                    try { if (x.S.InteractionQueue != null) { x.S.InteractionQueue.CancelAllInteractions(); ok = true; } } catch (Exception) { TrForget(x.S); }
                     sRcRouteCancel[x.S] = CbNowUs();
                     DiagLine("recloud route-cancel" + at + who + " scope=npc cancel=" + (ok ? "ea" : "none"));
                 }
@@ -3753,6 +3753,7 @@ namespace Ts3Fixes
             if (op.StartsWith("recloud-stereo:")) return RcStereoOp(op.Substring(15));   // docs/405 §33 (test only)
             if (op.StartsWith("recloud-dirty:")) return FpoDirtyOp(op.Substring(14));   // docs/399 S5: marks a lot dirty (test only)
             if (op.StartsWith("recloud-guard:")) return MgTestOp(op.Substring(14));   // docs/402: an outside write while the lot is frozen
+            if (op.StartsWith("recloud-tmo:")) return FpoTmoOp(op.Substring(12));   // test only: one forced frozen-timeout
             if (op.StartsWith("recloud-farrive:")) return FpoArriveOp(op.Substring(16));   // docs/399 S4: a Sim is sent to the lot while it is frozen
             // docs/370 §205 harness: a sliced drop stops after its first slice until the world quit (a save still flushes it)
             if (op == "recloud-gaphold") { sRcGapHold = true; return "recloud: gaphold on"; }
@@ -3913,6 +3914,7 @@ namespace Ts3Fixes
             if (r != null && r.Contains(" in flight")) UhRefused(CloudedLimits.LimitLot(op, r), r, true);   // the wait is over: final
             if (r != null && r.Contains(" in flight")) LimitHit("queued-take-out", CloudedLimits.LimitLot(op, r), waited / 1000, CloudedLimits.kRetryMs, "refused");   // AW33: the op's lot (was the trigger's pending lot, 0 for any other job)
             sRcRetryAt = 0;
+            FpoTmoNpc(op);
             sRcRouteCancel.Clear(); sRcRouteFaded.Clear();
             if (sRcRetries > 0) { DiagLine("recloud retries=" + sRcRetries + " waited-ms=" + (waited / 1000)); sRcRetries = 0; }
             RcStageDone();
@@ -3944,6 +3946,7 @@ namespace Ts3Fixes
             }
             catch (Exception x) { sRcSlice = null; if (!s.GapIn) { sRcDamaged = true; RcDropThrew(s, x); } FpoRelease(s.Id); r = "recloud: FAIL slice threw " + x.GetType().Name + ": " + x.Message; DiagLine(r); }
             string op = sRcJob;
+            FpoTmoNpc(op);
             sRcJob = null; sRcRetryAt = 0; sRcRouteCancel.Clear(); sRcRouteFaded.Clear();
             if (sRcRetries > 0) { DiagLine("recloud retries=" + sRcRetries + " waited-ms=" + ((CbNowUs() - sRcNpcT0) / 1000)); sRcRetries = 0; }
             RcStageDone();

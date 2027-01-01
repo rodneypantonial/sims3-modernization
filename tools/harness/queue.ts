@@ -9,6 +9,7 @@
 //     s3ppIni?: { "Patches.MonoTypeEHashProbe": 0 }, s3ssToml?: { "patches.LotStreamingOptimizations.enabled": false }, minCounters?: 20, timeoutMin?,
 //     pin?: false | { cpus?: "4-15", priority?: "High", others?: boolean | [names] } }   (also queue-level beside "jobs"; pin.ts)
 //     quitsGame?: true (run.script only, e.g. quit-cycle.ts): the script quits the game and judges that exit; a gone game is not a crash or stall, only its "game died" line or a fresh EA crash report is; its "after" numbers come from $TS3_AFTERRUN_FILE
+//     noRoutes?: true (run.script only): a paused job plans no route; the [RouteAsync] no-async-job void is skipped only at 0 plans
 //     run.rewindGames: {n, profile: {minutes, seed?, ...}, ab?: "name,name"} (docs/270 §9.2, test-only, needs the patched RTX Remix bridge): n games from one load, each from the same snapshot; see rewindArms
 // Vanilla mode (docs/236, TS3_VANILLA=1 or queue-level "vanilla": true): the game runs without ts3native and ts3fixes, only the
 // ts3agent package from TS3_AGENT_PACKAGE. vanilla.ts installs the state at the start (unless a stash is already installed, which
@@ -522,7 +523,7 @@ type Job = { id: string; neverLogControl?: Record<string, string>; neverLogAllow
   save?: string; content?: string; ccSet?: string | string[]; ccLots?: string; clearUserDirs?: string[]; modSet?: string; run: { repro?: string; saveReload?: string[]; script?: string[]; matrix?: string[]; soak?: { minutes: number; speed?: string }; menuMemory?: { waitS?: number; draws?: number };
     profile?: { minutes: number; seed?: number; repro?: string; mainstack?: string; ab?: string; fixedwork?: number | boolean; abOnFirst?: boolean; slice?: number; taskstall?: number; routelockDiag?: boolean; inroom?: boolean; watchstalk?: boolean | 'worker'; livereads2?: boolean; f4b?: boolean; vres?: boolean; noEnv?: boolean; quitJobs?: boolean; envGuard?: boolean; travel?: string; loadWorld?: string }; routelock?: { minutes: number; speed?: string }; worldimage?: { captures: number; settleS?: number; gapS?: number; speed?: string }; age?: { days: number; checkpoint: number; keepAlive?: number | 'off'; save?: string }; rewindGames?: { n: number; profile: { minutes: number; seed?: number; fixesOn?: string; fixesOff?: string }; ab?: string } }; gameArgs?: string[]; launch?: 'direct' | 'menu'; defaultIni?: Record<string, string | number | boolean>; optionsIni?: Record<string, string | number | boolean>; s3ppIni?: Record<string, string | number | boolean>; s3ssToml?: Record<string, string | number | boolean>; apexProfiler?: boolean; apexToml?: Record<string, string | number | boolean>; dxvkConf?: Record<string, string | number | boolean>; d3d9Dll?: string; minCounters?: number; noiseCheck?: boolean; callSites?: boolean; releaseDefaults?: boolean; nativeRequire?: string; logRequire?: Record<string, number>; logForbid?: Record<string, number>; lotTypePair?: { eaMissing?: string[] }; apexLogRequire?: Record<string, number>; apexLogForbid?: Record<string, number>; routingFailFast?: FailFast; earlyGates?: EarlyGate[]; report?: string[]; stopQueueOnFail?: boolean; crashHunt?: boolean; scriptErrorsMax?: number; scriptErrorsAllow?: string[]; scriptErrorsReport?: string[]; scriptErrorsReportBefore?: string; timeoutMin?: number; pin?: false | PinOpts;
   needs?: string[]; recloudAuto?: true;
-  logReport?: Record<string, string>; saveMatrix?: { fixes?: 'all' | 'shipped' }; regexCases?: Record<string, { match: string[]; noMatch: string[] }>; fixesBuild?: string; fixesPackage?: string; iniBase?: string; dogfood?: boolean; pinReason?: string; pairMismatch?: string; rerunOf?: string; retryOf?: string; sweepRewind?: boolean; sweepResumeOf?: string; kcOf?: string; expectHang?: string; shadowCheck?: boolean; quitsGame?: boolean; skipIfMissing?: boolean; ourMods?: false; recordGif?: RecordGif; memAtLoad?: boolean; rewind?: false; rewindRequire?: 'snapshot' | 'rewind'; rewindAt?: SnapName; foldGroup?: string; soloRepro?: string; checkAt?: 'end' | Record<string, 'end'>; expectFail?: boolean; expectFailSeen?: string; expectCrash?: string; agentPackage?: string; probeTestSqueeze?: true; pageinMaxReq?: true; stepLimit?: { maxMs?: number; why?: string; paths?: string[] } };
+  logReport?: Record<string, string>; saveMatrix?: { fixes?: 'all' | 'shipped' }; regexCases?: Record<string, { match: string[]; noMatch: string[] }>; noRoutes?: true; fixesBuild?: string; fixesPackage?: string; iniBase?: string; dogfood?: boolean; pinReason?: string; pairMismatch?: string; rerunOf?: string; retryOf?: string; sweepRewind?: boolean; sweepResumeOf?: string; kcOf?: string; expectHang?: string; shadowCheck?: boolean; quitsGame?: boolean; skipIfMissing?: boolean; ourMods?: false; recordGif?: RecordGif; memAtLoad?: boolean; rewind?: false; rewindRequire?: 'snapshot' | 'rewind'; rewindAt?: SnapName; foldGroup?: string; soloRepro?: string; checkAt?: 'end' | Record<string, 'end'>; expectFail?: boolean; expectFailSeen?: string; expectCrash?: string; agentPackage?: string; probeTestSqueeze?: true; pageinMaxReq?: true; stepLimit?: { maxMs?: number; why?: string; paths?: string[] } };
 
 function checkRegexCases(cases: Record<string, { match?: unknown; noMatch?: unknown }>, res: string[], at: string, requireAll = true) {
   if (requireAll) for (const re of res) if (!cases[re]) throw new Error(`${at}: regexCases has no case for /${re}/`);
@@ -561,7 +562,7 @@ function tuningPinMiss(j: { fixesPackage?: string; logRequire?: Record<string, n
 }
 
 // every top-level job key queue.ts reads (Job type plus the optional extras); anything else is a typo or a profile key at the wrong level
-const JOB_KEYS = new Set(['id', 'expectFailOnly', 'recloudAuto', 'offOnPurpose', 'foldGroup', 'soloRepro', 'needs', 'lotTypePair', 'memAtLoad', 'sweepRewind', 'sweepResumeOf', 'atlasRequires', 'preflightGone', 'preflightExternal', 'clearUserDirs', 'atlasSet', 'dogfood', 'quitsGame', 'note', 'expectHang', 'asi', 'ini', 'defaultIni', 'optionsIni', 's3ppIni', 's3ssToml', 'apexProfiler', 'apexToml', 'dxvkConf', 'd3d9Dll', 'gameArgs', 'launch', 'fixes', 'fixesBuild', 'fixesPackage', 'iniBase', 'scriptErrorsAllow', 'fixesRequire', 'save', 'content', 'ccSet', 'ccLots', 'modSet', 'callSites', 'run', 'saveMatrix', 'pin', 'pinReason', 'rerunOf', 'shadowCheck', 'timeoutMin', 'minCounters', 'nativeRequire', 'logRequire', 'logForbid', 'logReport', 'neverLogControl', 'apexLogRequire', 'apexLogForbid', 'regexCases', 'noiseCheck', 'earlyGates', 'report', 'routingFailFast', 'scriptErrorsMax', 'scriptErrorsReport', 'scriptErrorsReportBefore', 'stopQueueOnFail', 'crashHunt', 'reuseSession', 'rewind', 'releaseDefaults', 'skipIfMissing', 'ourMods', 'agentArm', 'recordGif', 'rewindRequire', 'rewindAt', 'checkAt', 'expectFail', 'expectFailSeen', 'expectCrash', 'agentPackage', 'extraAsi', 'probeTestSqueeze', 'neverLogAllow', 'pairMismatch', 'stepLimit', 'pageinMaxReq']);
+const JOB_KEYS = new Set(['id', 'noRoutes', 'expectFailOnly', 'recloudAuto', 'offOnPurpose', 'foldGroup', 'soloRepro', 'needs', 'lotTypePair', 'memAtLoad', 'sweepRewind', 'sweepResumeOf', 'atlasRequires', 'preflightGone', 'preflightExternal', 'clearUserDirs', 'atlasSet', 'dogfood', 'quitsGame', 'note', 'expectHang', 'asi', 'ini', 'defaultIni', 'optionsIni', 's3ppIni', 's3ssToml', 'apexProfiler', 'apexToml', 'dxvkConf', 'd3d9Dll', 'gameArgs', 'launch', 'fixes', 'fixesBuild', 'fixesPackage', 'iniBase', 'scriptErrorsAllow', 'fixesRequire', 'save', 'content', 'ccSet', 'ccLots', 'modSet', 'callSites', 'run', 'saveMatrix', 'pin', 'pinReason', 'rerunOf', 'shadowCheck', 'timeoutMin', 'minCounters', 'nativeRequire', 'logRequire', 'logForbid', 'logReport', 'neverLogControl', 'apexLogRequire', 'apexLogForbid', 'regexCases', 'noiseCheck', 'earlyGates', 'report', 'routingFailFast', 'scriptErrorsMax', 'scriptErrorsReport', 'scriptErrorsReportBefore', 'stopQueueOnFail', 'crashHunt', 'reuseSession', 'rewind', 'releaseDefaults', 'skipIfMissing', 'ourMods', 'agentArm', 'recordGif', 'rewindRequire', 'rewindAt', 'checkAt', 'expectFail', 'expectFailSeen', 'expectCrash', 'agentPackage', 'extraAsi', 'probeTestSqueeze', 'neverLogAllow', 'pairMismatch', 'stepLimit', 'pageinMaxReq']);
 // ---- vanilla mode (docs/236): what a job may not ask for without ts3native/ts3fixes, and the checks the row names as N/A
 // results md cell: at most `max` chars, cut at an item boundary (", " / "; " / "<br>") and marked, never inside a number
 // (docs/277 §1: the cut at 400 turned aut_l0_pairn_hh 397 / 3163 into "3" / "316"; full values stay in the jsonl row)
@@ -761,6 +762,8 @@ export function parseQueue(json: unknown): Job[] {
     if (kinds.length !== 1 || Object.keys(j.run).length !== 1) throw new Error(`${at}: run needs exactly one of repro, matrix, soak, menuMemory, profile, routelock, worldimage, age, saveReload, script, rewindGames`);
     if (j.run.script !== undefined && !(Array.isArray(j.run.script) && j.run.script.every((x: unknown) => typeof x === 'string') && /^[\w-]+\.ts$/.test(j.run.script[0] ?? ''))) throw new Error(`${at}: run.script must be ["<tools/harness script>.ts", args...]`);
     if (j.quitsGame !== undefined && (j.quitsGame !== true || !j.run.script || j.reuseSession)) throw new Error(`${at}: quitsGame must be true, with run.script and no reuseSession (the script quits the game)`);
+    // noRoutes: a paused job plans no route; asyncIdle then skips only when the window really had 0 plans (quitsGame rule)
+    if (j.noRoutes !== undefined && (j.noRoutes !== true || !j.run.script)) throw new Error(`${at}: noRoutes must be true, with run.script`);
     if (j.run.saveReload !== undefined && !(Array.isArray(j.run.saveReload) && j.run.saveReload.every((x: unknown) => typeof x === 'string'))) throw new Error(`${at}: run.saveReload must be a list of save-reload.ts args`);
     if (j.run.worldimage) {
       const w = j.run.worldimage;
@@ -1999,6 +2002,13 @@ export function keepLoadLog(log: string, prefix: string, before: string | undefi
   copyFileSync(log, f);
   return f;
 }
+// save-matrix.ts --path-loads: how many of the expected saves were loaded back; fewer, or no path save at all, is a FAIL
+// mutant: ["a path save not loaded passes","ran.length < sides.length","false"]
+export function pathLoadsLine(matrix: unknown, sides: string[], ran: string[]): string[] {
+  if (!Array.isArray(matrix) || !matrix.includes('--path-loads')) return [];
+  const bad = ran.length < sides.length || !sides.some(s => s.startsWith('path-'));
+  return [`${bad ? 'FAIL: hollow repro: ' : ''}path-loads: ${ran.length} of ${sides.length} saves reloaded${bad ? `, not: ${sides.filter(s => !ran.includes(s)).join(', ') || 'no path save listed'}` : ''}`];
+}
 export function reloadLoad(pend: any, side: string): { name: string } | { hollow: string } {
   const name = String(pend[side]?.load ?? pend[side]?.save ?? '');
   if (name) return { name };
@@ -3170,6 +3180,14 @@ assert.throws(() => parseQueue([{ ...pj('n'), memAtLoad: 'yes' }]), /memAtLoad/)
     assert.deepEqual(reloadLoad({ held: { load: 'a' } }, 'held'), { name: 'a' });
     assert.match((reloadLoad({}, 'held-check') as { hollow: string }).hollow, /^FAIL: hollow repro: reload held-check: /);
     assert.throws(() => reloadLoad({}, 'off'), /no off save/);
+    { const m = ['--path-loads'], sides = ['on', 'off', 'path-overwrite'];
+      assert.deepEqual(reloadCheckArgs('path-overwrite', m), ['--reload-check', '--extra', 'path-overwrite']);
+      assert.ok(isFail((reloadLoad({ 'path-overwrite': { save: '' } }, 'path-overwrite') as { hollow: string }).hollow));
+      assert.deepEqual(pathLoadsLine(m, sides, sides), ['path-loads: 3 of 3 saves reloaded']);
+      const short = pathLoadsLine(m, sides, ['on', 'off'])[0];
+      assert.ok(isFail(short)); assert.match(short, /2 of 3 saves reloaded, not: path-overwrite$/);
+      assert.ok(isFail(pathLoadsLine(m, ['on', 'off'], ['on', 'off'])[0]), 'no path save listed');
+      assert.deepEqual(pathLoadsLine([], sides, ['on']), []); }
     { const d = mkdtempSync(join(tmpdir(), 'test-release-matrix-1231-')), src = join(d, 'ts3native.log');
       writeFileSync(src, 'ON load');
       assert.equal(keepLoadLog(src, join(d, 'job'), undefined), undefined, 'the first load has none before it');
@@ -3676,6 +3694,8 @@ assert.throws(() => parseQueue([{ ...pj('n'), memAtLoad: 'yes' }]), /memAtLoad/)
     assert.throws(() => parseQueue([{ id: 's', asi: 'none', save: 'S', run: { script: ['../x.ts'] } }]), /run.script/);
     assert.equal(parseQueue([{ id: 'q', asi: 'x', save: 'S', quitsGame: true, run: { script: ['quit-cycle.ts'] } }])[0].quitsGame, true);
     assert.throws(() => parseQueue([{ id: 'q', asi: 'x', save: 'S', quitsGame: true, run: { soak: { minutes: 1 } } }]), /quitsGame/);
+    assert.equal(parseQueue([{ id: 'q', asi: 'x', save: 'S', noRoutes: true, run: { script: ['jig-reload.ts'] } }])[0].noRoutes, true);
+    assert.throws(() => parseQueue([{ id: 'q', asi: 'x', save: 'S', noRoutes: true, run: { soak: { minutes: 1 } } }]), /noRoutes/);
     const vq = JSON.parse(readFileSync(H('queues/vanilla-matrix.json'), 'utf8'));
     assert.equal(vq.vanilla, true);
     for (const j of parseQueue(vq)) {
@@ -5520,8 +5540,9 @@ for (const [n, j] of jobs.entries()) {
           // a failed ON load still gets its OFF load (evidence; reloadFinal keeps the FAIL)
           if (rc.code !== 0 || rc.timedOut) { row.timedOut ||= rc.timedOut; if (rc.timedOut || !/\breload: PENDING/.test(rc.out)) { missing.push(...skippedLoads(sides, side)); break; } }
         }
+        missing.push(...pathLoadsLine(j.run.matrix, sides, rcs.map(x => x.side)));
         const fin = reloadFinal(row.verdict, row.exitCode, rcs); // the final reload result decides, not the first run's PENDING
-        row.verdict = [...fin.verdict, ...missing]; row.exitCode = fin.exitCode || (missing.length ? 1 : 0);
+        row.verdict = [...fin.verdict, ...missing]; row.exitCode = fin.exitCode || (missing.some(isFail) ? 1 : 0);
       }
       if (j.run.profile) row.stop = STOP_LINE.exec(r.out)?.[1] ?? null; // loop repro: 'stopped at N events after M min (...)' or the cap line
       // a loop that met its stop rule is not a failure of its own: when the child named a FAIL (e.g. fixes counters), the profile
@@ -5564,7 +5585,7 @@ for (const [n, j] of jobs.entries()) {
     const c1 = afterRun?.native ?? await get('native');
     if (j.nativeRequire) row.nativeDelta = nSegs.length ? sumDeltas([...nSegs, flatDelta(nFrom, c1)]) : flatDelta(c0, c1);
     // no world loaded (save "menu", e.g. the dxdiag-cache menu arms 11-17): no route plan can run, so 0 async jobs is no void
-    const idle = j.run.menuMemory || j.run.matrix || noOurs(j) || j.pairMismatch /* ts3fixes turned itself off, nothing plans async */ || !j.save || j.save === 'menu' || earlyStopKeepsFail(row.verdict, c1) ? '' : asyncIdle(jobIniText, c0, c1, !!j.quitsGame); // the hook can still fail after the check: plans prove it ran
+    const idle = j.run.menuMemory || j.run.matrix || noOurs(j) || j.pairMismatch /* ts3fixes turned itself off, nothing plans async */ || !j.save || j.save === 'menu' || earlyStopKeepsFail(row.verdict, c1) ? '' : asyncIdle(jobIniText, c0, c1, !!(j.quitsGame || j.noRoutes)); // the hook can still fail after the check: plans prove it ran
     if (idle) { row.verdict.push(`FAIL: ${idle}`); row.selfCheckFail = idle; }
     // forced repro loops exercise one path: a default-on feature the job's own ini does not name may idle there (2026-10-25:
     // DeferFootprint voided the boat and Overwatch verify jobs), so it is a note; natural and bundle runs keep the void

@@ -643,6 +643,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedRecloudRouteSample value="True" />
     <kCloudedRecloudNpcCancel value="True" />
     <kCloudedRecloudTiedCancel value="False" />
+    <kCloudedRecloudTripResume value="True" />
     <kCloudedRecloudMarine value="False" />
     <kCloudedRecloudRouteCancel value="False" />
     <kCloudedWholeCheck value="True" />

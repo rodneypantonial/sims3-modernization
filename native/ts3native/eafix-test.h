@@ -527,7 +527,25 @@ static void TestFloorOwnerThreads() {
     WaitForSingleObject(h, INFINITE), CloseHandle(h);
     assert((g_fotThread == 2) && "floor owner threads: second thread");
 }
+static LONGLONG g_fotNow;
+static LONGLONG FotClock() { return g_fotNow += 60000; }  // 60 ms between the two reads of a scrub
+// default per edition and the scrub time counter
+static void TestFloorOwnerDefaultAndTime() {
+    assert(FoWanted(L"Z:\\no\\such.ini") == (TS3A_PICK(1, 0, 0) != 0) && "floor owner: default without a row");
+    ts3native_floorowner.us = ts3native_floorowner.maxUs = 0, g_foSlow = 0;
+    static u8 g[0x300];
+    const DWORD vt = g_foVt;
+    *(DWORD*)g = g_foVt = 0x1234;
+    const LONG calls = ts3native_floorowner.scrubs;
+    g_foClock = FotClock;
+    FoScrub(g, &ts3native_floorowner.clear);
+    FoScrub(g, &ts3native_floorowner.clear);
+    g_foClock = FoQpcUs, g_foVt = vt;
+    assert(ts3native_floorowner.scrubs == calls + 2 && ts3native_floorowner.us == 120000 && ts3native_floorowner.maxUs == 60000 && g_foSlow == 1 && "floor owner: scrub time");
+    ts3native_floorowner.us = ts3native_floorowner.maxUs = 0, g_foSlow = 0, ts3native_floorowner.scrubs = calls;
+}
 static void TestFloorOwner() {
+    TestFloorOwnerDefaultAndTime();
     TestFloorOwnerThreads();
     static u8 g[0x400], a[0x80], b[0x80], al[0x80];
     static FotNode na, nb, nal;

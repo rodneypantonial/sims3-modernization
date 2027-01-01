@@ -1096,6 +1096,11 @@ static class RecloudTest
         }
         Chk(RecloudCore.GameStay(null, true) == null && RecloudCore.GameStay("the Sim check ran out of time (retry)", true).EndsWith("(retry)"), "no hold stays none; a check out of time is asked again");
 
+        long heldAt = RecloudCore.NpcHeldSince(0, 0, 1000), gap = RecloudCore.kNcHeldGapUs;
+        Chk(heldAt == 1000 && RecloudCore.NpcHeldSince(heldAt, heldAt, heldAt + gap - 1) == heldAt && RecloudCore.NpcHeldSince(heldAt, heldAt + RecloudCore.kCancelKeptUs, heldAt + RecloudCore.kCancelKeptUs + 5) == heldAt, "npc held: the clock runs on while the Sim stays held");
+        Chk(RecloudCore.NpcHeldSince(heldAt, heldAt + 5, heldAt + 5 + gap) == heldAt + 5 + gap && gap > 30000000L, "npc held: anew after a gap longer than the retry");
+        Chk(!RecloudCore.NpcHeldOver(heldAt, heldAt + RecloudCore.kNcHeldUs - 1) && RecloudCore.NpcHeldOver(heldAt, heldAt + RecloudCore.kNcHeldUs), "npc held: ceiling");
+        Chk(!RecloudCore.TrCaptureGiveUp(2) && RecloudCore.TrCaptureGiveUp(3) && RecloudCore.TrCaptureGiveUp(4), "trip capture: gives up at the third throw");
         // cloudedrecloudroutecancel: the limit per Sim and lot
         Chk(RecloudCore.RouteCancelStep(0, 0) == RecloudCore.kRxSend, "route cancel: first cancel is sent");
         Chk(RecloudCore.RouteCancelStep(1, RecloudCore.kRtCeilingUs - 1) == RecloudCore.kRxWait && RecloudCore.RouteCancelStep(1, RecloudCore.kRtCeilingUs) == RecloudCore.kRxSend, "route cancel: waits for the last one, then again (also after a failed send)");

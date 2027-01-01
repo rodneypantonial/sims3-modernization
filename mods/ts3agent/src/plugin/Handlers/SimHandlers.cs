@@ -30,6 +30,7 @@ namespace Ts3Agent
             Dispatcher.Register("household_funds", HouseholdFunds);
             Dispatcher.Register("set_motive", SetMotive);
             Dispatcher.Register("autonomy", AutonomyCmd);
+            Dispatcher.Register("routing_now", RoutingNow);
             Dispatcher.Register("set_skill", SetSkill);
             Dispatcher.Register("skill_options", SkillOptions);
             Dispatcher.Register("set_trait", SetTrait);
@@ -337,10 +338,11 @@ namespace Ts3Agent
             return k;
         }
 
-        // autonomy {sim?: name|id|active|household, enabled: bool}: the game's own switch, Sim.Autonomy.Increment/
+        // autonomy {sim?: name|id|active|household|all, enabled: bool}: the game's own switch, Sim.Autonomy.Increment/
         // DecrementAutonomyDisabled (a counter). Every increment of ours is tracked per SimDescriptionId in AppDomain data
         // (survives world switches and agent reloads), so enabled: true only takes back what this command added; enabled:
-        // true without sim restores every tracked Sim in the world. The counter is persisted (Autonomy.mAutonomyDisabledCount
+        // true without sim (or with sim "all") restores every tracked Sim in the world; enabled: false, sim "all" is every Sim
+        // in the world now (run it again for Sims spawned later). The counter is persisted (Autonomy.mAutonomyDisabledCount
         // has no [Persistable(false)]), so a save made while disabled keeps it: restore before saving; Sims not in the world
         // stay tracked (`pending`) until a later restore finds them.
         static object AutonomyCmd(Args a)
@@ -350,15 +352,17 @@ namespace Ts3Agent
             if (off == null) { off = new Dictionary<ulong, int>(); d.SetData("ts3agent.autonomy_off", off); }
             bool enable = a.Bool("enabled", true);
             List<SimDescription> sds = new List<SimDescription>();
-            if (a.Str("sim", "") == "household")
+            string who = a.Str("sim", "");
+            if (who == "all" && !enable) { foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>()) if (s != null && s.SimDescription != null) sds.Add(s.SimDescription); }
+            else if (who == "household")
             {
                 Household hh = Household.ActiveHousehold;
                 if (hh == null) throw new McpException("no active household");
                 foreach (Sim s in hh.AllActors) sds.Add(s.SimDescription);
             }
-            else if (a.Has("sim")) sds.Add(Util.FindSimDescription(a, "sim"));
+            else if (a.Has("sim") && who != "all") sds.Add(Util.FindSimDescription(a, "sim"));
             else if (enable) foreach (ulong id in new List<ulong>(off.Keys)) { SimDescription sd = SimDescription.Find(id); if (sd != null) sds.Add(sd); }
-            else throw new McpException("enabled: false needs sim (name, id, active or household)");
+            else throw new McpException("enabled: false needs sim (name, id, active, household or all)");
             List<object> changed = new List<object>();
             foreach (SimDescription sd in sds)
             {
@@ -367,10 +371,11 @@ namespace Ts3Agent
                 int n;
                 off.TryGetValue(sd.SimDescriptionId, out n);
                 // n > 0 with autonomy on: the game took our increment back (session ws-m1: the selected Sim read a book between the orders)
-                if (!enable && (n == 0 || !s.Autonomy.AutonomyDisabled)) { s.Autonomy.IncrementAutonomyDisabled(); off[sd.SimDescriptionId] = 1; changed.Add(sd.FullName); }
-                else if (enable && n > 0)
+                int delta = AutonomyCore.Delta(enable, n, s.Autonomy.AutonomyDisabled);
+                if (delta > 0) { s.Autonomy.IncrementAutonomyDisabled(); off[sd.SimDescriptionId] = 1; changed.Add(sd.FullName); }
+                else if (delta < 0)
                 {
-                    for (int i = 0; i < n; i++) s.Autonomy.DecrementAutonomyDisabled(); // the game's Decrement stops at 0
+                    for (int i = 0; i > delta; i--) s.Autonomy.DecrementAutonomyDisabled(); // the game's Decrement stops at 0
                     off.Remove(sd.SimDescriptionId);
                     changed.Add(sd.FullName);
                 }
@@ -378,12 +383,29 @@ namespace Ts3Agent
             Dictionary<string, object> r = Util.Obj();
             r["enabled"] = enable;
             r["changed"] = changed;
+            r["count"] = changed.Count;
             List<object> pending = new List<object>();
             foreach (ulong id in off.Keys) { SimDescription sd = SimDescription.Find(id); pending.Add(sd != null ? sd.FullName : Util.Id(id)); }
             r["tracked"] = pending; // still disabled by us (enabled: true without sim takes them back once in the world)
             Dictionary<string, object> now = Util.Obj();
             foreach (SimDescription sd in sds) if (sd.CreatedSim != null && sd.CreatedSim.Autonomy != null) now[sd.FullName] = !sd.CreatedSim.Autonomy.AutonomyDisabled;
             r["autonomy_on"] = now;
+            return r;
+        }
+
+        // routing_now: every Sim and vehicle that walks or drives now; count 0 = no planned route crosses any lot
+        // reset (test saves only, household included): also reset each one, which drops its route (r5 01-01: a taxi ride never ended)
+        static object RoutingNow(Args a)
+        {
+            List<object> who = new List<object>();
+            bool reset = a.Bool("reset", false);
+            foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
+                if (s != null && !s.HasBeenDestroyed && s.SimRoutingComponent != null && s.SimRoutingComponent.IsRouting) { who.Add(s.FullName); if (reset) s.SetObjectToReset(); }
+            foreach (Sims3.Gameplay.Objects.Vehicles.Vehicle v in Sims3.Gameplay.Queries.GetObjects<Sims3.Gameplay.Objects.Vehicles.Vehicle>())
+                if (v != null && !v.HasBeenDestroyed && v.RoutingComponent != null && v.RoutingComponent.IsRouting) { who.Add(v.GetType().Name); if (reset) v.SetObjectToReset(); }
+            Dictionary<string, object> r = Util.Obj();
+            r["count"] = who.Count;
+            r["routing"] = who;
             return r;
         }
 

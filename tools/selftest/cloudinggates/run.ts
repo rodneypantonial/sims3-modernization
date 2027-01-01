@@ -155,7 +155,7 @@ const SHAPES: Shape[] = [
   ['savematrix-slot4: a save cut ep-venue lot is handed again (only from the stays-in answer)', 'CloudedBorn.cs',
     (s) => s.includes('if (a == 1 && CloudedReentryCore.EpSaveCut(ans, sEvrCuts)) { a = 2; sEvrCuts++;') && s.includes('sEvrLost = false; sEvrGiven = 0; sEvrCuts = 0; }'),
     ['if (a == 1 && CloudedReentryCore.EpSaveCut(ans, sEvrCuts)) { a = 2;', 'if (false && CloudedReentryCore.EpSaveCut(ans, sEvrCuts)) { a = 2;']],
-  ['docs/405 §10: the second pass reads its own op answer', 'CloudedSecondMark.cs', (s) => s.includes('(RcAnswerOf(op) ?? "recloud: out")'), ['RcAnswerOf(op)', 'sRcJobAnswer']],
+  ['docs/405 §10: the second pass reads its own op answer', 'CloudedSecondMark.cs', (s) => s.includes('string a = RcAnswerOf(op) ?? "recloud: out";'), ['RcAnswerOf(op)', 'sRcJobAnswer']],
   ['docs/405 §10: the second pass steps back for a due ep-venue lot before it begins', 'CloudedSecondMark.cs',
     (s) => { const y = s.indexOf('if (CloudedReentryCore.SecondYields(sEvrQueue.Count > 0, sEvrDue, sCb2YieldAt, now))'); return y > 0 && y < s.indexOf('RcGame("recloud:0x"'); },
     ['CloudedReentryCore.SecondYields(sEvrQueue', 'false && CloudedReentryCore.SecondYields(sEvrQueue']],

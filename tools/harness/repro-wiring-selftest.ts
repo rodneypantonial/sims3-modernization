@@ -36,6 +36,9 @@ const add = (l: string) => () => fs.appendFileSync(join(process.env.TS3_BIN!, 't
 const CASES: Record<string, Case> = {
   logPair: { until: LM, val: at(0), tick: add(PAIR), exit: 0, out: MET(0) },
   logOtherSim: { until: LM, val: at(0), tick: add('take sim=C lot=2\narrive sim=D lot=2\narrive sim=C lot=3\n'), exit: 1, out: /not met in 60 s: "log_match: none"/, not: /until met/ },
+  eachSent: { until: { ...LM, each: { cmd: 'fix' } }, val: at(0), sig: () => { add(PAIR)(); return 0; }, exit: 0, out: MET(5) },
+  eachFails: { until: { cmd: 'poll', all: DONE, maxS: 60, each: { cmd: 'nofix' } }, val: at(10), exit: 1, out: /each nofix failed on every poll \(2\)/ },
+  eachFailsOnce: { until: { cmd: 'poll', all: DONE, maxS: 60, each: { cmd: 'flaky' } }, val: at(10), exit: 0, out: MET(10) },
   logBeforeRun: { until: LM, val: at(0), log: PAIR, exit: 1, out: /not met in 60 s: "log_match: none"/, not: /until met/ },
   delta: { until: { all: [{ path: 'v', atLeast: 10, delta: true }], maxS: 600 }, val: t => 1000 + t / 10, exit: 0, out: MET(100) },
   stuck: { until: { all: DONE, maxS: 600, progress: SIG, hollow: 'no visit' }, val: at(400), exit: 1, out: /FAIL: hollow repro: no visit; poll until .*: no progress \(sig n\)/, not: /until met|not met in/ },
@@ -192,6 +195,7 @@ function preload(c: Case): void {
     const own = c.agent?.(cmd!, decodeURIComponent(u.search)); if (own) return json({ ok: true, result: own });
     if (cmd === 'poll') { c.tick?.(t()); const v = c.val!(t()); if (v === undefined) throw new Error('no answer'); return json({ ok: true, result: { v } }); }
     if (cmd === 'save_game') { sentAt = now; return json(c.reply ?? { ok: true, result: { saving: 'Foo' } }); }
+    if (cmd === 'nofix' || (cmd === 'flaky' && !now)) return json({ ok: false, error: 'refused' });
     if (cmd === 'load_world' || cmd === 'load_save') inWorld = true;
     if (cmd === 'main_menu') inWorld = false;
     const a = sentAt < 0 ? {} : c.save?.((now - sentAt) / 1000, write) ?? {};

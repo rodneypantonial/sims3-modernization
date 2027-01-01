@@ -1,0 +1,99 @@
+{
+ "note": "Gap 5: a mop Jig alive at save time survives a save and a load with the release defaults (Born=1, RouteAsync on, re-cloud trigger on). No agentArm: its delegates on household Sims would be saved with them.",
+ "gateBranch": "bugfix/jig-reload-ab-1231",
+ "rewind": "off",
+ "rewindReason": "each job is a fresh load",
+ "stopQueueOnFail": true,
+ "savesFromEarlierQueue": [
+  "Matrix-JigBorn1-1"
+ ],
+ "agentPackage": "game-copy/ts3agent.package.savematrix-keepclear-1230-steam167",
+ "regexCases": {
+  "route async: FallbackAsync=": {
+   "match": [
+    "route async: FallbackAsync=1 SyncCapMs=1000 LogFallbackStack=0"
+   ],
+   "noMatch": [
+    "route async disabled (Enabled=0)"
+   ]
+  },
+  "OK +clouded: born version \\d+ Born=1 ": {
+   "match": [
+    "OK   clouded: born version 1 Born=1 SaveLoad=1 Verbose=0"
+   ],
+   "noMatch": [
+    "OK   clouded: born version 1 Born=0 SaveLoad=1 Verbose=0",
+    "SKIP clouded: born version 1 Born=1 SaveLoad=0 Verbose=0"
+   ]
+  }
+ },
+ "jobs": [
+  {
+   "id": "make-jig-born1-save-1231",
+   "note": "Born=1, release defaults: forced mop, save Matrix-JigBorn1-1 while the mop runs and the Jig exists",
+   "asi": "game-copy/ts3native.asi.savematrix-join-1230-steam167",
+   "iniBase": "game-copy/ts3native.ini.savematrix-join-1230-steam167",
+   "fixesPackage": "game-copy/ts3fixes.package.savematrix-join-1230-steam167",
+   "releaseDefaults": true,
+   "recloudAuto": true,
+   "save": "Baseline-BP-Spring",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "noiseCheck": false,
+   "rewind": false,
+   "ini": {
+    "Clouded.Born": 1,
+    "UserDiag.LinesPerPrefix": 8000
+   },
+   "scriptErrorsMax": 0,
+   "logRequire": {
+    "route async: FallbackAsync=": 1,
+    "OK +clouded: born version \\d+ Born=1 ": 1
+   },
+   "run": {
+    "script": [
+     "jig-reload.ts",
+     "make",
+     "Matrix-JigBorn1-1",
+     "born1"
+    ]
+   },
+   "timeoutMin": 30
+  },
+  {
+   "id": "lookup-jig-born1-strict-1231",
+   "note": "load that save paused, Born=1: FAIL unless the saved Jig is there at 0 s and 10 s",
+   "asi": "game-copy/ts3native.asi.savematrix-join-1230-steam167",
+   "iniBase": "game-copy/ts3native.ini.savematrix-join-1230-steam167",
+   "fixesPackage": "game-copy/ts3fixes.package.savematrix-join-1230-steam167",
+   "releaseDefaults": true,
+   "recloudAuto": true,
+   "noRoutes": true,
+   "save": "Matrix-JigBorn1-1",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "noiseCheck": false,
+   "rewind": false,
+   "ini": {
+    "Clouded.Born": 1,
+    "UserDiag.LinesPerPrefix": 8000
+   },
+   "scriptErrorsMax": 0,
+   "logRequire": {
+    "route async: FallbackAsync=": 1,
+    "OK +clouded: born version \\d+ Born=1 ": 1
+   },
+   "run": {
+    "script": [
+     "jig-reload.ts",
+     "lookup",
+     "born1",
+     "strict"
+    ]
+   },
+   "timeoutMin": 20
+  }
+ ]
+}

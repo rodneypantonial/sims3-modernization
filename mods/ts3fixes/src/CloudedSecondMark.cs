@@ -29,8 +29,10 @@ namespace Ts3Fixes
         // §187 feed: candidates waiting for the §75 re-cloud, and the one whose op runs now (0 = none)
         static readonly List<ulong> sCb2Feed = new List<ulong>();
         static ulong sCb2FeedLot;
+        static readonly Dictionary<ulong, int> sCb2Tries = new Dictionary<ulong, int>();
+        static readonly Dictionary<ulong, long> sCb2NotBefore = new Dictionary<ulong, long>();   // a requeued lot's next try
 
-        static void Cb2Reset() { sCb2Defer.Clear(); sCb2Pending = false; sCb2Epoch = -1; sCb2DueAt = 0; sCb2EpKeep = null; sCb2Feed.Clear(); sCb2FeedLot = 0; sCb2YieldAt = 0; }
+        static void Cb2Reset() { sCb2Defer.Clear(); sCb2Pending = false; sCb2Epoch = -1; sCb2DueAt = 0; sCb2EpKeep = null; sCb2Feed.Clear(); sCb2Tries.Clear(); sCb2NotBefore.Clear(); sCb2FeedLot = 0; sCb2YieldAt = 0; }
         static long sCb2YieldAt;   // first step back for a due ep-venue lot, 0 = none
 
         // pass 1, a lot the household rule deferred: travel-home kinds never come back (§167), the rest is read as the mark reads
@@ -77,6 +79,9 @@ namespace Ts3Fixes
             catch (Exception x) { CbDiag("cloudedborn: born-second-pass threw " + x.GetType().Name + ": " + x.Message + " (deferred lots stay loaded)"); }
         }
 
+        // one line per deferred lot the pass leaves loaded (at most once per load per lot): the census reads why
+        static void Cb2Skip(ulong id, string why) { CbDiag("cloudedborn: born-second-pass skip lot=0x" + id.ToString("X16") + " why=" + why); }
+
         // the pass: per deferred lot the first mark's rules (facts, Decide, venue type), then the §187 gates, then the row as pass 1
         static void CbSecondMark()
         {
@@ -107,7 +112,7 @@ namespace Ts3Fixes
             foreach (KeyValuePair<ulong, uint[]> d in new List<KeyValuePair<ulong, uint[]>>(sCb2Defer))
             {
                 Lot lot = LotManager.GetLot(d.Key);
-                if (lot == null) { skOther++; continue; }
+                if (lot == null) { skOther++; Cb2Skip(d.Key, "lot-gone"); continue; }
                 try
                 {
                     CloudedCore.LotFacts f = new CloudedCore.LotFacts();
@@ -135,30 +140,32 @@ namespace Ts3Fixes
                         }
                     }
                     r = Cb2HomeGate(lot, r, hh);
-                    if (r == CloudedCore.kHome || r == CloudedCore.kHomeUnknownHh) { skHh++; continue; }
-                    if (r == CloudedCore.kHouseholdHeld) { skHeld++; continue; }
-                    if (r != CloudedCore.kCloudable || CloudedCore.EpMarkKeep(sCb2EpKeep, lot.LotId)) { skOther++; continue; }
+                    if (r == CloudedCore.kHome || r == CloudedCore.kHomeUnknownHh) { skHh++; Cb2Skip(d.Key, CloudedCore.Name(r)); continue; }
+                    if (r == CloudedCore.kHouseholdHeld) { skHeld++; Cb2Skip(d.Key, CloudedCore.Name(r)); continue; }
+                    if (r != CloudedCore.kCloudable) { skOther++; Cb2Skip(d.Key, CloudedCore.Name(r) + (r == CloudedCore.kPinned && f.Pins != null ? " pins=" + string.Join(",", f.Pins.ToArray()) : "")); continue; }
+                    if (CloudedCore.EpMarkKeep(sCb2EpKeep, lot.LotId)) { skOther++; Cb2Skip(d.Key, "ep-venue keep mark"); continue; }
                     bool vacant = CloudedCore.VacantRow(f, vacantOn);
                     int count = CloudedIc.LotCount(Lo(lot.LotId), Hi(lot.LotId));
-                    if (count <= 0 || CloudedCore.WorldContentOnly(count, CbEnsureObjects(lot).Count, CbPonds(lot).Count)) { skOther++; continue; }
+                    if (count <= 0) { skOther++; Cb2Skip(d.Key, "empty lot"); continue; }
+                    if (CloudedCore.WorldContentOnly(count, CbEnsureObjects(lot).Count, CbPonds(lot).Count)) { skOther++; Cb2Skip(d.Key, "world content only objects=" + count); continue; }
                     bool loaded = CloudedIc.PagedState(Lo(lot.LotId), Hi(lot.LotId)) == -1;   // no born / re-cloud row in this load
                     CbLotState now = CbStateMk(lot, lot.LotId, markSp, "second-base");   // compared as pass 1 read it (before the spawn gate)
                     bool same = CloudedCore.SameRead(d.Value[0], d.Value[1], d.Value[2], (uint)now.Count, now.Census, now.Worth);
                     uint[] row = Cb2Read(now, pass);
                     int g = CloudedCore.SecondRowGate((int)row[3], pass, loaded, same);
                     if (g == CloudedCore.kChangedSinceMark) { skChanged++; CbDiag("cloudedborn: born-second-pass changed lot=0x" + lot.LotId.ToString("X16") + " mark " + d.Value[0] + "/" + d.Value[1].ToString("X8") + "/" + d.Value[2] + " now " + now.Count + "/" + now.Census.ToString("X8") + "/" + now.Worth); continue; }
-                    if (g != CloudedCore.kCloudable) { skOther++; continue; }
+                    if (g != CloudedCore.kCloudable) { skOther++; Cb2Skip(d.Key, "row gate: " + CloudedCore.Name(g)); continue; }
                     // §187: no pass-2 row reaches the native list; the next world-file load (household unknown) would born it (§167)
-                    if (CloudedCore.RowHonouredAtLoad(pass, false)) { skOther++; continue; }
+                    if (CloudedCore.RowHonouredAtLoad(pass, false)) { skOther++; Cb2Skip(d.Key, "row honoured at load"); continue; }
                     if (keepKinds != null && CloudedCore.SecondKeepAction(CloudedCore.RecloudKeepGate(RkOn(), RkNativeOn(), true, RkHouseholdLot(lot, hh), RkExemptSimOn(lot), keepKinds), pass) != CloudedCore.kKeepFeed)
-                    { skOther++; CbDiag("cloudedborn: born-second-pass keep refused lot=0x" + lot.LotId.ToString("X16") + " kind=" + keepKinds + " (stays loaded)"); continue; }
+                    { skOther++; Cb2Skip(d.Key, "keep refused kind=" + keepKinds); CbDiag("cloudedborn: born-second-pass keep refused lot=0x" + lot.LotId.ToString("X16") + " kind=" + keepKinds + " (stays loaded)"); continue; }
                     n++;
                     bool feed = RecloudOn();   // §187 feed: the §75 re-cloud pages it out in this load (its own switch, default on)
                     if (feed) sCb2Feed.Add(lot.LotId);
                     if (feed && keepKinds != null) sRcKeepWant[lot.LotId] = keepKinds;   // §217.5 (a): RcOutIter reads the keep set again at the op
                     CbDiag("cloudedborn: born-second-pass candidate lot=0x" + lot.LotId.ToString("X16") + " objects=" + now.Count + " vacant=" + vacant + (keepKinds != null ? " keep=" + keepKinds : "") + " (not written" + (feed ? ", fed to re-cloud)" : ")"));
                 }
-                catch (Exception x) { skOther++; ShortcutLog("cloudedborn: second mark lot 0x" + lot.LotId.ToString("X16") + " threw " + x.GetType().Name + " (stays loaded)"); }
+                catch (Exception x) { skOther++; Cb2Skip(d.Key, "threw " + x.GetType().Name); ShortcutLog("cloudedborn: second mark lot 0x" + lot.LotId.ToString("X16") + " threw " + x.GetType().Name + " (stays loaded)"); }
             }
             CbDiag(CloudedCore.SecondPassLine(world, n, skHh, skHeld, skChanged, skOther, sCb2Defer.Count) + " written=0 fed=" + sCb2Feed.Count + CostLinesCore.MsTail(CbNowUs() - passT0));
         }
@@ -180,13 +187,21 @@ namespace Ts3Fixes
         static void Cb2FeedStep()
         {
             if (sCb2Feed.Count == 0 && sCb2FeedLot == 0) return;
-            if (sCb2Epoch != sCbEpoch) { sCb2Feed.Clear(); sCb2FeedLot = 0; return; }   // the world quit: candidates belong to another load
+            if (sCb2Epoch != sCbEpoch) { sCb2Feed.Clear(); sCb2Tries.Clear(); sCb2NotBefore.Clear(); sCb2FeedLot = 0; return; }   // the world quit: candidates belong to another load
             if (sCb2FeedLot != 0)
             {
                 string op = "recloud:0x" + sCb2FeedLot.ToString("X16");
                 if (sRcJob == op) return;
-                CbDiag("cloudedborn: born-second-pass recloud lot=0x" + sCb2FeedLot.ToString("X16") + " answer " + (RcAnswerOf(op) ?? "recloud: out"));
-                sRcKeepWant.Remove(sCb2FeedLot);
+                string a = RcAnswerOf(op) ?? "recloud: out";
+                CbDiag("cloudedborn: born-second-pass recloud lot=0x" + sCb2FeedLot.ToString("X16") + " answer " + a);
+                int tries; sCb2Tries.TryGetValue(sCb2FeedLot, out tries);
+                // a "(retry)" refusal, or a freeze cancelled by time or a save, is not a verdict on the lot: back of the queue, the keep set stays for the next try
+                if (SaveAllCore.SecondRequeue(a, tries)) { if (sCb2FeedLot == sFpoTmoLot) DiagLine("recloud-tmo: requeued lot=0x" + sCb2FeedLot.ToString("X16") + " tries=" + (tries + 1)); CbDiag("cloudedborn: born-second-pass requeue lot=0x" + sCb2FeedLot.ToString("X16") + " tries=" + (tries + 1) + " why=" + a); sCb2Tries[sCb2FeedLot] = tries + 1; sCb2NotBefore[sCb2FeedLot] = CbNowUs() + SaveAllCore.kSecondRetryGapUs; sCb2Feed.Add(sCb2FeedLot); }
+                else
+                {
+                    if (SaveAllCore.After(a, 0, 0) != 0) CbDiag("cloudedborn: born-second-pass drop lot=0x" + sCb2FeedLot.ToString("X16") + " tries=" + tries + " why=" + a);
+                    sRcKeepWant.Remove(sCb2FeedLot);
+                }
                 sCb2FeedLot = 0;
                 if (sCb2Feed.Count == 0) { CbDiag("cloudedborn: born-second-pass feed done"); return; }
             }
@@ -204,14 +219,16 @@ namespace Ts3Fixes
             }
             sCb2Why = null;
             long now = CbNowUs();
+            int next = SaveAllCore.SecondNext(sCb2Feed, sCb2NotBefore, now);
+            if (next < 0) return;
             if (CloudedReentryCore.SecondYields(sEvrQueue.Count > 0, sEvrDue, sCb2YieldAt, now))
             {
                 if (sCb2YieldAt == 0) { sCb2YieldAt = now; if (sEvrRaceTest) DiagLine("cloudedborn: born-second-pass feed yields to ep-venue lot (due in " + ((sEvrDue - now) / 1000) + " ms)"); }
                 return;
             }
             sCb2YieldAt = 0;
-            ulong id = sCb2Feed[0];
-            sCb2Feed.RemoveAt(0);
+            ulong id = sCb2Feed[next];
+            sCb2Feed.RemoveAt(next);
             sCb2FeedLot = id;   // set before the op: its first drive (inside RcGame) reaches the sliced-walk choice (Cb2Feeding)
             string r = RcGame("recloud:0x" + id.ToString("X16"));
             if (!(r != null && r.StartsWith("recloud: begun")))
