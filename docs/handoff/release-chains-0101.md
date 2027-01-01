@@ -21,6 +21,7 @@ Do not copy the files into the watchdog backlog: the path to chain.ts is relativ
 | release-0101-13 | 2 | 6 | 232 | no | homewake-matrix-1231-ea, recloud-gap-detach-1231-ea, proof-routetied-cancel-0101-ea |
 | release-0101-14 | 2 | 1 | 110 | no | proof-routetied-cancel-0101-ea |
 | release-0101-15 | 2 | 2 | 197 | no | clouding-recskip-count-rerun1-1224, clouding-recskip-gates-rerun1-1224 |
+| release-0101-16 | 1 | 2 | 55 | no | clouding-several-switch-0101-ea, clouding-edit-town-0101-ea |
 
 Group 1: 76 jobs, 1405 min. Group 2: 24 jobs, 1145 min. Minutes come from release-queues-0101.md and release-queue-state-1231.md; for the npc and routetied jobs they are time limits.
 The three jobs added on `bugfix/release-audit-0101` go at the end of release-0101-06 (87 min free); what does not fit goes to 09 (84 min free) or 04 (111 min free).
@@ -34,7 +35,7 @@ The other chains go on after a FAIL. No `stopQueueOnFail` or `independentJobs` v
 A person must apply:
 1. No file uses --after: that option starts the next chain also when the one before it stopped. Read the verdict, then start the next chain.
 2. Chain 01: a FAIL by the mod means no further chain. HOLLOW: fix the repro, run that job again, go on. A HOLLOW row also ends the queue with exit 1, so it stops chains 01 to 03 too [read in queue.ts].
-3. Chains 04 to 15: stop by hand only on a crash, save loss or `census=differs` (`chain.ts stop <name>`).
+3. Chains 04 to 16: stop by hand only on a crash, save loss or `census=differs` (`chain.ts stop <name>`).
 4. A step over 200 ms: let the chain finish, hold the next one.
 5. homewake matrix (13): only after homewake-on and -off passed in 12.
 6. Run resortguest-ctl or save-own-control only when the main job fails or is unclear.
@@ -52,6 +53,6 @@ test-audit `--at write` on the three changed queues: no V; one J left (require-s
 final-repin self-check ok (88 table jobs); its dry run with clfinal-ea169 gives only missing-build warnings. Job names and uniqueness checked when the chain files were written.
 After the merge of `bugfix/release-gaps-0101`: queue, save-matrix, final-repin, queue-wiring, repro-wiring self-checks and check-docs-code pass; test-audit on the two recskip queues shows only unregistered-pin. Not run: selftest-all, gate, queue dry run, the chain-level audit (`--at start`).
 
-## Still to place (not added to any chain)
+## Added later
 
-clouding-several-switch-0101-ea (limit 145 min) does not fit 06 (87 free), 04 (111) or 09 (84). Proposal: a new chain release-0101-16 for it, with the Edit Town job beside it if that job's limit is 95 min or less; otherwise the Edit Town job goes at the end of 04.
+clouding-several-switch-0101-ea and clouding-edit-town-0101-ea (audit branch) are in release-0101-16: about 55 min (estimates), job limits 145 and 150 min. Not in the group totals above.

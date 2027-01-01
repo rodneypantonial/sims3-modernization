@@ -1454,3 +1454,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - `docs/handoff/join2-final-0101.md`: join2 final merge stopped at the context limit: staged conflicts and what was left (2027-01-01).
 - `docs/handoff/othersims-port-tests-0101.md`: selftests of the 11 untested other-Sims cores; open: mutant markers, selftest-pure entries (2027-01-01).
 - `docs/handoff/release-chains-0101.md`: release test chains `release-0101-NN.sh`: groups, order, stop rules, repin; nothing run (2027-01-01).
+- `docs/handoff/release-audit-0101.md`: release queue audit: fixes, job order, stop rules, several-switch and Edit Town jobs, bulldoze op; nothing run (2027-01-01).
