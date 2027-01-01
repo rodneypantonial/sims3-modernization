@@ -69,6 +69,7 @@ for (const [name, re] of [
 
 // one mutation per rule: [name, exact text in RecloudCore.cs, replacement]
 const MUTATIONS: [string, string, string][] = [
+  ['npc held: gap ignored', 'now - seen >= kNcHeldGapUs ? now : since', 'false ? now : since'],
   ['trip row: left not clamped', 'Math.Max(0, Math.Min(kCancelKeptUs, kCancelKeptUs - (now - r.At)))', 'kCancelKeptUs - (now - r.At)'],
   ['trip row: time left lost at load', 'r.At = now - (kCancelKeptUs - (long)v[4]);', 'r.At = now;'],
   ['trip row: short row taken', 'v.Length != 8 ||', 'v.Length < 6 ||'],
@@ -592,6 +593,11 @@ console.log(`recloud wiring: ${WIRING.length} call sites ok, ${WIRING.length} mu
     ['npc cancel: one held Sim means nobody is cancelled', 'CloudedRecloudNpcCancel.cs', 'if (late == 0 && held == 0)', 'if (late == 0)'],
     ['npc cancel: an unreadable queue holds', 'CloudedRecloudNpcCancel.cs', 'catch (Exception x) { lost = "unreadable:" + x.GetType().Name; }', 'catch (Exception x) { lost = null; }'],
     ['npc cancel: a held lot is asked again', 'CloudedRecloudNpcCancel.cs', '(sent + wait + held > 0 ? " (retry)" : "")', '(sent + wait > 0 ? " (retry)" : "")'],
+    ['npc cancel: a change of lot keeps the held clock', 'CloudedRecloudNpcCancel.cs', 'send.Add(c); continue; }\n                    if (c.HeldLot != lot) { c.HeldLot = lot;', 'send.Add(c); continue; }\n                    if (c.HeldLot != lot) c.HeldAt = 0;'],
+    ['npc cancel: the last held time is noted', 'CloudedRecloudNpcCancel.cs', 'c.HeldSeen = now;', ''],
+    ['npc cancel: the held clock is kept', 'CloudedRecloudNpcCancel.cs', 'c.HeldAt = since;', ''],
+    ['trip resume: a good capture clears the throw count', 'CloudedRecloudNpcCancel.cs', 'sTrThrew.Remove(SimKey(s));', ''],
+    ['trip resume: no hold with the switch off', 'CloudedRecloudNpcCancel.cs', 'if (!ShortcutOn("cloudedrecloudtripresume")) return null;', ''],
     ['npc cancel: the held line is counted once per lot', 'CloudedRecloudNpcCancel.cs', 'if (c.HeldLot != lot) { c.HeldLot = lot; TrCounted(kTrNHeld,', 'if (false) { TrCounted(kTrNHeld,'],
     ['trip resume: a capture that threw is no capture', 'CloudedRecloudNpcCancel.cs', 'return false; }   // no capture, no cancel', '}   // '],
     ['trip resume: a capture that keeps throwing gives up', 'CloudedRecloudNpcCancel.cs', 'if (!RecloudCore.TrCaptureGiveUp(n))', 'if (true)'],
@@ -624,7 +630,7 @@ console.log(`recloud wiring: ${WIRING.length} call sites ok, ${WIRING.length} mu
     ['trip retry: EA limits of days are final', 'FarSimVisit.cs', '? FsvEaFinal(s, own) : null', '? null : null'],
     ['tied resume: household guard wired', 'CloudedRecloudNpcCancel.cs', 'TripStep(t, gone, !gone && IsPlayerSim(s), cancelling, other != null,', ''],
     ['tied resume: other work wired', 'CloudedRecloudNpcCancel.cs', 'TripOtherWork(i.Autonomous, i.GetPriority().Level > InteractionPriorityLevel.Autonomous, i is VisitLot || i is VisitCommunityLot)', ''],
-    ['trip resume: off by its switch', 'CloudedRecloudNpcCancel.cs', '!ShortcutOn("cloudedrecloudtripresume")', 'false'],
+    ['trip resume: off by its switch', 'CloudedRecloudNpcCancel.cs', 'a == RecloudCore.kTrResume && !ShortcutOn("cloudedrecloudtripresume")', 'false'],
     ['trip resume: no cancel again after a resume', 'CloudedRecloudNpcCancel.cs', 'RecloudCore.CancelKept(CbNowUs() - back)) return "just-resumed";', 'false) return "just-resumed";'],
     ['trip resume: the resume time is noted', 'CloudedRecloudNpcCancel.cs', 'sTrBack[id] = now;', ''],
     ['trip resume: no re-cloud route cancel for a held trip', 'CloudedRecloud.cs', '(TrHeld(x.S, lot.LotId) || !TrCapture(x.S, lot.LotId))) continue;   // counted in wait', '(!TrCapture(x.S, lot.LotId))) continue;   // counted in wait'],

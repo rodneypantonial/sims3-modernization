@@ -1551,7 +1551,9 @@ namespace Ts3Fixes
         }
         // a Sim whose trip cannot be given back holds the "(retry)" for this long, then the refusal is a plain one (as a timed out cancel)
         public const long kNcHeldUs = 60000000L;
-        public static long NpcHeldSince(long since, long now) { return since == 0 || !CancelKept(now - since) ? now : since; }   // a hold older than 10 min starts anew
+        // the gap is longer than the 30 s until the trigger asks a "(retry)" lot again, else the ceiling is never reached
+        public const long kNcHeldGapUs = 90000000L;
+        public static long NpcHeldSince(long since, long seen, long now) { return since == 0 || now - seen >= kNcHeldGapUs ? now : since; }
         public static bool NpcHeldOver(long since, long now) { return now - since >= kNcHeldUs; }
         public const int kTrCaptureTries = 3;
         public static bool TrCaptureGiveUp(int throws) { return throws >= kTrCaptureTries; }

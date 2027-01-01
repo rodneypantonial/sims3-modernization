@@ -3436,3 +3436,4 @@ The EA save + quit job failed with `quitsimreset: state=6 sims=1 skipped=0 why=t
 
 - resortstaff-retry-1230: harness op `resort-own-staffed` hires on the resort with the most staffed posts (rerun 1 smoke was hollow); NOT RUN in game, queue `release-resortstaff-rerun2-1230-ea`.
 - 2026-12-30 `bugfix/trip-pagein-1230`: merged `bb1c255654` (merge/clouding-final-prep-1230) so this lane gate covers `clouding-final-prep2-1230-ea169`; `save-matrix.ts` keeps both sides (rounds, trip lot, page-in why; `--lot`, `--refuse-first`, ON-load fail carried). Harness only, NOT RUN in game.
+- 2027-01-01 `bugfix/npc-trip-minors-0101`: npc cancel / trip resume review fixes (held clock per Sim, no Sim reference in the npc-cancel statics, no trip holds with `cloudedrecloudtripresume` off); offline only, NOT RUN in game.
