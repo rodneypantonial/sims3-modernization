@@ -29,6 +29,7 @@ static class P
     static void DiagLine(string s) { }
     class RcLot { public ulong Id; public object Census, Kept, KeptLayout, Same, Pose, Refs, State, FxSlots, RhKept, RhIds, KeepIds; public List<ulong> Dropped; }
     class PwLot { public RcSlice Slice; public Func<string> Confirm = delegate { return null; }; public Func<RcSlice> Record; }
+    static List<string> Notes = new List<string>(); static bool SgNotice(string t) { Notes.Add(t); return true; } static string SgOne(ulong id) { return "lot" + id; }
     //STUBS
     class RcSlice { public ulong Id; public RcLot Rec; public object Before, Kept, KeptLayout, Same, Pose, Refs, State, FxSlots, RhKept, RhIds, RkKept; public List<ulong> All, Vector, NativeOnly; }
     class PwPort
@@ -70,6 +71,10 @@ static class P
             Chk(f == d.Rec && f.Dropped == room && room.Capacity == cap && string.Join(",", room.ConvertAll(o => o.ToString()).ToArray()) == "2,3,1,4" && (string)f.State == "s", "booking: the same entry, refreshed in place");
         }
         d.NativeOnly = null; Chk(sPwPort.ConfirmGate(5) == "drop-record-threw" && sPwPort.L.Slice == null, "confirm: no entry, no take");
+        sPwPort = new PwPort(); Booked.Clear(); Swap(7); Swap(8); Throws = true; Book(7); sPwPort.StuckTell(); Chk(Notes.Count == 0, "notice: not before the limit");
+        Now += 5000000; Book(8); sPwPort.StuckTell(); sPwPort.StuckTell(); Chk(Notes.Count == 1 && Notes[0].Contains("lot7"), "notice: once for the stuck lot");
+        Now += 5000000; sPwPort.StuckTell(); Chk(Notes.Count == 2 && Notes[1].Contains("lot8"), "notice: once for the next lot");
+        sPwPort.Whole(7); Swap(7); Book(7); Now += 5000000; sPwPort.StuckTell(); Chk(sPwPort.Stuck(7) && Notes.Count == 2, "notice: not repeated for the same lot");
         //CASES
         if (bad == 0) Console.WriteLine("stuck lot ok");
         return bad == 0 ? 0 : 1;

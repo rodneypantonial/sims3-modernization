@@ -62,6 +62,8 @@ const pins: Pin[] = [
   ['unbooked: the first throw counts', (_, p) => p.includes('catch (Exception) { if (!mUnbooked.ContainsKey(lot)) mUnbooked[lot] = CbNowUs(); throw; }'), 'if (!mUnbooked.ContainsKey(lot)) mUnbooked', 'mUnbooked', 'p'],
   ['unbooked: the wait has a limit', (_, p) => p.includes('mUnbooked.TryGetValue(lot, out t) && CbNowUs() - t >= RecloudCore.kDropStuckUs && Blocks(lot);'), 'CbNowUs() - t >= RecloudCore.kDropStuckUs && ', 'false && ', 'p'],
   ['unbooked past the limit: trips and other lots go on', r => body(r, 'static bool RcDropStuck(').includes('if (PwStuck(id)) return true;'), 'if (PwStuck(id)) return true;', '', 'r'],
+  ['a stuck lot is told, also while paused', r => r.includes('if (!sSaveBarrier && !SaveInProgress()) PwStuckTell();'), 'PwStuckTell();   // also', '// also', 'r'],
+  ['told again only in another world', (_, p) => /void WorldGone\(\) \{[^\n]*mTold\.Clear\(\);/.test(p), ' mTold.Clear();', '', 'p'],
   ['paged in: nothing left to book', (_, p) => p.includes('public void Whole(ulong lot) { mOut.Remove(lot); mUnbooked.Remove(lot); }') && p.includes('if (sPwPort != null) sPwPort.Whole(lot);'), 'if (sPwPort != null) sPwPort.Whole(lot);', '', 'p'],
   ['take cap under the freeze cap', r => Number(/kTakeMs = (\d+)/.exec(r)?.[1]) * 1000 < Number(/long kCapUs = (\d+)L/.exec(r)?.[1]), 'kTakeMs = 25000', 'kTakeMs = 60000', 'r'],
   ['a cancel from the drive keeps its reason', r => /why = why \?\? late;\n\s*PwLeave\(id, why\);[^\n]*\n\s*FpoFClear\(\);/.test(r), 'PwLeave(id, why);   // before', '// before', 'r'],

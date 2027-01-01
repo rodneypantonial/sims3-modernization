@@ -3882,6 +3882,9 @@ namespace Ts3Fixes
 
         static void RcStep()
         {
+#if TS3_PAGEWRITER
+            if (!sSaveBarrier && !SaveInProgress()) PwStuckTell();   // also while paused
+#endif
             if (!RcPaused() && !sSaveBarrier && !SaveInProgress()) { PwTick(); PwShadowTick(); }
             // no sim-state work while paused; none during a save or our pre-save page-in (R5, docs/370 §66): the job waits
             if (!RecloudCore.StepRuns(sRcJob != null, RcPaused(), sSaveBarrier || SaveInProgress()))

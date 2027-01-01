@@ -39,6 +39,9 @@ export function stuckLot(srcDir: string, out: string, mutate: boolean): boolean 
     ['a take whose entry failed goes on', 'return "drop-record-threw";', 'return null;'],
     ['a booking makes the list again', 'if (r.Dropped == null) r.Dropped', 'if (true) r.Dropped'],
     ['the list is filled twice', 'else r.Dropped.Clear();', ''],
+    ['told every frame', '!mTold.ContainsKey(lot) && ', ''],
+    ['told before the limit', ' && Stuck(lot)) { mTold', ') { mTold'],
+    ['never told', 'SgNotice(', 'string.Concat('],
     ['every throw starts the wait again', 'if (!mUnbooked.ContainsKey(lot)) mUnbooked', 'mUnbooked'],
   ];
   let killed = 0;
