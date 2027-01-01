@@ -66,3 +66,9 @@ This section supersedes "Still open" and "Open" above for items 1, 2 and 4 (comm
   that are new since a71324fbe3 (stderr "exists on disk, but not in"); run with 2>/dev/null and read the stdout.
 - "recloud: sim-check over": no hit in tools/, mods/, native/ was confirmed yet (grep output lost); re-run the grep.
 - notSent and save_game: not verified. Find where "previous request still pending" is raised (not in mods/ts3agent/src).
+
+Step 3 script output (after the note above): repros 2424 rows, no duplicate ids now; it printed no duplicate ids for
+16435757b4 either, which does not match the "7 duplicate ids" note (not explained). Union files: no new duplicate rows.
+Lost lines, NOT reviewed: lines added only by 44a2b4f8dc and absent from merged HEAD, mainly CloudedOtherSims.cs 44,
+CloudedVisitorClear.cs 23, CloudedRecloudTrigger.cs 12, played.cpp 8, CloudedOtherSimsCore.cs 5; 1-3 each in nine others.
+None listed for 16435757b4. Full list: re-run the s3 script. Review these before the fold.
