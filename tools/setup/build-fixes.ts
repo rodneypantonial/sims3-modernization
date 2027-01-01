@@ -1410,6 +1410,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kForeignDead value="True" />
     <kWooHootyWait value="True" />
     <kInviteCallReply value="True" />
+    <kInviteComeOver value="True" />
+    <kPartyAnimalGuest value="True" />
     <kGradVisitors value="True" />
     <kResumeTns value="True" />
     <kUniTravelFlag value="True" />
