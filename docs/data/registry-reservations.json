@@ -17513,6 +17513,24 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-10750",
+      "kind": "fixes",
+      "from": 10750,
+      "to": 10799,
+      "by": "fix/studentleave",
+      "what": "University Life hunt 12-19: studentleave (StudentLeave.cs, docs/2143) 10750-10752, juicepongslave 10754-10756 (branch fix/juicepongslave), rest spare; reserved by hand",
+      "at": "2026-12-19T15:00:00.000Z"
+    },
+    {
+      "id": "doc-2143",
+      "kind": "doc",
+      "from": 2143,
+      "to": 2145,
+      "by": "fix/studentleave",
+      "what": "University Life hunt 12-19: docs/2143 studentleave, docs/2144 juicepongslave; 2145 spare",
+      "at": "2026-12-19T15:00:00.000Z"
     }
   ]
 }

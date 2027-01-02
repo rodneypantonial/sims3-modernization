@@ -151,6 +151,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kRouteFailureBackoff value="True" />
     <kSaveCleanup value="False" />
     <kTraitWeights value="True" />
+    <kStudentLeave value="True" />
+    <kStudentLeaveHh value="True" />
     <kSnapshotCap value="0" />
     <kSaveCleanupAggressive value="False" />
     <kAggressiveSnapshotKeep value="10" />
