@@ -17513,6 +17513,15 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-4255",
+      "kind": "fixes",
+      "from": 4255,
+      "to": 4258,
+      "by": "Dalexlol",
+      "what": "dognospot (DogNoSpot.cs) 4255-4258, reserved by hand in the 4240-4339 gap: no 4255-4258 in main source, registry rows, reservations or open PR diffs",
+      "at": "2026-12-04T15:00:00.000Z"
     }
   ]
 }
