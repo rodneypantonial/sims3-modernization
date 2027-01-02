@@ -374,12 +374,15 @@ namespace Ts3Fixes
                 case "firebravepanic": return EpJoin(EpJoin(EpJoin(EpLive(typeof(FfrBraveHook), 0), EpLive(typeof(FfrFireHook), 0)), EpLive(typeof(FfrReactHook), 0)), EpLive(typeof(FfrStartHook), 0));
                 case "fireclip": return EpJoin(EpLive(typeof(FcpRemoveHook), 0, "sFcpCur", sFcpCur, null), EpLive(typeof(FcrPlanHook), 0));
                 case "firecliphh": return EpJoin(EpLive(typeof(FcpRemoveHook), 0, "sFcpCur", sFcpCur, null), EpLive(typeof(FcrPlanHook), 0));
+                case "firecoat": return EpJoin(EpLive(typeof(FpLitHook), 1), EpLive(typeof(FpOutHook), 1));
                 case "firecount": return EpLive(typeof(FcHook), 3, "sFcSituation", sFcSituation, null);
                 case "firedoorkeep": return EpLive(typeof(FdkJobHook), 2);
+                case "firefamilyfight": return EpJoin(EpLive(typeof(FpLitHook), 1), EpLive(typeof(FpOutHook), 1));
                 case "firefightercount": return EpLive(typeof(B13FcHook), 1, "sFcMax", sFcMax, 0);
                 case "fireinsurecar": return EpJoin(EpJoin(EpLive(typeof(FfrFireHook), 0), EpLive(typeof(FfrReactHook), 0)), EpLive(typeof(FfrStartHook), 0));
                 case "firenre": return EpJoin(EpJoin(EpLive(typeof(FnJobHook), 1, "sFnChance", sFnChance, typeof(int), "sFnChance", sFnChance, "static", "sFnChance", sFnChance, null), EpLive(typeof(FnSitHook), 1, "sFnSpread", sFnSpread, 0, "sFnWindowSpread", sFnWindowSpread, 0)), EpLive(typeof(FnTnsHook), 1, "sFnSituation", sFnSituation, null, "sFnChance", sFnChance, null));
                 case "fireownedlot": return EpJoin(EpJoin(EpLive(typeof(FfrFireHook), 0), EpLive(typeof(FfrReactHook), 0)), EpLive(typeof(FfrStartHook), 0));
+                case "firepanicend": return EpJoin(EpLive(typeof(FpLitHook), 1), EpLive(typeof(FpOutHook), 1));
                 case "firepitchair": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(BoatParkGoneHook), 1), EpLive(typeof(BookHandPutDownHook), 1)), EpLive(typeof(BookHandQueueHook), 1, "sBhActor", sBhActor, null)), EpLive(typeof(BribeHook), 1, "sBribeTable", sBribeTable, null)), EpLive(typeof(CarryHook), 1)), EpLive(typeof(ConvTurnHook), 1)), EpLive(typeof(FireworksFizzleHook), 0)), EpLive(typeof(GraduationAttendHook), 1)), EpLive(typeof(GraduationCityHallHook), 1)), EpLive(typeof(OutfitClearHook), 2)), EpLive(typeof(ThrowHook), 3)), EpLive(typeof(TopicHook), 4));
                 case "firepitjoin": return EpJoin(EpJoin(EpLive(typeof(BnfFireHook), 0), EpLive(typeof(BnfPitHook), 0)), EpLive(typeof(BnfStoryHook), 0));
                 case "fireplaceherb": return EpLive(typeof(FphAddHook), 1);
@@ -391,6 +394,7 @@ namespace Ts3Fixes
                 case "fishfeeder": return EpLive(typeof(FbfTestHook), 1);
                 case "flagwait": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(FwBasketHook), 1), EpLive(typeof(FwDjHook), 1)), EpLive(typeof(FwOvenHook), 1)), EpLive(typeof(FwPingHook), 1)), EpLive(typeof(FwShowerHook), 1)), EpLive(typeof(FwTattooHook), 1));
                 case "flagwaithh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(FwBasketHook), 1), EpLive(typeof(FwDjHook), 1)), EpLive(typeof(FwOvenHook), 1)), EpLive(typeof(FwPingHook), 1)), EpLive(typeof(FwShowerHook), 1)), EpLive(typeof(FwTattooHook), 1));
+                case "flathorse": return EpJoin(EpLive(typeof(PafFlatHook), 1), EpLive(typeof(PafStartleHook), 0));
                 case "fleawash": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(M4dFightHook), 0), EpLive(typeof(M4dMirrorHook), 0)), EpLive(typeof(M4dRoutineHook), 0)), EpLive(typeof(M4dSonicHook), 0)), EpLive(typeof(M4dSwagHook), 0, "sM4dSwagSoh", sM4dSwagSoh, null)), EpLive(typeof(M4dWolfHook), 0));
                 case "flowersinuse": return EpLive(typeof(FlowersInUseHook), 1);
                 case "followerlasttry": return EpLive(typeof(RrFollowHook), 0);
@@ -499,6 +503,7 @@ namespace Ts3Fixes
                 case "homeworkcopyold": return EpLive(typeof(BHcHook), 1, "sHcMine", sHcMine, null, "sHwCopy", sHwCopy, typeof(float), "sHwCopy", sHwCopy, "static", "sHwCopyOld", sHwCopyOld, typeof(float), "sHwCopyOld", sHwCopyOld, "static");
                 case "homeworkhelp": return EpLive(typeof(HwhHook), 1);
                 case "homeworkskillbonus": return EpLive(typeof(BHwHook), 1, "sHwIsOld", sHwIsOld, typeof(bool), "sHwCopyOld", sHwCopyOld, typeof(float), "sHwCopyOld", sHwCopyOld, "static", "sHwCopy", sHwCopy, typeof(float), "sHwCopy", sHwCopy, "static", "sHwK", sHwK, typeof(float), "sHwK", sHwK, "static");
+                case "horsefireyard": return EpJoin(EpLive(typeof(PafFlatHook), 1), EpLive(typeof(PafStartleHook), 0));
                 case "horsejumploop": return EpLive(typeof(HjJumpHook), 1, "sHjClaimed", sHjClaimed, typeof(bool), "sHjRoute", sHjRoute, null);
                 case "horselotentry": return EpLive(typeof(E500LotEntryHook), 0);
                 case "horsemountltr": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(PfGreetHook), 1), EpLive(typeof(PfLazyHook), 1)), EpLive(typeof(PfNauseaHook), 1)), EpLive(typeof(PfShooHook), 0)), EpLive(typeof(PfSniffHook), 1)), EpLive(typeof(PfSpotHook), 1)), EpLive(typeof(PfThrowHook), 0)), EpLive(typeof(PfTreatHook), 1));
@@ -578,6 +583,7 @@ namespace Ts3Fixes
                 case "kissmakeuplikinghh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SreAdjHook), 1), EpLive(typeof(SreBffHook), 1)), EpLive(typeof(SreDecayHook), 1)), EpLive(typeof(SreFunAfterHook), 1)), EpLive(typeof(SreFunBeforeHook), 1)), EpLive(typeof(SreKissHook), 2)), EpLive(typeof(SreLikingHook), 0)), EpLive(typeof(SreMultHook), 0));
                 case "laddershare": return EpJoin(EpLive(typeof(ShlAcquireHook), 0), EpLive(typeof(ShlLaneHook), 1));
                 case "lanewaitlog": return EpJoin(EpLive(typeof(ShlAcquireHook), 0), EpLive(typeof(ShlLaneHook), 1));
+                case "lasttoilet": return EpJoin(EpLive(typeof(PafFlatHook), 1), EpLive(typeof(PafStartleHook), 0));
                 case "lasttriptime": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(TrvCarHook), 2), EpLive(typeof(TrvCountHook), 2)), EpLive(typeof(TrvDayHook), 1)), EpLive(typeof(TrvDeedsHook), 1)), EpLive(typeof(TrvMergeHook), 1)), EpLive(typeof(TrvPortalHook), 1)), EpLive(typeof(TrvVanHook), 2));
                 case "lazyracing": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(PfGreetHook), 1), EpLive(typeof(PfLazyHook), 1)), EpLive(typeof(PfNauseaHook), 1)), EpLive(typeof(PfShooHook), 0)), EpLive(typeof(PfSniffHook), 1)), EpLive(typeof(PfSpotHook), 1)), EpLive(typeof(PfThrowHook), 0)), EpLive(typeof(PfTreatHook), 1));
                 case "lazyracinghh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(PfGreetHook), 1), EpLive(typeof(PfLazyHook), 1)), EpLive(typeof(PfNauseaHook), 1)), EpLive(typeof(PfShooHook), 0)), EpLive(typeof(PfSniffHook), 1)), EpLive(typeof(PfSpotHook), 1)), EpLive(typeof(PfThrowHook), 0)), EpLive(typeof(PfTreatHook), 1));
@@ -801,6 +807,7 @@ namespace Ts3Fixes
                 case "petbonushuman": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SreAdjHook), 1), EpLive(typeof(SreBffHook), 1)), EpLive(typeof(SreDecayHook), 1)), EpLive(typeof(SreFunAfterHook), 1)), EpLive(typeof(SreFunBeforeHook), 1)), EpLive(typeof(SreKissHook), 2)), EpLive(typeof(SreLikingHook), 0)), EpLive(typeof(SreMultHook), 0));
                 case "petbonushumanhh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SreAdjHook), 1), EpLive(typeof(SreBffHook), 1)), EpLive(typeof(SreDecayHook), 1)), EpLive(typeof(SreFunAfterHook), 1)), EpLive(typeof(SreFunBeforeHook), 1)), EpLive(typeof(SreKissHook), 2)), EpLive(typeof(SreLikingHook), 0)), EpLive(typeof(SreMultHook), 0));
                 case "petdreamtimer": return EpLive(typeof(B12PdHook), 1, "sPdTimer", sPdTimer, typeof(float), "sPdTimer", sPdTimer, null, "sPdFreq", sPdFreq, typeof(float), "sPdFreq", sPdFreq, "static");
+                case "petfirecalm": return EpJoin(EpJoin(EpLive(typeof(PafFireHook), 1), EpLive(typeof(PafFlatHook), 1)), EpLive(typeof(PafStartleHook), 0));
                 case "petfireplan": return EpLive(typeof(PetFirePlanHook), 1);
                 case "petfoodtest": return EpLive(typeof(PftHook), 1);
                 case "petharvestvfx": return EpLive(typeof(B13PvHook), 2);
