@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-11000",
+      "kind": "doc",
+      "from": 11000,
+      "to": 11000,
+      "by": "deep-pets-build-1222",
+      "what": "petwayout, petpeeoutside, sniffclock, tricktraits, ledhorsestays, puppybowlsound, grazefull, dogfindpickup, feedpetaway",
+      "at": "2026-12-22T21:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-97000",
+      "kind": "fixes",
+      "from": 97000,
+      "to": 97029,
+      "by": "deep-pets-build-1222",
+      "what": "petwayout 97000-97002, petpeeoutside 97003-97005, sniffclock 97006-97008, tricktraits 97009-97011, ledhorsestays 97012-97014, puppybowlsound 97015-97017, grazefull 97018-97020, dogfindpickup 97021-97023, feedpetaway 97024-97026, the rest spare",
+      "at": "2026-12-22T21:30:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
