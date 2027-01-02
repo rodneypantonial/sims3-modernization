@@ -316926,6 +316926,304 @@
     }
   },
   {
+    "id": "hairslices-force",
+    "bug": "a birthday looks for new hair and clothes by walking through all clothes once per kind of part and outfit category, and does all walks of one outfit in one picture (docs/12772)",
+    "fix": "ts3fixes HairSlicesChecks.cs: hairslices (default on, EA bug fix), docs/12772",
+    "save": "any world",
+    "note": "Any town; Sunset Valley will do. Makes the description of one child without a home and throws it away again, changes nothing in the town. The game's kept lists are taken out for the test and put back. Checks in HairSlicesChecks.cs. First run 2027-01-02: one walk 9 ms and not 120, two tasks threw 1; the check then measured one walk only. Now it measures whole outfits; that version is proven in game 2027-01-02 (multi-28b).",
+    "expect": "Two outfits with twelve kinds of parts each, like a birthday. off: twelve walks without a pause for each outfit, and of two tasks that ask for one new list the later one throws, BROKEN. on: a pause after each walk, at most half of the longest time without a picture, no walk for the second outfit, both tasks get the list, FIXED. In both arms every list is the same as the game's own, part by part. A child's real birthday step is timed as well and only noted.",
+    "switches": [
+      "hairslices"
+    ],
+    "steps": [
+      {
+        "cmd": "make_household",
+        "args": {
+          "name": "Vale",
+          "funds": 32000,
+          "sims": [
+            {
+              "key": "a",
+              "first": "Ada",
+              "last": "Vale",
+              "age": "YoungAdult",
+              "gender": "Female",
+              "traits": [
+                "Artistic",
+                "Virtuoso"
+              ]
+            },
+            {
+              "key": "b",
+              "first": "Ben",
+              "last": "Vale",
+              "age": "YoungAdult",
+              "gender": "Male",
+              "traits": [
+                "Artistic",
+                "Virtuoso"
+              ]
+            }
+          ]
+        },
+        "setup": true,
+        "timeoutS": 300,
+        "waitS": 8,
+        "note": "a selected Sim; a fresh town has none"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "hairslices": false
+        },
+        "mustMatch": "\"hairslices\":false",
+        "waitS": 1,
+        "timeoutS": 60,
+        "note": "arm off"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1,
+        "note": "time for it to happen"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1,
+        "note": "the step runs in its own task",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.HairSlicesCheck",
+            "args": [
+              "force"
+            ]
+          },
+          "timeoutS": 60,
+          "all": [
+            {
+              "path": "",
+              "matches": "\\): (?!running)"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 400,
+          "hollow": "\"force\" gave no answer in time"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HairSlicesCheck",
+          "args": [
+            "force"
+          ]
+        },
+        "mustMatch": "\\(switch off\\).*verdict: BROKEN",
+        "max": 2000,
+        "timeoutS": 60,
+        "note": "off arm"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1,
+        "note": "time for it to happen"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HairSlicesCheck",
+          "args": [
+            "clean"
+          ]
+        },
+        "mustMatch": "failed 0",
+        "max": 900,
+        "timeoutS": 60,
+        "note": "off arm set-up"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HairSlicesCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "\\(switch off\\): would \\d+=[1-9]",
+        "max": 900,
+        "timeoutS": 60,
+        "note": "off arm counters"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "hairslices": true
+        },
+        "mustMatch": "\"hairslices\":true",
+        "waitS": 1,
+        "timeoutS": 60,
+        "note": "arm on"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1,
+        "note": "time for it to happen"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1,
+        "note": "the step runs in its own task",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.HairSlicesCheck",
+            "args": [
+              "force"
+            ]
+          },
+          "timeoutS": 60,
+          "all": [
+            {
+              "path": "",
+              "matches": "\\): (?!running)"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 400,
+          "hollow": "\"force\" gave no answer in time"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HairSlicesCheck",
+          "args": [
+            "force"
+          ]
+        },
+        "mustMatch": "\\(switch on\\).*verdict: FIXED",
+        "max": 2000,
+        "timeoutS": 60,
+        "note": "on arm"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1,
+        "note": "time for it to happen"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HairSlicesCheck",
+          "args": [
+            "clean"
+          ]
+        },
+        "mustMatch": "failed 0",
+        "max": 900,
+        "timeoutS": 60,
+        "note": "on arm set-up"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HairSlicesCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "\\(switch on\\): .*done \\d+=[1-9]\\d*, errors \\d+=0\\b",
+        "max": 900,
+        "timeoutS": 60,
+        "note": "on arm counters"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.HairSlicesCheck",
+          "args": [
+            "clean"
+          ]
+        },
+        "max": 400,
+        "waitS": 3,
+        "note": "puts the forced state back"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "hairslices": true
+        },
+        "waitS": 1,
+        "note": "switch back to the default"
+      }
+    ],
+    "regexCases": {
+      "\\(switch off\\).*verdict: BROKEN": {
+        "match": [
+          "hairslices force (switch off): the game itself, one outfit with 12 kinds of parts: first time 92 ms, again 90 ms, longest time without a picture 124 ms; through the hook: first outfit 91 ms with 0 pauses, second outfit 90 ms with 0 pauses, longest time without a picture 124 ms, lists kept 0; a child's birthday: Everyday 6 new lists, 70 ms with 0 pauses, longest time without a picture 101 ms, then Formalwear 6 new lists, 70 ms with 0 pauses, longest time without a picture 101 ms; 42 lists with 4087 parts compared with the game's own walk, different 0; the game's random pick in the list; two tasks for one list: back 1, threw 1, equal False; verdict: BROKEN"
+        ],
+        "noMatch": [
+          "hairslices force (switch on): the game itself, one outfit with 12 kinds of parts: first time 92 ms, again 90 ms, longest time without a picture 124 ms; through the hook: first outfit 420 ms with 12 pauses, second outfit 4 ms with 0 pauses, longest time without a picture 44 ms, lists kept 12; a child's birthday: Everyday 6 new lists, 250 ms with 6 pauses, longest time without a picture 60 ms, then Formalwear 6 new lists, 25 ms with 0 pauses, longest time without a picture 58 ms; 42 lists with 4087 parts compared with the game's own walk, different 0; the game's random pick in the list; two tasks for one list: back 2, threw 0, equal True; verdict: FIXED",
+          "hairslices force (switch off): the game itself, one outfit with 12 kinds of parts: first time 92 ms, again 90 ms, longest time without a picture 124 ms; through the hook: first outfit 91 ms with 0 pauses, second outfit 90 ms with 0 pauses, longest time without a picture 124 ms, lists kept 0; a child's birthday: Everyday 6 new lists, 70 ms with 0 pauses, longest time without a picture 101 ms, then Formalwear 6 new lists, 70 ms with 0 pauses, longest time without a picture 101 ms; 42 lists with 4087 parts compared with the game's own walk, different 0; the game's random pick in the list; two tasks for one list: back 1, threw 1, equal False; verdict: SETUP (the walks of one outfit are too short here to measure)"
+        ]
+      },
+      "\\(switch off\\): would \\d+=[1-9]": {
+        "match": [
+          "hairslices result (switch off): would 125490=1, done 125491=0, errors 125492=0"
+        ],
+        "noMatch": [
+          "hairslices result (switch off): would 125490=0, done 125491=0, errors 125492=0"
+        ]
+      },
+      "\\(switch on\\).*verdict: FIXED": {
+        "match": [
+          "hairslices force (switch on): the game itself, one outfit with 12 kinds of parts: first time 92 ms, again 90 ms, longest time without a picture 124 ms; through the hook: first outfit 420 ms with 12 pauses, second outfit 4 ms with 0 pauses, longest time without a picture 44 ms, lists kept 12; a child's birthday: Everyday 6 new lists, 250 ms with 6 pauses, longest time without a picture 60 ms, then Formalwear 6 new lists, 25 ms with 0 pauses, longest time without a picture 58 ms; 42 lists with 4087 parts compared with the game's own walk, different 0; the game's random pick in the list; two tasks for one list: back 2, threw 0, equal True; verdict: FIXED"
+        ],
+        "noMatch": [
+          "hairslices force (switch on): the game itself, one outfit with 12 kinds of parts: first time 92 ms, again 90 ms, longest time without a picture 124 ms; through the hook: first outfit 420 ms with 12 pauses, second outfit 4 ms with 0 pauses, longest time without a picture 44 ms, lists kept 12; a child's birthday: Everyday 6 new lists, 250 ms with 6 pauses, longest time without a picture 60 ms, then Formalwear 6 new lists, 25 ms with 0 pauses, longest time without a picture 58 ms; 42 lists with 4087 parts compared with the game's own walk, different 0; the game's random pick in the list; two tasks for one list: back 2, threw 0, equal True; verdict: WRONG"
+        ]
+      },
+      "\\(switch on\\): .*done \\d+=[1-9]\\d*, errors \\d+=0\\b": {
+        "match": [
+          "hairslices result (switch on): would 125490=0, done 125491=1, errors 125492=0"
+        ],
+        "noMatch": [
+          "hairslices result (switch on): would 125490=0, done 125491=1, errors 125492=2",
+          "hairslices result (switch on): would 125490=0, done 125491=0, errors 125492=0"
+        ]
+      },
+      "failed 0": {
+        "match": [
+          "hairslices clean (switch off): the game's lists that the check took out are back, the teenagers' lists it made are gone, failed 0"
+        ],
+        "noMatch": [
+          "hairslices clean (switch off): not found"
+        ]
+      }
+    }
+  },
+  {
     "id": "partyinviteeset-force",
     "bug": "Phone.Call.GetAllValidInviteesForPartyAlreadyCreated calls party.InvitedGuests() (a new copy of the guest list) once per candidate row, compares every guest, then List.Remove per match (docs/3608)",
     "fix": "ts3fixes PhoneListFast.cs: partyinviteeset (default on, performance, same rows), docs/3608",
