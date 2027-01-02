@@ -384,6 +384,8 @@ namespace Ts3Fixes
                 case "firepitjoin": return EpJoin(EpJoin(EpLive(typeof(BnfFireHook), 0), EpLive(typeof(BnfPitHook), 0)), EpLive(typeof(BnfStoryHook), 0));
                 case "fireplaceherb": return EpLive(typeof(FphAddHook), 1);
                 case "fireplacewand": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(BnlLuckyHook), 0), EpLive(typeof(BnlUnluckyHook), 0)), EpLive(typeof(DutHook), 0)), EpLive(typeof(FpwLightHook), 0)), EpLive(typeof(FpwOutHook), 0)), EpLive(typeof(FwkSkillHook), 0));
+                case "firereplanmemo": return EpLive(typeof(FireReplanHook), 1);
+                case "firereplanmemohh": return EpLive(typeof(FireReplanHook), 1);
                 case "firesafe": return EpJoin(EpJoin(EpJoin(EpLive(typeof(FfrFireHook), 0), EpLive(typeof(FfrFleeHook), 0)), EpLive(typeof(FfrReactHook), 0)), EpLive(typeof(FfrStartHook), 0));
                 case "firetrapcount": return EpJoin(EpLive(typeof(FtcJobHook), 1, "sFtcSpec", sFtcSpec, null, "sFtcPositions", sFtcPositions, null), EpLive(typeof(FtcSitHook), 2));
                 case "firewalkskill": return EpLive(typeof(FwsHook), 1);
