@@ -72,6 +72,7 @@ namespace Ts3Fixes
                 AppliedLog().Add(line);
                 sCrLines.Add(line);
             }
+            SurgeryClothesPatch();   // docs/2318 (SurgeryClothes.cs)
         }
 
         // Called at world load (Instantiator), after ApplyCompatPrecedence: the lines go to ts3native.log once.
