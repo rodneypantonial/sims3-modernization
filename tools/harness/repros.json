@@ -330011,6 +330011,1328 @@
     "cleanup": []
   },
   {
+    "id": "socialwarnwho-force",
+    "bug": "TriggerSocialWorkerForChildAbuse asks whether anybody is below a limit, not the one the warning was about; while a warning runs nobody else gets one (docs/12256)",
+    "fix": "ts3fixes FeedingCare.cs: socialwarnwho (default on, EA bug fix), docs/12256",
+    "save": "Baseline-BP-Spring",
+    "note": "Case trace: the player is warned about the dog and feeds it; a toddler gets hungry shortly before the four hours are over and all children are taken. Called for an NPC family that counts as played for one call; the service call is taken back at once. Built 2026-12-23 from code, not yet run in game.",
+    "expect": "off: 'verdict: BROKEN' (would 115370 up). on: 'verdict: FIXED' (fixed 115371 up). errors 115372 = 0.",
+    "switches": [
+      "socialwarnwho"
+    ],
+    "steps": [
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 10
+        },
+        "setup": true,
+        "waitS": 1,
+        "note": "daytime, Sims instantiated"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "socialwarnwho": false
+        },
+        "mustMatch": "\"socialwarnwho\":false",
+        "waitS": 1,
+        "note": "arm off"
+      },
+      {
+        "cmd": "socialwarnwho_force",
+        "args": {
+          "op": "setup"
+        },
+        "waitS": 1,
+        "note": "off arm: an NPC family with an adult and two children or pets"
+      },
+      {
+        "cmd": "socialwarnwho_force",
+        "args": {
+          "op": "trigger"
+        },
+        "waitS": 1,
+        "note": "off arm: one NPC child or pet is warned about and fed, a second one gets hungry, then the check runs"
+      },
+      {
+        "cmd": "socialwarnwho_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "\\(switch off\\).*verdict: BROKEN",
+        "note": "off arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SocialwarnwhoCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "\\(switch off\\): would \\d+=[1-9]",
+        "note": "off arm counters (also written to ts3native.log)"
+      },
+      {
+        "cmd": "socialwarnwho_force",
+        "args": {
+          "op": "undo"
+        },
+        "waitS": 1,
+        "note": "off arm: undo the setup"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "socialwarnwho": true
+        },
+        "mustMatch": "\"socialwarnwho\":true",
+        "waitS": 1,
+        "note": "arm on"
+      },
+      {
+        "cmd": "socialwarnwho_force",
+        "args": {
+          "op": "setup"
+        },
+        "waitS": 1,
+        "note": "on arm: an NPC family with an adult and two children or pets"
+      },
+      {
+        "cmd": "socialwarnwho_force",
+        "args": {
+          "op": "trigger"
+        },
+        "waitS": 1,
+        "note": "on arm: one NPC child or pet is warned about and fed, a second one gets hungry, then the check runs"
+      },
+      {
+        "cmd": "socialwarnwho_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "\\(switch on\\).*verdict: FIXED",
+        "note": "on arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SocialwarnwhoCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "\\(switch on\\): .*fixed \\d+=[1-9].*errors \\d+=0\\b",
+        "note": "on arm counters (also written to ts3native.log)"
+      },
+      {
+        "cmd": "socialwarnwho_force",
+        "args": {
+          "op": "undo"
+        },
+        "waitS": 1,
+        "note": "on arm: undo the setup"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "socialwarnwho": true
+        },
+        "note": "switch back to the default"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "socialwarnwho": true
+        },
+        "note": "switch back to the default"
+      },
+      {
+        "cmd": "socialwarnwho_force",
+        "args": {
+          "op": "undo"
+        },
+        "note": "undo the setup"
+      }
+    ],
+    "regexCases": {
+      "\\(switch off\\).*verdict: BROKEN": {
+        "match": [
+          "{\"line\": \"socialwarnwho force (switch off): one warned about and fed, another hungry: social worker called True, new warning False; would 1, fixed 0, errors 0; verdict: BROKEN\", \"x\": 1}"
+        ],
+        "noMatch": [
+          "{\"line\": \"socialwarnwho force (switch on): one warned about and fed, another hungry: social worker called False, new warning True; would 0, fixed 1, errors 0; verdict: FIXED\", \"x\": 1}",
+          "{\"line\": \"socialwarnwho force (switch off): one warned about and fed, another hungry: social worker called True, new warning False; would 1, fixed 0, errors 0; verdict: NOBUG\", \"x\": 1}"
+        ]
+      },
+      "\\(switch on\\).*verdict: FIXED": {
+        "match": [
+          "{\"line\": \"socialwarnwho force (switch on): one warned about and fed, another hungry: social worker called False, new warning True; would 0, fixed 1, errors 0; verdict: FIXED\", \"x\": 1}"
+        ],
+        "noMatch": [
+          "{\"line\": \"socialwarnwho force (switch off): one warned about and fed, another hungry: social worker called True, new warning False; would 1, fixed 0, errors 0; verdict: BROKEN\", \"x\": 1}",
+          "{\"line\": \"socialwarnwho force (switch on): one warned about and fed, another hungry: social worker called False, new warning True; would 0, fixed 1, errors 0; verdict: NOBUG\", \"x\": 1}"
+        ]
+      },
+      "\"socialwarnwho\":false": {
+        "match": [
+          "{\"socialwarnwho\":false,\"x\":true}"
+        ],
+        "noMatch": [
+          "{\"socialwarnwho\":true}"
+        ]
+      },
+      "\"socialwarnwho\":true": {
+        "match": [
+          "{\"socialwarnwho\":true}"
+        ],
+        "noMatch": [
+          "{\"socialwarnwho\":false}"
+        ]
+      },
+      "\\(switch off\\): would \\d+=[1-9]": {
+        "match": [
+          "socialwarnwho result (switch off): would 115370=1, fixed 115371=0, errors 115372=0"
+        ],
+        "noMatch": [
+          "socialwarnwho result (switch on): would 115370=1, fixed 115371=1, errors 115372=0",
+          "socialwarnwho result (switch off): would 115370=0, fixed 115371=0, errors 115372=0"
+        ]
+      },
+      "\\(switch on\\): .*fixed \\d+=[1-9].*errors \\d+=0\\b": {
+        "match": [
+          "socialwarnwho result (switch on): would 115370=1, fixed 115371=1, errors 115372=0"
+        ],
+        "noMatch": [
+          "socialwarnwho result (switch off): would 115370=1, fixed 115371=0, errors 115372=0",
+          "socialwarnwho result (switch on): would 115370=1, fixed 115371=1, errors 115372=2",
+          "socialwarnwho result (switch on): would 115370=1, fixed 115371=0, errors 115372=0"
+        ]
+      }
+    }
+  },
+  {
+    "id": "teenschoolstarve-force",
+    "bug": "Motive.MotiveDistress spares a Sim who is at work and inside, but asks only for the job; a school is Sim.School (docs/12256)",
+    "fix": "ts3fixes FeedingCare.cs: teenschoolstarve (default on, EA bug fix), docs/12256",
+    "save": "Baseline-BP-Spring",
+    "note": "Case trace: a teen goes to school very hungry; hunger falls there as anywhere until EA fills it half way through the day; at the end of it he dies in school. SIMULATED: a teen gets the marks of a lesson (inside a building, a school that is on, a played family) for one call of EA's MotiveDistress; nobody goes to school. The death order is taken out of the queue at once. Built 2026-12-23 from code, not yet run in game.",
+    "expect": "off: 'verdict: BROKEN' (would 115373 up). on: 'verdict: FIXED' (fixed 115374 up). errors 115375 = 0.",
+    "switches": [
+      "teenschoolstarve"
+    ],
+    "steps": [
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 8
+        },
+        "setup": true,
+        "waitS": 5,
+        "note": "daytime; no school day needed"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "teenschoolstarve": false
+        },
+        "mustMatch": "\"teenschoolstarve\":false",
+        "waitS": 1,
+        "note": "arm off"
+      },
+      {
+        "cmd": "teenschoolstarve_force",
+        "args": {
+          "op": "setup"
+        },
+        "waitS": 1,
+        "note": "off arm: an NPC teen with the marks of a lesson"
+      },
+      {
+        "cmd": "teenschoolstarve_force",
+        "args": {
+          "op": "trigger"
+        },
+        "waitS": 1,
+        "note": "off arm: the game's own hunger failure is called for an NPC teen with the marks of a lesson"
+      },
+      {
+        "cmd": "teenschoolstarve_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "\\(switch off\\).*verdict: BROKEN",
+        "note": "off arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.TeenschoolstarveCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "\\(switch off\\): would \\d+=[1-9]",
+        "note": "off arm counters (also written to ts3native.log)"
+      },
+      {
+        "cmd": "teenschoolstarve_force",
+        "args": {
+          "op": "undo"
+        },
+        "waitS": 1,
+        "note": "off arm: undo the setup"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "teenschoolstarve": true
+        },
+        "mustMatch": "\"teenschoolstarve\":true",
+        "waitS": 1,
+        "note": "arm on"
+      },
+      {
+        "cmd": "teenschoolstarve_force",
+        "args": {
+          "op": "setup"
+        },
+        "waitS": 1,
+        "note": "on arm: an NPC teen with the marks of a lesson"
+      },
+      {
+        "cmd": "teenschoolstarve_force",
+        "args": {
+          "op": "trigger"
+        },
+        "waitS": 1,
+        "note": "on arm: the game's own hunger failure is called for an NPC teen with the marks of a lesson"
+      },
+      {
+        "cmd": "teenschoolstarve_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "\\(switch on\\).*verdict: FIXED",
+        "note": "on arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.TeenschoolstarveCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "\\(switch on\\): .*fixed \\d+=[1-9].*errors \\d+=0\\b",
+        "note": "on arm counters (also written to ts3native.log)"
+      },
+      {
+        "cmd": "teenschoolstarve_force",
+        "args": {
+          "op": "undo"
+        },
+        "waitS": 1,
+        "note": "on arm: undo the setup"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "teenschoolstarve": true
+        },
+        "note": "switch back to the default"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "teenschoolstarve": true
+        },
+        "note": "switch back to the default"
+      },
+      {
+        "cmd": "teenschoolstarve_force",
+        "args": {
+          "op": "undo"
+        },
+        "note": "undo the setup"
+      }
+    ],
+    "regexCases": {
+      "\\(switch off\\).*verdict: BROKEN": {
+        "match": [
+          "{\"line\": \"teenschoolstarve force (switch off): a teen in school (marks set) at the end of his hunger: death ordered True; would 1, fixed 0, errors 0; verdict: BROKEN\", \"x\": 1}"
+        ],
+        "noMatch": [
+          "{\"line\": \"teenschoolstarve force (switch on): a teen in school (marks set) at the end of his hunger: death ordered False; would 0, fixed 1, errors 0; verdict: FIXED\", \"x\": 1}",
+          "{\"line\": \"teenschoolstarve force (switch off): a teen in school (marks set) at the end of his hunger: death ordered True; would 1, fixed 0, errors 0; verdict: NOBUG\", \"x\": 1}"
+        ]
+      },
+      "\\(switch on\\).*verdict: FIXED": {
+        "match": [
+          "{\"line\": \"teenschoolstarve force (switch on): a teen in school (marks set) at the end of his hunger: death ordered False; would 0, fixed 1, errors 0; verdict: FIXED\", \"x\": 1}"
+        ],
+        "noMatch": [
+          "{\"line\": \"teenschoolstarve force (switch off): a teen in school (marks set) at the end of his hunger: death ordered True; would 1, fixed 0, errors 0; verdict: BROKEN\", \"x\": 1}",
+          "{\"line\": \"teenschoolstarve force (switch on): a teen in school (marks set) at the end of his hunger: death ordered False; would 0, fixed 1, errors 0; verdict: NOBUG\", \"x\": 1}"
+        ]
+      },
+      "\"teenschoolstarve\":false": {
+        "match": [
+          "{\"teenschoolstarve\":false,\"x\":true}"
+        ],
+        "noMatch": [
+          "{\"teenschoolstarve\":true}"
+        ]
+      },
+      "\"teenschoolstarve\":true": {
+        "match": [
+          "{\"teenschoolstarve\":true}"
+        ],
+        "noMatch": [
+          "{\"teenschoolstarve\":false}"
+        ]
+      },
+      "\\(switch off\\): would \\d+=[1-9]": {
+        "match": [
+          "teenschoolstarve result (switch off): would 115373=1, fixed 115374=0, errors 115375=0"
+        ],
+        "noMatch": [
+          "teenschoolstarve result (switch on): would 115373=1, fixed 115374=1, errors 115375=0",
+          "teenschoolstarve result (switch off): would 115373=0, fixed 115374=0, errors 115375=0"
+        ]
+      },
+      "\\(switch on\\): .*fixed \\d+=[1-9].*errors \\d+=0\\b": {
+        "match": [
+          "teenschoolstarve result (switch on): would 115373=1, fixed 115374=1, errors 115375=0"
+        ],
+        "noMatch": [
+          "teenschoolstarve result (switch off): would 115373=1, fixed 115374=0, errors 115375=0",
+          "teenschoolstarve result (switch on): would 115373=1, fixed 115374=1, errors 115375=2",
+          "teenschoolstarve result (switch on): would 115373=1, fixed 115374=0, errors 115375=0"
+        ]
+      }
+    }
+  },
+  {
+    "id": "socialneedy-force",
+    "bug": "one neglected pet is enough and the social worker takes every pet of the home (docs/12799)",
+    "fix": "ts3fixes SocialNeedy.cs: socialneedy (default on), docs/12799",
+    "save": "any world",
+    "note": "SIMULATED: no social worker comes; the visit is a list made for the check, and the game's own TriggerCollection takes the cats. The door is asked with the decision of the hook only. Pets (EP5), a played family and one empty residential lot. A woman and three cats made for the check live there and are taken away again. Checks in SocialNeedyChecks.cs. Built 2027-01-02 from code, not yet run in game.",
+    "expect": "Three cats with Social -95, -70 and 20. off: all three are taken, BROKEN. on: only the first is taken, the others stay and age again, and no message about pets when nobody is below the limit, FIXED. Left-over test Sims fail the step.",
+    "switches": [
+      "socialneedy"
+    ],
+    "steps": [
+      {
+        "cmd": "make_household",
+        "args": {
+          "name": "Vale",
+          "funds": 32000,
+          "sims": [
+            {
+              "key": "a",
+              "first": "Ada",
+              "last": "Vale",
+              "age": "YoungAdult",
+              "gender": "Female",
+              "traits": [
+                "Artistic",
+                "Virtuoso"
+              ]
+            },
+            {
+              "key": "b",
+              "first": "Ben",
+              "last": "Vale",
+              "age": "YoungAdult",
+              "gender": "Male",
+              "traits": [
+                "Artistic",
+                "Virtuoso"
+              ]
+            }
+          ]
+        },
+        "setup": true,
+        "timeoutS": 300,
+        "waitS": 8,
+        "note": "a selected Sim; a fresh town has none"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "socialneedy": false
+        },
+        "mustMatch": "\"socialneedy\":false",
+        "waitS": 1,
+        "timeoutS": 60,
+        "note": "arm off"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 3,
+        "note": "time for it to happen"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1,
+        "note": "the step runs in its own task",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.SocialneedyCheck",
+            "args": [
+              "force"
+            ]
+          },
+          "timeoutS": 60,
+          "all": [
+            {
+              "path": "",
+              "matches": "\\): (?!running)"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 400,
+          "hollow": "\"force\" gave no answer in time"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SocialneedyCheck",
+          "args": [
+            "force"
+          ]
+        },
+        "mustMatch": "\\(switch off\\).*verdict: BROKEN, .*cleaned \\d+ Sims, failed 0",
+        "max": 1500,
+        "timeoutS": 60,
+        "note": "off arm"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "time for it to happen"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1,
+        "note": "the step runs in its own task",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.SocialneedyCheck",
+            "args": [
+              "clean"
+            ]
+          },
+          "timeoutS": 60,
+          "all": [
+            {
+              "path": "",
+              "matches": "\\): (?!running)"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 400,
+          "hollow": "\"clean\" gave no answer in time"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SocialneedyCheck",
+          "args": [
+            "clean"
+          ]
+        },
+        "mustMatch": "failed 0",
+        "max": 900,
+        "timeoutS": 60,
+        "note": "off arm set-up"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SocialneedyCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "\\(switch off\\): would \\d+=[1-9]",
+        "max": 900,
+        "timeoutS": 60,
+        "note": "off arm counters"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "socialneedy": true
+        },
+        "mustMatch": "\"socialneedy\":true",
+        "waitS": 1,
+        "timeoutS": 60,
+        "note": "arm on"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 3,
+        "note": "time for it to happen"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1,
+        "note": "the step runs in its own task",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.SocialneedyCheck",
+            "args": [
+              "force"
+            ]
+          },
+          "timeoutS": 60,
+          "all": [
+            {
+              "path": "",
+              "matches": "\\): (?!running)"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 400,
+          "hollow": "\"force\" gave no answer in time"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SocialneedyCheck",
+          "args": [
+            "force"
+          ]
+        },
+        "mustMatch": "\\(switch on\\).*verdict: FIXED, .*cleaned \\d+ Sims, failed 0",
+        "max": 1500,
+        "timeoutS": 60,
+        "note": "on arm"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "time for it to happen"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1,
+        "note": "the step runs in its own task",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.SocialneedyCheck",
+            "args": [
+              "clean"
+            ]
+          },
+          "timeoutS": 60,
+          "all": [
+            {
+              "path": "",
+              "matches": "\\): (?!running)"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 400,
+          "hollow": "\"clean\" gave no answer in time"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SocialneedyCheck",
+          "args": [
+            "clean"
+          ]
+        },
+        "mustMatch": "failed 0",
+        "max": 900,
+        "timeoutS": 60,
+        "note": "on arm set-up"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SocialneedyCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "\\(switch on\\): .*done \\d+=[1-9]\\d*, errors \\d+=0\\b",
+        "max": 900,
+        "timeoutS": 60,
+        "note": "on arm counters"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SocialneedyCheck",
+          "args": [
+            "clean"
+          ]
+        },
+        "max": 400,
+        "waitS": 3,
+        "note": "puts the forced state back"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "socialneedy": true
+        },
+        "waitS": 1,
+        "note": "switch back to the default"
+      }
+    ],
+    "regexCases": {
+      "\\(switch off\\).*verdict: BROKEN, .*cleaned \\d+ Sims, failed 0": {
+        "match": [
+          "socialneedy force (switch off): verdict: BROKEN, three cats, below the limit: first True, others False, aging True, stopped for the visit True; after the taking still at home: first False, second False, third False, those who stay age again False; at the door with nobody below the limit: not asked; cleaned 4 Sims, failed 0"
+        ],
+        "noMatch": [
+          "socialneedy force (switch off): verdict: BROKEN, three cats, below the limit: first True, others False, aging True, stopped for the visit True; after the taking still at home: first False, second False, third False, those who stay age again False; at the door with nobody below the limit: not asked; cleaned 3 Sims, failed: NullReferenceException",
+          "socialneedy force (switch on): verdict: FIXED, three cats, below the limit: first True, others False, aging True, stopped for the visit True; after the taking still at home: first False, second True, third True, those who stay age again True; at the door with nobody below the limit: left on the list 0, mark to take False, a grown Sim there True, leaves at once False, aging True; she cannot reach the lot, nobody below the limit: right, messages 0, left on the list 0, mark to take False; cleaned 4 Sims, failed 0",
+          "socialneedy force (switch off): verdict: SETUP, three cats, below the limit: first True, others False, aging True, stopped for the visit True; after the taking still at home: first False, second False, third False, those who stay age again False; at the door with nobody below the limit: not asked; cleaned 4 Sims, failed 0"
+        ]
+      },
+      "\\(switch off\\): would \\d+=[1-9]": {
+        "match": [
+          "socialneedy result (switch off): would 126230=1, done 126231=0, errors 126232=0"
+        ],
+        "noMatch": [
+          "socialneedy result (switch off): would 126230=0, done 126231=0, errors 126232=0"
+        ]
+      },
+      "\\(switch on\\).*verdict: FIXED, .*cleaned \\d+ Sims, failed 0": {
+        "match": [
+          "socialneedy force (switch on): verdict: FIXED, three cats, below the limit: first True, others False, aging True, stopped for the visit True; after the taking still at home: first False, second True, third True, those who stay age again True; at the door with nobody below the limit: left on the list 0, mark to take False, a grown Sim there True, leaves at once False, aging True; she cannot reach the lot, nobody below the limit: right, messages 0, left on the list 0, mark to take False; cleaned 4 Sims, failed 0"
+        ],
+        "noMatch": [
+          "socialneedy force (switch on): verdict: FIXED, three cats, below the limit: first True, others False, aging True, stopped for the visit True; after the taking still at home: first False, second True, third True, those who stay age again True; at the door with nobody below the limit: left on the list 0, mark to take False, a grown Sim there True, leaves at once False, aging True; she cannot reach the lot, nobody below the limit: right, messages 0, left on the list 0, mark to take False; cleaned 3 Sims, failed: NullReferenceException",
+          "socialneedy force (switch off): verdict: BROKEN, three cats, below the limit: first True, others False, aging True, stopped for the visit True; after the taking still at home: first False, second False, third False, those who stay age again False; at the door with nobody below the limit: not asked; cleaned 4 Sims, failed 0",
+          "socialneedy force (switch on): verdict: UNCLEAR, three cats, below the limit: first True, others False, aging True, stopped for the visit True; after the taking still at home: first False, second True, third True, those who stay age again True; at the door with nobody below the limit: left on the list 0, mark to take False, a grown Sim there True, leaves at once False, aging True; she cannot reach the lot, nobody below the limit: right, messages 0, left on the list 0, mark to take False; cleaned 4 Sims, failed 0"
+        ]
+      },
+      "\\(switch on\\): .*done \\d+=[1-9]\\d*, errors \\d+=0\\b": {
+        "match": [
+          "socialneedy result (switch on): would 126230=0, done 126231=1, errors 126232=0"
+        ],
+        "noMatch": [
+          "socialneedy result (switch on): would 126230=0, done 126231=1, errors 126232=2",
+          "socialneedy result (switch on): would 126230=0, done 126231=0, errors 126232=0"
+        ]
+      },
+      "failed 0": {
+        "match": [
+          "socialneedy clean (switch off): failed 0"
+        ],
+        "noMatch": [
+          "socialneedy clean (switch off): not found"
+        ]
+      }
+    }
+  },
+  {
+    "id": "socialwarnall-force",
+    "bug": "while a social worker warning runs, no other neglected animal or child is named (docs/12799)",
+    "fix": "ts3fixes SocialNeedy.cs: socialwarnall (default on), docs/12799",
+    "save": "any world",
+    "note": "SIMULATED: the family counts as played for one moment; the game's own warning runs. Pets (EP5), a played family and one empty residential lot. A woman and three cats made for the check live there and are taken away again. Checks in SocialNeedyChecks.cs. Built 2027-01-02 from code, not yet run in game.",
+    "expect": "Two cats fall to Social -95 one after the other. off: one message, BROKEN. on: two messages, one alarm, FIXED.",
+    "switches": [
+      "socialwarnall"
+    ],
+    "steps": [
+      {
+        "cmd": "make_household",
+        "args": {
+          "name": "Vale",
+          "funds": 32000,
+          "sims": [
+            {
+              "key": "a",
+              "first": "Ada",
+              "last": "Vale",
+              "age": "YoungAdult",
+              "gender": "Female",
+              "traits": [
+                "Artistic",
+                "Virtuoso"
+              ]
+            },
+            {
+              "key": "b",
+              "first": "Ben",
+              "last": "Vale",
+              "age": "YoungAdult",
+              "gender": "Male",
+              "traits": [
+                "Artistic",
+                "Virtuoso"
+              ]
+            }
+          ]
+        },
+        "setup": true,
+        "timeoutS": 300,
+        "waitS": 8,
+        "note": "a selected Sim; a fresh town has none"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "socialwarnall": false
+        },
+        "mustMatch": "\"socialwarnall\":false",
+        "waitS": 1,
+        "timeoutS": 60,
+        "note": "arm off"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 3,
+        "note": "time for it to happen"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1,
+        "note": "the step runs in its own task",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.SocialwarnallCheck",
+            "args": [
+              "force"
+            ]
+          },
+          "timeoutS": 60,
+          "all": [
+            {
+              "path": "",
+              "matches": "\\): (?!running)"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 400,
+          "hollow": "\"force\" gave no answer in time"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SocialwarnallCheck",
+          "args": [
+            "force"
+          ]
+        },
+        "mustMatch": "\\(switch off\\).*verdict: BROKEN, .*cleaned \\d+ Sims, failed 0",
+        "max": 1500,
+        "timeoutS": 60,
+        "note": "off arm"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "time for it to happen"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1,
+        "note": "the step runs in its own task",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.SocialwarnallCheck",
+            "args": [
+              "clean"
+            ]
+          },
+          "timeoutS": 60,
+          "all": [
+            {
+              "path": "",
+              "matches": "\\): (?!running)"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 400,
+          "hollow": "\"clean\" gave no answer in time"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SocialwarnallCheck",
+          "args": [
+            "clean"
+          ]
+        },
+        "mustMatch": "failed 0",
+        "max": 900,
+        "timeoutS": 60,
+        "note": "off arm set-up"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SocialwarnallCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "\\(switch off\\): would \\d+=[1-9]",
+        "max": 900,
+        "timeoutS": 60,
+        "note": "off arm counters"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "socialwarnall": true
+        },
+        "mustMatch": "\"socialwarnall\":true",
+        "waitS": 1,
+        "timeoutS": 60,
+        "note": "arm on"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 3,
+        "note": "time for it to happen"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1,
+        "note": "the step runs in its own task",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.SocialwarnallCheck",
+            "args": [
+              "force"
+            ]
+          },
+          "timeoutS": 60,
+          "all": [
+            {
+              "path": "",
+              "matches": "\\): (?!running)"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 400,
+          "hollow": "\"force\" gave no answer in time"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SocialwarnallCheck",
+          "args": [
+            "force"
+          ]
+        },
+        "mustMatch": "\\(switch on\\).*verdict: FIXED, .*cleaned \\d+ Sims, failed 0",
+        "max": 1500,
+        "timeoutS": 60,
+        "note": "on arm"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "time for it to happen"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1,
+        "note": "the step runs in its own task",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.SocialwarnallCheck",
+            "args": [
+              "clean"
+            ]
+          },
+          "timeoutS": 60,
+          "all": [
+            {
+              "path": "",
+              "matches": "\\): (?!running)"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 400,
+          "hollow": "\"clean\" gave no answer in time"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SocialwarnallCheck",
+          "args": [
+            "clean"
+          ]
+        },
+        "mustMatch": "failed 0",
+        "max": 900,
+        "timeoutS": 60,
+        "note": "on arm set-up"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SocialwarnallCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "\\(switch on\\): .*done \\d+=[1-9]\\d*, errors \\d+=0\\b",
+        "max": 900,
+        "timeoutS": 60,
+        "note": "on arm counters"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SocialwarnallCheck",
+          "args": [
+            "clean"
+          ]
+        },
+        "max": 400,
+        "waitS": 3,
+        "note": "puts the forced state back"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "socialwarnall": true
+        },
+        "waitS": 1,
+        "note": "switch back to the default"
+      }
+    ],
+    "regexCases": {
+      "\\(switch off\\).*verdict: BROKEN, .*cleaned \\d+ Sims, failed 0": {
+        "match": [
+          "socialwarnall force (switch off): verdict: BROKEN, messages after the first cat falls below the limit 1, after the second 1, after three more calls 1, a warning runs True, still the same alarm True; cleaned 4 Sims, failed 0"
+        ],
+        "noMatch": [
+          "socialwarnall force (switch off): verdict: BROKEN, messages after the first cat falls below the limit 1, after the second 1, after three more calls 1, a warning runs True, still the same alarm True; cleaned 3 Sims, failed: NullReferenceException",
+          "socialwarnall force (switch on): verdict: FIXED, messages after the first cat falls below the limit 1, after the second 2, after three more calls 2, a warning runs True, still the same alarm True; cleaned 4 Sims, failed 0",
+          "socialwarnall force (switch off): verdict: SETUP, messages after the first cat falls below the limit 1, after the second 1, after three more calls 1, a warning runs True, still the same alarm True; cleaned 4 Sims, failed 0"
+        ]
+      },
+      "\\(switch off\\): would \\d+=[1-9]": {
+        "match": [
+          "socialwarnall result (switch off): would 126235=1, done 126236=0, errors 126237=0"
+        ],
+        "noMatch": [
+          "socialwarnall result (switch off): would 126235=0, done 126236=0, errors 126237=0"
+        ]
+      },
+      "\\(switch on\\).*verdict: FIXED, .*cleaned \\d+ Sims, failed 0": {
+        "match": [
+          "socialwarnall force (switch on): verdict: FIXED, messages after the first cat falls below the limit 1, after the second 2, after three more calls 2, a warning runs True, still the same alarm True; cleaned 4 Sims, failed 0"
+        ],
+        "noMatch": [
+          "socialwarnall force (switch on): verdict: FIXED, messages after the first cat falls below the limit 1, after the second 2, after three more calls 2, a warning runs True, still the same alarm True; cleaned 3 Sims, failed: NullReferenceException",
+          "socialwarnall force (switch off): verdict: BROKEN, messages after the first cat falls below the limit 1, after the second 1, after three more calls 1, a warning runs True, still the same alarm True; cleaned 4 Sims, failed 0",
+          "socialwarnall force (switch on): verdict: UNCLEAR, messages after the first cat falls below the limit 1, after the second 2, after three more calls 2, a warning runs True, still the same alarm True; cleaned 4 Sims, failed 0"
+        ]
+      },
+      "\\(switch on\\): .*done \\d+=[1-9]\\d*, errors \\d+=0\\b": {
+        "match": [
+          "socialwarnall result (switch on): would 126235=0, done 126236=1, errors 126237=0"
+        ],
+        "noMatch": [
+          "socialwarnall result (switch on): would 126235=0, done 126236=1, errors 126237=2",
+          "socialwarnall result (switch on): would 126235=0, done 126236=0, errors 126237=0"
+        ]
+      },
+      "failed 0": {
+        "match": [
+          "socialwarnall clean (switch off): failed 0"
+        ],
+        "noMatch": [
+          "socialwarnall clean (switch off): not found"
+        ]
+      }
+    }
+  },
+  {
+    "id": "socialsecondlook-force",
+    "bug": "SocialWorkerChildAbuseSituation decides when the visit is made and does not look again at the door (docs/12256; EA may mean it)",
+    "fix": "ts3fixes FeedingCare.cs: socialsecondlook (default off), docs/12256",
+    "save": "Baseline-BP-Spring; package built with build-fixes.ts --on kSocialsecondlook",
+    "note": "Case trace: the player feeds the child while the social worker is on his way; the child is taken all the same. Only the second look is run, on a visit made for the test: nobody is taken in either arm. Built 2026-12-23 from code, not yet run in game.",
+    "expect": "off: 'verdict: BROKEN' (would 115376 up). on: 'verdict: FIXED' (fixed 115377 up). errors 115378 = 0.",
+    "switches": [
+      "socialsecondlook"
+    ],
+    "steps": [
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 10
+        },
+        "setup": true,
+        "waitS": 1,
+        "note": "daytime, Sims instantiated"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "socialsecondlook": false
+        },
+        "mustMatch": "\"socialsecondlook\":false",
+        "waitS": 1,
+        "note": "arm off"
+      },
+      {
+        "cmd": "socialsecondlook_force",
+        "args": {
+          "op": "setup"
+        },
+        "waitS": 1,
+        "note": "off arm: an NPC family with an adult and two children or pets"
+      },
+      {
+        "cmd": "socialsecondlook_force",
+        "args": {
+          "op": "trigger"
+        },
+        "waitS": 1,
+        "note": "off arm: a visit made for the test has a fed child on its list and looks again"
+      },
+      {
+        "cmd": "socialsecondlook_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "\\(switch off\\).*verdict: BROKEN",
+        "note": "off arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SocialsecondlookCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "\\(switch off\\): would \\d+=[1-9]",
+        "note": "off arm counters (also written to ts3native.log)"
+      },
+      {
+        "cmd": "socialsecondlook_force",
+        "args": {
+          "op": "undo"
+        },
+        "waitS": 1,
+        "note": "off arm: undo the setup"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "socialsecondlook": true
+        },
+        "mustMatch": "\"socialsecondlook\":true",
+        "waitS": 1,
+        "note": "arm on"
+      },
+      {
+        "cmd": "socialsecondlook_force",
+        "args": {
+          "op": "setup"
+        },
+        "waitS": 1,
+        "note": "on arm: an NPC family with an adult and two children or pets"
+      },
+      {
+        "cmd": "socialsecondlook_force",
+        "args": {
+          "op": "trigger"
+        },
+        "waitS": 1,
+        "note": "on arm: a visit made for the test has a fed child on its list and looks again"
+      },
+      {
+        "cmd": "socialsecondlook_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "\\(switch on\\).*verdict: FIXED",
+        "note": "on arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SocialsecondlookCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "\\(switch on\\): .*fixed \\d+=[1-9].*errors \\d+=0\\b",
+        "note": "on arm counters (also written to ts3native.log)"
+      },
+      {
+        "cmd": "socialsecondlook_force",
+        "args": {
+          "op": "undo"
+        },
+        "waitS": 1,
+        "note": "on arm: undo the setup"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "socialsecondlook": false
+        },
+        "note": "switch back to the default"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "socialsecondlook": false
+        },
+        "note": "switch back to the default"
+      },
+      {
+        "cmd": "socialsecondlook_force",
+        "args": {
+          "op": "undo"
+        },
+        "note": "undo the setup"
+      }
+    ],
+    "regexCases": {
+      "\\(switch off\\).*verdict: BROKEN": {
+        "match": [
+          "{\"line\": \"socialsecondlook force (switch off): fed before the social worker arrives: still on the list True; would 1, fixed 0, errors 0; verdict: BROKEN\", \"x\": 1}"
+        ],
+        "noMatch": [
+          "{\"line\": \"socialsecondlook force (switch on): fed before the social worker arrives: still on the list False; would 0, fixed 1, errors 0; verdict: FIXED\", \"x\": 1}",
+          "{\"line\": \"socialsecondlook force (switch off): fed before the social worker arrives: still on the list True; would 1, fixed 0, errors 0; verdict: NOBUG\", \"x\": 1}"
+        ]
+      },
+      "\\(switch on\\).*verdict: FIXED": {
+        "match": [
+          "{\"line\": \"socialsecondlook force (switch on): fed before the social worker arrives: still on the list False; would 0, fixed 1, errors 0; verdict: FIXED\", \"x\": 1}"
+        ],
+        "noMatch": [
+          "{\"line\": \"socialsecondlook force (switch off): fed before the social worker arrives: still on the list True; would 1, fixed 0, errors 0; verdict: BROKEN\", \"x\": 1}",
+          "{\"line\": \"socialsecondlook force (switch on): fed before the social worker arrives: still on the list False; would 0, fixed 1, errors 0; verdict: NOBUG\", \"x\": 1}"
+        ]
+      },
+      "\"socialsecondlook\":false": {
+        "match": [
+          "{\"socialsecondlook\":false,\"x\":true}"
+        ],
+        "noMatch": [
+          "{\"socialsecondlook\":true}"
+        ]
+      },
+      "\"socialsecondlook\":true": {
+        "match": [
+          "{\"socialsecondlook\":true}"
+        ],
+        "noMatch": [
+          "{\"socialsecondlook\":false}"
+        ]
+      },
+      "\\(switch off\\): would \\d+=[1-9]": {
+        "match": [
+          "socialsecondlook result (switch off): would 115376=1, fixed 115377=0, errors 115378=0"
+        ],
+        "noMatch": [
+          "socialsecondlook result (switch on): would 115376=1, fixed 115377=1, errors 115378=0",
+          "socialsecondlook result (switch off): would 115376=0, fixed 115377=0, errors 115378=0"
+        ]
+      },
+      "\\(switch on\\): .*fixed \\d+=[1-9].*errors \\d+=0\\b": {
+        "match": [
+          "socialsecondlook result (switch on): would 115376=1, fixed 115377=1, errors 115378=0"
+        ],
+        "noMatch": [
+          "socialsecondlook result (switch off): would 115376=1, fixed 115377=0, errors 115378=0",
+          "socialsecondlook result (switch on): would 115376=1, fixed 115377=1, errors 115378=2",
+          "socialsecondlook result (switch on): would 115376=1, fixed 115377=0, errors 115378=0"
+        ]
+      }
+    }
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
