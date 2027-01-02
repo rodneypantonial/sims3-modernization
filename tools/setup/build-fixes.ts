@@ -131,6 +131,13 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFirebravepanic value="True" />
     <kFiresafe value="True" />
     <kOrphanroommate value="False" />
+    <kSchoolmovekeep value="True" />
+    <kHomeworkbed value="True" />
+    <kHomeworkwithcount value="True" />
+    <kSchoolstaylate value="True" />
+    <kSchoolclubdone value="True" />
+    <kSchoolresetday value="True" />
+    <kDetentionhome value="True" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />
