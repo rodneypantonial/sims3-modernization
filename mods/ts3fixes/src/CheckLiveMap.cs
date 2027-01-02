@@ -296,6 +296,7 @@ namespace Ts3Fixes
                 case "dreamcleanup": return EpLive(typeof(DcHook), 1, "sDcRemoval", sDcRemoval, null);
                 case "dreamrootorphan": return EpLive(typeof(WlNode), 0, "sWlListener", sWlListener, null);
                 case "drillgnome": return EpLive(typeof(HreGnomeHook), 0, "sHreGnomes", sHreGnomes, null, "sHreGnomes", sHreGnomes, "static");
+                case "drinkinpeace": return EpLive(typeof(TkoPetHook), 0);
                 case "drivertaskasync": return EpLive(typeof(RouteBackoffHook), 4);
                 case "dueltopic": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(BnlLuckyHook), 0), EpLive(typeof(BnlUnluckyHook), 0)), EpLive(typeof(DutHook), 0)), EpLive(typeof(FpwLightHook), 0)), EpLive(typeof(FpwOutHook), 0)), EpLive(typeof(FwkSkillHook), 0));
                 case "dyingtripend": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(TrvCarHook), 2), EpLive(typeof(TrvCountHook), 2)), EpLive(typeof(TrvDayHook), 1)), EpLive(typeof(TrvDeedsHook), 1)), EpLive(typeof(TrvMergeHook), 1)), EpLive(typeof(TrvPortalHook), 1)), EpLive(typeof(TrvVanHook), 2));
@@ -522,6 +523,7 @@ namespace Ts3Fixes
                 case "hsgradkeep": return EpJoin(EpLive(typeof(HsGradKeepHook), 0), EpLive(typeof(UniGradKeepHook), 0));
                 case "hudselectkeep": return EpLive(typeof(HskHook), 0);
                 case "hudunsub": return EpLive(typeof(HudUnsubHook), 0);
+                case "hugkeepsgroup": return EpLive(typeof(TkoHugHook), 0, "sTkoPaired", sTkoPaired, null, "sTkoPaired", sTkoPaired, typeof(bool));
                 case "hydrophobicpetpuddle": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(TrsConfHook), 1), EpLive(typeof(TrsGiftHook), 2, "sTrsTmDesc", sTrsTmDesc, null)), EpLive(typeof(TrsJogHook), 2)), EpLive(typeof(TrsPuddleHook), 2)), EpLive(typeof(TrsScopeHook), 3)), EpLive(typeof(TrsSwimHook), 1)), EpLive(typeof(TrsWeightsHook), 1));
                 case "hydrophobicpetpuddlehh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(TrsConfHook), 1), EpLive(typeof(TrsGiftHook), 2, "sTrsTmDesc", sTrsTmDesc, null)), EpLive(typeof(TrsJogHook), 2)), EpLive(typeof(TrsPuddleHook), 2)), EpLive(typeof(TrsScopeHook), 3)), EpLive(typeof(TrsSwimHook), 1)), EpLive(typeof(TrsWeightsHook), 1));
                 case "hydrophobicroll": return EpLive(typeof(HrqValidHook), 1);
@@ -805,6 +807,7 @@ namespace Ts3Fixes
                 case "petfoodtest": return EpLive(typeof(PftHook), 1);
                 case "petharvestvfx": return EpLive(typeof(B13PvHook), 2);
                 case "petidletrace": return EpLive(typeof(PtHook), 0);
+                case "petjoinstalk": return EpLive(typeof(TkoPetHook), 0);
                 case "petpoolghost": return EpLive(typeof(BPgHook), 1, "sPpgIds", sPpgIds, null);
                 case "petpoolorphan": return EpLive(typeof(PetPoolOrphanHook), 2);
                 case "petpuddletile": return EpLive(typeof(PetPuddleHook), 2);
@@ -1059,6 +1062,7 @@ namespace Ts3Fixes
                 case "socialdesiretargethh": return EpJoin(EpJoin(EpLive(typeof(SrDesireCalcHook), 0, "sSrScSim", sSrScSim, null), EpLive(typeof(SrDesireHook), 0)), EpLive(typeof(SrPickHook), 1));
                 case "socialfinish": return EpLive(typeof(SfHook), 1);
                 case "socialnoeffect": return EpJoin(EpLive(typeof(BSnHook), 1, "sSnEffect", sSnEffect, null), EpLive(typeof(SocialNoEffectHook), 1, "sSnEffect", sSnEffect, null));
+                case "socialorders": return EpLive(typeof(TkoQueueHook), 0);
                 case "socialruleties": return EpJoin(EpJoin(EpLive(typeof(SrDesireCalcHook), 0, "sSrScSim", sSrScSim, null), EpLive(typeof(SrDesireHook), 0)), EpLive(typeof(SrPickHook), 1));
                 case "socialruletieshh": return EpJoin(EpJoin(EpLive(typeof(SrDesireCalcHook), 0, "sSrScSim", sSrScSim, null), EpLive(typeof(SrDesireHook), 0)), EpLive(typeof(SrPickHook), 1));
                 case "socialtipreset": return EpLive(typeof(StrTestHook), 1);
