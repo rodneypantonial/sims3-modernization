@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/2904-wish-manager-swap.md` (2026-12-22, decompiled, built, NOT RUN): `wishmgrswap` (ON, 30510-30514): CreateFromExportData replaces a Sim's wish manager without NullDnPManager (old member and node listeners stay; old nodes complete into the new manager), OnLoadFixup leaks the ctor's 4 member listeners, PartialUpdate completes nodes it does not own; a likely source of docs/654's orphan listeners; forced repro `wishmgrswap-force`
